@@ -17,7 +17,7 @@ Interactive, zero-API-key Sydney dining map and Google My Maps pack compiled fro
 
 ## Automatic X (Twitter) Sync
 
-This repo includes `.github/workflows/sync-x.yml`, which runs every 6 hours (`0 */6 * * *`) via `scripts/sync_from_x.py`:
+This repo includes `scripts/sync_from_x.py` and a ready-to-enable GitHub Actions workflow template at `scripts/sync-x.workflow.yml` (runs every 6 hours, `0 */6 * * *`):
 
-- **Automated mode (X API v2):** Add an `X_BEARER_TOKEN` secret under **Settings -> Secrets and variables -> Actions**. The workflow automatically fetches new NeurIPS Sydney food posts, deduplicates against `seen_tweet_ids`, updates venue citations, rebuilds `index.html` + `.kml` + `.csv` + `.geojson`, and redeploys GitHub Pages.
+- **Automated cloud mode (X API v2):** Copy `scripts/sync-x.workflow.yml` to `.github/workflows/sync-x.yml` in the GitHub UI and add `X_BEARER_TOKEN` under **Settings -> Secrets and variables -> Actions**. The workflow automatically fetches new NeurIPS Sydney food posts, deduplicates against `seen_tweet_ids`, updates venue citations, rebuilds `index.html` + `.kml` + `.csv` + `.geojson`, and redeploys GitHub Pages.
 - **Manual/Local ingest mode:** Run `python scripts/sync_from_x.py --ingest new_posts.json` locally and push.
