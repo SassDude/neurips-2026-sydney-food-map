@@ -3,1539 +3,1801 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>NeurIPS 2026 Sydney Food Atlas · 39 Audited X Threads</title>
+<title>Sydney Table · NeurIPS 2026 Live Food Calendar &amp; Map</title>
+<meta name="description" content="94 Sydney restaurants, cafes, bakeries &amp; deals for NeurIPS 2026 attendees: X threads, TikTok, Instagram, Google Reviews, sentiment, EatClub &amp; First Table, and live GPS cluster map." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
 <style>
   :root {
-    --bg: #141210;
-    --panel: #1B1815;
-    --featured: #211C17;
-    --rule: #363029;
-    --rule-strong: #4C4339;
-    --bone: #F2EBE0;
-    --body: #E3DBCF;
-    --stone: #B8AFA2;
-    --copper: #D88A3E;
-    --copper-hover: #E69C53;
-    --font-display: "Cormorant Garamond", Georgia, serif;
-    --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    --bg: #FAF8F4;
+    --surface: #FFFFFF;
+    --soft: #F2EDE4;
+    --soft-hover: #EAE2D6;
+    --ink: #151413;
+    --muted: #5C5852;
+    --line: rgba(21, 20, 19, 0.09);
+    --line-strong: rgba(21, 20, 19, 0.16);
+    --coral: #D94E2A;
+    --coral-hover: #C0401E;
+    --coral-soft: #FCECE7;
+    --mint: #116B51;
+    --mint-soft: #E5F5EF;
+    --amber: #9A5508;
+    --amber-soft: #FEF3DC;
+    --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --r-sm: 8px;
+    --r-md: 14px;
+    --r-lg: 20px;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    width: 100%;
-    max-width: 100%;
-    height: 100%;
+    min-height: 100%;
     background: var(--bg);
-    color: var(--bone);
+    color: var(--ink);
     font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.45;
-    -webkit-font-smoothing: antialiased;
-    overflow: hidden;
-  }
-
-  .app {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    width: 100%;
-    max-width: 100%;
-    height: 100vh;
-    height: 100dvh;
-    border-top: 3px solid var(--copper);
-    overflow: hidden;
-  }
-
-  /* Masthead */
-  .masthead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 20px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--rule);
-    z-index: 20;
-  }
-  .brand {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .kicker {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--copper);
-    font-variant-numeric: tabular-nums;
-  }
-  .title {
-    font-family: var(--font-display);
-    font-size: clamp(1.4rem, 2.2vw, 1.95rem);
-    font-weight: 700;
-    line-height: 1.02;
-    letter-spacing: -0.01em;
-    color: var(--bone);
-  }
-  .masthead-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 7px 12px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--bone);
-    background: var(--panel);
-    border: 1px solid var(--rule);
-    border-radius: 0;
-    cursor: pointer;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-  }
-  .btn:hover, .btn:focus-visible {
-    background: var(--featured);
-    border-color: var(--copper);
-    outline: none;
-  }
-  .btn-primary {
-    background: var(--copper);
-    color: var(--bg);
-    border-color: var(--copper);
-    font-weight: 600;
-  }
-  .btn-primary:hover, .btn-primary:focus-visible {
-    background: var(--copper-hover);
-    border-color: var(--copper-hover);
-    color: var(--bg);
-  }
-  .btn-active {
-    background: var(--featured);
-    border-color: var(--copper);
-    color: var(--copper);
-  }
-
-  /* Workspace Split */
-  .workspace {
-    display: grid;
-    grid-template-columns: 400px minmax(0, 1fr);
-    min-height: 0;
-    min-width: 0;
-    width: 100%;
-    position: relative;
-  }
-
-  /* Sidebar */
-  .sidebar {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    background: var(--bg);
-    border-right: 1px solid var(--rule);
-    z-index: 15;
-  }
-
-  .controls {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--rule);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    background: var(--panel);
-  }
-
-  .search-wrap {
-    position: relative;
-  }
-  .search-input {
-    width: 100%;
-    padding: 9px 32px 9px 11px;
-    background: var(--bg);
-    border: 1px solid var(--rule);
-    color: var(--bone);
-    font-family: var(--font-sans);
-    font-size: 13px;
-    border-radius: 0;
-  }
-  .search-input::placeholder {
-    color: var(--stone);
-  }
-  .search-input:focus {
-    outline: none;
-    border-color: var(--copper);
-  }
-  .search-clear {
-    position: absolute;
-    right: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: transparent;
-    border: none;
-    color: var(--stone);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    cursor: pointer;
-    padding: 4px 6px;
-    display: none;
-  }
-
-  .tier-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .pill {
-    padding: 5px 9px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--body);
-    background: var(--bg);
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    cursor: pointer;
-    font-variant-numeric: tabular-nums;
-  }
-  .pill:hover {
-    border-color: var(--copper);
-  }
-  .pill.active {
-    background: var(--copper);
-    color: var(--bg);
-    border-color: var(--copper);
-    font-weight: 600;
-  }
-
-  .cat-select {
-    width: 100%;
-    padding: 7px 10px;
-    background: var(--bg);
-    color: var(--bone);
-    border: 1px solid var(--rule);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    border-radius: 0;
-    cursor: pointer;
-  }
-  .cat-select:focus {
-    outline: none;
-    border-color: var(--copper);
-  }
-
-  /* Curated Trails Strip */
-  .trails-box {
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--rule);
-    background: var(--bg);
-  }
-  .section-label {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--stone);
-    margin-bottom: 6px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .trail-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .trail-btn {
-    text-align: left;
-    padding: 6px 8px;
-    background: var(--panel);
-    border: 1px solid var(--rule);
-    color: var(--body);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    cursor: pointer;
-    border-radius: 0;
-  }
-  .trail-btn:hover {
-    border-color: var(--copper);
-  }
-  .trail-btn.active {
-    background: var(--featured);
-    border-color: var(--copper);
-    color: var(--copper);
-    border-left: 3px solid var(--copper);
-  }
-  .trail-active-bar {
-    margin-top: 8px;
-    padding: 8px 10px;
-    background: var(--featured);
-    border: 1px solid var(--copper);
-    display: none;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .trail-active-bar.open {
-    display: flex;
-  }
-  .trail-active-desc {
-    font-size: 12px;
-    color: var(--body);
-  }
-  .trail-active-actions {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  /* Results List */
-  .list-meta {
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--rule);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--stone);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .venue-list {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-  }
-  .venue-list::-webkit-scrollbar { width: 7px; }
-  .venue-list::-webkit-scrollbar-track { background: var(--bg); }
-  .venue-list::-webkit-scrollbar-thumb { background: var(--rule-strong); }
-
-  .venue-item {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--rule);
-    background: var(--bg);
-    cursor: pointer;
-    transition: background 100ms ease;
-  }
-  .venue-item:hover {
-    background: var(--panel);
-  }
-  .venue-item.selected {
-    background: var(--featured);
-    border-left: 3px solid var(--copper);
-    padding-left: 13px;
-  }
-  .venue-item-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 3px;
-  }
-  .venue-index {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--copper);
-    font-variant-numeric: tabular-nums;
-    margin-right: 6px;
-  }
-  .venue-name {
-    font-family: var(--font-display);
-    font-size: 1.28rem;
-    font-weight: 700;
-    line-height: 1.1;
-    color: var(--bone);
-  }
-  .venue-badge {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 2px;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    background: var(--panel);
-    color: var(--stone);
-    border: 1px solid var(--rule);
-  }
-  .venue-badge.top {
-    background: var(--copper);
-    color: var(--bg);
-    border-color: var(--copper);
-  }
-  .venue-sub {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--stone);
-    font-variant-numeric: tabular-nums;
-    margin-bottom: 4px;
-  }
-  .venue-sub .transit {
-    color: var(--copper);
-  }
-  .venue-tip {
-    font-size: 13px;
-    color: var(--body);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .venue-item-actions {
-    margin-top: 8px;
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .mini-link {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--bone);
-    text-decoration: none;
-    padding: 3px 8px;
-    border: 1px solid var(--rule);
-    background: var(--panel);
-  }
-  .mini-link:hover {
-    border-color: var(--copper);
-    color: var(--copper);
-  }
-  .mini-link.primary {
-    background: var(--copper);
-    color: var(--bg);
-    border-color: var(--copper);
-    font-weight: 600;
-  }
-  .mini-link.primary:hover {
-    background: var(--copper-hover);
-    color: var(--bg);
-  }
-
-  /* Map Container */
-  .map-stage {
-    position: relative;
-    min-height: 0;
-    background: #100f0e;
-  }
-  #map {
-    width: 100%;
-    height: 100%;
-    background: #100f0e;
-  }
-
-  /* Floating Map Controls Bar (flat architectural) */
-  .map-hud {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 600;
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: calc(100% - 64px);
-  }
-
-  /* Selected Venue Dossier Drawer on Map */
-  .dossier {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    width: 360px;
-    max-width: calc(100% - 24px);
-    max-height: calc(100% - 76px);
-    overflow-y: auto;
-    background: var(--panel);
-    border: 1px solid var(--rule-strong);
-    border-top: 3px solid var(--copper);
-    z-index: 650;
-    display: none;
-  }
-  .dossier.open {
-    display: block;
-  }
-  .dossier-photo {
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
-    display: block;
-    border-bottom: 1px solid var(--rule);
-  }
-  .dossier-body {
-    padding: 14px 16px;
-  }
-  .dossier-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 10px;
-    margin-bottom: 4px;
-  }
-  .dossier-kicker {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--copper);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    font-variant-numeric: tabular-nums;
-  }
-  .dossier-close {
-    background: var(--bg);
-    border: 1px solid var(--rule);
-    color: var(--bone);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    padding: 2px 8px;
-    cursor: pointer;
-  }
-  .dossier-close:hover {
-    border-color: var(--copper);
-    color: var(--copper);
-  }
-  .dossier-title {
-    font-family: var(--font-display);
-    font-size: 1.7rem;
-    font-weight: 700;
-    line-height: 1.05;
-    color: var(--bone);
-    margin-bottom: 6px;
-  }
-  .dossier-meta {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--stone);
-    padding: 8px 0;
-    border-top: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
-    margin-bottom: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-variant-numeric: tabular-nums;
-  }
-  .dossier-meta .accent {
-    color: var(--copper);
-    font-weight: 500;
-  }
-  .dossier-tips {
-    font-size: 13.5px;
-    color: var(--body);
-    margin-bottom: 12px;
     line-height: 1.48;
-  }
-  .dossier-handles {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--stone);
-    margin-bottom: 12px;
-    line-height: 1.5;
-  }
-  .dossier-handles a {
-    color: var(--stone);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .dossier-handles a:hover {
-    color: var(--copper);
-  }
-  .dossier-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .dossier-actions .btn-full {
-    grid-column: 1 / -1;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 
-  /* Custom Leaflet Pins */
-  .pin-hq {
-    width: 34px;
-    height: 34px;
-    background: var(--bone);
-    color: var(--bg);
-    border: 2px solid var(--copper);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    letter-spacing: -0.02em;
+  body.view-map { overflow: hidden; height: 100vh; height: 100dvh; }
+
+  /* Subtle sunlit Sydney apricot + harbour top aura (Luma / Maple warmth) */
+  .page-aura {
+    background-image:
+      radial-gradient(ellipse 75% 400px at 16% -90px, rgba(240, 152, 112, 0.28), transparent 68%),
+      radial-gradient(ellipse 65% 360px at 84% -70px, rgba(145, 198, 240, 0.24), transparent 68%);
+    background-repeat: no-repeat;
+  }
+
+  button, input, select, textarea { font-family: inherit; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--coral);
+    outline-offset: 2px;
+  }
+
+  /* Top Luma Navigation */
+  .topnav {
+    position: sticky; top: 0; z-index: 600;
+    background: rgba(250, 248, 244, 0.90);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topnav-inner {
+    max-width: 1180px; margin: 0 auto; padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  body.view-map .topnav-inner { max-width: none; padding: 10px 18px; }
+
+  .brand {
+    display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink);
+    font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: -0.025em;
+  }
+  .brand-mark {
+    width: 28px; height: 28px; border-radius: 9px; background: var(--coral); color: #fff;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-tag {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    color: var(--muted); background: var(--soft); padding: 2px 7px; border-radius: 6px;
+  }
+
+  .view-switch {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: var(--soft); padding: 3px; border-radius: 12px; border: 1px solid var(--line);
+  }
+  .vs-btn {
+    border: none; background: transparent; color: var(--muted);
+    padding: 7px 13px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    min-height: 34px; white-space: nowrap;
+    transition: background 140ms ease-out, color 140ms ease-out;
+  }
+  .vs-btn:hover { color: var(--ink); }
+  .vs-btn.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(21,20,19,0.08); }
+
+  .nav-actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 13px; min-height: 36px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: background 120ms ease-out, border-color 120ms ease-out;
+  }
+  .btn:hover { background: var(--soft); }
+  .btn-primary {
+    background: var(--coral); color: #fff; border-color: var(--coral);
+  }
+  .btn-primary:hover { background: var(--coral-hover); border-color: var(--coral-hover); color: #fff; }
+  .btn-ink { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn-ink:hover { background: #2D2A27; color: #fff; }
+  .btn-soft { background: var(--soft); border-color: transparent; }
+  .btn-soft:hover { background: var(--soft-hover); }
+
+  /* Main Views */
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
+  /* =================== VIEW 1: LUMA CITY CALENDAR =================== */
+  .cal-container { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+
+  .hero { margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .hero-kicker {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--coral);
+    margin-bottom: 6px; font-variant-numeric: tabular-nums;
+  }
+  .hero h1 {
+    font-family: var(--font-display); font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    font-weight: 800; letter-spacing: -0.035em; line-height: 1.08;
+  }
+  .hero-sub { color: var(--muted); font-size: 14.5px; margin-top: 6px; max-width: 66ch; }
+  .hero-quick { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Unified Filter Console (Clean, Scannable, Zero Clutter) */
+  .filter-console {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+    padding: 14px 16px; margin-bottom: 22px; display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 2px 12px rgba(21,20,19,0.03);
+  }
+  .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .search-field {
+    flex: 1 1 220px; min-width: 180px; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font-size: 13.5px;
+  }
+  .select-field {
+    padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 500; cursor: pointer;
+    min-height: 38px;
+  }
+  .gps-group {
+    display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    background: var(--coral-soft); padding: 4px; border-radius: 11px;
+  }
+  .gps-btn {
+    border: none; background: transparent; color: var(--coral); font-size: 12px; font-weight: 700;
+    padding: 6px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .gps-btn.active { background: var(--coral); color: #fff; }
+
+  .pill-scroll { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .f-pill {
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+    padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    min-height: 32px;
+  }
+  .f-pill:hover { border-color: var(--line-strong); background: var(--soft); }
+  .f-pill.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .f-pill.mint { background: var(--mint-soft); color: var(--mint); border-color: transparent; }
+  .f-pill.mint.active { background: var(--mint); color: #fff; }
+  .f-pill.amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+  .f-pill.amber.active { background: var(--amber); color: #fff; }
+
+  .curator-row {
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    border-top: 1px solid var(--line); padding-top: 10px;
+    scrollbar-width: thin; scrollbar-color: rgba(21,20,19,0.2) transparent;
+  }
+  .curator-lbl {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; margin-right: 4px;
+  }
+  .cur-pill {
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+    padding: 4px 10px 4px 4px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
+  }
+  .cur-pill.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .cur-av {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--coral); color: #fff;
+    font-size: 9.5px; font-weight: 700; display: grid; place-items: center;
+  }
+
+  .status-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px; font-size: 13px; color: var(--muted);
+  }
+  .status-bar strong { color: var(--ink); }
+
+  /* 2-Column Luma City Calendar Grid */
+  .cal-grid { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.92fr); gap: 26px; align-items: start; }
+
+  /* Dashed Timeline Rail */
+  .timeline {
+    position: relative; padding-left: 20px;
+    border-left: 1.5px dashed rgba(21, 20, 19, 0.16);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .v-card {
+    position: relative; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 18px; padding: 16px 18px; display: flex; justify-content: space-between; gap: 16px;
+    transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+  }
+  .v-card::before {
+    content: ""; position: absolute; left: -26px; top: 22px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--bg); border: 2.5px solid var(--coral);
+  }
+  .v-card.selected {
+    border-color: rgba(217, 78, 42, 0.55);
+    box-shadow: 0 8px 24px rgba(217, 78, 42, 0.08);
+  }
+  .vc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .vc-kicker {
+    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-variant-numeric: tabular-nums;
+  }
+  .vc-rank { color: var(--coral); font-weight: 700; }
+  .vc-title-btn {
+    border: none; background: transparent; padding: 0; text-align: left; cursor: pointer;
+    font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--ink);
+    letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere;
+  }
+  .vc-title-btn:hover { color: var(--coral); }
+  .vc-by { font-size: 12.5px; color: var(--muted); }
+  .vc-badges { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
+  .tag {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    padding: 3px 8px; border-radius: 7px; background: var(--soft); color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .tag.mint { background: var(--mint-soft); color: var(--mint); font-weight: 600; }
+  .tag.coral { background: var(--coral-soft); color: var(--coral); font-weight: 600; }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+  .vc-tip {
+    font-size: 13px; color: var(--muted); line-height: 1.45;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .vc-actions {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 4px;
+  }
+  .act-sm {
+    border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink);
+    padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
+  }
+  .act-sm:hover { background: var(--soft); }
+  .act-sm.saved { background: var(--coral); color: #fff; border-color: var(--coral); }
+
+  .vc-thumb-btn {
+    width: 112px; height: 112px; border-radius: 14px; overflow: hidden; flex-shrink: 0;
+    border: 1px solid var(--line); padding: 0; background: var(--soft); cursor: pointer; position: relative;
+  }
+  .vc-thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vc-mono-cover {
+    width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 8px; text-align: center; background: linear-gradient(145deg, #F6EFE5, #EBE1D3);
+  }
+  .vc-mono-cover b { font-family: var(--font-display); font-size: 26px; color: var(--coral); line-height: 1; }
+  .vc-mono-cover span { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 4px; text-transform: uppercase; }
+  .vc-tt-chip {
+    position: absolute; bottom: 6px; left: 6px; background: rgba(21,20,19,0.84); color: #fff;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px;
+  }
+
+  /* Right Sticky Column (Luma Mini Cluster Map + Venue Spotlight) */
+  .cal-right {
+    position: sticky; top: 74px; display: flex; flex-direction: column; gap: 16px;
+  }
+  .mini-map-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+    overflow: hidden; box-shadow: 0 4px 18px rgba(21,20,19,0.04);
+  }
+  .mini-map-head {
+    padding: 11px 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mini-map-head strong { font-size: 13px; }
+  #map-mini { height: 260px; width: 100%; background: #EFECE6; }
+
+  .spotlight-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+    overflow: hidden; box-shadow: 0 4px 18px rgba(21,20,19,0.04);
+  }
+  .sp-photo { width: 100%; height: 168px; object-fit: cover; display: block; border-bottom: 1px solid var(--line); }
+  .sp-body { padding: 15px 17px 16px; display: flex; flex-direction: column; gap: 11px; }
+  .sp-kicker {
+    font-family: var(--font-mono); font-size: 11px; color: var(--coral); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .sp-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.12; }
+  .sp-addr { font-size: 12.5px; color: var(--muted); }
+
+  .sp-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sp-metric {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 9px;
+  }
+  .sp-metric b { display: block; font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sp-metric span { font-size: 11px; color: var(--muted); }
+
+  .sent-box {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .sent-bar-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+  .sent-track { flex: 1; height: 7px; background: var(--soft-hover); border-radius: 999px; overflow: hidden; }
+  .sent-fill { height: 100%; background: var(--mint); border-radius: 999px; }
+  .sent-text { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .sent-pros { font-size: 12px; color: var(--ink); }
+  .sent-watch { font-size: 12px; color: var(--amber); }
+
+  .deal-banner {
+    background: var(--mint-soft); border: 1px solid rgba(17,107,81,0.22); border-radius: 12px;
+    padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .deal-banner strong { color: var(--mint); font-size: 12.5px; display: block; }
+  .deal-banner span { font-size: 12px; color: #195341; }
+
+  .sp-social-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sp-handles { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .sp-handles a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .sp-cta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .sp-cta-grid .full { grid-column: 1 / -1; }
+  .claim-foot {
+    padding-top: 8px; border-top: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted);
+  }
+  .link-btn {
+    border: none; background: transparent; color: var(--coral); font-weight: 600;
+    font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+  }
+
+  /* =================== VIEW 2: FULL-SCREEN MAP (Option A Sunlit Luma Look) =================== */
+  .fullmap-stage { position: relative; width: 100%; height: calc(100vh - 59px); height: calc(100dvh - 59px); }
+  #map-full { position: absolute; inset: 0; z-index: 1; background: #EFECE6; }
+
+  .fm-top-bar {
+    position: absolute; top: 12px; left: 14px; right: 416px; z-index: 450;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .fm-top-bar > * { pointer-events: auto; }
+  .fm-filter-strip {
+    background: rgba(250, 248, 244, 0.94); backdrop-filter: blur(16px);
+    border: 1px solid var(--line-strong); border-radius: 16px;
+    padding: 8px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    box-shadow: 0 8px 26px rgba(21,20,19,0.09);
+  }
+
+  .fm-dock {
+    position: absolute; left: 14px; right: 416px; bottom: 16px; z-index: 450;
+    display: flex; gap: 9px; overflow-x: auto; padding: 4px 2px;
+    scrollbar-width: thin; scrollbar-color: rgba(21,20,19,0.22) transparent;
+  }
+  .dock-btn {
+    display: flex; align-items: center; gap: 9px; min-width: 220px; max-width: 250px;
+    background: rgba(255,255,255,0.95); border: 1px solid var(--line-strong); border-radius: 15px;
+    padding: 7px 11px 7px 7px; text-align: left; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(21,20,19,0.10);
+  }
+  .dock-btn.active { border: 2px solid var(--coral); }
+  .dock-btn img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+  .dock-mini-av {
+    width: 46px; height: 46px; border-radius: 10px; background: var(--soft); color: var(--coral);
+    font-family: var(--font-display); font-weight: 800; font-size: 16px; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .dock-btn b { display: block; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 155px; }
+  .dock-btn span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+  .fm-drawer {
+    position: absolute; top: 12px; right: 14px; bottom: 14px; width: 390px; z-index: 480;
+    background: rgba(255,255,255,0.97); border: 1px solid var(--line-strong); border-radius: 22px;
+    box-shadow: 0 14px 44px rgba(21,20,19,0.14); overflow-y: auto;
+  }
+  .fm-drawer.collapsed { display: none; }
+  .fm-drawer-close {
+    display: none; position: sticky; top: 10px; float: right; margin: 10px 10px -40px 0; z-index: 10;
+    background: rgba(21,20,19,0.84); color: #fff; border: none; border-radius: 999px;
+    padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+
+  /* Custom Leaflet & MarkerCluster Styling (Crystal-clear multi-spot clusters!) */
+  .cluster-bubble {
+    background: var(--coral); color: #fff; border: 3px solid #fff; border-radius: 999px;
+    font-family: var(--font-mono); font-weight: 700; font-size: 12.5px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(217,78,42,0.36); line-height: 1.05;
+  }
+  .cluster-bubble small { font-family: var(--font-sans); font-size: 9px; font-weight: 600; opacity: 0.94; }
+  .pin-you {
+    width: max-content; transform: translate(-50%,-50%);
+    background: var(--ink); color: #fff; border: 3px solid #fff; border-radius: 999px;
+    padding: 5px 10px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    box-shadow: 0 5px 14px rgba(21,20,19,0.3);
   }
   .pin-top {
-    width: 28px;
-    height: 28px;
-    background: var(--copper);
-    color: var(--bg);
-    border: 2px solid var(--bg);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-variant-numeric: tabular-nums;
+    width: 30px; height: 30px; border-radius: 10px; background: var(--coral); color: #fff;
+    border: 2.5px solid #fff; font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+    display: grid; place-items: center; box-shadow: 0 4px 12px rgba(217,78,42,0.34);
   }
-  .pin-top.active, .pin-multi.active, .pin-single.active, .pin-precinct.active {
-    outline: 2px solid var(--bone);
-    transform: scale(1.18);
+  .pin-deal {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--mint); color: #fff;
+    border: 2.5px solid #fff; font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    display: grid; place-items: center; box-shadow: 0 3px 10px rgba(17,107,81,0.3);
   }
-  .pin-multi {
-    width: 18px;
-    height: 18px;
-    background: var(--bone);
-    border: 2px solid var(--copper);
-    border-radius: 50%;
+  .pin-std {
+    width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    border: 3px solid var(--coral); box-shadow: 0 2px 6px rgba(21,20,19,0.22);
   }
-  .pin-single {
-    width: 12px;
-    height: 12px;
-    background: #8E7F6F;
-    border: 2px solid var(--bg);
-    border-radius: 50%;
+  .pin-saved {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: #fff;
+    border: 2.5px solid #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center;
   }
-  .pin-precinct {
-    padding: 2px 6px;
-    background: var(--bg);
-    color: var(--stone);
-    border: 1px solid var(--stone);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    white-space: nowrap;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
+  .pin-selected { outline: 3px solid var(--ink); transform: scale(1.18); }
 
-  /* Leaflet Tooltip Styling */
-  .leaflet-tooltip.editorial-tip {
-    background: var(--bg);
-    color: var(--bone);
-    border: 1px solid var(--copper);
-    border-radius: 0;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    padding: 4px 8px;
-    box-shadow: none;
+  /* =================== VIEW 3 & 4: MEETUPS & DEALS =================== */
+  .subpage { max-width: 1060px; margin: 0 auto; padding: 26px 20px 64px; }
+  .sub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; margin-top: 18px; }
+  .info-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    padding: 18px; display: flex; flex-direction: column; gap: 10px;
   }
-  .leaflet-tooltip-top.editorial-tip::before {
-    border-top-color: var(--copper);
-  }
-  .leaflet-control-zoom a {
-    background: var(--panel) !important;
-    color: var(--bone) !important;
-    border-color: var(--rule) !important;
-    border-radius: 0 !important;
-  }
-  .leaflet-control-zoom a:hover {
-    background: var(--featured) !important;
-    color: var(--copper) !important;
-  }
-  .leaflet-control-attribution {
-    background: rgba(20, 18, 16, 0.88) !important;
-    color: var(--stone) !important;
-    font-family: var(--font-mono) !important;
-    font-size: 11px !important;
-  }
-  .leaflet-control-attribution a {
-    color: var(--copper) !important;
-  }
+  .info-card h3 { font-family: var(--font-display); font-size: 19px; font-weight: 700; }
 
-  /* Modal */
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(12, 10, 9, 0.82);
-    z-index: 1200;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
+  /* Modals */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 1200; background: rgba(21,20,19,0.52);
+    backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px;
   }
-  .modal-backdrop.open {
-    display: flex;
-  }
+  .modal-bg.open { display: flex; }
   .modal {
-    width: 560px;
-    max-width: 100%;
-    background: var(--panel);
-    border: 1px solid var(--rule-strong);
-    border-top: 3px solid var(--copper);
-    padding: 20px 22px;
+    width: 540px; max-width: 100%; max-height: 90vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 22px;
+    padding: 22px 24px; box-shadow: 0 24px 64px rgba(21,20,19,0.22);
+    display: flex; flex-direction: column; gap: 14px;
   }
-  .modal h2 {
-    font-family: var(--font-display);
-    font-size: 1.75rem;
-    margin-bottom: 8px;
+  .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .modal-head h2 { font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+  .field-lbl { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; color: var(--ink); }
+  .field-inp, .field-ta {
+    width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--bg); color: var(--ink); font-size: 13.5px;
   }
-  .modal p, .modal li {
-    color: var(--body);
-    font-size: 13.5px;
-    margin-bottom: 8px;
-  }
-  .modal ol {
-    padding-left: 20px;
-    margin-bottom: 14px;
-  }
-  .modal-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--rule);
-  }
+  .field-ta { min-height: 82px; resize: vertical; }
+  .tab-row { display: flex; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 
-  /* Mobile Switcher */
-  .mobile-tabs {
-    display: none;
-    border-bottom: 1px solid var(--rule);
-    background: var(--panel);
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1500;
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; display: none; box-shadow: 0 10px 28px rgba(0,0,0,0.22);
   }
-  .mobile-tabs button {
-    flex: 1;
-    padding: 10px;
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: var(--stone);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-  }
-  .mobile-tabs button.active {
-    color: var(--copper);
-    border-bottom-color: var(--copper);
-    background: var(--bg);
-  }
+  .toast.show { display: block; }
 
-  /* Map Legend (bottom-left) */
-  .map-legend {
-    position: absolute;
-    left: 12px;
-    bottom: 24px;
-    z-index: 600;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 6px 10px;
-    background: rgba(20, 18, 16, 0.94);
-    border: 1px solid var(--rule);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--stone);
-    pointer-events: none;
+  @media (max-width: 960px) {
+    .cal-grid { grid-template-columns: 1fr; }
+    .cal-right { position: static; order: -1; }
+    .fm-top-bar { right: 10px; left: 10px; top: 10px; }
+    .fm-filter-strip { flex-wrap: nowrap; overflow-x: auto; padding: 6px 8px; }
+    .fm-dock { display: none; }
+    .fm-drawer {
+      top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 46vh;
+      border-radius: 20px;
+    }
+    .fm-drawer-close { display: inline-flex; }
+    .nav-actions { display: none; }
   }
-  .leg-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
+  @media (max-width: 560px) {
+    .topnav-inner { padding: 10px 12px; gap: 8px; }
+    .brand-tag { display: none; }
+    .vs-btn { padding: 6px 9px; font-size: 12px; }
+    .cal-container { padding: 16px 12px 48px; }
+    .v-card { flex-direction: column-reverse; padding: 14px; }
+    .vc-thumb-btn { width: 100%; height: 150px; }
+    .timeline { padding-left: 14px; }
+    .v-card::before { left: -20px; }
   }
-  .leg-swatch-hq {
-    width: 12px; height: 12px; background: var(--bone); border: 2px solid var(--copper); display: inline-block;
-  }
-  .leg-swatch-top {
-    width: 12px; height: 12px; background: var(--copper); border: 1px solid var(--bg); display: inline-block;
-  }
-  .leg-swatch-multi {
-    width: 10px; height: 10px; background: var(--bone); border: 2px solid var(--copper); border-radius: 50%; display: inline-block;
-  }
-  .leg-swatch-single {
-    width: 8px; height: 8px; background: #8E7F6F; border-radius: 50%; display: inline-block;
-  }
-
-  @media (max-width: 860px) {
-    .masthead {
-      padding: 8px 10px;
-      gap: 6px;
-      width: 100%;
-      min-width: 0;
-    }
-    .brand {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-    .kicker {
-      font-size: 10.5px;
-      letter-spacing: 0.03em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .title {
-      font-size: 1.25rem;
-    }
-    .masthead-actions {
-      flex-shrink: 0;
-    }
-    .masthead-actions .hide-sm {
-      display: none;
-    }
-    .masthead-actions .btn {
-      padding: 6px 8px;
-      font-size: 11px;
-    }
-    .mobile-tabs {
-      display: flex;
-      width: 100%;
-    }
-    .mobile-tabs button {
-      padding: 9px 6px;
-      font-size: 11px;
-      letter-spacing: 0.04em;
-    }
-    .app {
-      grid-template-rows: auto auto 1fr;
-    }
-    .workspace {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .sidebar, .map-stage {
-      min-width: 0;
-      width: 100%;
-    }
-    .sidebar.mobile-hidden {
-      display: none;
-    }
-    .map-stage.mobile-hidden {
-      display: none;
-    }
-    .map-hud {
-      top: 10px;
-      right: 8px;
-      gap: 4px;
-      max-width: calc(100% - 50px);
-    }
-    .map-hud .btn {
-      padding: 5px 7px;
-      font-size: 11px;
-    }
-    .map-legend {
-      left: 8px;
-      bottom: 24px;
-      gap: 8px;
-      padding: 4px 8px;
-      font-size: 11px;
-    }
-    .dossier {
-      left: 8px;
-      right: 8px;
-      bottom: 8px;
-      width: auto;
-      max-height: 62%;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
-<body>
-<div class="app">
-  <header class="masthead">
-    <div class="brand">
-      <div class="kicker">__KICKER_TEXT__</div>
-      <h1 class="title">Sydney Food Citation Atlas</h1>
+<body class="page-aura">
+
+<header class="topnav">
+  <div class="topnav-inner">
+    <a class="brand" href="#calendar" id="brand-home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1.5C5.24 1.5 3 3.74 3 6.5c0 3.75 5 8 5 8s5-4.25 5-8c0-2.76-2.24-5-5-5zm0 6.8a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6z" fill="currentColor"/></svg>
+      </span>
+      <span>sydney.table</span>
+      <span class="brand-tag">NeurIPS ’26</span>
+    </a>
+
+    <nav class="view-switch" aria-label="Main views">
+      <button class="vs-btn active" data-view="calendar" type="button">Calendar</button>
+      <button class="vs-btn" data-view="map" type="button">Full Map</button>
+      <button class="vs-btn" data-view="meetups" type="button">Meetups</button>
+      <button class="vs-btn" data-view="deals" type="button">Deals</button>
+    </nav>
+
+    <div class="nav-actions">
+      <button class="btn btn-soft hide-sm" id="open-sync-btn" type="button">+ Sync TikTok / IG</button>
+      <button class="btn hide-sm" id="open-gmaps-btn" type="button">Google Maps</button>
+      <button class="btn btn-primary" id="open-meetup-btn" type="button">Host Meetup</button>
     </div>
-    <div class="masthead-actions">
-      <button class="btn hide-sm" id="btn-center-icc" type="button">Center ICC</button>
-      <button class="btn btn-primary" id="btn-open-gmaps-modal" type="button">Google Maps</button>
-    </div>
-  </header>
+  </div>
+</header>
 
-  <nav class="mobile-tabs" aria-label="View switcher">
-    <button id="mob-tab-map" class="active" type="button">Map View</button>
-    <button id="mob-tab-list" type="button">List (<span id="mob-count">__VENUE_COUNT__</span>)</button>
-  </nav>
-
-  <main class="workspace">
-    <aside class="sidebar mobile-hidden" id="sidebar">
-      <div class="controls">
-        <div class="search-wrap">
-          <input id="search" class="search-input" type="search" placeholder="Search venue, dish (banh mi, oysters), suburb, @handle..." autocomplete="off" />
-          <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">CLR</button>
-        </div>
-
-        <div class="tier-row" role="group" aria-label="Tier filter">
-          <button class="pill active" data-tier="all" type="button">All (__VENUE_COUNT__)</button>
-          <button class="pill" data-tier="top10" type="button">Top 10</button>
-          <button class="pill" data-tier="multi" type="button">2+ Cites (__MULTI_COUNT__)</button>
-          <button class="pill" data-tier="walkable" type="button">&le;15m Walk</button>
-          <button class="pill" data-tier="precincts" type="button">+ Precincts</button>
-        </div>
-
-        <select id="cat-select" class="cat-select" aria-label="Filter by category">
-          <option value="all">Category: All Categories</option>
-          <option value="Coffee & Cafes">Coffee &amp; Cafes</option>
-          <option value="Brunch & Bakeries">Brunch &amp; Bakeries</option>
-          <option value="Steak & Bistro">Steak &amp; Bistro</option>
-          <option value="Asian & Chinatown">Asian &amp; Chinatown</option>
-          <option value="Casual & Seafood">Casual &amp; Seafood</option>
-          <option value="Desserts & Pastries">Desserts &amp; Pastries</option>
-          <option value="Pubs & Wine Bars">Pubs &amp; Wine Bars</option>
-          <option value="Food Precincts">Food Precincts &amp; Suburbs</option>
-        </select>
+<!-- =================== VIEW 1: LUMA CITY CALENDAR =================== -->
+<main id="view-calendar" class="view-panel active">
+  <div class="cal-container">
+    <section class="hero">
+      <div>
+        <div class="hero-kicker">__KICKER_TEXT__</div>
+        <h1>Where Sydney is eating this week</h1>
+        <p class="hero-sub">Community-verified Sydney restaurants, cafes, bakeries, Google ratings, online sentiment, EatClub &amp; First Table deals, and low-pressure IRL food plans around ICC Sydney.</p>
       </div>
-
-      <div class="trails-box">
-        <div class="section-label">
-          <span>Curated Walking Trails</span>
-          <span style="color: var(--copper);">Multi-Stop Google Maps</span>
-        </div>
-        <div class="trail-grid" id="trail-grid"></div>
-        <div class="trail-active-bar" id="trail-active-bar">
-          <div class="trail-active-desc" id="trail-active-desc"></div>
-          <div class="trail-active-actions">
-            <a class="btn btn-primary" id="trail-gmaps-link" href="#" target="_blank" rel="noopener">Open Route in Google Maps</a>
-            <button class="btn" id="trail-clear-btn" type="button">Clear</button>
-          </div>
-        </div>
+      <div class="hero-quick">
+        <button class="btn btn-primary" id="hero-fullmap-btn" type="button">Open Full-Screen Map</button>
+        <button class="btn btn-soft" id="hero-sync-btn" type="button">+ Sync TikTok / IG</button>
+        <button class="btn" id="hero-gmaps-btn" type="button">Google Maps KML</button>
       </div>
-
-      <div class="list-meta">
-        <span id="visible-summary">Showing __VENUE_COUNT__ venues</span>
-        <span>Origin: ICC Sydney</span>
-      </div>
-
-      <div class="venue-list" id="venue-list" role="list"></div>
-    </aside>
-
-    <section class="map-stage" id="map-stage">
-      <div id="map" role="application" aria-label="Interactive map of Sydney food recommendations for NeurIPS 2026"></div>
-
-      <div class="map-hud">
-        <button class="btn btn-active" id="btn-rings" type="button">Rings: ON</button>
-        <button class="btn" id="btn-basemap" type="button">Dark Map</button>
-        <button class="btn" id="btn-fit" type="button">Fit All</button>
-      </div>
-
-      <div class="map-legend" aria-hidden="true">
-        <span class="leg-item"><i class="leg-swatch-hq"></i>ICC HQ</span>
-        <span class="leg-item"><i class="leg-swatch-top"></i>Top 10</span>
-        <span class="leg-item"><i class="leg-swatch-multi"></i>2+ Cites</span>
-        <span class="leg-item"><i class="leg-swatch-single"></i>1 Cite</span>
-      </div>
-
-      <article class="dossier" id="dossier" aria-live="polite">
-        <img class="dossier-photo" id="dossier-photo" alt="" style="display:none;" />
-        <div class="dossier-body">
-          <div class="dossier-head">
-            <div class="dossier-kicker" id="dossier-kicker"></div>
-            <button class="dossier-close" id="dossier-close" type="button" aria-label="Close details">ESC</button>
-          </div>
-          <h2 class="dossier-title" id="dossier-title"></h2>
-          <div class="dossier-meta">
-            <div id="dossier-addr"></div>
-            <div class="accent" id="dossier-transit"></div>
-          </div>
-          <p class="dossier-tips" id="dossier-tips"></p>
-          <div class="dossier-handles" id="dossier-handles"></div>
-          <div class="dossier-actions">
-            <a class="btn btn-primary btn-full" id="act-dir-here" href="#" target="_blank" rel="noopener">Directions (From My Location)</a>
-            <a class="btn" id="act-dir-icc" href="#" target="_blank" rel="noopener">From ICC Sydney</a>
-            <a class="btn" id="act-gmaps" href="#" target="_blank" rel="noopener">Google Maps</a>
-            <a class="btn" id="act-apple" href="#" target="_blank" rel="noopener">Apple Maps</a>
-            <button class="btn" id="act-copy" type="button">Copy Address</button>
-          </div>
-        </div>
-      </article>
     </section>
-  </main>
+
+    <section class="filter-console" aria-label="Filter Sydney food spots">
+      <div class="filter-row">
+        <label for="q-search" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Search venues, dishes, or handles</label>
+        <input id="q-search" class="search-field" type="search" placeholder="Search venue, dish (banh mi, oysters, croissant), suburb, or @handle..." autocomplete="off" />
+
+        <label for="cuisine-select" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Filter by cuisine</label>
+        <select id="cuisine-select" class="select-field" aria-label="Filter by cuisine"></select>
+
+        <div class="gps-group" role="group" aria-label="Distance filter">
+          <button class="gps-btn" id="btn-locate" type="button">Use My GPS</button>
+          <button class="gps-btn" data-radius="0.5" type="button">500m</button>
+          <button class="gps-btn" data-radius="1.5" type="button">1.5 km</button>
+          <button class="gps-btn" data-radius="3" type="button">3 km</button>
+          <button class="gps-btn active" data-radius="0" type="button">All SYD</button>
+        </div>
+      </div>
+
+      <div class="pill-scroll" id="source-pills" role="group" aria-label="Source and quality filters">
+        <button class="f-pill active" data-source="all" type="button">All Spots</button>
+        <button class="f-pill" data-source="top10" type="button">Top 10</button>
+        <button class="f-pill" data-source="x" type="button">X Threads</button>
+        <button class="f-pill" data-source="tiktok" type="button">TikTok Viral</button>
+        <button class="f-pill" data-source="instagram" type="button">Instagram</button>
+        <button class="f-pill amber" data-source="google_top" type="button">4.5★+ Google</button>
+        <button class="f-pill mint" data-source="deals" type="button">EatClub / First Table</button>
+        <button class="f-pill" data-source="saved" type="button">My Saved (<span id="saved-count">0</span>)</button>
+      </div>
+
+      <div class="curator-row" id="curator-strip" aria-label="Filter by person or creator"></div>
+    </section>
+
+    <div class="status-bar" aria-live="polite">
+      <div id="result-status">Showing all Sydney venues</div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="link-btn" id="btn-origin-toggle" type="button">Origin: ICC Sydney</button>
+        <button class="link-btn" id="btn-reset-filters" type="button" style="display:none;">Reset filters</button>
+      </div>
+    </div>
+
+    <div class="cal-grid">
+      <section aria-label="Venue timeline">
+        <div class="timeline" id="calendar-list"></div>
+      </section>
+
+      <aside class="cal-right" aria-label="Live cluster map and selected venue">
+        <div class="mini-map-card">
+          <div class="mini-map-head">
+            <strong id="mini-map-label">Live Cluster Map · Tap bubbles to expand</strong>
+            <button class="btn btn-primary" id="btn-expand-map" type="button" style="min-height:30px;padding:5px 11px;font-size:12px;">Expand Full Map</button>
+          </div>
+          <div id="map-mini" role="application" aria-label="Sydney food cluster map preview"></div>
+        </div>
+
+        <article class="spotlight-card" id="cal-spotlight" aria-live="polite"></article>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<!-- =================== VIEW 2: FULL-SCREEN INTERACTIVE CLUSTER MAP =================== -->
+<section id="view-map" class="view-panel" aria-label="Full-screen Sydney food map">
+  <div class="fullmap-stage">
+    <div id="map-full" role="application" aria-label="Full-screen interactive clustered map of Sydney food spots"></div>
+
+    <div class="fm-top-bar">
+      <div class="fm-filter-strip">
+        <button class="btn btn-soft" id="fm-back-cal" type="button" style="min-height:32px;padding:5px 10px;font-size:12px;">Back to Calendar</button>
+        <select id="fm-cuisine-select" class="select-field" aria-label="Cuisine filter on map" style="min-height:32px;padding:4px 8px;font-size:12px;"></select>
+        <select id="fm-person-select" class="select-field" aria-label="Person filter on map" style="min-height:32px;padding:4px 8px;font-size:12px;"></select>
+        <button class="f-pill" id="fm-gps-btn" type="button">Near Me</button>
+        <button class="f-pill" id="fm-radius-cycle" type="button">Radius: All</button>
+        <button class="f-pill" id="fm-basemap-btn" type="button">Street Map</button>
+        <button class="f-pill" id="fm-trails-btn" type="button">Trails</button>
+      </div>
+      <div class="fm-filter-strip" id="fm-trails-bar" style="display:none;"></div>
+    </div>
+
+    <div class="fm-dock" id="fm-dock" aria-label="Quick venue switcher"></div>
+
+    <aside class="fm-drawer" id="fm-drawer" aria-live="polite"></aside>
+  </div>
+</section>
+
+<!-- =================== VIEW 3: MAPLE / PARTIFUL MEETUPS =================== -->
+<section id="view-meetups" class="view-panel">
+  <div class="subpage">
+    <div class="hero">
+      <div>
+        <div class="hero-kicker">MAPLE-STYLE IRL MICRO-PLANS · SHAREABLE INVITE LINKS</div>
+        <h1>NeurIPS Food Meetups &amp; Coffee Runs</h1>
+        <p class="hero-sub">Low-pressure ways to grab coffee, banh mi, or dinner with other attendees. Create any meetup to get a shareable invite URL you can post on X, Slack, or WhatsApp.</p>
+      </div>
+      <button class="btn btn-primary" id="meetups-host-btn" type="button">+ Host a Meetup</button>
+    </div>
+    <div class="sub-grid" id="meetups-grid"></div>
+  </div>
+</section>
+
+<!-- =================== VIEW 4: EATCLUB, FIRST TABLE & RESTAURANT PERKS =================== -->
+<section id="view-deals" class="view-panel">
+  <div class="subpage">
+    <div class="hero">
+      <div>
+        <div class="hero-kicker">VERIFIED SYDNEY DINING DEALS &amp; RESTAURANT PROGRAM</div>
+        <h1>EatClub, First Table &amp; NeurIPS Perks</h1>
+        <p class="hero-sub">Verified First Table (50% off early/late food bills) and EatClub (up to 50% off live tables) spots around ICC Sydney, plus our partner claim program for Sydney restaurants.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener">Browse First Table Sydney</a>
+        <a class="btn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener">Browse EatClub Sydney</a>
+        <button class="btn btn-primary" id="deals-claim-btn" type="button">Claim Your Restaurant</button>
+      </div>
+    </div>
+    <div class="sub-grid" id="deals-grid"></div>
+  </div>
+</section>
+
+<!-- =================== MODAL: SYNC TIKTOK / IG / X SAVES (RODEO STYLE) =================== -->
+<div class="modal-bg" id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="sync-title">Sync Your TikTok, IG &amp; X Saves</h2>
+      <button class="btn btn-soft" data-close="sync-modal" type="button">Close</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);">Just like Rodeo &amp; Corner: drop a link to pin a spot with its video attached, or import your TikTok/Instagram saved export JSON or notes list into your personal <strong>My Saved</strong> map layer.</p>
+    <div class="tab-row">
+      <button class="f-pill active" id="tab-drop-link" type="button">Drop a Link</button>
+      <button class="f-pill" id="tab-bulk-sync" type="button">Bulk Import Saves</button>
+    </div>
+    <form id="form-drop-link" style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <label class="field-lbl" for="drop-url">TikTok, Instagram Reel, or X URL</label>
+        <input id="drop-url" class="field-inp" type="url" placeholder="https://www.tiktok.com/@.../video/... or instagram.com/reel/..." required />
+      </div>
+      <div>
+        <label class="field-lbl" for="drop-venue">Restaurant or Cafe Name (matches existing or geocodes in Sydney)</label>
+        <input id="drop-venue" class="field-inp" type="text" placeholder="e.g. Single O, AP Bakery, Ragazzi..." required />
+      </div>
+      <div>
+        <label class="field-lbl" for="drop-note">Why you saved it (optional)</label>
+        <input id="drop-note" class="field-inp" type="text" placeholder="e.g. Crispy pork banh mi + iced coffee" />
+      </div>
+      <button class="btn btn-primary" type="submit">Pin to My Saved Map</button>
+    </form>
+
+    <form id="form-bulk-sync" style="display:none;flex-direction:column;gap:10px;">
+      <div>
+        <label class="field-lbl" for="bulk-file">Upload TikTok / Instagram Export JSON (optional)</label>
+        <input id="bulk-file" class="field-inp" type="file" accept=".json,.txt" />
+      </div>
+      <div>
+        <label class="field-lbl" for="bulk-text">Or paste saved links / Sydney restaurant names (one per line)</label>
+        <textarea id="bulk-text" class="field-ta" placeholder="Single O&#10;Ho Jiak Haymarket&#10;Shadow Baking&#10;Lode Pies"></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit">Match &amp; Sync to My Saved</button>
+    </form>
+  </div>
 </div>
 
-<!-- Google My Maps / Export Modal -->
-<div class="modal-backdrop" id="gmaps-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+<!-- =================== MODAL: HOST A MEETUP (PARTIFUL / MAPLE INVITE) =================== -->
+<div class="modal-bg" id="meetup-modal" role="dialog" aria-modal="true" aria-labelledby="meetup-title">
   <div class="modal">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <span class="kicker">EXPORT FOR PHONE NAVIGATION</span>
-      <button class="dossier-close" id="modal-close" type="button">CLOSE</button>
+    <div class="modal-head">
+      <h2 id="meetup-title">Host a Food Meetup</h2>
+      <button class="btn btn-soft" data-close="meetup-modal" type="button">Close</button>
     </div>
-    <h2 id="modal-title">Open All Spots Inside Google Maps</h2>
-    <p>Import the KML file into <strong>Google My Maps</strong> once (takes 15 seconds) to get a shareable Google Maps URL that loads natively inside the Google Maps iOS &amp; Android apps with all 8 color-coded layers:</p>
-    <ol>
-      <li>Download the <strong>Full KML (84 Venues + 10 Precincts)</strong> or <strong>Top 10 KML</strong> below.</li>
-      <li>Open <a href="https://www.google.com/maps/d/" target="_blank" rel="noopener" style="color:var(--copper);">mymaps.google.com</a> and click <strong>Create a New Map</strong>.</li>
-      <li>Click <strong>Import</strong> on the default layer, drop the <code>.kml</code> file, then click <strong>Share</strong> to get a public Google Maps link.</li>
-      <li><strong>Privacy tip:</strong> Public Google My Maps links display the creator's Google account name. Use a secondary Google account if sharing a My Maps link publicly, or share this page URL directly (zero personal info).</li>
+    <p style="font-size:13px;color:var(--muted);">Creates a shareable Partiful-style invite link you can drop into X, Slack, or group chats. Anyone opening your link sees the venue, time, host note, and Google Maps directions.</p>
+    <form id="form-meetup" style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <label class="field-lbl" for="mu-venue">Venue</label>
+        <select id="mu-venue" class="field-inp" required></select>
+      </div>
+      <div>
+        <label class="field-lbl" for="mu-title">Plan Title</label>
+        <input id="mu-title" class="field-inp" type="text" placeholder="e.g. Pre-poster coffee &amp; banana bread run" required />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <label class="field-lbl" for="mu-time">Day &amp; Time</label>
+          <input id="mu-time" class="field-inp" type="text" placeholder="Sun 7 Dec · 8:00 AM" required />
+        </div>
+        <div>
+          <label class="field-lbl" for="mu-host">Your Handle / Name</label>
+          <input id="mu-host" class="field-inp" type="text" placeholder="@yourhandle" required />
+        </div>
+      </div>
+      <div>
+        <label class="field-lbl" for="mu-note">Quick Note (seats, booking status, vibe)</label>
+        <input id="mu-note" class="field-inp" type="text" placeholder="6 seats booked, DM or meet outside entrance" />
+      </div>
+      <button class="btn btn-primary" type="submit">Create &amp; Copy Shareable Invite Link</button>
+    </form>
+  </div>
+</div>
+
+<!-- =================== MODAL: SHARED MEETUP INVITE VIEWER =================== -->
+<div class="modal-bg" id="invite-modal" role="dialog" aria-modal="true" aria-labelledby="inv-title">
+  <div class="modal" id="invite-modal-body"></div>
+</div>
+
+<!-- =================== MODAL: CLAIM RESTAURANT / LOYALTY COUPON =================== -->
+<div class="modal-bg" id="claim-modal" role="dialog" aria-modal="true" aria-labelledby="claim-title">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="claim-title">Claim Your Restaurant &amp; Add a NeurIPS Perk</h2>
+      <button class="btn btn-soft" data-close="claim-modal" type="button">Close</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);">Own or manage a Sydney venue? Claim your listing to publish a verified NeurIPS attendee coupon (e.g., 15% off with conference badge, complimentary coffee upgrade, or multi-visit loyalty perk).</p>
+    <form id="form-claim" style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <label class="field-lbl" for="cl-venue">Restaurant Name</label>
+        <input id="cl-venue" class="field-inp" type="text" required />
+      </div>
+      <div>
+        <label class="field-lbl" for="cl-offer">Proposed NeurIPS Attendee Coupon / Loyalty Offer</label>
+        <input id="cl-offer" class="field-inp" type="text" placeholder="e.g. 15% off bill or free pastry with NeurIPS 2026 badge" required />
+      </div>
+      <div>
+        <label class="field-lbl" for="cl-contact">Manager Name &amp; Official Business Email / Instagram</label>
+        <input id="cl-contact" class="field-inp" type="text" placeholder="Name · manager@venue.com.au" required />
+      </div>
+      <button class="btn btn-primary" type="submit">Submit Claim Request</button>
+    </form>
+  </div>
+</div>
+
+<!-- =================== MODAL: GOOGLE MY MAPS EXPORT =================== -->
+<div class="modal-bg" id="gmaps-modal" role="dialog" aria-modal="true" aria-labelledby="gmaps-title">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="gmaps-title">Open All Spots in Google Maps</h2>
+      <button class="btn btn-soft" data-close="gmaps-modal" type="button">Close</button>
+    </div>
+    <p style="font-size:13.5px;color:var(--muted);">Import the KML file into <strong>Google My Maps</strong> once (15 seconds) to load all 8 color-coded layers natively inside the Google Maps iOS &amp; Android apps:</p>
+    <ol style="padding-left:20px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px;">
+      <li>Download the <strong>Full KML (__TOTAL_PINS__ pins)</strong> or <strong>Top 10 KML</strong> below.</li>
+      <li>Open <a href="https://www.google.com/maps/d/" target="_blank" rel="noopener" style="color:var(--coral);font-weight:600;">mymaps.google.com</a> -> <strong>Create a New Map</strong> -> <strong>Import</strong> -> drop the `.kml` file.</li>
+      <li><strong>Privacy tip:</strong> Public Google My Maps links display the Google Account display name. Sign in with a secondary/project Gmail account if sharing a My Maps URL publicly, or share this website URL directly (zero personal info).</li>
     </ol>
-    <div class="modal-actions">
-      <button class="btn btn-primary" id="dl-kml-all" type="button">Download Full KML (__TOTAL_PINS__ Pins)</button>
-      <button class="btn" id="dl-kml-top10" type="button">Download Top 10 KML</button>
-      <button class="btn" id="dl-csv" type="button">Download CSV</button>
-      <button class="btn" id="dl-geojson" type="button">Download GeoJSON</button>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:6px;">
+      <a class="btn btn-primary" href="neurips_2026_sydney_food_google_mymaps.kml" download>Download Full KML (__TOTAL_PINS__)</a>
+      <a class="btn" href="neurips_2026_sydney_food_top10.kml" download>Top 10 KML</a>
+      <a class="btn" href="neurips_2026_sydney_food.csv" download>CSV</a>
+      <a class="btn" href="neurips_2026_sydney_food.geojson" download>GeoJSON</a>
     </div>
   </div>
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
-const VENUES = __VENUES_JSON__;
+const BASE_VENUES = __VENUES_JSON__;
 const TRAILS = __TRAILS_JSON__;
-const ICC = VENUES.find(v => v.tier === 'hq');
-const BY_ID = Object.fromEntries(VENUES.map(v => [v.id, v]));
+const ICC = BASE_VENUES.find(v => v.tier === 'hq');
 
-// State
+// Load user-saved spots, interested IDs, and custom meetups from localStorage
+const LS_KEYS = {
+  interested: 'sydtable_interested_v1',
+  saved: 'sydtable_saved_v1',
+  customVenues: 'sydtable_custom_venues_v1',
+  meetups: 'sydtable_meetups_v1',
+};
+
+function readLS(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
+}
+function writeLS(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+let customVenues = readLS(LS_KEYS.customVenues, []);
+let interestedSet = new Set(readLS(LS_KEYS.interested, []));
+let savedMap = readLS(LS_KEYS.saved, {}); // venueId -> { url, note, platform }
+let userMeetups = readLS(LS_KEYS.meetups, []);
+
+const STARTER_MEETUPS = [
+  { id: 'starter-single-o', venueId: 'single-o', title: 'Pre-Keynote Flat White & Banana Bread', time: 'Daily · 7:45 AM', host: 'Open NeurIPS Micro-Plan', note: 'Beat the 8am Reservoir St queue. Walk in together and grab espresso butter banana bread.', isTemplate: true },
+  { id: 'starter-banh-mi', venueId: 'marrickville-pork-roll-darling-sq', title: 'Poster-Break Darling Sq Banh Mi Run', time: 'Daily · 12:15 PM', host: 'Open NeurIPS Micro-Plan', note: '6 min walk from ICC. Crisp pork banh mi with extra pate & chilli.', isTemplate: true },
+  { id: 'starter-ho-jiak', venueId: 'ho-jiak-haymarket', title: 'Haymarket Penang Laksa & Char Koay Teow Table', time: 'Evenings · 6:30 PM', host: 'Open NeurIPS Micro-Plan', note: '12 min walk from ICC. Ideal for 4-6 attendees; book ahead for groups over 2.', isTemplate: true },
+];
+
 const state = {
-  tier: 'all',
-  category: 'all',
+  view: 'calendar',
   query: '',
-  selectedId: null,
+  cuisine: 'all',
+  source: 'all',
+  person: 'all',
+  radiusKm: 0, // 0 = All Sydney
+  originMode: 'icc', // 'icc' | 'gps'
+  userLat: ICC.lat,
+  userLng: ICC.lng,
+  selectedId: 'single-o',
+  basemap: 'street',
   activeTrailId: null,
-  showRings: true,
-  basemap: 'dark',
 };
 
-// Initialize Leaflet Map
-const map = L.map('map', {
-  center: [-33.8742, 151.2065],
-  zoom: 14,
-  zoomControl: true,
-});
+function allVenues() {
+  return [...BASE_VENUES, ...customVenues];
+}
+function byId(id) {
+  return allVenues().find(v => v.id === id);
+}
 
-const tileLayers = {
-  dark: L.layerGroup([
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri · HERE, Garmin, OpenStreetMap',
-      maxNativeZoom: 16,
-      maxZoom: 19,
-    }),
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 16,
-      maxZoom: 19,
-      opacity: 0.9,
-    }),
-  ]),
-  light: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-    attribution: 'Tiles &copy; Esri',
-    maxNativeZoom: 18,
-    maxZoom: 19,
-  }),
-};
-tileLayers.dark.addTo(map);
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
 
-// Walking radius rings around ICC Sydney
-const ringGroup = L.layerGroup().addTo(map);
-[
-  { r: 400, label: '5m walk' },
-  { r: 850, label: '10m walk' },
-  { r: 1650, label: '20m walk' },
-].forEach(ring => {
-  L.circle([ICC.lat, ICC.lng], {
-    radius: ring.r,
-    color: '#D88A3E',
-    weight: 1,
-    opacity: 0.45,
-    dashArray: '4 6',
-    fill: false,
-    interactive: false,
-  }).addTo(ringGroup);
-  // Label at north edge of circle
-  const latOff = ring.r / 111320;
-  L.marker([ICC.lat + latOff, ICC.lng], {
-    interactive: false,
-    icon: L.divIcon({
-      className: '',
-      html: `<div style="font-family:IBM Plex Mono,monospace;font-size:11px;color:#D88A3E;background:#141210;border:1px solid #363029;padding:1px 5px;white-space:nowrap;transform:translate(-50%,-50%);">${ring.label}</div>`,
-      iconSize: [0, 0],
-    }),
-  }).addTo(ringGroup);
-});
+function distFromOrigin(v) {
+  return haversineKm(state.originMode === 'gps' ? state.userLat : ICC.lat, state.originMode === 'gps' ? state.userLng : ICC.lng, v.lat, v.lng);
+}
 
-const markerGroup = L.layerGroup().addTo(map);
-const trailGroup = L.layerGroup().addTo(map);
-const markersById = {};
+function formatDist(km) {
+  if (km < 1) return `${Math.round(km * 1000)}m`;
+  return `${km.toFixed(1)} km`;
+}
 
-function makeIcon(v, isSelected) {
-  const cls = isSelected ? ' active' : '';
-  if (v.tier === 'hq') {
-    return L.divIcon({
-      className: '',
-      html: `<div class="pin-hq${cls}">ICC</div>`,
-      iconSize: [34, 34],
-      iconAnchor: [17, 17],
+function walkMinutes(km) {
+  return Math.max(2, Math.round(km * 1.28 / 4.8 * 60));
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// Compute curator counts across X + TikTok + Instagram
+function getCurators() {
+  const map = new Map();
+  allVenues().forEach(v => {
+    if (v.tier === 'hq') return;
+    (v.creators || []).forEach(c => {
+      const key = c.handle.toLowerCase();
+      if (!map.has(key)) map.set(key, { handle: c.handle, platform: c.platform || 'x', count: 0 });
+      map.get(key).count += 1;
     });
-  }
-  if (v.tier === 'top10') {
-    const num = String(v.rank).padStart(2, '0');
-    return L.divIcon({
-      className: '',
-      html: `<div class="pin-top${cls}">${num}</div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
-  }
-  if (v.tier === 'multi') {
-    return L.divIcon({
-      className: '',
-      html: `<div class="pin-multi${cls}"></div>`,
-      iconSize: [18, 18],
-      iconAnchor: [9, 9],
-    });
-  }
-  if (v.tier === 'precinct') {
-    return L.divIcon({
-      className: '',
-      html: `<div class="pin-precinct${cls}">${escapeHtml(v.name)}</div>`,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0],
-    });
-  }
-  return L.divIcon({
-    className: '',
-    html: `<div class="pin-single${cls}"></div>`,
-    iconSize: [12, 12],
-    iconAnchor: [6, 6],
   });
+  return [...map.values()].sort((a, b) => b.count - a.count || a.handle.localeCompare(b.handle));
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function getFilteredVenues() {
+function getFiltered() {
   const q = state.query.trim().toLowerCase();
   const activeTrail = TRAILS.find(t => t.id === state.activeTrailId);
   const trailSet = activeTrail ? new Set(activeTrail.stops) : null;
 
-  return VENUES.filter(v => {
-    if (v.tier === 'hq') return true;
-    if (trailSet) return trailSet.has(v.id);
+  return allVenues().filter(v => {
+    if (v.tier === 'hq') return false;
+    if (v.tier === 'precinct' && state.cuisine !== 'Food Precincts' && !q) return false;
+    if (trailSet && !trailSet.has(v.id)) return false;
 
-    if (state.tier === 'top10' && v.tier !== 'top10') return false;
-    if (state.tier === 'multi' && !(v.tier === 'top10' || v.tier === 'multi')) return false;
-    if (state.tier === 'walkable' && (v.tier === 'precinct' || v.walk_min > 15)) return false;
-    if (state.tier === 'all' && v.tier === 'precinct' && state.category !== 'Food Precincts') return false;
+    const d = distFromOrigin(v);
+    if (state.radiusKm > 0 && d > state.radiusKm) return false;
 
-    if (state.category !== 'all' && v.category !== state.category) return false;
+    if (state.cuisine !== 'all' && v.cuisine !== state.cuisine) return false;
+
+    const srcs = v.sources || [];
+    if (state.source === 'top10' && v.tier !== 'top10') return false;
+    if (state.source === 'x' && !srcs.includes('x')) return false;
+    if (state.source === 'tiktok' && !srcs.includes('tiktok')) return false;
+    if (state.source === 'instagram' && !srcs.includes('instagram')) return false;
+    if (state.source === 'google_top' && !((v.google_rating || 0) >= 4.5 && (v.google_reviews || 0) >= 400)) return false;
+    if (state.source === 'deals' && !v.deal) return false;
+    if (state.source === 'saved' && !(savedMap[v.id] || interestedSet.has(v.id) || v.isCustom)) return false;
+
+    if (state.person !== 'all') {
+      const hasP = (v.creators || []).some(c => c.handle.toLowerCase() === state.person.toLowerCase());
+      if (!hasP) return false;
+    }
 
     if (q) {
       const hay = [
-        v.name,
-        v.neighborhood,
-        v.category,
-        v.address,
-        v.tips,
-        ...v.handles.map(h => h.handle),
+        v.name, v.neighborhood, v.cuisine, v.address, v.tips, v.recent_review_summary || '',
+        ...(v.creators || []).map(c => c.handle),
+        ...(v.pros || []),
       ].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
+  }).sort((a, b) => {
+    // If GPS distance filter is active, sort nearest first; else rank consensus + Google score
+    if (state.radiusKm > 0) return distFromOrigin(a) - distFromOrigin(b);
+    const ra = a.rank || 999, rb = b.rank || 999;
+    if (ra !== rb) return ra - rb;
+    if ((b.citations || 0) !== (a.citations || 0)) return (b.citations || 0) - (a.citations || 0);
+    return (b.google_rating || 0) - (a.google_rating || 0) || distFromOrigin(a) - distFromOrigin(b);
   });
 }
 
-function renderMarkers(list) {
-  markerGroup.clearLayers();
-  Object.keys(markersById).forEach(k => delete markersById[k]);
+// =================== LEAFLET CLUSTER MAPS (MINI + FULL) ===================
+function createClusterMap(elId, zoom) {
+  const m = L.map(elId, { center: [-33.8752, 151.2045], zoom, zoomControl: elId === 'map-full' });
+  const street = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri', maxNativeZoom: 18, maxZoom: 19,
+  });
+  const dark = L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri', maxNativeZoom: 16, maxZoom: 19,
+    }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 16, maxZoom: 19, opacity: 0.9,
+    }),
+  ]);
+  street.addTo(m);
 
-  // Render single first, then precincts, then multi, then top10 (#01 highest), then HQ on top
-  const zOrder = { single: 100, precinct: 150, multi: 250, top10: 400, hq: 800 };
+  const cluster = L.markerClusterGroup({
+    maxClusterRadius: 46,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    zoomToBoundsOnClick: true,
+    iconCreateFunction: cl => {
+      const cnt = cl.getChildCount();
+      const sz = cnt >= 15 ? 46 : cnt >= 7 ? 42 : 38;
+      return L.divIcon({
+        html: `<div class="cluster-bubble" style="width:${sz}px;height:${sz}px;">${cnt}<small>spots</small></div>`,
+        className: '',
+        iconSize: [sz, sz],
+      });
+    },
+  });
+  cluster.addTo(m);
+  const overlay = L.layerGroup().addTo(m);
+  return { map: m, street, dark, cluster, overlay };
+}
+
+const miniMapObj = createClusterMap('map-mini', 13.5);
+let fullMapObj = null;
+
+function ensureFullMap() {
+  if (!fullMapObj) {
+    fullMapObj = createClusterMap('map-full', 14);
+    fullMapObj.map.zoomControl.setPosition('bottomleft');
+  }
+}
+
+function makeVenuePin(v, isSel) {
+  const sel = isSel ? ' pin-selected' : '';
+  if (v.tier === 'top10') {
+    return L.divIcon({ className: '', html: `<div class="pin-top${sel}">${String(v.rank).padStart(2, '0')}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+  }
+  if (savedMap[v.id] || v.isCustom) {
+    return L.divIcon({ className: '', html: `<div class="pin-saved${sel}">S</div>`, iconSize: [22, 22], iconAnchor: [11, 11] });
+  }
+  if (v.deal) {
+    return L.divIcon({ className: '', html: `<div class="pin-deal${sel}">%</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+  }
+  return L.divIcon({ className: '', html: `<div class="pin-std${sel}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
+}
+
+function syncMapInstance(obj, list) {
+  if (!obj) return;
+  obj.cluster.clearLayers();
+  obj.overlay.clearLayers();
+
+  const oLat = state.originMode === 'gps' ? state.userLat : ICC.lat;
+  const oLng = state.originMode === 'gps' ? state.userLng : ICC.lng;
+  const oLabel = state.originMode === 'gps' ? 'You (GPS)' : 'ICC Sydney';
+
+  L.marker([oLat, oLng], {
+    zIndexOffset: 900,
+    icon: L.divIcon({ className: '', html: `<div class="pin-you">${esc(oLabel)}</div>`, iconSize: [0, 0] }),
+  }).addTo(obj.overlay);
+
+  const ringMeters = state.radiusKm > 0 ? state.radiusKm * 1000 : 1500;
+  L.circle([oLat, oLng], {
+    radius: ringMeters, color: '#D94E2A', weight: 1.5, dashArray: '6 6',
+    fillColor: '#D94E2A', fillOpacity: state.radiusKm > 0 ? 0.07 : 0.03, interactive: false,
+  }).addTo(obj.overlay);
+
+  if (state.activeTrailId) {
+    const tr = TRAILS.find(t => t.id === state.activeTrailId);
+    if (tr) {
+      const pts = tr.stops.map(id => byId(id)).filter(Boolean).map(s => [s.lat, s.lng]);
+      L.polyline(pts, { color: '#D94E2A', weight: 3.5, dashArray: '7 7', opacity: 0.92 }).addTo(obj.overlay);
+    }
+  }
+
   list.forEach(v => {
-    const isSel = v.id === state.selectedId;
-    const rankBoost = v.tier === 'top10' ? (11 - v.rank) * 20 : 0;
-    const m = L.marker([v.lat, v.lng], {
-      icon: makeIcon(v, isSel),
-      zIndexOffset: (zOrder[v.tier] || 100) + rankBoost + (isSel ? 1000 : 0),
-    });
-    const label = v.tier === 'top10'
-      ? `#${String(v.rank).padStart(2,'0')} ${v.name} (${v.citations} cites)`
-      : v.tier === 'hq'
-      ? v.name
-      : `${v.name} · ${v.transit_label}`;
-    m.bindTooltip(escapeHtml(label), {
-      direction: 'top',
-      offset: [0, -12],
-      className: 'editorial-tip',
-    });
+    const m = L.marker([v.lat, v.lng], { icon: makeVenuePin(v, v.id === state.selectedId) });
+    const distTxt = formatDist(distFromOrigin(v));
+    const ratingTxt = v.google_rating ? ` · ${v.google_rating}★` : '';
+    m.bindTooltip(`<strong>${esc(v.name)}</strong><br/>${esc(v.cuisine)} · ${distTxt}${ratingTxt}`, { direction: 'top', offset: [0, -10] });
     m.on('click', () => selectVenue(v.id, false));
-    m.addTo(markerGroup);
-    markersById[v.id] = m;
+    obj.cluster.addLayer(m);
   });
 }
 
-function renderList(list) {
-  const container = document.getElementById('venue-list');
-  const displayList = list.filter(v => v.tier !== 'hq');
-  document.getElementById('visible-summary').textContent = `Showing ${displayList.length} spot${displayList.length === 1 ? '' : 's'}`;
-  document.getElementById('mob-count').textContent = String(displayList.length);
+// =================== RENDER SPOTLIGHT / DRAWER ===================
+function renderSpotlightHTML(v) {
+  if (!v) return `<div class="sp-body"><p style="color:var(--muted);">Select any venue on the list or cluster map to inspect reviews, sentiment, TikToks, and directions.</p></div>`;
+  const distKm = distFromOrigin(v);
+  const wMin = walkMinutes(distKm);
+  const originName = state.originMode === 'gps' ? 'your GPS' : 'ICC Sydney';
+  const isInt = interestedSet.has(v.id);
+  const savedInfo = savedMap[v.id];
+  const dirFromHere = v.urls.directions_from_here;
+  const dirFromIcc = v.urls.directions_from_icc;
 
-  if (displayList.length === 0) {
-    container.innerHTML = `<div style="padding:24px 16px;color:var(--stone);font-family:var(--font-mono);font-size:12px;">No matching venues. Try clearing filters or search terms.</div>`;
+  const photoHtml = v.photo_b64 ? `<img class="sp-photo" src="${v.photo_b64}" alt="${esc(v.name)}" width="400" height="168" />` : '';
+
+  const sentHtml = v.sentiment_score ? `
+    <div class="sent-box">
+      <div class="sent-bar-wrap">
+        <span style="color:var(--mint);">${v.sentiment_score}% Positive</span>
+        <div class="sent-track"><div class="sent-fill" style="width:${v.sentiment_score}%;"></div></div>
+        <span style="color:var(--muted);font-weight:500;">${esc(v.sentiment_label || 'Diner Sentiment')}</span>
+      </div>
+      ${v.recent_review_summary ? `<div class="sent-text">${esc(v.recent_review_summary)}</div>` : ''}
+      ${v.pros && v.pros.length ? `<div class="sent-pros"><strong>Praised for:</strong> ${esc(v.pros.join(' · '))}</div>` : ''}
+      ${v.watch_out ? `<div class="sent-watch"><strong>Watch-out:</strong> ${esc(v.watch_out)}</div>` : ''}
+    </div>` : `
+    <div class="sent-box">
+      <div class="sent-text">${esc(v.tips)}</div>
+    </div>`;
+
+  const dealHtml = v.deal ? `
+    <div class="deal-banner">
+      <div>
+        <strong>${esc(v.deal.badge)}</strong>
+        <span>${esc(v.deal.detail)}</span>
+      </div>
+      <a class="btn btn-primary" href="${esc(v.deal.url)}" target="_blank" rel="noopener" style="min-height:32px;padding:6px 10px;font-size:12px;">Open Deal</a>
+    </div>` : `
+    <div class="deal-banner" style="background:var(--bg);border-color:var(--line);">
+      <div>
+        <strong style="color:var(--ink);">Check EatClub &amp; First Table</strong>
+        <span style="color:var(--muted);">See live off-peak tables nearby in ${esc(v.neighborhood)}</span>
+      </div>
+      <a class="btn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener" style="min-height:30px;padding:5px 9px;font-size:11.5px;">EatClub</a>
+    </div>`;
+
+  const creatorsHtml = (v.creators && v.creators.length)
+    ? `<div class="sp-handles">Recommended by: ${v.creators.map(c =>
+        c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.handle)} (${esc(c.platform.toUpperCase())})</a>`
+              : `<button class="link-btn" data-filter-person="${esc(c.handle)}" type="button">${esc(c.handle)} (${esc(c.platform.toUpperCase())})</button>`
+      ).join(' · ')}</div>`
+    : '';
+
+  const savedBanner = savedInfo ? `
+    <div class="deal-banner" style="background:var(--amber-soft);border-color:rgba(154,85,8,0.22);">
+      <div>
+        <strong style="color:var(--amber);">In Your Saved Places</strong>
+        <span style="color:#6D3C06;">${esc(savedInfo.note || 'Synced from your link')}</span>
+      </div>
+      ${savedInfo.url ? `<a class="btn" href="${esc(savedInfo.url)}" target="_blank" rel="noopener" style="min-height:30px;padding:5px 9px;font-size:11.5px;">Watch Saved</a>` : ''}
+    </div>` : '';
+
+  return `
+    ${photoHtml}
+    <div class="sp-body">
+      <div>
+        <div class="sp-kicker">${v.rank ? `Rank #${String(v.rank).padStart(2, '0')} · ` : ''}${esc(v.cuisine)} · ${esc(v.neighborhood)}</div>
+        <h2 class="sp-title">${esc(v.name)}</h2>
+        <div class="sp-addr">${esc(v.address)} · <strong>${formatDist(distKm)}</strong> (~${wMin}m walk from ${originName})</div>
+      </div>
+
+      <div class="sp-metrics">
+        <div class="sp-metric">
+          <b style="color:var(--amber);">${v.google_rating ? `${v.google_rating}★` : 'N/A'}</b>
+          <span>${v.google_reviews_label ? `${esc(v.google_reviews_label)} Google` : 'Google Reviews'}</span>
+        </div>
+        <div class="sp-metric">
+          <b style="color:var(--mint);">${v.sentiment_score ? `${v.sentiment_score}%` : (v.citations ? `${v.citations}x X` : 'Listed')}</b>
+          <span>${v.sentiment_score ? 'Online Sentiment' : 'Community Pick'}</span>
+        </div>
+        <div class="sp-metric">
+          <b>${esc(v.price || '$$')}</b>
+          <span>${(v.sources || []).map(s => s.toUpperCase().replace('_',' ')).slice(0,2).join(' · ') || 'SYDNEY'}</span>
+        </div>
+      </div>
+
+      ${savedBanner}
+      ${sentHtml}
+      ${v.tips && v.sentiment_score ? `<p style="font-size:12.5px;color:var(--muted);"><strong>Order tip:</strong> ${esc(v.tips)}</p>` : ''}
+      ${dealHtml}
+      ${creatorsHtml}
+
+      <div class="sp-social-links">
+        <a class="act-sm" href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener">Watch TikToks</a>
+        <a class="act-sm" href="${esc(v.urls.instagram_search)}" target="_blank" rel="noopener">Instagram Posts</a>
+        <a class="act-sm" href="${esc(v.urls.google_reviews)}" target="_blank" rel="noopener">Google Reviews &amp; Photos</a>
+      </div>
+
+      <div class="sp-cta-grid">
+        <button class="btn ${isInt ? 'btn-ink' : 'btn-primary'}" data-toggle-int="${esc(v.id)}" type="button">${isInt ? 'Interested (Saved)' : "I'm Interested"}</button>
+        <button class="btn" data-host-venue="${esc(v.id)}" type="button">Host a Meetup</button>
+        <a class="btn btn-ink full" href="${esc(dirFromHere)}" target="_blank" rel="noopener">Directions from My Location (Google Maps)</a>
+        <a class="btn" href="${esc(dirFromIcc)}" target="_blank" rel="noopener">From ICC Sydney</a>
+        <a class="btn" href="${esc(v.urls.apple_maps)}" target="_blank" rel="noopener">Apple Maps</a>
+      </div>
+
+      <div class="claim-foot">
+        <span>Own ${esc(v.name)}? Add a NeurIPS coupon.</span>
+        <button class="link-btn" data-claim-venue="${esc(v.name)}" type="button">Claim Restaurant</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireSpotlightActions(container) {
+  container.querySelectorAll('[data-toggle-int]').forEach(btn => {
+    btn.addEventListener('click', () => toggleInterested(btn.dataset.toggleInt));
+  });
+  container.querySelectorAll('[data-host-venue]').forEach(btn => {
+    btn.addEventListener('click', () => openMeetupModal(btn.dataset.hostVenue));
+  });
+  container.querySelectorAll('[data-claim-venue]').forEach(btn => {
+    btn.addEventListener('click', () => openClaimModal(btn.dataset.claimVenue));
+  });
+  container.querySelectorAll('[data-filter-person]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.person = btn.dataset.filterPerson;
+      renderAll(true);
+      showToast(`Filtered to ${state.person}'s recommendations`);
+    });
+  });
+}
+
+function renderCalendarList(list) {
+  const el = document.getElementById('calendar-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="info-card"><h3>No spots match those filters</h3><p style="color:var(--muted);">Try widening your distance radius, switching cuisine to All Cuisines, or clearing search.</p><button class="btn btn-primary" id="empty-reset" type="button" style="align-self:flex-start;">Reset All Filters</button></div>`;
+    document.getElementById('empty-reset').addEventListener('click', resetFilters);
     return;
   }
 
-  container.innerHTML = displayList.map(v => {
+  el.innerHTML = list.map(v => {
+    const distKm = distFromOrigin(v);
+    const wMin = walkMinutes(distKm);
     const isSel = v.id === state.selectedId;
-    const idxTag = v.tier === 'top10' ? `<span class="venue-index">${String(v.rank).padStart(2,'0')}/10</span>` : '';
-    const badgeCls = v.tier === 'top10' ? 'venue-badge top' : 'venue-badge';
-    const badgeText = v.tier === 'precinct' ? 'PRECINCT' : `${v.citations} CITE${v.citations === 1 ? '' : 'S'}`;
+    const isInt = interestedSet.has(v.id);
+    const srcs = v.sources || [];
+    const byLine = (v.creators && v.creators.length)
+      ? `Recommended by ${v.creators.slice(0, 3).map(c => c.handle).join(', ')}${v.creators.length > 3 ? ` +${v.creators.length - 3}` : ''}`
+      : `${v.neighborhood} · ${v.address}`;
+
+    const thumbHtml = v.photo_b64
+      ? `<img src="${v.photo_b64}" alt="${esc(v.name)}" width="112" height="112" loading="lazy" />${srcs.includes('tiktok') ? '<span class="vc-tt-chip">TikTok</span>' : ''}`
+      : `<div class="vc-mono-cover"><b>${esc(v.name.slice(0, 2).toUpperCase())}</b><span>${esc(v.cuisine.split(' ')[0])}</span></div>`;
+
     return `
-      <div class="venue-item${isSel ? ' selected' : ''}" data-id="${v.id}" role="listitem">
-        <div class="venue-item-top">
-          <div class="venue-name">${idxTag}${escapeHtml(v.name)}</div>
-          <span class="${badgeCls}">${badgeText}</span>
+      <article class="v-card${isSel ? ' selected' : ''}" data-vid="${esc(v.id)}">
+        <div class="vc-main">
+          <div class="vc-kicker">
+            ${v.rank ? `<span class="vc-rank">#${String(v.rank).padStart(2, '0')} Consensus</span> · ` : ''}
+            <span>${formatDist(distKm)} (~${wMin}m walk)</span> · <span>${esc(v.cuisine)}</span> · <span>${esc(v.neighborhood)}</span>
+          </div>
+          <button class="vc-title-btn" data-select="${esc(v.id)}" type="button">${esc(v.name)}</button>
+          <div class="vc-by">${esc(byLine)}</div>
+          <div class="vc-badges">
+            ${v.citations ? `<span class="tag">X · ${v.citations} rec${v.citations === 1 ? '' : 's'}</span>` : ''}
+            ${srcs.includes('tiktok') ? `<span class="tag coral">TikTok Viral</span>` : ''}
+            ${srcs.includes('instagram') ? `<span class="tag">Instagram</span>` : ''}
+            ${v.google_rating ? `<span class="tag amber">${v.google_rating}★ Google${v.google_reviews_label ? ` (${esc(v.google_reviews_label)})` : ''}</span>` : ''}
+            ${v.sentiment_score ? `<span class="tag mint">${v.sentiment_score}% Loved</span>` : ''}
+            ${v.deal ? `<span class="tag mint">${esc(v.deal.badge)}</span>` : ''}
+          </div>
+          <p class="vc-tip">${esc(v.recent_review_summary || v.tips)}</p>
+          <div class="vc-actions">
+            <button class="act-sm${isInt ? ' saved' : ''}" data-card-int="${esc(v.id)}" type="button">${isInt ? 'Interested' : '+ Interested'}</button>
+            <button class="act-sm" data-card-host="${esc(v.id)}" type="button">Host Meetup</button>
+            <a class="act-sm" href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener">Directions</a>
+            <a class="act-sm" href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener">TikToks</a>
+          </div>
         </div>
-        <div class="venue-sub">${escapeHtml(v.category)} · ${escapeHtml(v.neighborhood)} · <span class="transit">${escapeHtml(v.transit_label)}</span></div>
-        <div class="venue-tip">${escapeHtml(v.tips)}</div>
-        <div class="venue-item-actions">
-          <a class="mini-link primary" href="${escapeHtml(v.urls.directions_from_here)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Directions</a>
-          <a class="mini-link" href="${escapeHtml(v.urls.google_maps)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Google Maps</a>
-        </div>
-      </div>
+        <button class="vc-thumb-btn" data-select="${esc(v.id)}" type="button" aria-label="Inspect ${esc(v.name)}">
+          ${thumbHtml}
+        </button>
+      </article>
     `;
   }).join('');
 
-  container.querySelectorAll('.venue-item').forEach(el => {
-    el.addEventListener('click', () => {
-      selectVenue(el.dataset.id, true);
-      if (window.innerWidth <= 860) showMobilePane('map');
-    });
-  });
+  el.querySelectorAll('[data-select]').forEach(b => b.addEventListener('click', () => selectVenue(b.dataset.select, true)));
+  el.querySelectorAll('[data-card-int]').forEach(b => b.addEventListener('click', () => toggleInterested(b.dataset.cardInt)));
+  el.querySelectorAll('[data-card-host]').forEach(b => b.addEventListener('click', () => openMeetupModal(b.dataset.cardHost)));
 }
 
-function selectVenue(id, panTo) {
-  state.selectedId = id;
-  const v = BY_ID[id];
-  if (!v) return;
-
-  const list = getFilteredVenues();
-  renderMarkers(list);
-  renderList(list);
-
-  if (panTo) {
-    map.setView([v.lat, v.lng], Math.max(map.getZoom(), 15), { animate: true });
-  }
-
-  const dossier = document.getElementById('dossier');
-  const photo = document.getElementById('dossier-photo');
-  if (v.photo_b64) {
-    photo.src = v.photo_b64;
-    photo.alt = v.name;
-    photo.style.display = 'block';
-  } else {
-    photo.style.display = 'none';
-  }
-
-  const kicker = v.tier === 'hq'
-    ? 'CONFERENCE ORIGIN · DARLING HARBOUR'
-    : v.tier === 'top10'
-    ? `RANK ${String(v.rank).padStart(2,'0')}/10 · ${v.citations} X CITATIONS · ${v.category.toUpperCase()}`
-    : v.tier === 'precinct'
-    ? `FOOD PRECINCT · ${v.citations} X CITATIONS`
-    : `${v.citations} X CITATION${v.citations === 1 ? '' : 'S'} · ${v.category.toUpperCase()}`;
-
-  document.getElementById('dossier-kicker').textContent = kicker;
-  document.getElementById('dossier-title').textContent = v.name;
-  document.getElementById('dossier-addr').textContent = v.address;
-  document.getElementById('dossier-transit').textContent = v.tier === 'hq'
-    ? 'Conference HQ anchor (walking rings centered here)'
-    : `${v.transit_label} (${v.dist_km} km straight line from ICC)`;
-  document.getElementById('dossier-tips').textContent = v.tips;
-
-  const handlesEl = document.getElementById('dossier-handles');
-  if (v.handles && v.handles.length) {
-    handlesEl.innerHTML = 'Cited by: ' + v.handles.map((h, i) =>
-      h.url ? `<a href="${escapeHtml(h.url)}" target="_blank" rel="noopener">[${i+1}] ${escapeHtml(h.handle)}</a>` : `[${i+1}] ${escapeHtml(h.handle)}`
-    ).join(' · ');
-    handlesEl.style.display = 'block';
-  } else {
-    handlesEl.style.display = 'none';
-  }
-
-  document.getElementById('act-dir-here').href = v.urls.directions_from_here;
-  document.getElementById('act-dir-icc').href = v.urls.directions_from_icc;
-  document.getElementById('act-gmaps').href = v.urls.google_maps;
-  document.getElementById('act-apple').href = v.urls.apple_maps;
-  const copyBtn = document.getElementById('act-copy');
-  copyBtn.textContent = 'Copy Address';
-  copyBtn.onclick = () => {
-    navigator.clipboard.writeText(`${v.name}, ${v.address}`).then(() => {
-      copyBtn.textContent = 'Copied';
-      setTimeout(() => copyBtn.textContent = 'Copy Address', 1400);
-    });
-  };
-
-  dossier.classList.add('open');
-
-  // Scroll sidebar item into view
-  const itemEl = document.querySelector(`.venue-item[data-id="${id}"]`);
-  if (itemEl) itemEl.scrollIntoView({ block: 'nearest' });
-}
-
-function renderTrails() {
-  const grid = document.getElementById('trail-grid');
-  grid.innerHTML = TRAILS.map(t => `
-    <button class="trail-btn${state.activeTrailId === t.id ? ' active' : ''}" data-trail="${t.id}" type="button">
-      ${escapeHtml(t.name)} (${t.stops.length})
+function renderDock(list) {
+  const dock = document.getElementById('fm-dock');
+  dock.innerHTML = list.slice(0, 18).map(v => `
+    <button class="dock-btn${v.id === state.selectedId ? ' active' : ''}" data-dock="${esc(v.id)}" type="button">
+      ${v.photo_b64 ? `<img src="${v.photo_b64}" alt="" width="46" height="46" />` : `<div class="dock-mini-av">${esc(v.name.slice(0, 2).toUpperCase())}</div>`}
+      <div>
+        <b>${v.rank ? `${String(v.rank).padStart(2, '0')} · ` : ''}${esc(v.name)}</b>
+        <span>${formatDist(distFromOrigin(v))}${v.google_rating ? ` · ${v.google_rating}★` : ''}${v.deal ? ' · Deal' : ''}</span>
+      </div>
     </button>
   `).join('');
+  dock.querySelectorAll('[data-dock]').forEach(b => b.addEventListener('click', () => selectVenue(b.dataset.dock, true)));
+}
 
-  grid.querySelectorAll('.trail-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tid = btn.dataset.trail;
-      state.activeTrailId = state.activeTrailId === tid ? null : tid;
-      updateTrailOverlay();
-      refresh(true);
+function renderMeetupsView() {
+  const grid = document.getElementById('meetups-grid');
+  const allM = [...userMeetups, ...STARTER_MEETUPS];
+  grid.innerHTML = allM.map(m => {
+    const v = byId(m.venueId);
+    const vName = v ? v.name : m.venueId;
+    const shareUrl = buildMeetupShareUrl(m);
+    return `
+      <article class="info-card">
+        <div class="vc-kicker"><span class="vc-rank">${esc(m.time)}</span> · <span>${esc(v ? v.neighborhood : 'Sydney')}</span></div>
+        <h3>${esc(m.title)}</h3>
+        <div style="font-size:13px;font-weight:600;">${esc(vName)}</div>
+        <p style="font-size:13px;color:var(--muted);">${esc(m.note)}</p>
+        <div style="font-size:12px;color:var(--muted);">Host: <strong>${esc(m.host)}</strong></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+          <button class="btn btn-primary" data-copy-invite="${esc(shareUrl)}" type="button" style="font-size:12px;padding:6px 11px;min-height:32px;">Copy Invite Link</button>
+          ${v ? `<a class="btn" href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" style="font-size:12px;padding:6px 11px;min-height:32px;">Directions</a>` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+  grid.querySelectorAll('[data-copy-invite]').forEach(b => {
+    b.addEventListener('click', () => {
+      navigator.clipboard.writeText(b.dataset.copyInvite).then(() => showToast('Shareable meetup invite link copied!'));
     });
   });
 }
 
-function updateTrailOverlay() {
-  trailGroup.clearLayers();
-  const bar = document.getElementById('trail-active-bar');
-  const active = TRAILS.find(t => t.id === state.activeTrailId);
-  renderTrails();
-  if (!active) {
-    bar.classList.remove('open');
+function renderDealsView() {
+  const grid = document.getElementById('deals-grid');
+  const dealVenues = allVenues().filter(v => v.deal);
+  grid.innerHTML = dealVenues.map(v => `
+    <article class="info-card">
+      <div class="vc-badges"><span class="tag mint">${esc(v.deal.badge)}</span><span class="tag">${esc(v.cuisine)}</span></div>
+      <h3>${esc(v.name)}</h3>
+      <div style="font-size:12.5px;color:var(--muted);">${esc(v.address)} · ${formatDist(distFromOrigin(v))}</div>
+      <p style="font-size:13px;color:var(--muted);">${esc(v.deal.detail)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+        <a class="btn btn-primary" href="${esc(v.deal.url)}" target="_blank" rel="noopener" style="font-size:12px;min-height:32px;">Open Partner Deal</a>
+        <a class="btn" href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" style="font-size:12px;min-height:32px;">Directions</a>
+      </div>
+    </article>
+  `).join('') + `
+    <article class="info-card" style="background:var(--coral-soft);border-color:rgba(217,78,42,0.25);">
+      <div class="vc-badges"><span class="tag coral">For Sydney Venues</span></div>
+      <h3>Own a Sydney Cafe or Restaurant?</h3>
+      <p style="font-size:13px;color:var(--ink);">Claim your listing to feature a verified NeurIPS 2026 attendee coupon or loyalty perk for 10,000+ researchers in town this week.</p>
+      <button class="btn btn-primary" id="deals-inline-claim" type="button" style="align-self:flex-start;margin-top:auto;">Claim Your Restaurant</button>
+    </article>
+  `;
+  const btn = document.getElementById('deals-inline-claim');
+  if (btn) btn.addEventListener('click', () => openClaimModal(''));
+}
+
+function renderCuratorStrip() {
+  const curators = getCurators();
+  const top = curators.slice(0, 9);
+  const strip = document.getElementById('curator-strip');
+  const colors = ['#D94E2A', '#116B51', '#2563EB', '#9A5508', '#7C3AED', '#0F766E'];
+  strip.innerHTML = `
+    <span class="curator-lbl">By Person:</span>
+    <button class="cur-pill${state.person === 'all' ? ' active' : ''}" data-person="all" type="button" style="padding-left:10px;">Everyone</button>
+    ${top.map((c, idx) => `
+      <button class="cur-pill${state.person.toLowerCase() === c.handle.toLowerCase() ? ' active' : ''}" data-person="${esc(c.handle)}" type="button">
+        <span class="cur-av" style="background:${colors[idx % colors.length]};">${esc(c.handle.replace('@','').slice(0,2).toUpperCase())}</span>
+        <span>${esc(c.handle)}</span>
+        <span style="opacity:0.7;font-family:var(--font-mono);font-size:10.5px;">${c.count}</span>
+      </button>
+    `).join('')}
+    <select id="all-curators-select" class="select-field" aria-label="All recommenders and creators" style="min-height:28px;padding:3px 8px;font-size:12px;">
+      <option value="all">All ${curators.length} People...</option>
+      ${curators.map(c => `<option value="${esc(c.handle)}"${state.person.toLowerCase() === c.handle.toLowerCase() ? ' selected' : ''}>${esc(c.handle)} (${c.platform.toUpperCase()} · ${c.count})</option>`).join('')}
+    </select>
+  `;
+  strip.querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => {
+    state.person = b.dataset.person;
+    renderAll(true);
+  }));
+  document.getElementById('all-curators-select').addEventListener('change', e => {
+    state.person = e.target.value;
+    renderAll(true);
+  });
+
+  // Sync full-map person select
+  const fmP = document.getElementById('fm-person-select');
+  fmP.innerHTML = `<option value="all">Person: Everyone</option>` + curators.map(c => `<option value="${esc(c.handle)}"${state.person.toLowerCase() === c.handle.toLowerCase() ? ' selected' : ''}>${esc(c.handle)} (${c.count})</option>`).join('');
+}
+
+function populateCuisineSelects() {
+  const cuisines = [...new Set(allVenues().filter(v => v.tier !== 'hq').map(v => v.cuisine))].sort();
+  const opts = `<option value="all">Cuisine: All Cuisines</option>` + cuisines.map(c => `<option value="${esc(c)}"${state.cuisine === c ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  document.getElementById('cuisine-select').innerHTML = opts;
+  document.getElementById('fm-cuisine-select').innerHTML = opts;
+}
+
+function populateMeetupVenues() {
+  const sel = document.getElementById('mu-venue');
+  sel.innerHTML = allVenues().filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v =>
+    `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`
+  ).join('');
+}
+
+function renderAll(fitMaps) {
+  const list = getFiltered();
+  if (list.length && !list.some(v => v.id === state.selectedId)) {
+    state.selectedId = list[0].id;
+  }
+  const selV = byId(state.selectedId) || list[0];
+
+  const savedCnt = new Set([...interestedSet, ...Object.keys(savedMap), ...customVenues.map(v => v.id)]).size;
+  document.getElementById('saved-count').textContent = String(savedCnt);
+
+  const originTxt = state.originMode === 'gps' ? 'your live GPS' : 'ICC Sydney';
+  const radiusTxt = state.radiusKm > 0 ? ` within ${state.radiusKm < 1 ? state.radiusKm*1000 + 'm' : state.radiusKm + ' km'} of ${originTxt}` : '';
+  const personTxt = state.person !== 'all' ? ` · curated by ${state.person}` : '';
+  const cuisineTxt = state.cuisine !== 'all' ? ` · ${state.cuisine}` : '';
+  document.getElementById('result-status').innerHTML = `Showing <strong>${list.length} spot${list.length === 1 ? '' : 's'}</strong>${radiusTxt}${cuisineTxt}${personTxt}`;
+  document.getElementById('mini-map-label').textContent = `Live Cluster Map · ${list.length} spots`;
+  document.getElementById('btn-origin-toggle').textContent = `Origin: ${state.originMode === 'gps' ? 'My Live GPS' : 'ICC Sydney'}`;
+
+  const hasFilters = state.query || state.cuisine !== 'all' || state.source !== 'all' || state.person !== 'all' || state.radiusKm > 0 || state.activeTrailId;
+  document.getElementById('btn-reset-filters').style.display = hasFilters ? 'inline' : 'none';
+
+  renderCuratorStrip();
+  renderCalendarList(list);
+  renderDock(list);
+
+  const spotHtml = renderSpotlightHTML(selV);
+  const calSpot = document.getElementById('cal-spotlight');
+  calSpot.innerHTML = spotHtml;
+  wireSpotlightActions(calSpot);
+
+  const fmDrawer = document.getElementById('fm-drawer');
+  fmDrawer.innerHTML = `<button class="fm-drawer-close" id="fm-drawer-close" type="button" aria-label="Hide venue card">Hide</button>` + spotHtml;
+  wireSpotlightActions(fmDrawer);
+  const closeBtn = document.getElementById('fm-drawer-close');
+  if (closeBtn) closeBtn.addEventListener('click', () => fmDrawer.classList.add('collapsed'));
+
+  syncMapInstance(miniMapObj, list);
+  if (fullMapObj) syncMapInstance(fullMapObj, list);
+
+  if (fitMaps && list.length) {
+    const bounds = L.latLngBounds(list.map(v => [v.lat, v.lng]));
+    miniMapObj.map.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 });
+    if (fullMapObj && state.view === 'map') fullMapObj.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+  }
+}
+
+function selectVenue(id, pan) {
+  state.selectedId = id;
+  document.getElementById('fm-drawer').classList.remove('collapsed');
+  renderAll(false);
+  const v = byId(id);
+  if (v && pan) {
+    miniMapObj.map.setView([v.lat, v.lng], Math.max(miniMapObj.map.getZoom(), 15), { animate: true });
+    if (fullMapObj && state.view === 'map') {
+      fullMapObj.map.setView([v.lat, v.lng], Math.max(fullMapObj.map.getZoom(), 15), { animate: true });
+    }
+  }
+}
+
+function toggleInterested(id) {
+  if (interestedSet.has(id)) {
+    interestedSet.delete(id);
+    showToast('Removed from Interested');
+  } else {
+    interestedSet.add(id);
+    showToast('Added to Interested & My Saved');
+  }
+  writeLS(LS_KEYS.interested, [...interestedSet]);
+  renderAll(false);
+}
+
+function resetFilters() {
+  state.query = '';
+  state.cuisine = 'all';
+  state.source = 'all';
+  state.person = 'all';
+  state.radiusKm = 0;
+  state.activeTrailId = null;
+  document.getElementById('q-search').value = '';
+  document.getElementById('cuisine-select').value = 'all';
+  document.getElementById('fm-cuisine-select').value = 'all';
+  document.querySelectorAll('#source-pills .f-pill').forEach(b => b.classList.toggle('active', b.dataset.source === 'all'));
+  document.querySelectorAll('[data-radius]').forEach(b => b.classList.toggle('active', b.dataset.radius === '0'));
+  document.getElementById('fm-radius-cycle').textContent = 'Radius: All';
+  renderAll(true);
+}
+
+// =================== VIEW SWITCHING ===================
+function switchView(viewName) {
+  state.view = viewName;
+  document.body.classList.toggle('view-map', viewName === 'map');
+  document.querySelectorAll('.vs-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === `view-${viewName}`));
+
+  if (viewName === 'map') {
+    ensureFullMap();
+    setTimeout(() => {
+      fullMapObj.map.invalidateSize();
+      syncMapInstance(fullMapObj, getFiltered());
+    }, 60);
+  } else if (viewName === 'calendar') {
+    setTimeout(() => miniMapObj.map.invalidateSize(), 60);
+  } else if (viewName === 'meetups') {
+    renderMeetupsView();
+  } else if (viewName === 'deals') {
+    renderDealsView();
+  }
+}
+
+// =================== GPS LOCATION ===================
+function requestGPS() {
+  if (!navigator.geolocation) {
+    showToast('Browser GPS unavailable; measuring from ICC Sydney.');
     return;
   }
-  const stops = active.stops.map(id => BY_ID[id]).filter(Boolean);
-  const latlngs = stops.map(s => [s.lat, s.lng]);
-  L.polyline(latlngs, {
-    color: '#D88A3E',
-    weight: 3,
-    dashArray: '7 7',
-    opacity: 0.92,
-  }).addTo(trailGroup);
-
-  document.getElementById('trail-active-desc').textContent = `${active.subtitle}: ${stops.map(s => s.name).join(' -> ')}`;
-  document.getElementById('trail-gmaps-link').href = active.google_route_url;
-  bar.classList.add('open');
+  showToast('Locating you in Sydney...');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      state.userLat = pos.coords.latitude;
+      state.userLng = pos.coords.longitude;
+      state.originMode = 'gps';
+      if (state.radiusKm === 0) {
+        state.radiusKm = 1.5;
+        document.querySelectorAll('[data-radius]').forEach(b => b.classList.toggle('active', b.dataset.radius === '1.5'));
+        document.getElementById('fm-radius-cycle').textContent = 'Radius: 1.5 km';
+      }
+      document.getElementById('btn-locate').classList.add('active');
+      document.getElementById('btn-locate').textContent = 'GPS Active';
+      document.getElementById('fm-gps-btn').classList.add('active');
+      renderAll(true);
+      showToast('Distances updated from your current GPS location!');
+    },
+    () => {
+      showToast('GPS permission denied; keeping ICC Sydney as origin.');
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
 }
 
-function fitVisible(list) {
-  if (!list.length) return;
-  const pts = list.map(v => [v.lat, v.lng]);
-  if (pts.length === 1) {
-    map.setView(pts[0], 15);
-  } else {
-    map.fitBounds(L.latLngBounds(pts), { padding: [44, 44], maxZoom: 15 });
-  }
+// =================== MODALS & SYNC / MEETUP / CLAIM ===================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openMeetupModal(venueId) {
+  populateMeetupVenues();
+  if (venueId) document.getElementById('mu-venue').value = venueId;
+  openModal('meetup-modal');
+}
+function openClaimModal(venueName) {
+  document.getElementById('cl-venue').value = venueName || '';
+  openModal('claim-modal');
 }
 
-function refresh(shouldFit) {
-  const list = getFilteredVenues();
-  renderMarkers(list);
-  renderList(list);
-  if (shouldFit) fitVisible(list);
+function buildMeetupShareUrl(m) {
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify(m))));
+  return `${location.origin}${location.pathname}#meetup=${payload}`;
 }
 
-// Event Wiring
-document.querySelectorAll('.pill[data-tier]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.activeTrailId = null;
-    updateTrailOverlay();
-    state.tier = btn.dataset.tier;
-    document.querySelectorAll('.pill[data-tier]').forEach(b => b.classList.toggle('active', b === btn));
-    if (state.tier === 'precincts') {
-      // Show all venues + precincts
-      state.category = 'all';
-      document.getElementById('cat-select').value = 'all';
+function showSharedInvite(m) {
+  const v = byId(m.venueId);
+  const body = document.getElementById('invite-modal-body');
+  body.innerHTML = `
+    <div class="modal-head">
+      <h2 id="inv-title">${esc(m.title)}</h2>
+      <button class="btn btn-soft" data-close="invite-modal" type="button">Close</button>
+    </div>
+    ${v && v.photo_b64 ? `<img src="${v.photo_b64}" alt="${esc(v.name)}" style="width:100%;height:180px;object-fit:cover;border-radius:14px;" />` : ''}
+    <div class="vc-kicker"><span class="vc-rank">${esc(m.time)}</span> · Hosted by <strong>${esc(m.host)}</strong></div>
+    <div style="font-size:15px;font-weight:700;">${esc(v ? v.name : m.venueId)}</div>
+    ${v ? `<div style="font-size:13px;color:var(--muted);">${esc(v.address)}</div>` : ''}
+    <p style="font-size:13.5px;color:var(--ink);background:var(--bg);padding:12px;border-radius:12px;">${esc(m.note)}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary" id="inv-join-btn" type="button">I'm In (Save to My Plans)</button>
+      ${v ? `<a class="btn" href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener">Directions (Google Maps)</a>` : ''}
+    </div>
+  `;
+  body.querySelector('[data-close]').addEventListener('click', () => closeModal('invite-modal'));
+  document.getElementById('inv-join-btn').addEventListener('click', () => {
+    if (v) interestedSet.add(v.id);
+    writeLS(LS_KEYS.interested, [...interestedSet]);
+    if (!userMeetups.some(x => x.id === m.id)) {
+      userMeetups.unshift(m);
+      writeLS(LS_KEYS.meetups, userMeetups);
     }
-    refresh(true);
+    closeModal('invite-modal');
+    renderAll(false);
+    showToast("You're in! Meetup saved to your plans.");
+  });
+  openModal('invite-modal');
+}
+
+async function geocodeSydneyPlace(name) {
+  try {
+    const q = encodeURIComponent(`${name} Sydney NSW Australia`);
+    const r = await fetch(`https://photon.komoot.io/api/?q=${q}&lat=-33.8752&lon=151.1997&limit=1`);
+    const data = await r.json();
+    const feat = data.features && data.features[0];
+    if (feat) {
+      const [lng, lat] = feat.geometry.coordinates;
+      if (lat >= -34.15 && lat <= -33.65 && lng >= 150.85 && lng <= 151.35) {
+        const p = feat.properties || {};
+        const addr = [p.housenumber, p.street, p.district || p.city || 'Sydney'].filter(Boolean).join(' ');
+        return { lat, lng, address: addr || 'Sydney NSW' };
+      }
+    }
+  } catch {}
+  return null;
+}
+
+// =================== WIRE EVENTS ===================
+document.querySelectorAll('.vs-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+document.getElementById('brand-home').addEventListener('click', e => { e.preventDefault(); switchView('calendar'); });
+document.getElementById('btn-expand-map').addEventListener('click', () => switchView('map'));
+document.getElementById('hero-fullmap-btn').addEventListener('click', () => switchView('map'));
+document.getElementById('fm-back-cal').addEventListener('click', () => switchView('calendar'));
+
+document.getElementById('open-sync-btn').addEventListener('click', () => openModal('sync-modal'));
+document.getElementById('hero-sync-btn').addEventListener('click', () => openModal('sync-modal'));
+document.getElementById('open-gmaps-btn').addEventListener('click', () => openModal('gmaps-modal'));
+document.getElementById('hero-gmaps-btn').addEventListener('click', () => openModal('gmaps-modal'));
+document.getElementById('open-meetup-btn').addEventListener('click', () => openMeetupModal(state.selectedId));
+document.getElementById('meetups-host-btn').addEventListener('click', () => openMeetupModal(state.selectedId));
+document.getElementById('deals-claim-btn').addEventListener('click', () => openClaimModal(''));
+
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
+document.querySelectorAll('.modal-bg').forEach(bg => bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-bg.open').forEach(m => m.classList.remove('open')); });
+
+document.getElementById('q-search').addEventListener('input', e => { state.query = e.target.value; renderAll(false); });
+document.getElementById('cuisine-select').addEventListener('change', e => {
+  state.cuisine = e.target.value;
+  document.getElementById('fm-cuisine-select').value = state.cuisine;
+  renderAll(true);
+});
+document.getElementById('fm-cuisine-select').addEventListener('change', e => {
+  state.cuisine = e.target.value;
+  document.getElementById('cuisine-select').value = state.cuisine;
+  renderAll(true);
+});
+document.getElementById('fm-person-select').addEventListener('change', e => {
+  state.person = e.target.value;
+  renderAll(true);
+});
+
+document.querySelectorAll('#source-pills .f-pill').forEach(b => {
+  b.addEventListener('click', () => {
+    state.source = b.dataset.source;
+    document.querySelectorAll('#source-pills .f-pill').forEach(x => x.classList.toggle('active', x === b));
+    renderAll(true);
   });
 });
 
-document.getElementById('cat-select').addEventListener('change', e => {
-  state.activeTrailId = null;
-  updateTrailOverlay();
-  state.category = e.target.value;
-  refresh(true);
+document.querySelectorAll('[data-radius]').forEach(b => {
+  b.addEventListener('click', () => {
+    state.radiusKm = parseFloat(b.dataset.radius);
+    document.querySelectorAll('[data-radius]').forEach(x => x.classList.toggle('active', x === b));
+    document.getElementById('fm-radius-cycle').textContent = state.radiusKm > 0 ? `Radius: ${state.radiusKm < 1 ? state.radiusKm*1000 + 'm' : state.radiusKm + ' km'}` : 'Radius: All';
+    renderAll(true);
+  });
 });
 
-const searchInput = document.getElementById('search');
-const searchClear = document.getElementById('search-clear');
-searchInput.addEventListener('input', e => {
-  state.query = e.target.value;
-  searchClear.style.display = state.query ? 'block' : 'none';
-  if (state.activeTrailId) {
-    state.activeTrailId = null;
-    updateTrailOverlay();
-  }
-  refresh(false);
-});
-searchClear.addEventListener('click', () => {
-  searchInput.value = '';
-  state.query = '';
-  searchClear.style.display = 'none';
-  refresh(false);
+const RADIUS_CYCLE = [0, 0.5, 1.5, 3];
+document.getElementById('fm-radius-cycle').addEventListener('click', () => {
+  const next = RADIUS_CYCLE[(RADIUS_CYCLE.indexOf(state.radiusKm) + 1) % RADIUS_CYCLE.length];
+  state.radiusKm = next;
+  document.querySelectorAll('[data-radius]').forEach(x => x.classList.toggle('active', parseFloat(x.dataset.radius) === next));
+  document.getElementById('fm-radius-cycle').textContent = next > 0 ? `Radius: ${next < 1 ? next*1000 + 'm' : next + ' km'}` : 'Radius: All';
+  renderAll(true);
 });
 
-document.getElementById('trail-clear-btn').addEventListener('click', () => {
-  state.activeTrailId = null;
-  updateTrailOverlay();
-  refresh(true);
-});
-
-document.getElementById('dossier-close').addEventListener('click', () => {
-  document.getElementById('dossier').classList.remove('open');
-  state.selectedId = null;
-  refresh(false);
-});
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    document.getElementById('dossier').classList.remove('open');
-    document.getElementById('gmaps-modal').classList.remove('open');
+document.getElementById('btn-locate').addEventListener('click', requestGPS);
+document.getElementById('fm-gps-btn').addEventListener('click', requestGPS);
+document.getElementById('btn-origin-toggle').addEventListener('click', () => {
+  if (state.originMode === 'icc') requestGPS();
+  else {
+    state.originMode = 'icc';
+    document.getElementById('btn-locate').classList.remove('active');
+    document.getElementById('btn-locate').textContent = 'Use My GPS';
+    renderAll(true);
   }
 });
+document.getElementById('btn-reset-filters').addEventListener('click', resetFilters);
 
-document.getElementById('btn-center-icc').addEventListener('click', () => {
-  map.setView([ICC.lat, ICC.lng], 15, { animate: true });
-  selectVenue(ICC.id, false);
-});
-
-document.getElementById('btn-fit').addEventListener('click', () => {
-  fitVisible(getFilteredVenues());
-});
-
-document.getElementById('btn-rings').addEventListener('click', e => {
-  state.showRings = !state.showRings;
-  if (state.showRings) ringGroup.addTo(map);
-  else map.removeLayer(ringGroup);
-  e.target.textContent = `Rings: ${state.showRings ? 'ON' : 'OFF'}`;
-  e.target.classList.toggle('btn-active', state.showRings);
-});
-
-document.getElementById('btn-basemap').addEventListener('click', e => {
-  if (state.basemap === 'dark') {
-    map.removeLayer(tileLayers.dark);
-    tileLayers.light.addTo(map);
-    state.basemap = 'light';
-    e.target.textContent = 'Street Map';
-  } else {
-    map.removeLayer(tileLayers.light);
-    tileLayers.dark.addTo(map);
+document.getElementById('fm-basemap-btn').addEventListener('click', e => {
+  if (!fullMapObj) return;
+  if (state.basemap === 'street') {
+    fullMapObj.map.removeLayer(fullMapObj.street);
+    fullMapObj.dark.addTo(fullMapObj.map);
     state.basemap = 'dark';
     e.target.textContent = 'Dark Map';
-  }
-});
-
-// Mobile view tabs
-function showMobilePane(pane) {
-  const sidebar = document.getElementById('sidebar');
-  const stage = document.getElementById('map-stage');
-  const tMap = document.getElementById('mob-tab-map');
-  const tList = document.getElementById('mob-tab-list');
-  if (pane === 'list') {
-    sidebar.classList.remove('mobile-hidden');
-    stage.classList.add('mobile-hidden');
-    tList.classList.add('active');
-    tMap.classList.remove('active');
   } else {
-    sidebar.classList.add('mobile-hidden');
-    stage.classList.remove('mobile-hidden');
-    tMap.classList.add('active');
-    tList.classList.remove('active');
-    setTimeout(() => map.invalidateSize(), 60);
+    fullMapObj.map.removeLayer(fullMapObj.dark);
+    fullMapObj.street.addTo(fullMapObj.map);
+    state.basemap = 'street';
+    e.target.textContent = 'Street Map';
   }
-}
-document.getElementById('mob-tab-map').addEventListener('click', () => showMobilePane('map'));
-document.getElementById('mob-tab-list').addEventListener('click', () => showMobilePane('list'));
-
-// Modal & Client-Side KML/CSV/GeoJSON Downloads
-const modal = document.getElementById('gmaps-modal');
-document.getElementById('btn-open-gmaps-modal').addEventListener('click', () => modal.classList.add('open'));
-document.getElementById('modal-close').addEventListener('click', () => modal.classList.remove('open'));
-modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
-
-function downloadBlob(filename, content, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-function xmlEsc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function generateKml(topOnly) {
-  const groups = topOnly ? [
-    ['Conference HQ (ICC Sydney)', VENUES.filter(v => v.tier === 'hq')],
-    ['Top 10 Consensus Food Spots', VENUES.filter(v => v.tier === 'top10')],
-  ] : [
-    ['01 · ICC Sydney & Top 10 Consensus', VENUES.filter(v => v.tier === 'hq' || v.tier === 'top10')],
-    ['02 · Coffee, Cafes & Bakeries', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && (v.category === 'Coffee & Cafes' || v.category === 'Brunch & Bakeries'))],
-    ['03 · Steak, Bistro & Fine Dining', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Steak & Bistro')],
-    ['04 · Asian & Chinatown', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Asian & Chinatown')],
-    ['05 · Casual, Street Food & Seafood', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Casual & Seafood')],
-    ['06 · Desserts, Gelato & CroissantBench', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Desserts & Pastries')],
-    ['07 · Pubs & Wine Bars', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Pubs & Wine Bars')],
-    ['08 · Food Precincts & Suburbs', VENUES.filter(v => v.tier === 'precinct')],
-  ];
-  const foldersXml = groups.map(([name, items]) => `
-    <Folder>
-      <name>${xmlEsc(name)}</name>
-      ${items.map(v => {
-        const pre = v.tier === 'top10' ? `#${String(v.rank).padStart(2,'0')} ` : '';
-        const desc = `${v.category} · ${v.neighborhood}<br/>Address: ${v.address}<br/>From ICC: ${v.transit_label}<br/><br/>${v.tips}<br/><br/><a href="${v.urls.directions_from_icc}">Directions from ICC</a> | <a href="${v.urls.google_maps}">Google Maps</a>`;
-        return `<Placemark><name>${xmlEsc(pre + v.name)}</name><description><![CDATA[${desc}]]></description><Point><coordinates>${v.lng},${v.lat},0</coordinates></Point></Placemark>`;
-      }).join('')}
-    </Folder>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>NeurIPS 2026 Sydney Food Map</name>${foldersXml}</Document></kml>`;
-}
-
-document.getElementById('dl-kml-all').addEventListener('click', () => {
-  downloadBlob('neurips_2026_sydney_food_google_mymaps.kml', generateKml(false), 'application/vnd.google-earth.kml+xml');
 });
-document.getElementById('dl-kml-top10').addEventListener('click', () => {
-  downloadBlob('neurips_2026_sydney_food_top10.kml', generateKml(true), 'application/vnd.google-earth.kml+xml');
+
+// Trails bar on Full Map
+const trailsBar = document.getElementById('fm-trails-bar');
+trailsBar.innerHTML = TRAILS.map(t => `<button class="f-pill" data-trail="${esc(t.id)}" type="button">${esc(t.name)}</button>`).join('') +
+  `<a class="btn btn-primary" id="fm-trail-gmaps" href="#" target="_blank" rel="noopener" style="display:none;min-height:28px;padding:4px 10px;font-size:12px;">Open Route in Google Maps</a>`;
+document.getElementById('fm-trails-btn').addEventListener('click', () => {
+  trailsBar.style.display = trailsBar.style.display === 'none' ? 'flex' : 'none';
 });
-document.getElementById('dl-csv').addEventListener('click', () => {
-  const headers = ['Name','Tier','Rank','Citations','Category','Neighborhood','Address','Latitude','Longitude','Transit from ICC','Tips','Google Maps','Directions from ICC'];
-  const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = [headers.join(','), ...VENUES.map(v => [
-    v.name, v.tier, v.rank || '', v.citations, v.category, v.neighborhood, v.address, v.lat, v.lng, v.transit_label, v.tips, v.urls.google_maps, v.urls.directions_from_icc
-  ].map(esc).join(','))];
-  downloadBlob('neurips_2026_sydney_food.csv', '\\uFEFF' + rows.join('\\n'), 'text/csv;charset=utf-8');
+trailsBar.querySelectorAll('[data-trail]').forEach(b => b.addEventListener('click', () => {
+  state.activeTrailId = state.activeTrailId === b.dataset.trail ? null : b.dataset.trail;
+  trailsBar.querySelectorAll('[data-trail]').forEach(x => x.classList.toggle('active', x.dataset.trail === state.activeTrailId));
+  const link = document.getElementById('fm-trail-gmaps');
+  const active = TRAILS.find(t => t.id === state.activeTrailId);
+  if (active) { link.href = active.google_route_url; link.style.display = 'inline-flex'; }
+  else { link.style.display = 'none'; }
+  renderAll(true);
+}));
+
+// Sync Modal Tabs & Forms
+document.getElementById('tab-drop-link').addEventListener('click', () => {
+  document.getElementById('tab-drop-link').classList.add('active');
+  document.getElementById('tab-bulk-sync').classList.remove('active');
+  document.getElementById('form-drop-link').style.display = 'flex';
+  document.getElementById('form-bulk-sync').style.display = 'none';
 });
-document.getElementById('dl-geojson').addEventListener('click', () => {
-  const fc = {
-    type: 'FeatureCollection',
-    features: VENUES.map(v => ({
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
-      properties: { name: v.name, tier: v.tier, rank: v.rank, citations: v.citations, category: v.category, neighborhood: v.neighborhood, address: v.address, transit_label: v.transit_label, tips: v.tips, google_maps: v.urls.google_maps, directions_from_icc: v.urls.directions_from_icc }
-    }))
+document.getElementById('tab-bulk-sync').addEventListener('click', () => {
+  document.getElementById('tab-bulk-sync').classList.add('active');
+  document.getElementById('tab-drop-link').classList.remove('active');
+  document.getElementById('form-bulk-sync').style.display = 'flex';
+  document.getElementById('form-drop-link').style.display = 'none';
+});
+
+document.getElementById('form-drop-link').addEventListener('submit', async e => {
+  e.preventDefault();
+  const url = document.getElementById('drop-url').value.trim();
+  const vName = document.getElementById('drop-venue').value.trim();
+  const note = document.getElementById('drop-note').value.trim();
+  const existing = allVenues().find(v => v.tier !== 'hq' && v.name.toLowerCase().includes(vName.toLowerCase()));
+  if (existing) {
+    savedMap[existing.id] = { url, note: note || 'Saved from social link', platform: url.includes('tiktok') ? 'tiktok' : url.includes('insta') ? 'instagram' : 'x' };
+    writeLS(LS_KEYS.saved, savedMap);
+    state.selectedId = existing.id;
+    closeModal('sync-modal');
+    e.target.reset();
+    renderAll(true);
+    showToast(`Pinned ${existing.name} to My Saved!`);
+  } else {
+    showToast(`Geocoding ${vName} in Sydney...`);
+    const geo = await geocodeSydneyPlace(vName);
+    if (!geo) { showToast(`Could not locate "${vName}" in Sydney. Try adding a suburb.`); return; }
+    const nid = 'custom-' + Date.now();
+    const dKm = haversineKm(ICC.lat, ICC.lng, geo.lat, geo.lng);
+    const destQ = encodeURIComponent(`${vName}, ${geo.address}`);
+    customVenues.push({
+      id: nid, canonical_name: vName, name: vName, rank: null, tier: 'single', citations: 0,
+      category: 'Saved Spot', cuisine: 'Coffee & Brunch', neighborhood: 'Sydney', address: geo.address,
+      lat: geo.lat, lng: geo.lng, dist_km: Number(dKm.toFixed(2)), walk_min: walkMinutes(dKm),
+      transit_label: `${formatDist(dKm)} from ICC`, tips: note || 'Pinned from your TikTok/IG link.',
+      sources: [url.includes('tiktok') ? 'tiktok' : url.includes('insta') ? 'instagram' : 'x'],
+      creators: [], isCustom: true,
+      urls: {
+        google_maps: `https://www.google.com/maps/search/?api=1&query=${destQ}`,
+        directions_from_icc: `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('ICC Sydney')}&destination=${destQ}`,
+        directions_from_here: `https://www.google.com/maps/dir/?api=1&destination=${destQ}`,
+        apple_maps: `https://maps.apple.com/?daddr=${geo.lat},${geo.lng}&q=${encodeURIComponent(vName)}`,
+        tiktok_search: url.includes('tiktok') ? url : `https://www.tiktok.com/search?q=${encodeURIComponent(vName + ' Sydney')}`,
+        instagram_search: url.includes('insta') ? url : `https://www.google.com/search?q=site:instagram.com+${encodeURIComponent(vName + ' Sydney')}`,
+        google_reviews: `https://www.google.com/maps/search/?api=1&query=${destQ}`,
+      },
+    });
+    savedMap[nid] = { url, note: note || 'Saved from link' };
+    writeLS(LS_KEYS.customVenues, customVenues);
+    writeLS(LS_KEYS.saved, savedMap);
+    state.selectedId = nid;
+    closeModal('sync-modal');
+    e.target.reset();
+    renderAll(true);
+    showToast(`Added & pinned ${vName} onto your Sydney map!`);
+  }
+});
+
+document.getElementById('form-bulk-sync').addEventListener('submit', async e => {
+  e.preventDefault();
+  let raw = document.getElementById('bulk-text').value;
+  const f = document.getElementById('bulk-file').files[0];
+  if (f) raw += '\n' + await f.text();
+  const lower = raw.toLowerCase();
+  let matched = 0;
+  allVenues().forEach(v => {
+    if (v.tier === 'hq' || v.tier === 'precinct') return;
+    if (v.name.length >= 4 && lower.includes(v.name.toLowerCase())) {
+      savedMap[v.id] = savedMap[v.id] || { url: '', note: 'Imported from saved list' };
+      matched++;
+    }
+  });
+  writeLS(LS_KEYS.saved, savedMap);
+  closeModal('sync-modal');
+  e.target.reset();
+  if (matched > 0) {
+    state.source = 'saved';
+    document.querySelectorAll('#source-pills .f-pill').forEach(x => x.classList.toggle('active', x.dataset.source === 'saved'));
+    renderAll(true);
+    showToast(`Matched & pinned ${matched} Sydney spots to My Saved!`);
+  } else {
+    showToast('No matching Sydney venue names found in pasted text/file.');
+  }
+});
+
+document.getElementById('form-meetup').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = {
+    id: 'mu-' + Date.now(),
+    venueId: document.getElementById('mu-venue').value,
+    title: document.getElementById('mu-title').value.trim(),
+    time: document.getElementById('mu-time').value.trim(),
+    host: document.getElementById('mu-host').value.trim(),
+    note: document.getElementById('mu-note').value.trim() || 'Meet outside the entrance!',
   };
-  downloadBlob('neurips_2026_sydney_food.geojson', JSON.stringify(fc, null, 2), 'application/geo+json');
+  userMeetups.unshift(m);
+  writeLS(LS_KEYS.meetups, userMeetups);
+  const url = buildMeetupShareUrl(m);
+  navigator.clipboard.writeText(url).catch(() => {});
+  closeModal('meetup-modal');
+  e.target.reset();
+  renderMeetupsView();
+  showSharedInvite(m);
+  showToast('Meetup created & invite link copied!');
+});
+
+document.getElementById('form-claim').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = document.getElementById('cl-venue').value.trim();
+  const offer = document.getElementById('cl-offer').value.trim();
+  const contact = document.getElementById('cl-contact').value.trim();
+  const issueUrl = `https://github.com/SassDude/neurips-2026-sydney-food-map/issues/new?title=${encodeURIComponent('Restaurant Claim: ' + v)}&body=${encodeURIComponent(`**Venue:** ${v}\n**Proposed NeurIPS Offer / Coupon:** ${offer}\n**Contact:** ${contact}`)}`;
+  window.open(issueUrl, '_blank', 'noopener');
+  closeModal('claim-modal');
+  e.target.reset();
+  showToast('Opened claim submission form!');
 });
 
 // Boot
-renderTrails();
-refresh(false);
-// Focus nicely on inner Sydney (ICC + CBD + Surry Hills + Haymarket + Barangaroo)
-map.setView([-33.8742, 151.2065], 14);
-const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
-if (hashParams.get('venue') && BY_ID[hashParams.get('venue')]) {
-  selectVenue(hashParams.get('venue'), true);
-} else if (hashParams.get('trail') && TRAILS.some(t => t.id === hashParams.get('trail'))) {
-  state.activeTrailId = hashParams.get('trail');
-  updateTrailOverlay();
-  refresh(true);
+populateCuisineSelects();
+populateMeetupVenues();
+renderAll(false);
+
+// Deep-link support (#meetup=..., #venue=..., #map)
+if (location.hash.startsWith('#meetup=')) {
+  try {
+    const raw = location.hash.slice('#meetup='.length);
+    const m = JSON.parse(decodeURIComponent(escape(atob(raw))));
+    showSharedInvite(m);
+  } catch {}
+} else if (location.hash === '#map') {
+  switchView('map');
+} else if (location.hash.startsWith('#venue=')) {
+  const vid = location.hash.slice('#venue='.length);
+  if (byId(vid)) selectVenue(vid, true);
 }
 </script>
 </body>
