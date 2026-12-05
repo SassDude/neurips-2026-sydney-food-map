@@ -1,0 +1,23 @@
+# NeurIPS 2026 Sydney Food Citation Atlas
+
+Interactive, zero-API-key Sydney dining map and Google My Maps pack compiled from audited X/Twitter recommendation threads for NeurIPS 2026 attendees at ICC Sydney.
+
+- **Live Interactive Map:** https://sassdude.github.io/neurips-2026-sydney-food-map/
+- **Google My Maps KML (All 95 pins, 8 layers):** `neurips_2026_sydney_food_google_mymaps.kml`
+- **Google My Maps KML (Top 10 + ICC only):** `neurips_2026_sydney_food_top10.kml`
+- **CSV / GeoJSON:** `neurips_2026_sydney_food.csv` · `neurips_2026_sydney_food.geojson`
+
+## Importing into Google My Maps
+
+1. Download `neurips_2026_sydney_food_google_mymaps.kml` (or `neurips_2026_sydney_food_top10.kml`).
+2. Open [mymaps.google.com](https://www.google.com/maps/d/) -> **Create a New Map** -> **Import** -> drop the `.kml` file.
+3. Click **Share** to open it inside the Google Maps iOS/Android app.
+
+> **Privacy note:** Public Google My Maps links display the owner's Google Account name. Use a secondary/project Google account if you share a My Maps URL publicly, or share the GitHub Pages interactive atlas URL directly (zero personal info attached).
+
+## Automatic X (Twitter) Sync
+
+This repo includes `.github/workflows/sync-x.yml`, which runs every 6 hours (`0 */6 * * *`) via `scripts/sync_from_x.py`:
+
+- **Automated mode (X API v2):** Add an `X_BEARER_TOKEN` secret under **Settings -> Secrets and variables -> Actions**. The workflow automatically fetches new NeurIPS Sydney food posts, deduplicates against `seen_tweet_ids`, updates venue citations, rebuilds `index.html` + `.kml` + `.csv` + `.geojson`, and redeploys GitHub Pages.
+- **Manual/Local ingest mode:** Run `python scripts/sync_from_x.py --ingest new_posts.json` locally and push.

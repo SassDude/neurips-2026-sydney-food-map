@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NeurIPS 2026 Sydney Food Atlas · 39 Audited X Threads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  :root {
+    --bg: #141210;
+    --panel: #1B1815;
+    --featured: #211C17;
+    --rule: #363029;
+    --rule-strong: #4C4339;
+    --bone: #F2EBE0;
+    --body: #E3DBCF;
+    --stone: #B8AFA2;
+    --copper: #D88A3E;
+    --copper-hover: #E69C53;
+    --font-display: "Cormorant Garamond", Georgia, serif;
+    --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--bone);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    width: 100%;
+    max-width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-top: 3px solid var(--copper);
+    overflow: hidden;
+  }
+
+  /* Masthead */
+  .masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 20px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--rule);
+    z-index: 20;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--copper);
+    font-variant-numeric: tabular-nums;
+  }
+  .title {
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 2.2vw, 1.95rem);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    color: var(--bone);
+  }
+  .masthead-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--bone);
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .btn:hover, .btn:focus-visible {
+    background: var(--featured);
+    border-color: var(--copper);
+    outline: none;
+  }
+  .btn-primary {
+    background: var(--copper);
+    color: var(--bg);
+    border-color: var(--copper);
+    font-weight: 600;
+  }
+  .btn-primary:hover, .btn-primary:focus-visible {
+    background: var(--copper-hover);
+    border-color: var(--copper-hover);
+    color: var(--bg);
+  }
+  .btn-active {
+    background: var(--featured);
+    border-color: var(--copper);
+    color: var(--copper);
+  }
+
+  /* Workspace Split */
+  .workspace {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    position: relative;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--bg);
+    border-right: 1px solid var(--rule);
+    z-index: 15;
+  }
+
+  .controls {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--panel);
+  }
+
+  .search-wrap {
+    position: relative;
+  }
+  .search-input {
+    width: 100%;
+    padding: 9px 32px 9px 11px;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    color: var(--bone);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    border-radius: 0;
+  }
+  .search-input::placeholder {
+    color: var(--stone);
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--copper);
+  }
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--stone);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 6px;
+    display: none;
+  }
+
+  .tier-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill {
+    padding: 5px 9px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--body);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .pill:hover {
+    border-color: var(--copper);
+  }
+  .pill.active {
+    background: var(--copper);
+    color: var(--bg);
+    border-color: var(--copper);
+    font-weight: 600;
+  }
+
+  .cat-select {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--bg);
+    color: var(--bone);
+    border: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    border-radius: 0;
+    cursor: pointer;
+  }
+  .cat-select:focus {
+    outline: none;
+    border-color: var(--copper);
+  }
+
+  /* Curated Trails Strip */
+  .trails-box {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg);
+  }
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--stone);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .trail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .trail-btn {
+    text-align: left;
+    padding: 6px 8px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    color: var(--body);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 0;
+  }
+  .trail-btn:hover {
+    border-color: var(--copper);
+  }
+  .trail-btn.active {
+    background: var(--featured);
+    border-color: var(--copper);
+    color: var(--copper);
+    border-left: 3px solid var(--copper);
+  }
+  .trail-active-bar {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--featured);
+    border: 1px solid var(--copper);
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .trail-active-bar.open {
+    display: flex;
+  }
+  .trail-active-desc {
+    font-size: 12px;
+    color: var(--body);
+  }
+  .trail-active-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Results List */
+  .list-meta {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--stone);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .venue-list {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .venue-list::-webkit-scrollbar { width: 7px; }
+  .venue-list::-webkit-scrollbar-track { background: var(--bg); }
+  .venue-list::-webkit-scrollbar-thumb { background: var(--rule-strong); }
+
+  .venue-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg);
+    cursor: pointer;
+    transition: background 100ms ease;
+  }
+  .venue-item:hover {
+    background: var(--panel);
+  }
+  .venue-item.selected {
+    background: var(--featured);
+    border-left: 3px solid var(--copper);
+    padding-left: 13px;
+  }
+  .venue-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+  .venue-index {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--copper);
+    font-variant-numeric: tabular-nums;
+    margin-right: 6px;
+  }
+  .venue-name {
+    font-family: var(--font-display);
+    font-size: 1.28rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--bone);
+  }
+  .venue-badge {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 2px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    background: var(--panel);
+    color: var(--stone);
+    border: 1px solid var(--rule);
+  }
+  .venue-badge.top {
+    background: var(--copper);
+    color: var(--bg);
+    border-color: var(--copper);
+  }
+  .venue-sub {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--stone);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+  .venue-sub .transit {
+    color: var(--copper);
+  }
+  .venue-tip {
+    font-size: 13px;
+    color: var(--body);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .venue-item-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .mini-link {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--bone);
+    text-decoration: none;
+    padding: 3px 8px;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+  }
+  .mini-link:hover {
+    border-color: var(--copper);
+    color: var(--copper);
+  }
+  .mini-link.primary {
+    background: var(--copper);
+    color: var(--bg);
+    border-color: var(--copper);
+    font-weight: 600;
+  }
+  .mini-link.primary:hover {
+    background: var(--copper-hover);
+    color: var(--bg);
+  }
+
+  /* Map Container */
+  .map-stage {
+    position: relative;
+    min-height: 0;
+    background: #100f0e;
+  }
+  #map {
+    width: 100%;
+    height: 100%;
+    background: #100f0e;
+  }
+
+  /* Floating Map Controls Bar (flat architectural) */
+  .map-hud {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 600;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100% - 64px);
+  }
+
+  /* Selected Venue Dossier Drawer on Map */
+  .dossier {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 360px;
+    max-width: calc(100% - 24px);
+    max-height: calc(100% - 76px);
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--rule-strong);
+    border-top: 3px solid var(--copper);
+    z-index: 650;
+    display: none;
+  }
+  .dossier.open {
+    display: block;
+  }
+  .dossier-photo {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    display: block;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dossier-body {
+    padding: 14px 16px;
+  }
+  .dossier-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .dossier-kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--copper);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+  .dossier-close {
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    color: var(--bone);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 2px 8px;
+    cursor: pointer;
+  }
+  .dossier-close:hover {
+    border-color: var(--copper);
+    color: var(--copper);
+  }
+  .dossier-title {
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.05;
+    color: var(--bone);
+    margin-bottom: 6px;
+  }
+  .dossier-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--stone);
+    padding: 8px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .dossier-meta .accent {
+    color: var(--copper);
+    font-weight: 500;
+  }
+  .dossier-tips {
+    font-size: 13.5px;
+    color: var(--body);
+    margin-bottom: 12px;
+    line-height: 1.48;
+  }
+  .dossier-handles {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--stone);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .dossier-handles a {
+    color: var(--stone);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .dossier-handles a:hover {
+    color: var(--copper);
+  }
+  .dossier-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .dossier-actions .btn-full {
+    grid-column: 1 / -1;
+  }
+
+  /* Custom Leaflet Pins */
+  .pin-hq {
+    width: 34px;
+    height: 34px;
+    background: var(--bone);
+    color: var(--bg);
+    border: 2px solid var(--copper);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: -0.02em;
+  }
+  .pin-top {
+    width: 28px;
+    height: 28px;
+    background: var(--copper);
+    color: var(--bg);
+    border: 2px solid var(--bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .pin-top.active, .pin-multi.active, .pin-single.active, .pin-precinct.active {
+    outline: 2px solid var(--bone);
+    transform: scale(1.18);
+  }
+  .pin-multi {
+    width: 18px;
+    height: 18px;
+    background: var(--bone);
+    border: 2px solid var(--copper);
+    border-radius: 50%;
+  }
+  .pin-single {
+    width: 12px;
+    height: 12px;
+    background: #8E7F6F;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+  }
+  .pin-precinct {
+    padding: 2px 6px;
+    background: var(--bg);
+    color: var(--stone);
+    border: 1px solid var(--stone);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Leaflet Tooltip Styling */
+  .leaflet-tooltip.editorial-tip {
+    background: var(--bg);
+    color: var(--bone);
+    border: 1px solid var(--copper);
+    border-radius: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 4px 8px;
+    box-shadow: none;
+  }
+  .leaflet-tooltip-top.editorial-tip::before {
+    border-top-color: var(--copper);
+  }
+  .leaflet-control-zoom a {
+    background: var(--panel) !important;
+    color: var(--bone) !important;
+    border-color: var(--rule) !important;
+    border-radius: 0 !important;
+  }
+  .leaflet-control-zoom a:hover {
+    background: var(--featured) !important;
+    color: var(--copper) !important;
+  }
+  .leaflet-control-attribution {
+    background: rgba(20, 18, 16, 0.88) !important;
+    color: var(--stone) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+  }
+  .leaflet-control-attribution a {
+    color: var(--copper) !important;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(12, 10, 9, 0.82);
+    z-index: 1200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .modal {
+    width: 560px;
+    max-width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--rule-strong);
+    border-top: 3px solid var(--copper);
+    padding: 20px 22px;
+  }
+  .modal h2 {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    margin-bottom: 8px;
+  }
+  .modal p, .modal li {
+    color: var(--body);
+    font-size: 13.5px;
+    margin-bottom: 8px;
+  }
+  .modal ol {
+    padding-left: 20px;
+    margin-bottom: 14px;
+  }
+  .modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* Mobile Switcher */
+  .mobile-tabs {
+    display: none;
+    border-bottom: 1px solid var(--rule);
+    background: var(--panel);
+  }
+  .mobile-tabs button {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--stone);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+  .mobile-tabs button.active {
+    color: var(--copper);
+    border-bottom-color: var(--copper);
+    background: var(--bg);
+  }
+
+  /* Map Legend (bottom-left) */
+  .map-legend {
+    position: absolute;
+    left: 12px;
+    bottom: 24px;
+    z-index: 600;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    background: rgba(20, 18, 16, 0.94);
+    border: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--stone);
+    pointer-events: none;
+  }
+  .leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .leg-swatch-hq {
+    width: 12px; height: 12px; background: var(--bone); border: 2px solid var(--copper); display: inline-block;
+  }
+  .leg-swatch-top {
+    width: 12px; height: 12px; background: var(--copper); border: 1px solid var(--bg); display: inline-block;
+  }
+  .leg-swatch-multi {
+    width: 10px; height: 10px; background: var(--bone); border: 2px solid var(--copper); border-radius: 50%; display: inline-block;
+  }
+  .leg-swatch-single {
+    width: 8px; height: 8px; background: #8E7F6F; border-radius: 50%; display: inline-block;
+  }
+
+  @media (max-width: 860px) {
+    .masthead {
+      padding: 8px 10px;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+    .brand {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .kicker {
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .title {
+      font-size: 1.25rem;
+    }
+    .masthead-actions {
+      flex-shrink: 0;
+    }
+    .masthead-actions .hide-sm {
+      display: none;
+    }
+    .masthead-actions .btn {
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .mobile-tabs {
+      display: flex;
+      width: 100%;
+    }
+    .mobile-tabs button {
+      padding: 9px 6px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+    .app {
+      grid-template-rows: auto auto 1fr;
+    }
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sidebar, .map-stage {
+      min-width: 0;
+      width: 100%;
+    }
+    .sidebar.mobile-hidden {
+      display: none;
+    }
+    .map-stage.mobile-hidden {
+      display: none;
+    }
+    .map-hud {
+      top: 10px;
+      right: 8px;
+      gap: 4px;
+      max-width: calc(100% - 50px);
+    }
+    .map-hud .btn {
+      padding: 5px 7px;
+      font-size: 11px;
+    }
+    .map-legend {
+      left: 8px;
+      bottom: 24px;
+      gap: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    .dossier {
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      width: auto;
+      max-height: 62%;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="masthead">
+    <div class="brand">
+      <div class="kicker">__KICKER_TEXT__</div>
+      <h1 class="title">Sydney Food Citation Atlas</h1>
+    </div>
+    <div class="masthead-actions">
+      <button class="btn hide-sm" id="btn-center-icc" type="button">Center ICC</button>
+      <button class="btn btn-primary" id="btn-open-gmaps-modal" type="button">Google Maps</button>
+    </div>
+  </header>
+
+  <nav class="mobile-tabs" aria-label="View switcher">
+    <button id="mob-tab-map" class="active" type="button">Map View</button>
+    <button id="mob-tab-list" type="button">List (<span id="mob-count">__VENUE_COUNT__</span>)</button>
+  </nav>
+
+  <main class="workspace">
+    <aside class="sidebar mobile-hidden" id="sidebar">
+      <div class="controls">
+        <div class="search-wrap">
+          <input id="search" class="search-input" type="search" placeholder="Search venue, dish (banh mi, oysters), suburb, @handle..." autocomplete="off" />
+          <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">CLR</button>
+        </div>
+
+        <div class="tier-row" role="group" aria-label="Tier filter">
+          <button class="pill active" data-tier="all" type="button">All (__VENUE_COUNT__)</button>
+          <button class="pill" data-tier="top10" type="button">Top 10</button>
+          <button class="pill" data-tier="multi" type="button">2+ Cites (__MULTI_COUNT__)</button>
+          <button class="pill" data-tier="walkable" type="button">&le;15m Walk</button>
+          <button class="pill" data-tier="precincts" type="button">+ Precincts</button>
+        </div>
+
+        <select id="cat-select" class="cat-select" aria-label="Filter by category">
+          <option value="all">Category: All Categories</option>
+          <option value="Coffee & Cafes">Coffee &amp; Cafes</option>
+          <option value="Brunch & Bakeries">Brunch &amp; Bakeries</option>
+          <option value="Steak & Bistro">Steak &amp; Bistro</option>
+          <option value="Asian & Chinatown">Asian &amp; Chinatown</option>
+          <option value="Casual & Seafood">Casual &amp; Seafood</option>
+          <option value="Desserts & Pastries">Desserts &amp; Pastries</option>
+          <option value="Pubs & Wine Bars">Pubs &amp; Wine Bars</option>
+          <option value="Food Precincts">Food Precincts &amp; Suburbs</option>
+        </select>
+      </div>
+
+      <div class="trails-box">
+        <div class="section-label">
+          <span>Curated Walking Trails</span>
+          <span style="color: var(--copper);">Multi-Stop Google Maps</span>
+        </div>
+        <div class="trail-grid" id="trail-grid"></div>
+        <div class="trail-active-bar" id="trail-active-bar">
+          <div class="trail-active-desc" id="trail-active-desc"></div>
+          <div class="trail-active-actions">
+            <a class="btn btn-primary" id="trail-gmaps-link" href="#" target="_blank" rel="noopener">Open Route in Google Maps</a>
+            <button class="btn" id="trail-clear-btn" type="button">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="list-meta">
+        <span id="visible-summary">Showing __VENUE_COUNT__ venues</span>
+        <span>Origin: ICC Sydney</span>
+      </div>
+
+      <div class="venue-list" id="venue-list" role="list"></div>
+    </aside>
+
+    <section class="map-stage" id="map-stage">
+      <div id="map" role="application" aria-label="Interactive map of Sydney food recommendations for NeurIPS 2026"></div>
+
+      <div class="map-hud">
+        <button class="btn btn-active" id="btn-rings" type="button">Rings: ON</button>
+        <button class="btn" id="btn-basemap" type="button">Dark Map</button>
+        <button class="btn" id="btn-fit" type="button">Fit All</button>
+      </div>
+
+      <div class="map-legend" aria-hidden="true">
+        <span class="leg-item"><i class="leg-swatch-hq"></i>ICC HQ</span>
+        <span class="leg-item"><i class="leg-swatch-top"></i>Top 10</span>
+        <span class="leg-item"><i class="leg-swatch-multi"></i>2+ Cites</span>
+        <span class="leg-item"><i class="leg-swatch-single"></i>1 Cite</span>
+      </div>
+
+      <article class="dossier" id="dossier" aria-live="polite">
+        <img class="dossier-photo" id="dossier-photo" alt="" style="display:none;" />
+        <div class="dossier-body">
+          <div class="dossier-head">
+            <div class="dossier-kicker" id="dossier-kicker"></div>
+            <button class="dossier-close" id="dossier-close" type="button" aria-label="Close details">ESC</button>
+          </div>
+          <h2 class="dossier-title" id="dossier-title"></h2>
+          <div class="dossier-meta">
+            <div id="dossier-addr"></div>
+            <div class="accent" id="dossier-transit"></div>
+          </div>
+          <p class="dossier-tips" id="dossier-tips"></p>
+          <div class="dossier-handles" id="dossier-handles"></div>
+          <div class="dossier-actions">
+            <a class="btn btn-primary btn-full" id="act-dir-here" href="#" target="_blank" rel="noopener">Directions (From My Location)</a>
+            <a class="btn" id="act-dir-icc" href="#" target="_blank" rel="noopener">From ICC Sydney</a>
+            <a class="btn" id="act-gmaps" href="#" target="_blank" rel="noopener">Google Maps</a>
+            <a class="btn" id="act-apple" href="#" target="_blank" rel="noopener">Apple Maps</a>
+            <button class="btn" id="act-copy" type="button">Copy Address</button>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</div>
+
+<!-- Google My Maps / Export Modal -->
+<div class="modal-backdrop" id="gmaps-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span class="kicker">EXPORT FOR PHONE NAVIGATION</span>
+      <button class="dossier-close" id="modal-close" type="button">CLOSE</button>
+    </div>
+    <h2 id="modal-title">Open All Spots Inside Google Maps</h2>
+    <p>Import the KML file into <strong>Google My Maps</strong> once (takes 15 seconds) to get a shareable Google Maps URL that loads natively inside the Google Maps iOS &amp; Android apps with all 8 color-coded layers:</p>
+    <ol>
+      <li>Download the <strong>Full KML (84 Venues + 10 Precincts)</strong> or <strong>Top 10 KML</strong> below.</li>
+      <li>Open <a href="https://www.google.com/maps/d/" target="_blank" rel="noopener" style="color:var(--copper);">mymaps.google.com</a> and click <strong>Create a New Map</strong>.</li>
+      <li>Click <strong>Import</strong> on the default layer, drop the <code>.kml</code> file, then click <strong>Share</strong> to get a public Google Maps link.</li>
+      <li><strong>Privacy tip:</strong> Public Google My Maps links display the creator's Google account name. Use a secondary Google account if sharing a My Maps link publicly, or share this page URL directly (zero personal info).</li>
+    </ol>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="dl-kml-all" type="button">Download Full KML (__TOTAL_PINS__ Pins)</button>
+      <button class="btn" id="dl-kml-top10" type="button">Download Top 10 KML</button>
+      <button class="btn" id="dl-csv" type="button">Download CSV</button>
+      <button class="btn" id="dl-geojson" type="button">Download GeoJSON</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const VENUES = __VENUES_JSON__;
+const TRAILS = __TRAILS_JSON__;
+const ICC = VENUES.find(v => v.tier === 'hq');
+const BY_ID = Object.fromEntries(VENUES.map(v => [v.id, v]));
+
+// State
+const state = {
+  tier: 'all',
+  category: 'all',
+  query: '',
+  selectedId: null,
+  activeTrailId: null,
+  showRings: true,
+  basemap: 'dark',
+};
+
+// Initialize Leaflet Map
+const map = L.map('map', {
+  center: [-33.8742, 151.2065],
+  zoom: 14,
+  zoomControl: true,
+});
+
+const tileLayers = {
+  dark: L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri · HERE, Garmin, OpenStreetMap',
+      maxNativeZoom: 16,
+      maxZoom: 19,
+    }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 16,
+      maxZoom: 19,
+      opacity: 0.9,
+    }),
+  ]),
+  light: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri',
+    maxNativeZoom: 18,
+    maxZoom: 19,
+  }),
+};
+tileLayers.dark.addTo(map);
+
+// Walking radius rings around ICC Sydney
+const ringGroup = L.layerGroup().addTo(map);
+[
+  { r: 400, label: '5m walk' },
+  { r: 850, label: '10m walk' },
+  { r: 1650, label: '20m walk' },
+].forEach(ring => {
+  L.circle([ICC.lat, ICC.lng], {
+    radius: ring.r,
+    color: '#D88A3E',
+    weight: 1,
+    opacity: 0.45,
+    dashArray: '4 6',
+    fill: false,
+    interactive: false,
+  }).addTo(ringGroup);
+  // Label at north edge of circle
+  const latOff = ring.r / 111320;
+  L.marker([ICC.lat + latOff, ICC.lng], {
+    interactive: false,
+    icon: L.divIcon({
+      className: '',
+      html: `<div style="font-family:IBM Plex Mono,monospace;font-size:11px;color:#D88A3E;background:#141210;border:1px solid #363029;padding:1px 5px;white-space:nowrap;transform:translate(-50%,-50%);">${ring.label}</div>`,
+      iconSize: [0, 0],
+    }),
+  }).addTo(ringGroup);
+});
+
+const markerGroup = L.layerGroup().addTo(map);
+const trailGroup = L.layerGroup().addTo(map);
+const markersById = {};
+
+function makeIcon(v, isSelected) {
+  const cls = isSelected ? ' active' : '';
+  if (v.tier === 'hq') {
+    return L.divIcon({
+      className: '',
+      html: `<div class="pin-hq${cls}">ICC</div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 17],
+    });
+  }
+  if (v.tier === 'top10') {
+    const num = String(v.rank).padStart(2, '0');
+    return L.divIcon({
+      className: '',
+      html: `<div class="pin-top${cls}">${num}</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+  }
+  if (v.tier === 'multi') {
+    return L.divIcon({
+      className: '',
+      html: `<div class="pin-multi${cls}"></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+    });
+  }
+  if (v.tier === 'precinct') {
+    return L.divIcon({
+      className: '',
+      html: `<div class="pin-precinct${cls}">${escapeHtml(v.name)}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+  }
+  return L.divIcon({
+    className: '',
+    html: `<div class="pin-single${cls}"></div>`,
+    iconSize: [12, 12],
+    iconAnchor: [6, 6],
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getFilteredVenues() {
+  const q = state.query.trim().toLowerCase();
+  const activeTrail = TRAILS.find(t => t.id === state.activeTrailId);
+  const trailSet = activeTrail ? new Set(activeTrail.stops) : null;
+
+  return VENUES.filter(v => {
+    if (v.tier === 'hq') return true;
+    if (trailSet) return trailSet.has(v.id);
+
+    if (state.tier === 'top10' && v.tier !== 'top10') return false;
+    if (state.tier === 'multi' && !(v.tier === 'top10' || v.tier === 'multi')) return false;
+    if (state.tier === 'walkable' && (v.tier === 'precinct' || v.walk_min > 15)) return false;
+    if (state.tier === 'all' && v.tier === 'precinct' && state.category !== 'Food Precincts') return false;
+
+    if (state.category !== 'all' && v.category !== state.category) return false;
+
+    if (q) {
+      const hay = [
+        v.name,
+        v.neighborhood,
+        v.category,
+        v.address,
+        v.tips,
+        ...v.handles.map(h => h.handle),
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderMarkers(list) {
+  markerGroup.clearLayers();
+  Object.keys(markersById).forEach(k => delete markersById[k]);
+
+  // Render single first, then precincts, then multi, then top10 (#01 highest), then HQ on top
+  const zOrder = { single: 100, precinct: 150, multi: 250, top10: 400, hq: 800 };
+  list.forEach(v => {
+    const isSel = v.id === state.selectedId;
+    const rankBoost = v.tier === 'top10' ? (11 - v.rank) * 20 : 0;
+    const m = L.marker([v.lat, v.lng], {
+      icon: makeIcon(v, isSel),
+      zIndexOffset: (zOrder[v.tier] || 100) + rankBoost + (isSel ? 1000 : 0),
+    });
+    const label = v.tier === 'top10'
+      ? `#${String(v.rank).padStart(2,'0')} ${v.name} (${v.citations} cites)`
+      : v.tier === 'hq'
+      ? v.name
+      : `${v.name} · ${v.transit_label}`;
+    m.bindTooltip(escapeHtml(label), {
+      direction: 'top',
+      offset: [0, -12],
+      className: 'editorial-tip',
+    });
+    m.on('click', () => selectVenue(v.id, false));
+    m.addTo(markerGroup);
+    markersById[v.id] = m;
+  });
+}
+
+function renderList(list) {
+  const container = document.getElementById('venue-list');
+  const displayList = list.filter(v => v.tier !== 'hq');
+  document.getElementById('visible-summary').textContent = `Showing ${displayList.length} spot${displayList.length === 1 ? '' : 's'}`;
+  document.getElementById('mob-count').textContent = String(displayList.length);
+
+  if (displayList.length === 0) {
+    container.innerHTML = `<div style="padding:24px 16px;color:var(--stone);font-family:var(--font-mono);font-size:12px;">No matching venues. Try clearing filters or search terms.</div>`;
+    return;
+  }
+
+  container.innerHTML = displayList.map(v => {
+    const isSel = v.id === state.selectedId;
+    const idxTag = v.tier === 'top10' ? `<span class="venue-index">${String(v.rank).padStart(2,'0')}/10</span>` : '';
+    const badgeCls = v.tier === 'top10' ? 'venue-badge top' : 'venue-badge';
+    const badgeText = v.tier === 'precinct' ? 'PRECINCT' : `${v.citations} CITE${v.citations === 1 ? '' : 'S'}`;
+    return `
+      <div class="venue-item${isSel ? ' selected' : ''}" data-id="${v.id}" role="listitem">
+        <div class="venue-item-top">
+          <div class="venue-name">${idxTag}${escapeHtml(v.name)}</div>
+          <span class="${badgeCls}">${badgeText}</span>
+        </div>
+        <div class="venue-sub">${escapeHtml(v.category)} · ${escapeHtml(v.neighborhood)} · <span class="transit">${escapeHtml(v.transit_label)}</span></div>
+        <div class="venue-tip">${escapeHtml(v.tips)}</div>
+        <div class="venue-item-actions">
+          <a class="mini-link primary" href="${escapeHtml(v.urls.directions_from_here)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Directions</a>
+          <a class="mini-link" href="${escapeHtml(v.urls.google_maps)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Google Maps</a>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.venue-item').forEach(el => {
+    el.addEventListener('click', () => {
+      selectVenue(el.dataset.id, true);
+      if (window.innerWidth <= 860) showMobilePane('map');
+    });
+  });
+}
+
+function selectVenue(id, panTo) {
+  state.selectedId = id;
+  const v = BY_ID[id];
+  if (!v) return;
+
+  const list = getFilteredVenues();
+  renderMarkers(list);
+  renderList(list);
+
+  if (panTo) {
+    map.setView([v.lat, v.lng], Math.max(map.getZoom(), 15), { animate: true });
+  }
+
+  const dossier = document.getElementById('dossier');
+  const photo = document.getElementById('dossier-photo');
+  if (v.photo_b64) {
+    photo.src = v.photo_b64;
+    photo.alt = v.name;
+    photo.style.display = 'block';
+  } else {
+    photo.style.display = 'none';
+  }
+
+  const kicker = v.tier === 'hq'
+    ? 'CONFERENCE ORIGIN · DARLING HARBOUR'
+    : v.tier === 'top10'
+    ? `RANK ${String(v.rank).padStart(2,'0')}/10 · ${v.citations} X CITATIONS · ${v.category.toUpperCase()}`
+    : v.tier === 'precinct'
+    ? `FOOD PRECINCT · ${v.citations} X CITATIONS`
+    : `${v.citations} X CITATION${v.citations === 1 ? '' : 'S'} · ${v.category.toUpperCase()}`;
+
+  document.getElementById('dossier-kicker').textContent = kicker;
+  document.getElementById('dossier-title').textContent = v.name;
+  document.getElementById('dossier-addr').textContent = v.address;
+  document.getElementById('dossier-transit').textContent = v.tier === 'hq'
+    ? 'Conference HQ anchor (walking rings centered here)'
+    : `${v.transit_label} (${v.dist_km} km straight line from ICC)`;
+  document.getElementById('dossier-tips').textContent = v.tips;
+
+  const handlesEl = document.getElementById('dossier-handles');
+  if (v.handles && v.handles.length) {
+    handlesEl.innerHTML = 'Cited by: ' + v.handles.map((h, i) =>
+      h.url ? `<a href="${escapeHtml(h.url)}" target="_blank" rel="noopener">[${i+1}] ${escapeHtml(h.handle)}</a>` : `[${i+1}] ${escapeHtml(h.handle)}`
+    ).join(' · ');
+    handlesEl.style.display = 'block';
+  } else {
+    handlesEl.style.display = 'none';
+  }
+
+  document.getElementById('act-dir-here').href = v.urls.directions_from_here;
+  document.getElementById('act-dir-icc').href = v.urls.directions_from_icc;
+  document.getElementById('act-gmaps').href = v.urls.google_maps;
+  document.getElementById('act-apple').href = v.urls.apple_maps;
+  const copyBtn = document.getElementById('act-copy');
+  copyBtn.textContent = 'Copy Address';
+  copyBtn.onclick = () => {
+    navigator.clipboard.writeText(`${v.name}, ${v.address}`).then(() => {
+      copyBtn.textContent = 'Copied';
+      setTimeout(() => copyBtn.textContent = 'Copy Address', 1400);
+    });
+  };
+
+  dossier.classList.add('open');
+
+  // Scroll sidebar item into view
+  const itemEl = document.querySelector(`.venue-item[data-id="${id}"]`);
+  if (itemEl) itemEl.scrollIntoView({ block: 'nearest' });
+}
+
+function renderTrails() {
+  const grid = document.getElementById('trail-grid');
+  grid.innerHTML = TRAILS.map(t => `
+    <button class="trail-btn${state.activeTrailId === t.id ? ' active' : ''}" data-trail="${t.id}" type="button">
+      ${escapeHtml(t.name)} (${t.stops.length})
+    </button>
+  `).join('');
+
+  grid.querySelectorAll('.trail-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tid = btn.dataset.trail;
+      state.activeTrailId = state.activeTrailId === tid ? null : tid;
+      updateTrailOverlay();
+      refresh(true);
+    });
+  });
+}
+
+function updateTrailOverlay() {
+  trailGroup.clearLayers();
+  const bar = document.getElementById('trail-active-bar');
+  const active = TRAILS.find(t => t.id === state.activeTrailId);
+  renderTrails();
+  if (!active) {
+    bar.classList.remove('open');
+    return;
+  }
+  const stops = active.stops.map(id => BY_ID[id]).filter(Boolean);
+  const latlngs = stops.map(s => [s.lat, s.lng]);
+  L.polyline(latlngs, {
+    color: '#D88A3E',
+    weight: 3,
+    dashArray: '7 7',
+    opacity: 0.92,
+  }).addTo(trailGroup);
+
+  document.getElementById('trail-active-desc').textContent = `${active.subtitle}: ${stops.map(s => s.name).join(' -> ')}`;
+  document.getElementById('trail-gmaps-link').href = active.google_route_url;
+  bar.classList.add('open');
+}
+
+function fitVisible(list) {
+  if (!list.length) return;
+  const pts = list.map(v => [v.lat, v.lng]);
+  if (pts.length === 1) {
+    map.setView(pts[0], 15);
+  } else {
+    map.fitBounds(L.latLngBounds(pts), { padding: [44, 44], maxZoom: 15 });
+  }
+}
+
+function refresh(shouldFit) {
+  const list = getFilteredVenues();
+  renderMarkers(list);
+  renderList(list);
+  if (shouldFit) fitVisible(list);
+}
+
+// Event Wiring
+document.querySelectorAll('.pill[data-tier]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.activeTrailId = null;
+    updateTrailOverlay();
+    state.tier = btn.dataset.tier;
+    document.querySelectorAll('.pill[data-tier]').forEach(b => b.classList.toggle('active', b === btn));
+    if (state.tier === 'precincts') {
+      // Show all venues + precincts
+      state.category = 'all';
+      document.getElementById('cat-select').value = 'all';
+    }
+    refresh(true);
+  });
+});
+
+document.getElementById('cat-select').addEventListener('change', e => {
+  state.activeTrailId = null;
+  updateTrailOverlay();
+  state.category = e.target.value;
+  refresh(true);
+});
+
+const searchInput = document.getElementById('search');
+const searchClear = document.getElementById('search-clear');
+searchInput.addEventListener('input', e => {
+  state.query = e.target.value;
+  searchClear.style.display = state.query ? 'block' : 'none';
+  if (state.activeTrailId) {
+    state.activeTrailId = null;
+    updateTrailOverlay();
+  }
+  refresh(false);
+});
+searchClear.addEventListener('click', () => {
+  searchInput.value = '';
+  state.query = '';
+  searchClear.style.display = 'none';
+  refresh(false);
+});
+
+document.getElementById('trail-clear-btn').addEventListener('click', () => {
+  state.activeTrailId = null;
+  updateTrailOverlay();
+  refresh(true);
+});
+
+document.getElementById('dossier-close').addEventListener('click', () => {
+  document.getElementById('dossier').classList.remove('open');
+  state.selectedId = null;
+  refresh(false);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.getElementById('dossier').classList.remove('open');
+    document.getElementById('gmaps-modal').classList.remove('open');
+  }
+});
+
+document.getElementById('btn-center-icc').addEventListener('click', () => {
+  map.setView([ICC.lat, ICC.lng], 15, { animate: true });
+  selectVenue(ICC.id, false);
+});
+
+document.getElementById('btn-fit').addEventListener('click', () => {
+  fitVisible(getFilteredVenues());
+});
+
+document.getElementById('btn-rings').addEventListener('click', e => {
+  state.showRings = !state.showRings;
+  if (state.showRings) ringGroup.addTo(map);
+  else map.removeLayer(ringGroup);
+  e.target.textContent = `Rings: ${state.showRings ? 'ON' : 'OFF'}`;
+  e.target.classList.toggle('btn-active', state.showRings);
+});
+
+document.getElementById('btn-basemap').addEventListener('click', e => {
+  if (state.basemap === 'dark') {
+    map.removeLayer(tileLayers.dark);
+    tileLayers.light.addTo(map);
+    state.basemap = 'light';
+    e.target.textContent = 'Street Map';
+  } else {
+    map.removeLayer(tileLayers.light);
+    tileLayers.dark.addTo(map);
+    state.basemap = 'dark';
+    e.target.textContent = 'Dark Map';
+  }
+});
+
+// Mobile view tabs
+function showMobilePane(pane) {
+  const sidebar = document.getElementById('sidebar');
+  const stage = document.getElementById('map-stage');
+  const tMap = document.getElementById('mob-tab-map');
+  const tList = document.getElementById('mob-tab-list');
+  if (pane === 'list') {
+    sidebar.classList.remove('mobile-hidden');
+    stage.classList.add('mobile-hidden');
+    tList.classList.add('active');
+    tMap.classList.remove('active');
+  } else {
+    sidebar.classList.add('mobile-hidden');
+    stage.classList.remove('mobile-hidden');
+    tMap.classList.add('active');
+    tList.classList.remove('active');
+    setTimeout(() => map.invalidateSize(), 60);
+  }
+}
+document.getElementById('mob-tab-map').addEventListener('click', () => showMobilePane('map'));
+document.getElementById('mob-tab-list').addEventListener('click', () => showMobilePane('list'));
+
+// Modal & Client-Side KML/CSV/GeoJSON Downloads
+const modal = document.getElementById('gmaps-modal');
+document.getElementById('btn-open-gmaps-modal').addEventListener('click', () => modal.classList.add('open'));
+document.getElementById('modal-close').addEventListener('click', () => modal.classList.remove('open'));
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+function downloadBlob(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function xmlEsc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function generateKml(topOnly) {
+  const groups = topOnly ? [
+    ['Conference HQ (ICC Sydney)', VENUES.filter(v => v.tier === 'hq')],
+    ['Top 10 Consensus Food Spots', VENUES.filter(v => v.tier === 'top10')],
+  ] : [
+    ['01 · ICC Sydney & Top 10 Consensus', VENUES.filter(v => v.tier === 'hq' || v.tier === 'top10')],
+    ['02 · Coffee, Cafes & Bakeries', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && (v.category === 'Coffee & Cafes' || v.category === 'Brunch & Bakeries'))],
+    ['03 · Steak, Bistro & Fine Dining', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Steak & Bistro')],
+    ['04 · Asian & Chinatown', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Asian & Chinatown')],
+    ['05 · Casual, Street Food & Seafood', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Casual & Seafood')],
+    ['06 · Desserts, Gelato & CroissantBench', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Desserts & Pastries')],
+    ['07 · Pubs & Wine Bars', VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'top10' && v.category === 'Pubs & Wine Bars')],
+    ['08 · Food Precincts & Suburbs', VENUES.filter(v => v.tier === 'precinct')],
+  ];
+  const foldersXml = groups.map(([name, items]) => `
+    <Folder>
+      <name>${xmlEsc(name)}</name>
+      ${items.map(v => {
+        const pre = v.tier === 'top10' ? `#${String(v.rank).padStart(2,'0')} ` : '';
+        const desc = `${v.category} · ${v.neighborhood}<br/>Address: ${v.address}<br/>From ICC: ${v.transit_label}<br/><br/>${v.tips}<br/><br/><a href="${v.urls.directions_from_icc}">Directions from ICC</a> | <a href="${v.urls.google_maps}">Google Maps</a>`;
+        return `<Placemark><name>${xmlEsc(pre + v.name)}</name><description><![CDATA[${desc}]]></description><Point><coordinates>${v.lng},${v.lat},0</coordinates></Point></Placemark>`;
+      }).join('')}
+    </Folder>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>NeurIPS 2026 Sydney Food Map</name>${foldersXml}</Document></kml>`;
+}
+
+document.getElementById('dl-kml-all').addEventListener('click', () => {
+  downloadBlob('neurips_2026_sydney_food_google_mymaps.kml', generateKml(false), 'application/vnd.google-earth.kml+xml');
+});
+document.getElementById('dl-kml-top10').addEventListener('click', () => {
+  downloadBlob('neurips_2026_sydney_food_top10.kml', generateKml(true), 'application/vnd.google-earth.kml+xml');
+});
+document.getElementById('dl-csv').addEventListener('click', () => {
+  const headers = ['Name','Tier','Rank','Citations','Category','Neighborhood','Address','Latitude','Longitude','Transit from ICC','Tips','Google Maps','Directions from ICC'];
+  const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [headers.join(','), ...VENUES.map(v => [
+    v.name, v.tier, v.rank || '', v.citations, v.category, v.neighborhood, v.address, v.lat, v.lng, v.transit_label, v.tips, v.urls.google_maps, v.urls.directions_from_icc
+  ].map(esc).join(','))];
+  downloadBlob('neurips_2026_sydney_food.csv', '\\uFEFF' + rows.join('\\n'), 'text/csv;charset=utf-8');
+});
+document.getElementById('dl-geojson').addEventListener('click', () => {
+  const fc = {
+    type: 'FeatureCollection',
+    features: VENUES.map(v => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [v.lng, v.lat] },
+      properties: { name: v.name, tier: v.tier, rank: v.rank, citations: v.citations, category: v.category, neighborhood: v.neighborhood, address: v.address, transit_label: v.transit_label, tips: v.tips, google_maps: v.urls.google_maps, directions_from_icc: v.urls.directions_from_icc }
+    }))
+  };
+  downloadBlob('neurips_2026_sydney_food.geojson', JSON.stringify(fc, null, 2), 'application/geo+json');
+});
+
+// Boot
+renderTrails();
+refresh(false);
+// Focus nicely on inner Sydney (ICC + CBD + Surry Hills + Haymarket + Barangaroo)
+map.setView([-33.8742, 151.2065], 14);
+const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+if (hashParams.get('venue') && BY_ID[hashParams.get('venue')]) {
+  selectVenue(hashParams.get('venue'), true);
+} else if (hashParams.get('trail') && TRAILS.some(t => t.id === hashParams.get('trail'))) {
+  state.activeTrailId = hashParams.get('trail');
+  updateTrailOverlay();
+  refresh(true);
+}
+</script>
+</body>
+</html>

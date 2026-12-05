@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>NeurIPS 2026 Sydney Top 10 Food Consensus</name>
+    <description>ICC Sydney + Top 10 most-cited Sydney food recommendations from 39 audited NeurIPS 2026 X threads.</description>
+    <Style id="style_hq">
+      <IconStyle>
+        <color>ff1f1a17</color>
+        <scale>1.35</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/star.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_top10">
+      <IconStyle>
+        <color>ff3e8ad8</color>
+        <scale>1.25</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/paddle/ylw-stars.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_coffee___cafes">
+      <IconStyle>
+        <color>ff477cb0</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/coffee.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_brunch___bakeries">
+      <IconStyle>
+        <color>ff549ad4</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/dining.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_steak___bistro">
+      <IconStyle>
+        <color>ff25298c</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/dining.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_asian___chinatown">
+      <IconStyle>
+        <color>ff182a99</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/dining.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_casual___seafood">
+      <IconStyle>
+        <color>ff4e7a3a</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/dining.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_desserts___pastries">
+      <IconStyle>
+        <color>ff6b9cb5</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/snack_bar.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_pubs___wine_bars">
+      <IconStyle>
+        <color>ff382d7a</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/bars.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_food_precincts">
+      <IconStyle>
+        <color>ff8c856e</color>
+        <scale>1.0</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Folder>
+      <name>Conference HQ (ICC Sydney)</name>
+      <Placemark>
+        <name>ICC Sydney (NeurIPS 2026 HQ)</name>
+        <description><![CDATA[<b>Conference HQ · Darling Harbour</b><br/><b>Status:</b> Conference HQ<br/><b>Address:</b> 14 Darling Dr, Sydney NSW 2000<br/><b>From ICC Sydney:</b> Conference venue (origin) (0.0 km)<br/><br/>International Convention Centre Sydney. Locals advise walking 6 to 12 minutes into Darling Square, Haymarket, Barangaroo, or Surry Hills to skip Darling Harbour tourist traps.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_hq</styleUrl>
+        <Point>
+          <coordinates>151.1997,-33.8752,0</coordinates>
+        </Point>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Top 10 Consensus Food Spots</name>
+      <Placemark>
+        <name>#01 Single O</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#01 · 6 citations)<br/><b>Address:</b> 60-64 Reservoir St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 8m Uber / 12m L1 / 18m walk (1.14 km)<br/><br/>Reservoir St, Surry Hills; opens 7am weekdays. Must-orders: specialty coffee, Banana Bread Espresso Cold Foam Cold Brew, banana bread, and breakfast plates.<br/><br/><b>Cited by:</b> @justiinqin, @tomross, @odyzhou, @poetential, @PrinceofCross, @tfburns<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Single%20O%2C%2060-64%20Reservoir%20St%2C%20Surry%20Hills%20NSW%202010&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Single%20O%2C%2060-64%20Reservoir%20St%2C%20Surry%20Hills%20NSW%202010&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Single%20O%2C%2060-64%20Reservoir%20St%2C%20Surry%20Hills%20NSW%202010">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.209681,-33.88118,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#02 Sydney Fish Market</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Pyrmont / Blackwattle Bay</b><br/><b>Status:</b> Top 10 Consensus (#02 · 3 citations)<br/><b>Address:</b> 1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037<br/><b>From ICC Sydney:</b> 10m L1 / 16m walk (0.84 km)<br/><br/>Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters.<br/><br/><b>Cited by:</b> @cminehan, @poetential, @xingsthatmatter<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Sydney%20Fish%20Market%2C%201%20Bridge%20Rd%2C%20Glebe%20/%20Blackwattle%20Bay%20NSW%202037&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Sydney%20Fish%20Market%2C%201%20Bridge%20Rd%2C%20Glebe%20/%20Blackwattle%20Bay%20NSW%202037&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Sydney%20Fish%20Market%2C%201%20Bridge%20Rd%2C%20Glebe%20/%20Blackwattle%20Bay%20NSW%202037">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.190668,-33.87438,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#03 Ho Jiak Haymarket</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket</b><br/><b>Status:</b> Top 10 Consensus (#03 · 3 citations)<br/><b>Address:</b> 92 Hay St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 12m walk from ICC (0.59 km)<br/><br/>92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @xingsthatmatter<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Ho%20Jiak%20Haymarket%2C%2092%20Hay%20St%2C%20Haymarket%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Ho%20Jiak%20Haymarket%2C%2092%20Hay%20St%2C%20Haymarket%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Ho%20Jiak%20Haymarket%2C%2092%20Hay%20St%2C%20Haymarket%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.203676,-33.8793,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#04 Bistecca</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#04 · 3 citations)<br/><b>Address:</b> 3 Dalley St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.44 km)<br/><br/>Dalley St, CBD. Serves one cut: Tuscan-style T-bone. Extremely hard to get a table in December: book as early as possible.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Bistecca%2C%203%20Dalley%20St%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Bistecca%2C%203%20Dalley%20St%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Bistecca%2C%203%20Dalley%20St%2C%20Sydney%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.2078,-33.86415,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#05 Paramount Coffee Project</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#05 · 3 citations)<br/><b>Address:</b> 80 Commonwealth St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 8m Uber / 12m L1 / 17m walk (1.15 km)<br/><br/>Visit Paramount Coffee Project (PCP) downstairs for coffee and head upstairs to A.P House rooftop bakery for city views and the egg &amp; cheese sando.<br/><br/><b>Cited by:</b> @nscully, @theperryecom, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Paramount%20Coffee%20Project%2C%2080%20Commonwealth%20St%2C%20Surry%20Hills%20NSW%202010&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Paramount%20Coffee%20Project%2C%2080%20Commonwealth%20St%2C%20Surry%20Hills%20NSW%202010&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Paramount%20Coffee%20Project%2C%2080%20Commonwealth%20St%2C%20Surry%20Hills%20NSW%202010">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.211107,-33.879463,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#06 Firedoor</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#06 · 3 citations)<br/><b>Address:</b> 23-33 Mary St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 10m Uber / 20m L1 (1.18 km)<br/><br/>Wood-fired dining in Surry Hills (No. 2 in Australia on World&#x27;s 101 Best Steak list). Nearly fully booked in December: reserve well ahead or watch cancellations.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Firedoor%2C%2023-33%20Mary%20St%2C%20Surry%20Hills%20NSW%202010&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Firedoor%2C%2023-33%20Mary%20St%2C%20Surry%20Hills%20NSW%202010&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Firedoor%2C%2023-33%20Mary%20St%2C%20Surry%20Hills%20NSW%202010">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.209892,-33.881561,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#07 The Gidley</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#07 · 3 citations)<br/><b>Address:</b> Basement, 161 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 7m Uber / 18m walk (1.15 km)<br/><br/>161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=The%20Gidley%2C%20Basement%2C%20161%20King%20St%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=The%20Gidley%2C%20Basement%2C%20161%20King%20St%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=The%20Gidley%2C%20Basement%2C%20161%20King%20St%2C%20Sydney%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.20985,-33.86918,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#08 Marrickville Pork Roll (Darling Sq)</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Darling Square / Haymarket</b><br/><b>Status:</b> Top 10 Consensus (#08 · 2 citations)<br/><b>Address:</b> 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 6m walk from ICC (0.39 km)<br/><br/>Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch.<br/><br/><b>Cited by:</b> @poetential, @tfburns<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.201477,-33.878352,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#09 Mr. Wong</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · CBD</b><br/><b>Status:</b> Top 10 Consensus (#09 · 2 citations)<br/><b>Address:</b> 3 Bridge Ln, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 20m walk (1.46 km)<br/><br/>Bridge Lane, CBD. Upscale Cantonese dining in a massive room: ideal for NeurIPS lab/team dinners; book ahead.<br/><br/><b>Cited by:</b> @justiinqin, @cminehan<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Mr.%20Wong%2C%203%20Bridge%20Ln%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Mr.%20Wong%2C%203%20Bridge%20Ln%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Mr.%20Wong%2C%203%20Bridge%20Ln%2C%20Sydney%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.20815,-33.86405,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#10 Restaurant Hubert</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#10 · 2 citations)<br/><b>Address:</b> Basement, 15 Bligh St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.47 km)<br/><br/>Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Restaurant%20Hubert%2C%20Basement%2C%2015%20Bligh%20St%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Restaurant%20Hubert%2C%20Basement%2C%2015%20Bligh%20St%2C%20Sydney%20NSW%202000&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Restaurant%20Hubert%2C%20Basement%2C%2015%20Bligh%20St%2C%20Sydney%20NSW%202000">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.21048,-33.86544,0</coordinates>
+        </Point>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>

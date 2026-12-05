@@ -1,0 +1,40 @@
+name: Sync NeurIPS Sydney Food Posts from X
+
+on:
+  schedule:
+    # Run every 6 hours during NeurIPS 2026 week
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sync new X posts and rebuild map
+        env:
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+        run: |
+          python scripts/sync_from_x.py
+
+      - name: Commit and push updated map if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git add index.html data/ neurips_2026_sydney_food*
+            git commit -m "chore: auto-sync NeurIPS Sydney food map from X"
+            git push
+          else
+            echo "No map updates to commit."
+          fi
