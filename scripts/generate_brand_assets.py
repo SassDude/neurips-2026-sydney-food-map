@@ -305,7 +305,12 @@ def build_squircle_alpha_mask(size: int, radius_ratio: float = 0.25) -> Image.Im
     return mask.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def build_sydney_map_svg(venues: list[dict]) -> str:
+def build_sydney_map_svg(
+    venues: list[dict],
+    *,
+    view_box: str | None = None,
+    hide_ho_jiak_label: bool = False,
+) -> str:
     """Build an accurate minimalist vector map of inner Sydney from real venue coords."""
     W, H = 470.0, 460.0
     LAT_MAX, LAT_MIN = -33.8555, -33.8885
@@ -480,7 +485,17 @@ def build_sydney_map_svg(venues: list[dict]) -> str:
         for x, y in top10_dots
     )
 
-    return f"""<svg viewBox="0 0 {int(W)} {int(H)}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    vb = view_box or f"0 0 {int(W)} {int(H)}"
+    ho_jiak_label_svg = (
+        ""
+        if hide_ho_jiak_label
+        else f"""  <g transform="translate({hj_x - 71} {hj_y - 10})">
+    <rect width="63" height="20" rx="10" fill="#FFFFFF" stroke="#E5DFD5" stroke-width="1"/>
+    <text x="31.5" y="13.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#141B17">Ho Jiak</text>
+  </g>"""
+    )
+
+    return f"""<svg viewBox="{vb}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
   <rect width="{int(W)}" height="{int(H)}" fill="#D7E5EE"/>
   <polygon points="{poly_pts(mainland_coast)}" fill="#F4F1EA" stroke="#BED0DD" stroke-width="1.4"/>
   <polygon points="{poly_pts(north_shore)}" fill="#F4F1EA" stroke="#BED0DD" stroke-width="1.2"/>
@@ -505,10 +520,7 @@ def build_sydney_map_svg(venues: list[dict]) -> str:
     <text x="10" y="13.5" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#141B17">Bistecca</text>
   </g>
   <circle cx="{hj_x}" cy="{hj_y}" r="5.2" fill="#C8286B" stroke="#FFFFFF" stroke-width="1.8"/>
-  <g transform="translate({hj_x - 71} {hj_y - 10})">
-    <rect width="63" height="20" rx="10" fill="#FFFFFF" stroke="#E5DFD5" stroke-width="1"/>
-    <text x="31.5" y="13.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#141B17">Ho Jiak</text>
-  </g>
+{ho_jiak_label_svg}
   <circle cx="{icc_x}" cy="{icc_y}" r="11" fill="#141B17" fill-opacity="0.12"/>
   <circle cx="{icc_x}" cy="{icc_y}" r="6.2" fill="#141B17" stroke="#FFFFFF" stroke-width="2"/>
   <g transform="translate({icc_x - 86} {icc_y - 11})">
@@ -878,6 +890,421 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
 </html>"""
 
 
+def build_x_avatar_html() -> str:
+    """400x400 circular-safe X avatar using full-bleed Espresso-Forest bg and centered Culinary Fork Pin."""
+    pin_defs = """    <linearGradient id="xAvPin" x1="16" y1="10" x2="48" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EA4B8C"/>
+      <stop offset="52%" stop-color="#C8286B"/>
+      <stop offset="100%" stop-color="#A91E58"/>
+    </linearGradient>"""
+    pin_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="290" height="290" fill="none" role="img" aria-label="wheresgood.food X avatar">
+  <defs>
+{pin_defs}
+  </defs>
+  <path d="{PIN_PATH}" fill="url(#xAvPin)"/>
+  <path d="{FORK_PATH}" fill="#FFFDF9"/>
+</svg>"""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; }}
+  html, body {{
+    margin: 0; padding: 0; width: 400px; height: 400px; overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 48%, rgba(200, 40, 107, 0.22) 0%, rgba(200, 40, 107, 0) 62%),
+      linear-gradient(155deg, #212B25 0%, #141B17 56%, #0C110E 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .pin-wrap {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(-4px);
+    filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.42));
+  }}
+</style>
+</head>
+<body>
+  <div class="pin-wrap">{pin_svg}</div>
+</body>
+</html>"""
+
+
+def build_x_header_banner_html(
+    master: dict, melb_master: dict | None, thumbs: dict
+) -> str:
+    """1500x500 X profile header banner matching the Warm Paper x Espresso-Forest atlas aesthetic.
+
+    Keeps the bottom-left circular avatar safe zone (x: 0..410, y: 325..500) completely clear.
+    """
+    venues = master["venues"]
+    sydney_spots = sum(1 for v in venues if v.get("tier") != "hq")
+    melb_spots = (
+        sum(1 for v in melb_master.get("venues", []) if v.get("tier") != "hq")
+        if melb_master
+        else 0
+    )
+    total_spots = sydney_spots + melb_spots
+    deal_count = sum(1 for v in venues if v.get("deal"))
+    if melb_master:
+        deal_count += sum(1 for v in melb_master.get("venues", []) if v.get("deal"))
+
+    mark_svg = render_mark_svg(full_bleed=False, small_size=False, grad_prefix="xBannerMark")
+    map_svg = build_sydney_map_svg(
+        venues, view_box="0 92 470 310", hide_ho_jiak_label=True
+    )
+    single_o_photo = thumbs.get("single-o", "")
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * {{ box-sizing: border-box; }}
+  html, body {{
+    margin: 0; padding: 0; width: 1500px; height: 500px; overflow: hidden;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background: #F9F7F3;
+    color: #141B17;
+    -webkit-font-smoothing: antialiased;
+  }}
+  .split {{
+    width: 1500px;
+    height: 500px;
+    display: grid;
+    grid-template-columns: 55% 45%;
+  }}
+  .left {{
+    background-color: #F9F7F3;
+    background-image: radial-gradient(rgba(20, 27, 23, 0.045) 1px, transparent 1px);
+    background-size: 18px 18px;
+    padding: 44px 44px 36px 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }}
+  .top-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }}
+  .brand-row {{
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }}
+  .brand-icon {{
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 5px 12px rgba(20, 27, 23, 0.16));
+  }}
+  .wordmark {{
+    font-family: 'Caveat', cursive;
+    font-size: 44px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 0.9;
+    color: #141B17;
+    transform: translateY(-2px);
+  }}
+  .wordmark .tld {{ color: #C8286B; }}
+  .conf-pill {{
+    background: #141B17;
+    color: #FFFDF9;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }}
+  .mid {{
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 18px;
+  }}
+  h1 {{
+    margin: 0;
+    font-size: 56px;
+    font-weight: 800;
+    line-height: 1.03;
+    letter-spacing: -0.04em;
+    color: #141B17;
+  }}
+  h1 .accent {{ color: #C8286B; }}
+  .spot-pills {{
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 9px;
+    margin-top: 20px;
+  }}
+  .spot-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #FFFFFF;
+    border: 1.2px solid #E2DCD2;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #141B17;
+    box-shadow: 0 2px 6px rgba(20, 27, 23, 0.04);
+    white-space: nowrap;
+  }}
+  .spot-pill .dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }}
+  .footer-bar {{
+    margin-left: 375px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid #E5DFD5;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: #4E5E55;
+  }}
+  .footer-bar strong {{ color: #141B17; font-weight: 700; }}
+
+  /* Right Espresso-Forest Frame + Edge-Bleeding Map Browser */
+  .right {{
+    background-color: #141B17;
+    background-image:
+      radial-gradient(circle at 86% 12%, rgba(200, 40, 107, 0.30), transparent 52%),
+      radial-gradient(circle at 12% 92%, rgba(21, 115, 71, 0.24), transparent 50%),
+      radial-gradient(rgba(255, 253, 249, 0.05) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 18px 18px;
+    position: relative;
+    overflow: hidden;
+  }}
+  .browser {{
+    position: absolute;
+    left: 28px;
+    top: 24px;
+    right: -22px;
+    bottom: -14px;
+    background: #F9F7F3;
+    border: 1.5px solid rgba(255, 253, 249, 0.22);
+    border-radius: 20px 0 0 0;
+    box-shadow: -10px 14px 46px rgba(0, 0, 0, 0.48);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }}
+  .chrome {{
+    background: #FFFFFF;
+    border-bottom: 1px solid #E8E3DA;
+    padding: 9px 36px 9px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }}
+  .dots {{ display: flex; gap: 6px; }}
+  .dots i {{ width: 9px; height: 9px; border-radius: 999px; display: block; }}
+  .url-pill {{
+    background: #F4F1EA;
+    border: 1px solid #E5DFD5;
+    border-radius: 999px;
+    padding: 3px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #141B17;
+  }}
+  .nav-strip {{
+    background: #F9F7F3;
+    border-bottom: 1px solid #E8E3DA;
+    padding: 7px 36px 7px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }}
+  .pill-nav {{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #FFFFFF;
+    border: 1px solid #E5DFD5;
+    border-radius: 999px;
+    padding: 3px;
+  }}
+  .nb {{
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3.5px 10px;
+    border-radius: 999px;
+    color: #4E5E55;
+  }}
+  .nb.on {{
+    background: #141B17;
+    color: #FFFDF9;
+  }}
+  .open-now {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #E4F5EC;
+    border: 1px solid #A7DFC2;
+    color: #0E5333;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }}
+  .map-wrap {{
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #D7E5EE;
+  }}
+  .map-wrap svg {{
+    display: block;
+    width: 100%;
+    height: 100%;
+  }}
+  .venue-float {{
+    position: absolute;
+    left: 14px;
+    bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid #E5DFD5;
+    border-radius: 14px;
+    padding: 7px 13px 7px 7px;
+    box-shadow: 0 10px 24px rgba(20, 27, 23, 0.24);
+  }}
+  .vf-thumb {{
+    width: 70px;
+    height: 48px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #EFECE6;
+  }}
+  .vf-thumb img {{
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }}
+  .vf-meta {{
+    display: flex;
+    flex-direction: column;
+    gap: 2.5px;
+  }}
+  .vf-title {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #141B17;
+    line-height: 1.1;
+  }}
+  .vf-badge {{
+    display: inline-flex;
+    align-items: center;
+    background: #141B17;
+    color: #FFFFFF;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+  }}
+  .vf-badge span {{ color: #F472B6; margin-right: 2px; }}
+  .vf-sub {{
+    font-size: 11px;
+    font-weight: 600;
+    color: #4E5E55;
+  }}
+</style>
+</head>
+<body>
+  <div class="split">
+    <div class="left">
+      <div class="top-row">
+        <div class="brand-row">
+          <div class="brand-icon">{mark_svg}</div>
+          <div class="wordmark">wheresgood<span class="tld">.food</span></div>
+        </div>
+        <div class="conf-pill">Sydney &middot; Melbourne</div>
+      </div>
+
+      <div class="mid">
+        <h1>Find where&rsquo;s <span class="accent">actually good</span><br/>right now.</h1>
+        <div class="spot-pills">
+          <span class="spot-pill"><span class="dot" style="background:#C8286B;"></span>{total_spots} Verified Spots</span>
+          <span class="spot-pill"><span class="dot" style="background:#C2410C;"></span>RestaurantBench</span>
+          <span class="spot-pill"><span class="dot" style="background:#157347;"></span>Live Hours &amp; Deals</span>
+          <span class="spot-pill"><span class="dot" style="background:#141B17;"></span>MCP + API</span>
+        </div>
+      </div>
+
+      <div class="footer-bar">
+        <span>wheresgood.food</span>
+        <strong>@wheresgoodfood</strong>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="browser">
+        <div class="chrome">
+          <div class="dots">
+            <i style="background:#FCA5A5;"></i>
+            <i style="background:#FCD34D;"></i>
+            <i style="background:#86EFAC;"></i>
+          </div>
+          <div class="url-pill">wheresgood.food</div>
+          <div style="width:32px;"></div>
+        </div>
+        <div class="nav-strip">
+          <div class="pill-nav">
+            <span class="nb">Explore</span>
+            <span class="nb on">Map {total_spots}</span>
+            <span class="nb">Bench</span>
+            <span class="nb">Deals {deal_count}</span>
+          </div>
+          <span class="open-now">&#9679; Open Now</span>
+        </div>
+        <div class="map-wrap">
+          {map_svg}
+          <div class="venue-float">
+            <div class="vf-thumb"><img src="{single_o_photo}" alt="Single O" /></div>
+            <div class="vf-meta">
+              <div class="vf-title">Single O <span class="vf-badge"><span>S</span>89</span></div>
+              <div class="vf-sub">Surry Hills &middot; 6 X recs &middot; 4.5&#9733;</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>"""
+
+
 def build_logo_showcase_html() -> str:
     """Clean 1200x320 raster render of Culinary Fork Pin + Caveat 700 script wordmark."""
     mark_svg = render_mark_svg(full_bleed=False, small_size=False, grad_prefix="logoShow")
@@ -979,6 +1406,12 @@ def main():
     FULLSTACK_PUBLIC.mkdir(parents=True, exist_ok=True)
 
     master = json.loads((DATA_DIR / "venues_master.json").read_text(encoding="utf-8"))
+    melb_master_path = DATA_DIR / "melbourne_venues_master.json"
+    melb_master = (
+        json.loads(melb_master_path.read_text(encoding="utf-8"))
+        if melb_master_path.exists()
+        else None
+    )
     thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
     browser = find_browser()
 
@@ -1056,6 +1489,17 @@ def main():
     og_final = og_raw.resize((1200, 630), Image.Resampling.LANCZOS).convert("RGB")
     og_final.save(ASSETS_DIR / "og-preview.png", format="PNG", optimize=True)
     og_final.save(FULLSTACK_PUBLIC / "og-preview.png", format="PNG", optimize=True)
+
+    # 6. X (Twitter) Avatar (400x400) & Header Banner (1500x500) for @wheresgoodfood
+    x_avatar_raw = edge_screenshot(browser, build_x_avatar_html(), 400, 400, scale=2)
+    x_avatar_final = x_avatar_raw.resize((400, 400), Image.Resampling.LANCZOS).convert("RGB")
+    x_avatar_final.save(ASSETS_DIR / "x-avatar.png", format="PNG", optimize=True)
+
+    x_banner_raw = edge_screenshot(
+        browser, build_x_header_banner_html(master, melb_master, thumbs), 1500, 500, scale=2
+    )
+    x_banner_final = x_banner_raw.resize((1500, 500), Image.Resampling.LANCZOS).convert("RGB")
+    x_banner_final.save(ASSETS_DIR / "x-header-banner.png", format="PNG", optimize=True)
 
     print("Generated all brand assets successfully.")
 
