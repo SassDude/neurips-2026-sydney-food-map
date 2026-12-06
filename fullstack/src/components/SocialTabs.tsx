@@ -39,10 +39,12 @@ const DROP_WINDOWS = [
 
 export function CuratorsView({
   venues,
-  onSelectCreator
+  onSelectCreator,
+  onShareCreator
 }: {
   venues: Venue[];
   onSelectCreator: (handle: string) => void;
+  onShareCreator?: (handle: string) => void;
 }) {
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
@@ -89,20 +91,21 @@ export function CuratorsView({
     url.searchParams.set("creator", handle);
     navigator.clipboard?.writeText(url.toString()).catch(() => {});
     setCopiedHandle(handle);
+    onShareCreator?.(handle);
     setTimeout(() => setCopiedHandle(null), 2000);
   };
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+      <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
           Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
-        <h2 className="mt-1 text-xl font-bold text-ink">
+        <h2 className="font-display mt-1 text-xl font-bold text-ink">
           Top NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
         </h2>
         <p className="mt-1 text-xs text-muted">
-          Tap any recommender to isolate their exact Sydney picks on the map, or copy a shareable link to their curated list. Profile photos load live from X via Unavatar.
+          Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
         </p>
       </div>
 
@@ -116,7 +119,7 @@ export function CuratorsView({
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") onSelectCreator(c.handle);
             }}
-            className="text-left rounded-2xl border border-line bg-white p-4 shadow-card hover:border-ink/40 hover:-translate-y-0.5 transition flex flex-col justify-between gap-3 cursor-pointer"
+            className="hover-lift btn-press text-left rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3 cursor-pointer"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -130,7 +133,7 @@ export function CuratorsView({
                     className={`absolute -left-1.5 -top-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
                       idx < 3
                         ? "bg-ink text-white"
-                        : "bg-paper text-muted border border-line"
+                        : "bg-surface text-muted border border-line"
                     }`}
                   >
                     #{idx + 1}
@@ -149,7 +152,7 @@ export function CuratorsView({
               <button
                 type="button"
                 onClick={(e) => copyListLink(e, c.handle)}
-                className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold text-ink hover:border-ink"
+                className="shrink-0 rounded-full border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
               >
                 {copiedHandle === c.handle ? "Copied" : "Share List"}
               </button>
@@ -158,7 +161,7 @@ export function CuratorsView({
               {c.venues.slice(0, 4).map((v) => (
                 <span
                   key={v.id}
-                  className="rounded-full bg-paper border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink"
+                  className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink"
                 >
                   {v.name}
                 </span>
@@ -218,20 +221,22 @@ export function SnapshotsView({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-line bg-surface p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="font-script text-xl text-rose-maple">maple style</span>
-          <h2 className="text-xl font-bold text-ink">
-            IRL Food &amp; Table Snapshots
+          <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
+            IRL Table Archive
+          </span>
+          <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
+            Sydney Food &amp; Table Snapshots
           </h2>
           <p className="mt-1 text-xs text-muted max-w-xl">
-            Candid food photos and table moments dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card, opening hours, and walking route.
+            Candid food photos dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card and walking route.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowDrop((v) => !v)}
-          className="rounded-full bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
+          className="btn-press rounded-full bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
         >
           {showDrop ? "Close" : "+ Drop a Snapshot"}
         </button>
@@ -240,14 +245,14 @@ export function SnapshotsView({
       {showDrop && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-line bg-white p-5 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-3"
+          className="anim-arc-in rounded-2xl border border-line bg-surface p-5 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-3"
         >
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-ink">Venue</span>
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -267,7 +272,7 @@ export function SnapshotsView({
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs sm:col-span-2">
@@ -278,13 +283,13 @@ export function SnapshotsView({
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="e.g. Char Kway Teow + kopi ice before afternoon workshops"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <div className="sm:col-span-2 flex justify-end">
             <button
               type="submit"
-              className="rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
+              className="btn-press rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
             >
               Post Snapshot
             </button>
@@ -297,22 +302,26 @@ export function SnapshotsView({
           <article
             key={s.id}
             onClick={() => onOpenVenue(s.venueId)}
-            className="group cursor-pointer overflow-hidden rounded-2xl border border-line bg-white shadow-card hover:-translate-y-0.5 transition"
+            className="hover-lift group cursor-pointer overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
           >
-            <div className="relative h-56 w-full bg-stone-100 overflow-hidden">
+            <div className="relative h-56 w-full bg-muted-soft overflow-hidden">
               <img
                 src={s.imageUrl}
                 alt={s.venueName}
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                className="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
               />
-              <span className="absolute left-3 top-3 rounded-full bg-white/90 backdrop-blur px-2.5 py-0.5 text-[10px] font-semibold text-ink">
+              <span className="absolute left-3 top-3 rounded-full bg-surface/92 backdrop-blur px-2.5 py-0.5 text-[10px] font-bold text-ink">
                 {s.vibeTag}
               </span>
             </div>
             <div className="p-4 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-ink">{s.venueName}</span>
-                <span className="text-muted">{s.neighborhood}</span>
+                <span className="font-display font-bold text-ink">
+                  {s.venueName}
+                </span>
+                <span className="font-mono text-[10.5px] text-muted">
+                  {s.neighborhood}
+                </span>
               </div>
               <p className="text-xs leading-relaxed text-muted">{s.caption}</p>
               <div className="pt-1 flex items-center justify-between text-[11px] text-muted">
@@ -399,24 +408,22 @@ export function TableMatchView({
 
   return (
     <div className="space-y-5">
-      {/* Timeleft-for-NeurIPS-Week Banner */}
-      <div className="rounded-2xl border border-line bg-white p-5 sm:p-6 shadow-card">
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-rose-maple">
-          <span>Timeleft-style Conference Drops</span>
+      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-card">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] font-bold text-accent">
+          <span>TIMELEFT-STYLE DROPS</span>
           <span className="text-muted">·</span>
-          <span className="text-muted">Mon Dec 7 - Sat Dec 12</span>
+          <span className="text-muted">MON DEC 7 – SAT DEC 12</span>
           <span className="text-muted">·</span>
-          <span className="text-muted">Secret table revealed 2h prior</span>
+          <span className="text-muted">REVEALED 2H PRIOR</span>
         </div>
-        <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink">
+        <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-ink">
           NeurIPS Week Table Drops
         </h2>
         <p className="mt-1 text-xs text-muted max-w-2xl leading-relaxed">
-          Since everyone is only in Sydney for one week, drops run 3 times daily (Coffee, Lunch, Dinner) instead of Wednesdays only. Tell us what area you are staying in and what kind of table you are looking for, and we match you with 3-5 compatible attendees nearby.
+          Drops run 3 times daily (Coffee, Lunch, Dinner). Share your dining area and vibe to get matched with 3–5 attendees nearby.
         </p>
 
         <form onSubmit={handleJoin} className="mt-5 space-y-4">
-          {/* Row 1: Area + Looking For */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">
@@ -425,7 +432,7 @@ export function TableMatchView({
               <select
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-medium"
               >
                 {SYDNEY_AREAS.map((a) => (
                   <option key={a} value={a}>
@@ -442,7 +449,7 @@ export function TableMatchView({
               <select
                 value={lookingFor}
                 onChange={(e) => setLookingFor(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-medium"
               >
                 {LOOKING_FOR_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -453,7 +460,6 @@ export function TableMatchView({
             </label>
           </div>
 
-          {/* Row 2: Cuisines */}
           <div>
             <span className="block text-xs font-semibold text-ink mb-2">
               Pick up to 3 cuisines
@@ -466,10 +472,10 @@ export function TableMatchView({
                     key={c}
                     type="button"
                     onClick={() => toggleCuisine(c)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition ${
+                    className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border ${
                       active
                         ? "bg-ink text-white border-ink"
-                        : "bg-paper text-ink border-line hover:border-ink/40"
+                        : "bg-subtle text-ink border-line hover:border-ink"
                     }`}
                   >
                     <CuisineIcon cuisine={c} className="w-3.5 h-3.5" />
@@ -480,14 +486,13 @@ export function TableMatchView({
             </div>
           </div>
 
-          {/* Row 3: Drop Window + Table Size + Budget + Dietary */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">Conference Drop Slot</span>
               <select
                 value={timeWindow}
                 onChange={(e) => setTimeWindow(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               >
                 {DROP_WINDOWS.map((w) => (
                   <option key={w} value={w}>
@@ -502,7 +507,7 @@ export function TableMatchView({
               <select
                 value={groupSize}
                 onChange={(e) => setGroupSize(Number(e.target.value))}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               >
                 <option value={2}>2 people (1-on-1)</option>
                 <option value={4}>4 people (Ideal First Table)</option>
@@ -517,10 +522,10 @@ export function TableMatchView({
                 onChange={(e) =>
                   setBudgetTier(e.target.value as "$" | "$$" | "$$$")
                 }
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               >
-                <option value="$">$ Casual ($15-30)</option>
-                <option value="$$">$$ Mid-range ($35-70)</option>
+                <option value="$">$ Casual ($15–30)</option>
+                <option value="$$">$$ Mid-range ($35–70)</option>
                 <option value="$$$">$$$ Splurge / Steak ($80+)</option>
               </select>
             </label>
@@ -530,7 +535,7 @@ export function TableMatchView({
               <select
                 value={dietary}
                 onChange={(e) => setDietary(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               >
                 <option>No restrictions</option>
                 <option>Vegetarian</option>
@@ -546,7 +551,7 @@ export function TableMatchView({
               type="checkbox"
               checked={firstTableOptIn}
               onChange={(e) => setFirstTableOptIn(e.target.checked)}
-              className="rounded border-line accent-sage h-4 w-4"
+              className="rounded border-line accent-accent h-4 w-4"
             />
             <span>
               Prefer a 50% off First Table / EatClub group booking when available
@@ -559,31 +564,30 @@ export function TableMatchView({
               value={vibeNote}
               onChange={(e) => setVibeNote(e.target.value)}
               placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)"
-              className="flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs text-ink"
+              className="flex-1 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs text-ink"
             />
             <button
               type="submit"
-              className="rounded-xl bg-ink px-5 py-3 text-xs font-semibold text-white hover:bg-black"
+              className="btn-press rounded-xl bg-ink px-5 py-3 text-xs font-semibold text-white hover:bg-ink-2"
             >
               Join This Drop
             </button>
           </div>
 
           {joinedNotice && (
-            <p className="text-xs font-semibold text-sage">
+            <p className="text-xs font-semibold text-accent-ink">
               Added to the NeurIPS Week Drop pool! Live updates sync across phones automatically via Convex.
             </p>
           )}
         </form>
       </div>
 
-      {/* Active Pool */}
       <div className="space-y-3">
-        <h3 className="text-sm font-bold text-ink">
+        <h3 className="font-display text-sm font-bold text-ink">
           Active Drop Requests ({matches.length})
         </h3>
         {matches.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line bg-white/60 p-8 text-center text-xs text-muted">
+          <div className="rounded-2xl border border-dashed border-line-strong bg-surface/70 p-8 text-center text-xs text-muted">
             Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group.
           </div>
         ) : (
@@ -591,15 +595,15 @@ export function TableMatchView({
             {matches.map((m) => (
               <div
                 key={m.id}
-                className="rounded-2xl border border-line bg-white p-4 shadow-card space-y-2"
+                className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-2"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-ink">{m.displayName}</span>
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-emerald-900">
+                  <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink tabular">
                     {computeMatchPct(m)}% match
                   </span>
                 </div>
-                <div className="font-mono text-[11px] font-semibold text-rose-maple">
+                <div className="font-mono text-[11px] font-semibold text-accent">
                   {m.timeWindow}
                 </div>
                 <div className="text-[11px] text-ink">
@@ -610,16 +614,16 @@ export function TableMatchView({
                   {m.preferredCuisines.map((c) => (
                     <span
                       key={c}
-                      className="rounded-full bg-paper border border-line px-2 py-0.5 text-[11px]"
+                      className="rounded-full bg-subtle border border-line px-2 py-0.5 text-[11px]"
                     >
                       {c}
                     </span>
                   ))}
-                  <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold">
+                  <span className="rounded-full bg-muted-soft px-2 py-0.5 text-[11px] font-semibold">
                     {m.groupSize} seats · {m.budgetTier} · {m.dietary}
                   </span>
                   {m.firstTableOptIn && (
-                    <span className="rounded-full bg-emerald-50 text-emerald-900 px-2 py-0.5 text-[11px] font-semibold">
+                    <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 text-[11px] font-semibold">
                       50% First Table OK
                     </span>
                   )}
@@ -706,30 +710,30 @@ export function DealsView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-card space-y-3">
+      <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-matcha">
             {dealVenues.length} Verified Sydney EatClub &amp; First Table Partners
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
               ftHeader.isReferralActive || ecHeader.isReferralActive
-                ? "bg-sage text-white"
-                : "bg-amber-100 text-amber-950"
+                ? "bg-matcha text-white"
+                : "bg-subtle text-ink border border-line"
             }`}
           >
             {ftHeader.isReferralActive || ecHeader.isReferralActive
               ? "Host Referral Active"
-              : "Paste Your Referral Link Below to Activate"}
+              : "Paste Your Referral Link Below"}
           </span>
         </div>
-        <h2 className="text-xl font-bold text-ink">
+        <h2 className="font-display text-xl font-bold text-ink">
           50% Off First Table &amp; Up to 40% Off EatClub in Sydney
         </h2>
-        <p className="text-xs text-emerald-950/90 max-w-2xl leading-relaxed">
+        <p className="text-xs text-muted max-w-2xl leading-relaxed">
           {ftHeader.isReferralActive && ecHeader.isReferralActive
             ? "Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across Sydney."
-            : "Without a personal invite link, buttons open the exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills). Paste your First Table or EatClub invite URL below so every booking credits your account."}
+            : "Paste your First Table or EatClub invite URL below so every booking credits your account."}
         </p>
 
         {onSaveReferrals && !(ftHeader.isReferralActive && ecHeader.isReferralActive) && (
@@ -742,18 +746,18 @@ export function DealsView({
               value={ftInput}
               onChange={(e) => setFtInput(e.target.value)}
               placeholder="Your First Table invite URL (https://www.firsttable.com.au/sign-up/promo?...)"
-              className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
+              className="sm:col-span-5 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
             <input
               type="url"
               value={ecInput}
               onChange={(e) => setEcInput(e.target.value)}
               placeholder="Your EatClub referral URL (https://links.eatclub.com.au/...)"
-              className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
+              className="sm:col-span-5 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
             <button
               type="submit"
-              className="sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-black"
+              className="btn-press sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
               {refSaved ? "Activated!" : "Save Links"}
             </button>
@@ -765,7 +769,7 @@ export function DealsView({
             href={ftHeader.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl bg-sage px-4 py-2.5 text-xs font-semibold text-white"
+            className="btn-press rounded-xl bg-matcha px-4 py-2.5 text-xs font-semibold text-white hover:bg-matcha-hover"
           >
             {ftHeader.isReferralActive
               ? `First Table · ${HOST_REFERRAL_LABEL}`
@@ -775,7 +779,7 @@ export function DealsView({
             href={ecHeader.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-semibold text-emerald-900"
+            className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-4 py-2.5 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
           >
             {ecHeader.isReferralActive
               ? `EatClub · ${HOST_REFERRAL_LABEL}`
@@ -788,26 +792,26 @@ export function DealsView({
         {dealVenues.map((v) => (
           <article
             key={v.id}
-            className="rounded-2xl border border-line bg-white p-4 shadow-card flex flex-col justify-between gap-3"
+            className="hover-lift rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
           >
             <div>
-              <span className="inline-block rounded-full bg-emerald-100 text-emerald-900 px-2.5 py-0.5 text-[11px] font-bold">
+              <span className="inline-block rounded-full bg-matcha-soft border-[1.5px] border-matcha text-matcha-ink px-2.5 py-0.5 text-[11px] font-bold">
                 {v.deal?.badge}
               </span>
               <h3
                 onClick={() => onOpenVenue(v)}
-                className="mt-2 text-base font-bold text-ink hover:text-rose-maple cursor-pointer"
+                className="font-display mt-2 text-base font-bold text-ink hover:text-accent cursor-pointer"
               >
                 {v.name}
               </h3>
               <p className="text-xs text-muted">
                 {v.cuisine} · {v.neighborhood} · {v.walk_min}m from ICC
               </p>
-              <p className="mt-2 text-xs text-ink/90 leading-relaxed">
+              <p className="mt-2 text-xs text-ink leading-relaxed">
                 {v.deal?.detail}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-line/70">
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
               {v.deal?.platforms.map((p) => {
                 const res = getDealReferralUrl(
                   p,
@@ -823,7 +827,11 @@ export function DealsView({
                     href={res.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white"
+                    className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold ${
+                      p === "first_table"
+                        ? "bg-matcha text-white hover:bg-matcha-hover"
+                        : "bg-matcha-soft text-matcha-ink border-[1.5px] border-matcha"
+                    }`}
                   >
                     {p === "first_table"
                       ? res.isReferralActive
@@ -838,7 +846,7 @@ export function DealsView({
               <button
                 type="button"
                 onClick={() => onHostAtVenue(v)}
-                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
               >
                 Host Group Table
               </button>
@@ -847,16 +855,15 @@ export function DealsView({
         ))}
       </div>
 
-      {/* Restaurant Claim & Loyalty Coupon Program */}
       <form
         onSubmit={handleClaim}
-        className="rounded-2xl border border-line bg-white p-5 shadow-card space-y-4"
+        className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4"
       >
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
             For Sydney Venues
           </span>
-          <h3 className="mt-1 text-lg font-bold text-ink">
+          <h3 className="font-display mt-1 text-lg font-bold text-ink">
             Claim Your Restaurant &amp; Offer a NeurIPS Loyalty Coupon
           </h3>
           <p className="text-xs text-muted">
@@ -870,7 +877,7 @@ export function DealsView({
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -889,7 +896,7 @@ export function DealsView({
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
               placeholder="Alex Chen"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs">
@@ -900,7 +907,7 @@ export function DealsView({
               value={ownerEmail}
               onChange={(e) => setOwnerEmail(e.target.value)}
               placeholder="bookings@yourvenue.com.au"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs">
@@ -912,14 +919,14 @@ export function DealsView({
                 value={couponTitle}
                 onChange={(e) => setCouponTitle(e.target.value)}
                 placeholder="Free pastry with batch brew"
-                className="flex-1 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               />
               <input
                 type="text"
                 required
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
-                className="w-28 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-mono uppercase"
+                className="w-28 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-mono uppercase"
               />
             </div>
           </label>
@@ -927,7 +934,7 @@ export function DealsView({
 
         <div className="flex items-center justify-between gap-2">
           {submitted ? (
-            <span className="text-xs font-semibold text-sage">
+            <span className="text-xs font-semibold text-accent-ink">
               Claim submitted for verification.
             </span>
           ) : (
@@ -937,7 +944,7 @@ export function DealsView({
           )}
           <button
             type="submit"
-            className="rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
+            className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2"
           >
             Submit Claim
           </button>

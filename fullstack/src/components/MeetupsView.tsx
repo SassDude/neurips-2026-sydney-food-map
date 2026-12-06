@@ -106,19 +106,25 @@ export function MeetupsView({
     setDescription("");
   };
 
+  const ftRef = getDealReferralUrl(
+    "first_table",
+    undefined,
+    undefined,
+    referralOverrides.ft
+  );
+
   return (
     <div className="space-y-5">
-      {/* Header Banner */}
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-line bg-surface p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
             Live Multi-User Meetups &amp; Real Side-Events
           </span>
-          <h2 className="mt-1 text-xl font-bold text-ink">
+          <h2 className="font-display mt-1 text-xl font-bold text-ink">
             NeurIPS 2026 Sydney Tables &amp; Verified Luma Side-Events
           </h2>
           <p className="mt-1 text-xs text-muted max-w-2xl">
-            Every official side-event below links directly to its real Luma RSVP page. Want to split a 50% First Table or EatClub booking? Host a group table below so attendees join your reservation (host attends per venue terms) or sign up through your referral link.
+            Every official side-event links directly to its real Luma RSVP page. Host a 50% First Table or EatClub group table below so attendees can join.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +132,11 @@ export function MeetupsView({
             <button
               type="button"
               onClick={onOpenCalendarSync}
-              className="rounded-xl border border-line bg-paper px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+              className={`btn-press rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                calendarEvents.length > 0
+                  ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                  : "bg-subtle border-line text-ink hover:border-ink"
+              }`}
             >
               {calendarEvents.length > 0
                 ? `Calendar Synced (${calendarEvents.length})`
@@ -134,45 +144,32 @@ export function MeetupsView({
             </button>
           )}
           <a
-            href={
-              getDealReferralUrl(
-                "first_table",
-                undefined,
-                undefined,
-                referralOverrides.ft
-              ).url
-            }
+            href={ftRef.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+            className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
           >
-            {getDealReferralUrl(
-              "first_table",
-              undefined,
-              undefined,
-              referralOverrides.ft
-            ).isReferralActive
+            {ftRef.isReferralActive
               ? `First Table · ${HOST_REFERRAL_LABEL}`
               : "First Table Sydney"}
           </a>
           <button
             type="button"
             onClick={() => setShowComposer((v) => !v)}
-            className="rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-black"
+            className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
           >
             {showComposer ? "Close Composer" : "+ Host a Group Table"}
           </button>
         </div>
       </div>
 
-      {/* Host-a-Table Composer */}
       {showComposer && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-ink/20 bg-white p-5 shadow-card space-y-4"
+          className="anim-arc-in rounded-2xl border border-line-strong bg-surface p-5 shadow-card space-y-4"
         >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-ink">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
               Host a Group Table (Standard, First Table 50% Off, or EatClub)
             </h3>
             <span className="text-[11px] text-muted">
@@ -189,7 +186,7 @@ export function MeetupsView({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. RL & Agents Early First Table at Lotus Barangaroo"
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
             </label>
 
@@ -198,7 +195,7 @@ export function MeetupsView({
               <select
                 value={venueId}
                 onChange={(e) => setVenueId(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               >
                 {venues
                   .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -217,20 +214,20 @@ export function MeetupsView({
                 required
                 value={dateTime}
                 onChange={(e) => setDateTime(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">Seats (2-12)</span>
+                <span className="font-semibold text-ink">Seats (2–12)</span>
                 <input
                   type="number"
                   min={2}
                   max={12}
                   value={seats}
                   onChange={(e) => setSeats(Number(e.target.value))}
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
 
@@ -246,7 +243,7 @@ export function MeetupsView({
                         | "host_eatclub"
                     )
                   }
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 >
                   <option value="host_first_table">Host First Table (50% off)</option>
                   <option value="host_eatclub">Host EatClub Deal</option>
@@ -263,7 +260,7 @@ export function MeetupsView({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Splitting Peking duck and dumplings before the evening poster session."
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
           </label>
 
@@ -278,7 +275,7 @@ export function MeetupsView({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-rose-maple px-5 py-2 text-xs font-semibold text-white hover:opacity-95"
+              className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
             >
               {saving ? "Publishing..." : "Publish Live Table"}
             </button>
@@ -286,8 +283,7 @@ export function MeetupsView({
         </form>
       )}
 
-      {/* Filter Pills */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {(
           [
             ["all", `All (${meetups.length})`],
@@ -305,10 +301,10 @@ export function MeetupsView({
             key={key}
             type="button"
             onClick={() => setFilterKind(key)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition ${
+            className={`btn-press rounded-full px-3.5 py-1.5 text-xs font-semibold border ${
               filterKind === key
                 ? "bg-ink text-white border-ink"
-                : "bg-white text-ink border-line hover:border-ink/40"
+                : "bg-surface text-ink border-line hover:border-ink"
             }`}
           >
             {label}
@@ -316,7 +312,6 @@ export function MeetupsView({
         ))}
       </div>
 
-      {/* Luma-Style Timeline List */}
       <div className="space-y-3">
         {visibleMeetups.map((m) => {
           const myStatus = rsvpState[m.id];
@@ -326,18 +321,18 @@ export function MeetupsView({
           return (
             <article
               key={m.id}
-              className="rounded-2xl border border-line bg-white p-4 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="space-y-1.5 max-w-2xl">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="font-mono font-semibold text-rose-maple">
+                  <span className="font-mono font-bold text-accent">
                     {m.dateGroup} · {m.timeLabel}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 font-semibold ${
+                    className={`rounded-full px-2 py-0.5 font-semibold border ${
                       m.isOfficialSideEvent
-                        ? "bg-stone-100 text-ink"
-                        : "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                        ? "bg-subtle border-line text-ink"
+                        : "bg-accent-soft border-accent/25 text-accent-ink"
                     }`}
                   >
                     {m.sourceLabel}
@@ -348,10 +343,10 @@ export function MeetupsView({
                     const chk = checkCalendarConflict(calendarEvents, ms, 120);
                     return (
                       <span
-                        className={`rounded-full px-2 py-0.5 font-semibold ${
+                        className={`rounded-full px-2 py-0.5 font-semibold border ${
                           chk.free
-                            ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
-                            : "bg-amber-50 text-amber-950 border border-amber-200"
+                            ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+                            : "bg-rush-soft text-rush-ink border-rush-border"
                         }`}
                       >
                         {chk.free ? "You're Free" : `Busy: ${chk.conflictTitle}`}
@@ -359,14 +354,16 @@ export function MeetupsView({
                     );
                   })()}
                 </div>
-                <h3 className="text-base font-bold text-ink">{m.title}</h3>
+                <h3 className="font-display text-base font-bold text-ink">
+                  {m.title}
+                </h3>
                 <p className="text-xs text-muted">
                   <strong className="text-ink">{m.venueName}</strong> ({m.neighborhood}) · Hosted by{" "}
                   <span className="font-medium text-ink">{m.hostName}</span>
                 </p>
                 <p className="text-xs text-muted leading-relaxed">{m.description}</p>
                 {m.dealNote && (
-                  <p className="text-[11px] font-medium text-emerald-800 bg-emerald-50 rounded-lg px-2.5 py-1 inline-block">
+                  <p className="text-[11px] font-semibold text-matcha-ink bg-matcha-soft border border-matcha-border rounded-lg px-2.5 py-1 inline-block">
                     {m.dealNote}
                   </p>
                 )}
@@ -377,10 +374,10 @@ export function MeetupsView({
                   <button
                     type="button"
                     onClick={() => onToggleRsvp(m.id, "going")}
-                    className={`rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
+                    className={`btn-press rounded-xl px-3.5 py-2 text-xs font-semibold border ${
                       myStatus === "going"
                         ? "bg-ink text-white border-ink"
-                        : "bg-paper text-ink border-line hover:border-ink"
+                        : "bg-subtle text-ink border-line hover:border-ink"
                     }`}
                   >
                     {myStatus === "going" ? "Going" : "Join Table"} ({goingCount})
@@ -388,10 +385,10 @@ export function MeetupsView({
                   <button
                     type="button"
                     onClick={() => onToggleRsvp(m.id, "interested")}
-                    className={`rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                    className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold border ${
                       myStatus === "interested"
-                        ? "bg-rose-maple text-white border-rose-maple"
-                        : "bg-white text-muted border-line hover:text-ink"
+                        ? "bg-accent text-white border-accent"
+                        : "bg-surface text-muted border-line hover:text-ink"
                     }`}
                   >
                     Interested ({interestedCount})
@@ -402,7 +399,7 @@ export function MeetupsView({
                     href={m.externalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-center rounded-xl border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    className="text-center rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
                   >
                     Official Luma RSVP
                   </a>

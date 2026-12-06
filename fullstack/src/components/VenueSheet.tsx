@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type {
   TriedEntry,
   Venue,
@@ -12,11 +12,12 @@ import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { computeBench } from "@/lib/bench";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 import {
+  formatHourFloat,
   getSydneyClock,
   getSydneyOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
-import { CuisineIcon, FlameIcon, HeartIcon, StarIcon } from "./CuisineIcon";
+import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
 const BUSY_HOURS_LABELS = [
@@ -28,6 +29,7 @@ interface VenueSheetProps {
   venue: Venue | null;
   saved: boolean;
   triedEntry?: TriedEntry;
+  verification?: { status: "ok" | "flag"; at: string };
   calendarEvents: CalendarBusyEvent[];
   referralOverrides: { ft: string; ec: string };
   onClose: () => void;
@@ -38,6 +40,7 @@ interface VenueSheetProps {
     note: string;
     remove?: boolean;
   }) => void;
+  onVerifyVenue?: (venueId: string, status: "ok" | "flag") => void;
   onOpenCalendarSync: () => void;
   onFilterByCreator: (handle: string) => void;
   onAttachMedia: (
@@ -55,11 +58,13 @@ export function VenueSheet({
   venue,
   saved,
   triedEntry,
+  verification,
   calendarEvents,
   referralOverrides,
   onClose,
   onToggleSave,
   onSaveTried,
+  onVerifyVenue,
   onOpenCalendarSync,
   onFilterByCreator,
   onAttachMedia,
@@ -73,8 +78,36 @@ export function VenueSheet({
   const [bookGuests, setBookGuests] = useState(2);
   const [triedRating, setTriedRating] = useState(triedEntry?.rating ?? 5);
   const [triedNote, setTriedNote] = useState(triedEntry?.note ?? "");
+  const [scrubHour, setScrubHour] = useState<{ hr: number; val: number } | null>(
+    null
+  );
 
-  // Auto-pull real playable restaurant review videos when opening any venue with 0 preloaded videos
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ startY: number | null; lastDy: number; startT: number }>({
+    startY: null,
+    lastDy: 0,
+    startT: 0
+  });
+
+  useEffect(() => {
+    setScrubHour(null);
+    setTriedRating(triedEntry?.rating ?? 5);
+    setTriedNote(triedEntry?.note ?? "");
+    if (sheetRef.current) {
+      sheetRef.current.style.transform = "";
+      sheetRef.current.style.transition = "";
+    }
+  }, [venue?.id, triedEntry?.rating, triedEntry?.note]);
+
+  useEffect(() => {
+    if (!venue) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [venue, onClose]);
+
   useEffect(() => {
     if (!venue) return;
     if (venue.youtube_videos.length > 0 || venue.tier === "hq") return;
@@ -134,6 +167,41 @@ export function VenueSheet({
         ? `@${venue.instagram_handle}`
         : "Tag feed";
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (typeof window !== "undefined" && window.innerWidth >= 640) return;
+    dragRef.current = {
+      startY: e.touches[0].clientY,
+      lastDy: 0,
+      startT: Date.now()
+    };
+    if (sheetRef.current) sheetRef.current.style.transition = "none";
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const startY = dragRef.current.startY;
+    if (startY === null || !sheetRef.current) return;
+    const raw = e.touches[0].clientY - startY;
+    const dy = raw < 0 ? raw * 0.22 : raw;
+    dragRef.current.lastDy = dy;
+    sheetRef.current.style.transform = `translate3d(0, ${dy}px, 0)`;
+  };
+
+  const handleTouchEnd = () => {
+    const { startY, lastDy, startT } = dragRef.current;
+    if (startY === null || !sheetRef.current) return;
+    const dt = Math.max(1, Date.now() - startT);
+    const velocity = lastDy / dt;
+    sheetRef.current.style.transition =
+      "transform 260ms cubic-bezier(0.32, 0.72, 0, 1)";
+    if (lastDy > 95 || (velocity > 0.55 && lastDy > 30)) {
+      sheetRef.current.style.transform = "";
+      onClose();
+    } else {
+      sheetRef.current.style.transform = "translate3d(0, 0, 0)";
+    }
+    dragRef.current.startY = null;
+  };
+
   const handleEmbedSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!socialUrl.trim()) return;
@@ -189,27 +257,38 @@ export function VenueSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-ink/45 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={venue.name}
     >
       <div
-        className="relative w-full max-h-[92vh] sm:max-h-full sm:h-full sm:max-w-xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-paper shadow-2xl border-t sm:border-t-0 sm:border-l border-line flex flex-col"
+        ref={sheetRef}
+        className="relative w-full max-h-[92%] sm:max-h-full sm:h-full sm:max-w-xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-mist shadow-float border-t sm:border-t-0 sm:border-l border-line flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Mobile grab handle */}
-        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-paper">
-          <div className="h-1 w-10 rounded-full bg-stone-300" />
+        {/* Mobile rubber-band drag handle */}
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          className="sm:hidden pt-2.5 pb-1 flex justify-center bg-mist/95 touch-none cursor-grab"
+        >
+          <div className="h-1 w-10 rounded-full bg-line-strong" />
         </div>
 
         {/* Sticky Top Header */}
-        <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-paper/95 backdrop-blur px-4 sm:px-5 py-3">
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-mist/92 backdrop-blur-md px-4 sm:px-5 py-3"
+        >
           <div className="flex items-center gap-2 min-w-0">
             <CuisineIcon
               cuisine={venue.cuisine}
-              className="w-4 h-4 text-rose-maple shrink-0"
+              className="w-4 h-4 text-accent shrink-0"
             />
             <span className="truncate text-xs font-semibold text-muted">
               {venue.cuisine} · {venue.neighborhood}
@@ -219,10 +298,10 @@ export function VenueSheet({
             <button
               type="button"
               onClick={() => onToggleSave(venue.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border transition ${
+              className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
                 saved
-                  ? "bg-rose-maple text-white border-rose-maple"
-                  : "bg-white text-ink border-line hover:border-ink"
+                  ? "bg-accent text-white border-accent"
+                  : "bg-surface text-ink border-line hover:border-ink"
               }`}
             >
               <HeartIcon filled={saved} className="w-3.5 h-3.5" />
@@ -231,53 +310,57 @@ export function VenueSheet({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-stone-100"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink"
               aria-label="Close venue details"
             >
-              x
+              ×
             </button>
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 pb-24 sm:pb-8 space-y-5 flex-1">
+        <div className="p-4 sm:p-5 pb-24 sm:pb-8 space-y-3.5 flex-1">
           {/* Open / Closed Verification Banner */}
           {isClosedPerm ? (
-            <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-900">
+            <div className="anim-arc-in rounded-xl border border-dashed border-closed-border bg-closed-soft px-4 py-3 text-xs text-closed-ink">
               <p className="font-bold">
                 Flagged Closed ({venue.last_verified_label})
               </p>
-              <p className="mt-0.5">
-                Our daily still-open audit caught that this location is no longer trading. Skip this walk unless it reopens.
+              <p className="mt-0.5 text-closed-ink/85">
+                Our still-open check caught that this location is no longer trading.
               </p>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="anim-arc-in flex flex-wrap items-center gap-2 text-xs">
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
                   openStatus.isOpenNow
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                    : "bg-stone-100 border-line text-muted"
+                    ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                    : "bg-surface border-line text-muted"
                 }`}
               >
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    openStatus.isOpenNow ? "bg-emerald-500" : "bg-stone-400"
+                    openStatus.isOpenNow ? "bg-matcha" : "bg-line-strong"
                   }`}
                 />
                 {openStatus.label}
               </span>
               {venue.hot_30d && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 font-semibold text-orange-900">
-                  <FlameIcon className="w-3.5 h-3.5 text-flame" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-bold text-white">
                   Hot 30d ({venue.recent_30d_mentions} mentions)
+                </span>
+              )}
+              {venue.deal && (
+                <span className="inline-flex items-center rounded-full bg-matcha-soft border-[1.5px] border-matcha px-2.5 py-1 font-bold text-matcha-ink">
+                  {venue.deal.badge}
                 </span>
               )}
             </div>
           )}
 
           {/* Title & Address */}
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-ink">
+          <div className="anim-arc-in">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-ink">
               {venue.name}
             </h2>
             <p className="mt-1 text-sm text-muted">
@@ -292,7 +375,7 @@ export function VenueSheet({
               {venue.photos.slice(0, 4).map((photo, idx) => (
                 <figure
                   key={`${photo.url}-${idx}`}
-                  className={`overflow-hidden rounded-xl border border-line bg-white ${
+                  className={`overflow-hidden rounded-xl border border-line bg-surface ${
                     idx === 0 && venue.photos.length % 2 === 1 ? "col-span-2" : ""
                   }`}
                 >
@@ -309,14 +392,14 @@ export function VenueSheet({
             </div>
           )}
 
-          {/* Review & Social Volume Scoreboard (Google Reviews + Sentiment + TikTok/IG/Videos) */}
+          {/* 4-Metric Scoreboard */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div className="rounded-xl border border-line bg-white p-3">
-              <div className="text-[10px] font-semibold uppercase text-muted">
+            <div className="rounded-xl border border-line bg-surface p-3 shadow-card">
+              <div className="font-mono text-[9.5px] font-bold uppercase text-muted">
                 Google Maps
               </div>
-              <div className="mt-1 flex items-center gap-1 text-base font-bold text-ink">
-                <StarIcon className="w-3.5 h-3.5 text-amber-500" />
+              <div className="font-display tabular mt-1 flex items-center gap-1 text-base font-bold text-ink">
+                <StarIcon className="w-3.5 h-3.5 text-honey" />
                 {venue.google_rating ? venue.google_rating.toFixed(1) : "N/A"}
               </div>
               <div className="text-[10px] text-muted">
@@ -327,22 +410,22 @@ export function VenueSheet({
                     : "Places sync"}
               </div>
             </div>
-            <div className="rounded-xl border border-line bg-white p-3">
-              <div className="text-[10px] font-semibold uppercase text-muted">
+            <div className="rounded-xl border border-line bg-surface p-3 shadow-card">
+              <div className="font-mono text-[9.5px] font-bold uppercase text-muted">
                 Sentiment
               </div>
-              <div className="mt-1 text-base font-bold text-ink">
+              <div className="font-display tabular mt-1 text-base font-bold text-ink">
                 {venue.sentiment_score ? `${venue.sentiment_score}%` : "Tracked"}
               </div>
               <div className="text-[10px] text-muted truncate">
                 {venue.sentiment_label || "Verified"}
               </div>
             </div>
-            <div className="rounded-xl border border-line bg-white p-3">
-              <div className="text-[10px] font-semibold uppercase text-muted">
-                TikTok / Video
+            <div className="rounded-xl border border-line bg-surface p-3 shadow-card">
+              <div className="font-mono text-[9.5px] font-bold uppercase text-muted">
+                Videos
               </div>
-              <div className="mt-1 text-base font-bold text-ink">
+              <div className="font-display tabular mt-1 text-base font-bold text-ink">
                 {totalOnPlatformVideos > 0
                   ? `${totalOnPlatformVideos} live`
                   : venue.citations > 0
@@ -353,11 +436,11 @@ export function VenueSheet({
                 {tiktokCountLabel}
               </div>
             </div>
-            <div className="rounded-xl border border-line bg-white p-3">
-              <div className="text-[10px] font-semibold uppercase text-muted">
+            <div className="rounded-xl border border-line bg-surface p-3 shadow-card">
+              <div className="font-mono text-[9.5px] font-bold uppercase text-muted">
                 Instagram
               </div>
-              <div className="mt-1 text-sm font-bold text-rose-maple truncate">
+              <div className="mt-1 text-sm font-bold text-accent truncate">
                 {igCountLabel}
               </div>
               <div className="text-[10px] text-muted">
@@ -366,49 +449,56 @@ export function VenueSheet({
             </div>
           </div>
 
-          {/* OPENING HOURS & BUSY HOURS CHART */}
-          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+          {/* Interactive 17-Hour Opening & Busy Scrubber */}
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
-                Opening Hours &amp; Busy Times ({sydneyClock.formattedTime})
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                Busyness Scrubber ({sydneyClock.formattedTime})
               </h3>
-              <span className="rounded-full bg-paper border border-line px-2 py-0.5 text-[10px] font-semibold text-muted">
-                {hoursMeta.verified ? "Verified Hours" : "Typical Hours"}
+              <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-mono text-[10px] font-bold text-accent-ink tabular">
+                {scrubHour
+                  ? `${formatHourFloat(scrubHour.hr)} · ${
+                      scrubHour.val === 0 ? "Closed" : `${scrubHour.val}% busy`
+                    }`
+                  : `${hoursMeta.verified ? "Verified Hours" : "Typical"} · Hover bar`}
               </span>
             </div>
 
-            <p className="text-xs font-medium text-ink">{hoursMeta.summary}</p>
+            <p className="text-xs font-semibold text-ink">{hoursMeta.summary}</p>
 
-            {/* 17-Hour Popular / Busy Bar Chart (6 AM - 10 PM) */}
             <div>
               <div className="flex items-end gap-1 h-16 pt-2">
                 {hoursMeta.busy_bars.map((val, idx) => {
                   const hourNum = 6 + idx;
                   const isNow = hourNum === sydneyClock.hourInt;
-                  const hPct = Math.max(6, val);
+                  const isScrub = scrubHour?.hr === hourNum;
+                  const hPct = Math.max(8, val);
                   return (
-                    <div
+                    <button
                       key={BUSY_HOURS_LABELS[idx]}
-                      className="flex-1 flex flex-col items-center justify-end h-full"
-                      title={`${BUSY_HOURS_LABELS[idx]}: ${val}% busy`}
+                      type="button"
+                      onMouseEnter={() => setScrubHour({ hr: hourNum, val })}
+                      onClick={() => setScrubHour({ hr: hourNum, val })}
+                      className="flex-1 flex flex-col items-center justify-end h-full px-[1px] cursor-pointer"
+                      aria-label={`${BUSY_HOURS_LABELS[idx]}: ${val}% busy`}
                     >
                       <div
                         style={{ height: `${hPct}%` }}
-                        className={`w-full rounded-t-sm transition ${
-                          isNow
-                            ? "bg-rose-maple"
+                        className={`anim-bar-grow w-full rounded-t transition ${
+                          isScrub || isNow
+                            ? "bg-accent"
                             : val >= 85
-                              ? "bg-flame/80"
+                              ? "bg-rush"
                               : val > 0
-                                ? "bg-ink/25"
-                                : "bg-stone-100"
+                                ? "bg-line-strong"
+                                : "bg-subtle border border-line"
                         }`}
                       />
-                    </div>
+                    </button>
                   );
                 })}
               </div>
-              <div className="mt-1 flex justify-between text-[9px] font-mono text-muted">
+              <div className="mt-1 flex justify-between text-[9.5px] font-mono text-muted">
                 <span>6a</span>
                 <span>9a</span>
                 <span>12p</span>
@@ -419,23 +509,31 @@ export function VenueSheet({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-xl bg-orange-50/70 border border-orange-200/70 px-3 py-2 text-orange-950">
+              <div className="rounded-xl bg-rush-soft border border-rush-border px-3 py-2 text-rush-ink">
                 <span className="font-bold">Peak rush:</span> {hoursMeta.busy_peak}
               </div>
-              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/70 px-3 py-2 text-emerald-950">
+              <div className="rounded-xl bg-matcha-soft border border-matcha-border px-3 py-2 text-matcha-ink">
                 <span className="font-bold">Best walk-in:</span>{" "}
                 {hoursMeta.quiet_window}
               </div>
             </div>
           </div>
 
-          {/* Direct Booking & Calendar Availability Launcher */}
-          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+          {/* Direct Booking & Calendar Availability */}
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
                 Book a Table &amp; Check Calendar
               </h3>
-              <span className="rounded-full bg-ink text-white px-2.5 py-0.5 text-[10px] font-bold">
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold tabular border ${
+                  bench.tier === "Must Visit"
+                    ? "bg-honey-soft text-honey-ink border-honey-border"
+                    : bench.tier === "Need to Try"
+                      ? "bg-accent text-white border-accent"
+                      : "bg-ink text-white border-ink"
+                }`}
+              >
                 Bench {bench.score}/100 · {bench.tier}
               </span>
             </div>
@@ -445,12 +543,12 @@ export function VenueSheet({
                 type="datetime-local"
                 value={bookDateTime}
                 onChange={(e) => setBookDateTime(e.target.value)}
-                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                className="rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
               <select
                 value={bookGuests}
                 onChange={(e) => setBookGuests(Number(e.target.value))}
-                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink"
+                className="rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink"
               >
                 <option value={1}>1 guest (Solo)</option>
                 <option value={2}>2 guests</option>
@@ -462,10 +560,10 @@ export function VenueSheet({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               {calendarEvents.length > 0 ? (
                 <span
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
                     calCheck.free
-                      ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
-                      : "bg-amber-50 text-amber-950 border border-amber-200"
+                      ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+                      : "bg-rush-soft text-rush-ink border-rush-border"
                   }`}
                 >
                   {calCheck.free
@@ -476,7 +574,7 @@ export function VenueSheet({
                 <button
                   type="button"
                   onClick={onOpenCalendarSync}
-                  className="text-[11px] font-semibold text-rose-maple underline"
+                  className="text-[11px] font-semibold text-accent underline"
                 >
                   Sync .ics calendar to check if you&apos;re free
                 </button>
@@ -486,7 +584,7 @@ export function VenueSheet({
                 href={directBookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl bg-rose-maple px-4 py-2 text-xs font-bold text-white hover:opacity-95"
+                className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover"
               >
                 {directBookLabel} ({bookGuests})
               </a>
@@ -494,9 +592,9 @@ export function VenueSheet({
           </div>
 
           {/* Tried Passport Tracker */}
-          <div className="rounded-2xl border border-line bg-white p-4 space-y-2.5">
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
                 Have You Tried {venue.name}?
               </h3>
               {triedEntry && (
@@ -523,10 +621,10 @@ export function VenueSheet({
                     key={n}
                     type="button"
                     onClick={() => setTriedRating(n)}
-                    className={`h-8 w-8 rounded-lg border text-xs font-bold ${
+                    className={`btn-press h-8 w-8 rounded-lg border text-xs font-bold ${
                       n <= triedRating
-                        ? "bg-amber-400 border-amber-500 text-ink"
-                        : "bg-paper border-line text-muted"
+                        ? "bg-honey-soft border-honey text-honey-ink"
+                        : "bg-subtle border-line text-muted"
                     }`}
                   >
                     {n}
@@ -538,7 +636,7 @@ export function VenueSheet({
                 value={triedNote}
                 onChange={(e) => setTriedNote(e.target.value)}
                 placeholder="Quick note (e.g. must order banana bread)"
-                className="flex-1 min-w-[140px] rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+                className="flex-1 min-w-[140px] rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
               />
               <button
                 type="button"
@@ -549,9 +647,13 @@ export function VenueSheet({
                     note: triedNote
                   })
                 }
-                className="rounded-xl bg-sage px-3.5 py-2 text-xs font-semibold text-white"
+                className={`btn-press rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                  triedEntry
+                    ? "bg-matcha text-white hover:bg-matcha-hover"
+                    : "bg-ink text-white hover:bg-ink-2"
+                }`}
               >
-                {triedEntry ? "Update Tried" : "✓ Mark Tried"}
+                {triedEntry ? "✓ Update Tried" : "✓ Mark Tried"}
               </button>
             </div>
           </div>
@@ -562,7 +664,7 @@ export function VenueSheet({
               href={venue.urls.google_maps_exact}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center rounded-xl bg-ink px-3 py-3 text-xs font-semibold text-white hover:bg-black transition"
+              className="btn-press flex items-center justify-center rounded-xl bg-ink px-3 py-3 text-xs font-semibold text-white hover:bg-ink-2"
             >
               Exact Pin (Google Maps)
             </a>
@@ -570,7 +672,7 @@ export function VenueSheet({
               href={venue.urls.directions_from_here}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center rounded-xl border border-line bg-white px-3 py-3 text-xs font-semibold text-ink hover:border-ink transition"
+              className="btn-press flex items-center justify-center rounded-xl border border-line bg-surface px-3 py-3 text-xs font-semibold text-ink hover:border-ink"
             >
               Walk from Here
             </a>
@@ -578,7 +680,7 @@ export function VenueSheet({
               href={venue.urls.instagram_direct}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center rounded-xl border border-rose-200 bg-rose-soft/70 px-3 py-3 text-xs font-semibold text-rose-900 hover:bg-rose-soft transition"
+              className="btn-press flex items-center justify-center rounded-xl border border-accent/25 bg-accent-soft px-3 py-3 text-xs font-semibold text-accent-ink hover:border-accent"
             >
               {venue.instagram_handle
                 ? `IG @${venue.instagram_handle}`
@@ -588,24 +690,64 @@ export function VenueSheet({
               href={venue.urls.tiktok_search}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center rounded-xl border border-line bg-white px-3 py-3 text-xs font-semibold text-ink hover:border-ink transition"
+              className="btn-press flex items-center justify-center rounded-xl border border-line bg-surface px-3 py-3 text-xs font-semibold text-ink hover:border-ink"
             >
               TikTok #Tag Videos
             </a>
           </div>
 
-          {/* EatClub / First Table Referral Card */}
+          {/* 1-Tap Crowd Verification */}
+          {onVerifyVenue && (
+            <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-card flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-xs">
+                <strong className="text-ink">Still open &amp; accurate?</strong>
+                <span className="block font-mono text-[10px] text-muted">
+                  {verification
+                    ? verification.status === "ok"
+                      ? `Confirmed open by you (${verification.at})`
+                      : `Issue flagged (${verification.at})`
+                    : "1-tap crowd check"}
+                </span>
+              </div>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onVerifyVenue(venue.id, "ok")}
+                  className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                    verification?.status === "ok"
+                      ? "bg-matcha text-white border-matcha"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  Confirm Open
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onVerifyVenue(venue.id, "flag")}
+                  className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                    verification?.status === "flag"
+                      ? "bg-ink text-white border-ink"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  Flag Issue
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Deal Card */}
           {venue.deal && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
+            <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-4 shadow-card space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-900">
+                <span className="text-xs font-bold text-matcha-ink">
                   {venue.deal.badge}
                 </span>
-                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800 border border-emerald-200">
+                <span className="rounded-full bg-matcha-soft px-2 py-0.5 text-[10px] font-bold text-matcha-ink border border-matcha-border">
                   Partner Verified
                 </span>
               </div>
-              <p className="text-xs text-emerald-950/90 leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 {venue.deal.detail}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
@@ -624,7 +766,11 @@ export function VenueSheet({
                       href={res.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center rounded-xl bg-sage px-3.5 py-2.5 text-xs font-semibold text-white hover:opacity-95"
+                      className={`btn-press inline-flex items-center rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
+                        platform === "first_table"
+                          ? "bg-matcha text-white hover:bg-matcha-hover"
+                          : "bg-matcha-soft text-matcha-ink border-[1.5px] border-matcha"
+                      }`}
                     >
                       {platform === "first_table"
                         ? res.isReferralActive
@@ -639,7 +785,7 @@ export function VenueSheet({
                 <button
                   type="button"
                   onClick={() => onHostMeetupAtVenue(venue)}
-                  className="inline-flex items-center rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-50"
+                  className="btn-press inline-flex items-center rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                 >
                   Host Group Table
                 </button>
@@ -647,13 +793,13 @@ export function VenueSheet({
             </div>
           )}
 
-          {/* AUTO-PULLED ON-PLATFORM RESTAURANT VIDEOS + TIKTOK/IG EMBEDDER */}
-          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+          {/* Auto-pulled Videos + Embedder */}
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
-                Auto-Pulled Food Reviews, TikToks &amp; Reels
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                Food Reviews, TikToks &amp; Reels
               </h3>
-              <span className="text-[11px] font-semibold text-rose-maple">
+              <span className="font-mono text-[11px] font-bold text-accent tabular">
                 {autoLoading
                   ? "Pulling live videos..."
                   : `${totalOnPlatformVideos} playable`}
@@ -666,13 +812,12 @@ export function VenueSheet({
               </p>
             )}
 
-            {/* Auto-pulled verified YouTube food review embeds */}
             {venue.youtube_videos.length > 0 && (
               <div className="space-y-3">
                 {venue.youtube_videos.map((v) => (
                   <div
                     key={v.videoId}
-                    className="overflow-hidden rounded-xl border border-line bg-black"
+                    className="overflow-hidden rounded-xl border border-line bg-ink"
                   >
                     <iframe
                       src={v.embedUrl}
@@ -682,7 +827,7 @@ export function VenueSheet({
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                     />
-                    <div className="bg-white px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                    <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-semibold text-ink truncate">
                         {v.title}
                       </span>
@@ -698,7 +843,7 @@ export function VenueSheet({
                 {venue.tiktok_videos.map((v) => (
                   <div
                     key={v.videoId}
-                    className="overflow-hidden rounded-xl border border-line bg-black"
+                    className="overflow-hidden rounded-xl border border-line bg-ink"
                   >
                     <iframe
                       src={v.embedUrl}
@@ -716,7 +861,7 @@ export function VenueSheet({
                 {venue.instagram_reels.map((r) => (
                   <div
                     key={r.shortcode}
-                    className="overflow-hidden rounded-xl border border-line bg-white"
+                    className="overflow-hidden rounded-xl border border-line bg-surface"
                   >
                     <iframe
                       src={r.embedUrl}
@@ -738,18 +883,18 @@ export function VenueSheet({
                   value={socialUrl}
                   onChange={(e) => setSocialUrl(e.target.value)}
                   placeholder="https://www.tiktok.com/@.../video/... or instagram.com/reel/..."
-                  className="flex-1 min-w-0 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs text-ink placeholder:text-muted focus:border-ink focus:bg-white focus:outline-none"
+                  className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={embedding}
-                  className="rounded-xl bg-ink px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+                  className="btn-press rounded-xl bg-ink px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
                 >
                   {embedding ? "..." : "Embed"}
                 </button>
               </div>
               {embedMessage && (
-                <p className="text-[11px] font-medium text-rose-maple">
+                <p className="text-[11px] font-semibold text-accent-ink">
                   {embedMessage}
                 </p>
               )}
@@ -757,8 +902,8 @@ export function VenueSheet({
           </div>
 
           {/* What to Order + Watch Out */}
-          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+            <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
               Local Consensus &amp; What to Order
             </h3>
             <p className="text-sm leading-relaxed text-ink">{venue.tips}</p>
@@ -767,7 +912,7 @@ export function VenueSheet({
                 {venue.pros.map((pro) => (
                   <span
                     key={pro}
-                    className="rounded-full bg-paper border border-line px-2.5 py-1 text-xs font-medium text-ink"
+                    className="rounded-full bg-subtle border border-line px-2.5 py-1 text-xs font-medium text-ink"
                   >
                     + {pro}
                   </span>
@@ -775,24 +920,23 @@ export function VenueSheet({
               </div>
             )}
             {venue.watch_out && (
-              <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950">
+              <p className="rounded-xl bg-honey-soft border border-honey-border px-3 py-2 text-xs text-honey-ink">
                 <strong className="font-semibold">Watch out:</strong>{" "}
                 {venue.watch_out}
               </p>
             )}
           </div>
 
-          {/* Indexed Best Reviews */}
           {venue.featured_reviews.length > 0 && (
-            <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
                 Best Verified Reviews
               </h3>
               <div className="space-y-2.5">
                 {venue.featured_reviews.map((rev, i) => (
                   <blockquote
                     key={`${rev.author}-${i}`}
-                    className="rounded-xl bg-paper/80 border border-line/80 p-3 text-xs leading-relaxed text-ink"
+                    className="rounded-xl bg-subtle border border-line p-3 text-xs leading-relaxed text-ink"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="font-semibold">
@@ -802,30 +946,29 @@ export function VenueSheet({
                         </span>
                       </span>
                       {rev.rating && (
-                        <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700">
-                          <StarIcon className="w-3 h-3 text-amber-500" />
+                        <span className="inline-flex items-center gap-0.5 font-bold text-honey-ink tabular">
+                          <StarIcon className="w-3 h-3 text-honey" />
                           {rev.rating}.0
                         </span>
                       )}
                     </div>
-                    <p className="text-ink/90">&ldquo;{rev.snippet}&rdquo;</p>
+                    <p className="text-muted">&ldquo;{rev.snippet}&rdquo;</p>
                   </blockquote>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Recommended By */}
           {venue.handles.length > 0 && (
-            <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
                 Recommended By ({venue.handles.length})
               </h3>
               <div className="flex flex-wrap gap-2">
                 {venue.handles.map((h) => (
                   <div
                     key={h.handle}
-                    className="inline-flex items-center gap-2 rounded-full border border-line bg-paper pl-1.5 pr-3 py-1 text-xs"
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle pl-1.5 pr-3 py-1 text-xs"
                   >
                     <CreatorAvatar handle={h.handle} size="sm" />
                     <button
@@ -834,7 +977,7 @@ export function VenueSheet({
                         onFilterByCreator(h.handle);
                         onClose();
                       }}
-                      className="font-semibold text-ink hover:text-rose-maple"
+                      className="font-semibold text-ink hover:text-accent"
                     >
                       {h.handle}
                     </button>
@@ -843,7 +986,7 @@ export function VenueSheet({
                         href={h.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[10px] text-muted underline hover:text-ink"
+                        className="text-[10px] text-accent underline"
                       >
                         post
                       </a>
@@ -858,20 +1001,20 @@ export function VenueSheet({
             <button
               type="button"
               onClick={() => onHostMeetupAtVenue(venue)}
-              className="w-full rounded-xl border border-ink bg-white py-3 text-xs font-semibold text-ink hover:bg-ink hover:text-white transition"
+              className="btn-press w-full rounded-xl border border-ink bg-surface py-3 text-xs font-semibold text-ink hover:bg-ink hover:text-white"
             >
               Host a NeurIPS Table Meetup at {venue.name}
             </button>
           )}
         </div>
 
-        {/* Sticky Mobile Bottom Action Bar (44px+ thumb targets) */}
-        <div className="sm:hidden sticky bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-2">
+        {/* Sticky Mobile Bottom Action Bar */}
+        <div className="sm:hidden sticky bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-2">
           <a
             href={venue.urls.directions_from_here}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center rounded-xl bg-ink py-2.5 text-xs font-bold text-white"
+            className="btn-press flex items-center justify-center rounded-xl bg-ink py-2.5 text-xs font-bold text-white"
           >
             Walk There
           </a>
@@ -879,17 +1022,17 @@ export function VenueSheet({
             href={venue.urls.instagram_direct}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center rounded-xl bg-rose-soft py-2.5 text-xs font-bold text-rose-900"
+            className="btn-press flex items-center justify-center rounded-xl bg-accent-soft py-2.5 text-xs font-bold text-accent-ink border border-accent/25"
           >
             Instagram
           </a>
           <button
             type="button"
             onClick={() => onToggleSave(venue.id)}
-            className={`rounded-xl py-2.5 text-xs font-bold border ${
+            className={`btn-press rounded-xl py-2.5 text-xs font-bold border ${
               saved
-                ? "bg-rose-maple text-white border-rose-maple"
-                : "bg-paper text-ink border-line"
+                ? "bg-accent text-white border-accent"
+                : "bg-subtle text-ink border-line"
             }`}
           >
             {saved ? "Saved" : "Save Spot"}

@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
-import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
-  weight: ["400", "500", "600", "700", "800"]
+  weight: ["400", "500", "600", "700"]
 });
 
-const caveat = Caveat({
+const display = Space_Grotesk({
   subsets: ["latin"],
-  variable: "--font-caveat",
-  weight: ["600", "700"]
+  variable: "--font-display",
+  weight: ["500", "600", "700"]
 });
 
 const mono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
-  weight: ["400", "500", "600"]
+  weight: ["500", "600", "700"]
 });
 
 export const metadata: Metadata = {
@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${caveat.variable} ${mono.variable}`}
+      className={`${jakarta.variable} ${display.variable} ${mono.variable}`}
     >
       <body className="font-sans antialiased">
         <ConvexClientProvider>{children}</ConvexClientProvider>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
 
@@ -30,6 +30,15 @@ export function AuthModal({
   const [displayName, setDisplayName] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -75,47 +84,50 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Account sign in"
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-line bg-white p-6 shadow-2xl space-y-4"
+        className="anim-arc-in w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-script text-2xl text-rose-maple">wheresgood.food</span>
-            <h2 className="text-lg font-bold text-ink">
+            <span className="font-display text-lg font-bold tracking-tight text-ink">
+              wheresgood<span className="text-accent">.food</span>
+            </span>
+            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
               {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-paper"
+            aria-label="Close"
+            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
           >
-            x
+            ×
           </button>
         </div>
 
         <div
-          className={`rounded-xl px-3 py-2 text-[11px] font-medium ${
+          className={`rounded-xl px-3 py-2 text-[11px] font-semibold border ${
             cloudReady
-              ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
-              : "bg-amber-50 text-amber-950 border border-amber-200"
+              ? "bg-accent-soft text-accent-ink border-accent/25"
+              : "bg-subtle text-ink border-line"
           }`}
         >
           {cloudReady
-            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Snapshots, and Table Drops sync instantaneously across phone & laptop."
-            : "Preview Mode: Run `npx convex dev` + `npx @convex-dev/auth` to activate live Convex Auth & cross-device sync."}
+            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Snapshots, and Table Drops sync across phone & laptop."
+            : "Local Mode: Configure Convex environment variables (`npx convex dev`) for cross-device sync."}
         </div>
 
         {user ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-line bg-paper p-3.5 text-xs">
+            <div className="rounded-xl border border-line bg-subtle p-3.5 text-xs">
               <div className="font-bold text-ink">{user.displayName}</div>
               <div className="text-muted">
                 {user.handle} · {user.email}
@@ -127,7 +139,7 @@ export function AuthModal({
                 onSignOut();
                 onClose();
               }}
-              className="w-full rounded-xl border border-line py-2.5 text-xs font-semibold text-ink hover:bg-paper"
+              className="btn-press w-full rounded-xl border border-line py-2.5 text-xs font-semibold text-ink hover:bg-subtle"
             >
               Sign Out
             </button>
@@ -135,7 +147,7 @@ export function AuthModal({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
             {cloudReady && (
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-paper p-1 border border-line text-xs font-semibold">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setFlow("signUp")}
@@ -168,7 +180,7 @@ export function AuthModal({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="e.g. Pat / NeurIPS Researcher"
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
             )}
@@ -180,7 +192,7 @@ export function AuthModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@university.edu"
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
             </label>
             {cloudReady && (
@@ -193,14 +205,14 @@ export function AuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
             )}
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+              className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {loading
                 ? "Connecting..."
@@ -211,7 +223,7 @@ export function AuthModal({
                   : "Continue with Local Profile"}
             </button>
             {statusMsg && (
-              <p className="text-xs font-medium text-rose-maple">{statusMsg}</p>
+              <p className="text-xs font-semibold text-accent-ink">{statusMsg}</p>
             )}
           </form>
         )}
@@ -236,6 +248,15 @@ export function SocialImportModal({
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -283,11 +304,11 @@ export function SocialImportModal({
         setNote("");
       } else if (data.geocodedCandidate) {
         setResultMsg(
-          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside Sydney. Ready to review & add to the atlas.`
+          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside Sydney.`
         );
       } else {
         setResultMsg(
-          "Link parsed! Add the Sydney restaurant name in the note box so we can pin it to your Saved Places automatically."
+          "Link parsed! Add the Sydney restaurant name in the hint box so we can pin it automatically."
         );
       }
     } catch {
@@ -299,36 +320,37 @@ export function SocialImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Sync TikTok or Instagram Save"
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-line bg-white p-6 shadow-2xl space-y-4"
+        className="anim-arc-in w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
               Rodeo / Corner Style Import
             </span>
-            <h2 className="text-lg font-bold text-ink">
+            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
               Drop a TikTok or Instagram Reel to Pin &amp; Save
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-paper"
+            aria-label="Close"
+            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
           >
-            x
+            ×
           </button>
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          TikTok and Instagram do not expose private Saved folders via OAuth, so just paste any TikTok video or Instagram Reel URL here. Our server resolves TikTok oEmbed metadata, matches or geocodes the Sydney venue, saves it to your account, and embeds the video directly on the venue card.
+          Paste any TikTok video or Instagram Reel URL here. Our server resolves metadata, matches or geocodes the Sydney venue, saves it, and embeds the video directly on the card.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
@@ -340,43 +362,42 @@ export function SocialImportModal({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://www.tiktok.com/@creator/video/... or https://www.instagram.com/reel/..."
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
           </label>
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-ink">
-              Venue Name Hint (optional if already in caption)
+              Venue Name Hint (optional if in caption)
             </span>
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Single O, Bistecca, Ho Jiak Haymarket"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
           </label>
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-rose-maple py-2.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+            className="btn-press w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
           >
             {loading ? "Parsing & Matching..." : "Parse, Pin & Embed Video"}
           </button>
         </form>
 
         {resultMsg && (
-          <div className="rounded-xl bg-paper border border-line p-3 text-xs font-medium text-ink">
+          <div className="rounded-xl bg-accent-soft border border-accent/25 p-3 text-xs font-semibold text-accent-ink">
             {resultMsg}
           </div>
         )}
 
-        {/* 1-Tap iOS Share-Sheet Shortcut Recipe */}
-        <div className="rounded-xl border border-line bg-paper/80 p-3.5 space-y-1.5 text-[11px]">
+        <div className="rounded-xl border border-line bg-subtle p-3.5 space-y-1 text-[11px]">
           <div className="font-bold text-ink">
-            iPhone 1-Tap Share-Sheet Shortcut (Rodeo / Corner workflow)
+            iPhone 1-Tap Share-Sheet Shortcut
           </div>
           <p className="text-muted leading-relaxed">
-            In Apple Shortcuts: create a shortcut enabled for &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <strong>Get Contents of URL</strong> (Method: <code>POST</code>, JSON body <code>&#123;&quot;url&quot;: Shortcut Input&#125;</code>) pointed at <code>https://your-vercel-app.vercel.app/api/parse-social</code>. Then share any TikTok or IG Reel straight to your Sydney map while scrolling.
+            In Apple Shortcuts: create a shortcut enabled for &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <strong>Get Contents of URL</strong> (Method: <code>POST</code>, JSON body <code>&#123;&quot;url&quot;: Shortcut Input&#125;</code>) pointed at <code>/api/parse-social</code>.
           </p>
         </div>
       </div>
