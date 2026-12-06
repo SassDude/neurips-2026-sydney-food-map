@@ -7,6 +7,8 @@
  *   to the venue's exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills).
  */
 
+import { isSafeHttpUrl } from "./url-safety";
+
 export const DEFAULT_FIRST_TABLE_BASE = "https://www.firsttable.com.au/sydney";
 export const DEFAULT_EATCLUB_BASE = "https://eatclub.com.au/sydney";
 
@@ -22,7 +24,7 @@ export const HOST_REFERRAL_LABEL =
 export function isCustomReferralUrl(url: string | undefined): boolean {
   if (!url) return false;
   const trimmed = url.trim();
-  if (!trimmed) return false;
+  if (!trimmed || !isSafeHttpUrl(trimmed)) return false;
   return (
     trimmed !== DEFAULT_FIRST_TABLE_BASE &&
     trimmed !== DEFAULT_EATCLUB_BASE &&
@@ -51,8 +53,9 @@ export function getDealReferralUrl(
   }
 
   // Fallback to exact Sydney suburb hub when no custom host invite URL is set yet
+  const safeHub = venueHubUrl && isSafeHttpUrl(venueHubUrl) ? venueHubUrl.trim() : "";
   const fallback =
-    venueHubUrl ||
+    safeHub ||
     (platform === "first_table"
       ? DEFAULT_FIRST_TABLE_BASE
       : DEFAULT_EATCLUB_BASE);

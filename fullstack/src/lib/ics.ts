@@ -5,6 +5,16 @@ export interface CalendarBusyEvent {
   endMs: number;
 }
 
+export const MAX_ICS_CHARS = 1_500_000;
+export const MAX_PARSED_EVENTS = 1000;
+
+export class IcsBudgetError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "IcsBudgetError";
+  }
+}
+
 function parseIcsTimestamp(raw: string): number | null {
   const clean = raw.trim().replace(/^.*:/, "");
   // Format: YYYYMMDDTHHMMSSZ or YYYYMMDDTHHMMSS or YYYYMMDD
@@ -31,6 +41,9 @@ function parseIcsTimestamp(raw: string): number | null {
  * Pure TypeScript RFC 5545 .ics calendar parser (Google, Apple, Outlook, NeurIPS schedule).
  */
 export function parseIcsText(icsText: string): CalendarBusyEvent[] {
+  if (icsText.length > MAX_ICS_CHARS) {
+    throw new IcsBudgetError("Calendar feed exceeds maximum size limit.");
+  }
   const unfolded = icsText.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "");
   const lines = unfolded.split(/\r?\n/);
   const events: CalendarBusyEvent[] = [];
@@ -50,9 +63,12 @@ export function parseIcsText(icsText: string): CalendarBusyEvent[] {
     }
     if (line === "END:VEVENT") {
       if (inEvent && startMs !== null) {
+        if (events.length >= MAX_PARSED_EVENTS) {
+          throw new IcsBudgetError("Calendar feed exceeds maximum event limit.");
+        }
         events.push({
           id: `ics-${startMs}-${events.length}`,
-          title: summary,
+          title: summary.slice(0, 140),
           startMs,
           endMs: endMs !== null && endMs > startMs ? endMs : startMs + 60 * 60 * 1000
         });

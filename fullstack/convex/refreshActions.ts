@@ -29,7 +29,7 @@ export const refreshOpenStatusAndReviews = internalAction({
         status: "skipped",
         refreshedCount: 0,
         closedDetected: [],
-        message: "GOOGLE_PLACES_API_KEY not configured in Convex Dashboard Environment Variables."
+        message: "Places open audit skipped."
       });
       return;
     }
@@ -43,6 +43,7 @@ export const refreshOpenStatusAndReviews = internalAction({
           "https://places.googleapis.com/v1/places:searchText",
           {
             method: "POST",
+            signal: AbortSignal.timeout(10000),
             headers: {
               "Content-Type": "application/json",
               "X-Goog-Api-Key": apiKey,
@@ -131,13 +132,13 @@ export const refreshOpenStatusAndReviews = internalAction({
         closedDetected,
         message: `Verified ${updates.length} Sydney spots; ${closedDetected.length} flagged non-operational.`
       });
-    } catch (err) {
+    } catch {
       await ctx.runMutation(internal.venues.logCronRun, {
         jobName: "daily-google-places-open-audit",
         status: "error",
         refreshedCount: updates.length,
         closedDetected,
-        message: err instanceof Error ? err.message : "Unknown refresh error"
+        message: "Places open audit failed."
       });
     }
   }
@@ -216,7 +217,10 @@ export const discoverDailySydneyTrends = internalAction({
     try {
       const resp = await fetch(
         "https://www.reddit.com/r/FoodSydney/hot.json?limit=18&raw_json=1",
-        { headers: { "User-Agent": ua, Accept: "application/json" } }
+        {
+          headers: { "User-Agent": ua, Accept: "application/json" },
+          signal: AbortSignal.timeout(10000)
+        }
       );
       if (resp.ok) {
         const json = (await resp.json()) as {
@@ -276,7 +280,10 @@ export const discoverDailySydneyTrends = internalAction({
       try {
         const resp = await fetch(
           "https://www.reddit.com/r/FoodSydney/hot/.rss",
-          { headers: { "User-Agent": ua, Accept: "application/atom+xml" } }
+          {
+            headers: { "User-Agent": ua, Accept: "application/atom+xml" },
+            signal: AbortSignal.timeout(10000)
+          }
         );
         if (resp.ok) {
           const xml = await resp.text();
@@ -319,7 +326,7 @@ export const discoverDailySydneyTrends = internalAction({
       try {
         const resp = await fetch(
           "https://news.google.com/rss/search?q=Sydney+restaurant+OR+cafe+OR+bar+opening+review&hl=en-AU&gl=AU&ceid=AU:en",
-          { headers: { "User-Agent": ua } }
+          { headers: { "User-Agent": ua }, signal: AbortSignal.timeout(10000) }
         );
         if (resp.ok) {
           const xml = await resp.text();

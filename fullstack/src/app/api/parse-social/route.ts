@@ -1,14 +1,23 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { readRequestTextBounded, readStreamTextBounded } from "@/lib/ssrf";
+import {
+  isAllowedTikTokThumbnailUrl,
+  parseSupportedSocialPost,
+  type SocialPlatform
+} from "@/lib/url-safety";
 import { loadAtlasData } from "@/lib/venues-data";
 
+export const runtime = "nodejs";
+
 const BodySchema = z.object({
-  url: z.string().url().max(600),
+  url: z.string().trim().min(8).max(600),
   note: z.string().max(400).optional()
 });
 
 interface ParsedSocialResult {
-  platform: "tiktok" | "instagram" | "x" | "unknown";
+  platform: SocialPlatform;
   sourceUrl: string;
   videoId?: string;
   reelShortcode?: string;
@@ -26,27 +35,67 @@ interface ParsedSocialResult {
   };
 }
 
-function detectPlatform(url: string): ParsedSocialResult["platform"] {
-  const lower = url.toLowerCase();
-  if (lower.includes("tiktok.com")) return "tiktok";
-  if (lower.includes("instagram.com") || lower.includes("instagr.am")) return "instagram";
-  if (lower.includes("x.com") || lower.includes("twitter.com")) return "x";
-  return "unknown";
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
 }
 
-function extractTikTokVideoId(url: string): string | undefined {
-  const m = url.match(/\/video\/(\d{10,24})/);
-  return m?.[1];
+const CACHE_TTL_MS = 5 * 60_000;
+const MAX_CACHE_ENTRIES = 200;
+const MAX_UPSTREAM_JSON_BYTES = 256_000;
+
+const tiktokCache = new Map<
+  string,
+  CacheEntry<{
+    caption?: string;
+    authorName?: string;
+    thumbnailUrl?: string;
+    videoId?: string;
+  }>
+>();
+
+const photonCache = new Map<
+  string,
+  CacheEntry<ParsedSocialResult["geocodedCandidate"] | null>
+>();
+
+function setBoundedCache<T>(map: Map<string, CacheEntry<T>>, key: string, value: T) {
+  if (map.size >= MAX_CACHE_ENTRIES) {
+    const oldest = map.keys().next().value;
+    if (oldest) map.delete(oldest);
+  }
+  map.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
-function extractInstagramShortcode(url: string): string | undefined {
-  const m = url.match(/\/(?:reel|p|tv)\/([A-Za-z0-9_-]{5,20})/);
-  return m?.[1];
+function getBoundedCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | undefined {
+  const entry = map.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    map.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function sanitizeTikTokHandle(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^@+/, "");
+  return /^[A-Za-z0-9._]{1,30}$/.test(cleaned) ? cleaned : undefined;
 }
 
 export async function POST(request: Request) {
+  const clientIp = getClientIp(request);
+  const rl = checkRateLimit(`parse-social:${clientIp}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many social import requests. Try again shortly." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
-    const json = await request.json();
+    const rawBody = await readRequestTextBounded(request, 8192);
+    const json = JSON.parse(rawBody);
     const parsed = BodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
@@ -55,58 +104,101 @@ export async function POST(request: Request) {
       );
     }
 
-    const { url, note } = parsed.data;
-    const platform = detectPlatform(url);
+    const post = parseSupportedSocialPost(parsed.data.url);
+    if (!post) {
+      return NextResponse.json(
+        {
+          error:
+            "Please paste a valid https:// post URL from TikTok, Instagram, or X."
+        },
+        { status: 400 }
+      );
+    }
+
+    const note = parsed.data.note?.trim();
     const result: ParsedSocialResult = {
-      platform,
-      sourceUrl: url
+      platform: post.platform,
+      sourceUrl: ""
     };
 
-    if (platform === "tiktok") {
-      try {
-        const oembedResp = await fetch(
-          `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`,
-          {
-            headers: { "User-Agent": "SydneyTableBot/1.0" },
-            signal: AbortSignal.timeout(8000)
+    if (post.platform === "tiktok") {
+      const cacheKey = post.oembedTargetUrl;
+      let ttMeta = getBoundedCache(tiktokCache, cacheKey);
+
+      if (!ttMeta) {
+        try {
+          const oembedResp = await fetch(
+            `https://www.tiktok.com/oembed?url=${encodeURIComponent(post.oembedTargetUrl)}`,
+            {
+              headers: { "User-Agent": "SydneyTableBot/1.0" },
+              signal: AbortSignal.timeout(8000)
+            }
+          );
+          if (oembedResp.ok) {
+            const oembedText = await readStreamTextBounded(
+              oembedResp,
+              MAX_UPSTREAM_JSON_BYTES
+            );
+            const oembed = JSON.parse(oembedText) as {
+              title?: string;
+              author_name?: string;
+              author_url?: string;
+              thumbnail_url?: string;
+              embed_product_id?: string;
+            };
+            const validProductId =
+              typeof oembed.embed_product_id === "string" &&
+              /^\d{10,24}$/.test(oembed.embed_product_id)
+                ? oembed.embed_product_id
+                : undefined;
+            const validThumb = isAllowedTikTokThumbnailUrl(oembed.thumbnail_url)
+              ? oembed.thumbnail_url
+              : undefined;
+            ttMeta = {
+              caption:
+                typeof oembed.title === "string"
+                  ? oembed.title.slice(0, 300)
+                  : undefined,
+              authorName:
+                typeof oembed.author_name === "string"
+                  ? oembed.author_name.slice(0, 80)
+                  : undefined,
+              thumbnailUrl: validThumb,
+              videoId: validProductId || post.videoId
+            };
+            setBoundedCache(tiktokCache, cacheKey, ttMeta);
           }
+        } catch {
+          // Non-fatal oEmbed lookup error; fall back to validated pathname ID
+        }
+      }
+
+      const vid = ttMeta?.videoId || post.videoId;
+      if (!vid || !/^\d{10,24}$/.test(vid)) {
+        return NextResponse.json(
+          { error: "Could not resolve a valid TikTok video post ID from that URL." },
+          { status: 400 }
         );
-        if (oembedResp.ok) {
-          const oembed = (await oembedResp.json()) as {
-            title?: string;
-            author_name?: string;
-            thumbnail_url?: string;
-            embed_product_id?: string;
-          };
-          result.caption = oembed.title || note || "";
-          result.authorName = oembed.author_name;
-          result.thumbnailUrl = oembed.thumbnail_url;
-          const vid = oembed.embed_product_id || extractTikTokVideoId(url);
-          if (vid) {
-            result.videoId = vid;
-            result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
-          }
-        }
-      } catch {
-        const vid = extractTikTokVideoId(url);
-        if (vid) {
-          result.videoId = vid;
-          result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
-        }
       }
-    } else if (platform === "instagram") {
-      const shortcode = extractInstagramShortcode(url);
-      if (shortcode) {
-        result.reelShortcode = shortcode;
-        result.embedUrl = `https://www.instagram.com/reel/${shortcode}/embed/`;
-      }
+      const handleSeg =
+        sanitizeTikTokHandle(post.username) ? `@${sanitizeTikTokHandle(post.username)}` : "@tiktok";
+      result.videoId = vid;
+      result.sourceUrl = `https://www.tiktok.com/${handleSeg}/video/${vid}`;
+      result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
+      result.caption = ttMeta?.caption || note || "";
+      result.authorName = ttMeta?.authorName;
+      result.thumbnailUrl = ttMeta?.thumbnailUrl;
+    } else if (post.platform === "instagram") {
+      result.reelShortcode = post.shortcode;
+      result.sourceUrl = post.sourceUrl;
+      result.embedUrl = post.embedUrl;
       result.caption = note || "";
     } else {
+      result.sourceUrl = post.sourceUrl;
       result.caption = note || "";
     }
 
-    // Match against existing 105 curated Sydney venues by name / handle
-    const haystack = `${result.caption || ""} ${note || ""} ${url}`.toLowerCase();
+    const haystack = `${result.caption || ""} ${note || ""} ${result.sourceUrl}`.toLowerCase();
     const { venues } = loadAtlasData();
     const matched = venues.find((v) => {
       if (v.tier === "hq" || v.tier === "precinct") return false;
@@ -120,39 +212,63 @@ export async function POST(request: Request) {
     if (matched) {
       result.matchedVenueId = matched.id;
       result.matchedVenueName = matched.name;
-    } else if (note && note.trim().length >= 3) {
-      // Fallback: geocode inside Sydney bounding box via Photon (OpenStreetMap)
-      try {
-        const q = `${note.trim()} Sydney NSW Australia`;
-        const geoResp = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-33.8752&lon=151.1997&limit=1`,
-          { signal: AbortSignal.timeout(6000) }
-        );
-        if (geoResp.ok) {
-          const geo = (await geoResp.json()) as {
-            features?: Array<{
-              geometry: { coordinates: [number, number] };
-              properties: { name?: string; street?: string; suburb?: string; city?: string };
-            }>;
-          };
-          const feat = geo.features?.[0];
-          if (feat) {
-            const [lng, lat] = feat.geometry.coordinates;
-            if (lat >= -34.15 && lat <= -33.65 && lng >= 150.85 && lng <= 151.35) {
-              const p = feat.properties;
-              result.geocodedCandidate = {
-                name: p.name || note.trim(),
+    } else if (note && note.length >= 3) {
+      const geoKey = note.toLowerCase();
+      let cachedGeo = getBoundedCache(photonCache, geoKey);
+      if (cachedGeo === undefined) {
+        cachedGeo = null;
+        try {
+          const q = `${note} Sydney NSW Australia`;
+          const geoResp = await fetch(
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-33.8752&lon=151.1997&limit=1`,
+            { signal: AbortSignal.timeout(6000) }
+          );
+          if (geoResp.ok) {
+            const geoText = await readStreamTextBounded(
+              geoResp,
+              MAX_UPSTREAM_JSON_BYTES
+            );
+            const geo = JSON.parse(geoText) as {
+              features?: Array<{
+                geometry: { coordinates: [number, number] };
+                properties: {
+                  name?: string;
+                  street?: string;
+                  suburb?: string;
+                  city?: string;
+                };
+              }>;
+            };
+            const feat = geo.features?.[0];
+            const coords = feat?.geometry?.coordinates;
+            if (
+              coords &&
+              Number.isFinite(coords[0]) &&
+              Number.isFinite(coords[1]) &&
+              coords[1] >= -34.15 &&
+              coords[1] <= -33.65 &&
+              coords[0] >= 150.85 &&
+              coords[0] <= 151.35
+            ) {
+              const p = feat.properties || {};
+              cachedGeo = {
+                name: String(p.name || note).slice(0, 120),
                 address: [p.street, p.suburb || p.city || "Sydney NSW"]
                   .filter(Boolean)
-                  .join(", "),
-                lat,
-                lng
+                  .join(", ")
+                  .slice(0, 160),
+                lat: coords[1],
+                lng: coords[0]
               };
             }
           }
+        } catch {
+          // Non-fatal geocoder fallback
         }
-      } catch {
-        // Non-fatal geocoder fallback
+        setBoundedCache(photonCache, geoKey, cachedGeo);
+      }
+      if (cachedGeo) {
+        result.geocodedCandidate = cachedGeo;
       }
     }
 
@@ -160,7 +276,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Unable to parse social link right now." },
-      { status: 500 }
+      { status: 400 }
     );
   }
 }

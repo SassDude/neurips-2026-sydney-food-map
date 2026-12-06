@@ -1,6 +1,12 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { loadAtlasData } from "@/lib/venues-data";
+import {
+  resolveCatalogArea,
+  resolveCatalogCreator,
+  resolveCatalogCuisine,
+  resolveCatalogVenue
+} from "@/lib/catalog-filters";
 import { computeBench } from "@/lib/bench";
 import { getSydneyClock, getSydneyOpenStatus } from "@/lib/hours";
 import type { Venue } from "@/lib/types";
@@ -73,13 +79,6 @@ function truncate(text: string, max: number): string {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
-  const cuisineParam = cleanText(searchParams.get("cuisine"), 40);
-  const areaParam = cleanText(searchParams.get("area"), 32);
-  const venueParam = cleanText(searchParams.get("venue"), 64);
-  const creatorParam = cleanText(searchParams.get("creator"), 36);
-  const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
-  const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
-
   const { venues } = loadAtlasData();
   const dining = venues.filter(
     (v) =>
@@ -88,14 +87,30 @@ export async function GET(req: NextRequest) {
       v.business_status !== "CLOSED_PERMANENTLY"
   );
 
+  const matchedCuisine = resolveCatalogCuisine(
+    dining,
+    cleanText(searchParams.get("cuisine"), 40)
+  );
+  const areaParam =
+    resolveCatalogArea(dining, cleanText(searchParams.get("area"), 32)) || "";
+  const matchedVenue = resolveCatalogVenue(
+    dining,
+    cleanText(searchParams.get("venue"), 64)
+  );
+  const creatorParam =
+    resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
+  const cuisineParam = matchedCuisine?.label || "";
+  const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
+  const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
+
   // If a specific neighborhood/area was passed without coordinates, anchor on that area's centroid
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
   const hasCustomGps = latParsed.isCustom && lngParsed.isCustom;
 
   if (!hasCustomGps && areaParam) {
-    const areaMatches = dining.filter((v) =>
-      v.neighborhood.toLowerCase().includes(areaParam.toLowerCase())
+    const areaMatches = dining.filter(
+      (v) => v.neighborhood.toLowerCase() === areaParam.toLowerCase()
     );
     if (areaMatches.length > 0) {
       anchorLat =
@@ -114,8 +129,8 @@ export async function GET(req: NextRequest) {
   });
 
   // Single-venue focus mode if ?venue=<id>
-  const focused = venueParam
-    ? enriched.find((e) => e.venue.id === venueParam)
+  const focused = matchedVenue
+    ? enriched.find((e) => e.venue.id === matchedVenue.id)
     : undefined;
 
   if (focused) {
@@ -123,21 +138,27 @@ export async function GET(req: NextRequest) {
     anchorLng = focused.venue.lng;
   }
 
-  // Apply cuisine or creator filter
+  // Apply validated cuisine or creator filter
   let pool = enriched;
-  if (cuisineParam && cuisineParam.toLowerCase() !== "all") {
+  if (matchedCuisine) {
     const cLow = cuisineParam.toLowerCase();
     const filtered = enriched.filter(
       (e) =>
-        e.venue.cuisine.toLowerCase().includes(cLow) ||
-        (cLow.includes("bar") &&
+        e.venue.cuisine.toLowerCase() === cLow ||
+        (matchedCuisine.isBarFilter &&
           e.venue.cuisine.toLowerCase().includes("bar"))
     );
     if (filtered.length > 0) pool = filtered;
   } else if (creatorParam) {
-    const handle = creatorParam.replace(/^@/, "").toLowerCase();
-    const filtered = enriched.filter((e) =>
-      e.venue.handles.some((h) => h.handle.toLowerCase().includes(handle))
+    const targetHandle = creatorParam.replace(/^@+/, "").toLowerCase();
+    const filtered = enriched.filter(
+      (e) =>
+        e.venue.handles.some(
+          (h) => h.handle.replace(/^@+/, "").toLowerCase() === targetHandle
+        ) ||
+        e.venue.creators.some(
+          (c) => c.handle.replace(/^@+/, "").toLowerCase() === targetHandle
+        )
     );
     if (filtered.length > 0) pool = filtered;
   }

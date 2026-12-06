@@ -12,7 +12,7 @@ interface MeetupsViewProps {
   calendarEvents?: CalendarBusyEvent[];
   referralOverrides?: { ft: string; ec: string };
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
-  onCreateMeetup: (item: MeetupItem) => void;
+  onCreateMeetup: (item: MeetupItem) => Promise<boolean> | boolean | void;
   onOpenCalendarSync?: () => void;
   defaultVenue?: Venue | null;
   userDisplayName: string;
@@ -97,13 +97,16 @@ export function MeetupsView({
 
     setSaving(true);
     try {
-      await onCreateMeetup(newItem);
+      const ok = await onCreateMeetup(newItem);
+      if (ok === false) {
+        return;
+      }
+      setShowComposer(false);
+      setTitle("");
+      setDescription("");
     } finally {
       setSaving(false);
     }
-    setShowComposer(false);
-    setTitle("");
-    setDescription("");
   };
 
   const ftRef = getDealReferralUrl(

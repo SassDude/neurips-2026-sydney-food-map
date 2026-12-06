@@ -38,6 +38,21 @@ X_QUERIES = [
 ]
 
 
+VALID_X_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
+VALID_TWEET_ID_RE = re.compile(r"^\d{1,25}$")
+
+
+def sanitize_x_identity(raw_handle: str, raw_tid: str):
+    """Validate an X username and tweet ID, returning (@handle, canonical_x_url) or None."""
+    tid = str(raw_tid or "").strip()
+    if not VALID_TWEET_ID_RE.fullmatch(tid):
+        return None
+    uname = str(raw_handle or "").strip().lstrip("@")
+    if not VALID_X_USERNAME_RE.fullmatch(uname):
+        return None
+    return f"@{uname}", f"https://x.com/{uname}/status/{tid}", tid
+
+
 def is_satire(text: str) -> bool:
     low = text.lower()
     return any(re.search(pat, low) for pat in SATIRE_PATTERNS)
@@ -108,7 +123,7 @@ def match_venues_in_text(text: str, venues: list) -> list:
     return matched
 
 
-def sync_posts(posts: list) -> dict:
+def sync_posts(posts: list, approve_direct: bool = False) -> dict:
     master_path = DATA_DIR / "venues_master.json"
     master = json.loads(master_path.read_text(encoding="utf-8"))
     seen = set(str(x) for x in master.get("seen_tweet_ids", []))
@@ -117,27 +132,32 @@ def sync_posts(posts: list) -> dict:
     pending_path = DATA_DIR / "pending_review.json"
     pending = json.loads(pending_path.read_text(encoding="utf-8")) if pending_path.exists() else []
     pending_ids = {str(p.get("id")) for p in pending}
+    pending_changed = False
 
     new_threads = 0
     new_mentions = 0
     queued_for_review = 0
+    skipped_invalid = 0
 
     for post in posts:
-        tid = str(post["id"])
+        if not isinstance(post, dict):
+            skipped_invalid += 1
+            continue
+        identity = sanitize_x_identity(post.get("handle", ""), post.get("id", ""))
+        if not identity:
+            skipped_invalid += 1
+            continue
+        handle, url, tid = identity
+
         if tid in seen:
             continue
-        text = post.get("text", "")
+        text = str(post.get("text", "") or "")
         if not text or is_satire(text):
             seen.add(tid)
             continue
 
-        handle = post["handle"]
-        if not handle.startswith("@"):
-            handle = "@" + handle
-        url = post.get("url") or f"https://x.com/{handle.lstrip('@')}/status/{tid}"
-
         matched = match_venues_in_text(text, venues)
-        if matched:
+        if matched and approve_direct:
             any_added = False
             for v in matched:
                 existing_handles = {h["handle"].lower() for h in v["handles"]}
@@ -149,6 +169,10 @@ def sync_posts(posts: list) -> dict:
             if any_added:
                 new_threads += 1
             seen.add(tid)
+            if tid in pending_ids:
+                pending = [p for p in pending if str(p.get("id")) != tid]
+                pending_ids.discard(tid)
+                pending_changed = True
         else:
             if tid not in pending_ids:
                 pending.append({
@@ -156,11 +180,13 @@ def sync_posts(posts: list) -> dict:
                     "handle": handle,
                     "url": url,
                     "text": text[:400],
+                    "matched_venue_ids": [v["id"] for v in matched],
+                    "status": "pending_review",
                     "discovered_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                 })
                 pending_ids.add(tid)
                 queued_for_review += 1
-            seen.add(tid)
+                pending_changed = True
 
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     sydney_now = now_utc + datetime.timedelta(hours=11)
@@ -170,13 +196,14 @@ def sync_posts(posts: list) -> dict:
     master["last_synced_label"] = sydney_now.strftime("%b %d, %Y").replace(" 0", " ")
 
     master_path.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
-    if queued_for_review > 0 or pending_path.exists():
-        pending_path.write_text(json.dumps(pending[-100:], indent=2, ensure_ascii=False), encoding="utf-8")
+    if pending_changed or pending_path.exists():
+        pending_path.write_text(json.dumps(pending, indent=2, ensure_ascii=False), encoding="utf-8")
 
     return {
         "new_threads": new_threads,
         "new_mentions": new_mentions,
         "queued_for_review": queued_for_review,
+        "skipped_invalid": skipped_invalid,
         "total_threads": master["thread_count"],
     }
 
@@ -184,11 +211,19 @@ def sync_posts(posts: list) -> dict:
 def main():
     parser = argparse.ArgumentParser(description="Sync NeurIPS 2026 Sydney food posts from X.")
     parser.add_argument("--ingest", type=pathlib.Path, help="Local JSON file of new X posts to ingest")
+    parser.add_argument(
+        "--approve-direct",
+        action="store_true",
+        help="Explicitly apply matched posts to venues_master.json instead of queuing in pending_review.json",
+    )
     args = parser.parse_args()
 
     posts = []
     if args.ingest:
-        posts = json.loads(args.ingest.read_text(encoding="utf-8"))
+        loaded = json.loads(args.ingest.read_text(encoding="utf-8"))
+        if not isinstance(loaded, list):
+            raise SystemExit("Ingest JSON must be a list of post objects.")
+        posts = loaded
         print(f"Loaded {len(posts)} posts from {args.ingest}")
     else:
         token = os.environ.get("X_BEARER_TOKEN", "").strip()
@@ -202,7 +237,7 @@ def main():
         posts = fetch_x_api_v2(token, since_id=since_id)
         print(f"Fetched {len(posts)} candidate posts from X API v2 (since_id={since_id})")
 
-    summary = sync_posts(posts)
+    summary = sync_posts(posts, approve_direct=args.approve_direct)
     print("Sync summary:", json.dumps(summary))
     build_site.build()
     return 0

@@ -476,8 +476,14 @@ export function SydneyTableApp({
     status: "going" | "interested"
   ) => {
     if (convex?.isLive && convex.user) {
-      await convex.onToggleRsvp(meetupId, status);
-      pushToast(`Updated RSVP (${status})`);
+      try {
+        await convex.onToggleRsvp(meetupId, status);
+        pushToast(`Updated RSVP (${status})`);
+      } catch (err) {
+        pushToast(
+          err instanceof Error ? err.message : "Could not update RSVP right now"
+        );
+      }
       return;
     }
     const next = { ...localRsvpState };
@@ -1639,14 +1645,26 @@ export function SydneyTableApp({
               const authorName = user?.displayName || "Sydney Diner";
               const authorHandle = user?.handle || "@diner";
               if (convex?.isLive) {
-                await convex.onCreateList({
-                  title,
-                  description,
-                  authorName,
-                  authorHandle,
-                  venueIds,
-                  isPublic
-                });
+                if (!convex.user) {
+                  setAuthOpen(true);
+                  pushToast("Sign in to publish live to Sydney Table");
+                  return false;
+                }
+                try {
+                  await convex.onCreateList({
+                    title,
+                    description,
+                    authorName,
+                    authorHandle,
+                    venueIds,
+                    isPublic
+                  });
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not publish list"
+                  );
+                  return false;
+                }
               } else {
                 const next: UserListItem = {
                   id: `list-${Date.now()}`,
@@ -1669,6 +1687,7 @@ export function SydneyTableApp({
                 }
               }
               pushToast(`Published "${title}"`);
+              return true;
             }}
             onUpvoteList={async (listId) => {
               if (convex?.isLive && convex.user && !listId.startsWith("seed-")) {
@@ -1738,13 +1757,28 @@ export function SydneyTableApp({
                 referralOverrides={referralOverrides}
                 onToggleRsvp={toggleRsvp}
                 onCreateMeetup={async (item) => {
-                  if (convex?.isLive && convex.user) {
-                    await convex.onCreateMeetup(item);
+                  if (convex?.isLive) {
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to publish live to Sydney Table");
+                      return false;
+                    }
+                    try {
+                      await convex.onCreateMeetup(item);
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not publish group table"
+                      );
+                      return false;
+                    }
                   } else {
                     setLocalMeetups((prev) => [item, ...prev]);
                   }
                   setHostTargetVenue(null);
                   pushToast("Published group table");
+                  return true;
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
                 defaultVenue={hostTargetVenue}
@@ -1758,11 +1792,26 @@ export function SydneyTableApp({
                 cuisines={cuisines}
                 onJoinMatch={async (m) => {
                   if (convex?.isLive) {
-                    await convex.onJoinTableDrop(m);
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to publish live to Sydney Table");
+                      return false;
+                    }
+                    try {
+                      await convex.onJoinTableDrop(m);
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not join Table Drop"
+                      );
+                      return false;
+                    }
                   } else {
                     setLocalMatches((prev) => [m, ...prev]);
                   }
                   pushToast("Joined NeurIPS Week Table Drop");
+                  return true;
                 }}
                 userDisplayName={user?.displayName || "NeurIPS Diner"}
               />
@@ -1787,12 +1836,27 @@ export function SydneyTableApp({
                 snapshots={snapshots}
                 venues={venues}
                 onAddSnapshot={async (s) => {
-                  if (convex?.isLive && convex.user) {
-                    await convex.onAddSnapshot(s);
+                  if (convex?.isLive) {
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to publish live to Sydney Table");
+                      return false;
+                    }
+                    try {
+                      await convex.onAddSnapshot(s);
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not post snapshot"
+                      );
+                      return false;
+                    }
                   } else {
                     setLocalSnapshots((prev) => [s, ...prev]);
                   }
                   pushToast("Posted snapshot");
+                  return true;
                 }}
                 onOpenVenue={(vid) => setSelectedVenueId(vid)}
                 userDisplayName={user?.displayName || "Sydney Diner"}
@@ -1820,7 +1884,20 @@ export function SydneyTableApp({
               setSocialSub("meetups");
               setTab("social");
             }}
-            onSubmitClaim={convex?.onSubmitClaim}
+            onSubmitClaim={async (claim) => {
+              if (convex?.isLive) {
+                if (!convex.user) {
+                  setAuthOpen(true);
+                  pushToast("Sign in to submit a restaurant claim");
+                  return false;
+                }
+                await convex.onSubmitClaim(claim);
+                pushToast("Claim submitted for verification");
+                return true;
+              }
+              pushToast("Saved claim preview locally");
+              return true;
+            }}
           />
         )}
       </main>
@@ -2187,16 +2264,18 @@ export function SydneyTableApp({
           pushToast(`Signed in as ${profile.displayName}`);
         }}
         onSignOut={async () => {
-          if (convex?.isLive) {
-            await convex.onSignOut();
-          }
+          const revoked = convex?.isLive ? await convex.onSignOut() : true;
           setLocalUser(null);
           try {
             localStorage.removeItem("wg_user");
           } catch {
             // Ignore
           }
-          pushToast("Signed out");
+          pushToast(
+            revoked
+              ? "Signed out"
+              : "Signed out locally — server session revocation could not be verified"
+          );
         }}
       />
 
@@ -2241,22 +2320,9 @@ export function SydneyTableApp({
         onClose={() => setCityModalOpen(false)}
         cityVotes={convex?.isLive ? convex.liveCityVotes : localCityVotes}
         onVoteCity={async ({ citySlug, spotSuggestion, socialUrl }) => {
-          let voterId = "guest";
-          try {
-            const existing = localStorage.getItem("wg_voter_id");
-            if (existing) {
-              voterId = existing;
-            } else {
-              voterId = `v-${Math.random().toString(36).slice(2, 10)}`;
-              localStorage.setItem("wg_voter_id", voterId);
-            }
-          } catch {
-            // Ignore
-          }
-          if (convex?.isLive) {
+          if (convex?.isLive && convex.user) {
             await convex.onVoteNextCity({
               citySlug,
-              clientVoterId: voterId,
               spotSuggestion,
               socialUrl
             });
@@ -2280,6 +2346,9 @@ export function SydneyTableApp({
                   }
                 : prev.nominations
             }));
+            if (convex?.isLive) {
+              throw new Error("Sign in to sync votes globally");
+            }
           }
         }}
       />

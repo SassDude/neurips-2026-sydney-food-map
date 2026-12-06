@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link href="https://unpkg.com/maplibre-gl@5.3.0/dist/maplibre-gl.css" rel="stylesheet" />
+  <link href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous" />
   <style>
     :root {
       /* 60% Dominant: Gen X Soft Club Matcha Fog & Frosted Glass */
@@ -1189,7 +1189,7 @@
         </div>
       </div>
 
-      <!-- Curated Walking Trails (from __TRAILS_JSON__) -->
+      <!-- Curated Walking Trails -->
       <div class="panel" style="display:flex;flex-direction:column;gap:10px;">
         <div>
           <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">Curated Walking Trails</div>
@@ -1596,7 +1596,7 @@
   <!-- Sonner-Style Toast Stack -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="https://unpkg.com/maplibre-gl@5.3.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
     const VENUES = __VENUES_JSON__;
@@ -1662,6 +1662,24 @@
     ];
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function safeHttpUrl(raw) {
+      try {
+        const u = new URL(String(raw ?? '').trim());
+        if ((u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password) return u.toString();
+      } catch {}
+      return null;
+    }
+    function safeEmbedUrl(raw) {
+      const safe = safeHttpUrl(raw);
+      if (!safe) return null;
+      return /^https:\/\/(?:www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}|www\.tiktok\.com\/embed\/v2\/\d{10,24}|www\.instagram\.com\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?)(?:[?#]|$)/.test(safe)
+        ? safe
+        : null;
+    }
+    function safePhotoSrc(raw) {
+      const s = String(raw ?? '').trim();
+      return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
+    }
     const byId = new Map(VENUES.map(v => [v.id, v]));
 
     /* Sonner-Style Toast Manager */
@@ -1843,24 +1861,26 @@
     const starSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.6z"/></svg>';
 
     function avatarHtml(handle, large = false) {
-      const clean = (handle || '').replace(/^@+/, '');
+      const clean = String(handle || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '');
       const initials = (clean.slice(0, 2) || 'WG').toUpperCase();
       const cls = large ? 'avatar avatar-lg' : 'avatar';
-      const url = `https://unavatar.io/x/${encodeURIComponent(clean)}?fallback=false`;
-      return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${esc(initials)}</span>'" />`;
+      const url = `https://unavatar.io/x/${encodeURIComponent(clean || 'sydneytable')}?fallback=false`;
+      return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
     }
 
     const DEFAULT_FT_REF = 'https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426';
     const DEFAULT_EC_REF = 'https://links.eatclub.com.au/385HlFmjq3b';
     function isCustomRef(u) {
       if (!u) return false;
-      const t = u.trim();
-      return t && !t.endsWith('firsttable.com.au/sydney') && !t.endsWith('eatclub.com.au/sydney');
+      const safe = safeHttpUrl(u);
+      if (!safe) return false;
+      return !safe.endsWith('firsttable.com.au/sydney') && !safe.endsWith('eatclub.com.au/sydney');
     }
     function dealUrl(platform, hubUrl) {
+      const fallbackDefault = platform === 'first_table' ? DEFAULT_FT_REF : DEFAULT_EC_REF;
       const custom = platform === 'first_table' ? (state.refs.ft || DEFAULT_FT_REF) : (state.refs.ec || DEFAULT_EC_REF);
-      if (isCustomRef(custom)) return { url: custom.trim(), isRef: true };
-      return { url: hubUrl || (platform === 'first_table' ? DEFAULT_FT_REF : DEFAULT_EC_REF), isRef: true };
+      if (isCustomRef(custom)) return { url: safeHttpUrl(custom) || fallbackDefault, isRef: true };
+      return { url: safeHttpUrl(hubUrl) || fallbackDefault, isRef: true };
     }
 
     function getFiltered() {
@@ -1915,9 +1935,9 @@
       return `
         <article class="vcard ${isClosed ? 'closed' : ''}" data-open-venue="${esc(v.id)}" tabindex="0" style="--stagger-i:${idx};">
           <div>
-            ${v.photo_b64 ? `
+            ${safePhotoSrc(v.photo_b64) ? `
               <div class="vthumb">
-                <img src="${v.photo_b64}" alt="${esc(v.name)}" loading="lazy" />
+                <img src="${safePhotoSrc(v.photo_b64)}" alt="${esc(v.name)}" loading="lazy" />
                 <div class="vbadges">${photoBadge}</div>
                 <button type="button" class="save-icon-btn ${isSaved ? 'saved' : ''}" data-save-venue="${esc(v.id)}" aria-label="${isSaved ? 'Remove' : 'Save'} ${esc(v.name)}">&#9829;</button>
               </div>
@@ -2133,7 +2153,7 @@
         </div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn btn-dark" style="min-height:32px;padding:4px 11px;" data-open-venue="${esc(v.id)}">Inspect</button>
-          <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-accent-soft" style="min-height:32px;padding:4px 11px;">Walk</a>
+          <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft" style="min-height:32px;padding:4px 11px;">Walk</a>
         </div>`;
     }
 
@@ -2205,7 +2225,7 @@
             <h2 class="display" style="margin:0;font-size:24px;font-weight:700;letter-spacing:-0.025em;">${esc(v.name)}</h2>
             <p style="margin:4px 0 0;font-size:13px;color:var(--muted);">${esc(v.address)} · ${esc(v.transit_label || '')}</p>
           </div>
-          ${v.photo_b64 ? `<img style="--s-i:1;width:100%;height:195px;object-fit:cover;border-radius:14px;border:1px solid var(--line);" src="${v.photo_b64}" alt="${esc(v.name)}" />` : ''}
+          ${safePhotoSrc(v.photo_b64) ? `<img style="--s-i:1;width:100%;height:195px;object-fit:cover;border-radius:14px;border:1px solid var(--line);" src="${safePhotoSrc(v.photo_b64)}" alt="${esc(v.name)}" />` : ''}
 
           <div class="stat-4" style="--s-i:2;">
             <div class="panel" style="padding:10px;">
@@ -2261,16 +2281,16 @@
             </div>
             <div class="action-2">
               <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
-              <a href="${esc(v.booking_url || v.urls.google_maps)}" target="_blank" rel="noopener" class="btn btn-accent btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
+              <a href="${esc(safeHttpUrl(v.booking_url || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
             </div>
             <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
           </div>
 
           <div class="action-2" style="--s-i:5;">
-            <a href="${esc(v.urls.google_maps)}" target="_blank" rel="noopener" class="btn btn-dark btn-rect">Exact Pin (Google Maps)</a>
-            <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-rect">Walk from Here</a>
-            <a href="${esc(v.urls.instagram_direct)}" target="_blank" rel="noopener" class="btn btn-accent-soft btn-rect">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
-            <a href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener" class="btn btn-rect">TikTok #Tag Videos</a>
+            <a href="${esc(safeHttpUrl(v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect">Exact Pin (Google Maps)</a>
+            <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">Walk from Here</a>
+            <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
+            <a href="${esc(safeHttpUrl(v.urls.tiktok_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">TikTok #Tag Videos</a>
           </div>
 
           <!-- 1-Tap Crowd Verification (@cynnystudio UX testing mindset) -->
@@ -2292,15 +2312,15 @@
               <span class="mono" style="font-size:11px;font-weight:700;color:var(--accent);">${totalVids} playable</span>
             </div>
             ${v.tiktok_buzz ? `<p style="margin:0;font-size:12px;color:var(--muted);">${esc(v.tiktok_buzz)}</p>` : ''}
-            ${ytVids.map(yt => `
+            ${ytVids.filter(yt => safeEmbedUrl(yt.embedUrl)).map(yt => `
               <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;">
-                <iframe src="${esc(yt.embedUrl)}" title="${esc(yt.title)}" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                <iframe src="${esc(safeEmbedUrl(yt.embedUrl))}" title="${esc(yt.title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
                 <div style="background:#fff;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;font-size:11px;">
                   <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(yt.title)}</strong>
                   <span style="color:var(--muted);white-space:nowrap;">${esc(yt.author)}</span>
                 </div>
               </div>`).join('')}
-            ${customMedia.map(m => `<iframe src="${esc(m.embedUrl)}" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
+            ${customMedia.filter(m => safeEmbedUrl(m.embedUrl)).map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" referrerpolicy="no-referrer" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
             <form id="sheetEmbedForm" style="display:flex;gap:6px;">
               <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste TikTok /video/ID or IG /reel/CODE..." />
               <button type="submit" class="btn btn-dark btn-rect">Embed</button>
@@ -2330,7 +2350,7 @@
                   <span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;">
                     ${avatarHtml(h.handle)}
                     <button type="button" data-filter-creator="${esc(h.handle)}" style="border:0;background:none;font-weight:700;cursor:pointer;padding:0;color:var(--ink);">${esc(h.handle)}</button>
-                    ${h.url ? `<a href="${esc(h.url)}" target="_blank" rel="noopener" style="font-size:10px;color:var(--accent);text-decoration:underline;">post</a>` : ''}
+                    ${safeHttpUrl(h.url) ? `<a href="${esc(safeHttpUrl(h.url))}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--accent);text-decoration:underline;">post</a>` : ''}
                   </span>
                 `).join('')}
               </div>
@@ -2338,8 +2358,8 @@
           ` : ''}
         </div>
         <div class="sheet-sticky-bar">
-          <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-dark btn-rect">Walk There</a>
-          <a href="${esc(v.urls.instagram_direct)}" target="_blank" rel="noopener" class="btn btn-accent-soft btn-rect">Instagram</a>
+          <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect">Walk There</a>
+          <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">Instagram</a>
           <button type="button" id="sheetSaveBtnMob" class="btn btn-rect ${isSaved ? 'btn-accent' : ''}">${isSaved ? 'Saved' : 'Save Spot'}</button>
         </div>`;
 
@@ -2724,7 +2744,7 @@
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" data-tried-venue="${esc(v.id)}" class="btn pop-trigger ${state.tried[v.id] ? 'btn-matcha' : ''}" style="padding:4px 10px;min-height:32px;">${state.tried[v.id] ? '✓ Tried' : 'Mark Tried'}</button>
-              ${v.booking_url ? `<a href="${esc(v.booking_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="btn btn-dark" style="padding:4px 10px;min-height:32px;">Book</a>` : ''}
+              ${safeHttpUrl(v.booking_url) ? `<a href="${esc(safeHttpUrl(v.booking_url))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="btn btn-dark" style="padding:4px 10px;min-height:32px;">Book</a>` : ''}
             </div>
           </div>
         </article>`).join('');
@@ -2746,7 +2766,7 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" data-map-list="${esc(tr.stops.join(','))}" class="btn btn-dark" style="min-height:32px;padding:4px 11px;">View on Map</button>
-            <a href="${esc(tr.google_route_url)}" target="_blank" rel="noopener" class="btn btn-accent-soft" style="min-height:32px;padding:4px 11px;">Google Maps Route</a>
+            <a href="${esc(safeHttpUrl(tr.google_route_url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft" style="min-height:32px;padding:4px 11px;">Google Maps Route</a>
           </div>
         </div>`).join('');
 
@@ -2806,7 +2826,7 @@
                 <button type="button" class="btn btn-rect ${my === 'going' ? 'btn-dark' : ''}" data-rsvp-id="${esc(m.id)}" data-rsvp-st="going">${my === 'going' ? 'Going (1)' : 'Join Table'}</button>
                 <button type="button" class="btn btn-rect ${my === 'interested' ? 'btn-accent' : ''}" data-rsvp-id="${esc(m.id)}" data-rsvp-st="interested">${my === 'interested' ? 'Interested (1)' : 'Interested'}</button>
               </div>
-              ${m.externalUrl ? `<a href="${esc(m.externalUrl)}" target="_blank" rel="noopener" class="btn" style="font-size:11px;min-height:30px;">Official Luma RSVP</a>` : ''}
+              ${safeHttpUrl(m.externalUrl) ? `<a href="${esc(safeHttpUrl(m.externalUrl))}" target="_blank" rel="noopener noreferrer" class="btn" style="font-size:11px;min-height:30px;">Official Luma RSVP</a>` : ''}
             </div>
           </article>`;
       }).join('');
@@ -2832,9 +2852,9 @@
           </div>
         </div>`).join('');
 
-      document.getElementById('snapshotsGrid').innerHTML = snapVenues.map((v, i) => `
+      document.getElementById('snapshotsGrid').innerHTML = snapVenues.filter(v => safePhotoSrc(v.photo_b64)).map((v, i) => `
         <article class="vcard" data-open-venue="${esc(v.id)}" tabindex="0" style="padding:0;overflow:hidden;--stagger-i:${i};">
-          <img src="${v.photo_b64}" alt="${esc(v.name)}" style="width:100%;height:190px;object-fit:cover;display:block;" />
+          <img src="${safePhotoSrc(v.photo_b64)}" alt="${esc(v.name)}" style="width:100%;height:190px;object-fit:cover;display:block;" />
           <div style="padding:14px;">
             <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
               <strong>${esc(v.name)}</strong><span class="mono" style="font-size:11px;color:var(--muted);">${esc(v.neighborhood)}</span>
@@ -2865,7 +2885,7 @@
             <p style="margin:8px 0 0;font-size:12px;color:var(--ink);line-height:1.5;">${esc(v.deal.detail)}</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.url); return `<a href="${esc(d.url)}" target="_blank" rel="noopener" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
+            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.url); return `<a href="${esc(safeHttpUrl(d.url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
           </div>
         </div>`).join('');
 

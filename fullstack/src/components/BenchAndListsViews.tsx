@@ -273,7 +273,7 @@ export function ListsView({
     description: string;
     venueIds: string[];
     isPublic: boolean;
-  }) => void;
+  }) => Promise<boolean> | boolean | void;
   onUpvoteList: (listId: string) => void;
   onOpenVenue: (v: Venue) => void;
   onViewListOnMap: (venueIds: string[]) => void;
@@ -316,14 +316,14 @@ export function ListsView({
     );
   };
 
-  const handlePublish = (e: React.FormEvent) => {
+  const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || pickedIds.length === 0) {
       setFormErr("Enter a title and pick at least 1 restaurant below.");
       return;
     }
     setFormErr(null);
-    onCreateList({
+    const res = await onCreateList({
       title: title.trim(),
       description:
         description.trim() ||
@@ -331,6 +331,9 @@ export function ListsView({
       venueIds: pickedIds,
       isPublic
     });
+    if (res === false) {
+      return;
+    }
     setTitle("");
     setDescription("");
     setPickedIds([]);

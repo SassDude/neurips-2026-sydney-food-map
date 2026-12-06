@@ -17,6 +17,7 @@ import {
   getSydneyOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
+import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -143,7 +144,10 @@ export function VenueSheet({
   const calCheck = Number.isFinite(slotMs)
     ? checkCalendarConflict(calendarEvents, slotMs, 90)
     : { free: true };
-  const directBookUrl = venue.booking_url || venue.urls.google_maps_exact;
+  const directBookUrl =
+    isSafeHttpUrl(venue.booking_url) && venue.booking_url
+      ? venue.booking_url
+      : venue.urls.google_maps_exact;
   const directBookLabel = venue.booking_provider
     ? `Reserve on ${venue.booking_provider}`
     : "Reserve / Check Availability";
@@ -812,64 +816,73 @@ export function VenueSheet({
               </p>
             )}
 
-            {venue.youtube_videos.length > 0 && (
+            {venue.youtube_videos.filter((v) => isSafeEmbedUrl(v.embedUrl)).length > 0 && (
               <div className="space-y-3">
-                {venue.youtube_videos.map((v) => (
-                  <div
-                    key={v.videoId}
-                    className="overflow-hidden rounded-xl border border-line bg-ink"
-                  >
-                    <iframe
-                      src={v.embedUrl}
-                      title={v.title}
-                      loading="lazy"
-                      className="w-full aspect-video"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                    <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-semibold text-ink truncate">
-                        {v.title}
-                      </span>
-                      <span className="text-muted shrink-0">{v.author}</span>
+                {venue.youtube_videos
+                  .filter((v) => isSafeEmbedUrl(v.embedUrl))
+                  .map((v) => (
+                    <div
+                      key={v.videoId}
+                      className="overflow-hidden rounded-xl border border-line bg-ink"
+                    >
+                      <iframe
+                        src={v.embedUrl}
+                        title={v.title}
+                        loading="lazy"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        className="w-full aspect-video"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                      <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-ink truncate">
+                          {v.title}
+                        </span>
+                        <span className="text-muted shrink-0">{v.author}</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
               </div>
             )}
 
-            {venue.tiktok_videos.length > 0 && (
+            {venue.tiktok_videos.filter((v) => isSafeEmbedUrl(v.embedUrl)).length > 0 && (
               <div className="space-y-3">
-                {venue.tiktok_videos.map((v) => (
-                  <div
-                    key={v.videoId}
-                    className="overflow-hidden rounded-xl border border-line bg-ink"
-                  >
-                    <iframe
-                      src={v.embedUrl}
-                      title={v.caption}
-                      className="w-full h-[500px]"
-                      allow="encrypted-media; picture-in-picture"
-                    />
-                  </div>
-                ))}
+                {venue.tiktok_videos
+                  .filter((v) => isSafeEmbedUrl(v.embedUrl))
+                  .map((v) => (
+                    <div
+                      key={v.videoId}
+                      className="overflow-hidden rounded-xl border border-line bg-ink"
+                    >
+                      <iframe
+                        src={v.embedUrl}
+                        title={v.caption}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-[500px]"
+                        allow="encrypted-media; picture-in-picture"
+                      />
+                    </div>
+                  ))}
               </div>
             )}
 
-            {venue.instagram_reels.length > 0 && (
+            {venue.instagram_reels.filter((r) => isSafeEmbedUrl(r.embedUrl)).length > 0 && (
               <div className="space-y-3">
-                {venue.instagram_reels.map((r) => (
-                  <div
-                    key={r.shortcode}
-                    className="overflow-hidden rounded-xl border border-line bg-surface"
-                  >
-                    <iframe
-                      src={r.embedUrl}
-                      title={r.caption}
-                      className="w-full h-[480px]"
-                    />
-                  </div>
-                ))}
+                {venue.instagram_reels
+                  .filter((r) => isSafeEmbedUrl(r.embedUrl))
+                  .map((r) => (
+                    <div
+                      key={r.shortcode}
+                      className="overflow-hidden rounded-xl border border-line bg-surface"
+                    >
+                      <iframe
+                        src={r.embedUrl}
+                        title={r.caption}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-[480px]"
+                      />
+                    </div>
+                  ))}
               </div>
             )}
 
@@ -981,7 +994,7 @@ export function VenueSheet({
                     >
                       {h.handle}
                     </button>
-                    {h.url && (
+                    {isSafeHttpUrl(h.url) && (
                       <a
                         href={h.url}
                         target="_blank"

@@ -84,7 +84,7 @@ export interface ConvexRuntimeBridge {
     displayName?: string;
     flow: "signIn" | "signUp";
   }) => Promise<void>;
-  onSignOut: () => Promise<void>;
+  onSignOut: () => Promise<boolean>;
 }
 
 function ConvexConnectedShell(props: {
@@ -120,6 +120,7 @@ function ConvexConnectedShell(props: {
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
+  const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
@@ -242,7 +243,19 @@ function ConvexConnectedShell(props: {
       });
     },
     onSignOut: async () => {
-      await signOut();
+      let revokedServer = false;
+      try {
+        const res = await revokeSessionMut({});
+        revokedServer = Boolean(res?.revoked);
+      } catch {
+        revokedServer = false;
+      }
+      try {
+        await signOut();
+      } catch {
+        // React client still clears localStorage tokens even if server call fails
+      }
+      return revokedServer;
     }
   };
 

@@ -6,13 +6,67 @@ locally and inside GitHub Actions.
 import csv
 import html
 import json
+import math
 import pathlib
+import re
 import urllib.parse
 from xml.sax.saxutils import escape as xml_escape
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 SCRIPTS_DIR = ROOT / "scripts"
+X_HOST_ALLOWLIST = {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}
+X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d{1,25})/?$")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def safe_x_status_url(handle: str, raw_url: str | None) -> str:
+    """Validate citation links against expected X handle + numeric status ID, returning '' on mismatch."""
+    uname = re.sub(r"[^A-Za-z0-9_]", "", str(handle or "").lstrip("@"))[:15]
+    if not uname or not raw_url:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(str(raw_url).strip())
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme in ("http", "https")
+            and not parsed.username
+            and not parsed.password
+            and host in X_HOST_ALLOWLIST
+        ):
+            m = X_STATUS_PATH_RE.fullmatch(parsed.path or "")
+            if m and m.group(1).lower() == uname.lower():
+                return f"https://x.com/{m.group(1)}/status/{m.group(2)}"
+    except Exception:
+        pass
+    return ""
+
+
+def neutralize_csv_cell(val):
+    """Prevent spreadsheet formula interpretation on untrusted text cells while keeping finite numbers raw."""
+    if val is None:
+        return ""
+    if not isinstance(val, bool) and isinstance(val, (int, float)):
+        return val if math.isfinite(val) else ""
+    text = str(val)
+    if text and text[0] in FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def safe_csv_number(val, allow_empty: bool = False):
+    """Return finite numbers raw for numeric CSV columns, otherwise neutralize as untrusted text."""
+    if allow_empty and (val is None or val == ""):
+        return ""
+    if not isinstance(val, bool) and isinstance(val, (int, float)) and math.isfinite(val):
+        return val
+    return neutralize_csv_cell(val)
+
+
+def render_template_single_pass(tpl: str, replacements: dict[str, str]) -> str:
+    """Substitute all template placeholders in one regex pass so values are never re-expanded."""
+    pattern = re.compile("|".join(re.escape(k) for k in replacements))
+    return pattern.sub(lambda m: replacements[m.group(0)], tpl)
 
 KML_STYLES = {
     "hq": ("ff1f1a17", "http://maps.google.com/mapfiles/kml/shapes/star.png", 1.35),
@@ -57,9 +111,10 @@ def placemark_xml(v):
         f"<a href=\"{html.escape(v['urls']['directions_from_here'])}\">Directions from My Location</a> | "
         f"<a href=\"{html.escape(v['urls']['google_maps'])}\">Open Place in Google Maps</a>"
     )
+    safe_cdata = desc_html.replace("]]>", "]]]]><![CDATA[>")
     return f"""      <Placemark>
         <name>{title}</name>
-        <description><![CDATA[{desc_html}]]></description>
+        <description><![CDATA[{safe_cdata}]]></description>
         <styleUrl>#{style_id_for(v)}</styleUrl>
         <Point>
           <coordinates>{v['lng']},{v['lat']},0</coordinates>
@@ -171,6 +226,13 @@ def build():
             "Must-Order & Tips", "Cited By (X)", "Google Maps Link", "Directions from ICC (Google Maps)"
         ])
         for v in venues:
+            v["handles"] = [
+                {
+                    "handle": str(h.get("handle", "")),
+                    "url": safe_x_status_url(h.get("handle", ""), h.get("url")),
+                }
+                for h in (v.get("handles") or [])
+            ]
             tier_label = (
                 "Conference HQ" if v["tier"] == "hq"
                 else f"Top 10 (#{v['rank']:02d})" if v["tier"] == "top10"
@@ -178,12 +240,23 @@ def build():
                 else "Food Precinct" if v["tier"] == "precinct"
                 else "Community Pick"
             )
+            handles_joined = ", ".join(h["handle"] for h in v["handles"])
             w.writerow([
-                v["name"], tier_label, v["rank"] if v["rank"] and v["rank"] > 0 else "",
-                v["citations"], v["category"], v["neighborhood"], v["address"],
-                v["lat"], v["lng"], v["dist_km"], v["transit_label"], v["tips"],
-                ", ".join(h["handle"] for h in v["handles"]),
-                v["urls"]["google_maps"], v["urls"]["directions_from_icc"],
+                neutralize_csv_cell(v["name"]),
+                neutralize_csv_cell(tier_label),
+                safe_csv_number(v["rank"] if v["rank"] and v["rank"] > 0 else "", allow_empty=True),
+                safe_csv_number(v["citations"]),
+                neutralize_csv_cell(v["category"]),
+                neutralize_csv_cell(v["neighborhood"]),
+                neutralize_csv_cell(v["address"]),
+                safe_csv_number(v["lat"]),
+                safe_csv_number(v["lng"]),
+                safe_csv_number(v["dist_km"]),
+                neutralize_csv_cell(v["transit_label"]),
+                neutralize_csv_cell(v["tips"]),
+                neutralize_csv_cell(handles_joined),
+                neutralize_csv_cell(v["urls"]["google_maps"]),
+                neutralize_csv_cell(v["urls"]["directions_from_icc"]),
             ])
 
     # 2. GeoJSON
@@ -372,15 +445,18 @@ def build():
 
     tpl = (SCRIPTS_DIR / "atlas_template.html").read_text(encoding="utf-8")
     kicker = f"NEURIPS 2026 SYDNEY · N = {thread_count} X THREADS · {venue_count} VENUES · OPEN-CHECKED {synced_label.upper()}"
-    rendered = (
-        tpl.replace("__KICKER_TEXT__", kicker)
-        .replace("__SYNCED_LABEL__", synced_label)
-        .replace("__VENUE_COUNT__", str(venue_count))
-        .replace("__MULTI_COUNT__", str(multi_count))
-        .replace("__TOTAL_PINS__", str(len(venues)))
-        .replace("__VENUES_JSON__", json.dumps(venues_for_html, ensure_ascii=False).replace("</", "<\\/"))
-        .replace("__TRAILS_JSON__", json.dumps(trails, ensure_ascii=False).replace("</", "<\\/"))
-        .replace("__EVENTS_JSON__", json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"))
+    rendered = render_template_single_pass(
+        tpl,
+        {
+            "__KICKER_TEXT__": html.escape(kicker),
+            "__SYNCED_LABEL__": html.escape(synced_label),
+            "__VENUE_COUNT__": str(venue_count),
+            "__MULTI_COUNT__": str(multi_count),
+            "__TOTAL_PINS__": str(len(venues)),
+            "__VENUES_JSON__": json.dumps(venues_for_html, ensure_ascii=False).replace("</", "<\\/"),
+            "__TRAILS_JSON__": json.dumps(trails, ensure_ascii=False).replace("</", "<\\/"),
+            "__EVENTS_JSON__": json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"),
+        },
     )
     (ROOT / "index.html").write_text(rendered, encoding="utf-8")
     print(f"Built site: {len(venues)} pins ({venue_count} venues, {precinct_count} precincts), {len(real_events)} real events, synced {synced_label}")

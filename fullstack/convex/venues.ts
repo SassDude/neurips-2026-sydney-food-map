@@ -1,6 +1,12 @@
-import { internalMutation, mutation, query } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx
+} from "./_generated/server";
 import { v } from "convex/values";
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getActiveAuthUserId } from "./authHelpers";
+import { ALLOWED_EXPANSION_CITIES, cleanBoundedText } from "./validation";
 
 export const listLiveStatuses = query({
   args: {},
@@ -197,42 +203,138 @@ export const latestCronRuns = query({
       jobName: r.jobName,
       status: r.status,
       refreshedCount: r.refreshedCount,
-      closedDetected: r.closedDetected,
-      message: r.message,
       ranAt: r.ranAt
     }));
   }
 });
 
-const ALLOWED_EXPANSION_CITIES = new Set([
-  "melbourne",
-  "tokyo",
-  "sf",
-  "london",
-  "nyc"
-]);
+const ALLOWED_CITY_SET = new Set<string>(ALLOWED_EXPANSION_CITIES);
+
+function sanitizeVoteSocialUrl(raw: string | undefined): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "https:" && !parsed.username && !parsed.password) {
+      return parsed.toString().slice(0, 300);
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+async function computeExactVerifiedCityVotes(ctx: MutationCtx, slug: string): Promise<number> {
+  const rows = await ctx.db
+    .query("cityVotes")
+    .withIndex("by_city", (q) => q.eq("citySlug", slug))
+    .collect();
+  return rows.filter((r) => r.voterKey.startsWith("user:")).length;
+}
+
+async function getOrInitCityVoteCount(ctx: MutationCtx, slug: string) {
+  const existing = await ctx.db
+    .query("cityVoteCounts")
+    .withIndex("by_city", (q) => q.eq("citySlug", slug))
+    .first();
+  if (existing) return existing;
+
+  const verifiedCount = await computeExactVerifiedCityVotes(ctx, slug);
+  const now = Date.now();
+  const id = await ctx.db.insert("cityVoteCounts", {
+    citySlug: slug,
+    verifiedCount,
+    updatedAt: now
+  });
+  return {
+    _id: id,
+    citySlug: slug,
+    verifiedCount,
+    updatedAt: now
+  };
+}
+
+export const backfillCityVoteCounts = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    for (const slug of ALLOWED_EXPANSION_CITIES) {
+      const verifiedCount = await computeExactVerifiedCityVotes(ctx, slug);
+      const existing = await ctx.db
+        .query("cityVoteCounts")
+        .withIndex("by_city", (q) => q.eq("citySlug", slug))
+        .first();
+      if (existing) {
+        await ctx.db.patch(existing._id, {
+          verifiedCount,
+          updatedAt: now
+        });
+      } else {
+        await ctx.db.insert("cityVoteCounts", {
+          citySlug: slug,
+          verifiedCount,
+          updatedAt: now
+        });
+      }
+    }
+    return ALLOWED_EXPANSION_CITIES.length;
+  }
+});
 
 export const listCityVotes = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("cityVotes").take(500);
     const counts: Record<string, number> = {};
     const nominations: Record<
       string,
       Array<{ spot: string; socialUrl?: string; createdAt: number }>
     > = {};
 
-    for (const r of rows) {
-      counts[r.citySlug] = (counts[r.citySlug] || 0) + 1;
-      if (r.spotSuggestion) {
-        if (!nominations[r.citySlug]) nominations[r.citySlug] = [];
-        if (nominations[r.citySlug].length < 8) {
-          nominations[r.citySlug].push({
-            spot: r.spotSuggestion,
-            socialUrl: r.socialUrl,
-            createdAt: r.createdAt
-          });
+    for (const slug of ALLOWED_EXPANSION_CITIES) {
+      const counter = await ctx.db
+        .query("cityVoteCounts")
+        .withIndex("by_city", (q) => q.eq("citySlug", slug))
+        .first();
+
+      if (counter) {
+        counts[slug] = counter.verifiedCount;
+        const recentRows = await ctx.db
+          .query("cityVotes")
+          .withIndex("by_city", (q) => q.eq("citySlug", slug))
+          .order("desc")
+          .take(50);
+        for (const r of recentRows) {
+          if (!r.voterKey.startsWith("user:") || !r.spotSuggestion) continue;
+          if (!nominations[slug]) nominations[slug] = [];
+          if (nominations[slug].length < 8) {
+            nominations[slug].push({
+              spot: r.spotSuggestion,
+              socialUrl: sanitizeVoteSocialUrl(r.socialUrl),
+              createdAt: r.createdAt
+            });
+          }
         }
+      } else {
+        const rows = await ctx.db
+          .query("cityVotes")
+          .withIndex("by_city", (q) => q.eq("citySlug", slug))
+          .order("desc")
+          .take(500);
+        let verifiedTotal = 0;
+        for (const r of rows) {
+          if (!r.voterKey.startsWith("user:")) continue;
+          verifiedTotal += 1;
+          if (r.spotSuggestion) {
+            if (!nominations[slug]) nominations[slug] = [];
+            if (nominations[slug].length < 8) {
+              nominations[slug].push({
+                spot: r.spotSuggestion,
+                socialUrl: sanitizeVoteSocialUrl(r.socialUrl),
+                createdAt: r.createdAt
+              });
+            }
+          }
+        }
+        counts[slug] = verifiedTotal;
       }
     }
 
@@ -249,24 +351,19 @@ export const voteNextCity = mutation({
   },
   handler: async (ctx, args) => {
     const slug = args.citySlug.trim().toLowerCase();
-    if (!ALLOWED_EXPANSION_CITIES.has(slug)) {
+    if (!ALLOWED_CITY_SET.has(slug)) {
       throw new Error("Unsupported expansion city.");
     }
-    const authUserId = await getAuthUserId(ctx);
-    const voterKey = authUserId
-      ? `user:${authUserId}`
-      : `guest:${(args.clientVoterId || "anon").slice(0, 64)}`;
+    const authUserId = await getActiveAuthUserId(ctx);
+    if (!authUserId) {
+      throw new Error("Sign in to cast a verified city vote.");
+    }
+    const voterKey = `user:${authUserId}`;
 
     const cleanSpot = args.spotSuggestion
-      ? args.spotSuggestion.trim().slice(0, 120)
+      ? cleanBoundedText(args.spotSuggestion, 120, "Spot suggestion", 1)
       : undefined;
-    let cleanUrl: string | undefined = undefined;
-    if (args.socialUrl && args.socialUrl.trim()) {
-      const raw = args.socialUrl.trim();
-      if (/^https:\/\//i.test(raw)) {
-        cleanUrl = raw.slice(0, 300);
-      }
-    }
+    const cleanUrl = sanitizeVoteSocialUrl(args.socialUrl);
 
     const existing = await ctx.db
       .query("cityVotes")
@@ -285,12 +382,18 @@ export const voteNextCity = mutation({
       return { voted: true, updated: true };
     }
 
+    const counter = await getOrInitCityVoteCount(ctx, slug);
+    const now = Date.now();
     await ctx.db.insert("cityVotes", {
       citySlug: slug,
       voterKey,
       spotSuggestion: cleanSpot,
       socialUrl: cleanUrl,
-      createdAt: Date.now()
+      createdAt: now
+    });
+    await ctx.db.patch(counter._id, {
+      verifiedCount: counter.verifiedCount + 1,
+      updatedAt: now
     });
     return { voted: true, updated: false };
   }

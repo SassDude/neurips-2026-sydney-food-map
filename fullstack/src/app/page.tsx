@@ -5,6 +5,12 @@ import {
   getInitialTableMatches,
   loadAtlasData
 } from "@/lib/venues-data";
+import {
+  resolveCatalogArea,
+  resolveCatalogCreator,
+  resolveCatalogCuisine,
+  resolveCatalogVenue
+} from "@/lib/catalog-filters";
 import { SydneyTableShell } from "@/components/ConvexBridge";
 
 export const dynamic = "force-dynamic";
@@ -26,21 +32,37 @@ export async function generateMetadata({
   searchParams: PageSearchParams;
 }): Promise<Metadata> {
   const resolved = await searchParams;
-  const cuisine = pickParam(resolved, "cuisine");
-  const area = pickParam(resolved, "area");
-  const venue = pickParam(resolved, "venue");
-  const creator = pickParam(resolved, "creator");
-  const lat = pickParam(resolved, "lat");
-  const lng = pickParam(resolved, "lng");
+  const { venues } = loadAtlasData();
+  const matchedVenue = resolveCatalogVenue(venues, pickParam(resolved, "venue"));
+  const matchedCuisine = resolveCatalogCuisine(
+    venues,
+    pickParam(resolved, "cuisine")
+  );
+  const matchedArea = resolveCatalogArea(venues, pickParam(resolved, "area"));
+  const matchedCreator = resolveCatalogCreator(
+    venues,
+    pickParam(resolved, "creator")
+  );
+  const latRaw = pickParam(resolved, "lat");
+  const lngRaw = pickParam(resolved, "lng");
+  const latNum = latRaw ? Number(latRaw) : NaN;
+  const lngNum = lngRaw ? Number(lngRaw) : NaN;
+  const hasGps =
+    Number.isFinite(latNum) &&
+    Number.isFinite(lngNum) &&
+    latNum >= -34.2 &&
+    latNum <= -33.5 &&
+    lngNum >= 150.8 &&
+    lngNum <= 151.5;
 
   const qs = new URLSearchParams();
-  if (cuisine) qs.set("cuisine", cuisine);
-  if (area) qs.set("area", area);
-  if (venue) qs.set("venue", venue);
-  if (creator) qs.set("creator", creator);
-  if (lat && lng) {
-    qs.set("lat", lat);
-    qs.set("lng", lng);
+  if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
+  if (matchedArea) qs.set("area", matchedArea);
+  if (matchedVenue) qs.set("venue", matchedVenue.id);
+  if (matchedCreator) qs.set("creator", matchedCreator);
+  if (hasGps) {
+    qs.set("lat", latNum.toFixed(4));
+    qs.set("lng", lngNum.toFixed(4));
   }
 
   const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/api/og";
@@ -49,27 +71,23 @@ export async function generateMetadata({
   let description =
     "Live Sydney open-now radar: 112 verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.";
 
-  if (venue) {
-    const { venues } = loadAtlasData();
-    const match = venues.find((v) => v.id === venue);
-    if (match) {
-      title = `${match.name} (${match.neighborhood}) | wheresgood.food`;
-      description = `${match.cuisine} in ${match.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;
-    }
-  } else if (cuisine && cuisine.toLowerCase().includes("bar")) {
+  if (matchedVenue) {
+    title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
+    description = `${matchedVenue.cuisine} in ${matchedVenue.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;
+  } else if (matchedCuisine?.isBarFilter) {
     title = "wheresgood.bar | Sydney Bars & Wine Dens Open Right Now";
     description =
       "Live radar of Sydney's best cocktail dens, basement whisky bars, and natural wine rooms open right now.";
-  } else if (area) {
-    title = `Open Near ${area} Right Now | wheresgood.food`;
-    description = `Live Sydney spots open right now near ${area}, ranked by distance and RestaurantBench score.`;
-  } else if (lat && lng) {
+  } else if (matchedArea) {
+    title = `Open Near ${matchedArea} Right Now | wheresgood.food`;
+    description = `Live Sydney spots open right now near ${matchedArea}, ranked by distance and RestaurantBench score.`;
+  } else if (hasGps) {
     title = "Open Near You in Sydney Right Now | wheresgood.food";
     description =
       "Live GPS radar showing the highest-rated Sydney spots open right around this pin.";
-  } else if (creator) {
-    title = `${creator}'s Sydney Picks | wheresgood.food`;
-    description = `Explore ${creator}'s verified Sydney restaurant recommendations on wheresgood.food.`;
+  } else if (matchedCreator) {
+    title = `${matchedCreator}'s Sydney Picks | wheresgood.food`;
+    description = `Explore ${matchedCreator}'s verified Sydney restaurant recommendations on wheresgood.food.`;
   }
 
   return {

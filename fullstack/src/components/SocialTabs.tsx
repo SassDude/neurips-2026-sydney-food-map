@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import type { SnapshotItem, TableMatchProfile, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
+import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { CuisineIcon } from "./CuisineIcon";
 
@@ -188,7 +189,7 @@ export function SnapshotsView({
 }: {
   snapshots: SnapshotItem[];
   venues: Venue[];
-  onAddSnapshot: (s: SnapshotItem) => void;
+  onAddSnapshot: (s: SnapshotItem) => Promise<boolean> | boolean | void;
   onOpenVenue: (venueId: string) => void;
   userDisplayName: string;
 }) {
@@ -196,10 +197,23 @@ export function SnapshotsView({
   const [venueId, setVenueId] = useState("single-o");
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const venueThumbById = new Map(venues.map((v) => [v.id, v.thumbnail || ""]));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const v = venues.find((x) => x.id === venueId);
+    const trimmed = imageUrl.trim();
+    if (trimmed && !isSafeSnapshotImageUrl(trimmed)) {
+      setPhotoError(
+        "Use a verified https:// CDN photo URL or leave blank to use the venue's cover photo."
+      );
+      return;
+    }
+    setPhotoError(null);
+    const resolvedImageUrl = trimmed || v?.thumbnail || "";
+    if (!resolvedImageUrl) return;
     const item: SnapshotItem = {
       id: `snap-${Date.now()}`,
       authorName: userDisplayName || "Sydney Diner",
@@ -207,13 +221,15 @@ export function SnapshotsView({
       venueId,
       venueName: v?.name || "Sydney Spot",
       neighborhood: v?.neighborhood || "Sydney",
-      imageUrl: imageUrl.trim() || v?.thumbnail || "",
+      imageUrl: resolvedImageUrl,
       caption: caption.trim(),
       vibeTag: "IRL Drop",
       createdAtLabel: "Just now"
     };
-    if (!item.imageUrl) return;
-    onAddSnapshot(item);
+    const ok = await onAddSnapshot(item);
+    if (ok === false) {
+      return;
+    }
     setShowDrop(false);
     setCaption("");
     setImageUrl("");
@@ -286,7 +302,12 @@ export function SnapshotsView({
               className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
-          <div className="sm:col-span-2 flex justify-end">
+          <div className="sm:col-span-2 flex items-center justify-between gap-2">
+            {photoError ? (
+              <span className="text-xs font-medium text-closed">{photoError}</span>
+            ) : (
+              <span />
+            )}
             <button
               type="submit"
               className="btn-press rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
@@ -298,18 +319,30 @@ export function SnapshotsView({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {snapshots.map((s) => (
+        {snapshots.map((s) => {
+          const safeImageSrc = isSafeSnapshotImageUrl(s.imageUrl)
+            ? s.imageUrl
+            : venueThumbById.get(s.venueId) || "";
+          return (
           <article
             key={s.id}
             onClick={() => onOpenVenue(s.venueId)}
             className="hover-lift group cursor-pointer overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
           >
             <div className="relative h-56 w-full bg-muted-soft overflow-hidden">
-              <img
-                src={s.imageUrl}
-                alt={s.venueName}
-                className="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
-              />
+              {safeImageSrc ? (
+                <img
+                  src={safeImageSrc}
+                  alt={s.venueName}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-xs font-medium text-muted">
+                  Venue photo
+                </div>
+              )}
               <span className="absolute left-3 top-3 rounded-full bg-surface/92 backdrop-blur px-2.5 py-0.5 text-[10px] font-bold text-ink">
                 {s.vibeTag}
               </span>
@@ -333,7 +366,8 @@ export function SnapshotsView({
               </div>
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -347,7 +381,7 @@ export function TableMatchView({
 }: {
   matches: TableMatchProfile[];
   cuisines: string[];
-  onJoinMatch: (m: TableMatchProfile) => void;
+  onJoinMatch: (m: TableMatchProfile) => Promise<boolean> | boolean | void;
   userDisplayName: string;
 }) {
   const [area, setArea] = useState(SYDNEY_AREAS[0]);
@@ -401,7 +435,10 @@ export function TableMatchView({
         "In Sydney for NeurIPS week and down for great food.",
       neuripsTrack: "NeurIPS Week Drop"
     };
-    onJoinMatch(item);
+    const ok = await onJoinMatch(item);
+    if (ok === false) {
+      return;
+    }
     setJoinedNotice(true);
     setVibeNote("");
   };
@@ -657,7 +694,7 @@ export function DealsView({
     contactName: string;
     couponTitle: string;
     couponCode: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
 }) {
   const dealVenues = venues.filter((v) => Boolean(v.deal));
   const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
@@ -666,6 +703,8 @@ export function DealsView({
   const [couponTitle, setCouponTitle] = useState("");
   const [couponCode, setCouponCode] = useState("NEURIPS26");
   const [submitted, setSubmitted] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
   const [ftInput, setFtInput] = useState(referralOverrides.ft);
   const [ecInput, setEcInput] = useState(referralOverrides.ec);
   const [refSaved, setRefSaved] = useState(false);
@@ -692,20 +731,29 @@ export function DealsView({
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();
+    setClaimError(null);
+    setSubmitted(false);
+    setClaiming(true);
     try {
-      if (onSubmitClaim) {
-        await onSubmitClaim({
-          venueId,
-          ownerEmail,
-          contactName,
-          couponTitle,
-          couponCode
-        });
+      const ok = onSubmitClaim
+        ? await onSubmitClaim({
+            venueId,
+            ownerEmail,
+            contactName,
+            couponTitle,
+            couponCode
+          })
+        : true;
+      if (ok) {
+        setSubmitted(true);
       }
-    } catch {
-      // Safe fallback
+    } catch (err) {
+      setClaimError(
+        err instanceof Error ? err.message : "Could not submit claim right now."
+      );
+    } finally {
+      setClaiming(false);
     }
-    setSubmitted(true);
   };
 
   return (
@@ -933,7 +981,9 @@ export function DealsView({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          {submitted ? (
+          {claimError ? (
+            <span className="text-xs font-medium text-closed">{claimError}</span>
+          ) : submitted ? (
             <span className="text-xs font-semibold text-accent-ink">
               Claim submitted for verification.
             </span>
@@ -944,9 +994,10 @@ export function DealsView({
           )}
           <button
             type="submit"
-            className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2"
+            disabled={claiming}
+            className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
           >
-            Submit Claim
+            {claiming ? "Submitting..." : "Submit Claim"}
           </button>
         </div>
       </form>

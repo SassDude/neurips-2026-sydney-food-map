@@ -22,8 +22,6 @@ export interface CronRunSummary {
   jobName: string;
   status: "ok" | "skipped" | "error";
   refreshedCount: number;
-  closedDetected: string[];
-  message: string;
   ranAt: number;
 }
 

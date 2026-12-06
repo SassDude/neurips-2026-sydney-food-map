@@ -1,17 +1,18 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { getActiveAuthUserId } from "./authHelpers";
+import { cleanBoundedText } from "./validation";
 
 export const listMine = query({
   args: {},
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) return [];
     const rows = await ctx.db
       .query("savedPlaces")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .collect();
+      .take(200);
     return rows.map((r) => r.venueId);
   }
 });
@@ -25,31 +26,55 @@ export const toggle = mutation({
   },
   returns: v.object({ saved: v.boolean(), venueId: v.string() }),
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) {
       throw new Error("Not authenticated");
     }
 
+    const venueId = cleanBoundedText(args.venueId, 80, "venueId", 1);
+
     const existing = await ctx.db
       .query("savedPlaces")
       .withIndex("by_user_venue", (q) =>
-        q.eq("userId", userId).eq("venueId", args.venueId)
+        q.eq("userId", userId).eq("venueId", venueId)
       )
       .unique();
 
     if (existing) {
       await ctx.db.delete(existing._id);
-      return { saved: false, venueId: args.venueId };
+      return { saved: false, venueId };
+    }
+
+    const myExisting = await ctx.db
+      .query("savedPlaces")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .take(201);
+    if (myExisting.length >= 200) {
+      throw new Error("Saved places limit reached (200 spots).");
+    }
+
+    let safeSourceLink: string | undefined = undefined;
+    if (args.sourceLink) {
+      try {
+        const parsed = new URL(args.sourceLink.trim());
+        if (parsed.protocol === "https:") {
+          safeSourceLink = parsed.toString().slice(0, 300);
+        }
+      } catch {
+        safeSourceLink = undefined;
+      }
     }
 
     await ctx.db.insert("savedPlaces", {
       userId,
-      venueId: args.venueId,
-      folder: args.folder || "Want to Try",
-      note: args.note,
-      sourceLink: args.sourceLink,
+      venueId,
+      folder: args.folder
+        ? cleanBoundedText(args.folder, 60, "folder", 1)
+        : "Want to Try",
+      note: args.note ? cleanBoundedText(args.note, 280, "note", 1) : undefined,
+      sourceLink: safeSourceLink,
       createdAt: Date.now()
     });
-    return { saved: true, venueId: args.venueId };
+    return { saved: true, venueId };
   }
 });

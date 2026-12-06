@@ -103,7 +103,9 @@ export default defineSchema({
     sourceLabel: v.string(),
     isOfficialSideEvent: v.boolean(),
     createdAt: v.number()
-  }).index("by_startsAt", ["startsAtIso"]),
+  })
+    .index("by_startsAt", ["startsAtIso"])
+    .index("by_hostUserId", ["hostUserId"]),
 
   // Real-time multi-user RSVPs (supports both signed-in users and live meetup IDs)
   meetupRsvps: defineTable({
@@ -113,8 +115,16 @@ export default defineSchema({
     updatedAt: v.number()
   })
     .index("by_meetupKey", ["meetupKey"])
+    .index("by_meetup_status", ["meetupKey", "status"])
     .index("by_userId", ["userId"])
     .index("by_meetup_user", ["meetupKey", "userId"]),
+
+  meetupCounts: defineTable({
+    meetupKey: v.string(),
+    goingCount: v.number(),
+    interestedCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_meetupKey", ["meetupKey"]),
 
   // Maple-style candid IRL food & table Snapshots
   snapshots: defineTable({
@@ -147,7 +157,8 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
-    .index("by_timeWindow", ["timeWindow"]),
+    .index("by_timeWindow", ["timeWindow"])
+    .index("by_userId", ["userId"]),
 
   // Restaurant owner claims & NeurIPS loyalty coupons
   restaurantClaims: defineTable({
@@ -156,13 +167,18 @@ export default defineSchema({
     contactName: v.string(),
     couponTitle: v.string(),
     couponCode: v.string(),
+    submittedByUserId: v.optional(v.id("users")),
     status: v.union(
       v.literal("pending"),
       v.literal("verified"),
       v.literal("rejected")
     ),
     createdAt: v.number()
-  }).index("by_venueId", ["venueId"]),
+  })
+    .index("by_venueId", ["venueId"])
+    .index("by_venue_status", ["venueId", "status"])
+    .index("by_venue_email", ["venueId", "ownerEmail"])
+    .index("by_userId", ["submittedByUserId"]),
 
   // Personal Tried Passport (track every spot you have tried with 1-5 rating & note)
   triedPlaces: defineTable({
@@ -188,7 +204,8 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
-    .index("by_public", ["isPublic", "upvoteCount"]),
+    .index("by_public", ["isPublic", "upvoteCount"])
+    .index("by_userId", ["userId"]),
 
   listUpvotes: defineTable({
     listId: v.id("userLists"),
@@ -238,6 +255,12 @@ export default defineSchema({
   })
     .index("by_city", ["citySlug"])
     .index("by_city_voter", ["citySlug", "voterKey"]),
+
+  cityVoteCounts: defineTable({
+    citySlug: v.string(),
+    verifiedCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_city", ["citySlug"]),
 
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({
