@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
@@ -75,16 +75,6 @@ export interface ConvexRuntimeBridge {
     instagramHandle?: string;
     sourceUrl?: string;
   }) => Promise<void>;
-  onRecordClickEvent: (args: {
-    eventType:
-      | "referral_first_table"
-      | "referral_eatclub"
-      | "booking_click"
-      | "share_near_me"
-      | "venue_open";
-    targetId: string;
-    label: string;
-  }) => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
   onToggleSave: (venueId: string) => Promise<void>;
   onUpsertTried: (entry: {
@@ -129,6 +119,59 @@ export interface ConvexRuntimeBridge {
   onSignOut: () => Promise<boolean>;
 }
 
+class QueryErrorBoundary extends React.Component<
+  { label: string; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error): void {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(
+        `[wheresgood.food] Optional Convex query "${this.props.label}" unavailable; degrading gracefully:`,
+        error?.message || error
+      );
+    }
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+function AuthProvidersProbe({
+  onChange
+}: {
+  onChange: (googleEnabled: boolean) => void;
+}) {
+  const data = useQuery(api.social.authProviders);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(Boolean(data?.google));
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function CommunityVenuesProbe({
+  onChange
+}: {
+  onChange: (rows: CommunityVenueRow[]) => void;
+}) {
+  const data = useQuery(api.venues.listCommunityVenues, { city: "sydney" });
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as CommunityVenueRow[]);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
 function ConvexConnectedShell(props: {
   initialVenues: Venue[];
   initialMeetups: MeetupItem[];
@@ -137,9 +180,12 @@ function ConvexConnectedShell(props: {
   lastSyncedLabel: string;
 }) {
   const { signIn, signOut } = useAuthActions();
+  const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
+  const [liveCommunityVenues, setLiveCommunityVenues] = useState<
+    CommunityVenueRow[]
+  >([]);
 
   const currentUser = useQuery(api.social.currentUser);
-  const authProviders = useQuery(api.social.authProviders);
   const mySaved = useQuery(api.saved.listMine);
   const myTried = useQuery(api.social.listMyTried);
   const liveLists = useQuery(api.social.listCustomLists);
@@ -151,9 +197,6 @@ function ConvexConnectedShell(props: {
   });
   const liveCronRuns = useQuery(api.venues.latestCronRuns);
   const liveCityVotes = useQuery(api.venues.listCityVotes);
-  const liveCommunityVenues = useQuery(api.venues.listCommunityVenues, {
-    city: "sydney"
-  });
 
   const toggleSaveMut = useMutation(api.saved.toggle);
   const upsertTriedMut = useMutation(api.social.upsertTried);
@@ -167,13 +210,12 @@ function ConvexConnectedShell(props: {
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
-  const recordClickEventMut = useMutation(api.venues.recordClickEvent);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
     user: currentUser ?? null,
-    googleAuthEnabled: Boolean(authProviders?.google),
+    googleAuthEnabled,
     savedIds: mySaved ?? [],
     triedEntries: (myTried as TriedEntry[] | undefined) ?? [],
     liveLists: (liveLists as UserListItem[] | undefined) ?? [],
@@ -188,16 +230,25 @@ function ConvexConnectedShell(props: {
       counts: {},
       nominations: {}
     },
-    liveCommunityVenues:
-      (liveCommunityVenues as CommunityVenueRow[] | undefined) ?? [],
+    liveCommunityVenues,
     onVoteNextCity: async (args) => {
       await voteNextCityMut(args);
     },
     onSubmitCommunityVenue: async (spot) => {
-      await submitCommunityVenueMut(spot);
-    },
-    onRecordClickEvent: async (args) => {
-      await recordClickEventMut(args);
+      try {
+        await submitCommunityVenueMut(spot);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (
+          msg.includes("Server Error") ||
+          msg.includes("Could not find public function")
+        ) {
+          throw new Error(
+            "Community spot submission is temporarily unavailable while the backend syncs. Please try again in a few minutes."
+          );
+        }
+        throw err;
+      }
     },
     onGoogleSignIn: async () => {
       await signIn("google");
@@ -319,7 +370,17 @@ function ConvexConnectedShell(props: {
     }
   };
 
-  return <SydneyTableApp {...props} convex={bridge} />;
+  return (
+    <>
+      <QueryErrorBoundary label="social:authProviders">
+        <AuthProvidersProbe onChange={setGoogleAuthEnabled} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listCommunityVenues">
+        <CommunityVenuesProbe onChange={setLiveCommunityVenues} />
+      </QueryErrorBoundary>
+      <SydneyTableApp {...props} convex={bridge} />
+    </>
+  );
 }
 
 interface ConvexErrorBoundaryProps {

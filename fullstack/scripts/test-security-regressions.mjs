@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   isPrivateOrReservedIp,
@@ -15,6 +18,7 @@ import {
   isSafeHttpUrl,
   isSafeSnapshotImageUrl,
   isSafeXCitationUrl,
+  normalizeConvexUrl,
   parseSocialUrl,
   parseSupportedSocialPost
 } from "../src/lib/url-safety.ts";
@@ -29,6 +33,7 @@ import {
   deriveIdentityFromUserRecord,
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
+  mapGoogleOAuthProfile,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
   validateSeatsTotal,
@@ -326,4 +331,108 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
+});
+
+test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
+  assert.equal(
+    normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud"),
+    "https://uncommon-shark-690.ap-southeast-2.convex.cloud"
+  );
+  assert.equal(
+    normalizeConvexUrl("  https://uncommon-shark-690.ap-southeast-2.convex.cloud///  "),
+    "https://uncommon-shark-690.ap-southeast-2.convex.cloud"
+  );
+  assert.equal(
+    normalizeConvexUrl("https://example.convex.cloud/sub/"),
+    "https://example.convex.cloud/sub"
+  );
+  assert.equal(
+    normalizeConvexUrl("http://127.0.0.1:3210/", true),
+    "http://127.0.0.1:3210"
+  );
+  assert.equal(
+    normalizeConvexUrl("http://localhost:3210/", true),
+    "http://localhost:3210"
+  );
+  assert.equal(normalizeConvexUrl("http://127.0.0.1:3210", false), null);
+  assert.equal(
+    normalizeConvexUrl("http://uncommon-shark-690.ap-southeast-2.convex.cloud", true),
+    null
+  );
+  assert.equal(
+    normalizeConvexUrl("https://user:pass@uncommon-shark-690.ap-southeast-2.convex.cloud"),
+    null
+  );
+  assert.equal(
+    normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud?foo=1"),
+    null
+  );
+  assert.equal(
+    normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud#frag"),
+    null
+  );
+  assert.equal(normalizeConvexUrl("javascript:alert(1)"), null);
+  assert.equal(normalizeConvexUrl(""), null);
+  assert.equal(normalizeConvexUrl(undefined), null);
+});
+
+test("convex/validation.ts mapGoogleOAuthProfile preserves email_verified and strips unsafe avatars", () => {
+  assert.throws(() => mapGoogleOAuthProfile({ email: "a@uni.edu" }), /subject/i);
+
+  const unverifiedFalse = mapGoogleOAuthProfile({
+    sub: "sub-1",
+    email: "Alice@uni.edu",
+    email_verified: false,
+    name: "Alice",
+    picture: "javascript:alert(1)"
+  });
+  assert.equal(unverifiedFalse.emailVerified, false);
+  assert.equal(unverifiedFalse.email, "alice@uni.edu");
+  assert.equal(unverifiedFalse.image, undefined);
+
+  const unverifiedAbsent = mapGoogleOAuthProfile({
+    sub: "sub-2",
+    email: "bob@uni.edu"
+  });
+  assert.equal(unverifiedAbsent.emailVerified, false);
+
+  const verifiedTrue = mapGoogleOAuthProfile({
+    sub: "sub-3",
+    email: "carol@uni.edu",
+    email_verified: true,
+    picture: "https://lh3.googleusercontent.com/a/photo"
+  });
+  assert.equal(verifiedTrue.emailVerified, true);
+  assert.equal(verifiedTrue.image, "https://lh3.googleusercontent.com/a/photo");
+});
+
+test("convex telemetry, Google OAuth, and vercel-build source invariants stay hardened", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const authSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "auth.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const buildSrc = fs.readFileSync(
+    path.join(fullstackDir, "scripts", "vercel-build.mjs"),
+    "utf8"
+  );
+
+  assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
+  assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
+  assert.match(authSrc, /allowDangerousEmailAccountLinking:\s*false/);
+  assert.match(authSrc, /mapGoogleOAuthProfile/);
+  assert.match(buildSrc, /shell:\s*false/);
+  assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
 });

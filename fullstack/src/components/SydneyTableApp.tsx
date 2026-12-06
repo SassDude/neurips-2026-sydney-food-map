@@ -2471,21 +2471,24 @@ export function SydneyTableApp({
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
         onSubmitSpot={async (spot) => {
-          if (convex?.isLive) {
-            await convex.onSubmitCommunityVenue({
-              city: "sydney",
-              ...spot
-            });
-            try {
-              track("submit_community_spot", {
-                neighborhood: spot.neighborhood,
-                cuisine: spot.cuisine
-              });
-            } catch {
-              // Ignore
-            }
-            pushToast(`Published ${spot.name} live to the Sydney map!`);
+          if (!convex?.isLive) {
+            throw new Error(
+              "Live cloud sync is currently unavailable — please refresh and try again shortly."
+            );
           }
+          await convex.onSubmitCommunityVenue({
+            city: "sydney",
+            ...spot
+          });
+          try {
+            track("submit_community_spot", {
+              neighborhood: spot.neighborhood,
+              cuisine: spot.cuisine
+            });
+          } catch {
+            // Ignore
+          }
+          pushToast(`Published ${spot.name} live to the Sydney map!`);
         }}
       />
 

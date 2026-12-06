@@ -1,5 +1,6 @@
 import {
   internalMutation,
+  internalQuery,
   mutation,
   query,
   type MutationCtx
@@ -521,7 +522,7 @@ export const submitCommunityVenue = mutation({
   }
 });
 
-export const recordClickEvent = mutation({
+export const recordClickEvent = internalMutation({
   args: {
     eventType: v.union(
       v.literal("referral_first_table"),
@@ -554,7 +555,7 @@ export const recordClickEvent = mutation({
   }
 });
 
-export const getAnalyticsSummary = query({
+export const getAnalyticsSummary = internalQuery({
   args: {},
   handler: async (ctx) => {
     const types = [

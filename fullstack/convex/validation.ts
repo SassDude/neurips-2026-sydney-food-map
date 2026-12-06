@@ -404,3 +404,57 @@ export function validateVenueIds(ids: string[], maxCount = 100): string[] {
   }
   return clean;
 }
+
+/** Validate and normalize a Google OIDC profile while preserving email_verified. */
+export function mapGoogleOAuthProfile(profile: {
+  sub?: unknown;
+  id?: unknown;
+  name?: unknown;
+  email?: unknown;
+  email_verified?: unknown;
+  picture?: unknown;
+}): {
+  id: string;
+  name: string;
+  email?: string;
+  image?: string;
+  emailVerified: boolean;
+} {
+  const rawId =
+    typeof profile.sub === "string" && profile.sub.trim()
+      ? profile.sub.trim()
+      : typeof profile.id === "string" && profile.id.trim()
+        ? profile.id.trim()
+        : "";
+  if (!rawId) {
+    throw new Error("Google profile is missing a valid account subject.");
+  }
+  const emailVerified = profile.email_verified === true;
+  const email =
+    typeof profile.email === "string" && profile.email.trim()
+      ? validateEmail(profile.email)
+      : undefined;
+  const rawName =
+    typeof profile.name === "string" && profile.name.trim()
+      ? profile.name
+      : "Member";
+  const name = cleanBoundedText(rawName, 80, "Display name", 1);
+  let image: string | undefined;
+  if (typeof profile.picture === "string" && profile.picture.trim()) {
+    try {
+      const parsed = new URL(profile.picture.trim());
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password) {
+        image = parsed.toString().slice(0, 500);
+      }
+    } catch {
+      image = undefined;
+    }
+  }
+  return {
+    id: rawId,
+    name,
+    ...(email ? { email } : {}),
+    ...(image ? { image } : {}),
+    emailVerified
+  };
+}

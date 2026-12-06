@@ -2,7 +2,11 @@ import { convexAuth } from "@convex-dev/auth/server";
 import { Password } from "@convex-dev/auth/providers/Password";
 import Google from "@auth/core/providers/google";
 import { ConvexError } from "convex/values";
-import { cleanBoundedText, validateEmail } from "./validation";
+import {
+  cleanBoundedText,
+  mapGoogleOAuthProfile,
+  validateEmail
+} from "./validation";
 
 // Password auth works immediately with zero third-party email/OAuth keys.
 // 1-tap Google Sign-In activates automatically once AUTH_GOOGLE_ID and
@@ -33,6 +37,11 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         }
       }
     }),
-    Google
+    Google({
+      allowDangerousEmailAccountLinking: false,
+      profile(profile) {
+        return mapGoogleOAuthProfile(profile);
+      }
+    })
   ]
 });

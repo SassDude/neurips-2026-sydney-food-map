@@ -2,8 +2,8 @@
  * Vercel build entrypoint for Where's Good.
  *
  * Deploys Convex functions/schema alongside the Next.js build when
- * CONVEX_DEPLOY_KEY is configured (Production), and falls back to a plain
- * Next.js build for PR previews that do not receive production deploy keys.
+ * CONVEX_DEPLOY_KEY is configured, and falls back to a plain Next.js build
+ * (via process.execPath with shell: false) when CONVEX_DEPLOY_KEY is unset.
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -11,37 +11,70 @@ import { fileURLToPath } from "node:url";
 
 const fullstackDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "..",
+  ".."
 );
+const convexMain = path.join(
+  fullstackDir,
+  "node_modules",
+  "convex",
+  "bin",
+  "main.js"
+);
+const nextBin = path.join(
+  fullstackDir,
+  "node_modules",
+  "next",
+  "dist",
+  "bin",
+  "next"
+);
+
 const hasDeployKey = Boolean(process.env.CONVEX_DEPLOY_KEY?.trim());
-const isWin = process.platform === "win32";
+const isVercelProd = process.env.VERCEL_ENV === "production";
 
-const command = hasDeployKey
-  ? {
-      bin: "npx",
-      args: [
-        "convex",
-        "deploy",
-        "--cmd",
-        isWin ? '"npm run build"' : "npm run build",
-        "--cmd-url-env-var-name",
-        "NEXT_PUBLIC_CONVEX_URL",
-      ],
+if (hasDeployKey) {
+  console.log(
+    "[vercel-build] CONVEX_DEPLOY_KEY detected — running Convex deploy + Next.js build."
+  );
+  const result = spawnSync(
+    process.execPath,
+    [
+      convexMain,
+      "deploy",
+      "--cmd",
+      "npm run build",
+      "--cmd-url-env-var-name",
+      "NEXT_PUBLIC_CONVEX_URL"
+    ],
+    {
+      cwd: fullstackDir,
+      stdio: "inherit",
+      shell: false
     }
-  : {
-      bin: "npm",
-      args: ["run", "build"],
-    };
-
-const result = spawnSync(command.bin, command.args, {
-  cwd: fullstackDir,
-  stdio: "inherit",
-  shell: isWin,
-});
-
-if (result.error) {
-  console.error(result.error);
-  process.exit(1);
+  );
+  if (result.error) {
+    console.error("[vercel-build] Convex deploy failed:", result.error.message);
+    process.exit(1);
+  }
+  process.exit(result.status ?? 1);
+} else {
+  if (isVercelProd) {
+    console.warn(
+      "[vercel-build] CONVEX_DEPLOY_KEY is unset on Vercel production — building Next.js only. Set CONVEX_DEPLOY_KEY in Vercel Production Environment Variables to keep Convex and Next.js synced automatically."
+    );
+  } else {
+    console.log(
+      "[vercel-build] Non-production build without CONVEX_DEPLOY_KEY — running Next.js build only."
+    );
+  }
+  const result = spawnSync(process.execPath, [nextBin, "build"], {
+    cwd: fullstackDir,
+    stdio: "inherit",
+    shell: false
+  });
+  if (result.error) {
+    console.error("[vercel-build] Next.js build failed:", result.error.message);
+    process.exit(1);
+  }
+  process.exit(result.status ?? 1);
 }
-
-process.exit(result.status ?? 1);
