@@ -614,6 +614,59 @@ export const upsertTableMatchState = mutation({
   }
 });
 
+export const listAllVenueMedia = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      venueId: v.string(),
+      mediaType: v.union(
+        v.literal("tiktok_video"),
+        v.literal("instagram_reel"),
+        v.literal("instagram_post"),
+        v.literal("youtube_video")
+      ),
+      externalId: v.string(),
+      url: v.string(),
+      embedUrl: v.string(),
+      author: v.string(),
+      caption: v.string(),
+      thumbnailUrl: v.optional(v.string()),
+      createdAt: v.number()
+    })
+  ),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("venueMedia")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .take(300);
+    const sanitized = [];
+    for (const row of rows) {
+      try {
+        const canonical = buildCanonicalVenueMedia(
+          row.mediaType,
+          row.externalId,
+          row.thumbnailUrl
+        );
+        sanitized.push({
+          venueId: row.venueId,
+          mediaType: row.mediaType,
+          externalId: canonical.externalId,
+          url: canonical.url,
+          embedUrl: canonical.embedUrl,
+          author: row.author,
+          caption: row.caption,
+          thumbnailUrl: canonical.thumbnailUrl,
+          createdAt: row.createdAt
+        });
+      } catch {
+        // Omit invalid legacy rows whose IDs fail canonical validation
+      }
+    }
+    return sanitized;
+  }
+});
+
 export const listVenueMedia = query({
   args: { venueId: v.string() },
   returns: v.array(
@@ -624,6 +677,7 @@ export const listVenueMedia = query({
       mediaType: v.union(
         v.literal("tiktok_video"),
         v.literal("instagram_reel"),
+        v.literal("instagram_post"),
         v.literal("youtube_video")
       ),
       externalId: v.string(),
@@ -676,6 +730,7 @@ export const attachVenueMedia = mutation({
     mediaType: v.union(
       v.literal("tiktok_video"),
       v.literal("instagram_reel"),
+      v.literal("instagram_post"),
       v.literal("youtube_video")
     ),
     externalId: v.string(),

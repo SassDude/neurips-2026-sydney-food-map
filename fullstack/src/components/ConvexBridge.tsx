@@ -27,13 +27,15 @@ import type {
   VenueInstagramReel,
   VenueIntentItem,
   VenueIntentType,
+  VenueMediaAttachPayload,
   VenueReviewSnippet,
   VenueReviewStats,
   VenueTikTokVideo,
   VenueYouTubeVideo,
   VisitSource,
   WaitTier,
-  WouldReturnChoice
+  WouldReturnChoice,
+  ConvexVenueMediaRecord
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatCommunityVenueError } from "@/lib/convex-errors";
@@ -131,6 +133,7 @@ export interface ConvexRuntimeBridge {
   liveCommunityVenuesByCity: Record<CitySlug, CommunityVenueRow[]>;
   liveVenueStatuses: LiveVenueStatusRow[];
   liveVenueIntegrations: LiveVenueIntegrationsBundle;
+  liveVenueMedia: ConvexVenueMediaRecord[];
   liveReviewStats: Record<string, VenueReviewStats>;
   liveVenueReviews: { venueId: string | null; items: UserVenueReview[] };
   liveIntents: VenueIntentItem[];
@@ -228,11 +231,13 @@ export interface ConvexRuntimeBridge {
   onCancelTableDrop: (dropId: string) => Promise<void>;
   onAttachMedia: (
     venueId: string,
-    payload: {
-      tiktok?: VenueTikTokVideo;
-      reel?: VenueInstagramReel;
-      youtube?: VenueYouTubeVideo;
-    }
+    payload:
+      | VenueMediaAttachPayload
+      | {
+          tiktok?: VenueTikTokVideo;
+          reel?: VenueInstagramReel;
+          youtube?: VenueYouTubeVideo | VenueYouTubeVideo[];
+        }
   ) => Promise<void>;
   onSubmitClaim: (claim: {
     venueId: string;
@@ -436,6 +441,20 @@ function VenueIntegrationsProbe({
   return null;
 }
 
+function VenueMediaProbe({
+  onChange
+}: {
+  onChange: (rows: ConvexVenueMediaRecord[]) => void;
+}) {
+  const data = useQuery(api.social.listAllVenueMedia);
+  useEffect(() => {
+    if (Array.isArray(data)) {
+      onChange(data as ConvexVenueMediaRecord[]);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
 function PushConfigProbe({
   authenticated,
   onVapidChange,
@@ -490,6 +509,9 @@ function ConvexConnectedShell(props: ShellProps) {
       integrations: [],
       reviews: []
     });
+  const [liveVenueMedia, setLiveVenueMedia] = useState<ConvexVenueMediaRecord[]>(
+    []
+  );
   const [activeVenueId, setActiveVenueId] = useState<string | null>(null);
   const [liveReviewStats, setLiveReviewStats] = useState<
     Record<string, VenueReviewStats>
@@ -653,6 +675,7 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     liveVenueStatuses,
     liveVenueIntegrations,
+    liveVenueMedia,
     liveReviewStats,
     liveVenueReviews,
     liveIntents,
@@ -910,40 +933,73 @@ function ConvexConnectedShell(props: ShellProps) {
       await cancelDropMut({ dropId: dropId as Id<"tableDrops"> });
     },
     onAttachMedia: async (venueId, payload) => {
-      if (payload.tiktok) {
-        await attachMediaMut({
-          venueId,
-          mediaType: "tiktok_video",
-          externalId: payload.tiktok.videoId,
-          url: payload.tiktok.url,
-          embedUrl: payload.tiktok.embedUrl,
-          author: payload.tiktok.author,
-          caption: payload.tiktok.caption,
-          thumbnailUrl: payload.tiktok.thumbnailUrl
-        });
+      const tiktokItems: VenueTikTokVideo[] = [];
+      if ("tiktok" in payload && payload.tiktok) {
+        tiktokItems.push(payload.tiktok);
       }
-      if (payload.reel) {
-        await attachMediaMut({
-          venueId,
-          mediaType: "instagram_reel",
-          externalId: payload.reel.shortcode,
-          url: payload.reel.url,
-          embedUrl: payload.reel.embedUrl,
-          author: payload.reel.author,
-          caption: payload.reel.caption
-        });
+      if ("tiktoks" in payload && Array.isArray(payload.tiktoks)) {
+        tiktokItems.push(...payload.tiktoks);
       }
-      if (payload.youtube) {
-        await attachMediaMut({
-          venueId,
-          mediaType: "youtube_video",
-          externalId: payload.youtube.videoId,
-          url: payload.youtube.url,
-          embedUrl: payload.youtube.embedUrl,
-          author: payload.youtube.author,
-          caption: payload.youtube.title,
-          thumbnailUrl: payload.youtube.thumbnailUrl
-        });
+      for (const tt of tiktokItems) {
+        try {
+          await attachMediaMut({
+            venueId,
+            mediaType: "tiktok_video",
+            externalId: tt.videoId,
+            url: tt.url,
+            embedUrl: tt.embedUrl,
+            author: tt.author,
+            caption: tt.caption,
+            thumbnailUrl: tt.thumbnailUrl
+          });
+        } catch {
+          // Non-fatal per-item media attach error
+        }
+      }
+
+      const reelItems: VenueInstagramReel[] = [];
+      if ("reel" in payload && payload.reel) {
+        reelItems.push(payload.reel);
+      }
+      if ("reels" in payload && Array.isArray(payload.reels)) {
+        reelItems.push(...payload.reels);
+      }
+      for (const r of reelItems) {
+        try {
+          await attachMediaMut({
+            venueId,
+            mediaType: r.kind === "post" ? "instagram_post" : "instagram_reel",
+            externalId: r.shortcode,
+            url: r.url,
+            embedUrl: r.embedUrl,
+            author: r.author,
+            caption: r.caption
+          });
+        } catch {
+          // Non-fatal per-item media attach error
+        }
+      }
+
+      const ytItems: VenueYouTubeVideo[] = Array.isArray(payload.youtube)
+        ? payload.youtube
+        : payload.youtube
+          ? [payload.youtube]
+          : [];
+      for (const yt of ytItems) {
+        try {
+          await attachMediaMut({
+            venueId,
+            mediaType: "youtube_video",
+            externalId: yt.videoId,
+            url: yt.url,
+            embedUrl: yt.embedUrl,
+            author: yt.author,
+            caption: yt.title,
+            thumbnailUrl: yt.thumbnailUrl
+          });
+        } catch {
+          // Non-fatal per-item media attach error
+        }
       }
     },
     onSubmitClaim: async (claim) => {
@@ -1064,6 +1120,9 @@ function ConvexConnectedShell(props: ShellProps) {
       </QueryErrorBoundary>
       <QueryErrorBoundary label="venues:listVenueIntegrations">
         <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="social:listAllVenueMedia">
+        <VenueMediaProbe onChange={setLiveVenueMedia} />
       </QueryErrorBoundary>
       <QueryErrorBoundary label="push:config">
         <PushConfigProbe

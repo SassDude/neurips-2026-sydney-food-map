@@ -24,6 +24,7 @@ import type {
   VenueInstagramReel,
   VenueIntentItem,
   VenueIntentType,
+  VenueMediaAttachPayload,
   VenueReviewStats,
   VenueTikTokVideo,
   VenueYouTubeVideo,
@@ -74,7 +75,7 @@ import {
 import { prepareReviewPhoto } from "@/lib/image-upload";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
-import { isSafeHttpUrl } from "@/lib/url-safety";
+import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
@@ -131,6 +132,7 @@ const WG_STORAGE_KEYS = [
   "wg_verifications_v1",
   "wg_ux_pulse_v1",
   "wg_imported_media",
+  "wg_venue_media_v1",
   "wg_storage_owner"
 ] as const;
 
@@ -157,6 +159,70 @@ function arrayBufferToBase64Url(buf: ArrayBuffer | null): string {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/g, "");
+}
+
+type StoredVenueMediaEntry = {
+  youtube?: VenueYouTubeVideo[];
+  tiktok?: VenueTikTokVideo[];
+  reel?: VenueInstagramReel[];
+};
+
+const MAX_LOCAL_VENUE_MEDIA_VENUES = 100;
+const MAX_LOCAL_VENUE_MEDIA_ITEMS = 20;
+
+function mergeVenueMediaForDisplay(
+  venue: Venue,
+  cityKey: CitySlug,
+  mediaOverrides: Record<string, StoredVenueMediaEntry>,
+  localVenueMedia: Record<string, StoredVenueMediaEntry>,
+  convexMediaByVenue: Map<string, StoredVenueMediaEntry>
+): Venue {
+  const compositeKey = `${cityKey}:${venue.id}`;
+  const ov = mediaOverrides[compositeKey];
+  const loc = localVenueMedia[compositeKey] || localVenueMedia[venue.id];
+  const conv = convexMediaByVenue.get(venue.id);
+  if (!ov && !loc && !conv) return venue;
+
+  const extraTt = [
+    ...(ov?.tiktok || []),
+    ...(loc?.tiktok || []),
+    ...(conv?.tiktok || [])
+  ];
+  const extraIg = [
+    ...(ov?.reel || []),
+    ...(loc?.reel || []),
+    ...(conv?.reel || [])
+  ];
+  const extraYt = [
+    ...(ov?.youtube || []),
+    ...(loc?.youtube || []),
+    ...(conv?.youtube || [])
+  ];
+
+  return {
+    ...venue,
+    youtube_videos:
+      extraYt.length > 0
+        ? [...venue.youtube_videos, ...extraYt].filter(
+            (item, index, arr) =>
+              arr.findIndex((x) => x.videoId === item.videoId) === index
+          )
+        : venue.youtube_videos,
+    tiktok_videos:
+      extraTt.length > 0
+        ? [...extraTt, ...venue.tiktok_videos].filter(
+            (item, index, arr) =>
+              arr.findIndex((x) => x.videoId === item.videoId) === index
+          )
+        : venue.tiktok_videos,
+    instagram_reels:
+      extraIg.length > 0
+        ? [...extraIg, ...venue.instagram_reels].filter(
+            (item, index, arr) =>
+              arr.findIndex((x) => x.shortcode === item.shortcode) === index
+          )
+        : venue.instagram_reels
+  };
 }
 
 function safeReadStorageJson<T>(key: string): T | null {
@@ -220,14 +286,10 @@ export function SydneyTableApp({
   const [azLetter, setAzLetter] = useState<string>("All");
 
   const [mediaOverrides, setMediaOverrides] = useState<
-    Record<
-      string,
-      {
-        youtube?: VenueYouTubeVideo[];
-        tiktok?: VenueTikTokVideo[];
-        reel?: VenueInstagramReel[];
-      }
-    >
+    Record<string, StoredVenueMediaEntry>
+  >({});
+  const [localVenueMedia, setLocalVenueMedia] = useState<
+    Record<string, StoredVenueMediaEntry>
   >({});
   const [submitSpotOpen, setSubmitSpotOpen] = useState(false);
   const [submitSpotPrefill, setSubmitSpotPrefill] =
@@ -245,31 +307,64 @@ export function SydneyTableApp({
   );
 
   const venues = useMemo<Venue[]>(() => {
-    const seeded = cityBundle.venues.map((v) => {
-      const ov = mediaOverrides[`${activeCity}:${v.id}`];
-      if (!ov) return v;
-      return {
-        ...v,
-        youtube_videos: ov.youtube
-          ? [...v.youtube_videos, ...ov.youtube].filter(
-              (item, index, arr) =>
-                arr.findIndex((x) => x.videoId === item.videoId) === index
-            )
-          : v.youtube_videos,
-        tiktok_videos: ov.tiktok
-          ? [...ov.tiktok, ...v.tiktok_videos].filter(
-              (item, index, arr) =>
-                arr.findIndex((x) => x.videoId === item.videoId) === index
-            )
-          : v.tiktok_videos,
-        instagram_reels: ov.reel
-          ? [...ov.reel, ...v.instagram_reels].filter(
-              (item, index, arr) =>
-                arr.findIndex((x) => x.shortcode === item.shortcode) === index
-            )
-          : v.instagram_reels
-      };
-    });
+    const convexMediaByVenue = new Map<string, StoredVenueMediaEntry>();
+    for (const rec of convex?.liveVenueMedia ?? []) {
+      if (!isSafeHttpUrl(rec.url) || !isSafeEmbedUrl(rec.embedUrl)) continue;
+      const cur = convexMediaByVenue.get(rec.venueId) || {};
+      if (rec.mediaType === "tiktok_video") {
+        cur.tiktok = [
+          ...(cur.tiktok || []),
+          {
+            videoId: rec.externalId,
+            url: rec.url,
+            embedUrl: rec.embedUrl,
+            author: rec.author,
+            caption: rec.caption,
+            thumbnailUrl: rec.thumbnailUrl
+          }
+        ];
+      } else if (
+        rec.mediaType === "instagram_reel" ||
+        rec.mediaType === "instagram_post"
+      ) {
+        cur.reel = [
+          ...(cur.reel || []),
+          {
+            shortcode: rec.externalId,
+            url: rec.url,
+            embedUrl: rec.embedUrl,
+            author: rec.author,
+            caption: rec.caption,
+            kind: rec.mediaType === "instagram_post" ? "post" : "reel"
+          }
+        ];
+      } else if (rec.mediaType === "youtube_video") {
+        cur.youtube = [
+          ...(cur.youtube || []),
+          {
+            videoId: rec.externalId,
+            url: rec.url,
+            embedUrl: rec.embedUrl,
+            author: rec.author,
+            title: rec.caption,
+            thumbnailUrl:
+              rec.thumbnailUrl ||
+              `https://i.ytimg.com/vi/${rec.externalId}/hqdefault.jpg`
+          }
+        ];
+      }
+      convexMediaByVenue.set(rec.venueId, cur);
+    }
+
+    const seeded = cityBundle.venues.map((v) =>
+      mergeVenueMediaForDisplay(
+        v,
+        activeCity,
+        mediaOverrides,
+        localVenueMedia,
+        convexMediaByVenue
+      )
+    );
 
     const liveStatuses = convex?.liveVenueStatuses ?? [];
     const liveInteg = convex?.liveVenueIntegrations;
@@ -515,6 +610,8 @@ export function SydneyTableApp({
     convex?.liveCommunityVenuesByCity,
     convex?.liveVenueStatuses,
     convex?.liveVenueIntegrations,
+    convex?.liveVenueMedia,
+    localVenueMedia,
     mediaOverrides
   ]);
   const [sessionResetKey, setSessionResetKey] = useState(0);
@@ -1014,6 +1111,64 @@ export function SydneyTableApp({
         "wg_ux_pulse_v1"
       );
       if (rawPulse && typeof rawPulse === "object") setUxPulse(rawPulse);
+      const rawVenueMedia =
+        safeReadStorageJson<Record<string, StoredVenueMediaEntry>>(
+          "wg_venue_media_v1"
+        );
+      if (rawVenueMedia && typeof rawVenueMedia === "object") {
+        const sanitizedMedia: Record<string, StoredVenueMediaEntry> = {};
+        for (const [k, entry] of Object.entries(rawVenueMedia).slice(
+          0,
+          MAX_LOCAL_VENUE_MEDIA_VENUES
+        )) {
+          if (!entry || typeof entry !== "object") continue;
+          const cleanYt = Array.isArray(entry.youtube)
+            ? entry.youtube
+                .filter(
+                  (x) =>
+                    x &&
+                    typeof x.videoId === "string" &&
+                    isSafeHttpUrl(x.url) &&
+                    isSafeEmbedUrl(x.embedUrl)
+                )
+                .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+            : undefined;
+          const cleanTt = Array.isArray(entry.tiktok)
+            ? entry.tiktok
+                .filter(
+                  (x) =>
+                    x &&
+                    typeof x.videoId === "string" &&
+                    isSafeHttpUrl(x.url) &&
+                    isSafeEmbedUrl(x.embedUrl)
+                )
+                .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+            : undefined;
+          const cleanIg = Array.isArray(entry.reel)
+            ? entry.reel
+                .filter(
+                  (x) =>
+                    x &&
+                    typeof x.shortcode === "string" &&
+                    isSafeHttpUrl(x.url) &&
+                    isSafeEmbedUrl(x.embedUrl)
+                )
+                .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+                .map((x) => ({
+                  ...x,
+                  kind: (x.kind === "post" ? "post" : "reel") as "reel" | "post"
+                }))
+            : undefined;
+          if (cleanYt?.length || cleanTt?.length || cleanIg?.length) {
+            sanitizedMedia[k] = {
+              ...(cleanYt?.length ? { youtube: cleanYt } : {}),
+              ...(cleanTt?.length ? { tiktok: cleanTt } : {}),
+              ...(cleanIg?.length ? { reel: cleanIg } : {})
+            };
+          }
+        }
+        setLocalVenueMedia(sanitizedMedia);
+      }
     } catch {
       // Ignore storage/URL parsing errors
     }
@@ -1120,6 +1275,7 @@ export function SydneyTableApp({
     setLocalSocials({});
     setLocalCityVotes({ counts: {}, nominations: {} });
     setMediaOverrides({});
+    setLocalVenueMedia({});
     setIncomingShare(null);
     setSubmitSpotPrefill(null);
     setToasts([]);
@@ -1797,48 +1953,123 @@ export function SydneyTableApp({
 
   const attachMediaToVenue = (
     venueId: string,
-    payload: {
-      tiktok?: VenueTikTokVideo;
-      reel?: VenueInstagramReel;
-      youtube?: VenueYouTubeVideo[];
-    },
-    targetCity?: CitySlug
+    payload: VenueMediaAttachPayload,
+    targetCityOrOptions?:
+      | CitySlug
+      | { targetCity?: CitySlug; persist?: boolean }
   ) => {
+    const targetCity =
+      typeof targetCityOrOptions === "string"
+        ? targetCityOrOptions
+        : targetCityOrOptions?.targetCity;
+    const persist =
+      typeof targetCityOrOptions === "object" &&
+      targetCityOrOptions?.persist === false
+        ? false
+        : true;
     const resolvedCity =
       targetCity ||
       allMultiCityVenues.find((v) => v.id === venueId)?.city ||
       activeCity;
     const key = `${resolvedCity}:${venueId}`;
-    setMediaOverrides((prev) => {
-      const cur = prev[key] || {};
-      return {
-        ...prev,
-        [key]: {
-          youtube: payload.youtube
-            ? [...(cur.youtube || []), ...payload.youtube].filter(
-                (item, index, arr) =>
-                  arr.findIndex((x) => x.videoId === item.videoId) === index
-              )
-            : cur.youtube,
-          tiktok: payload.tiktok
-            ? [
-                payload.tiktok,
-                ...(cur.tiktok || []).filter(
-                  (x) => x.videoId !== payload.tiktok?.videoId
-                )
-              ]
-            : cur.tiktok,
-          reel: payload.reel
-            ? [
-                payload.reel,
-                ...(cur.reel || []).filter(
-                  (x) => x.shortcode !== payload.reel?.shortcode
-                )
-              ]
-            : cur.reel
-        }
-      };
+    const incomingTt = [
+      ...(payload.tiktok ? [payload.tiktok] : []),
+      ...(payload.tiktoks || [])
+    ].filter((x) => isSafeHttpUrl(x.url) && isSafeEmbedUrl(x.embedUrl));
+    const incomingIg = [
+      ...(payload.reel ? [payload.reel] : []),
+      ...(payload.reels || [])
+    ]
+      .filter((x) => isSafeHttpUrl(x.url) && isSafeEmbedUrl(x.embedUrl))
+      .map((x) => ({
+        ...x,
+        kind: (x.kind === "post" ? "post" : "reel") as "reel" | "post"
+      }));
+    const incomingYt = (payload.youtube || []).filter(
+      (x) => isSafeHttpUrl(x.url) && isSafeEmbedUrl(x.embedUrl)
+    );
+
+    if (!incomingTt.length && !incomingIg.length && !incomingYt.length) return;
+
+    const mergeEntry = (cur: StoredVenueMediaEntry): StoredVenueMediaEntry => ({
+      youtube: incomingYt.length
+        ? [...(cur.youtube || []), ...incomingYt]
+            .filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.videoId === item.videoId) === index
+            )
+            .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+        : cur.youtube,
+      tiktok: incomingTt.length
+        ? [...incomingTt, ...(cur.tiktok || [])]
+            .filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.videoId === item.videoId) === index
+            )
+            .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+        : cur.tiktok,
+      reel: incomingIg.length
+        ? [...incomingIg, ...(cur.reel || [])]
+            .filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.shortcode === item.shortcode) === index
+            )
+            .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+        : cur.reel
     });
+
+    setMediaOverrides((prev) => ({
+      ...prev,
+      [key]: mergeEntry(prev[key] || {})
+    }));
+
+    if (!persist) return;
+
+    const existingVenue =
+      venues.find((v) => v.id === venueId) ||
+      allMultiCityVenues.find((v) => v.id === venueId);
+    const existingTtIds = new Set(
+      (existingVenue?.tiktok_videos || []).map((x) => x.videoId)
+    );
+    const existingIgCodes = new Set(
+      (existingVenue?.instagram_reels || []).map((x) => x.shortcode)
+    );
+    const existingYtIds = new Set(
+      (existingVenue?.youtube_videos || []).map((x) => x.videoId)
+    );
+    const deltaTt = incomingTt.filter((x) => !existingTtIds.has(x.videoId));
+    const deltaIg = incomingIg.filter((x) => !existingIgCodes.has(x.shortcode));
+    const deltaYt = incomingYt.filter((x) => !existingYtIds.has(x.videoId));
+
+    setLocalVenueMedia((prev) => {
+      const merged = mergeEntry(prev[key] || prev[venueId] || {});
+      const { [key]: _dropKey, [venueId]: _dropRaw, ...rest } = prev;
+      const entries = Object.entries(rest).slice(
+        -(MAX_LOCAL_VENUE_MEDIA_VENUES - 1)
+      );
+      const nextMap: Record<string, StoredVenueMediaEntry> = {
+        ...Object.fromEntries(entries),
+        [key]: merged
+      };
+      persistUserStorage("wg_venue_media_v1", nextMap);
+      return nextMap;
+    });
+
+    if (
+      convex?.isLive &&
+      convex.user &&
+      (deltaTt.length || deltaIg.length || deltaYt.length)
+    ) {
+      void convex
+        .onAttachMedia(venueId, {
+          ...(deltaTt.length ? { tiktoks: deltaTt } : {}),
+          ...(deltaIg.length ? { reels: deltaIg } : {}),
+          ...(deltaYt.length ? { youtube: deltaYt } : {})
+        })
+        .catch(() => {
+          // Non-fatal persistence error; local preview already applied
+        });
+    }
   };
 
   const cuisines = useMemo(() => {
@@ -5061,11 +5292,15 @@ export function SydneyTableApp({
             }
           }
           if (embed) {
-            attachMediaToVenue(venueId, {
-              tiktok: embed.tiktok,
-              reel: embed.reel,
-              youtube: embed.youtube ? [embed.youtube] : undefined
-            });
+            attachMediaToVenue(
+              venueId,
+              {
+                tiktok: embed.tiktok,
+                reel: embed.reel,
+                youtube: embed.youtube ? [embed.youtube] : undefined
+              },
+              { persist: false }
+            );
           }
           pushToast("Pinned social video & saved venue");
         }}

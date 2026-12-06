@@ -397,7 +397,11 @@ export function validateVenueMediaThumbnail(
 }
 
 export function buildCanonicalVenueMedia(
-  mediaType: "tiktok_video" | "instagram_reel" | "youtube_video",
+  mediaType:
+    | "tiktok_video"
+    | "instagram_reel"
+    | "instagram_post"
+    | "youtube_video",
   rawExternalId: string,
   rawThumbnailUrl?: string
 ): {
@@ -414,18 +418,19 @@ export function buildCanonicalVenueMedia(
     return {
       externalId,
       url: `https://www.tiktok.com/@tiktok/video/${externalId}`,
-      embedUrl: `https://www.tiktok.com/embed/v2/${externalId}`,
+      embedUrl: `https://www.tiktok.com/player/v1/${externalId}?description=1&music_info=1`,
       thumbnailUrl: validateVenueMediaThumbnail(rawThumbnailUrl)
     };
   }
-  if (mediaType === "instagram_reel") {
+  if (mediaType === "instagram_reel" || mediaType === "instagram_post") {
     if (!/^[A-Za-z0-9_-]{5,20}$/.test(externalId)) {
-      throw new Error("Invalid Instagram reel shortcode.");
+      throw new Error("Invalid Instagram shortcode.");
     }
+    const segment = mediaType === "instagram_post" ? "p" : "reel";
     return {
       externalId,
-      url: `https://www.instagram.com/reel/${externalId}/`,
-      embedUrl: `https://www.instagram.com/reel/${externalId}/embed/`,
+      url: `https://www.instagram.com/${segment}/${externalId}/`,
+      embedUrl: `https://www.instagram.com/${segment}/${externalId}/embed/`,
       thumbnailUrl: undefined
     };
   }

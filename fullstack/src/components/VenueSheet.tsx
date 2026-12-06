@@ -10,6 +10,7 @@ import type {
   VenueInstagramReel,
   VenueIntentType,
   VenueIntegrationsPayload,
+  VenueMediaAttachPayload,
   VenueReviewSnippet,
   VenueReviewStats,
   VenueTikTokVideo,
@@ -18,7 +19,7 @@ import type {
   WaitTier,
   WouldReturnChoice
 } from "@/lib/types";
-import { CITY_CONFIGS } from "@/lib/cities";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { computeBench } from "@/lib/bench";
 import {
@@ -70,6 +71,8 @@ const RATING_LABELS: Record<number, string> = {
   4: "4 · Great",
   5: "5 · Must Visit"
 };
+
+const autoFetchedVenues = new Set<string>();
 
 interface VenueSheetProps {
   venue: Venue | null;
@@ -124,11 +127,10 @@ interface VenueSheetProps {
   onFilterByCreator: (handle: string) => void;
   onAttachMedia: (
     venueId: string,
-    payload: {
-      tiktok?: VenueTikTokVideo;
-      reel?: VenueInstagramReel;
-      youtube?: VenueYouTubeVideo[];
-    }
+    payload: VenueMediaAttachPayload,
+    targetCityOrOptions?:
+      | CitySlug
+      | { targetCity?: CitySlug; persist?: boolean }
   ) => void;
   onTrackIntegrationClick?: (provider: string, venue: Venue) => void;
   onHostMeetupAtVenue: (venue: Venue) => void;
@@ -170,6 +172,9 @@ export function VenueSheet({
   const [socialUrl, setSocialUrl] = useState("");
   const [embedding, setEmbedding] = useState(false);
   const [autoLoading, setAutoLoading] = useState(false);
+  const [mediaFilter, setMediaFilter] = useState<
+    "all" | "tiktok" | "instagram" | "youtube"
+  >("all");
   const [liveIntegrations, setLiveIntegrations] =
     useState<VenueIntegrationsPayload | null>(null);
   const [integrationsLoading, setIntegrationsLoading] = useState(false);
@@ -230,6 +235,7 @@ export function VenueSheet({
 
   useEffect(() => {
     setScrubHour(null);
+    setMediaFilter("all");
     setPhotoFile(null);
     setPhotoPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -320,20 +326,54 @@ export function VenueSheet({
   );
 
   useEffect(() => {
-    if (!venue) return;
-    if (venue.youtube_videos.length > 0 || venue.tier === "hq") return;
+    if (!venue || venue.tier === "hq") return;
     const venueCity = venue.city || "sydney";
+    const cacheKey = `${venueCity}:${venue.id}`;
+    const hasAllMedia =
+      venue.youtube_videos.length > 0 &&
+      venue.tiktok_videos.length > 0 &&
+      venue.instagram_reels.length > 0;
+    if (hasAllMedia || autoFetchedVenues.has(cacheKey)) return;
+
     let cancelled = false;
     setAutoLoading(true);
+    const skipYoutubeParam =
+      venue.youtube_videos.length > 0 ? "&skipYoutube=1" : "";
     fetch(
-      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}&city=${encodeURIComponent(venueCity)}`
+      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}&city=${encodeURIComponent(venueCity)}${skipYoutubeParam}`
     )
-      .then((r) => r.json())
-      .then((d: { videos?: VenueYouTubeVideo[] }) => {
-        if (!cancelled && Array.isArray(d.videos) && d.videos.length > 0) {
-          onAttachMedia(venue.id, { youtube: d.videos });
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          d: {
+            videos?: VenueYouTubeVideo[];
+            tiktoks?: VenueTikTokVideo[];
+            instagramReels?: VenueInstagramReel[];
+            reels?: VenueInstagramReel[];
+          } | null
+        ) => {
+          if (cancelled || !d) return;
+          autoFetchedVenues.add(cacheKey);
+          const yt = Array.isArray(d.videos) ? d.videos : [];
+          const tt = Array.isArray(d.tiktoks) ? d.tiktoks : [];
+          const ig = Array.isArray(d.instagramReels)
+            ? d.instagramReels
+            : Array.isArray(d.reels)
+              ? d.reels
+              : [];
+          if (yt.length > 0 || tt.length > 0 || ig.length > 0) {
+            onAttachMedia(
+              venue.id,
+              {
+                ...(yt.length > 0 ? { youtube: yt } : {}),
+                ...(tt.length > 0 ? { tiktoks: tt } : {}),
+                ...(ig.length > 0 ? { reels: ig } : {})
+              },
+              { persist: false, targetCity: venueCity }
+            );
+          }
         }
-      })
+      )
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setAutoLoading(false);
@@ -784,7 +824,7 @@ export function VenueSheet({
 
   const igCountLabel =
     venue.instagram_reels.length > 0
-      ? `${venue.instagram_reels.length} reels`
+      ? `${venue.instagram_reels.length} reels & posts`
       : venue.instagram_handle
         ? `@${venue.instagram_handle}`
         : "Tag feed";
@@ -838,6 +878,54 @@ export function VenueSheet({
       const data = await resp.json();
       if (!resp.ok) {
         setEmbedMessage(data.error || "Could not parse link.");
+      } else if (
+        data.platform === "youtube" &&
+        (data.youtubeVideoId || data.videoId) &&
+        data.embedUrl
+      ) {
+        const ytId = data.youtubeVideoId || data.videoId;
+        onAttachMedia(venue.id, {
+          youtube: [
+            {
+              videoId: ytId,
+              title: data.caption || `${venue.name} Video`,
+              author: data.authorName || "YouTube Creator",
+              url: data.sourceUrl,
+              embedUrl: data.embedUrl,
+              thumbnailUrl:
+                data.thumbnailUrl ||
+                `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
+            }
+          ]
+        });
+        setSocialUrl("");
+        setMediaFilter("all");
+        setEmbedMessage("YouTube video embedded right on this venue card.");
+      } else if (data.reelShortcode && data.embedUrl) {
+        const kind = data.instagramKind === "post" ? "post" : "reel";
+        onAttachMedia(venue.id, {
+          reel: {
+            shortcode: data.reelShortcode,
+            url: data.sourceUrl,
+            embedUrl: data.embedUrl,
+            author: venue.instagram_handle
+              ? `@${venue.instagram_handle}`
+              : kind === "post"
+                ? "Instagram Post"
+                : "Instagram Reel",
+            caption:
+              data.caption ||
+              `${venue.name} ${kind === "post" ? "Post" : "Reel"}`,
+            kind
+          }
+        });
+        setSocialUrl("");
+        setMediaFilter("all");
+        setEmbedMessage(
+          kind === "post"
+            ? "Instagram Post embedded right on this venue card."
+            : "Instagram Reel embedded right on this venue card."
+        );
       } else if (data.videoId && data.embedUrl) {
         onAttachMedia(venue.id, {
           tiktok: {
@@ -850,41 +938,11 @@ export function VenueSheet({
           }
         });
         setSocialUrl("");
+        setMediaFilter("all");
         setEmbedMessage("TikTok embedded right on this venue card.");
-      } else if (data.reelShortcode && data.embedUrl) {
-        onAttachMedia(venue.id, {
-          reel: {
-            shortcode: data.reelShortcode,
-            url: data.sourceUrl,
-            embedUrl: data.embedUrl,
-            author: venue.instagram_handle
-              ? `@${venue.instagram_handle}`
-              : "Instagram Reel",
-            caption: data.caption || `${venue.name} Reel`
-          }
-        });
-        setSocialUrl("");
-        setEmbedMessage("Instagram Reel embedded right on this venue card.");
-      } else if (data.youtubeVideoId && data.embedUrl) {
-        onAttachMedia(venue.id, {
-          youtube: [
-            {
-              videoId: data.youtubeVideoId,
-              title: data.caption || `${venue.name} Video`,
-              author: data.authorName || "YouTube Creator",
-              url: data.sourceUrl,
-              embedUrl: data.embedUrl,
-              thumbnailUrl:
-                data.thumbnailUrl ||
-                `https://i.ytimg.com/vi/${data.youtubeVideoId}/hqdefault.jpg`
-            }
-          ]
-        });
-        setSocialUrl("");
-        setEmbedMessage("YouTube video embedded right on this venue card.");
       } else {
         setEmbedMessage(
-          "Paste a direct TikTok, Instagram Reel, or YouTube Shorts URL."
+          "Paste a direct TikTok, Instagram Reel / Post, or YouTube Shorts URL."
         );
       }
     } catch {
@@ -2730,135 +2788,219 @@ export function VenueSheet({
               </p>
             )}
 
-            {venue.youtube_videos.filter((v) => isSafeEmbedUrl(v.embedUrl)).length > 0 && (
-              <div className="space-y-3">
-                {venue.youtube_videos
-                  .filter((v) => isSafeEmbedUrl(v.embedUrl))
-                  .map((v) => (
-                    <div
-                      key={v.videoId}
-                      className="overflow-hidden rounded-xl border border-line bg-ink"
-                    >
-                      <iframe
-                        src={v.embedUrl}
-                        title={v.title}
-                        loading="lazy"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        className="w-full aspect-video"
-                        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                      <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-semibold text-ink truncate">
-                          {v.title}
-                        </span>
-                        <span className="text-muted shrink-0">{v.author}</span>
-                      </div>
+            {(() => {
+              const safeYt = venue.youtube_videos.filter((v) =>
+                isSafeEmbedUrl(v.embedUrl)
+              );
+              const safeTt = venue.tiktok_videos.filter((v) =>
+                isSafeEmbedUrl(v.embedUrl)
+              );
+              const safeIg = venue.instagram_reels.filter((r) =>
+                isSafeEmbedUrl(r.embedUrl)
+              );
+              const totalSafe = safeYt.length + safeTt.length + safeIg.length;
+              const showTt = mediaFilter === "all" || mediaFilter === "tiktok";
+              const showIg =
+                mediaFilter === "all" || mediaFilter === "instagram";
+              const showYt = mediaFilter === "all" || mediaFilter === "youtube";
+
+              const filterPills: Array<{
+                id: "all" | "tiktok" | "instagram" | "youtube";
+                label: string;
+              }> = [
+                { id: "all", label: `All (${totalSafe})` },
+                ...(safeTt.length > 0
+                  ? [{ id: "tiktok" as const, label: `TikTok (${safeTt.length})` }]
+                  : []),
+                ...(safeIg.length > 0
+                  ? [
+                      {
+                        id: "instagram" as const,
+                        label: `Instagram (${safeIg.length})`
+                      }
+                    ]
+                  : []),
+                ...(safeYt.length > 0
+                  ? [{ id: "youtube" as const, label: `YouTube (${safeYt.length})` }]
+                  : [])
+              ];
+
+              return (
+                <>
+                  {totalSafe > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {filterPills.map((pill) => {
+                        const active = mediaFilter === pill.id;
+                        return (
+                          <button
+                            key={pill.id}
+                            type="button"
+                            onClick={() => setMediaFilter(pill.id)}
+                            className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
+                              active
+                                ? "bg-ink text-white"
+                                : "border border-line bg-subtle text-muted hover:text-ink"
+                            }`}
+                          >
+                            {pill.label}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-              </div>
-            )}
+                  )}
 
-            {venue.tiktok_videos.filter((v) => isSafeEmbedUrl(v.embedUrl)).length > 0 && (
-              <div className="space-y-3">
-                {venue.tiktok_videos
-                  .filter((v) => isSafeEmbedUrl(v.embedUrl))
-                  .map((v) => {
-                    const safePostUrl = isSafeHttpUrl(v.url) ? v.url : undefined;
-                    return (
-                      <div
-                        key={v.videoId}
-                        className="overflow-hidden rounded-xl border border-line bg-ink"
-                      >
-                        <iframe
-                          src={v.embedUrl}
-                          title={v.caption || `${venue.name} TikTok review`}
-                          loading="lazy"
-                          sandbox="allow-scripts allow-same-origin allow-presentation"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          className="w-full h-[500px]"
-                          allow="encrypted-media; picture-in-picture"
-                        />
-                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
-                          <span className="font-medium text-ink truncate">
-                            {v.caption || `${venue.name} on TikTok`}
-                          </span>
-                          {safePostUrl ? (
-                            <a
-                              href={safePostUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-accent font-semibold hover:underline shrink-0"
-                            >
-                              {v.author || "@tiktok"} ↗
-                            </a>
-                          ) : (
-                            <span className="text-muted shrink-0">
-                              {v.author || "@tiktok"}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
+                  {showTt && safeTt.length > 0 && (
+                    <div className="space-y-3">
+                      {safeTt.map((v) => {
+                        const safePostUrl = isSafeHttpUrl(v.url)
+                          ? v.url
+                          : undefined;
+                        return (
+                          <div
+                            key={v.videoId}
+                            className="overflow-hidden rounded-xl border border-line bg-ink"
+                          >
+                            <iframe
+                              src={v.embedUrl}
+                              title={v.caption || `${venue.name} TikTok review`}
+                              loading="lazy"
+                              sandbox="allow-scripts allow-same-origin allow-presentation"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-[500px]"
+                              allow="encrypted-media; picture-in-picture"
+                            />
+                            <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
+                              <span className="inline-flex items-center gap-1.5 font-medium text-ink truncate">
+                                <span className="rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-ink shrink-0">
+                                  TikTok
+                                </span>
+                                <span className="truncate">
+                                  {v.caption || `${venue.name} on TikTok`}
+                                </span>
+                              </span>
+                              {safePostUrl ? (
+                                <a
+                                  href={safePostUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-accent font-semibold hover:underline shrink-0"
+                                >
+                                  {v.author || "@tiktok"} ↗
+                                </a>
+                              ) : (
+                                <span className="text-muted shrink-0">
+                                  {v.author || "@tiktok"}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
-            {venue.instagram_reels.filter((r) => isSafeEmbedUrl(r.embedUrl)).length > 0 && (
-              <div className="space-y-3">
-                {venue.instagram_reels
-                  .filter((r) => isSafeEmbedUrl(r.embedUrl))
-                  .map((r) => {
-                    const safeReelUrl = isSafeHttpUrl(r.url) ? r.url : undefined;
-                    return (
-                      <div
-                        key={r.shortcode}
-                        className="overflow-hidden rounded-xl border border-line bg-surface"
-                      >
-                        <iframe
-                          src={r.embedUrl}
-                          title={r.caption || `${venue.name} Instagram Reel`}
-                          loading="lazy"
-                          sandbox="allow-scripts allow-same-origin allow-presentation"
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          className="w-full h-[480px]"
-                        />
-                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
-                          <span className="font-medium text-ink truncate">
-                            {r.caption || `${venue.name} Reel`}
-                          </span>
-                          {safeReelUrl ? (
-                            <a
-                              href={safeReelUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-accent font-semibold hover:underline shrink-0"
-                            >
-                              {r.author || "Instagram"} ↗
-                            </a>
-                          ) : (
-                            <span className="text-muted shrink-0">
-                              {r.author || "Instagram"}
+                  {showIg && safeIg.length > 0 && (
+                    <div className="space-y-3">
+                      {safeIg.map((r) => {
+                        const safeReelUrl = isSafeHttpUrl(r.url)
+                          ? r.url
+                          : undefined;
+                        const isPost =
+                          r.kind === "post" || r.embedUrl.includes("/p/");
+                        return (
+                          <div
+                            key={r.shortcode}
+                            className="overflow-hidden rounded-xl border border-line bg-surface"
+                          >
+                            <iframe
+                              src={r.embedUrl}
+                              title={
+                                r.caption ||
+                                `${venue.name} Instagram ${isPost ? "Post" : "Reel"}`
+                              }
+                              loading="lazy"
+                              sandbox="allow-scripts allow-same-origin allow-presentation"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-[480px]"
+                            />
+                            <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
+                              <span className="inline-flex items-center gap-1.5 font-medium text-ink truncate">
+                                <span className="rounded bg-accent/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-accent-ink shrink-0">
+                                  {isPost ? "IG Post" : "IG Reel"}
+                                </span>
+                                <span className="truncate">
+                                  {r.caption ||
+                                    `${venue.name} ${isPost ? "Post" : "Reel"}`}
+                                </span>
+                              </span>
+                              {safeReelUrl ? (
+                                <a
+                                  href={safeReelUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-accent font-semibold hover:underline shrink-0"
+                                >
+                                  {r.author || "Instagram"} ↗
+                                </a>
+                              ) : (
+                                <span className="text-muted shrink-0">
+                                  {r.author || "Instagram"}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {showYt && safeYt.length > 0 && (
+                    <div className="space-y-3">
+                      {safeYt.map((v) => (
+                        <div
+                          key={v.videoId}
+                          className="overflow-hidden rounded-xl border border-line bg-ink"
+                        >
+                          <iframe
+                            src={v.embedUrl}
+                            title={v.title}
+                            loading="lazy"
+                            sandbox="allow-scripts allow-same-origin allow-presentation"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            className="w-full aspect-video"
+                            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                          <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-ink truncate">
+                              <span className="rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-ink shrink-0">
+                                YouTube
+                              </span>
+                              <span className="truncate">{v.title}</span>
                             </span>
-                          )}
+                            <span className="text-muted shrink-0">
+                              {v.author}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             <form onSubmit={handleEmbedSubmit} className="space-y-2 pt-1">
               <label className="block text-[11px] font-semibold text-ink">
-                Add another TikTok video or Instagram Reel for {venue.name}
+                Add a TikTok, Instagram Reel / Post, or YouTube video for{" "}
+                {venue.name}
               </label>
               <div className="flex gap-2">
                 <input
                   type="url"
                   value={socialUrl}
                   onChange={(e) => setSocialUrl(e.target.value)}
-                  placeholder="https://www.tiktok.com/@.../video/... or instagram.com/reel/..."
+                  placeholder="https://tiktok.com/@.../video/... or instagram.com/reel/... or /p/..."
                   className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
                 />
                 <button
