@@ -14,7 +14,8 @@ import type {
   UserProfile,
   Venue,
   VenueInstagramReel,
-  VenueTikTokVideo
+  VenueTikTokVideo,
+  VenueYouTubeVideo
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { SydneyTableApp } from "./SydneyTableApp";
@@ -43,6 +44,7 @@ export interface CommunityVenueRow {
 export interface ConvexRuntimeBridge {
   isLive: boolean;
   authResolved: boolean;
+  savedLoaded: boolean;
   user: UserProfile | null;
   googleAuthEnabled: boolean;
   savedIds: string[];
@@ -77,7 +79,10 @@ export interface ConvexRuntimeBridge {
     sourceUrl?: string;
   }) => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
-  onToggleSave: (venueId: string) => Promise<void>;
+  onToggleSave: (
+    venueId: string,
+    meta?: { folder?: string; note?: string; sourceLink?: string }
+  ) => Promise<void>;
   onUpsertTried: (entry: {
     venueId: string;
     rating: number;
@@ -102,7 +107,11 @@ export interface ConvexRuntimeBridge {
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
   onAttachMedia: (
     venueId: string,
-    payload: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
+    payload: {
+      tiktok?: VenueTikTokVideo;
+      reel?: VenueInstagramReel;
+      youtube?: VenueYouTubeVideo;
+    }
   ) => Promise<void>;
   onSubmitClaim: (claim: {
     venueId: string;
@@ -216,6 +225,7 @@ function ConvexConnectedShell(props: {
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
     authResolved: currentUser !== undefined,
+    savedLoaded: mySaved !== undefined,
     user: currentUser ?? null,
     googleAuthEnabled,
     savedIds: mySaved ?? [],
@@ -255,8 +265,13 @@ function ConvexConnectedShell(props: {
     onGoogleSignIn: async () => {
       await signIn("google");
     },
-    onToggleSave: async (venueId) => {
-      await toggleSaveMut({ venueId });
+    onToggleSave: async (venueId, meta) => {
+      await toggleSaveMut({
+        venueId,
+        ...(meta?.folder ? { folder: meta.folder } : {}),
+        ...(meta?.note ? { note: meta.note } : {}),
+        ...(meta?.sourceLink ? { sourceLink: meta.sourceLink } : {})
+      });
     },
     onUpsertTried: async (entry) => {
       await upsertTriedMut(entry);
@@ -341,6 +356,18 @@ function ConvexConnectedShell(props: {
           embedUrl: payload.reel.embedUrl,
           author: payload.reel.author,
           caption: payload.reel.caption
+        });
+      }
+      if (payload.youtube) {
+        await attachMediaMut({
+          venueId,
+          mediaType: "youtube_video",
+          externalId: payload.youtube.videoId,
+          url: payload.youtube.url,
+          embedUrl: payload.youtube.embedUrl,
+          author: payload.youtube.author,
+          caption: payload.youtube.title,
+          thumbnailUrl: payload.youtube.thumbnailUrl
         });
       }
     },

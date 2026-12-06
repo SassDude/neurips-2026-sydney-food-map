@@ -96,7 +96,37 @@ export function isAllowedTikTokThumbnailUrl(raw: string | undefined | null): boo
   }
 }
 
-export type SocialPlatform = "tiktok" | "instagram" | "x";
+export type SocialPlatform = "tiktok" | "instagram" | "x" | "youtube";
+
+export function isAllowedTikTokRedirectHost(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "").toLowerCase();
+  return host === "tiktok.com" || host.endsWith(".tiktok.com");
+}
+
+export function isAllowedInstagramRedirectHost(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "").toLowerCase();
+  return (
+    host === "instagram.com" ||
+    host.endsWith(".instagram.com") ||
+    host === "instagr.am"
+  );
+}
+
+const GOOGLE_MAPS_REDIRECT_HOSTS = new Set([
+  "maps.app.goo.gl",
+  "goo.gl",
+  "google.com",
+  "www.google.com",
+  "maps.google.com",
+  "google.com.au",
+  "www.google.com.au",
+  "maps.google.com.au"
+]);
+
+export function isAllowedGoogleMapsRedirectHost(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "").toLowerCase();
+  return GOOGLE_MAPS_REDIRECT_HOSTS.has(host);
+}
 
 export function parseSocialUrl(raw: string): {
   platform: SocialPlatform;
@@ -130,6 +160,13 @@ export function parseSocialUrl(raw: string): {
     ) {
       return { platform: "x", parsed };
     }
+    if (
+      host === "youtube.com" ||
+      host.endsWith(".youtube.com") ||
+      host === "youtu.be"
+    ) {
+      return { platform: "youtube", parsed };
+    }
     return null;
   } catch {
     return null;
@@ -147,15 +184,29 @@ export type SupportedSocialPost =
     }
   | {
       platform: "instagram";
+      isShortLink?: false;
       shortcode: string;
       sourceUrl: string;
       embedUrl: string;
+    }
+  | {
+      platform: "instagram";
+      isShortLink: true;
+      shareTargetUrl: string;
+      sourceUrl?: undefined;
     }
   | {
       platform: "x";
       handle: string;
       statusId: string;
       sourceUrl: string;
+    }
+  | {
+      platform: "youtube";
+      videoId: string;
+      sourceUrl: string;
+      embedUrl: string;
+      thumbnailUrl: string;
     };
 
 export function parseSupportedSocialPost(raw: string): SupportedSocialPost | null {
@@ -167,13 +218,25 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   const pathname = parsed.pathname;
 
   if (platform === "instagram") {
+    const shareMatch = pathname.match(
+      /^\/share\/(?:(?:reel|p)\/)?([A-Za-z0-9_-]{5,40})\/?$/
+    );
+    if (shareMatch) {
+      return {
+        platform: "instagram",
+        isShortLink: true,
+        shareTargetUrl: `https://www.instagram.com${pathname}`
+      };
+    }
+
     const m = pathname.match(
-      /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reel|p|tv)\/([A-Za-z0-9_-]{5,20})\/?$/
+      /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reels?|p|tv)\/([A-Za-z0-9_-]{5,20})\/?$/
     );
     if (!m) return null;
     const shortcode = m[1];
     return {
       platform: "instagram",
+      isShortLink: false,
       shortcode,
       sourceUrl: `https://www.instagram.com/reel/${shortcode}/`,
       embedUrl: `https://www.instagram.com/reel/${shortcode}/embed/`
@@ -193,9 +256,42 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
     };
   }
 
+  if (platform === "youtube") {
+    let videoId: string | null = null;
+    if (host === "youtu.be") {
+      const m = pathname.match(/^\/([A-Za-z0-9_-]{11})\/?$/);
+      if (m) videoId = m[1];
+    } else if (
+      host === "youtube.com" ||
+      host === "www.youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "music.youtube.com"
+    ) {
+      const pathMatch = pathname.match(
+        /^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})\/?$/
+      );
+      if (pathMatch) {
+        videoId = pathMatch[1];
+      } else if (pathname === "/watch") {
+        const vParam = parsed.searchParams.get("v")?.trim() ?? "";
+        if (/^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+          videoId = vParam;
+        }
+      }
+    }
+    if (!videoId) return null;
+    return {
+      platform: "youtube",
+      videoId,
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+    };
+  }
+
   // TikTok short links
   if (host === "vm.tiktok.com" || host === "vt.tiktok.com") {
-    const shortMatch = pathname.match(/^\/([A-Za-z0-9]{6,20})\/?$/);
+    const shortMatch = pathname.match(/^\/([A-Za-z0-9_-]{6,24})\/?$/);
     if (!shortMatch) return null;
     return {
       platform: "tiktok",
@@ -204,7 +300,7 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
     };
   }
   if (host === "tiktok.com" || host === "www.tiktok.com" || host === "m.tiktok.com") {
-    const shortTMatch = pathname.match(/^\/t\/([A-Za-z0-9]{6,20})\/?$/);
+    const shortTMatch = pathname.match(/^\/t\/([A-Za-z0-9_-]{6,24})\/?$/);
     if (shortTMatch) {
       return {
         platform: "tiktok",
@@ -213,7 +309,7 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
       };
     }
     const videoMatch = pathname.match(
-      /^\/(?:@([A-Za-z0-9._]{1,30})\/)?video\/(\d{10,24})\/?$/
+      /^\/(?:@([A-Za-z0-9._]{1,30})\/)?(?:video|photo)\/(\d{10,24})\/?$/
     );
     if (videoMatch) {
       const username = videoMatch[1];
@@ -228,6 +324,170 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
         sourceUrl: `https://www.tiktok.com/${userSeg}/video/${videoId}`
       };
     }
+  }
+
+  return null;
+}
+
+export interface ParsedSharedMapsUrl {
+  provider: "google_maps" | "apple_maps";
+  isShortLink: boolean;
+  canonicalUrl: string;
+  placeQuery?: string;
+  lat?: number;
+  lng?: number;
+}
+
+function parseLatLngPair(
+  rawLat: string | undefined | null,
+  rawLng: string | undefined | null
+): { lat: number; lng: number } | null {
+  if (!rawLat || !rawLng) return null;
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+function cleanMapsPlaceQuery(raw: string | undefined | null): string | undefined {
+  if (!raw) return undefined;
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = raw;
+  }
+  const cleaned = decoded
+    .replace(/\+/g, " ")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return undefined;
+  // Ignore raw coordinate strings such as "-33.8752, 151.1997"
+  if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(cleaned)) {
+    return undefined;
+  }
+  return cleaned.slice(0, 200);
+}
+
+export function parseSharedMapsUrl(raw: string): ParsedSharedMapsUrl | null {
+  if (!raw) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    parsed.username ||
+    parsed.password
+  ) {
+    return null;
+  }
+
+  const host = parsed.hostname.replace(/\.+$/, "").toLowerCase();
+  const pathname = parsed.pathname;
+
+  if (host === "maps.app.goo.gl") {
+    if (!/^\/[A-Za-z0-9_-]{4,40}\/?$/.test(pathname)) return null;
+    return {
+      provider: "google_maps",
+      isShortLink: true,
+      canonicalUrl: `https://maps.app.goo.gl${pathname}`
+    };
+  }
+
+  if (host === "goo.gl") {
+    if (!/^\/maps\/[A-Za-z0-9_-]{4,40}\/?$/.test(pathname)) return null;
+    return {
+      provider: "google_maps",
+      isShortLink: true,
+      canonicalUrl: `https://goo.gl${pathname}`
+    };
+  }
+
+  const isGoogleMapsHost =
+    host === "maps.google.com" ||
+    host === "maps.google.com.au" ||
+    ((host === "google.com" ||
+      host === "www.google.com" ||
+      host === "google.com.au" ||
+      host === "www.google.com.au") &&
+      (pathname === "/maps" || pathname.startsWith("/maps/")));
+
+  if (isGoogleMapsHost) {
+    let lat: number | undefined;
+    let lng: number | undefined;
+
+    const dataPinMatch = `${pathname}${parsed.search}`.match(
+      /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/
+    );
+    const atCoordMatch = pathname.match(
+      /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/
+    );
+    const llParam = parsed.searchParams.get("ll") || parsed.searchParams.get("center");
+    const llMatch = llParam?.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    const qCoordMatch = (
+      parsed.searchParams.get("q") || parsed.searchParams.get("query") || ""
+    ).match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+
+    const coords =
+      (dataPinMatch && parseLatLngPair(dataPinMatch[1], dataPinMatch[2])) ||
+      (atCoordMatch && parseLatLngPair(atCoordMatch[1], atCoordMatch[2])) ||
+      (llMatch && parseLatLngPair(llMatch[1], llMatch[2])) ||
+      (qCoordMatch && parseLatLngPair(qCoordMatch[1], qCoordMatch[2])) ||
+      null;
+
+    if (coords) {
+      lat = coords.lat;
+      lng = coords.lng;
+    }
+
+    const placePathMatch = pathname.match(/\/maps\/place\/([^/]+)/);
+    const placeQuery =
+      cleanMapsPlaceQuery(placePathMatch?.[1]) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("q")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("query")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("destination"));
+
+    return {
+      provider: "google_maps",
+      isShortLink: false,
+      canonicalUrl: parsed.toString().slice(0, 800),
+      ...(placeQuery ? { placeQuery } : {}),
+      ...(lat !== undefined && lng !== undefined ? { lat, lng } : {})
+    };
+  }
+
+  if (host === "maps.apple.com" || host === "beta.maps.apple.com") {
+    const placeQuery =
+      cleanMapsPlaceQuery(parsed.searchParams.get("q")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("name")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("address"));
+    const llRaw =
+      parsed.searchParams.get("ll") ||
+      parsed.searchParams.get("coordinate") ||
+      parsed.searchParams.get("sll") ||
+      "";
+    const llMatch = llRaw.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    const coords = llMatch ? parseLatLngPair(llMatch[1], llMatch[2]) : null;
+    return {
+      provider: "apple_maps",
+      isShortLink: false,
+      canonicalUrl: parsed.toString().slice(0, 800),
+      ...(placeQuery ? { placeQuery } : {}),
+      ...(coords ? { lat: coords.lat, lng: coords.lng } : {})
+    };
   }
 
   return null;

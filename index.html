@@ -1582,7 +1582,7 @@
       </form>
       <div id="impStatus" style="margin-top:8px;font-size:12px;font-weight:600;color:var(--accent-ink);"></div>
       <div style="margin-top:14px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11px;line-height:1.5;">
-        <strong>iPhone 1-Tap Share-Sheet Shortcut:</strong> In Apple Shortcuts, enable &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <em>Get Contents of URL</em> (POST JSON <code>{"url": Shortcut Input}</code>) pointed at your Vercel full-stack deployment <code>/api/parse-social</code>.
+        <strong>iPhone 1-Tap Share-Sheet Shortcut:</strong> In Apple Shortcuts, enable &ldquo;Show in Share Sheet&rdquo; (URLs &amp; Text) → <em>URL Encode</em> (Shortcut Input) → <em>Open URLs</em> pointed at <code>https://wheresgood.food/share?text=</code> + <em>URL Encoded Text</em>. On Android Chrome, install the app to share directly from TikTok, Instagram &amp; Maps.
       </div>
     </div>
   </div>
@@ -3456,12 +3456,58 @@
       showToast('Copied UX test summary');
     };
 
-    // Deep-link support for ?creator=@handle shareable lists
+    // Register minimal PWA Service Worker for installed Share Target support
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    }
+
+    // Deep-link support for ?creator=@handle shareable lists and Web Share Target (?share_url, ?share_text, ?share_title)
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('creator')) {
       state.creator = urlParams.get('creator');
       state.exploreView = 'az';
       state.tab = 'timeline';
+    }
+    const rawShareUrl = urlParams.get('share_url') || '';
+    const rawShareText = urlParams.get('share_text') || '';
+    const rawShareTitle = urlParams.get('share_title') || '';
+    if (rawShareUrl || rawShareText || rawShareTitle) {
+      const extractSafeShareHttp = (raw) => {
+        if (!raw) return '';
+        try {
+          const u = new URL(raw.trim());
+          return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.toString() : '';
+        } catch {
+          return '';
+        }
+      };
+      const inTextMatch = (rawShareText + ' ' + rawShareTitle).match(/https?:\/\/[^\s<>"']+/i);
+      const extractedUrl = extractSafeShareHttp(rawShareUrl) || (inTextMatch ? extractSafeShareHttp(inTextMatch[0].replace(/[).,\]!?;:'"]+$/, '')) : '');
+      const cleanHint = (rawShareTitle + ' ' + rawShareText).replace(/https?:\/\/[^\s<>"']+/gi, ' ').replace(/\s+/g, ' ').trim();
+      if (extractedUrl) {
+        document.getElementById('impUrl').value = extractedUrl;
+      }
+      const normText = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’`]+/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const hay = ' ' + normText(cleanHint + ' ' + extractedUrl) + ' ';
+      const matched = VENUES.find(v => {
+        if (v.tier === 'hq' || v.tier === 'precinct') return false;
+        const vn = normText(v.name);
+        if (vn.length >= 3 && hay.includes(' ' + vn + ' ')) return true;
+        if (v.instagram_handle && hay.includes(' ' + normText(v.instagram_handle) + ' ')) return true;
+        return false;
+      });
+      if (matched) {
+        document.getElementById('impVenue').value = matched.id;
+        document.getElementById('impStatus').textContent = `Matched "${matched.name}" — tap Embed Video & Save Venue.`;
+      } else if (cleanHint) {
+        document.getElementById('impStatus').textContent = `Shared "${cleanHint.slice(0, 80)}" — select the venue below to save.`;
+      }
+      document.getElementById('importModal').classList.add('open');
+      urlParams.delete('share_url');
+      urlParams.delete('share_text');
+      urlParams.delete('share_title');
+      const cleaned = urlParams.toString();
+      window.history.replaceState(null, '', cleaned ? `${window.location.pathname}?${cleaned}` : window.location.pathname);
     }
 
     initMap();

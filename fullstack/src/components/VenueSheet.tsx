@@ -247,9 +247,26 @@ export function VenueSheet({
         });
         setSocialUrl("");
         setEmbedMessage("Instagram Reel embedded right on this venue card.");
+      } else if (data.youtubeVideoId && data.embedUrl) {
+        onAttachMedia(venue.id, {
+          youtube: [
+            {
+              videoId: data.youtubeVideoId,
+              title: data.caption || `${venue.name} Video`,
+              author: data.authorName || "YouTube Creator",
+              url: data.sourceUrl,
+              embedUrl: data.embedUrl,
+              thumbnailUrl:
+                data.thumbnailUrl ||
+                `https://i.ytimg.com/vi/${data.youtubeVideoId}/hqdefault.jpg`
+            }
+          ]
+        });
+        setSocialUrl("");
+        setEmbedMessage("YouTube video embedded right on this venue card.");
       } else {
         setEmbedMessage(
-          "Paste a direct TikTok video URL (tiktok.com/@user/video/...) or Instagram Reel URL (instagram.com/reel/...)."
+          "Paste a direct TikTok, Instagram Reel, or YouTube Shorts URL."
         );
       }
     } catch {

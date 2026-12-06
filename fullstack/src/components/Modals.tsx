@@ -1,9 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { isConvexConfigured } from "./ConvexClientProvider";
-import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
+import type { ShareIntentPayload } from "@/lib/share-intent";
+import type { UserProfile, Venue } from "@/lib/types";
+import type { SubmitSpotPrefill } from "./SubmitSpotModal";
+import {
+  buildMediaEmbedFromParsed,
+  buildSubmitPrefillFromParsed,
+  formatPlatformBadge,
+  PhoneDirectShareCard,
+  ShareVenuePicker,
+  type ParsedSocialApiResponse,
+  type ShareMediaEmbed
+} from "./ShareImportBlocks";
 
 export function AuthModal({
   open,
@@ -288,19 +299,47 @@ export function AuthModal({
 export function SocialImportModal({
   open,
   onClose,
-  onMatchedVenueSave
+  initialPayload,
+  venues = [],
+  saveReady = true,
+  onMatchedVenueSave,
+  onOpenVenue,
+  onSubmitMissingSpot
 }: {
   open: boolean;
   onClose: () => void;
+  initialPayload?: ShareIntentPayload | null;
+  venues?: Venue[];
+  saveReady?: boolean;
   onMatchedVenueSave: (
     venueId: string,
-    embed?: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
-  ) => void;
+    embed?: ShareMediaEmbed,
+    meta?: { sourceLink?: string; note?: string }
+  ) => void | Promise<void>;
+  onOpenVenue?: (venueId: string) => void;
+  onSubmitMissingSpot?: (prefill: SubmitSpotPrefill) => void;
 }) {
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resultMsg, setResultMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [parsedData, setParsedData] = useState<ParsedSocialApiResponse | null>(
+    null
+  );
+  const [savedVenue, setSavedVenue] = useState<{
+    id: string;
+    name: string;
+    embed: ShareMediaEmbed;
+  } | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pendingAutoSave, setPendingAutoSave] = useState<{
+    venueId: string;
+    venueName: string;
+    embed: ShareMediaEmbed;
+    meta: { sourceLink?: string; note?: string };
+  } | null>(null);
+  const [offlineFallback, setOfflineFallback] = useState(false);
+  const lastAutoParsedRef = useRef<ShareIntentPayload | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -315,67 +354,151 @@ export function SocialImportModal({
     if (open) return;
     setUrl("");
     setNote("");
-    setResultMsg(null);
+    setErrorMsg(null);
+    setParsedData(null);
+    setSavedVenue(null);
+    setPickerOpen(false);
+    setPendingAutoSave(null);
+    setOfflineFallback(false);
     setLoading(false);
+    lastAutoParsedRef.current = null;
   }, [open]);
+
+  useEffect(() => {
+    if (!open || saveReady || !pendingAutoSave) return;
+    const t = setTimeout(() => setOfflineFallback(true), 3500);
+    return () => clearTimeout(t);
+  }, [open, saveReady, pendingAutoSave]);
+
+  const effectiveSaveReady = saveReady || offlineFallback;
+
+  const commitSave = useCallback(
+    async (
+      venueId: string,
+      venueName: string,
+      embed: ShareMediaEmbed,
+      meta?: { sourceLink?: string; note?: string }
+    ) => {
+      try {
+        await onMatchedVenueSave(venueId, embed, meta);
+        setSavedVenue({ id: venueId, name: venueName, embed });
+        setPickerOpen(false);
+        setUrl("");
+        setNote("");
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not save this spot right now."
+        );
+      }
+    },
+    [onMatchedVenueSave]
+  );
+
+  useEffect(() => {
+    if (!open || !effectiveSaveReady || !pendingAutoSave) return;
+    const item = pendingAutoSave;
+    setPendingAutoSave(null);
+    void commitSave(item.venueId, item.venueName, item.embed, item.meta);
+  }, [open, effectiveSaveReady, pendingAutoSave, commitSave]);
+
+  const runParse = useCallback(
+    async (targetUrl: string, targetNote: string, targetTitle?: string) => {
+      const cleanUrl = targetUrl.trim();
+      const cleanNote = targetNote.trim();
+      const cleanTitle = targetTitle?.trim() || "";
+      if (!cleanUrl && !cleanNote && !cleanTitle) return;
+
+      setLoading(true);
+      setErrorMsg(null);
+      setSavedVenue(null);
+      setPendingAutoSave(null);
+      try {
+        const resp = await fetch("/api/parse-social", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: cleanUrl || undefined,
+            note: cleanNote || undefined,
+            title: cleanTitle || undefined
+          })
+        });
+        const data = (await resp.json()) as ParsedSocialApiResponse;
+        if (!resp.ok) {
+          setErrorMsg(data.error || "Unable to parse link.");
+          setParsedData(null);
+          return;
+        }
+        setParsedData(data);
+        if (data.matchedVenueId) {
+          const embed = buildMediaEmbedFromParsed(data, data.matchedVenueName);
+          const meta = {
+            sourceLink: data.sourceUrl || cleanUrl || undefined,
+            note: (data.caption || cleanNote || undefined)?.slice(0, 280)
+          };
+          const vName = data.matchedVenueName || "Sydney Spot";
+          if (effectiveSaveReady) {
+            await commitSave(data.matchedVenueId, vName, embed, meta);
+          } else {
+            setPendingAutoSave({
+              venueId: data.matchedVenueId,
+              venueName: vName,
+              embed,
+              meta
+            });
+          }
+        } else {
+          setPickerOpen(true);
+        }
+      } catch {
+        setErrorMsg("Could not reach /api/parse-social.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [effectiveSaveReady, commitSave]
+  );
+
+  useEffect(() => {
+    if (!open || !initialPayload || !initialPayload.hasPayload) return;
+    if (lastAutoParsedRef.current === initialPayload) return;
+    lastAutoParsedRef.current = initialPayload;
+    setUrl(initialPayload.rawUrl);
+    setNote(initialPayload.hintText);
+    void runParse(
+      initialPayload.rawUrl,
+      initialPayload.hintText,
+      initialPayload.rawTitle
+    );
+  }, [open, initialPayload, runParse]);
 
   if (!open) return null;
 
   const handleParse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) return;
-    setLoading(true);
-    setResultMsg(null);
+    await runParse(url, note);
+  };
+
+  const handlePasteClipboard = async () => {
     try {
-      const resp = await fetch("/api/parse-social", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), note: note.trim() || undefined })
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setResultMsg(data.error || "Unable to parse link.");
-      } else if (data.matchedVenueId) {
-        const embed: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel } = {};
-        if (data.videoId && data.embedUrl) {
-          embed.tiktok = {
-            videoId: data.videoId,
-            url: data.sourceUrl,
-            embedUrl: data.embedUrl,
-            author: data.authorName || "TikTok Creator",
-            caption: data.caption || data.matchedVenueName,
-            thumbnailUrl: data.thumbnailUrl
-          };
-        } else if (data.reelShortcode && data.embedUrl) {
-          embed.reel = {
-            shortcode: data.reelShortcode,
-            url: data.sourceUrl,
-            embedUrl: data.embedUrl,
-            author: "Instagram Reel",
-            caption: data.caption || data.matchedVenueName
-          };
+      const clip = (await navigator.clipboard?.readText())?.trim();
+      if (clip) {
+        if (/^https?:\/\//i.test(clip)) {
+          setUrl(clip);
+        } else {
+          const urlInClip = clip.match(/https?:\/\/[^\s<>"']+/i)?.[0];
+          if (urlInClip) {
+            setUrl(urlInClip);
+            const remainder = clip.replace(urlInClip, "").trim();
+            if (remainder && !note.trim()) setNote(remainder);
+          } else {
+            setNote(clip);
+          }
         }
-        onMatchedVenueSave(data.matchedVenueId, embed);
-        setResultMsg(
-          `Matched & saved "${data.matchedVenueName}" to your Saved Places${
-            embed.tiktok || embed.reel ? " and embedded the video on its card" : ""
-          }.`
-        );
-        setUrl("");
-        setNote("");
-      } else if (data.geocodedCandidate) {
-        setResultMsg(
-          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside Sydney.`
-        );
-      } else {
-        setResultMsg(
-          "Link parsed! Add the Sydney restaurant name in the hint box so we can pin it automatically."
-        );
       }
     } catch {
-      setResultMsg("Could not reach /api/parse-social.");
-    } finally {
-      setLoading(false);
+      // Clipboard permission may be denied; user can paste manually
     }
   };
 
@@ -388,43 +511,53 @@ export function SocialImportModal({
       aria-label="Sync TikTok or Instagram Save"
     >
       <div
-        className="anim-arc-in w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
+        className="anim-arc-in w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
               Rodeo / Corner Style Import
             </span>
             <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Drop a TikTok or Instagram Reel to Pin &amp; Save
+              Drop a Reel, TikTok, X, YouTube or Maps Pin
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
+            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle shrink-0"
           >
             ×
           </button>
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          Paste any TikTok video or Instagram Reel URL here. Our server resolves metadata, matches or geocodes the Sydney venue, saves it, and embeds the video directly on the card.
+          Paste any TikTok, Instagram Reel, YouTube Short, X post, or Google/Apple Maps link. We auto-match the Sydney venue, save it to your profile, and embed the video directly on its card.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
           <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">TikTok / Instagram / X URL</span>
-            <input
-              type="url"
-              required
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://www.tiktok.com/@creator/video/... or https://www.instagram.com/reel/..."
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-            />
+            <span className="font-semibold text-ink">
+              Social or Maps URL (optional if entering place name)
+            </span>
+            <div className="flex gap-1.5">
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://www.tiktok.com/... or https://maps.app.goo.gl/..."
+                className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              />
+              <button
+                type="button"
+                onClick={() => void handlePasteClipboard()}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink shrink-0"
+              >
+                Paste
+              </button>
+            </div>
           </label>
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-ink">
@@ -440,27 +573,106 @@ export function SocialImportModal({
           </label>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (!url.trim() && !note.trim())}
             className="btn-press w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
           >
-            {loading ? "Parsing & Matching..." : "Parse, Pin & Embed Video"}
+            {loading ? "Resolving & Matching..." : "Parse, Pin & Save Spot"}
           </button>
         </form>
 
-        {resultMsg && (
+        {errorMsg && (
           <div className="rounded-xl bg-accent-soft border border-accent/25 p-3 text-xs font-semibold text-accent-ink">
-            {resultMsg}
+            {errorMsg}
           </div>
         )}
 
-        <div className="rounded-xl border border-line bg-subtle p-3.5 space-y-1 text-[11px]">
-          <div className="font-bold text-ink">
-            iPhone 1-Tap Share-Sheet Shortcut
+        {savedVenue && (
+          <div className="rounded-xl bg-matcha-soft border border-matcha-border p-3.5 space-y-2 text-xs">
+            <div className="font-bold text-matcha-ink">
+              Saved &ldquo;{savedVenue.name}&rdquo; to your Saved Places
+              {savedVenue.embed.tiktok ||
+              savedVenue.embed.reel ||
+              savedVenue.embed.youtube
+                ? " and embedded the video on its card."
+                : "."}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {onOpenVenue && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenVenue(savedVenue.id);
+                    onClose();
+                  }}
+                  className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  Inspect Spot →
+                </button>
+              )}
+              {venues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((p) => !p)}
+                  className="btn-press rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink"
+                >
+                  {pickerOpen ? "Hide picker" : "Wrong spot? Change venue"}
+                </button>
+              )}
+            </div>
           </div>
-          <p className="text-muted leading-relaxed">
-            In Apple Shortcuts: create a shortcut enabled for &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <strong>Get Contents of URL</strong> (Method: <code>POST</code>, JSON body <code>&#123;&quot;url&quot;: Shortcut Input&#125;</code>) pointed at <code>/api/parse-social</code>.
-          </p>
-        </div>
+        )}
+
+        {parsedData && !savedVenue && (
+          <div className="rounded-xl border border-line bg-surface p-3 space-y-1 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-mono text-[10px] font-bold text-ink">
+                {formatPlatformBadge(parsedData.platform)}
+              </span>
+              <span className="font-semibold text-ink truncate">
+                {parsedData.placeQuery ||
+                  parsedData.caption ||
+                  "Parsed — pick a Sydney spot below"}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {(pickerOpen || (parsedData && !savedVenue)) && venues.length > 0 && (
+          <ShareVenuePicker
+            venues={venues}
+            suggestedVenues={parsedData?.suggestedVenues}
+            geocodedCandidate={parsedData?.geocodedCandidate}
+            busy={loading}
+            onPickVenue={(picked) => {
+              const embed = parsedData
+                ? buildMediaEmbedFromParsed(parsedData, picked.name)
+                : {};
+              void commitSave(picked.id, picked.name, embed, {
+                sourceLink: parsedData?.sourceUrl || url.trim() || undefined,
+                note: (parsedData?.caption || note.trim() || undefined)?.slice(
+                  0,
+                  280
+                )
+              });
+            }}
+            onSubmitMissingSpot={
+              onSubmitMissingSpot
+                ? () => {
+                    const prefill = buildSubmitPrefillFromParsed(
+                      parsedData,
+                      url.trim(),
+                      note.trim(),
+                      initialPayload?.rawTitle
+                    );
+                    onClose();
+                    onSubmitMissingSpot(prefill);
+                  }
+                : undefined
+            }
+          />
+        )}
+
+        <PhoneDirectShareCard compact />
       </div>
     </div>
   );

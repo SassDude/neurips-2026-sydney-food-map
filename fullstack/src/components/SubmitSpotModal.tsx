@@ -20,12 +20,23 @@ const CUISINE_OPTIONS = [
   "Modern Australian"
 ];
 
+export interface SubmitSpotPrefill {
+  name?: string;
+  neighborhood?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  tips?: string;
+  sourceUrl?: string;
+}
+
 export function SubmitSpotModal({
   open,
   onClose,
   user,
   onOpenAuth,
-  onSubmitSpot
+  onSubmitSpot,
+  prefill
 }: {
   open: boolean;
   onClose: () => void;
@@ -43,6 +54,7 @@ export function SubmitSpotModal({
     instagramHandle?: string;
     sourceUrl?: string;
   }) => Promise<void>;
+  prefill?: SubmitSpotPrefill | null;
 }) {
   const [name, setName] = useState("");
   const [neighborhood, setNeighborhood] = useState("Surry Hills");
@@ -58,6 +70,26 @@ export function SubmitSpotModal({
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !prefill) return;
+    if (prefill.name) setName(prefill.name);
+    if (prefill.neighborhood) setNeighborhood(prefill.neighborhood);
+    if (prefill.address) setAddress(prefill.address);
+    if (prefill.tips) setTips(prefill.tips);
+    if (prefill.sourceUrl) setSourceUrl(prefill.sourceUrl);
+    if (
+      typeof prefill.lat === "number" &&
+      typeof prefill.lng === "number" &&
+      Number.isFinite(prefill.lat) &&
+      Number.isFinite(prefill.lng)
+    ) {
+      setLat(prefill.lat);
+      setLng(prefill.lng);
+      setGeocoded(true);
+    }
+    setMsg(null);
+  }, [open, prefill]);
 
   useEffect(() => {
     if (!open) return;
