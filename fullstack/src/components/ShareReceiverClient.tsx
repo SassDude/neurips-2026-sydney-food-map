@@ -6,7 +6,9 @@ import { useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import { computeBench } from "@/lib/bench";
-import { getSydneyOpenStatus } from "@/lib/hours";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import { formatCommunityVenueError } from "@/lib/convex-errors";
+import { getCityOpenStatus } from "@/lib/hours";
 import { buildDirectDirectionsUrl, buildExactGoogleMapsUrl, buildNativeInstagramUrl, buildTikTokDirectTagUrl } from "@/lib/referrals";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import type { UserProfile, Venue } from "@/lib/types";
@@ -42,14 +44,14 @@ interface ShareConvexBridge {
   user: UserProfile | null;
   googleAuthEnabled: boolean;
   savedIds: string[];
-  liveCommunityVenues: CommunityVenueRow[];
+  liveCommunityVenuesByCity: Record<CitySlug, CommunityVenueRow[]>;
   onToggleSave: (
     venueId: string,
     meta?: { folder?: string; note?: string; sourceLink?: string }
   ) => Promise<void>;
   onAttachMedia: (venueId: string, payload: ShareMediaEmbed) => Promise<void>;
   onSubmitCommunityVenue: (spot: {
-    city?: string;
+    city: CitySlug;
     name: string;
     neighborhood: string;
     cuisine: string;
@@ -149,17 +151,24 @@ function ShareAuthProvidersProbe({
 }
 
 function ShareCommunityVenuesProbe({
+  city,
   onChange
 }: {
+  city: CitySlug;
   onChange: (rows: CommunityVenueRow[]) => void;
 }) {
-  const data = useQuery(api.venues.listCommunityVenues, { city: "sydney" });
+  const data = useQuery(api.venues.listCommunityVenues, { city });
   useEffect(() => {
     if (data !== undefined) {
       onChange(data as CommunityVenueRow[]);
     }
   }, [data, onChange]);
   return null;
+}
+
+function spotAtlasHref(venue: Venue): string {
+  const q = `?venue=${encodeURIComponent(venue.id)}`;
+  return venue.city === "melbourne" ? `/melbourne${q}` : `/${q}`;
 }
 
 function ShareReceiverView({
@@ -188,21 +197,28 @@ function ShareReceiverView({
   }, [initialParams]);
 
   const venues = useMemo<Venue[]>(() => {
-    const community = convex?.liveCommunityVenues ?? [];
-    if (community.length === 0) return initialVenues;
+    const byCity = convex?.liveCommunityVenuesByCity;
+    if (!byCity) return initialVenues;
     const existingIds = new Set(initialVenues.map((v) => v.id));
-    const extras: Venue[] = community
-      .filter((c) => !existingIds.has(c.id))
-      .map((c, i) => {
+    const extras: Venue[] = [];
+    let rankCounter = initialVenues.length;
+    for (const vCity of ["sydney", "melbourne"] as CitySlug[]) {
+      const cfg = CITY_CONFIGS[vCity];
+      const rows = byCity[vCity] ?? [];
+      for (const c of rows) {
+        if (existingIds.has(c.id)) continue;
+        existingIds.add(c.id);
+        rankCounter += 1;
         const distKm = Number(
-          haversineKm(-33.8752, 151.1997, c.lat, c.lng).toFixed(2)
+          haversineKm(cfg.center.lat, cfg.center.lng, c.lat, c.lng).toFixed(2)
         );
         const walkMin = Math.max(3, Math.round((distKm / 4.8) * 60));
-        return {
+        extras.push({
           id: c.id,
+          city: vCity,
           canonical_name: c.name,
           name: c.name,
-          rank: initialVenues.length + i + 1,
+          rank: rankCounter,
           tier: "community",
           citations: 1,
           recent_30d_mentions: 1,
@@ -217,7 +233,7 @@ function ShareReceiverView({
           lng: c.lng,
           dist_km: distKm,
           walk_min: walkMin,
-          transit_label: `${walkMin}m walk from ICC`,
+          transit_label: `${walkMin}m walk from ${cfg.hubShort}`,
           tips: c.tips,
           price: c.price,
           pros: [`Added by ${c.submittedByName}`],
@@ -247,16 +263,17 @@ function ShareReceiverView({
           urls: {
             google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
             directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
-            directions_from_icc: buildDirectDirectionsUrl(c.lat, c.lng, -33.8752, 151.1997),
+            directions_from_icc: buildDirectDirectionsUrl(c.lat, c.lng, cfg.center.lat, cfg.center.lng),
             apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
-            tiktok_search: buildTikTokDirectTagUrl(c.name),
-            instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle),
+            tiktok_search: buildTikTokDirectTagUrl(c.name, vCity),
+            instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle, vCity),
             google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
           }
-        };
-      });
-    return [...initialVenues, ...extras];
-  }, [initialVenues, convex?.liveCommunityVenues]);
+        });
+      }
+    }
+    return extras.length > 0 ? [...initialVenues, ...extras] : initialVenues;
+  }, [initialVenues, convex?.liveCommunityVenuesByCity]);
 
   const [urlInput, setUrlInput] = useState(initialPayload.rawUrl);
   const [noteInput, setNoteInput] = useState(initialPayload.hintText);
@@ -586,6 +603,14 @@ function ShareReceiverView({
           return;
         }
         setParsedData(data);
+        if (data.isCollection) {
+          setMatchedPreview(null);
+          setChangingVenue(false);
+          setNoticeMsg(
+            `Detected TikTok collection "${data.collectionName || "Saved List"}" (@${data.collectionOwner || "creator"}). TikTok collection pages require login in the browser — run python scripts/sync_from_social.py --collection "${data.sourceUrl}" locally or upload your TikTok/Instagram GDPR JSON export.`
+          );
+          return;
+        }
         if (data.matchedVenueId) {
           const matchedVenue = venues.find((v) => v.id === data.matchedVenueId);
           if (matchedVenue) {
@@ -740,7 +765,7 @@ function ShareReceiverView({
               {parsing ? "Reading shared link..." : "Saving to wheresgood..."}
             </div>
             <p className="text-xs text-muted">
-              Matching against 150+ verified Sydney restaurants, cafes &amp; bars...
+              Matching against 420+ verified Sydney &amp; Melbourne restaurants, cafes &amp; bars...
             </p>
           </div>
         )}
@@ -759,7 +784,7 @@ function ShareReceiverView({
 
         {savedCard && (() => {
           const bench = computeBench(savedCard.venue);
-          const openStatus = getSydneyOpenStatus(savedCard.venue);
+          const openStatus = getCityOpenStatus(savedCard.venue);
           const hasEmbed = Boolean(
             savedCard.embed.tiktok ||
               savedCard.embed.reel ||
@@ -825,7 +850,7 @@ function ShareReceiverView({
 
               <div className="flex flex-wrap gap-2 pt-1">
                 <Link
-                  href={`/?venue=${encodeURIComponent(savedCard.venue.id)}`}
+                  href={spotAtlasHref(savedCard.venue)}
                   className="btn-press flex-1 text-center rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
                 >
                   Open Spot in Atlas →
@@ -851,7 +876,7 @@ function ShareReceiverView({
 
         {matchedPreview && !savedCard && !parsing && (() => {
           const bench = computeBench(matchedPreview.venue);
-          const openStatus = getSydneyOpenStatus(matchedPreview.venue);
+          const openStatus = getCityOpenStatus(matchedPreview.venue);
           const hasEmbed = Boolean(
             matchedPreview.embed.tiktok ||
               matchedPreview.embed.reel ||
@@ -922,7 +947,7 @@ function ShareReceiverView({
                       Already in Saved Places ✓
                     </span>
                     <Link
-                      href={`/?venue=${encodeURIComponent(matchedPreview.venue.id)}`}
+                      href={spotAtlasHref(matchedPreview.venue)}
                       className="btn-press flex-1 text-center rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
                     >
                       Open Spot in Atlas →
@@ -1015,7 +1040,7 @@ function ShareReceiverView({
               <h2 className="font-display text-lg font-bold text-ink mt-0.5">
                 {savedCard
                   ? "Import Another Spot"
-                  : "Save a Shared Link or Spot to Sydney Atlas"}
+                  : "Save a Shared Link or Spot"}
               </h2>
             </div>
             {(parsedData || savedCard) && (
@@ -1116,6 +1141,7 @@ function ShareReceiverView({
       <SubmitSpotModal
         key={sessionResetKey}
         open={submitSpotOpen}
+        activeCity={submitSpotPrefill?.city || "sydney"}
         onClose={() => {
           setSubmitSpotOpen(false);
           setSubmitSpotPrefill(null);
@@ -1129,10 +1155,11 @@ function ShareReceiverView({
               "Live cloud sync is currently unavailable — please try again shortly."
             );
           }
-          await convex.onSubmitCommunityVenue({
-            city: "sydney",
-            ...spot
-          });
+          try {
+            await convex.onSubmitCommunityVenue(spot);
+          } catch (err) {
+            throw new Error(formatCommunityVenueError(err));
+          }
           setNoticeMsg(
             `Submitted "${spot.name}" for review — it will appear on the live map once approved.`
           );
@@ -1148,9 +1175,11 @@ function ShareConvexConnected(props: {
 }) {
   const { signIn, signOut } = useAuthActions();
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
-  const [liveCommunityVenues, setLiveCommunityVenues] = useState<
+  const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
+  const [liveMelbourneCommunityVenues, setLiveMelbourneCommunityVenues] =
+    useState<CommunityVenueRow[]>([]);
 
   const currentUser = useQuery(api.social.currentUser);
   const mySaved = useQuery(api.saved.listMine);
@@ -1167,7 +1196,10 @@ function ShareConvexConnected(props: {
     user: currentUser ?? null,
     googleAuthEnabled,
     savedIds: mySaved ?? [],
-    liveCommunityVenues,
+    liveCommunityVenuesByCity: {
+      sydney: liveSydneyCommunityVenues,
+      melbourne: liveMelbourneCommunityVenues
+    },
     onToggleSave: async (venueId, meta) => {
       await toggleSaveMut({
         venueId,
@@ -1282,7 +1314,16 @@ function ShareConvexConnected(props: {
         <ShareAuthProvidersProbe onChange={setGoogleAuthEnabled} />
       </QueryErrorBoundary>
       <QueryErrorBoundary>
-        <ShareCommunityVenuesProbe onChange={setLiveCommunityVenues} />
+        <ShareCommunityVenuesProbe
+          city="sydney"
+          onChange={setLiveSydneyCommunityVenues}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary>
+        <ShareCommunityVenuesProbe
+          city="melbourne"
+          onChange={setLiveMelbourneCommunityVenues}
+        />
       </QueryErrorBoundary>
       <ShareReceiverView {...props} convex={bridge} />
     </>

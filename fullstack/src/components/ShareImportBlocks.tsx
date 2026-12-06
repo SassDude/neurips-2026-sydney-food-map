@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import type { CitySlug } from "@/lib/cities";
 import type {
   Venue,
   VenueInstagramReel,
@@ -16,6 +17,9 @@ export interface ParsedSocialApiResponse {
   videoId?: string;
   reelShortcode?: string;
   youtubeVideoId?: string;
+  isCollection?: boolean;
+  collectionOwner?: string;
+  collectionName?: string;
   embedUrl?: string;
   authorName?: string;
   caption?: string;
@@ -23,13 +27,16 @@ export interface ParsedSocialApiResponse {
   placeQuery?: string;
   matchedVenueId?: string;
   matchedVenueName?: string;
+  matchedVenueCity?: CitySlug;
   suggestedVenues?: Array<{
     id: string;
     name: string;
     neighborhood: string;
     cuisine: string;
+    city?: CitySlug;
   }>;
   geocodedCandidate?: {
+    city?: CitySlug;
     name: string;
     address: string;
     lat: number;
@@ -189,6 +196,7 @@ export function buildSubmitPrefillFromParsed(
   title?: string
 ): SubmitSpotPrefill {
   return {
+    city: data?.geocodedCandidate?.city || data?.matchedVenueCity,
     name:
       data?.geocodedCandidate?.name ||
       data?.placeQuery ||

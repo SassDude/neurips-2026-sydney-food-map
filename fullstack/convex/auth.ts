@@ -175,11 +175,10 @@ const basePassword = Password({
     if (typeof params.code === "string") {
       params.code = params.code.replace(/\s+/g, "");
     }
-    const fallbackName = email.split("@")[0] || "Member";
     const rawName =
       typeof params.name === "string" && params.name.trim()
         ? params.name
-        : fallbackName;
+        : "Member";
     const name = cleanBoundedText(rawName, 80, "Display name", 1);
     return { email, name };
   },

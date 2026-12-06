@@ -1,6 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { loadAtlasData } from "@/lib/venues-data";
+import { loadMultiCityAtlasData } from "@/lib/venues-data";
 import {
   ShareReceiverShell,
   type SharePageSearchParams
@@ -31,7 +31,7 @@ export default async function SharePage({
   searchParams: PageSearchParams;
 }) {
   const resolved = await searchParams;
-  const { venues } = loadAtlasData();
+  const { allVenues } = loadMultiCityAtlasData();
 
   const initialParams: SharePageSearchParams = {
     share_url: pickParam(resolved, "share_url"),
@@ -44,7 +44,7 @@ export default async function SharePage({
 
   return (
     <ShareReceiverShell
-      initialVenues={venues}
+      initialVenues={allVenues}
       initialParams={initialParams}
     />
   );

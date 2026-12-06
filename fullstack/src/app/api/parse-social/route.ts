@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { CITY_CONFIGS, normalizeCitySlug, type CitySlug } from "@/lib/cities";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import {
   readRequestTextBounded,
@@ -14,10 +15,11 @@ import {
   isSafeHttpUrl,
   parseSharedMapsUrl,
   parseSupportedSocialPost,
+  parseTikTokCollectionUrl,
   type SocialPlatform
 } from "@/lib/url-safety";
 import { matchVenuesFromShare } from "@/lib/venue-match";
-import { loadAtlasData } from "@/lib/venues-data";
+import { loadMultiCityAtlasData } from "@/lib/venues-data";
 
 export const runtime = "nodejs";
 
@@ -25,14 +27,15 @@ const BodySchema = z
   .object({
     url: z.string().trim().max(800).optional(),
     note: z.string().trim().max(500).optional(),
-    title: z.string().trim().max(200).optional()
+    title: z.string().trim().max(200).optional(),
+    city: z.enum(["sydney", "melbourne"]).optional()
   })
   .refine(
     (d) =>
       (d.url?.length ?? 0) >= 2 ||
       (d.note?.length ?? 0) >= 2 ||
       (d.title?.length ?? 0) >= 2,
-    { message: "Please provide a valid URL or Sydney venue name." }
+    { message: "Please provide a valid URL or venue name." }
   );
 
 export interface ParsedSocialResult {
@@ -41,6 +44,9 @@ export interface ParsedSocialResult {
   videoId?: string;
   reelShortcode?: string;
   youtubeVideoId?: string;
+  isCollection?: boolean;
+  collectionOwner?: string;
+  collectionName?: string;
   embedUrl?: string;
   authorName?: string;
   caption?: string;
@@ -48,13 +54,16 @@ export interface ParsedSocialResult {
   placeQuery?: string;
   matchedVenueId?: string;
   matchedVenueName?: string;
+  matchedVenueCity?: CitySlug;
   suggestedVenues?: Array<{
     id: string;
     name: string;
     neighborhood: string;
     cuisine: string;
+    city?: CitySlug;
   }>;
   geocodedCandidate?: {
+    city?: CitySlug;
     name: string;
     address: string;
     lat: number;
@@ -198,14 +207,39 @@ function stripHtmlToPlainText(rawHtml: string | undefined): string | undefined {
   return decoded ? decoded.slice(0, 300) : undefined;
 }
 
-function isWithinSydneyBounds(lat: number, lng: number): boolean {
+const MELBOURNE_HINT_TERMS = [
+  "melbourne",
+  "fitzroy",
+  "collingwood",
+  "carlton",
+  "south yarra",
+  "prahran",
+  "windsor",
+  "st kilda",
+  "brunswick",
+  "footscray",
+  "richmond",
+  "southbank",
+  "flinders"
+];
+
+function resolveTargetCity(preferred: CitySlug, haystack: string): CitySlug {
+  const lower = haystack.toLowerCase();
+  if (MELBOURNE_HINT_TERMS.some((term) => lower.includes(term))) {
+    return "melbourne";
+  }
+  return preferred;
+}
+
+function inCityBounds(city: CitySlug, lat: number, lng: number): boolean {
+  const b = CITY_CONFIGS[city].bounds;
   return (
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
-    lat >= -34.15 &&
-    lat <= -33.65 &&
-    lng >= 150.85 &&
-    lng <= 151.35
+    lat >= b.minLat &&
+    lat <= b.maxLat &&
+    lng >= b.minLng &&
+    lng <= b.maxLng
   );
 }
 
@@ -227,7 +261,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid TikTok, Instagram, X, YouTube, or Maps link, or enter a Sydney spot name."
+            "Please paste a valid TikTok, Instagram, X, YouTube, or Maps link, or enter a venue name."
         },
         { status: 400 }
       );
@@ -236,12 +270,30 @@ export async function POST(request: Request) {
     const rawUrlInput = parsed.data.url?.trim() || "";
     const note = parsed.data.note?.trim() || "";
     const title = parsed.data.title?.trim() || "";
+    const preferredCity = normalizeCitySlug(parsed.data.city);
 
     if (rawUrlInput && !isSafeHttpUrl(rawUrlInput)) {
       return NextResponse.json(
         { error: "Please provide a valid http(s) URL without credentials." },
         { status: 400 }
       );
+    }
+
+    if (rawUrlInput) {
+      const collection = parseTikTokCollectionUrl(rawUrlInput);
+      if (collection) {
+        return NextResponse.json({
+          platform: "tiktok",
+          sourceUrl: collection.sourceUrl,
+          isCollection: true,
+          collectionOwner: collection.owner,
+          collectionName: collection.name,
+          authorName: `@${collection.owner}`,
+          caption:
+            note ||
+            `TikTok collection "${collection.name}" by @${collection.owner} (use scripts/sync_from_social.py --collection to batch import venues).`
+        } satisfies ParsedSocialResult);
+      }
     }
 
     const fallbackHint = [title, note].filter(Boolean).join(" · ").slice(0, 300);
@@ -503,12 +555,28 @@ export async function POST(request: Request) {
       result.placeQuery = title || note || undefined;
     }
 
-    const { venues } = loadAtlasData();
     const combinedMatchText = [result.caption, result.placeQuery, title, note]
       .filter(Boolean)
       .join(" ");
+    const coordsCity: CitySlug | null =
+      mapsLat !== undefined && mapsLng !== undefined
+        ? inCityBounds("melbourne", mapsLat, mapsLng)
+          ? "melbourne"
+          : inCityBounds("sydney", mapsLat, mapsLng)
+            ? "sydney"
+            : null
+        : null;
+    const inferredCity = parsed.data.city
+      ? preferredCity
+      : coordsCity || resolveTargetCity(preferredCity, `${combinedMatchText} ${result.sourceUrl}`);
+
+    const { allVenues } = loadMultiCityAtlasData();
+    const orderedVenues = [
+      ...allVenues.filter((v) => v.city === inferredCity),
+      ...allVenues.filter((v) => v.city !== inferredCity)
+    ];
     const matchOutcome = matchVenuesFromShare({
-      venues,
+      venues: orderedVenues,
       text: combinedMatchText,
       url: result.sourceUrl || rawUrlInput,
       lat: mapsLat,
@@ -516,63 +584,124 @@ export async function POST(request: Request) {
     });
 
     if (matchOutcome.matchedVenue) {
+      const fullVenue = orderedVenues.find((v) => v.id === matchOutcome.matchedVenue!.id);
       result.matchedVenueId = matchOutcome.matchedVenue.id;
       result.matchedVenueName = matchOutcome.matchedVenue.name;
+      result.matchedVenueCity = fullVenue?.city || inferredCity;
     }
     if (matchOutcome.suggestions.length > 0) {
-      result.suggestedVenues = matchOutcome.suggestions.map((s) => ({
-        id: s.id,
-        name: s.name,
-        neighborhood: s.neighborhood,
-        cuisine: s.cuisine
-      }));
+      result.suggestedVenues = matchOutcome.suggestions.map((s) => {
+        const fullVenue = orderedVenues.find((v) => v.id === s.id);
+        return {
+          id: s.id,
+          name: s.name,
+          neighborhood: s.neighborhood,
+          cuisine: s.cuisine,
+          ...(fullVenue ? { city: fullVenue.city } : {})
+        };
+      });
     }
 
     const geoQuery = (result.placeQuery || title || note || "").trim();
     if (!result.matchedVenueId && geoQuery.length >= 3) {
-      const geoKey = geoQuery.toLowerCase();
+      const cfg = CITY_CONFIGS[inferredCity];
+      const geoKey = `${inferredCity}:${geoQuery.toLowerCase()}`;
       let cachedGeo = getBoundedCache(photonCache, geoKey);
       if (cachedGeo === undefined) {
         cachedGeo = null;
         try {
-          const q = `${geoQuery} Sydney NSW Australia`;
-          const geoResp = await fetch(
-            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-33.8752&lon=151.1997&limit=1`,
-            { signal: AbortSignal.timeout(6000) }
+          const arcgisParams = new URLSearchParams({
+            f: "json",
+            singleLine: `${geoQuery} ${cfg.name} Australia`,
+            category: "Food,Nightlife Spot",
+            countryCode: "AUS",
+            location: `${cfg.center.lng},${cfg.center.lat}`,
+            searchExtent: `${cfg.bounds.minLng},${cfg.bounds.minLat},${cfg.bounds.maxLng},${cfg.bounds.maxLat}`,
+            outFields: "Match_addr,PlaceName,Place_addr",
+            maxLocations: "1"
+          });
+          const arcResp = await fetch(
+            `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?${arcgisParams.toString()}`,
+            { signal: AbortSignal.timeout(4500) }
           );
-          if (geoResp.ok) {
-            const geoText = await readStreamTextBounded(
-              geoResp,
-              MAX_UPSTREAM_JSON_BYTES
-            );
-            const geo = JSON.parse(geoText) as {
-              features?: Array<{
-                geometry: { coordinates: [number, number] };
-                properties: {
-                  name?: string;
-                  street?: string;
-                  suburb?: string;
-                  city?: string;
-                };
+          if (arcResp.ok) {
+            const arcText = await readStreamTextBounded(arcResp, MAX_UPSTREAM_JSON_BYTES);
+            const arc = JSON.parse(arcText) as {
+              candidates?: Array<{
+                score?: number;
+                address?: string;
+                location?: { x?: number; y?: number };
+                attributes?: { PlaceName?: string; Place_addr?: string; Match_addr?: string };
               }>;
             };
-            const feat = geo.features?.[0];
-            const coords = feat?.geometry?.coordinates;
-            if (coords && isWithinSydneyBounds(coords[1], coords[0])) {
-              const p = feat.properties || {};
+            const cand = arc.candidates?.[0];
+            const lat = cand?.location?.y;
+            const lng = cand?.location?.x;
+            if (
+              typeof lat === "number" &&
+              typeof lng === "number" &&
+              (cand?.score ?? 0) >= 82 &&
+              inCityBounds(inferredCity, lat, lng)
+            ) {
+              const attrs = cand?.attributes || {};
               cachedGeo = {
-                name: String(p.name || geoQuery).slice(0, 120),
-                address: [p.street, p.suburb || p.city || "Sydney NSW"]
-                  .filter(Boolean)
-                  .join(", ")
-                  .slice(0, 160),
-                lat: coords[1],
-                lng: coords[0]
+                city: inferredCity,
+                name: String(attrs.PlaceName || geoQuery).slice(0, 120),
+                address: String(attrs.Place_addr || attrs.Match_addr || cand?.address || cfg.defaultAddress).slice(0, 160),
+                lat,
+                lng
               };
             }
           }
         } catch {
-          // Non-fatal geocoder fallback
+          // Non-fatal ArcGIS fallback to Photon
+        }
+
+        if (!cachedGeo) {
+          try {
+            const q = `${geoQuery} ${cfg.name} Australia`;
+            const geoResp = await fetch(
+              `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${cfg.center.lat}&lon=${cfg.center.lng}&limit=1`,
+              { signal: AbortSignal.timeout(5000) }
+            );
+            if (geoResp.ok) {
+              const geoText = await readStreamTextBounded(
+                geoResp,
+                MAX_UPSTREAM_JSON_BYTES
+              );
+              const geo = JSON.parse(geoText) as {
+                features?: Array<{
+                  geometry: { coordinates: [number, number] };
+                  properties: {
+                    name?: string;
+                    street?: string;
+                    suburb?: string;
+                    city?: string;
+                  };
+                }>;
+              };
+              const feat = geo.features?.[0];
+              const coords = feat?.geometry?.coordinates;
+              if (
+                coords &&
+                inCityBounds(inferredCity, coords[1], coords[0])
+              ) {
+                const p = feat.properties || {};
+                cachedGeo = {
+                  city: inferredCity,
+                  name: String(p.name || geoQuery).slice(0, 120),
+                  address: [p.street, p.suburb || p.city || cfg.defaultAddress]
+                    .filter(Boolean)
+                    .join(", ")
+                    .slice(0, 160),
+                  lat: coords[1],
+                  lng: coords[0]
+                };
+              }
+            }
+          } catch {
+            // Non-fatal geocoder fallback
+          }
         }
         setBoundedCache(photonCache, geoKey, cachedGeo);
       }
@@ -582,11 +711,12 @@ export async function POST(request: Request) {
       } else if (
         mapsLat !== undefined &&
         mapsLng !== undefined &&
-        isWithinSydneyBounds(mapsLat, mapsLng)
+        inCityBounds(inferredCity, mapsLat, mapsLng)
       ) {
         result.geocodedCandidate = {
+          city: inferredCity,
           name: geoQuery.slice(0, 120),
-          address: "Sydney NSW",
+          address: cfg.defaultAddress,
           lat: mapsLat,
           lng: mapsLng
         };

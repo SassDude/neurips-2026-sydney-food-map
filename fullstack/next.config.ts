@@ -50,6 +50,22 @@ const nextConfig: NextConfig = {
           { key: "Service-Worker-Allowed", value: "/" },
           { key: "X-Content-Type-Options", value: "nosniff" }
         ]
+      },
+      {
+        source: "/llms.txt",
+        headers: [
+          { key: "Content-Type", value: "text/plain; charset=utf-8" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" }
+        ]
+      },
+      {
+        source: "/skill.md",
+        headers: [
+          { key: "Content-Type", value: "text/markdown; charset=utf-8" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" }
+        ]
       }
     ];
   },

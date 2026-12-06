@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
+import { normalizeCitySlug, parseCitySlug } from "../src/lib/cities.ts";
 import {
   isPrivateOrReservedIp,
   readStreamTextBounded,
@@ -34,6 +37,7 @@ import {
   parseSharedMapsUrl,
   parseSocialUrl,
   parseSupportedSocialPost,
+  parseTikTokCollectionUrl,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
 import {
@@ -65,6 +69,7 @@ import {
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
+import { formatCommunityVenueError } from "../src/lib/convex-errors.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -411,16 +416,22 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     deriveIdentityFromUserRecord({ name: "Alice\nAdmin", email: "alice@uni.edu" }).handle,
     "@aliceadmin"
   );
+  assert.deepEqual(
+    deriveIdentityFromUserRecord({ email: "private.ident@example.test" }),
+    { displayName: "Member", handle: "@member" }
+  );
   assert.deepEqual(validateVenueIds([" single-o ", "single-o", "bistecca"]), ["single-o", "bistecca"]);
   assert.equal(KNOWN_STATIC_MEETUP_KEYS.size, 15);
   assert.equal(
     Object.values(STATIC_MEETUP_CAPACITIES).every((cap) => cap === 120),
     true
   );
-  assert.equal(CLAIMABLE_VENUE_IDS.size, 145);
+  assert.equal(CLAIMABLE_VENUE_IDS.size, 218);
   assert.equal(CLAIMABLE_VENUE_IDS.has("single-o"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("banh-mi-district"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
+  assert.equal(CLAIMABLE_VENUE_IDS.has("leible-coffee"), true);
+  assert.equal(CLAIMABLE_VENUE_IDS.has("babas-place"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
 
@@ -524,6 +535,78 @@ test("convex/auth.ts wrapUniformResetAuthorize survives materializeProvider and 
   assert.equal(storeCalls, 1);
 });
 
+test("multi-city URL safety, collection parser, referral allowlist & Convex hardening", () => {
+  assert.equal(parseCitySlug("melbourne"), "melbourne");
+  assert.equal(normalizeCitySlug("MELBOURNE"), "melbourne");
+  assert.equal(normalizeCitySlug("tokyo"), "sydney");
+  assert.equal(normalizeCitySlug(undefined), "sydney");
+
+  // Query/hash rejected on embeds while CDN resize queries stay valid on approved image hosts
+  assert.equal(isSafeEmbedUrl("https://www.tiktok.com/embed/v2/7456123456789012345?autoplay=1"), false);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/reel/C5YyXcuxKHM/embed/#hash"), false);
+  assert.equal(isSafeSnapshotImageUrl("https://images.unsplash.com/photo-1?w=600"), true);
+
+  const col = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%20ideas-7580345764446505748?foo=1"
+  );
+  assert.equal(col?.owner, "p0stman.pat");
+  assert.equal(col?.collectionId, "7580345764446505748");
+  assert.equal(col?.sourceUrl.includes("%2520"), false);
+
+  const malformedCol = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%ZZ-7580345764446505748"
+  );
+  assert.equal(malformedCol?.collectionId, "7580345764446505748");
+
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const referralsSrc = fs.readFileSync(
+    path.resolve(testDir, "../src/lib/referrals.ts"),
+    "utf8"
+  );
+  const referralsCjs = ts.transpileModule(referralsSrc, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022
+    }
+  }).outputText;
+  const mod = { exports: {} };
+  vm.runInNewContext(referralsCjs, {
+    module: mod,
+    exports: mod.exports,
+    process,
+    require: (id) => {
+      if (id === "./url-safety") return { isSafeHttpUrl };
+      throw new Error(`Unexpected import in referrals.ts: ${id}`);
+    }
+  });
+  const { buildNativeInstagramUrl } = mod.exports;
+
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "lunecroissanterie", "melbourne"),
+    "https://www.instagram.com/lunecroissanterie/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/lune/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("!!!", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/melbournefood/"
+  );
+
+  const venuesSrc = fs.readFileSync(
+    path.resolve(testDir, "../convex/venues.ts"),
+    "utf8"
+  );
+  assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
+  assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.doesNotMatch(venuesSrc, /export const recordClickEvent = mutation\(/);
+  assert.doesNotMatch(venuesSrc, /export const getAnalyticsSummary = query\(/);
+  assert.match(venuesSrc, /Greater Melbourne/);
+});
+
 test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
   assert.equal(
     normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud"),
@@ -621,9 +704,11 @@ test("convex telemetry, Google OAuth, and vercel-build source invariants stay ha
 
   assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
   assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.match(venuesSrc, /recentCity\.length >= 30/);
   assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
   assert.match(authSrc, /allowDangerousEmailAccountLinking:\s*false/);
   assert.match(authSrc, /mapGoogleOAuthProfile/);
+  assert.doesNotMatch(authSrc, /email\.split\(["']@["']\)/);
   assert.match(buildSrc, /shell:\s*false/);
   assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
 });
@@ -1248,6 +1333,133 @@ test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId 
   assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
 });
 
+test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation messages and production logging guard", () => {
+  assert.equal(
+    formatCommunityVenueError({
+      data: "Rate limit reached. You can submit up to 3 spots per hour.",
+      message:
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req1] Server Error\nUncaught ConvexError: "Rate limit reached. You can submit up to 3 spots per hour." Called by client'
+    }),
+    "Rate limit reached. You can submit up to 3 spots per hour."
+  );
+
+  assert.equal(
+    formatCommunityVenueError(
+      new Error(
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req2] Server Error\nUncaught ConvexError: "Coordinates must be valid and within sydney." Called by client\n    at handler (convex/venues.ts:482:13)'
+      )
+    ),
+    "Coordinates must be valid and within sydney."
+  );
+
+  assert.match(
+    formatCommunityVenueError(
+      new Error("[CONVEX M(venues:submitCommunityVenue)] [Request ID: req3] Server Error")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+  assert.match(
+    formatCommunityVenueError(
+      new Error("Could not find public function for 'venues:submitCommunityVenue'")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+
+  const submitMatch = venuesSrc.match(
+    /export const submitCommunityVenue = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(submitMatch, "submitCommunityVenue definition must exist");
+  assert.match(venuesSrc, /import\s*\{\s*ConvexError,\s*v\s*\}\s*from\s*"convex\/values"/);
+  assert.match(submitMatch[1], /throw new ConvexError\(/);
+  assert.doesNotMatch(submitMatch[1], /throw new Error\(/);
+  assert.match(
+    bridgeSrc,
+    /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
+  );
+});
+
+test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backdrop dismissal", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const cssSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "globals.css"),
+    "utf8"
+  );
+
+  const authModalMatch = modalsSrc.match(
+    /export function AuthModal\([\s\S]*?\n\}\n\nexport function SocialImportModal/
+  );
+  assert.ok(authModalMatch, "AuthModal definition must exist");
+  const authModalSrc = authModalMatch[0];
+
+  const authInputs = [...authModalSrc.matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(authInputs.length, 5, "AuthModal should render 5 form inputs across modes");
+  for (const [inputTag] of authInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  const socialModalMatch = modalsSrc.match(
+    /export function SocialImportModal\([\s\S]*$/
+  );
+  assert.ok(socialModalMatch, "SocialImportModal definition must exist");
+  const socialInputs = [...socialModalMatch[0].matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(socialInputs.length, 2, "SocialImportModal should render 2 form inputs");
+  for (const [inputTag] of socialInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  assert.match(modalsSrc, /\boverflow-y-auto\b/);
+  assert.match(modalsSrc, /\boverscroll-contain\b/);
+  assert.match(modalsSrc, /\bvisualViewport\b/);
+  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalsSrc, /\banim-modal-fade\b/);
+  assert.match(authModalSrc, /autoCapitalize="none"/);
+  assert.match(authModalSrc, /\bnoValidate\b/);
+  assert.match(authModalSrc, /\bres\.signingIn\b/);
+  assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
+  assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
+
+  assert.match(modalsSrc, /\bonPointerDown=/);
+  assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
+
+  assert.match(
+    bridgeSrc,
+    /onPasswordAuth:[\s\S]*?signIn\("password"[\s\S]*?signingIn/
+  );
+
+  const modalFadeMatch = cssSrc.match(/\.anim-modal-fade\s*\{[\s\S]*?\}/);
+  assert.ok(modalFadeMatch, ".anim-modal-fade rule must exist");
+  assert.doesNotMatch(modalFadeMatch[0], /\btransform\b/);
+  const arcInMatch = cssSrc.match(/@keyframes arcIn\s*\{[\s\S]*?\n\}/);
+  assert.ok(arcInMatch, "@keyframes arcIn must exist");
+  assert.match(arcInMatch[0], /to\s*\{[\s\S]*?transform:\s*none;/);
+});
+
 test("GET share parameter flows require explicit user confirmation before mutating Convex or localStorage", () => {
   const fullstackDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -1322,7 +1534,7 @@ test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner an
 
   // SydneyTableApp keys SubmitSpotModal and SubmitSpotModal clears internal state when closed
   assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
-  assert.match(submitModalSrc, /if\s*\(!open\)\s*\{\s*setName\(""\)/);
+  assert.match(submitModalSrc, /if\s*\(!open\)\s*\{[\s\S]*?setName\(""\)/);
 });
 
 test("parse-social/route.ts strips script and style blocks in linear time without non-greedy dot-all regex", () => {

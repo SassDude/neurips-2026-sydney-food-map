@@ -7,4 +7,6 @@ __pycache__/
 *.key
 credentials.json
 .vercel
+data/pending_social_review.json
+data/pending_review.json
 
