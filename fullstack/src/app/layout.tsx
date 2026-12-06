@@ -58,6 +58,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: "@wheresgoodfood",
+    creator: "@wheresgoodfood",
     title: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     description:
       "Verified Sydney & Melbourne spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",

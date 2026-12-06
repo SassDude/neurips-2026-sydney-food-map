@@ -235,6 +235,15 @@ export function VenueSheet({
     if (!dup) mergedReviews.push(rev);
   }
 
+  const venueUrlParams = new URLSearchParams();
+  if (venueCity !== "sydney") venueUrlParams.set("city", venueCity);
+  venueUrlParams.set("venue", venue.id);
+  const xShareUrl = `https://x.com/intent/tweet?${new URLSearchParams({
+    text: `${venue.name} (${venue.neighborhood}) — found on wheresgood.food`,
+    url: `https://wheresgood.food/?${venueUrlParams.toString()}`,
+    via: "wheresgoodfood"
+  }).toString()}`;
+
   const totalOnPlatformVideos =
     venue.youtube_videos.length +
     venue.tiktok_videos.length +
@@ -399,6 +408,23 @@ export function VenueSheet({
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <a
+              href={xShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Share on X"
+              className="btn-press inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="w-3.5 h-3.5"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+              <span className="hidden sm:inline">Post</span>
+            </a>
             <button
               type="button"
               onClick={() => onToggleSave(venue.id)}

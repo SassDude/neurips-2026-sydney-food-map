@@ -1,10 +1,5 @@
 import type { Metadata } from "next";
 import React from "react";
-import {
-  getInitialSnapshots,
-  getInitialTableMatches,
-  loadMultiCityAtlasData
-} from "@/lib/venues-data";
 import { SydneyTableShell } from "@/components/ConvexBridge";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +26,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: "@wheresgoodfood",
+    creator: "@wheresgoodfood",
     title: "wheresgood.food | Melbourne · Open Right Now",
     description:
       "Live Melbourne open-now radar: laneway coffee, bakeries & late-night dining ranked by RestaurantBench.",
@@ -39,18 +36,5 @@ export const metadata: Metadata = {
 };
 
 export default function MelbournePage() {
-  const { byCity } = loadMultiCityAtlasData();
-
-  return (
-    <SydneyTableShell
-      datasetsByCity={byCity}
-      initialCity="melbourne"
-      initialSnapshotsByCity={{
-        sydney: getInitialSnapshots(byCity.sydney.venues, "sydney"),
-        melbourne: getInitialSnapshots(byCity.melbourne.venues, "melbourne")
-      }}
-      initialMatches={getInitialTableMatches()}
-      lastSyncedLabel={byCity.melbourne.lastSyncedLabel}
-    />
-  );
+  return <SydneyTableShell initialCity="melbourne" />;
 }
