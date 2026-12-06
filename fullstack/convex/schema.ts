@@ -377,5 +377,14 @@ export default defineSchema({
     closedDetected: v.array(v.string()),
     message: v.string(),
     ranAt: v.number()
-  }).index("by_ranAt", ["ranAt"])
+  }).index("by_ranAt", ["ranAt"]),
+
+  // Sliding-window rate limiter for transactional auth emails (verify + reset)
+  authEmailRateLimits: defineTable({
+    bucketKey: v.string(),
+    timestamps: v.array(v.number()),
+    updatedAt: v.number()
+  })
+    .index("by_bucketKey", ["bucketKey"])
+    .index("by_updatedAt", ["updatedAt"])
 });
