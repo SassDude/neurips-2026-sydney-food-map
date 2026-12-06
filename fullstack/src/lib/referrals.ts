@@ -1,9 +1,9 @@
 /**
- * Deep-Link & Configurable Host Referral Builders for wheres.good
+ * Deep-Link & Configurable Host Referral Builders for wheresgood.food
  * - Google Maps: exact coordinates (zero disambiguation screen)
  * - Instagram: direct verified venue @handle (opens native IG app)
  * - TikTok: direct /tag/<slug> hashtag video feed (opens playable videos on mobile & web)
- * - First Table / EatClub: uses configured host referral URL when set, otherwise links
+ * - First Table / EatClub: uses configured host referral URL verbatim when set, otherwise links
  *   to the venue's exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills).
  */
 
@@ -45,18 +45,9 @@ export function getDealReferralUrl(
       : "") || (isCustomReferralUrl(envUrl) ? envUrl : "");
 
   if (candidate) {
-    try {
-      const parsed = new URL(candidate);
-      if (venueName && !parsed.searchParams.has("utm_content")) {
-        parsed.searchParams.set(
-          "utm_content",
-          venueName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
-        );
-      }
-      return { url: parsed.toString(), isReferralActive: true };
-    } catch {
-      return { url: candidate, isReferralActive: true };
-    }
+    // Preserve exact referral shortlinks (EatClub links.eatclub.com.au) and promo query params
+    // (First Table ?code=...&city=...) untouched so partner attribution always tracks cleanly.
+    return { url: candidate.trim(), isReferralActive: true };
   }
 
   // Fallback to exact Sydney suburb hub when no custom host invite URL is set yet

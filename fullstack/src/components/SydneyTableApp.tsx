@@ -72,7 +72,7 @@ const SEED_PUBLIC_LISTS: UserListItem[] = [
     title: "Skip Darling Harbour Tourist Traps (<15m walk from ICC)",
     description:
       "Fast specialty coffee, pork rolls, Penang laksa, and KBBQ right beside the convention centre.",
-    authorName: "wheres.good Sydney",
+    authorName: "wheresgood.food Sydney",
     authorHandle: "@wheresgood",
     venueIds: [
       "edition-roasters",
@@ -90,7 +90,7 @@ const SEED_PUBLIC_LISTS: UserListItem[] = [
     title: "Sydney Basement Steakhouses & Late-Night Jazz",
     description:
       "Book-ahead icons for lab dinners and post-poster drinks in the CBD.",
-    authorName: "wheres.good Sydney",
+    authorName: "wheresgood.food Sydney",
     authorHandle: "@wheresgood",
     venueIds: [
       "bistecca",
@@ -616,7 +616,7 @@ export function SydneyTableApp({
 
   return (
     <div className="min-h-screen bg-paper text-ink pb-20 md:pb-10">
-      {/* Top Bar: wheres.good (whosin.town style food discovery wordmark) */}
+      {/* Top Bar: wheresgood.food (whosin.town style food discovery wordmark) */}
       <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/92 backdrop-blur">
         <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           <button
@@ -628,7 +628,7 @@ export function SydneyTableApp({
             className="flex items-baseline gap-2 text-left"
           >
             <span className="font-script text-3xl font-bold leading-none text-rose-maple">
-              wheres.good
+              wheresgood.food
             </span>
             <span className="hidden sm:inline-block rounded-full border border-line bg-white px-2.5 py-0.5 text-[10px] font-semibold text-muted">
               Sydney · NeurIPS 2026 · {lastSyncedLabel}
@@ -745,7 +745,7 @@ export function SydneyTableApp({
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-2.5 py-1 text-[11px] font-semibold text-orange-900">
                     <FlameIcon className="w-3.5 h-3.5 text-flame" />
-                    wheres.good · Sydney Bench · Real-Time Convex Sync
+                    wheresgood.food · Sydney Bench · Real-Time Convex Sync
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink leading-tight">
                     Find where&apos;s actually good in Sydney right now.

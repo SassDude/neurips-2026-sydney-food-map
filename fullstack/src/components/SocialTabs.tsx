@@ -727,10 +727,12 @@ export function DealsView({
           50% Off First Table &amp; Up to 40% Off EatClub in Sydney
         </h2>
         <p className="text-xs text-emerald-950/90 max-w-2xl leading-relaxed">
-          Without your personal invite link, buttons open the exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills). Paste your real First Table invite link (<code>firsttable.com.au/invite/...</code>) or EatClub link below — or set <code>NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL</code> in Vercel — so every booking button credits your account.
+          {ftHeader.isReferralActive && ecHeader.isReferralActive
+            ? "Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across Sydney."
+            : "Without a personal invite link, buttons open the exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills). Paste your First Table or EatClub invite URL below so every booking credits your account."}
         </p>
 
-        {onSaveReferrals && (
+        {onSaveReferrals && !(ftHeader.isReferralActive && ecHeader.isReferralActive) && (
           <form
             onSubmit={handleSaveRefs}
             className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1"
@@ -739,14 +741,14 @@ export function DealsView({
               type="url"
               value={ftInput}
               onChange={(e) => setFtInput(e.target.value)}
-              placeholder="Your First Table invite URL (https://www.firsttable.com.au/invite/...)"
+              placeholder="Your First Table invite URL (https://www.firsttable.com.au/sign-up/promo?...)"
               className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
             />
             <input
               type="url"
               value={ecInput}
               onChange={(e) => setEcInput(e.target.value)}
-              placeholder="Your EatClub referral URL (https://eatclub.app.link/...)"
+              placeholder="Your EatClub referral URL (https://links.eatclub.com.au/...)"
               className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
             />
             <button

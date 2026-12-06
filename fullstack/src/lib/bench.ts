@@ -14,7 +14,7 @@ export interface BenchResult {
 }
 
 /**
- * RestaurantBench (wheres.good composite benchmark 0-100):
+ * RestaurantBench (wheresgood.food composite benchmark 0-100):
  * Transparently combines community citations, Bayesian Google rating x volume,
  * online sentiment, 30-day social momentum, and walkability/deal value.
  */

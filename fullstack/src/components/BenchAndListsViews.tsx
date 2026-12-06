@@ -51,7 +51,7 @@ export function BenchView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
-              wheres.good Composite Index (0-100)
+              wheresgood.food Composite Index (0-100)
             </span>
             <h2 className="mt-0.5 text-xl font-bold text-ink">
               Sydney RestaurantBench Leaderboard

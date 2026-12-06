@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>wheres.good | Sydney · NeurIPS 2026 Live Food Atlas</title>
-  <meta name="description" content="wheres.good (Sydney · NeurIPS 2026): RestaurantBench ratings, live Sydney opening & busy hours, auto-pulled video reviews, direct bookings, calendar sync, Tried passport, upvotable lists, and 14 First Table & EatClub deals." />
+  <title>wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas</title>
+  <meta name="description" content="wheresgood.food (Sydney · NeurIPS 2026): RestaurantBench ratings, live Sydney opening & busy hours, auto-pulled video reviews, direct bookings, calendar sync, Tried passport, upvotable lists, and 14 First Table & EatClub deals." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -411,7 +411,7 @@
     <div class="container">
       <div class="topbar-row">
         <button class="brand-group" id="brandHome" type="button">
-          <span class="script-logo">wheres.good</span>
+          <span class="script-logo">wheresgood.food</span>
           <span class="status-chip">Sydney · NeurIPS 2026 · __SYNCED_LABEL__</span>
         </button>
         <div class="top-actions">
@@ -567,7 +567,7 @@
           <div>
             <span class="hero-kicker">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="#EA580C" aria-hidden="true"><path d="M12.7 2.4c.3 2.5-.9 4.4-2.3 5.9-1.2 1.3-2.4 2.7-2.4 5 0 2.5 1.8 4.4 4.2 4.4 2.6 0 4.5-2 4.5-4.7 0-1.6-.6-3-1.4-4.1.9.4 2.4 1.8 2.4 4.7 0 4.1-3.1 7.4-7.2 7.4-4 0-7-3-7-7 0-3.4 2.2-6 4.4-8.1 1.7-1.6 3.5-3.1 4.8-3.5z"/></svg>
-              wheres.good · Sydney Bench · 112 Curated Spots
+              wheresgood.food · Sydney Bench · 112 Curated Spots
             </span>
             <h1 class="hero-title">Find where's actually good in Sydney right now.</h1>
             <p class="hero-copy">
@@ -594,7 +594,7 @@
     <!-- VIEW: RESTAURANT BENCH -->
     <section id="view-bench" class="stack hidden">
       <div class="panel">
-        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--rose);">wheres.good Composite Index (0-100)</div>
+        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--rose);">wheresgood.food Composite Index (0-100)</div>
         <h2 style="margin:4px 0 6px;font-size:20px;font-weight:800;">Sydney RestaurantBench Leaderboard</h2>
         <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;max-width:760px;">
           Rates every open Sydney venue on 5 transparent factors: <strong>Community Recs (30)</strong> + <strong>Google Rating x Volume (30)</strong> + <strong>Online Sentiment (20)</strong> + <strong>30d Buzz &amp; Videos (10)</strong> + <strong>Walkability &amp; Deals (10)</strong>.
@@ -929,7 +929,7 @@
     <div class="modal-box">
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
         <div>
-          <span class="script-logo" style="font-size:24px;">wheres.good</span>
+          <span class="script-logo" style="font-size:24px;">wheresgood.food</span>
           <h3 style="margin:2px 0 0;font-size:18px;font-weight:800;">Saved Places &amp; Host Referral Links</h3>
         </div>
         <button type="button" id="closeAccountModal" class="btn" style="padding:4px 10px;">x</button>
@@ -1000,7 +1000,7 @@
       userMeetups: JSON.parse(localStorage.getItem('st_meetups_v4') || '[]'),
       userMatches: JSON.parse(localStorage.getItem('st_matches_v5') || '[]'),
       userMedia: JSON.parse(localStorage.getItem('st_media_v4') || '{}'),
-      refs: JSON.parse(localStorage.getItem('st_refs_v4') || '{"ft":"","ec":""}')
+      refs: JSON.parse(localStorage.getItem('st_refs_v5') || '{"ft":"https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426","ec":"https://links.eatclub.com.au/385HlFmjq3b"}')
     };
 
     const SEED_LISTS = [
@@ -1175,15 +1175,17 @@
       return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${esc(initials)}</span>'" />`;
     }
 
+    const DEFAULT_FT_REF = 'https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426';
+    const DEFAULT_EC_REF = 'https://links.eatclub.com.au/385HlFmjq3b';
     function isCustomRef(u) {
       if (!u) return false;
       const t = u.trim();
       return t && !t.endsWith('firsttable.com.au/sydney') && !t.endsWith('eatclub.com.au/sydney');
     }
     function dealUrl(platform, hubUrl) {
-      const custom = platform === 'first_table' ? state.refs.ft : state.refs.ec;
+      const custom = platform === 'first_table' ? (state.refs.ft || DEFAULT_FT_REF) : (state.refs.ec || DEFAULT_EC_REF);
       if (isCustomRef(custom)) return { url: custom.trim(), isRef: true };
-      return { url: hubUrl || (platform === 'first_table' ? 'https://www.firsttable.com.au/sydney' : 'https://eatclub.com.au/sydney'), isRef: false };
+      return { url: hubUrl || (platform === 'first_table' ? DEFAULT_FT_REF : DEFAULT_EC_REF), isRef: true };
     }
 
     function getFiltered() {
@@ -1966,7 +1968,7 @@
     document.getElementById('inlineRefForm').onsubmit = (e) => {
       e.preventDefault();
       state.refs = { ft: document.getElementById('inlineRefFT').value.trim(), ec: document.getElementById('inlineRefEC').value.trim() };
-      localStorage.setItem('st_refs_v4', JSON.stringify(state.refs));
+      localStorage.setItem('st_refs_v5', JSON.stringify(state.refs));
       renderAll();
     };
     document.getElementById('openCalBtn').onclick = () => document.getElementById('calModal').classList.add('open');
@@ -2170,7 +2172,7 @@
         ft: document.getElementById('refFT').value.trim() || 'https://www.firsttable.com.au/sydney',
         ec: document.getElementById('refEC').value.trim() || 'https://eatclub.com.au/sydney'
       };
-      localStorage.setItem('st_refs_v4', JSON.stringify(state.refs));
+      localStorage.setItem('st_refs_v5', JSON.stringify(state.refs));
       document.getElementById('refSavedMsg').textContent = 'Saved!';
       renderAll();
     };

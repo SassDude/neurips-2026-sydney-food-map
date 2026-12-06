@@ -22,9 +22,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "wheres.good | Sydney · NeurIPS 2026 Live Food Atlas",
+  title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
   description:
-    "wheres.good (Sydney · NeurIPS 2026): RestaurantBench ratings, live opening & busy hours, auto-pulled video reviews, clustered vector map, custom upvotable lists, calendar sync, Timeleft Table Drops, and 14 First Table & EatClub deals."
+    "wheresgood.food (Sydney · NeurIPS 2026): RestaurantBench ratings, live opening & busy hours, auto-pulled video reviews, clustered vector map, custom upvotable lists, calendar sync, Timeleft Table Drops, and 14 First Table & EatClub deals."
 };
 
 export default function RootLayout({

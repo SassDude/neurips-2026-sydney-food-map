@@ -87,7 +87,7 @@ export function AuthModal({
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-script text-2xl text-rose-maple">wheres.good</span>
+            <span className="font-script text-2xl text-rose-maple">wheresgood.food</span>
             <h2 className="text-lg font-bold text-ink">
               {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
             </h2>
