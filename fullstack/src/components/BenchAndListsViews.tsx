@@ -18,21 +18,25 @@ import {
   sanitizeDishesClient
 } from "@/lib/visits";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
-import { isSafeReviewPhotoUrl } from "@/lib/url-safety";
+import { isSafeHttpUrl, isSafeReviewPhotoUrl } from "@/lib/url-safety";
 import { CameraIcon, CuisineIcon, StarIcon } from "./CuisineIcon";
 
 export function BenchView({
+  cityName = "Sydney",
   venues,
   triedMap,
   reviewStatsMap = {},
   onOpenVenue,
-  onToggleTried
+  onToggleTried,
+  onHostTable
 }: {
+  cityName?: string;
   venues: Venue[];
   triedMap: Record<string, TriedEntry>;
   reviewStatsMap?: Record<string, VenueReviewStats>;
   onOpenVenue: (v: Venue) => void;
   onToggleTried: (venueId: string) => void;
+  onHostTable?: (v: Venue) => void;
 }) {
   const [tierFilter, setTierFilter] = useState<string>("All");
   const [cuisineFilter, setCuisineFilter] = useState<string>("All");
@@ -71,7 +75,7 @@ export function BenchView({
               wheresgood.food Composite Index (0–100)
             </span>
             <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
-              Sydney RestaurantBench Leaderboard
+              {cityName} RestaurantBench Leaderboard
             </h2>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -84,7 +88,7 @@ export function BenchView({
           </div>
         </div>
         <p className="text-xs text-muted leading-relaxed max-w-3xl">
-          Scores every open Sydney venue on 5 transparent telemetry signals blended with{" "}
+          Scores every open {cityName} venue on 5 transparent telemetry signals blended with{" "}
           <strong>live diner reviews &amp; photos</strong>:{" "}
           <strong>Community Recs (30)</strong> +{" "}
           <strong>Google Rating × Volume (30)</strong> +{" "}
@@ -254,6 +258,18 @@ export function BenchView({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {onHostTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onHostTable(v);
+                      }}
+                      className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Host
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -268,7 +284,7 @@ export function BenchView({
                   >
                     {isTried ? "✓ Tried" : "Mark Tried"}
                   </button>
-                  {v.booking_url && (
+                  {isSafeHttpUrl(v.booking_url) && v.booking_url && (
                     <a
                       href={v.booking_url}
                       target="_blank"
@@ -290,6 +306,7 @@ export function BenchView({
 }
 
 export function ListsView({
+  cityName = "Sydney",
   venues,
   savedIds,
   triedMap,
@@ -313,10 +330,12 @@ export function ListsView({
   onCreateList,
   onUpvoteList,
   onOpenVenue,
+  onHostTable,
   onViewListOnMap,
   onViewAllVisitedOnMap,
   userDisplayName
 }: {
+  cityName?: string;
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
@@ -360,6 +379,7 @@ export function ListsView({
   }) => Promise<boolean> | boolean | void;
   onUpvoteList: (listId: string) => void;
   onOpenVenue: (v: Venue) => void;
+  onHostTable?: (v: Venue) => void;
   onViewListOnMap: (venueIds: string[]) => void;
   onViewAllVisitedOnMap?: (venueIds: string[]) => void;
   userDisplayName: string;
@@ -534,7 +554,7 @@ export function ListsView({
       title: title.trim(),
       description:
         description.trim() ||
-        `Curated Sydney food list by ${userDisplayName || "a diner"}.`,
+        `Curated ${cityName} food list by ${userDisplayName || "a diner"}.`,
       venueIds: pickedIds,
       isPublic
     });
@@ -1136,6 +1156,57 @@ export function ListsView({
         </div>
       )}
 
+      {savedIds.size > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
+              Your Saved Places ({savedIds.size})
+            </h3>
+            <button
+              type="button"
+              onClick={() => onViewListOnMap(Array.from(savedIds))}
+              className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+            >
+              Show Saved on Map
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from(savedIds).map((id) => {
+              const v = venueMap.get(id);
+              if (!v) return null;
+              return (
+                <article
+                  key={v.id}
+                  onClick={() => onOpenVenue(v)}
+                  className="hover-lift rounded-2xl border border-line bg-surface p-3.5 shadow-card cursor-pointer flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-display text-sm font-bold text-ink truncate">
+                      {v.name}
+                    </div>
+                    <div className="text-[11px] text-muted truncate">
+                      {v.cuisine} · {v.neighborhood}
+                    </div>
+                  </div>
+                  {onHostTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onHostTable(v);
+                      }}
+                      className="btn-press shrink-0 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      Host
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {triedEntries.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1543,9 +1614,13 @@ export function ListsView({
                       key={vid}
                       type="button"
                       onClick={() => onOpenVenue(v)}
+                      title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
                       className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
                     >
-                      {v.name}
+                      {v.name}{" "}
+                      <span className="text-[10px] text-muted font-normal">
+                        · {v.cuisine}
+                      </span>
                     </button>
                   );
                 })}

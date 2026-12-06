@@ -1,66 +1,26 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { track } from "@vercel/analytics";
-import type {
-  SnapshotItem,
-  TableMatchProfile,
-  TriedEntry,
-  Venue
-} from "@/lib/types";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import type { SnapshotItem, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
-import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
-import { computeBench } from "@/lib/bench";
-import { getSydneyClock, getSydneyOpenStatus } from "@/lib/hours";
-import {
-  recommendForGroup,
-  tableDropToGroupMember,
-  type GroupMemberPreference,
-  type TasteProfile
-} from "@/lib/taste";
+import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
-import { CuisineIcon } from "./CuisineIcon";
-
-const SYDNEY_AREAS = [
-  "Darling Harbour / ICC Sydney",
-  "CBD / Barangaroo / Circular Quay",
-  "Haymarket / Chinatown / Ultimo",
-  "Surry Hills / Darlinghurst",
-  "Pyrmont / Glebe",
-  "Newtown / Marrickville / Inner West",
-  "Bondi / Coogee / Eastern Suburbs"
-];
-
-const LOOKING_FOR_OPTIONS = [
-  "Casual research chat (no pitch decks)",
-  "Founders, AI infra & engineering",
-  "Foodie deep-dive (split the best dishes)",
-  "Solo traveller friendly table",
-  "Post-poster late-night bite & drinks",
-  "Quiet 1-on-1 specialty coffee"
-];
-
-const DROP_WINDOWS = [
-  "Mon Dec 7 · 8:00 AM Coffee Drop",
-  "Mon Dec 7 · 7:00 PM Dinner Drop",
-  "Tue Dec 8 · 12:30 PM Lunch Drop",
-  "Tue Dec 8 · 7:00 PM Dinner Drop",
-  "Wed Dec 9 · 12:30 PM Lunch Drop",
-  "Wed Dec 9 · 7:00 PM Dinner Drop",
-  "Thu Dec 10 · 7:30 PM Late Dinner Drop",
-  "Fri Dec 11 · 5:30 PM First Table 50% Drop",
-  "Sat Dec 12 · 10:00 AM Post-NeurIPS Brunch Drop"
-];
+export { TableMatchView } from "./TableMatchView";
 
 export function CuratorsView({
+  city = "sydney",
   venues,
   onSelectCreator,
   onShareCreator
 }: {
+  city?: CitySlug;
   venues: Venue[];
   onSelectCreator: (handle: string) => void;
   onShareCreator?: (handle: string) => void;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
   const byCreator = new Map<
@@ -75,9 +35,15 @@ export function CuratorsView({
 
   venues.forEach((v) => {
     v.handles.forEach((h) => {
+      const plat: "x" | "tiktok" | "instagram" =
+        h.url?.includes("tiktok.com")
+          ? "tiktok"
+          : h.url?.includes("instagram.com")
+            ? "instagram"
+            : "x";
       const existing = byCreator.get(h.handle) || {
         handle: h.handle,
-        platform: "x" as const,
+        platform: plat,
         venues: [],
         topCuisine: v.cuisine
       };
@@ -85,6 +51,18 @@ export function CuratorsView({
         existing.venues.push(v);
       }
       byCreator.set(h.handle, existing);
+    });
+    v.creators.forEach((c) => {
+      const existing = byCreator.get(c.handle) || {
+        handle: c.handle,
+        platform: c.platform,
+        venues: [],
+        topCuisine: v.cuisine
+      };
+      if (!existing.venues.some((x) => x.id === v.id)) {
+        existing.venues.push(v);
+      }
+      byCreator.set(c.handle, existing);
     });
   });
 
@@ -117,7 +95,7 @@ export function CuratorsView({
           Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
         <h2 className="font-display mt-1 text-xl font-bold text-ink">
-          Top NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
+          Top {city === "sydney" ? "NeurIPS & " : ""}{cfg.name} Food Recommenders ({sorted.length})
         </h2>
         <p className="mt-1 text-xs text-muted">
           Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
@@ -195,23 +173,35 @@ export function CuratorsView({
 }
 
 export function SnapshotsView({
+  city = "sydney",
   snapshots,
   venues,
   onAddSnapshot,
   onOpenVenue,
   userDisplayName
 }: {
+  city?: CitySlug;
   snapshots: SnapshotItem[];
   venues: Venue[];
   onAddSnapshot: (s: SnapshotItem) => Promise<boolean> | boolean | void;
   onOpenVenue: (venueId: string) => void;
   userDisplayName: string;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [showDrop, setShowDrop] = useState(false);
-  const [venueId, setVenueId] = useState("single-o");
+  const [venueId, setVenueId] = useState(
+    venues.find((v) => v.tier !== "hq" && v.tier !== "precinct")?.id || "single-o"
+  );
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const first = venues.find((v) => v.tier !== "hq" && v.tier !== "precinct");
+    if (first && !venues.some((v) => v.id === venueId)) {
+      setVenueId(first.id);
+    }
+  }, [city, venues, venueId]);
 
   const venueThumbById = new Map(venues.map((v) => [v.id, v.thumbnail || ""]));
 
@@ -230,11 +220,11 @@ export function SnapshotsView({
     if (!resolvedImageUrl) return;
     const item: SnapshotItem = {
       id: `snap-${Date.now()}`,
-      authorName: userDisplayName || "Sydney Diner",
+      authorName: userDisplayName || `${cfg.name} Diner`,
       authorHandle: `@${(userDisplayName || "diner").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
       venueId,
-      venueName: v?.name || "Sydney Spot",
-      neighborhood: v?.neighborhood || "Sydney",
+      venueName: v?.name || `${cfg.name} Spot`,
+      neighborhood: v?.neighborhood || cfg.name,
       imageUrl: resolvedImageUrl,
       caption: caption.trim(),
       vibeTag: "IRL Drop",
@@ -257,10 +247,10 @@ export function SnapshotsView({
             IRL Table Archive
           </span>
           <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
-            Sydney Food &amp; Table Snapshots
+            {cfg.name} Food &amp; Table Snapshots
           </h2>
           <p className="mt-1 text-xs text-muted max-w-xl">
-            Candid food photos dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card and walking route.
+            Candid food photos dropped by diners across {cfg.name}. Tap any snapshot to open the venue card and walking route.
           </p>
         </div>
         <button
@@ -387,540 +377,8 @@ export function SnapshotsView({
   );
 }
 
-export function TableMatchView({
-  matches,
-  cuisines,
-  onJoinMatch,
-  userDisplayName,
-  venues = [],
-  tasteProfile,
-  triedMap = {},
-  dislikedIds,
-  onOpenVenue,
-  onHostMeetupAtVenue
-}: {
-  matches: TableMatchProfile[];
-  cuisines: string[];
-  onJoinMatch: (m: TableMatchProfile) => Promise<boolean> | boolean | void;
-  userDisplayName: string;
-  venues?: Venue[];
-  tasteProfile?: TasteProfile;
-  triedMap?: Record<string, TriedEntry>;
-  dislikedIds?: Set<string>;
-  onOpenVenue?: (v: Venue) => void;
-  onHostMeetupAtVenue?: (v: Venue) => void;
-}) {
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [groupDietaryFilter, setGroupDietaryFilter] = useState<string>("");
-  const [groupBudgetCap, setGroupBudgetCap] = useState<string>("");
-  const [area, setArea] = useState(SYDNEY_AREAS[0]);
-  const [lookingFor, setLookingFor] = useState(LOOKING_FOR_OPTIONS[0]);
-  const [selectedCuisines, setSelectedCuisines] = useState<string[]>([
-    "Coffee & Brunch",
-    "Malaysian & SE Asian"
-  ]);
-  const [timeWindow, setTimeWindow] = useState(DROP_WINDOWS[3]);
-  const [groupSize, setGroupSize] = useState(4);
-  const [budgetTier, setBudgetTier] = useState<"$" | "$$" | "$$$">("$$");
-  const [dietary, setDietary] = useState("No restrictions");
-  const [firstTableOptIn, setFirstTableOptIn] = useState(true);
-  const [vibeNote, setVibeNote] = useState("");
-  const [joinedNotice, setJoinedNotice] = useState(false);
-
-  const toggleCuisine = (c: string) => {
-    setSelectedCuisines((prev) =>
-      prev.includes(c) ? prev.filter((x) => x !== c) : [...prev.slice(0, 2), c]
-    );
-  };
-
-  const computeMatchPct = (other: TableMatchProfile): number => {
-    let score = 45;
-    if (other.area === area) score += 20;
-    if (other.lookingFor === lookingFor) score += 15;
-    if (other.timeWindow === timeWindow) score += 10;
-    if (other.preferredCuisines.some((c) => selectedCuisines.includes(c))) {
-      score += 10;
-    }
-    return Math.min(99, score);
-  };
-
-  const handleJoin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (selectedCuisines.length === 0) return;
-    const item: TableMatchProfile = {
-      id: `match-${Date.now()}`,
-      displayName: userDisplayName || "You",
-      handle: `@${(userDisplayName || "researcher").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
-      area,
-      lookingFor,
-      preferredCuisines: selectedCuisines,
-      timeWindow,
-      groupSize,
-      budgetTier,
-      dietary,
-      firstTableOptIn,
-      vibeNote:
-        vibeNote.trim() ||
-        "In Sydney for NeurIPS week and down for great food.",
-      neuripsTrack: "NeurIPS Week Drop"
-    };
-    const ok = await onJoinMatch(item);
-    if (ok === false) {
-      return;
-    }
-    setJoinedNotice(true);
-    setVibeNote("");
-  };
-
-  const toggleGroupMember = (id: string) => {
-    setSelectedGroupIds((prev) =>
-      prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : prev.length >= 4
-          ? [...prev.slice(1), id]
-          : [...prev, id]
-    );
-  };
-
-  const groupCandidateOptions = useMemo<GroupMemberPreference[]>(() => {
-    const opts: GroupMemberPreference[] = [];
-    if (tasteProfile) {
-      for (const crew of Object.values(tasteProfile.crewProfiles)) {
-        if (crew.key === "__solo__") continue;
-        opts.push({
-          id: `crew:${crew.key}`,
-          label: `@${crew.name}`,
-          crewKey: crew.key,
-          cuisines: crew.topCuisines,
-          neighborhoods: crew.topNeighborhoods
-        });
-      }
-    }
-    for (const drop of matches.slice(0, 8)) {
-      opts.push(tableDropToGroupMember(drop));
-    }
-    if (opts.length === 0) {
-      opts.push(
-        {
-          id: "preset:icc-quick",
-          label: "ICC Poster Crew ($–$$)",
-          cuisines: ["Malaysian & SE Asian", "Vietnamese", "Japanese"],
-          neighborhoods: ["Haymarket", "Darling Harbour"],
-          budgetTier: "$$"
-        },
-        {
-          id: "preset:veg-friend",
-          label: "Vegetarian Friend",
-          dietary: "Vegetarian",
-          budgetTier: "$$"
-        }
-      );
-    }
-    return opts;
-  }, [tasteProfile, matches]);
-
-  const activeGroupMembers = useMemo<GroupMemberPreference[]>(() => {
-    const picked = groupCandidateOptions.filter((o) =>
-      selectedGroupIds.includes(o.id)
-    );
-    const base =
-      picked.length > 0 ? picked : groupCandidateOptions.slice(0, 1);
-    if (!groupDietaryFilter && !groupBudgetCap) return base;
-    return [
-      ...base,
-      {
-        id: "group-constraint",
-        label: "Group Rule",
-        ...(groupDietaryFilter ? { dietary: groupDietaryFilter } : {}),
-        ...(groupBudgetCap ? { budgetTier: groupBudgetCap } : {})
-      }
-    ];
-  }, [
-    groupCandidateOptions,
-    selectedGroupIds,
-    groupDietaryFilter,
-    groupBudgetCap
-  ]);
-
-  const groupRecommendations = useMemo(() => {
-    if (!venues.length || !tasteProfile) return [];
-    const clk = getSydneyClock();
-    return recommendForGroup({
-      venues,
-      baseProfile: tasteProfile,
-      groupMembers: activeGroupMembers,
-      triedMap,
-      dislikedIds,
-      benchScoreFn: (v) => computeBench(v).score,
-      isOpenNowFn: (v) => getSydneyOpenStatus(v).isOpenNow,
-      sydneyHour: clk.hourFloat,
-      limit: 4
-    });
-  }, [venues, tasteProfile, activeGroupMembers, triedMap, dislikedIds]);
-
-  return (
-    <div className="space-y-5">
-      {venues.length > 0 && tasteProfile && (
-        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-3.5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
-                Group Taste Match
-              </div>
-              <h2 className="font-display text-xl font-bold text-ink">
-                Where Should Our Group Eat?
-              </h2>
-              <p className="text-xs text-muted mt-0.5">
-                Blends your Taste Profile with your dining companions or live Table Drop buddies and filters by group dietary/budget rules.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              {(["$", "$$", "$$$"] as const).map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() =>
-                    setGroupBudgetCap((prev) => (prev === tier ? "" : tier))
-                  }
-                  className={`btn-press rounded-full border px-2.5 py-1 font-semibold ${
-                    groupBudgetCap === tier
-                      ? "bg-ink text-white border-ink"
-                      : "bg-subtle text-ink border-line hover:border-ink"
-                  }`}
-                >
-                  ≤ {tier}
-                </button>
-              ))}
-              {(
-                [
-                  { id: "vegetarian", label: "Veg" },
-                  { id: "halal_friendly", label: "Halal" },
-                  { id: "gluten_free", label: "GF" }
-                ] as const
-              ).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() =>
-                    setGroupDietaryFilter((prev) => (prev === d.id ? "" : d.id))
-                  }
-                  className={`btn-press rounded-full border px-2.5 py-1 font-semibold ${
-                    groupDietaryFilter === d.id
-                      ? "bg-matcha text-white border-matcha"
-                      : "bg-subtle text-ink border-line hover:border-ink"
-                  }`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[10px] font-bold uppercase text-muted mr-1">
-              Dining with:
-            </span>
-            {groupCandidateOptions.map((opt) => {
-              const selected = selectedGroupIds.includes(opt.id);
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => toggleGroupMember(opt.id)}
-                  className={`btn-press rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                    selected
-                      ? "bg-accent text-white border-accent"
-                      : "bg-subtle text-ink border-line hover:border-ink"
-                  }`}
-                >
-                  {selected ? "✓ " : "+ "}
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {groupRecommendations.map((rec) => (
-              <div
-                key={rec.venue.id}
-                className="rounded-xl border border-line bg-subtle p-3.5 flex flex-col justify-between gap-2.5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-sm text-ink truncate">
-                      {rec.venue.name}
-                    </span>
-                    <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10.5px] font-bold text-matcha-ink shrink-0 tabular">
-                      {rec.matchPercent}% · {rec.satisfiesCount}/{rec.totalMembers} match
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-muted mt-0.5">
-                    {rec.venue.cuisine} · {rec.venue.neighborhood}
-                    {rec.venue.price ? ` · ${rec.venue.price}` : ""} ·{" "}
-                    {rec.venue.walk_min}m walk
-                  </div>
-                  <p className="text-[11px] font-medium text-matcha-ink mt-1">
-                    {rec.reasons.join(" · ")}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {onOpenVenue && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenVenue(rec.venue)}
-                      className="btn-press rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
-                    >
-                      Inspect
-                    </button>
-                  )}
-                  {onHostMeetupAtVenue && (
-                    <button
-                      type="button"
-                      onClick={() => onHostMeetupAtVenue(rec.venue)}
-                      className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
-                    >
-                      Host Table Here
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-card">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] font-bold text-accent">
-          <span>TIMELEFT-STYLE DROPS</span>
-          <span className="text-muted">·</span>
-          <span className="text-muted">MON DEC 7 – SAT DEC 12</span>
-          <span className="text-muted">·</span>
-          <span className="text-muted">REVEALED 2H PRIOR</span>
-        </div>
-        <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-ink">
-          NeurIPS Week Table Drops
-        </h2>
-        <p className="mt-1 text-xs text-muted max-w-2xl leading-relaxed">
-          Drops run 3 times daily (Coffee, Lunch, Dinner). Share your dining area and vibe to get matched with 3–5 attendees nearby.
-        </p>
-
-        <form onSubmit={handleJoin} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">
-                Where are you staying / dining area?
-              </span>
-              <select
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-medium"
-              >
-                {SYDNEY_AREAS.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">
-                What are you looking for?
-              </span>
-              <select
-                value={lookingFor}
-                onChange={(e) => setLookingFor(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-medium"
-              >
-                {LOOKING_FOR_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div>
-            <span className="block text-xs font-semibold text-ink mb-2">
-              Pick up to 3 cuisines
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {cuisines.slice(0, 12).map((c) => {
-                const active = selectedCuisines.includes(c);
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => toggleCuisine(c)}
-                    className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border ${
-                      active
-                        ? "bg-ink text-white border-ink"
-                        : "bg-subtle text-ink border-line hover:border-ink"
-                    }`}
-                  >
-                    <CuisineIcon cuisine={c} className="w-3.5 h-3.5" />
-                    {c}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Conference Drop Slot</span>
-              <select
-                value={timeWindow}
-                onChange={(e) => setTimeWindow(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-              >
-                {DROP_WINDOWS.map((w) => (
-                  <option key={w} value={w}>
-                    {w}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Table Size</span>
-              <select
-                value={groupSize}
-                onChange={(e) => setGroupSize(Number(e.target.value))}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-              >
-                <option value={2}>2 people (1-on-1)</option>
-                <option value={4}>4 people (Ideal First Table)</option>
-                <option value={6}>6 people (Timeleft style)</option>
-              </select>
-            </label>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Budget (AUD)</span>
-              <select
-                value={budgetTier}
-                onChange={(e) =>
-                  setBudgetTier(e.target.value as "$" | "$$" | "$$$")
-                }
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-              >
-                <option value="$">$ Casual ($15–30)</option>
-                <option value="$$">$$ Mid-range ($35–70)</option>
-                <option value="$$$">$$$ Splurge / Steak ($80+)</option>
-              </select>
-            </label>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Dietary</span>
-              <select
-                value={dietary}
-                onChange={(e) => setDietary(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-              >
-                <option>No restrictions</option>
-                <option>Vegetarian</option>
-                <option>Vegan</option>
-                <option>Halal-friendly</option>
-                <option>Gluten-free</option>
-              </select>
-            </label>
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
-            <input
-              type="checkbox"
-              checked={firstTableOptIn}
-              onChange={(e) => setFirstTableOptIn(e.target.checked)}
-              className="rounded border-line accent-accent h-4 w-4"
-            />
-            <span>
-              Prefer a 50% off First Table / EatClub group booking when available
-            </span>
-          </label>
-
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              value={vibeNote}
-              onChange={(e) => setVibeNote(e.target.value)}
-              placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)"
-              className="flex-1 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs text-ink"
-            />
-            <button
-              type="submit"
-              className="btn-press rounded-xl bg-ink px-5 py-3 text-xs font-semibold text-white hover:bg-ink-2"
-            >
-              Join This Drop
-            </button>
-          </div>
-
-          {joinedNotice && (
-            <p className="text-xs font-semibold text-accent-ink">
-              Added to the NeurIPS Week Drop pool! Live updates sync across phones automatically via Convex.
-            </p>
-          )}
-        </form>
-      </div>
-
-      <div className="space-y-3">
-        <h3 className="font-display text-sm font-bold text-ink">
-          Active Drop Requests ({matches.length})
-        </h3>
-        {matches.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line-strong bg-surface/70 p-8 text-center text-xs text-muted">
-            Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {matches.map((m) => (
-              <div
-                key={m.id}
-                className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-ink">{m.displayName}</span>
-                  <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink tabular">
-                    {computeMatchPct(m)}% match
-                  </span>
-                </div>
-                <div className="font-mono text-[11px] font-semibold text-accent">
-                  {m.timeWindow}
-                </div>
-                <div className="text-[11px] text-ink">
-                  <span className="font-semibold">Area:</span> {m.area} ·{" "}
-                  <span className="font-semibold">Vibe:</span> {m.lookingFor}
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {m.preferredCuisines.map((c) => (
-                    <span
-                      key={c}
-                      className="rounded-full bg-subtle border border-line px-2 py-0.5 text-[11px]"
-                    >
-                      {c}
-                    </span>
-                  ))}
-                  <span className="rounded-full bg-muted-soft px-2 py-0.5 text-[11px] font-semibold">
-                    {m.groupSize} seats · {m.budgetTier} · {m.dietary}
-                  </span>
-                  {m.firstTableOptIn && (
-                    <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 text-[11px] font-semibold">
-                      50% First Table OK
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-muted">{m.vibeNote}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function DealsView({
+  city = "sydney",
   venues,
   referralOverrides = { ft: "", ec: "" },
   onSaveReferrals,
@@ -928,6 +386,7 @@ export function DealsView({
   onHostAtVenue,
   onSubmitClaim
 }: {
+  city?: CitySlug;
   venues: Venue[];
   referralOverrides?: { ft: string; ec: string };
   onSaveReferrals?: (next: { ft: string; ec: string }) => void;
@@ -941,6 +400,7 @@ export function DealsView({
     couponCode: string;
   }) => Promise<boolean>;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const dealVenues = venues.filter((v) => Boolean(v.deal));
   const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -958,14 +418,18 @@ export function DealsView({
     "first_table",
     undefined,
     undefined,
-    referralOverrides.ft
+    referralOverrides.ft,
+    city
   );
   const ecHeader = getDealReferralUrl(
     "eatclub",
     undefined,
     undefined,
-    referralOverrides.ec
+    referralOverrides.ec,
+    city
   );
+  const safeFtHeaderUrl = isSafeHttpUrl(ftHeader.url) ? ftHeader.url : cfg.firstTableBase;
+  const safeEcHeaderUrl = isSafeHttpUrl(ecHeader.url) ? ecHeader.url : cfg.eatClubBase;
 
   const handleSaveRefs = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1006,7 +470,7 @@ export function DealsView({
       <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-matcha">
-            {dealVenues.length} Verified Sydney EatClub &amp; First Table Partners
+            {dealVenues.length} Verified {cfg.name} EatClub &amp; First Table Partners
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
@@ -1021,11 +485,11 @@ export function DealsView({
           </span>
         </div>
         <h2 className="font-display text-xl font-bold text-ink">
-          50% Off First Table &amp; Up to 40% Off EatClub in Sydney
+          50% Off First Table &amp; Up to 40% Off EatClub in {cfg.name}
         </h2>
         <p className="text-xs text-muted max-w-2xl leading-relaxed">
           {ftHeader.isReferralActive && ecHeader.isReferralActive
-            ? "Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across Sydney."
+            ? `Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across ${cfg.name}.`
             : "Paste your First Table or EatClub invite URL below so every booking credits your account."}
         </p>
 
@@ -1059,7 +523,7 @@ export function DealsView({
 
         <div className="pt-1 flex flex-wrap gap-2">
           <a
-            href={ftHeader.url}
+            href={safeFtHeaderUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track("referral_first_table", { source: "deals_header" })}
@@ -1067,10 +531,10 @@ export function DealsView({
           >
             {ftHeader.isReferralActive
               ? `First Table · ${HOST_REFERRAL_LABEL}`
-              : "Browse First Table Sydney"}
+              : `Browse First Table ${cfg.name}`}
           </a>
           <a
-            href={ecHeader.url}
+            href={safeEcHeaderUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track("referral_eatclub", { source: "deals_header" })}
@@ -1078,7 +542,7 @@ export function DealsView({
           >
             {ecHeader.isReferralActive
               ? `EatClub · ${HOST_REFERRAL_LABEL}`
-              : "Browse EatClub Sydney"}
+              : `Browse EatClub ${cfg.name}`}
           </a>
         </div>
       </div>
@@ -1100,7 +564,7 @@ export function DealsView({
                 {v.name}
               </h3>
               <p className="text-xs text-muted">
-                {v.cuisine} · {v.neighborhood} · {v.walk_min}m from ICC
+                {v.cuisine} · {v.neighborhood} · {v.walk_min}m from {cfg.hubShort}
               </p>
               <p className="mt-2 text-xs text-ink leading-relaxed">
                 {v.deal?.detail}
@@ -1114,12 +578,18 @@ export function DealsView({
                   v.deal?.url,
                   p === "first_table"
                     ? referralOverrides.ft
-                    : referralOverrides.ec
+                    : referralOverrides.ec,
+                  city
                 );
+                const safeUrl = isSafeHttpUrl(res.url)
+                  ? res.url
+                  : p === "first_table"
+                    ? cfg.firstTableBase
+                    : cfg.eatClubBase;
                 return (
                   <a
                     key={p}
-                    href={res.url}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold ${
@@ -1156,7 +626,7 @@ export function DealsView({
       >
         <div>
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-            For Sydney Venues
+            For {cfg.name} Venues
           </span>
           <h3 className="font-display mt-1 text-lg font-bold text-ink">
             Claim Your Restaurant &amp; Offer a NeurIPS Loyalty Coupon

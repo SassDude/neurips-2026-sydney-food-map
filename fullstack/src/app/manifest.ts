@@ -2,10 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "wheresgood.food | Sydney Live Food Atlas",
+    id: "/",
+    scope: "/",
+    name: "wheresgood.food | Sydney & Melbourne Live Food Atlas",
     short_name: "wheresgood",
     description:
-      "Verified Sydney restaurants, cafes & bars: RestaurantBench scores, live opening hours, video reviews, Tried passport, lists, and First Table & EatClub deals.",
+      "Verified Sydney & Melbourne restaurants, cafes & bars: RestaurantBench scores, live opening hours, TikTok & YouTube video reviews, Tried passport, lists, and First Table & EatClub deals.",
     start_url: "/",
     display: "standalone",
     background_color: "#EFF3F0",
@@ -23,10 +25,22 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "512x512",
         type: "image/png",
         purpose: "any"
+      },
+      {
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable"
+      },
+      {
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable"
       }
     ],
     share_target: {
-      action: "/",
+      action: "/share",
       method: "GET",
       params: {
         title: "share_title",

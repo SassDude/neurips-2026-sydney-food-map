@@ -1,6 +1,7 @@
 import csv
 import json
 import pathlib
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -229,6 +230,115 @@ class SecurityRegressionTests(unittest.TestCase):
                 res_again = sync_from_x.sync_posts([posts[0]], approve_direct=True)
             self.assertEqual(res_again["new_mentions"], 0)
 
+    def test_sync_from_x_approves_queued_long_post_and_validated_matched_venue_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_data = pathlib.Path(tmp)
+            master_fixture = {
+                "thread_count": 1,
+                "seen_tweet_ids": [],
+                "venues": [
+                    {
+                        "id": "single-o",
+                        "name": "Single O",
+                        "canonical_name": "Single O",
+                        "tier": "single",
+                        "citations": 1,
+                        "handles": [],
+                        "match_terms": ["Single O"],
+                    },
+                    {
+                        "id": "bistecca",
+                        "name": "Bistecca",
+                        "canonical_name": "Bistecca",
+                        "tier": "single",
+                        "citations": 0,
+                        "handles": [],
+                        "match_terms": ["Bistecca"],
+                    },
+                    {
+                        "id": "icc-sydney",
+                        "name": "ICC Sydney",
+                        "canonical_name": "ICC Sydney",
+                        "tier": "hq",
+                        "citations": 0,
+                        "handles": [],
+                        "match_terms": ["ICC Sydney"],
+                    },
+                    {
+                        "id": "spice-alley",
+                        "name": "Spice Alley",
+                        "canonical_name": "Spice Alley",
+                        "tier": "precinct",
+                        "citations": 0,
+                        "handles": [],
+                        "match_terms": ["Spice Alley"],
+                    },
+                ],
+            }
+            (tmp_data / "venues_master.json").write_text(
+                json.dumps(master_fixture), encoding="utf-8"
+            )
+            # 1. Queue a long post where venue mention starts after char 450,
+            #    and verify approve_direct=False ignores untrusted matched_venue_ids on input
+            long_text = ("Great NeurIPS week notes " * 20) + " and definitely hit Single O for morning coffee!"
+            self.assertGreater(len(long_text), 460)
+            posts = [
+                {
+                    "id": "555666777",
+                    "handle": "@alice",
+                    "url": "https://x.com/alice/status/555666777",
+                    "text": long_text,
+                    "matched_venue_ids": ["bistecca", "spice-alley", "injected-fake-id"],
+                }
+            ]
+            with mock.patch.object(sync_from_x, "DATA_DIR", tmp_data):
+                res_q = sync_from_x.sync_posts(posts, approve_direct=False)
+            self.assertEqual(res_q["queued_for_review"], 1)
+
+            queued = json.loads((tmp_data / "pending_review.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(queued), 1)
+            self.assertIn("Single O", queued[0]["text"])
+            self.assertEqual(queued[0]["matched_venue_ids"], ["single-o"])
+
+            # 2. Also simulate a legacy 400-char truncated pending record with pre-matched IDs
+            # plus untrusted/ineligible hq & precinct IDs that must be rejected on approval
+            queued.append({
+                "id": "888999000",
+                "handle": "@bob",
+                "url": "https://x.com/bob/status/888999000",
+                "text": "Truncated summary without venue text...",
+                "matched_venue_ids": ["single-o", "icc-sydney", "spice-alley", "injected-fake-id"],
+                "status": "pending_review",
+            })
+            (tmp_data / "pending_review.json").write_text(
+                json.dumps(queued), encoding="utf-8"
+            )
+
+            records_from_queue = json.loads(
+                (tmp_data / "pending_review.json").read_text(encoding="utf-8")
+            )
+            with mock.patch.object(sync_from_x, "DATA_DIR", tmp_data):
+                res_app = sync_from_x.sync_posts(records_from_queue, approve_direct=True)
+            self.assertEqual(res_app["new_mentions"], 2)
+
+            updated_master = json.loads(
+                (tmp_data / "venues_master.json").read_text(encoding="utf-8")
+            )
+            single_o = next(v for v in updated_master["venues"] if v["id"] == "single-o")
+            bistecca = next(v for v in updated_master["venues"] if v["id"] == "bistecca")
+            icc = next(v for v in updated_master["venues"] if v["id"] == "icc-sydney")
+            spice = next(v for v in updated_master["venues"] if v["id"] == "spice-alley")
+            self.assertEqual(len(single_o["handles"]), 2)
+            self.assertEqual(len(bistecca["handles"]), 0)
+            self.assertEqual(len(icc["handles"]), 0)
+            self.assertEqual(len(spice["handles"]), 0)
+            self.assertIn("555666777", updated_master["seen_tweet_ids"])
+            self.assertIn("888999000", updated_master["seen_tweet_ids"])
+            remaining_pending = json.loads(
+                (tmp_data / "pending_review.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(remaining_pending, [])
+
     def test_atlas_template_security_hardening(self):
         tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
         built_html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -246,24 +356,52 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_sync_x_workflow_hardening(self):
         import re
-        wf = (ROOT / "scripts" / "sync-x.workflow.yml").read_text(encoding="utf-8")
-        self.assertIn("permissions: {}", wf)
-        self.assertIn("persist-credentials: false", wf)
-        self.assertNotIn("git push", wf)
-        self.assertIn("peter-evans/create-pull-request@", wf)
-        self.assertNotRegex(
-            wf,
-            r"^\s+data/pending_review\.json\s*$",
-            "pending_review.json must not be staged automatically",
+        tpl_path = ROOT / "scripts" / "sync-x.workflow.yml"
+        active_path = ROOT / ".github" / "workflows" / "sync-x.yml"
+        self.assertTrue(tpl_path.exists(), "sync-x.workflow.yml template is missing")
+        self.assertTrue(active_path.exists(), ".github/workflows/sync-x.yml must be enabled")
+        self.assertEqual(
+            active_path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            tpl_path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            ".github/workflows/sync-x.yml must match scripts/sync-x.workflow.yml",
         )
-        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
-        self.assertGreaterEqual(len(uses_lines), 3)
-        for line in uses_lines:
-            self.assertRegex(
-                line,
-                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
-                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+        for path in (tpl_path, active_path):
+            wf = path.read_text(encoding="utf-8")
+            self.assertIn("permissions: {}", wf)
+            self.assertIn("persist-credentials: false", wf)
+            self.assertIn("sync_from_x.py --audit --strict", wf)
+            self.assertNotIn("git push", wf)
+            self.assertIn("peter-evans/create-pull-request@", wf)
+            self.assertNotRegex(
+                wf,
+                r"^\s+data/pending_review\.json\s*$",
+                "pending_review.json must not be staged automatically",
             )
+            uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+            self.assertGreaterEqual(len(uses_lines), 3)
+            for line in uses_lines:
+                self.assertRegex(
+                    line,
+                    r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                    f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+                )
+
+    def test_build_site_inline_json_and_url_hardening(self):
+        payload = {"note": "</script><!--evil-->\u2028\u2029"}
+        rendered = build_site.safe_inline_json(payload)
+        self.assertNotIn("</", rendered)
+        self.assertNotIn("<!--", rendered)
+        self.assertNotIn("\u2028", rendered)
+        self.assertNotIn("\u2029", rendered)
+        self.assertIsNone(build_site.safe_http_url("javascript:alert(1)"))
+        self.assertIsNone(build_site.safe_http_url("https://user:pass@example.com/"))
+        self.assertIsNone(build_site.safe_http_url("https://@example.com/"))
+        self.assertIsNone(build_site.safe_http_url("https://example.com\\evil"))
+        self.assertIsNone(build_site.safe_http_url("https://example.com/\x00bad"))
+        self.assertEqual(
+            build_site.safe_http_url("https://www.sevenrooms.com/reservations/barcopains"),
+            "https://www.sevenrooms.com/reservations/barcopains",
+        )
 
     def test_daily_review_indexer_no_redirect_and_url_checks(self):
         import http.server
@@ -322,6 +460,583 @@ class SecurityRegressionTests(unittest.TestCase):
                 r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
                 f"GitHub Action must be pinned to 40-char commit SHA: {line}",
             )
+
+    def test_place_based_google_maps_and_tiktok_place_links(self):
+        import re
+        import urllib.parse
+
+        # Google Maps place query helpers clean parenthetical qualifiers & avoid duplicate names
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Marrickville Pork Roll (Darling Sq)",
+                "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+                "Darling Square / Haymarket",
+            ),
+            "Marrickville Pork Roll, 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Artificer",
+                "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+                "Surry Hills",
+            ),
+            "Artificer, 547 Bourke St, Surry Hills NSW 2010",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Bar Totti's (CBD)",
+                "Bar Totti's, 330A George St, Sydney NSW 2000",
+                "CBD / Bondi / Rozelle",
+            ),
+            "Bar Totti's, 330A George St, Sydney NSW 2000",
+        )
+
+        # Google Maps URLs use place queries (and place_id when provided), falling back to coords only if empty
+        gmaps_url = build_site.build_google_maps_place_url(
+            "Single O",
+            "60-64 Reservoir St, Surry Hills NSW 2010",
+            "Surry Hills",
+            -33.88118,
+            151.209681,
+            place_id="ChIJ123PlaceId",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(gmaps_url),
+            "https://www.google.com/maps/search/?api=1&query=Single O, 60-64 Reservoir St, Surry Hills NSW 2010&query_place_id=ChIJ123PlaceId",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_url("", "", "", -33.88118, 151.209681),
+            "https://www.google.com/maps/search/?api=1&query=-33.881180,151.209681",
+        )
+
+        dir_icc = build_site.build_google_maps_directions_url(
+            "Bistecca",
+            "3 Dalley St, Sydney NSW 2000",
+            "CBD",
+            -33.8634,
+            151.2089,
+            origin_query=build_site.ICC_SYDNEY_PLACE_QUERY,
+            place_id="ChIJBistecca",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(dir_icc),
+            "https://www.google.com/maps/dir/?api=1&origin=ICC Sydney, 14 Darling Dr, Sydney NSW 2000&destination=Bistecca, 3 Dalley St, Sydney NSW 2000&destination_place_id=ChIJBistecca&travelmode=walking",
+        )
+
+        # TikTok tagged-place URL validation and fallback discovery
+        self.assertEqual(
+            build_site.safe_tiktok_place_url("https://www.tiktok.com/place/Single-O-22535796481554958/"),
+            "https://www.tiktok.com/place/Single-O-22535796481554958",
+        )
+        for bad_url in (
+            "http://www.tiktok.com/place/Single-O-22535796481554958",
+            "https://evil.com/place/Single-O-22535796481554958",
+            "https://www.tiktok.com/place/Single-O",
+            "https://www.tiktok.com/place/Single-O-22535796481554958?foo=1",
+            "https://www.tiktok.com/place/Single-O-22535796481554958#frag",
+            "https://user:pass@www.tiktok.com/place/Single-O-22535796481554958",
+            "https://www.tiktok.com/tag/singleosydney",
+        ):
+            self.assertEqual(build_site.safe_tiktok_place_url(bad_url), "", f"Expected rejection for {bad_url}")
+
+        self.assertEqual(
+            build_site.build_tiktok_place_url(
+                "Single O",
+                "Surry Hills",
+                tiktok_place_url="https://www.tiktok.com/place/Single-O-22535796481554958",
+            ),
+            "https://www.tiktok.com/place/Single-O-22535796481554958",
+        )
+        self.assertEqual(
+            build_site.build_tiktok_place_url(
+                "Single O",
+                "Surry Hills",
+                tiktok_place_id="22535796481554958",
+            ),
+            "https://www.tiktok.com/place/Single-O-22535796481554958",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(build_site.build_tiktok_place_url("Single O", "Surry Hills")),
+            "https://www.tiktok.com/search?q=Single O Surry Hills Sydney",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(build_site.build_tiktok_place_url("Bistecca", "CBD")),
+            "https://www.tiktok.com/search?q=Bistecca Sydney",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url(
+                    "Marrickville Pork Roll (Darling Sq)", "Darling Square / Haymarket"
+                )
+            ),
+            "https://www.tiktok.com/search?q=Marrickville Pork Roll Darling Square Sydney",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Sydney Fish Market", "Pyrmont / Blackwattle Bay")
+            ),
+            "https://www.tiktok.com/search?q=Sydney Fish Market",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Soi 38",
+                "38 McIlwraith Pl, Melbourne VIC 3000",
+                "Melbourne CBD",
+                "melbourne",
+            ),
+            "Soi 38, 38 McIlwraith Pl, Melbourne VIC 3000",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_google_maps_directions_url(
+                    "Soi 38",
+                    "38 McIlwraith Pl, Melbourne VIC 3000",
+                    "Melbourne CBD",
+                    -37.813,
+                    144.971,
+                    origin_query=build_site.CITY_HUB_PLACE_QUERIES["melbourne"],
+                    place_id="ChIJSoi38Melb",
+                    city="melbourne",
+                )
+            ),
+            "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Soi 38, 38 McIlwraith Pl, Melbourne VIC 3000&destination_place_id=ChIJSoi38Melb&travelmode=walking",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Soi 38", "Melbourne CBD", "melbourne")
+            ),
+            "https://www.tiktok.com/search?q=Soi 38 Melbourne",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Flinders St Station", "Melbourne CBD", "melbourne")
+            ),
+            "https://www.tiktok.com/search?q=Flinders St Station Melbourne",
+        )
+
+        # Ensure all built artifacts & templates contain zero coordinate Google Maps links or /tag/ TikTok links
+        tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        self.assertIn("Open in Google Maps", tpl)
+        self.assertIn("TikTok Places", tpl)
+        self.assertNotIn("Exact Pin (Google Maps)", tpl)
+        self.assertNotIn("TikTok #Tag Videos", tpl)
+
+        coord_re = re.compile(
+            r"maps/(?:search|dir)/\?api=1&(?:[^\"'\s]*&)?(?:query|destination|origin)=-?\d+\.\d+,-?\d+\.\d+"
+        )
+        tag_re = re.compile(r"tiktok\.com/tag/")
+        bad_tt_route_re = re.compile(r"tiktok\.com/search/places?(?:\?|/|$)")
+        artifacts = [
+            ROOT / "data" / "venues_master.json",
+            ROOT / "fullstack" / "data" / "venues_master.json",
+            ROOT / "data" / "melbourne_venues_master.json",
+            ROOT / "fullstack" / "data" / "melbourne_venues_master.json",
+            ROOT / "data" / "enriched_media_and_events.json",
+            ROOT / "fullstack" / "data" / "enriched_media_and_events.json",
+            ROOT / "data" / "melbourne_enriched_media.json",
+            ROOT / "fullstack" / "data" / "melbourne_enriched_media.json",
+            ROOT / "index.html",
+            ROOT / "neurips_2026_sydney_food.csv",
+            ROOT / "neurips_2026_sydney_food.geojson",
+            ROOT / "neurips_2026_sydney_food_google_mymaps.kml",
+            ROOT / "neurips_2026_sydney_food_top10.kml",
+            ROOT / "melbourne_food_atlas.csv",
+            ROOT / "melbourne_food_atlas.geojson",
+            ROOT / "melbourne_food_atlas_google_mymaps.kml",
+            ROOT / "melbourne_food_atlas_top10.kml",
+        ]
+        for art in artifacts:
+            text = art.read_text(encoding="utf-8")
+            self.assertEqual(coord_re.findall(text), [], f"Coordinate Google Maps URL found in {art}")
+            self.assertEqual(tag_re.findall(text), [], f"TikTok /tag/ URL found in {art}")
+            self.assertEqual(bad_tt_route_re.findall(text), [], f"Invalid TikTok /search/place URL found in {art}")
+
+        import backfill_place_ids
+
+        for master_path in (
+            ROOT / "data" / "venues_master.json",
+            ROOT / "data" / "melbourne_venues_master.json",
+        ):
+            master = json.loads(master_path.read_text(encoding="utf-8"))
+            seen_place_ids: set[str] = set()
+            for venue in master["venues"]:
+                pid = venue.get("google_place_id")
+                if venue.get("tier") != "precinct":
+                    self.assertTrue(
+                        backfill_place_ids.is_valid_place_id(pid),
+                        f"Missing or invalid google_place_id for {venue['id']} in {master_path.name}: {pid!r}",
+                    )
+                if pid:
+                    self.assertNotIn(
+                        pid,
+                        seen_place_ids,
+                        f"Duplicate google_place_id {pid!r} on {venue['id']} in {master_path.name}",
+                    )
+                    seen_place_ids.add(pid)
+                    encoded_pid = urllib.parse.quote(pid, safe="")
+                    self.assertIn(f"query_place_id={encoded_pid}", venue["urls"]["google_maps"])
+                    self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_here"])
+                    self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_icc"])
+
+    def test_backfill_place_ids_free_sku_validation_and_no_redirect(self):
+        import http.server
+        import threading
+        import urllib.error
+        import urllib.request
+
+        import backfill_place_ids
+
+        self.assertEqual(backfill_place_ids.FIELD_MASK, "places.id")
+        self.assertTrue(backfill_place_ids.is_valid_place_id("ChIJl6zJc8muEmsR00-33N8P_U4"))
+        self.assertFalse(backfill_place_ids.is_valid_place_id(""))
+        self.assertFalse(backfill_place_ids.is_valid_place_id("short"))
+        self.assertFalse(backfill_place_ids.is_valid_place_id("ChIJ bad space"))
+        self.assertFalse(backfill_place_ids.is_valid_place_id("ChIJ<script>12345"))
+
+        class RedirectHandler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:9/leak")
+                self.end_headers()
+
+            def log_message(self, format, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), RedirectHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{srv.server_port}/v1/places:searchText",
+                data=b"{}",
+                method="POST",
+                headers={"X-Goog-Api-Key": "dummy"},
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                backfill_place_ids.NO_REDIRECT_OPENER.open(req, timeout=3)
+            self.assertEqual(ctx.exception.code, 302)
+            self.assertIn("blocked", str(ctx.exception).lower())
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_multi_platform_integrations_and_safe_links(self):
+        tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        built_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl, built_html):
+            for label in ("Yelp AU", "OpenTable", "Zomato", "Foursquare", "TripAdvisor", "Resy", "Uber Eats", "DoorDash", "Uber Ride", "Broadsheet"):
+                self.assertIn(label, doc)
+
+        urls = build_site.build_platform_urls({
+            "name": "Single O",
+            "neighborhood": "Surry Hills",
+            "address": "60-64 Reservoir St, Surry Hills NSW 2010",
+            "lat": -33.88118,
+            "lng": 151.209681,
+        })
+        self.assertTrue(urls["opentable_search"].startswith("https://www.opentable.com.au/s/?"))
+        self.assertTrue(urls["yelp_search"].startswith("https://www.yelp.com.au/search?"))
+        self.assertTrue(urls["zomato_search"].startswith("https://www.zomato.com/sydney/restaurants?"))
+        self.assertTrue(urls["tripadvisor_search"].startswith("https://www.tripadvisor.com.au/Search?"))
+        self.assertTrue(urls["foursquare_search"].startswith("https://foursquare.com/explore?"))
+        self.assertTrue(urls["resy_search"].startswith("https://resy.com/cities/sydney-nsw?"))
+        self.assertTrue(urls["ubereats_search"].startswith("https://www.ubereats.com/au/search?"))
+        self.assertTrue(urls["doordash_search"].startswith("https://www.doordash.com/en-AU/search/store/"))
+        self.assertTrue(urls["uber_ride"].startswith("https://m.uber.com/ul/?action=setPickup"))
+        self.assertTrue(urls["osm_map"].startswith("https://www.openstreetmap.org/?mlat="))
+        self.assertEqual(build_site.safe_https_provider_url("https://evil.example/zomato.com/x", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("javascript:alert(1)", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("https://www.zomato.com/sydney/bistecca", ("zomato.com",)), "https://www.zomato.com/sydney/bistecca")
+
+        # Slashes in venue names (e.g. Paramount Coffee Project / Paramount House) must encode as %2F in DoorDash path
+        slash_urls = build_site.build_platform_urls({
+            "name": "Paramount Coffee Project / Paramount House",
+            "neighborhood": "Surry Hills",
+            "address": "80 Commonwealth St, Surry Hills NSW",
+            "lat": -33.879463,
+            "lng": 151.211107,
+        })
+        self.assertNotIn("/store/Paramount Coffee Project /", slash_urls["doordash_search"])
+        self.assertIn("%2F", slash_urls["doordash_search"])
+
+    def test_python_indexer_run8_hardening(self):
+        sys.path.insert(0, str(ROOT / "fullstack" / "scripts"))
+        import daily_review_indexer
+
+        # Spoof rejections and real matches
+        for spoof in ("(x)", " (Cafe)", "o", "Cafe", "Bar", "Haymarket", "Ichiban Ramen", "Hotel Sydney"):
+            target = "Hotel CBD" if spoof == "Hotel Sydney" else ("Gumshara Ramen" if spoof == "Ichiban Ramen" else "Single O")
+            self.assertFalse(
+                daily_review_indexer.is_likely_venue_match(target, spoof),
+                f"Spoof matched unexpectedly: {target} vs {spoof}",
+            )
+        self.assertTrue(daily_review_indexer.is_likely_venue_match("Single O", "Single O Surry Hills"))
+        self.assertFalse(daily_review_indexer.is_likely_venue_match("Ho Jiak Haymarket", "Ho Jiak Town Hall"))
+
+        # Self-match check across all curated venues
+        master = json.loads((ROOT / "data" / "venues_master.json").read_text(encoding="utf-8"))
+        for v in master["venues"]:
+            if v.get("tier") in ("hq", "precinct"):
+                continue
+            self.assertTrue(
+                daily_review_indexer.is_likely_venue_match(v["name"], v["name"]),
+                f"Self-match failed for {v['name']}",
+            )
+
+        # OSM scorer rejects invalid ids, http/javascript urls, and spoofed nodes
+        parsed_osm = daily_review_indexer.parse_osm_elements(
+            [
+                {"type": "node", "id": True, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "Single O", "website": "https://evil.com"}},
+                {"type": "node", "id": 1001, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "(x)", "opening_hours": "24/7", "website": "https://phish.example/", "phone": "+61 2 9999 0000"}},
+                {"type": "node", "id": 2002, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "Single O", "website": "http://cleartext.example/", "phone": "javascript:alert(1)"}},
+            ],
+            "Single O",
+            -33.88118,
+            151.209681,
+        )
+        self.assertIsNotNone(parsed_osm)
+        self.assertEqual(parsed_osm["osmId"], "node/2002")
+        self.assertIsNone(parsed_osm["website"])
+        self.assertIsNone(parsed_osm["phone"])
+
+        # SSRF env checks and ID traversal sanitization
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://localhost./api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://100.64.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://[::1]/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1?x=1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertIsNone(daily_review_indexer.sanitize_path_segment_id(".."))
+        self.assertIsNone(daily_review_indexer.sanitize_path_segment_id("a/b"))
+        self.assertEqual(daily_review_indexer.sanitize_path_segment_id("abc_123-xyz"), "abc_123-xyz")
+
+        # Malformed URLs, backslash authority confusion, obfuscated IPv4, and control chars must be rejected
+        self.assertIsNone(daily_review_indexer.validate_https_url("https://[bad"))
+        self.assertIsNone(daily_review_indexer.validate_https_url("https://evil.com\nfoo"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",), "fallback"),
+            "fallback",
+        )
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",), "fallback"),
+            "fallback",
+        )
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://2130706433/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f000001/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0177.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://127.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base(r"https://evil.com\@api.example.com/v1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertIsNone(daily_review_indexer.clean_phone_number("+61 2\n9999 0000"))
+        malformed_osm = daily_review_indexer.parse_osm_elements(
+            [
+                {"type": "node", "id": 3003, "center": "bad-center", "tags": {"name": "Single O", "website": "https://[bad"}}
+            ],
+            "Single O",
+            -33.88118,
+            151.209681,
+        )
+        self.assertIsNotNone(malformed_osm)
+        self.assertEqual(malformed_osm["osmId"], "node/3003")
+        self.assertIsNone(malformed_osm["website"])
+
+        # build_site.sanitize_integrations drops unpinned provider hosts & bad OSM URLs cleanly
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",)),
+            "",
+        )
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",)),
+            "",
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"yelp": {"url": "https://evil.example/fake"}}),
+            {},
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"osm": {"osmUrl": "https://evil.com/n/1", "website": "https://[bad"}}),
+            {},
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"osm": {"website": "https://evil.com\nfoo"}}),
+            {},
+        )
+        kept = build_site.sanitize_integrations({
+            "yelp": {"url": "https://www.yelp.com.au/biz/single-o"},
+            "osm": {"osmUrl": "https://www.openstreetmap.org/node/2002", "website": "https://singleo.com.au/"},
+        })
+        self.assertEqual(kept["yelp"]["url"], "https://www.yelp.com.au/biz/single-o")
+        self.assertEqual(kept["osm"]["website"], "https://singleo.com.au/")
+
+    def test_sanitize_embed_videos_rejects_query_hash_and_bad_hosts(self):
+        tt = build_site.sanitize_embed_videos(
+            [
+                {"embedUrl": "https://www.tiktok.com/embed/v2/7456123456789012345", "author": "@p0stman.pat", "url": "https://www.tiktok.com/@p0stman.pat/video/7456123456789012345"},
+                {"embedUrl": "https://evil.example/embed/v2/7456123456789012345"},
+                {"embedUrl": "javascript:alert(1)"},
+                {"embedUrl": "https://www.tiktok.com/embed/v2/notdigits"},
+            ],
+            "tiktok",
+        )
+        self.assertEqual(len(tt), 1)
+        self.assertEqual(tt[0]["videoId"], "7456123456789012345")
+        self.assertEqual(tt[0]["embedUrl"], "https://www.tiktok.com/embed/v2/7456123456789012345")
+
+        ig = build_site.sanitize_embed_videos(
+            [
+                {"embedUrl": "https://www.instagram.com/reel/C5YyXcuxKHM/embed/", "author": "@melb"},
+                {"embedUrl": "https://evil.example/reel/C5YyXcuxKHM/embed/"},
+                {"embedUrl": "https://www.instagram.com/p/C5YyXcuxKHM/"},
+            ],
+            "instagram",
+        )
+        self.assertEqual(len(ig), 1)
+        self.assertEqual(ig[0]["shortcode"], "C5YyXcuxKHM")
+
+    def test_multicity_build_outputs_and_melbourne_csv_neutralization(self):
+        melb_csv = ROOT / "melbourne_food_atlas.csv"
+        self.assertTrue(melb_csv.exists(), "melbourne_food_atlas.csv must be generated")
+        with melb_csv.open("r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.reader(f))
+        self.assertGreater(len(rows), 100)
+        for row in rows[1:]:
+            for idx, cell in enumerate(row):
+                if cell:
+                    self.assertNotIn(
+                        cell[0],
+                        ("=", "+", "@", "\t", "\r", "\n"),
+                        f"Unsafe leading char in CSV col {idx}: {cell!r}",
+                    )
+                    if cell[0] == "-" and idx not in (7, 8):
+                        self.fail(f"Unneutralized leading '-' in non-coord CSV col {idx}: {cell!r}")
+
+        index_html = ROOT / "index.html"
+        content = index_html.read_text(encoding="utf-8")
+        self.assertIn("MEL//26", content)
+        self.assertIn("u.search || u.hash", content)
+        self.assertNotIn("__MELBOURNE_VENUES_JSON__", content)
+        self.assertNotIn("__VENUES_JSON__", content)
+
+    def test_sync_social_workflow_two_job_and_hash_pinned_ytdlp(self):
+        wf_path = ROOT / ".github" / "workflows" / "sync-social.yml"
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("extract-and-build:", wf)
+        self.assertIn("open-pr:", wf)
+        self.assertIn("needs: extract-and-build", wf)
+        self.assertIn("persist-credentials: false", wf)
+        self.assertRegex(
+            wf,
+            r"run:\s*\|\s*\n\s+python\s+-m\s+pip\s+install\s+--no-cache-dir\s+--require-hashes\s+--only-binary\s+:all:\s+--no-deps\s+-r\s+scripts/requirements-sync\.txt",
+            "pip --only-binary :all: must use a YAML block scalar (run: |) so ': ' does not break workflow YAML parsing",
+        )
+        self.assertIsNone(
+            re.search(r"^\s*(?:-\s*)?run:\s+python\b.*--only-binary\s+:all:", wf, re.M),
+            "sync-social.yml must not place --only-binary :all: inside an unquoted single-line run scalar",
+        )
+
+        # Validate every workflow file avoids unquoted plain scalars containing ': ' or trailing ':'
+        for yml_path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            block_indent = None
+            for lineno, raw_line in enumerate(
+                yml_path.read_text(encoding="utf-8").splitlines(),
+                start=1,
+            ):
+                if not raw_line.strip():
+                    continue
+                indent = len(raw_line) - len(raw_line.lstrip(" "))
+                stripped = raw_line.strip()
+                if block_indent is not None:
+                    if indent > block_indent:
+                        continue
+                    block_indent = None
+                if stripped.startswith("#"):
+                    continue
+                m = re.match(r"^(?:-\s+)?[A-Za-z0-9_.-]+\s*:\s*(.*)$", stripped)
+                if not m:
+                    continue
+                raw_val = m.group(1).strip()
+                if not raw_val or raw_val.startswith("#"):
+                    continue
+                if re.match(r"^[|>][+-]?\d*(?:\s+#.*)?$", raw_val):
+                    block_indent = indent
+                    continue
+                if raw_val.startswith(("'", '"', "[", "{")):
+                    continue
+                cleaned_val = re.split(r"\s+#", raw_val, maxsplit=1)[0].strip()
+                self.assertFalse(
+                    ": " in cleaned_val or cleaned_val.endswith(":"),
+                    f"{yml_path.name}:{lineno} has unsafe unquoted YAML plain scalar with ': ': {raw_line!r}",
+                )
+
+        req = (ROOT / "scripts" / "requirements-sync.txt").read_text(encoding="utf-8")
+        self.assertIn("yt-dlp==", req)
+        self.assertIn("--hash=sha256:", req)
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 6)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
+    def test_sync_from_social_url_scheme_subprocess_separator_and_cycle_guard(self):
+        from unittest import mock
+
+        import sync_from_social
+
+        self.assertEqual(sync_from_social.detect_platform("-o://www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("http://www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("https://user:pass@www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("https://www.tiktok.com/@u/collection/c-1"), "tiktok")
+        self.assertIsNone(sync_from_social.parse_tiktok_collection_url("-://www.tiktok.com/@u/collection/c-1"))
+
+        seen_cmds = []
+
+        def fake_run(cmd, **kwargs):
+            seen_cmds.append(cmd)
+            return mock.Mock(returncode=0, stdout='{"entries": []}')
+
+        with (
+            mock.patch.object(sync_from_social.shutil, "which", side_effect=lambda name: "/usr/bin/yt-dlp" if name == "yt-dlp" else None),
+            mock.patch.object(sync_from_social.subprocess, "run", side_effect=fake_run),
+        ):
+            self.assertEqual(
+                sync_from_social.fetch_public_tiktok_collection("-o://www.tiktok.com/@u/collection/c-1"),
+                [],
+            )
+            self.assertEqual(len(seen_cmds), 0)
+            sync_from_social.fetch_public_tiktok_collection("https://www.tiktok.com/@u/collection/c-1")
+            self.assertEqual(len(seen_cmds), 1)
+            self.assertIn("--", seen_cmds[0])
+            sep_idx = seen_cmds[0].index("--")
+            self.assertEqual(seen_cmds[0][sep_idx + 1], "https://www.tiktok.com/@u/collection/c-1")
+
+        # Cyclic collection entries must terminate after the first expansion via seen_collections
+        col_url = "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        calls = 0
+
+        def cyclic_fetch(url):
+            nonlocal calls
+            calls += 1
+            return [{"url": col_url, "note": "", "handle": "@p0stman.pat", "video_id": ""}]
+
+        import tempfile
+        dummy_datasets = {"sydney": {"master": [], "enriched": {"venues": {}}}, "melbourne": {"master": [], "enriched": {"venues": {}}}}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with (
+                mock.patch.object(sync_from_social, "DATA_DIR", pathlib.Path(tmpdir)),
+                mock.patch.object(sync_from_social, "load_city_datasets", return_value=dummy_datasets),
+                mock.patch.object(sync_from_social, "fetch_public_tiktok_collection", side_effect=cyclic_fetch),
+            ):
+                summary = sync_from_social.ingest_items([{"url": col_url, "city": "melbourne"}], dry_run=True)
+                self.assertEqual(calls, 1)
+                self.assertEqual(len(summary["collections_expanded"]), 1)
 
 
 if __name__ == "__main__":

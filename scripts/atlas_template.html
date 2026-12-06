@@ -883,6 +883,18 @@
       transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
     }
     .ux-pulse-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .city-switcher {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 3px; border-radius: 999px;
+      background: var(--surface-subtle); border: 1px solid var(--line);
+    }
+    .city-btn {
+      border: 0; background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px;
+      font-weight: 700; cursor: pointer; font-family: inherit;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .city-btn.active { background: var(--ink); color: #fff; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -898,30 +910,36 @@
   <header class="topbar">
     <div class="container">
       <div class="topbar-row">
-        <button class="brand-group" id="brandHome" type="button" aria-label="wheresgood.food Home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
-              <defs>
-                <linearGradient id="wgHdrBg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#212B25" />
-                  <stop offset="55%" stop-color="#141B17" />
-                  <stop offset="100%" stop-color="#0C110E" />
-                </linearGradient>
-                <linearGradient id="wgHdrPin" x1="16" y1="10" x2="48" y2="54" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#EA4B8C" />
-                  <stop offset="52%" stop-color="#C8286B" />
-                  <stop offset="100%" stop-color="#A91E58" />
-                </linearGradient>
-              </defs>
-              <rect width="64" height="64" rx="16" fill="url(#wgHdrBg)" />
-              <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#FFFDF9" stroke-opacity="0.18" stroke-width="1.5" />
-              <path d="M32 55C30.9 55 29.9 54.3 28.8 52.8C22.8 45.0 14.2 37.0 14.2 26.4A17.8 17.8 0 1 1 49.8 26.4C49.8 37.0 41.2 45.0 35.2 52.8C34.1 54.3 33.1 55 32 55Z" fill="url(#wgHdrPin)" />
-              <path d="M24.2 17.6A1.6 1.6 0 0 1 27.4 17.6V24.4A1.5 1.5 0 0 0 30.4 24.4V17.6A1.6 1.6 0 0 1 33.6 17.6V24.4A1.5 1.5 0 0 0 36.6 24.4V17.6A1.6 1.6 0 0 1 39.8 17.6V26.0C39.8 29.9 37.3 32.3 34.1 32.8V43.1A2.1 2.1 0 0 1 29.9 43.1V32.8C26.7 32.3 24.2 29.9 24.2 26.0Z" fill="#FFFDF9" />
-            </svg>
-          </span>
-          <span class="brand-wordmark">wheresgood<em>.food</em></span>
-          <span class="telemetry-chip">SYD//26 · __SYNCED_LABEL__</span>
-        </button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button class="brand-group" id="brandHome" type="button" aria-label="wheresgood.food Home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+                <defs>
+                  <linearGradient id="wgHdrBg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#212B25" />
+                    <stop offset="55%" stop-color="#141B17" />
+                    <stop offset="100%" stop-color="#0C110E" />
+                  </linearGradient>
+                  <linearGradient id="wgHdrPin" x1="16" y1="10" x2="48" y2="54" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#EA4B8C" />
+                    <stop offset="52%" stop-color="#C8286B" />
+                    <stop offset="100%" stop-color="#A91E58" />
+                  </linearGradient>
+                </defs>
+                <rect width="64" height="64" rx="16" fill="url(#wgHdrBg)" />
+                <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#FFFDF9" stroke-opacity="0.18" stroke-width="1.5" />
+                <path d="M32 55C30.9 55 29.9 54.3 28.8 52.8C22.8 45.0 14.2 37.0 14.2 26.4A17.8 17.8 0 1 1 49.8 26.4C49.8 37.0 41.2 45.0 35.2 52.8C34.1 54.3 33.1 55 32 55Z" fill="url(#wgHdrPin)" />
+                <path d="M24.2 17.6A1.6 1.6 0 0 1 27.4 17.6V24.4A1.5 1.5 0 0 0 30.4 24.4V17.6A1.6 1.6 0 0 1 33.6 17.6V24.4A1.5 1.5 0 0 0 36.6 24.4V17.6A1.6 1.6 0 0 1 39.8 17.6V26.0C39.8 29.9 37.3 32.3 34.1 32.8V43.1A2.1 2.1 0 0 1 29.9 43.1V32.8C26.7 32.3 24.2 29.9 24.2 26.0Z" fill="#FFFDF9" />
+              </svg>
+            </span>
+            <span class="brand-wordmark">wheresgood<em>.food</em></span>
+            <span class="telemetry-chip" id="telemetryChip">SYD//26 · __SYNCED_LABEL__</span>
+          </button>
+          <div class="city-switcher" id="citySwitcher" role="group" aria-label="Select city">
+            <button type="button" class="city-btn active" data-city="sydney">Sydney</button>
+            <button type="button" class="city-btn" data-city="melbourne">Melbourne</button>
+          </div>
+        </div>
 
         <div class="top-actions">
           <button class="btn" id="openCmdBtn" type="button" title="Quick Command Palette (Cmd+K)">
@@ -1072,6 +1090,7 @@
                     <option value="tiktok">TikTok</option>
                     <option value="instagram">Instagram</option>
                     <option value="deal">EatClub / First Table</option>
+                    <option value="bookable">Direct / OpenTable Booking</option>
                   </select>
                 </label>
                 <label class="pop-field">
@@ -1105,10 +1124,10 @@
           <div>
             <span class="hero-kicker">
               <span class="live-pulse-dot" aria-hidden="true"></span>
-              <span>__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__</span>
+              <span id="heroKickerText">__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__</span>
             </span>
-            <h1 class="hero-title">Find where&apos;s actually good in Sydney right now.</h1>
-            <p class="hero-copy">
+            <h1 class="hero-title" id="heroTitle">Find where&apos;s actually good in Sydney right now.</h1>
+            <p class="hero-copy" id="heroCopy">
               Community-cited NeurIPS &amp; local spots, live Sydney opening &amp; busy curves, 5-factor RestaurantBench scoring, on-platform food reels, and 50% off First Table &amp; EatClub deals.
             </p>
           </div>
@@ -1188,7 +1207,7 @@
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
           <div>
             <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent);">wheresgood.food Composite Index (0–100)</div>
-            <h2 class="display" style="margin:4px 0 6px;font-size:21px;font-weight:700;">Sydney RestaurantBench Leaderboard</h2>
+            <h2 class="display" id="benchHeading" style="margin:4px 0 6px;font-size:21px;font-weight:700;">Sydney RestaurantBench Leaderboard</h2>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <span class="badge badge-honey">S · Must Visit (82+)</span>
@@ -1309,7 +1328,7 @@
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
         <div class="seg-bar" id="socialSubBar" role="tablist" aria-label="Social sections">
           <button type="button" class="seg-btn active" data-sub="meetups" role="tab">Meetups <span id="subCntMeetups" class="mono" style="font-size:10.5px;opacity:0.75;">0</span></button>
-          <button type="button" class="seg-btn" data-sub="match" role="tab">Table Drops</button>
+          <button type="button" class="seg-btn" data-sub="match" role="tab">Table Drops <span id="subCntDrops" class="mono" style="font-size:10.5px;opacity:0.75;">0</span></button>
           <button type="button" class="seg-btn" data-sub="curators" role="tab">Curators <span id="subCntCurators" class="mono" style="font-size:10.5px;opacity:0.75;">0</span></button>
           <button type="button" class="seg-btn" data-sub="snapshots" role="tab">Snapshots <span id="subCntSnapshots" class="mono" style="font-size:10.5px;opacity:0.75;">0</span></button>
         </div>
@@ -1326,7 +1345,7 @@
             </p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <a id="ftMeetupRefBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener" class="btn btn-deal btn-rect">First Table · Host Referral</a>
+            <a id="ftMeetupRefBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-deal btn-rect">First Table · Host Referral</a>
             <button type="button" id="toggleComposerBtn" class="btn btn-dark btn-rect">+ Host a Group Table</button>
           </div>
         </div>
@@ -1357,11 +1376,39 @@
       <div id="sub-match" class="stack hidden">
         <div id="groupMatchPanel" class="panel" style="display:flex;flex-direction:column;gap:10px;"></div>
         <div class="panel">
-          <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--accent);">TIMELEFT-STYLE DROPS · MON DEC 7 – SAT DEC 12 · REVEALED 2H PRIOR</div>
-          <h2 class="display" style="margin:6px 0 4px;font-size:22px;font-weight:700;">NeurIPS Week Table Drops</h2>
-          <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted);max-width:650px;line-height:1.5;">
-            Drops run 3 times daily (Coffee, Lunch, Dinner). Share your dining area and vibe to get matched with 3–5 attendees nearby.
-          </p>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--accent);">TIMELEFT-STYLE DROPS · MON DEC 7 – SAT DEC 12 · REVEALED 2H PRIOR</div>
+              <h2 class="display" style="margin:6px 0 4px;font-size:22px;font-weight:700;">NeurIPS Week Table Drops</h2>
+              <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted);max-width:650px;line-height:1.5;">
+                Drops run 3 times daily (Coffee, Lunch, Dinner). Join a slot with your area, cuisines, budget, and dietary needs — compatible attendees group into tables automatically, unlock a matched open Sydney restaurant 2h prior, and coordinate seats, First Table bookings, and check-ins.
+              </p>
+            </div>
+            <button type="button" id="toggleLabBtn" class="btn btn-rect">Test Matching Lab</button>
+          </div>
+
+          <div id="matchLabPanel" class="panel hidden" style="background:var(--honey-soft);border-color:var(--honey-border);margin-bottom:14px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="badge" style="background:var(--honey-soft);color:var(--honey-ink);border:1px solid var(--honey-border);">Sandbox Mode — Local simulation only (live pool untouched)</span>
+                <p style="margin:6px 0 0;font-size:12px;color:var(--honey-ink);">Load realistic NeurIPS diner groups to test compatibility grouping, real Sydney venue picks, 2h secret reveals, and dropouts + backfill.</p>
+              </div>
+              <div id="labActiveActions" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="labInjectBtn" class="btn btn-dark btn-rect">+ Simulate Compatible Diner</button>
+                <button type="button" id="labExitBtn" class="btn btn-rect">Exit Sandbox</button>
+              </div>
+            </div>
+            <div id="labScenarioGrid" class="grid-3"></div>
+            <div id="labClockBar" class="hidden" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--honey-border);font-size:11px;">
+              <strong style="color:var(--honey-ink);">Simulated Sydney Clock (for 2h Secret Reveal):</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" data-lab-clock="t4" class="btn">T-4h Sealed</button>
+                <button type="button" data-lab-clock="t1" class="btn">T-1h Auto-Revealed</button>
+                <button type="button" data-lab-clock="now" class="btn">Drop Time</button>
+              </div>
+            </div>
+          </div>
+
           <form id="matchForm" style="display:flex;flex-direction:column;gap:10px;">
             <div class="action-2">
               <input id="tmName" class="search-input" required placeholder="Your name or @handle" />
@@ -1377,10 +1424,20 @@
               <select id="tmLooking" class="pop-select">
                 <option>Casual research chat (no pitch decks)</option>
                 <option>Founders, AI infra &amp; engineering</option>
-                <option>Foodie deep-dive (split best dishes)</option>
+                <option>Foodie deep-dive (split the best dishes)</option>
                 <option>Solo traveller friendly table</option>
                 <option>Post-poster late-night bite &amp; drinks</option>
                 <option>Quiet 1-on-1 specialty coffee</option>
+              </select>
+              <select id="tmTrack" class="pop-select" aria-label="NeurIPS Research Track">
+                <option>Any / Open</option>
+                <option>RL &amp; Agents</option>
+                <option>LLM Safety &amp; Alignment</option>
+                <option>Multimodal &amp; Vision</option>
+                <option>AI Systems &amp; Infra</option>
+                <option>Theory &amp; Optimization</option>
+                <option>Founders &amp; Applied AI</option>
+                <option>Bio &amp; Science AI</option>
               </select>
               <select id="tmWindow" class="pop-select">
                 <option>Mon Dec 7 · 8:00 AM Coffee Drop</option>
@@ -1412,13 +1469,44 @@
                 <option>Gluten-free</option>
               </select>
             </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+                <input id="tmFirstTable" type="checkbox" checked />
+                <span>Prefer 50% off First Table / EatClub group booking when available</span>
+              </label>
+              <span id="matchDraftHint" style="font-size:11px;font-weight:600;color:var(--muted);"></span>
+            </div>
+            <div style="background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:12px;">Socials &amp; Research Scholar Page (optional · shared with your matched table)</strong>
+                <button type="button" id="toggleDropSocialsBtn" class="btn" style="min-height:26px;padding:3px 9px;font-size:11px;">Add Socials / Scholar Page</button>
+              </div>
+              <div id="dropSocialsFields" class="action-2 hidden">
+                <input id="tmAffil" class="search-input" style="background:var(--surface);" placeholder="Affiliation / Lab (e.g. Stanford AI Lab)" />
+                <input id="tmScholar" class="search-input" style="background:var(--surface);" placeholder="Research Scholar URL (Google Scholar / ORCID / OpenReview)" />
+                <input id="tmX" class="search-input" style="background:var(--surface);" placeholder="X / Twitter handle (@handle)" />
+                <input id="tmGithub" class="search-input" style="background:var(--surface);" placeholder="GitHub (github.com/handle or @handle)" />
+                <input id="tmLinkedin" class="search-input" style="background:var(--surface);" placeholder="LinkedIn (linkedin.com/in/handle)" />
+                <input id="tmWeb" class="search-input" style="background:var(--surface);" placeholder="Website / Hugging Face / Bluesky" />
+              </div>
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <input id="tmNote" class="search-input" placeholder="Short intro (e.g. PhD student in RL visiting from Toronto)" />
-              <button type="submit" class="btn btn-dark btn-rect">Join This Drop</button>
+              <button type="submit" id="tmSubmitBtn" class="btn btn-dark btn-rect">Join This Drop</button>
             </div>
           </form>
         </div>
-        <div id="matchList" class="grid-3"></div>
+        <div id="matchedTablesSection" class="stack hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h3 class="display" style="margin:0;font-size:16px;font-weight:700;">Matched Dinner &amp; Coffee Tables (<span id="matchedTablesCount">0</span>)</h3>
+            <span id="sandboxModeBadge" class="badge hidden" style="background:var(--honey-soft);color:var(--honey-ink);border:1px solid var(--honey-border);">Sandbox Simulation</span>
+          </div>
+          <div id="matchedTablesList" class="stack"></div>
+        </div>
+        <div class="stack">
+          <h3 class="display" style="margin:0;font-size:14px;font-weight:700;">Waiting Pool &amp; Open Drop Requests (<span id="waitPoolCount">0</span>)</h3>
+          <div id="matchList" class="grid-3"></div>
+        </div>
       </div>
 
       <!-- SUB: CURATORS -->
@@ -1446,10 +1534,10 @@
     <section id="view-deals" class="stack hidden">
       <div class="panel" style="border:1.5px solid var(--matcha);display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--matcha);"><span id="dealPartnerCount">14</span> Verified Sydney EatClub &amp; First Table Partners</div>
+          <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--matcha);"><span id="dealPartnerCount">14</span> <span id="dealPartnerCityLbl">Verified Sydney EatClub &amp; First Table Partners</span></div>
           <span id="refStatusBadge" class="badge badge-matcha-soft">Referral Status</span>
         </div>
-        <h2 class="display" style="margin:0;font-size:21px;font-weight:700;">50% Off First Table &amp; Up to 40% Off EatClub in Sydney</h2>
+        <h2 class="display" id="dealsHeading" style="margin:0;font-size:21px;font-weight:700;">50% Off First Table &amp; Up to 40% Off EatClub in Sydney</h2>
         <p style="margin:0;font-size:12.5px;color:var(--muted);max-width:740px;line-height:1.5;">
           Every deal CTA routes through the active First Table or EatClub referral below. Paste your own personal invite URLs below to override for your group.
         </p>
@@ -1461,8 +1549,8 @@
           </div>
         </form>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener" class="btn btn-matcha btn-rect">First Table Sydney</a>
-          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener" class="btn btn-deal btn-rect">EatClub Sydney</a>
+          <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-matcha btn-rect">First Table Sydney</a>
+          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-deal btn-rect">EatClub Sydney</a>
         </div>
       </div>
       <div id="dealsGrid" class="grid-3"></div>
@@ -1474,17 +1562,17 @@
     <div class="container" style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:20px;">
       <div style="max-width:460px;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <strong class="display" style="font-size:15px;">wheresgood.food · Sydney Atlas</strong>
-          <span class="mono" style="font-size:10.5px;color:var(--muted);">__VENUE_COUNT__ venues · __TOTAL_PINS__ total pins</span>
+          <strong class="display" id="footerTitle" style="font-size:15px;">wheresgood.food · Sydney Atlas</strong>
+          <span class="mono" id="footerMetaCounts" style="font-size:10.5px;color:var(--muted);">__VENUE_COUNT__ venues · __TOTAL_PINS__ total pins</span>
         </div>
-        <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
+        <p id="footerSubcopy" style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
           Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney. Download portable map packs anytime:
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_google_mymaps.kml" download>Full KML</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_top10.kml" download>Top 10 KML</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.csv" download>CSV</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.geojson" download>GeoJSON</a>
+          <a id="footerKmlFull" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_google_mymaps.kml" download>Full KML</a>
+          <a id="footerKmlTop10" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_top10.kml" download>Top 10 KML</a>
+          <a id="footerCsv" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.csv" download>CSV</a>
+          <a id="footerGeo" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.geojson" download>GeoJSON</a>
         </div>
       </div>
 
@@ -1594,7 +1682,7 @@
         <select id="mfRecs" class="pop-select"><option value="0">Any recs</option><option value="2">2+ recs</option><option value="3">3+ recs</option><option value="5">5+ recs</option></select>
         <select id="mfDist" class="pop-select"><option value="">Any distance</option><option value="0.8">Within 800m</option><option value="1.5">Within 1.5 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select>
         <select id="mfDietary" class="pop-select"><option value="all">Any dietary / group</option><option value="vegetarian">Vegetarian</option><option value="halal_friendly">Halal-friendly</option><option value="gluten_free">Gluten-free</option><option value="walk_in">Walk-in friendly</option><option value="groups_6_plus">Groups 6+</option></select>
-        <select id="mfSource" class="pop-select"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="deal">EatClub / First Table</option></select>
+        <select id="mfSource" class="pop-select"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="deal">EatClub / First Table</option><option value="bookable">Direct / OpenTable Booking</option></select>
       </div>
       <select id="mfCreator" class="pop-select"></select>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -1627,15 +1715,26 @@
         <button type="submit" class="btn btn-accent btn-rect">Embed Video &amp; Save Venue</button>
       </form>
       <div id="impStatus" style="margin-top:8px;font-size:12px;font-weight:600;color:var(--accent-ink);"></div>
-      <div style="margin-top:14px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11px;line-height:1.5;">
-        <strong>iPhone 1-Tap Share-Sheet Shortcut:</strong> In Apple Shortcuts, enable &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <em>Get Contents of URL</em> (POST JSON <code>{"url": Shortcut Input}</code>) pointed at your Vercel full-stack deployment <code>/api/parse-social</code>.
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px;">
+        <strong style="font-size:12px;">Batch Paste Links or Import GDPR Export JSON</strong>
+        <textarea id="impBulk" class="search-input" rows="2" placeholder="Paste multiple lines: https://www.tiktok.com/@creator/video/... | Venue Name"></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <button type="button" id="impBulkBtn" class="btn btn-dark btn-rect" style="min-height:32px;padding:4px 10px;">Batch Match</button>
+          <label class="btn" style="min-height:32px;padding:4px 10px;cursor:pointer;">
+            Upload TikTok / IG JSON
+            <input id="impJsonFile" type="file" accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
+      </div>
+      <div style="margin-top:12px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11px;line-height:1.5;">
+        <strong>Phone Share Sheet &amp; Bulk Sync:</strong> In Apple Shortcuts, enable &ldquo;Show in Share Sheet&rdquo; (URLs &amp; Text) → <em>URL Encode</em> → <em>Open URLs</em> at <code>https://wheresgood.food/share?text=</code> + encoded input; on Android Chrome, install the app for direct Share Sheet imports. You can also import personal GDPR JSON (<code>user_data_tiktok.json</code> or Instagram <code>saved_collections.json</code>) or batch-sync via <code>python scripts/sync_from_social.py --collection &lt;URL&gt;</code>.
       </div>
     </div>
   </div>
 
-  <!-- Saved & Referral Settings Modal -->
-  <div class="modal-wrap" id="accountModal" role="dialog" aria-modal="true" aria-label="Saved places and settings">
-    <div class="modal-box">
+  <!-- Saved & Profile Socials + Referral Settings Modal -->
+  <div class="modal-wrap" id="accountModal" role="dialog" aria-modal="true" aria-label="Saved places, profile socials, and settings">
+    <div class="modal-box" style="max-height:90vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
         <div>
           <span style="display:inline-flex;align-items:center;gap:8px;">
@@ -1659,14 +1758,42 @@
             </svg>
             <span class="brand-wordmark" style="font-size:24px;">wheresgood<em>.food</em></span>
           </span>
-          <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Saved Places &amp; Referral Links</h3>
+          <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Profile Socials, Scholar Page &amp; Referrals</h3>
         </div>
         <button type="button" id="closeAccountModal" class="btn" style="padding:4px 10px;" aria-label="Close">×</button>
       </div>
       <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;">
-        Saved Places, Tried ratings, and embeds persist on this device. Configure personal First Table / EatClub referral links below:
+        Saved Places, Tried ratings, profile socials, and research links persist on this device and auto-fill your Table Drops. Configure personal First Table / EatClub referral links below:
       </p>
+      <form id="profileForm" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line);">
+        <strong style="font-size:13px;">Your Profile, Socials &amp; Research Scholar Page</strong>
+        <div class="action-2">
+          <input id="profName" class="search-input" placeholder="Display name" />
+          <input id="profAffil" class="search-input" placeholder="Affiliation / Lab / Company" />
+          <select id="profTrack" class="pop-select" aria-label="NeurIPS Research Track">
+            <option>Any / Open</option>
+            <option>RL &amp; Agents</option>
+            <option>LLM Safety &amp; Alignment</option>
+            <option>Multimodal &amp; Vision</option>
+            <option>AI Systems &amp; Infra</option>
+            <option>Theory &amp; Optimization</option>
+            <option>Founders &amp; Applied AI</option>
+            <option>Bio &amp; Science AI</option>
+          </select>
+          <input id="profScholar" class="search-input" placeholder="Google Scholar / Semantic Scholar / ORCID URL" />
+          <input id="profX" class="search-input" placeholder="X / Twitter (@handle)" />
+          <input id="profGithub" class="search-input" placeholder="GitHub (github.com/handle)" />
+          <input id="profLinkedin" class="search-input" placeholder="LinkedIn (linkedin.com/in/handle)" />
+        </div>
+        <input id="profWeb" class="search-input" placeholder="Personal / Lab website, Hugging Face, or Bluesky URL" />
+        <div id="profPreview" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="profSavedMsg" style="font-size:11px;font-weight:600;color:var(--matcha-ink);"></span>
+          <button type="submit" class="btn btn-dark btn-rect">Save Profile &amp; Socials</button>
+        </div>
+      </form>
       <form id="refForm" style="display:flex;flex-direction:column;gap:8px;">
+        <strong style="font-size:13px;">Host First Table / EatClub Referral Links</strong>
         <label class="pop-field">First Table Referral URL
           <input id="refFT" type="url" class="search-input" style="margin-top:2px;" placeholder="https://www.firsttable.com.au/invite/your-code" />
         </label>
@@ -1712,9 +1839,104 @@
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
-    const VENUES = __VENUES_JSON__;
-    const TRAILS = __TRAILS_JSON__;
-    const EVENTS_SEED = __EVENTS_JSON__;
+    const DATASETS = {
+      sydney: { venues: __VENUES_JSON__, trails: __TRAILS_JSON__, events: __EVENTS_JSON__ },
+      melbourne: { venues: __MELBOURNE_VENUES_JSON__, trails: __MELBOURNE_TRAILS_JSON__, events: __MELBOURNE_EVENTS_JSON__ }
+    };
+    const CITY_META = {
+      sydney: {
+        slug: 'sydney',
+        name: 'Sydney',
+        chip: 'SYD//26 · __SYNCED_LABEL__',
+        kicker: '__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__',
+        title: "Find where's actually good in Sydney right now.",
+        copy: 'Community-cited NeurIPS & local spots, live Sydney opening & busy curves, 5-factor RestaurantBench scoring, on-platform food reels, and 50% off First Table & EatClub deals.',
+        benchHeading: 'Sydney RestaurantBench Leaderboard',
+        dealPartnerCityLbl: 'Verified Sydney EatClub & First Table Partners',
+        dealsHeading: '50% Off First Table & Up to 40% Off EatClub in Sydney',
+        footerTitle: 'wheresgood.food · Sydney Atlas',
+        footerMeta: '__VENUE_COUNT__ venues · __TOTAL_PINS__ total pins',
+        footerSubcopy: 'Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney. Download portable map packs anytime:',
+        totalCount: __VENUE_COUNT__,
+        multiCount: __MULTI_COUNT__,
+        center: [151.204, -33.8752],
+        hub: { lat: -33.8752, lng: 151.1997 },
+        hubShort: 'ICC',
+        coordStr: '33.8752°S 151.1997°E',
+        tz: 'Australia/Sydney',
+        tzShort: 'AEDT',
+        ftBase: 'https://www.firsttable.com.au/sydney',
+        ecBase: 'https://eatclub.com.au/sydney',
+        exports: {
+          fullKml: 'neurips_2026_sydney_food_google_mymaps.kml',
+          top10Kml: 'neurips_2026_sydney_food_top10.kml',
+          csv: 'neurips_2026_sydney_food.csv',
+          geo: 'neurips_2026_sydney_food.geojson'
+        },
+        areas: [
+          'Darling Harbour / ICC Sydney',
+          'CBD / Barangaroo / Circular Quay',
+          'Haymarket / Chinatown / Ultimo',
+          'Surry Hills / Darlinghurst',
+          'Pyrmont / Glebe',
+          'Newtown / Marrickville / Inner West',
+          'Bondi / Coogee / Eastern Suburbs'
+        ],
+        seedLists: [
+          { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
+          { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] }
+        ]
+      },
+      melbourne: {
+        slug: 'melbourne',
+        name: 'Melbourne',
+        chip: 'MEL//26 · __SYNCED_LABEL__',
+        kicker: '__MELBOURNE_VENUE_COUNT__ MELBOURNE SPOTS · VERIFIED __SYNCED_LABEL__',
+        title: "Find where's actually good in Melbourne right now.",
+        copy: 'CBD laneways, Fitzroy, Collingwood, Carlton, Richmond & Footscray picks, live Melbourne opening & busy curves, 5-factor RestaurantBench scoring, and on-platform TikTok & YouTube food reels.',
+        benchHeading: 'Melbourne RestaurantBench Leaderboard',
+        dealPartnerCityLbl: 'Verified Melbourne EatClub & First Table Partners',
+        dealsHeading: '50% Off First Table & Up to 40% Off EatClub in Melbourne',
+        footerTitle: 'wheresgood.food · Melbourne Atlas',
+        footerMeta: '__MELBOURNE_VENUE_COUNT__ venues · __MELBOURNE_TOTAL_PINS__ total pins',
+        footerSubcopy: 'Open-data Melbourne dining atlas synced from local curated guides and TikTok collections. Download portable map packs anytime:',
+        totalCount: __MELBOURNE_VENUE_COUNT__,
+        multiCount: __MELBOURNE_MULTI_COUNT__,
+        center: [144.969, -37.813],
+        hub: { lat: -37.8183, lng: 144.9671 },
+        hubShort: 'CBD',
+        coordStr: '37.8183°S 144.9671°E',
+        tz: 'Australia/Melbourne',
+        tzShort: 'AEDT',
+        ftBase: 'https://www.firsttable.com.au/melbourne',
+        ecBase: 'https://eatclub.com.au/melbourne',
+        exports: {
+          fullKml: 'melbourne_food_atlas_google_mymaps.kml',
+          top10Kml: 'melbourne_food_atlas_top10.kml',
+          csv: 'melbourne_food_atlas.csv',
+          geo: 'melbourne_food_atlas.geojson'
+        },
+        areas: [
+          'Melbourne CBD / Flinders Lane / Chinatown',
+          'Fitzroy / Gertrude & Brunswick St',
+          'Collingwood / Smith St',
+          'Carlton / Lygon St',
+          'South Yarra / Prahran / South Melbourne',
+          'Richmond / Victoria St (Little Saigon)',
+          'Footscray / Inner West'
+        ],
+        seedLists: [
+          { id: 'seed-melb-top', title: 'Melbourne Consensus Picks & Laneway Icons', desc: 'Most-cited CBD, Fitzroy & Collingwood coffee, pastries, ramen & wine bars.', author: '@wheresgood', vis: 'public', upvotes: 9, ids: [] }
+        ]
+      }
+    };
+    const initUrlParams = new URLSearchParams(window.location.search);
+    const initialCityParam = initUrlParams.get('city');
+    let activeCityKey = initialCityParam === 'melbourne' ? 'melbourne' : 'sydney';
+    let VENUES = DATASETS[activeCityKey].venues;
+    let TRAILS = DATASETS[activeCityKey].trails;
+    let EVENTS_SEED = DATASETS[activeCityKey].events;
+    let SEED_LISTS = CITY_META[activeCityKey].seedLists;
 
     const STYLE_URLS = {
       positron: 'https://tiles.openfreemap.org/styles/positron',
@@ -1726,7 +1948,33 @@
     const BUSY_LABELS = ['6a','7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p','6p','7p','8p','9p','10p'];
     const DIET_LABELS = { vegetarian:'Veg', halal_friendly:'Halal', gluten_free:'GF', walk_in:'Walk-in', groups_6_plus:'Groups 6+' };
 
+    let lastMatchRun = { tables: [], waiting: [] };
+    let lastDropScenarios = [];
+
+    const safeStore = (() => {
+      const mem = new Map();
+      const getJson = (key, fallback) => {
+        try {
+          const raw = window.localStorage.getItem(key);
+          if (raw !== null) return JSON.parse(raw);
+        } catch {
+          // Opaque origin (file://) or restricted storage falls back to memory
+        }
+        return mem.has(key) ? mem.get(key) : fallback;
+      };
+      const setJson = (key, val) => {
+        mem.set(key, val);
+        try {
+          window.localStorage.setItem(key, JSON.stringify(val));
+        } catch {
+          // Opaque origin / quota error — kept in memory
+        }
+      };
+      return { getJson, setJson };
+    })();
+
     const state = {
+      city: activeCityKey,
       tab: 'timeline',
       socialSub: 'meetups',
       exploreView: 'time',
@@ -1755,10 +2003,10 @@
       lbPicked: [],
       userLoc: null,
       mapStyle: 'positron',
-      saved: new Set(JSON.parse(localStorage.getItem('st_saved_v4') || '[]')),
-      tried: JSON.parse(localStorage.getItem('wg_tried_v6') || '{}'),
-      intents: JSON.parse(localStorage.getItem('wg_intents_v1') || '[]'),
-      userLists: JSON.parse(localStorage.getItem('wg_lists_v6') || '[]'),
+      saved: new Set(safeStore.getJson('st_saved_v4', [])),
+      tried: safeStore.getJson('wg_tried_v6', {}),
+      intents: safeStore.getJson('wg_intents_v1', []),
+      userLists: safeStore.getJson('wg_lists_v6', []),
       visitFilter: 'all',
       crewFilter: null,
       radarActive: false,
@@ -1768,15 +2016,15 @@
       dismissedRadarId: null,
       listPickerVenueId: null,
       showSheetListPromptFor: null,
-      visitPromptStore: JSON.parse(localStorage.getItem('wg_visit_prompts_v1') || '{"activeDwell":null,"prompts":[]}'),
-      reviewAlertsEnabled: JSON.parse(localStorage.getItem('wg_review_alerts_v1') || 'false'),
+      visitPromptStore: safeStore.getJson('wg_visit_prompts_v1', { activeDwell: null, prompts: [] }),
+      reviewAlertsEnabled: safeStore.getJson('wg_review_alerts_v1', false),
       forYouCrewKey: null,
       forYouNewOnly: false,
       forYouOpenNow: false,
-      disliked: new Set(JSON.parse(localStorage.getItem('wg_disliked_v1') || '[]')),
-      tasteDietaryLocks: (JSON.parse(localStorage.getItem('wg_taste_prefs_v1') || '{}').dietaryLocks) || [],
-      tasteMaxPrice: (JSON.parse(localStorage.getItem('wg_taste_prefs_v1') || '{}').maxPrice) || null,
-      waitReports: JSON.parse(localStorage.getItem('wg_wait_reports_v1') || '[]'),
+      disliked: new Set(safeStore.getJson('wg_disliked_v1', [])),
+      tasteDietaryLocks: (safeStore.getJson('wg_taste_prefs_v1', {}).dietaryLocks) || [],
+      tasteMaxPrice: (safeStore.getJson('wg_taste_prefs_v1', {}).maxPrice) || null,
+      waitReports: safeStore.getJson('wg_wait_reports_v1', []),
       wrappedOpen: false,
       pendingSharedMeal: null,
       groupMembersSelected: [],
@@ -1784,21 +2032,20 @@
       groupBudgetCap: '',
       pendingFocusReview: false,
       pendingPromptRating: null,
-      votes: new Set(JSON.parse(localStorage.getItem('wg_votes_v6') || '[]')),
-      calEvents: JSON.parse(localStorage.getItem('wg_cal_v6') || '[]'),
-      rsvps: JSON.parse(localStorage.getItem('st_rsvps_v4') || '{}'),
-      userMeetups: JSON.parse(localStorage.getItem('st_meetups_v4') || '[]'),
-      userMatches: JSON.parse(localStorage.getItem('st_matches_v5') || '[]'),
-      userMedia: JSON.parse(localStorage.getItem('st_media_v4') || '{}'),
-      verifications: JSON.parse(localStorage.getItem('wg_verifications_v1') || '{}'),
-      uxPulse: JSON.parse(localStorage.getItem('wg_ux_pulse_v1') || '{"rating":0,"note":""}'),
-      refs: JSON.parse(localStorage.getItem('st_refs_v5') || '{"ft":"https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426","ec":"https://links.eatclub.com.au/385HlFmjq3b"}')
+      votes: new Set(safeStore.getJson('wg_votes_v6', [])),
+      calEvents: safeStore.getJson('wg_cal_v6', []),
+      rsvps: safeStore.getJson('st_rsvps_v4', {}),
+      userMeetups: safeStore.getJson('st_meetups_v4', []),
+      userMatches: safeStore.getJson('st_matches_v5', []),
+      matchStates: safeStore.getJson('st_match_states_v6', {}),
+      labOpen: false,
+      sandbox: { active: false, scenarioId: null, profiles: [], states: {}, queue: [], nowMs: null },
+      userMedia: safeStore.getJson('st_media_v4', {}),
+      verifications: safeStore.getJson('wg_verifications_v1', {}),
+      uxPulse: safeStore.getJson('wg_ux_pulse_v1', { rating: 0, note: '' }),
+      refs: safeStore.getJson('st_refs_v5', { ft: 'https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426', ec: 'https://links.eatclub.com.au/385HlFmjq3b' }),
+      profile: safeStore.getJson('wg_profile_v6', { name: '', socials: {} })
     };
-
-    const SEED_LISTS = [
-      { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
-      { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] }
-    ];
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const INTENT_PRIORITY = { booking: 5, deal: 4, directions: 3, saved: 2, roulette: 1 };
@@ -2008,7 +2255,7 @@
         date: dateLbl
       };
       const nextMap = { ...state.tried, [venueId]: entry };
-      localStorage.setItem('wg_tried_v6', JSON.stringify(nextMap));
+      safeStore.setJson('wg_tried_v6', nextMap);
       state.tried = nextMap;
       return entry;
     }
@@ -2021,7 +2268,7 @@
         return null;
       }
       target.ids = exists ? target.ids.filter(x => x !== venueId) : [...target.ids, venueId];
-      localStorage.setItem('wg_lists_v6', JSON.stringify(state.userLists));
+      safeStore.setJson('wg_lists_v6', state.userLists);
       const v = byId.get(venueId);
       showToast(exists ? `Removed ${v?.name || 'spot'} from "${target.title}"` : `Added ${v?.name || 'spot'} to "${target.title}"`);
       renderAll();
@@ -2032,7 +2279,7 @@
       if (!cleanTitle || !venueIds.length) return null;
       const item = { id: 'ul-' + Date.now(), title: cleanTitle, desc: desc || 'Custom Sydney revisit list.', author: '@you', vis: 'private', upvotes: 1, ids: Array.from(new Set(venueIds)).slice(0, 100) };
       state.userLists.unshift(item);
-      localStorage.setItem('wg_lists_v6', JSON.stringify(state.userLists));
+      safeStore.setJson('wg_lists_v6', state.userLists);
       renderAll();
       showToast(`Saved list "${cleanTitle}"`);
       return item;
@@ -2521,11 +2768,15 @@
       return null;
     }
     function safeEmbedUrl(raw) {
-      const safe = safeHttpUrl(raw);
-      if (!safe) return null;
-      return /^https:\/\/(?:www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}|www\.tiktok\.com\/embed\/v2\/\d{10,24}|www\.instagram\.com\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?)(?:[?#]|$)/.test(safe)
-        ? safe
-        : null;
+      try {
+        const u = new URL(String(raw ?? '').trim());
+        if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash) return null;
+        const host = u.hostname.toLowerCase();
+        if (host === 'www.youtube-nocookie.com' && /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) return u.toString();
+        if (host === 'www.tiktok.com' && /^\/embed\/v2\/\d{10,24}$/.test(u.pathname)) return u.toString();
+        if (host === 'www.instagram.com' && /^\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?$/.test(u.pathname)) return u.toString();
+      } catch {}
+      return null;
     }
     function safePhotoSrc(raw) {
       const s = String(raw ?? '').trim();
@@ -2585,7 +2836,7 @@
         img.src = objUrl;
       });
     }
-    const byId = new Map(VENUES.map(v => [v.id, v]));
+    let byId = new Map(VENUES.map(v => [v.id, v]));
 
     /* Sonner-Style Toast Manager */
     let toastIdSeq = 0;
@@ -2689,22 +2940,107 @@
       return hit ? { free: false, title: hit.title } : { free: true };
     }
 
+    const socialUtil = (() => {
+      const safeUrl = (raw) => {
+        if (!raw) return '';
+        const t = String(raw).trim();
+        if (!t) return '';
+        const sm = t.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+        if (sm && sm[1].toLowerCase() !== 'http' && sm[1].toLowerCase() !== 'https') return '';
+        if (!sm && (!t.includes('.') || /\s/.test(t))) return '';
+        try {
+          const u = new URL(sm ? t : 'https://' + t);
+          if (u.username || u.password) return '';
+          return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') ? u.toString() : '';
+        } catch { return ''; }
+      };
+      const normX = (raw) => {
+        if (!raw) return '';
+        let t = String(raw).trim();
+        if (/^(https?:\/\/)?(www\.)?(x\.com|twitter\.com)\//i.test(t)) {
+          const u = safeUrl(t); if (!u) return '';
+          t = (new URL(u).pathname.split('/').filter(Boolean)[0]) || '';
+        }
+        const c = t.replace(/^@+/, '');
+        return /^[A-Za-z0-9_]{1,20}$/.test(c) ? '@' + c : '';
+      };
+      const normGh = (raw) => {
+        if (!raw) return '';
+        const t = String(raw).trim();
+        if (/^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(t)) return 'https://github.com/' + t.replace(/^@+/, '');
+        const u = safeUrl(t); if (!u) return '';
+        const h = new URL(u).hostname;
+        return (h === 'github.com' || h.endsWith('.github.com')) ? u : '';
+      };
+      const normLi = (raw) => {
+        if (!raw) return '';
+        const t = String(raw).trim();
+        const m = t.match(/^(?:\/?(?:in|company)\/)?@?([A-Za-z0-9_-]{2,100})\/?$/);
+        if (m && !t.includes('.')) return 'https://www.linkedin.com/' + (t.replace(/^\/+/,'').startsWith('company/') ? 'company' : 'in') + '/' + m[1];
+        const u = safeUrl(t); if (!u) return '';
+        const h = new URL(u).hostname;
+        return (h === 'linkedin.com' || h.endsWith('.linkedin.com')) ? u : '';
+      };
+      const normalize = (raw) => {
+        if (!raw) return undefined;
+        const out = {};
+        const aff = String(raw.affiliation || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+        const trk = String(raw.researchTrack || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+        const xh = normX(raw.xHandle);
+        const sch = safeUrl(raw.scholarUrl);
+        const gh = normGh(raw.githubUrl);
+        const li = normLi(raw.linkedinUrl);
+        const web = safeUrl(raw.websiteUrl);
+        if (aff) out.affiliation = aff;
+        if (trk && trk !== 'Any / Open') out.researchTrack = trk;
+        if (xh) out.xHandle = xh;
+        if (sch) out.scholarUrl = sch;
+        if (gh) out.githubUrl = gh;
+        if (li) out.linkedinUrl = li;
+        if (web) out.websiteUrl = web;
+        return Object.keys(out).length ? out : undefined;
+      };
+      const badgesHtml = (raw, extraTrack) => {
+        const s = normalize({ ...(raw || {}), researchTrack: raw?.researchTrack || extraTrack });
+        if (!s) return '';
+        const pills = [];
+        if (s.affiliation) pills.push(`<span class="badge badge-neutral">${esc(s.affiliation)}</span>`);
+        if (s.researchTrack) pills.push(`<span class="badge badge-accent-soft">${esc(s.researchTrack)}</span>`);
+        if (s.scholarUrl) {
+          const sl = s.scholarUrl.toLowerCase();
+          const lbl = sl.includes('scholar.google.') ? 'Google Scholar' : sl.includes('semanticscholar.org') ? 'Semantic Scholar' : sl.includes('orcid.org') ? 'ORCID' : sl.includes('openreview.net') ? 'OpenReview' : sl.includes('arxiv.org') ? 'arXiv' : 'Scholar';
+          pills.push(`<a href="${esc(s.scholarUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-accent-soft" style="text-decoration:none;">🎓 ${esc(lbl)}</a>`);
+        }
+        if (s.xHandle) pills.push(`<a href="${esc('https://x.com/' + encodeURIComponent(s.xHandle.slice(1)))}" target="_blank" rel="noopener noreferrer" class="badge badge-ink" style="text-decoration:none;">${esc(s.xHandle)}</a>`);
+        if (s.githubUrl) pills.push(`<a href="${esc(s.githubUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-neutral" style="text-decoration:none;">GitHub</a>`);
+        if (s.linkedinUrl) pills.push(`<a href="${esc(s.linkedinUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-neutral" style="text-decoration:none;">LinkedIn</a>`);
+        if (s.websiteUrl) {
+          const wl = s.websiteUrl.toLowerCase();
+          const wlbl = wl.includes('huggingface.co') ? 'Hugging Face' : wl.includes('bsky.app') ? 'Bluesky' : wl.includes('instagram.com') ? 'Instagram' : 'Website';
+          pills.push(`<a href="${esc(s.websiteUrl)}" target="_blank" rel="noopener noreferrer" class="badge badge-neutral" style="text-decoration:none;">${esc(wlbl)}</a>`);
+        }
+        return pills.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">${pills.join('')}</div>` : '';
+      };
+      return { normalize, badgesHtml };
+    })();
     function fmtHour(h) {
       const n = ((h % 24) + 24) % 24, hr = Math.floor(n), mn = Math.round((n - hr) * 60);
       const ap = hr >= 12 ? 'PM' : 'AM', h12 = hr % 12 === 0 ? 12 : hr % 12;
       return mn === 0 ? `${h12}:00 ${ap}` : `${h12}:${String(mn).padStart(2,'0')} ${ap}`;
     }
 
-    function getSydneyClock() {
+    function getSydneyClock(atDate) {
+      const m = CITY_META[state.city];
+      const target = atDate || new Date();
       try {
-        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: m.tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(target);
         const wd = (parts.find(p => p.type === 'weekday') || {}).value || 'Sun';
         const hr = Number((parts.find(p => p.type === 'hour') || {}).value || 12) % 24;
         const mn = Number((parts.find(p => p.type === 'minute') || {}).value || 0);
         const idx = Math.max(0, DAY_NAMES.findIndex(d => wd.startsWith(d)));
-        return { dayIndex: idx, hourFloat: hr + mn / 60, hourInt: hr, label: `${fmtHour(hr + mn/60)} AEDT` };
+        return { dayIndex: idx, hourFloat: hr + mn / 60, hourInt: hr, label: `${fmtHour(hr + mn/60)} ${m.tzShort}` };
       } catch {
-        const d = new Date();
+        const d = target;
         return { dayIndex: d.getDay(), hourFloat: d.getHours() + d.getMinutes()/60, hourInt: d.getHours(), label: fmtHour(d.getHours()) };
       }
     }
@@ -2751,9 +3087,9 @@
       };
     }
 
-    function openStatusFor(v) {
+    function openStatusFor(v, atDate) {
       if (v.business_status === 'CLOSED_PERMANENTLY') return { open: false, label: 'Permanently closed' };
-      const clk = getSydneyClock(), meta = hoursMetaFor(v);
+      const clk = getSydneyClock(atDate), meta = hoursMetaFor(v);
       const today = meta.schedule[String(clk.dayIndex)] || [];
       const prev = meta.schedule[String((clk.dayIndex + 6) % 7)] || [];
       for (const [, e] of prev) {
@@ -2810,18 +3146,20 @@
       if (!u) return false;
       const safe = safeHttpUrl(u);
       if (!safe) return false;
-      return !safe.endsWith('firsttable.com.au/sydney') && !safe.endsWith('eatclub.com.au/sydney');
+      return !safe.endsWith('firsttable.com.au/sydney') && !safe.endsWith('eatclub.com.au/sydney') &&
+        !safe.endsWith('firsttable.com.au/melbourne') && !safe.endsWith('eatclub.com.au/melbourne');
     }
     function dealUrl(platform, hubUrl) {
-      const fallbackDefault = platform === 'first_table' ? DEFAULT_FT_REF : DEFAULT_EC_REF;
-      const custom = platform === 'first_table' ? (state.refs.ft || DEFAULT_FT_REF) : (state.refs.ec || DEFAULT_EC_REF);
+      const m = CITY_META[state.city];
+      const fallbackDefault = platform === 'first_table' ? (state.city === 'melbourne' ? m.ftBase : DEFAULT_FT_REF) : (state.city === 'melbourne' ? m.ecBase : DEFAULT_EC_REF);
+      const custom = platform === 'first_table' ? (state.refs.ft || fallbackDefault) : (state.refs.ec || fallbackDefault);
       if (isCustomRef(custom)) return { url: safeHttpUrl(custom) || fallbackDefault, isRef: true };
       return { url: safeHttpUrl(hubUrl) || fallbackDefault, isRef: true };
     }
 
     function getFiltered() {
       const q = state.search.trim().toLowerCase();
-      const origin = state.userLoc || { lat: -33.8752, lng: 151.1997 };
+      const origin = state.userLoc || CITY_META[state.city].hub;
       return VENUES.filter(v => {
         if (v.tier === 'hq') return state.tab === 'map';
         if (state.activeListIds && !state.activeListIds.includes(v.id)) return false;
@@ -2832,6 +3170,7 @@
         if (state.benchTier !== 'all' && computeBench(v).tier !== state.benchTier) return false;
         if (state.source !== 'all') {
           if (state.source === 'deal') { if (!v.deal) return false; }
+          else if (state.source === 'bookable') { if (!v.booking_url && !v.opentable_rid && !(v.sources || []).includes('opentable')) return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
         }
         if (state.creator !== 'all' && !(v.handles || []).some(h => h.handle === state.creator)) return false;
@@ -2852,7 +3191,7 @@
     }
 
     function cardHtml(v, idx = 0, rec = null) {
-      const origin = state.userLoc || { lat: -33.8752, lng: 151.1997 };
+      const origin = state.userLoc || CITY_META[state.city].hub;
       const km = haversineKm(origin.lat, origin.lng, v.lat, v.lng);
       const distLbl = km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
       const isSaved = state.saved.has(v.id);
@@ -2860,6 +3199,7 @@
       const os = openStatusFor(v);
       const bench = computeBench(v);
       const handles = (v.handles || []).slice(0, 3);
+      const videoCount = (v.youtube_videos || []).length + (v.tiktok_videos || []).length + (v.instagram_reels || []).length + (state.userMedia[v.id] || []).length;
       const photoBadge = isClosed
         ? '<span class="badge badge-closed">Closed</span>'
         : v.deal
@@ -2896,6 +3236,7 @@
               ${!isClosed && rec && rec.matchPercent ? `<span class="badge badge-accent-soft">✨ ${rec.matchPercent}% match</span>` : ''}
               ${!isClosed && (bench.tier === 'Must Visit' || bench.tier === 'Need to Try') ? `<span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : 'badge-accent'}">${bench.score} · ${bench.grade}</span>` : ''}
               ${v.citations > 0 ? `<span class="badge badge-neutral">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
+              ${videoCount > 0 ? `<span class="badge badge-accent">${videoCount} video${videoCount > 1 ? 's' : ''}</span>` : ''}
               ${v.google_rating ? `<span class="badge badge-honey"><span style="color:var(--honey);display:inline-flex;">${starSvg}</span> ${Number(v.google_rating).toFixed(1)}</span>` : ''}
               ${!isClosed && bench.reviewCount > 0 ? `<span class="badge badge-matcha-soft"><span style="color:var(--matcha);display:inline-flex;">${starSvg}</span> ${bench.avgUserRating}.0 (1)${bench.photoCount > 0 ? ` <span style="display:inline-flex;">${camSvg}</span>` : ''}</span>` : ''}
               ${(() => { const w = !isClosed ? aggregateLiveWaits()[v.id] : null; return w ? `<span class="badge ${w.dominantTier === 'no_wait' ? 'badge-matcha-soft' : w.dominantTier === 'wait_15' ? 'badge-honey' : 'badge-rush'}">⏱ ${esc(w.label)}</span>` : ''; })()}
@@ -2921,23 +3262,83 @@
         </article>`;
     }
 
-    const cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
-    const creatorMap = new Map();
-    VENUES.forEach(v => (v.handles || []).forEach(h => {
-      const list = creatorMap.get(h.handle) || [];
-      if (!list.some(x => x.id === v.id)) list.push(v);
-      creatorMap.set(h.handle, list);
-    }));
-    const sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
+    let cuisines = [];
+    let creatorMap = new Map();
+    let sortedCreators = [];
 
-    const creatorOpts = '<option value="all">Any recommender</option>' + sortedCreators.map(([h, list]) => `<option value="${esc(h)}">${esc(h)} (${list.length})</option>`).join('');
-    document.getElementById('fCreator').innerHTML = creatorOpts;
-    document.getElementById('mfCreator').innerHTML = creatorOpts;
-    document.getElementById('benchCuisineFilter').innerHTML = '<option value="All">All Cuisines</option>' + cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    document.getElementById('tmCuisine').innerHTML = cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    const venueOpts = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`).join('');
-    document.getElementById('mVenue').innerHTML = venueOpts;
-    document.getElementById('impVenue').innerHTML = venueOpts;
+    function rebuildCityIndexes(city) {
+      VENUES = DATASETS[city].venues || [];
+      TRAILS = DATASETS[city].trails || [];
+      EVENTS_SEED = DATASETS[city].events || [];
+      SEED_LISTS = CITY_META[city].seedLists || [];
+      byId = new Map(VENUES.map(v => [v.id, v]));
+      cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
+      creatorMap = new Map();
+      VENUES.forEach(v => (v.handles || []).forEach(h => {
+        const list = creatorMap.get(h.handle) || [];
+        if (!list.some(x => x.id === v.id)) list.push(v);
+        creatorMap.set(h.handle, list);
+      }));
+      sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
+
+      const creatorOpts = '<option value="all">Any recommender</option>' + sortedCreators.map(([h, list]) => `<option value="${esc(h)}">${esc(h)} (${list.length})</option>`).join('');
+      document.getElementById('fCreator').innerHTML = creatorOpts;
+      document.getElementById('mfCreator').innerHTML = creatorOpts;
+      document.getElementById('benchCuisineFilter').innerHTML = '<option value="All">All Cuisines</option>' + cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      document.getElementById('tmCuisine').innerHTML = cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      document.getElementById('tmArea').innerHTML = (CITY_META[city].areas || []).map(a => `<option>${esc(a)}</option>`).join('');
+      const venueOpts = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`).join('');
+      document.getElementById('mVenue').innerHTML = venueOpts;
+      document.getElementById('impVenue').innerHTML = venueOpts;
+    }
+
+    function setCity(nextCity, isInit = false) {
+      const target = CITY_META[nextCity] ? nextCity : 'sydney';
+      state.city = target;
+      if (!isInit) {
+        state.cuisine = 'All';
+        state.creator = 'all';
+        state.activeListIds = null;
+        state.roulettePickId = null;
+        state.azLetter = 'All';
+        try {
+          const u = new URL(window.location.href);
+          if (target === 'melbourne') u.searchParams.set('city', 'melbourne');
+          else u.searchParams.delete('city');
+          window.history.replaceState({}, '', u.toString());
+        } catch {}
+      }
+      rebuildCityIndexes(target);
+      const m = CITY_META[target];
+      document.querySelectorAll('#citySwitcher .city-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.city === target);
+      });
+      document.getElementById('telemetryChip').textContent = m.chip;
+      document.getElementById('heroKickerText').textContent = m.kicker;
+      document.getElementById('heroTitle').textContent = m.title;
+      document.getElementById('heroCopy').textContent = m.copy;
+      document.getElementById('telTotal').textContent = String(m.totalCount);
+      document.getElementById('telMulti').textContent = String(m.multiCount);
+      document.getElementById('benchHeading').textContent = m.benchHeading;
+      document.getElementById('dealPartnerCityLbl').textContent = m.dealPartnerCityLbl;
+      document.getElementById('dealsHeading').textContent = m.dealsHeading;
+      document.getElementById('footerTitle').textContent = m.footerTitle;
+      document.getElementById('footerMetaCounts').textContent = m.footerMeta;
+      document.getElementById('footerSubcopy').textContent = m.footerSubcopy;
+      document.getElementById('footerKmlFull').href = m.exports.fullKml;
+      document.getElementById('footerKmlTop10').href = m.exports.top10Kml;
+      document.getElementById('footerCsv').href = m.exports.csv;
+      document.getElementById('footerGeo').href = m.exports.geo;
+
+      if (map) {
+        map.easeTo({ center: m.center, zoom: 13.1, duration: isInit ? 0 : 480 });
+        updateMapData(getFiltered());
+      }
+      if (!isInit) {
+        renderAll();
+        showToast(`Switched to ${m.name} Atlas`);
+      }
+    }
 
     function renderCuisineStrip() {
       const el = document.getElementById('cuisineStrip');
@@ -2949,6 +3350,7 @@
     let map = null, mapLoaded = false;
 
     function buildGeoJson(list) {
+      const hubShort = CITY_META[state.city].hubShort;
       return {
         type: 'FeatureCollection',
         features: list.map(v => ({
@@ -2958,7 +3360,7 @@
             hot_30d: v.hot_30d ? 1 : 0, is_hq: v.tier === 'hq' ? 1 : 0,
             is_closed: v.business_status === 'CLOSED_PERMANENTLY' ? 1 : 0,
             has_deal: v.deal ? 1 : 0,
-            label: v.tier === 'hq' ? 'ICC' : (v.citations > 0 ? `${v.citations}x` : (v.google_rating ? Number(v.google_rating).toFixed(1) : '1'))
+            label: v.tier === 'hq' ? hubShort : (v.citations > 0 ? `${v.citations}x` : (v.google_rating ? Number(v.google_rating).toFixed(1) : '1'))
           },
           geometry: { type: 'Point', coordinates: [v.lng, v.lat] }
         }))
@@ -3023,17 +3425,31 @@
     function initMap() {
       const shell = document.getElementById('mapShell');
       document.getElementById('timelineMapSlot').appendChild(shell);
-      map = new maplibregl.Map({
-        container: 'vectorMap',
-        style: STYLE_URLS[state.mapStyle],
-        center: [151.204, -33.8752],
-        zoom: 13.1,
-        attributionControl: false
-      });
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-      map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
-      map.on('style.load', () => { mapLoaded = true; addMapLayers(); updateMapData(getFiltered()); });
-      map.on('load', () => { mapLoaded = true; addMapLayers(); updateMapData(getFiltered()); });
+      const canvasEl = document.getElementById('vectorMap');
+      if (typeof maplibregl === 'undefined' || !maplibregl || typeof maplibregl.Map !== 'function') {
+        if (canvasEl) {
+          canvasEl.innerHTML = '<div style="height:100%;min-height:260px;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted);font-size:12.5px;background:var(--surface-subtle);">Interactive map tiles require network / WebGL access. All Explore cards, Lists, Table Drops, Bench, and Deals remain active locally.</div>';
+        }
+        return;
+      }
+      try {
+        map = new maplibregl.Map({
+          container: 'vectorMap',
+          style: STYLE_URLS[state.mapStyle],
+          center: CITY_META[state.city].center,
+          zoom: 13.1,
+          attributionControl: false
+        });
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+        map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+        map.on('style.load', () => { mapLoaded = true; addMapLayers(); updateMapData(getFiltered()); });
+        map.on('load', () => { mapLoaded = true; addMapLayers(); updateMapData(getFiltered()); });
+      } catch {
+        map = null;
+        if (canvasEl) {
+          canvasEl.innerHTML = '<div style="height:100%;min-height:260px;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted);font-size:12.5px;background:var(--surface-subtle);">Interactive map preview unavailable in this browser context. All atlas filters, Lists, and Table Drops work normally.</div>';
+        }
+      }
     }
 
     function updateMapData(list) {
@@ -3096,7 +3512,7 @@
             <strong style="font-size:13.5px;">${esc(v.name)}</strong>
           </div>
           <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">
-            ${esc(v.neighborhood)} · ${v.walk_min}m from ICC · <span style="color:${os.open ? 'var(--matcha-ink)' : 'var(--muted)'};font-weight:600;">${esc(os.label)}</span>${recMatch && recMatch.reasons?.[0] ? ` · ${esc(recMatch.reasons[0])}` : ''}
+            ${esc(v.neighborhood)} · ${v.walk_min}m from ${esc(CITY_META[state.city].hubShort)} · <span style="color:${os.open ? 'var(--matcha-ink)' : 'var(--muted)'};font-weight:600;">${esc(os.label)}</span>${recMatch && recMatch.reasons?.[0] ? ` · ${esc(recMatch.reasons[0])}` : ''}
           </div>
         </div>
         <div style="display:flex;gap:6px;">
@@ -3152,8 +3568,10 @@
       const triedEntry = state.tried[v.id];
       const existingReviewPhoto = triedEntry && safePhotoSrc(triedEntry.photo) ? safePhotoSrc(triedEntry.photo) : '';
       const ytVids = v.youtube_videos || [];
+      const ttVids = v.tiktok_videos || [];
+      const igReels = v.instagram_reels || [];
       const customMedia = state.userMedia[v.id] || [];
-      const totalVids = ytVids.length + customMedia.length;
+      const totalVids = ytVids.length + ttVids.length + igReels.length + customMedia.length;
       const reviews = v.featured_reviews || [];
       const verif = state.verifications[v.id];
       const ratingDescs = { 1: '1 · Skip', 2: '2 · Meh', 3: '3 · Solid', 4: '4 · Great', 5: '5 · Must Visit' };
@@ -3265,7 +3683,17 @@
             </div>
             <div class="action-2">
               <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
-              <a href="${esc(safeHttpUrl(v.booking_url || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-accent btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
+              <select id="sheetBookGuests" class="search-input" aria-label="Number of guests">
+                <option value="1">1 guest (Solo)</option>
+                <option value="2" selected>2 guests</option>
+                <option value="4">4 guests</option>
+                <option value="6">6 guests (Group)</option>
+              </select>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <a id="sheetPrimaryBookLink" href="${esc(safeHttpUrl(v.booking_url || v.urls.opentable_search || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-accent btn-rect" style="flex:1 1 180px;">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve on OpenTable AU'}</a>
+              <a id="sheetOpenTableLink" href="${esc(safeHttpUrl(v.urls.opentable_search) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-rect">OpenTable</a>
+              <a id="sheetResyLink" href="${esc(safeHttpUrl(v.urls.resy_search) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-rect">Resy</a>
             </div>
             <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
           </div>
@@ -3425,10 +3853,49 @@
           ` : ''}
 
           <div class="action-2" style="--s-i:5;">
-            <a href="${esc(safeHttpUrl(v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect">Exact Pin (Google Maps)</a>
+            <a href="${esc(safeHttpUrl(v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect">Open in Google Maps</a>
             <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="directions" data-intent-vid="${esc(v.id)}" class="btn btn-rect">Walk from Here</a>
             <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
-            <a href="${esc(safeHttpUrl(v.urls.tiktok_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">TikTok #Tag Videos</a>
+            <a href="${esc(safeHttpUrl(v.urls.tiktok_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">TikTok Places</a>
+          </div>
+
+          <!-- Cross-Platform Dining Apps, Reviews, Delivery & Ride -->
+          <div class="panel" style="--s-i:5;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Reviews, Guides, Delivery &amp; Ride</span>
+              <span style="font-size:10px;color:var(--muted);">Yelp · OpenTable · Zomato · Foursquare · TripAdvisor</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;font-size:11.5px;">
+              <a href="${esc(safeHttpUrl((v.integrations?.yelp?.url) || v.urls.yelp_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">Yelp AU ${v.integrations?.yelp?.rating ? '· ' + Number(v.integrations.yelp.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">${v.integrations?.yelp?.reviewCount ? Number(v.integrations.yelp.reviewCount) + ' reviews' : 'Reviews & photos →'}</div>
+              </a>
+              <a id="sheetOpenTableTile" href="${esc(safeHttpUrl(v.urls.opentable_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid rgba(200,40,107,.28);border-radius:10px;padding:7px 9px;background:var(--accent-soft);text-decoration:none;color:var(--accent-ink);">
+                <div style="font-weight:700;">OpenTable ${v.integrations?.opentable?.rating ? '· ' + Number(v.integrations.opentable.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;opacity:.85;">Live AU booking →</div>
+              </a>
+              <a href="${esc(safeHttpUrl((v.integrations?.zomato?.url) || v.urls.zomato_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">Zomato ${v.integrations?.zomato?.rating ? '· ' + Number(v.integrations.zomato.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">${v.integrations?.zomato?.rating ? 'Archived score' : 'Exited AU · archive'}</div>
+              </a>
+              <a href="${esc(safeHttpUrl((v.integrations?.foursquare?.url) || v.urls.foursquare_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">Foursquare ${v.integrations?.foursquare?.rating ? '· ' + Number(v.integrations.foursquare.rating).toFixed(1) : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">City Guide &amp; tips →</div>
+              </a>
+              <a href="${esc(safeHttpUrl((v.integrations?.tripadvisor?.url) || v.urls.tripadvisor_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">TripAdvisor ${v.integrations?.tripadvisor?.rating ? '· ' + Number(v.integrations.tripadvisor.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">Traveler reviews →</div>
+              </a>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:11px;">
+              <a href="${esc(safeHttpUrl(v.urls.broadsheet_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Broadsheet</a>
+              <a href="${esc(safeHttpUrl(v.urls.goodfood_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Good Food</a>
+              <a href="${esc(safeHttpUrl(v.urls.timeout_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Time Out</a>
+              <a href="${esc(safeHttpUrl(v.urls.ubereats_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-deal" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Eats</a>
+              <a href="${esc(safeHttpUrl(v.urls.doordash_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">DoorDash</a>
+              <a href="${esc(safeHttpUrl(v.urls.uber_ride) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Ride</a>
+              <a href="${esc(safeHttpUrl(v.urls.osm_map) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">OpenStreetMap</a>
+            </div>
           </div>
 
           <!-- 1-Tap Crowd Verification (@cynnystudio UX testing mindset) -->
@@ -3458,7 +3925,23 @@
                   <span style="color:var(--muted);white-space:nowrap;">${esc(yt.author)}</span>
                 </div>
               </div>`).join('')}
-            ${customMedia.filter(m => safeEmbedUrl(m.embedUrl)).map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" referrerpolicy="no-referrer" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
+            ${ttVids.filter(tt => safeEmbedUrl(tt.embedUrl)).map(tt => `
+              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);">
+                <iframe src="${esc(safeEmbedUrl(tt.embedUrl))}" title="${esc(tt.caption || v.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <div style="padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;border-top:1px solid var(--line);">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(tt.caption || 'TikTok food pick')}</span>
+                  ${safeHttpUrl(tt.url) ? `<a href="${esc(safeHttpUrl(tt.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;white-space:nowrap;">${esc(tt.author || '@tiktok')} ↗</a>` : `<span style="color:var(--muted);white-space:nowrap;">${esc(tt.author || '@tiktok')}</span>`}
+                </div>
+              </div>`).join('')}
+            ${igReels.filter(ig => safeEmbedUrl(ig.embedUrl)).map(ig => `
+              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);">
+                <iframe src="${esc(safeEmbedUrl(ig.embedUrl))}" title="${esc(ig.caption || v.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <div style="padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;border-top:1px solid var(--line);">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ig.caption || 'Instagram Reel')}</span>
+                  ${safeHttpUrl(ig.url) ? `<a href="${esc(safeHttpUrl(ig.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;white-space:nowrap;">${esc(ig.author || 'Instagram')} ↗</a>` : `<span style="color:var(--muted);white-space:nowrap;">${esc(ig.author || 'Instagram')}</span>`}
+                </div>
+              </div>`).join('')}
+            ${customMedia.filter(m => safeEmbedUrl(m.embedUrl)).map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
             <form id="sheetEmbedForm" style="display:flex;gap:6px;">
               <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste TikTok /video/ID or IG /reel/CODE..." />
               <button type="submit" class="btn btn-dark btn-rect">Embed</button>
@@ -3551,15 +4034,48 @@
       attachDrag(document.getElementById('sheetHeadDrag'));
 
       const updateBookCal = () => {
+        const dtVal = (document.getElementById('sheetBookTime')?.value || '2026-12-08T19:00').trim();
+        const guestsVal = Math.max(1, Math.min(20, Number(document.getElementById('sheetBookGuests')?.value || 2)));
+        const dtParam = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dtVal) ? `${dtVal}:00` : '2026-12-08T19:00:00';
+        const datePart = dtParam.slice(0, 10);
+
+        if (v.urls?.opentable_search) {
+          try {
+            const otU = new URL(v.urls.opentable_search);
+            otU.searchParams.set('covers', String(guestsVal));
+            otU.searchParams.set('dateTime', dtParam);
+            const otHref = safeHttpUrl(otU.toString()) || '#';
+            const otLink = document.getElementById('sheetOpenTableLink');
+            const otTile = document.getElementById('sheetOpenTableTile');
+            if (otLink) otLink.href = otHref;
+            if (otTile) otTile.href = otHref;
+            if (!v.booking_url) {
+              const pri = document.getElementById('sheetPrimaryBookLink');
+              if (pri) pri.href = otHref;
+            }
+          } catch {}
+        }
+        if (v.urls?.resy_search) {
+          try {
+            const resyU = new URL(v.urls.resy_search);
+            resyU.searchParams.set('date', datePart);
+            resyU.searchParams.set('seats', String(guestsVal));
+            const resyLink = document.getElementById('sheetResyLink');
+            if (resyLink) resyLink.href = safeHttpUrl(resyU.toString()) || '#';
+          } catch {}
+        }
+
         const el = document.getElementById('sheetCalBadge');
         if (!el) return;
         if (!state.calEvents.length) { el.innerHTML = '<button type="button" id="sheetSyncCalLink" style="border:0;background:none;color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer;padding:0;font-size:11px;">Sync .ics calendar to check if you are free</button>'; document.getElementById('sheetSyncCalLink').onclick = () => document.getElementById('calModal').classList.add('open'); return; }
-        const ms = Date.parse(document.getElementById('sheetBookTime').value + ':00+11:00');
+        const ms = Date.parse(dtVal + ':00+11:00');
         const chk = checkCalFree(ms, 90);
         el.innerHTML = chk.free ? '<span class="badge badge-matcha-soft">Calendar Free at this time</span>' : `<span class="badge badge-rush">Busy: ${esc(chk.title)}</span>`;
       };
       updateBookCal();
       document.getElementById('sheetBookTime').onchange = updateBookCal;
+      const guestsSel = document.getElementById('sheetBookGuests');
+      if (guestsSel) guestsSel.onchange = updateBookCal;
       document.getElementById('sheetCloseBtn').onclick = closeVenueSheet;
       document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
       document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
@@ -3815,7 +4331,7 @@
         delBtn.onclick = () => {
           delete state.tried[v.id];
           state.showSheetListPromptFor = null;
-          localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+          safeStore.setJson('wg_tried_v6', state.tried);
           renderAll();
           openVenueSheet(v);
           showToast(`Removed review for ${v.name}`);
@@ -3900,7 +4416,7 @@
         }
         errEl.classList.add('hidden');
         state.userMedia[v.id] = [emb, ...(state.userMedia[v.id] || [])];
-        localStorage.setItem('st_media_v4', JSON.stringify(state.userMedia));
+        safeStore.setJson('st_media_v4', state.userMedia);
         showToast('Embedded video on ' + v.name);
         openVenueSheet(v);
       };
@@ -3926,7 +4442,7 @@
       const wasSaved = state.saved.has(id);
       if (wasSaved) state.saved.delete(id);
       else state.saved.add(id);
-      localStorage.setItem('st_saved_v4', JSON.stringify(Array.from(state.saved)));
+      safeStore.setJson('st_saved_v4', Array.from(state.saved));
       if (!wasSaved) {
         recordIntent(id, 'saved');
       }
@@ -3952,7 +4468,7 @@
       const prev = existing;
       if (wasTried) {
         delete state.tried[id];
-        localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+        safeStore.setJson('wg_tried_v6', state.tried);
       } else {
         upsertTriedVisit(id, { rating: 5, note: '' });
       }
@@ -3966,7 +4482,7 @@
         showToast(wasTried ? `Unmarked ${v.name}` : `Marked ${v.name} visited`, () => {
           if (wasTried && prev) state.tried[id] = prev;
           else delete state.tried[id];
-          localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+          safeStore.setJson('wg_tried_v6', state.tried);
           renderAll();
         });
       }
@@ -4209,22 +4725,22 @@
       document.getElementById('dealPartnerCount').textContent = dealVenues.length;
       document.getElementById('matchSummary').textContent = `${nonHq.length} / ${totalNonHq}`;
       document.getElementById('matchSummaryMob').textContent = `${nonHq.length} spots`;
-      document.getElementById('applyMobFiltersBtn').textContent = `Show ${nonHq.length} Sydney Spots`;
+      document.getElementById('applyMobFiltersBtn').textContent = `Show ${nonHq.length} ${CITY_META[state.city].name} Spots`;
 
       // Animated Telemetry Strip & Map HUD Clock
       document.getElementById('telOpenNow').textContent = openNowCount;
       document.getElementById('telDeals').textContent = dealVenues.length;
       const pct = Math.max(0.08, Math.min(1, openNowCount / Math.max(1, totalVenues.length)));
       document.getElementById('telOpenBar').style.transform = `scaleX(${pct.toFixed(3)})`;
-      document.getElementById('mapHudClock').textContent = `33.8752°S 151.1997°E · ${getSydneyClock().label}`;
+      document.getElementById('mapHudClock').textContent = `${CITY_META[state.city].coordStr} · ${getSydneyClock().label}`;
 
       const ftMain = dealUrl('first_table');
       const ecMain = dealUrl('eatclub');
       document.getElementById('ftMeetupRefBtn').href = ftMain.url;
       document.getElementById('ftDealBtn').href = ftMain.url;
-      document.getElementById('ftDealBtn').textContent = ftMain.isRef ? 'First Table · Host Referral Active' : 'Browse First Table Sydney';
+      document.getElementById('ftDealBtn').textContent = ftMain.isRef ? 'First Table · Host Referral Active' : `Browse First Table ${CITY_META[state.city].name}`;
       document.getElementById('ecDealBtn').href = ecMain.url;
-      document.getElementById('ecDealBtn').textContent = ecMain.isRef ? 'EatClub · Host Referral Active' : 'Browse EatClub Sydney';
+      document.getElementById('ecDealBtn').textContent = ecMain.isRef ? 'EatClub · Host Referral Active' : `Browse EatClub ${CITY_META[state.city].name}`;
       const refBadge = document.getElementById('refStatusBadge');
       if (ftMain.isRef || ecMain.isRef) {
         refBadge.textContent = 'Host Referral Active';
@@ -4341,9 +4857,10 @@
           ctxEl.textContent = `Showing all ${nonHq.length} matching spots`;
           tlBucketsEl.innerHTML = nonHq.length
             ? `<div class="grid-3">${nonHq.map((v, i) => cardHtml(v, i)).join('')}</div>`
-            : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters. Try turning off Open Now or resetting filters.</div>';
+            : `<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No ${CITY_META[state.city].name} spots match your active filters. Try turning off Open Now or resetting filters.</div>`;
         } else {
-          ctxEl.textContent = 'Curated by Sydney dining window';
+          ctxEl.textContent = `Curated by ${CITY_META[state.city].name} dining window`;
+          const hubShort = CITY_META[state.city].hubShort;
           if (tasteProfile.signalCount > 0 && forYouRecs.length > 0) {
             forYouEl.classList.remove('hidden');
             forYouEl.innerHTML = `
@@ -4362,10 +4879,10 @@
             forYouEl.innerHTML = '';
           }
           const buckets = [
-            { tag: '07:00 – 11:00 AEDT', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & flaky croissants before keynotes', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
-            { tag: '11:30 – 15:00 AEDT', title: 'Quick Lunch Walk (<18m from ICC)', sub: 'Fast dumplings, pork rolls, laksa & seafood', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts'].includes(v.cuisine)).slice(0, 6) },
-            { tag: '18:00 – 22:30 AEDT', title: 'Dinner, Steakhouses & Group Banquets', sub: 'Book-ahead icons & 50% off First Table sittings', items: dining.filter(v => ['Steakhouse & Grill','French & Italian','Chinese & Cantonese','Korean','Japanese'].includes(v.cuisine)).slice(0, 6) },
-            { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Post-poster sweet runs & basement bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) }
+            { tag: '07:00 – 11:00 AEDT', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & flaky croissants', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
+            { tag: '11:30 – 15:00 AEDT', title: `Quick Lunch Walk (<18m from ${hubShort})`, sub: 'Fast dumplings, banh mi, laksa & casual plates', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts'].includes(v.cuisine)).slice(0, 6) },
+            { tag: '18:00 – 22:30 AEDT', title: 'Dinner, Steakhouses & Group Banquets', sub: 'Book-ahead icons & evening favourites', items: dining.filter(v => ['Steakhouse & Grill','French & Italian','Chinese & Cantonese','Korean','Japanese'].includes(v.cuisine)).slice(0, 6) },
+            { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Late sweet runs & cocktail/wine bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) }
           ].filter(b => b.items.length > 0);
           tlBucketsEl.innerHTML = buckets.length ? buckets.map(b => `
             <div>
@@ -4374,7 +4891,7 @@
                 <span style="font-size:12px;color:var(--muted);">${b.sub}</span>
               </div>
               <div class="grid-3">${b.items.map((v, i) => cardHtml(v, i)).join('')}</div>
-            </div>`).join('') : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters.</div>';
+            </div>`).join('') : `<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No ${CITY_META[state.city].name} spots match your active filters.</div>`;
         }
       }
 
@@ -4782,7 +5299,7 @@
           gOpts.push({ id: 'crew:' + c.key, label: '@' + c.name, crewKey: c.key });
         }
         (state.userMatches || []).slice(0, 6).forEach((m, idx) => {
-          gOpts.push({ id: 'drop:' + idx, label: m.name, cuisines: [m.cuisine], area: m.area, budget: m.budget, dietary: m.dietary });
+          gOpts.push({ id: 'drop:' + idx, label: m.name || m.displayName, cuisines: m.preferredCuisines || (m.cuisine ? [m.cuisine] : []), area: m.area, budget: m.budgetTier || m.budget, dietary: m.dietary });
         });
         if (!gOpts.length) {
           gOpts.push({ id: 'preset:veg', label: 'Vegetarian Friend', dietary: 'Vegetarian', budget: '$$' }, { id: 'preset:icc', label: 'ICC Poster Crew ($–$$)', cuisines: ['Malaysian', 'Japanese'], area: 'Haymarket', budget: '$$' });
@@ -4822,18 +5339,442 @@
           </div>`;
       }
 
-      document.getElementById('matchList').innerHTML = state.userMatches.length ? state.userMatches.map(m => `
-        <div class="panel">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-            <strong>${esc(m.name)}</strong><span class="mono" style="color:var(--accent);">${esc(m.window)}</span>
+      const dropEngine = (() => {
+        const SLOT_ISO = {
+          'Mon Dec 7 · 8:00 AM Coffee Drop': ['2026-12-07T08:00:00+11:00', 'coffee', 60, false],
+          'Mon Dec 7 · 7:00 PM Dinner Drop': ['2026-12-07T19:00:00+11:00', 'dinner', 120, false],
+          'Tue Dec 8 · 12:30 PM Lunch Drop': ['2026-12-08T12:30:00+11:00', 'lunch', 90, false],
+          'Tue Dec 8 · 7:00 PM Dinner Drop': ['2026-12-08T19:00:00+11:00', 'dinner', 120, false],
+          'Wed Dec 9 · 12:30 PM Lunch Drop': ['2026-12-09T12:30:00+11:00', 'lunch', 90, false],
+          'Wed Dec 9 · 7:00 PM Dinner Drop': ['2026-12-09T19:00:00+11:00', 'dinner', 120, false],
+          'Thu Dec 10 · 7:30 PM Late Dinner Drop': ['2026-12-10T19:30:00+11:00', 'dinner', 120, false],
+          'Fri Dec 11 · 5:30 PM First Table 50% Drop': ['2026-12-11T17:30:00+11:00', 'dinner', 120, true],
+          'Sat Dec 12 · 10:00 AM Post-NeurIPS Brunch Drop': ['2026-12-12T10:00:00+11:00', 'brunch', 90, false]
+        };
+        const AREAS = {
+          'Darling Harbour / ICC Sydney': { short: 'Darling Harbour', lat: -33.8752, lng: 151.1997, kw: ['darling harbour','darling square','icc','barangaroo'], adj: ['Haymarket / Chinatown / Ultimo','CBD / Barangaroo / Circular Quay','Pyrmont / Glebe'] },
+          'CBD / Barangaroo / Circular Quay': { short: 'CBD & Barangaroo', lat: -33.8665, lng: 151.2065, kw: ['cbd','barangaroo','circular quay','wynyard','martin place','the rocks'], adj: ['Darling Harbour / ICC Sydney','Haymarket / Chinatown / Ultimo','Surry Hills / Darlinghurst','Pyrmont / Glebe'] },
+          'Haymarket / Chinatown / Ultimo': { short: 'Haymarket / Chinatown', lat: -33.8792, lng: 151.2043, kw: ['haymarket','chinatown','ultimo','darling square','thai town'], adj: ['Darling Harbour / ICC Sydney','CBD / Barangaroo / Circular Quay','Surry Hills / Darlinghurst','Pyrmont / Glebe'] },
+          'Surry Hills / Darlinghurst': { short: 'Surry Hills', lat: -33.8832, lng: 151.2135, kw: ['surry hills','darlinghurst','potts point','paddington','chippendale'], adj: ['CBD / Barangaroo / Circular Quay','Haymarket / Chinatown / Ultimo','Newtown / Marrickville / Inner West'] },
+          'Pyrmont / Glebe': { short: 'Pyrmont / Glebe', lat: -33.8725, lng: 151.1912, kw: ['pyrmont','glebe','blackwattle bay','stanmore'], adj: ['Darling Harbour / ICC Sydney','Haymarket / Chinatown / Ultimo','CBD / Barangaroo / Circular Quay','Newtown / Marrickville / Inner West'] },
+          'Newtown / Marrickville / Inner West': { short: 'Inner West', lat: -33.8981, lng: 151.1782, kw: ['newtown','marrickville','chippendale','stanmore','alexandria'], adj: ['Pyrmont / Glebe','Surry Hills / Darlinghurst'] },
+          'Bondi / Coogee / Eastern Suburbs': { short: 'Eastern Suburbs', lat: -33.8908, lng: 151.2743, kw: ['bondi','north bondi','coogee','paddington','woolloomooloo'], adj: ['Surry Hills / Darlinghurst'] }
+        };
+        const COMP_VIBES = new Set([
+          'Casual research chat (no pitch decks)::Solo traveller friendly table',
+          'Casual research chat (no pitch decks)::Founders, AI infra & engineering',
+          'Foodie deep-dive (split the best dishes)::Post-poster late-night bite & drinks',
+          'Foodie deep-dive (split the best dishes)::Solo traveller friendly table'
+        ]);
+        const budgetLv = (t) => t === '$' ? 1 : t === '$$$' ? 3 : t === '$$$$' ? 4 : 2;
+        const parseSlot = (win) => {
+          const r = SLOT_ISO[win] || ['2026-12-08T19:00:00+11:00', 'dinner', 120, false];
+          const ms = Date.parse(r[0]);
+          const parts = (win || '').split('·');
+          return { timeWindow: win, startsAtIso: r[0], startsAtMs: ms, revealAtMs: ms - 7200000, dateGroup: (parts[0]||'NeurIPS').trim(), timeLabel: (parts[1]||'7:00 PM').replace(/(Coffee|Lunch|Dinner|Late Dinner|First Table 50%|Post-NeurIPS Brunch) Drop/,'').trim() || '7:00 PM', mealType: r[1], duration: r[2], firstTablePref: r[3] };
+        };
+        const normalize = (m, idx) => {
+          const name = m.displayName || m.name || 'Diner';
+          const cuisines = Array.isArray(m.preferredCuisines) ? m.preferredCuisines : (m.cuisine ? [m.cuisine] : ['Malaysian & SE Asian']);
+          const socials = socialUtil.normalize(m.socials);
+          const track = String(m.researchTrack || socials?.researchTrack || '').trim();
+          return {
+            id: m.id || ('st-' + idx + '-' + name.toLowerCase().replace(/[^a-z0-9]/g,'')),
+            displayName: name,
+            handle: m.handle || ('@' + (name.toLowerCase().replace(/[^a-z0-9]/g,'') || 'diner')),
+            area: m.area || 'Haymarket / Chinatown / Ultimo',
+            lookingFor: m.lookingFor || m.looking || 'Casual research chat (no pitch decks)',
+            preferredCuisines: cuisines,
+            timeWindow: m.timeWindow || m.window || 'Tue Dec 8 · 7:00 PM Dinner Drop',
+            groupSize: Number(m.groupSize || m.size || 4),
+            budgetTier: m.budgetTier || m.budget || '$$',
+            dietary: m.dietary || 'No restrictions',
+            firstTableOptIn: m.firstTableOptIn !== undefined ? Boolean(m.firstTableOptIn) : true,
+            researchTrack: track && track !== 'Any / Open' ? track : undefined,
+            savedVenueIds: Array.isArray(m.savedVenueIds) ? m.savedVenueIds : [],
+            triedVenueIds: Array.isArray(m.triedVenueIds) ? m.triedVenueIds : [],
+            vibeNote: m.vibeNote || m.note || 'In Sydney for NeurIPS week!',
+            socials,
+            createdAt: m.createdAt || (1796500000000 + idx)
+          };
+        };
+        const scorePair = (a, b) => {
+          if (a.id === b.id) return { ok: false, score: 0, blocker: 'Same attendee' };
+          if (a.timeWindow !== b.timeWindow) return { ok: false, score: 0, blocker: 'Different drop time slot' };
+          if (Math.abs(budgetLv(a.budgetTier) - budgetLv(b.budgetTier)) >= 2) return { ok: false, score: 0, blocker: `Budget mismatch (${a.budgetTier} vs ${b.budgetTier})` };
+          if ((a.groupSize === 2) !== (b.groupSize === 2)) return { ok: false, score: 0, blocker: '1-on-1 vs group table preference' };
+          let s = 25;
+          const am = AREAS[a.area];
+          if (a.area === b.area) s += 25; else if (am && am.adj.includes(b.area)) s += 14; else s += 4;
+          const ov = a.preferredCuisines.filter(c => b.preferredCuisines.includes(c)).length;
+          s += ov >= 2 ? 20 : ov === 1 ? 14 : 0;
+          if (a.lookingFor === b.lookingFor) s += 15;
+          else if (COMP_VIBES.has(`${a.lookingFor}::${b.lookingFor}`) || COMP_VIBES.has(`${b.lookingFor}::${a.lookingFor}`)) s += 9;
+          else s += 4;
+          s += budgetLv(a.budgetTier) === budgetLv(b.budgetTier) ? 8 : 3;
+          const dA = a.dietary || 'No restrictions', dB = b.dietary || 'No restrictions';
+          s += (dA === dB || dA === 'No restrictions' || dB === 'No restrictions') ? 5 : ((dA==='Vegan'&&dB==='Vegetarian')||(dA==='Vegetarian'&&dB==='Vegan')) ? 4 : 2;
+          s += (a.firstTableOptIn && b.firstTableOptIn) ? 2 : (!a.firstTableOptIn && !b.firstTableOptIn) ? 1 : 0;
+          const tA = (a.researchTrack || a.socials?.researchTrack || '').trim();
+          const tB = (b.researchTrack || b.socials?.researchTrack || '').trim();
+          if (tA && tB && tA !== 'Any / Open' && tB !== 'Any / Open' && tA.toLowerCase() === tB.toLowerCase()) s += 6;
+          const score = Math.min(99, s);
+          return { ok: score >= 55, score, blocker: score < 55 ? `Score ${score}% < 55%` : null };
+        };
+        const pickVenues = (members, timeWindow, limit = 3) => {
+          const spec = parseSlot(timeWindow);
+          const slotDate = new Date(spec.startsAtMs);
+          const areaCounts = new Map();
+          members.forEach(m => areaCounts.set(m.area, (areaCounts.get(m.area) || 0) + 1));
+          const consArea = Array.from(areaCounts.entries()).sort((a,b)=>b[1]-a[1])[0]?.[0] || members[0].area;
+          const am = AREAS[consArea] || AREAS['Darling Harbour / ICC Sydney'];
+          const cCounts = new Map();
+          members.forEach(m => new Set(m.preferredCuisines).forEach(c => cCounts.set(c, (cCounts.get(c)||0)+1)));
+          const rest = Array.from(new Set(members.map(m => m.dietary).filter(d => d && d !== 'No restrictions')));
+          const hasVeg = rest.includes('Vegetarian') || rest.includes('Vegan'), hasHalal = rest.includes('Halal-friendly'), hasGf = rest.includes('Gluten-free');
+          const minB = Math.min(...members.map(m => budgetLv(m.budgetTier)));
+          const ftOk = members.length <= 4 && (members.filter(m => m.firstTableOptIn).length > members.length / 2 || spec.firstTablePref);
+          const cands = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && v.business_status !== 'CLOSED_PERMANENTLY' && v.business_status !== 'CLOSED_TEMPORARILY');
+          return cands.map(v => {
+            let fs = 0, reasons = [], dietSafe = true;
+            const os = openStatusFor(v, slotDate);
+            if (os.open) { fs += 25; reasons.push(`Open at ${spec.timeLabel}`); } else fs -= 40;
+            const morn = v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants';
+            if ((spec.mealType === 'coffee' || spec.mealType === 'brunch') && morn) fs += 5;
+            else if ((spec.mealType === 'coffee' || spec.mealType === 'brunch') && (v.cuisine === 'Steakhouse & Grill' || v.cuisine === 'Pubs & Wine Bars')) fs -= 25;
+            else if (spec.mealType === 'dinner' && (morn || v.cuisine === 'Gelato & Desserts')) fs -= 20;
+            else fs += 5;
+            const cc = cCounts.get(v.cuisine) || 0;
+            if (cc >= 2) { fs += 25; reasons.push(v.cuisine); } else if (cc === 1) { fs += 15; reasons.push(v.cuisine); }
+            const hood = `${v.neighborhood} ${v.address}`.toLowerCase();
+            const dKm = haversineKm(am.lat, am.lng, v.lat, v.lng);
+            if (am.kw.some(k => hood.includes(k)) || dKm <= 1.2) { fs += 20; reasons.push(am.short); }
+            else if (dKm <= 2.5) fs += 12; else fs += 4;
+            const tags = v.dietary_tags || [], hay = `${v.name} ${v.tips || ''}`.toLowerCase();
+            if (hasVeg) { if (tags.includes('vegetarian')) { fs += 20; reasons.push('Veg-friendly'); } else { fs -= (v.cuisine==='Steakhouse & Grill'||v.cuisine==='Seafood & Oysters') ? 35 : 15; dietSafe = false; } }
+            if (hasHalal) { if (tags.includes('halal_friendly')) { fs += 20; reasons.push('Halal-friendly'); } else { fs -= /\b(pork|bacon|ham|prosciutto)\b/.test(hay) ? 25 : 12; dietSafe = false; } }
+            if (hasGf) { if (tags.includes('gluten_free')) { fs += 15; reasons.push('GF'); } else { fs -= 10; dietSafe = false; } }
+            const diff = budgetLv(v.price) - minB;
+            const hasFT = (v.deal?.platforms || []).includes('first_table'), hasEC = (v.deal?.platforms || []).includes('eatclub');
+            if (diff <= 0) fs += diff === 0 ? 15 : 12; else if (diff === 1) fs += (ftOk && hasFT) ? 12 : 2; else fs -= 25;
+            if (ftOk) { if (hasFT) { fs += 15; reasons.push(v.deal.badge); } else if (hasEC) { fs += 12; reasons.push(v.deal.badge); } }
+            if (members.length >= 6 && tags.includes('groups_6_plus')) fs += 8;
+            const savedByNames = members.filter(m => m.savedVenueIds.includes(v.id)).map(m => m.displayName.split(/\s+/)[0] || m.displayName);
+            const triedByCount = members.filter(m => m.triedVenueIds.includes(v.id)).length;
+            if (savedByNames.length >= 2) { fs += 18; reasons.push(`Saved by ${savedByNames.length}`); }
+            else if (savedByNames.length === 1) { fs += 8; reasons.push(`${savedByNames[0]}'s wishlist`); }
+            if (members.length > 0 && triedByCount === members.length) fs -= 22;
+            else if (members.length > 0 && triedByCount > members.length / 2) fs -= 10;
+            const benchScore = computeBench(v).score;
+            fs += Math.round(benchScore / 10);
+            return { venue: v, fitScore: fs, benchScore, openAtSlot: os.open, openLabel: os.label, dietarySafe: dietSafe, reasons: reasons.slice(0, 4), savedByNames };
+          }).sort((a,b) => b.fitScore - a.fitScore || b.benchScore - a.benchScore || a.venue.id.localeCompare(b.venue.id)).slice(0, limit);
+        };
+        const generateIcebreakers = (lookingFor, cuisines, venueName) => {
+          const list = [
+            `What NeurIPS paper, demo, or hallway takeaway surprised you most today?`,
+            `First order at ${venueName || 'the table'}: ${cuisines[0] || 'chef special'} — split family-style or solo mains?`
+          ];
+          if (/founder|infra/i.test(lookingFor || '')) list.push('What training/eval bottleneck would you fix in 2027?');
+          else list.push('Favourite meal in your home city vs Sydney so far?');
+          return list;
+        };
+        const run = (rawProfiles, states, nowMs) => {
+          const profiles = rawProfiles.map(normalize).sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+          const buckets = new Map();
+          profiles.forEach(p => { const k = `${p.timeWindow}::${p.groupSize===2?'1':'g'}`; const arr = buckets.get(k) || []; arr.push(p); buckets.set(k, arr); });
+          const tables = [], waiting = [];
+          buckets.forEach((bList) => {
+            const win = bList[0].timeWindow, is1 = bList[0].groupSize === 2, spec = parseSlot(win);
+            const byPId = new Map(bList.map(p => [p.id, p])), assigned = new Set();
+            const statesW = Object.values(states || {}).filter(s => s.timeWindow === win);
+            const decMap = new Map(), avoidPairs = new Set();
+            statesW.forEach(st => {
+              const ents = Object.entries(st.confirmations || {});
+              const ids = ents.map(([id]) => id);
+              ents.forEach(([pid, r]) => {
+                if (r === 'declined') {
+                  const set = decMap.get(pid) || new Set(); set.add(st.matchKey); decMap.set(pid, set);
+                  ids.forEach(oid => { if (oid !== pid) { avoidPairs.add(`${pid}::${oid}`); avoidPairs.add(`${oid}::${pid}`); } });
+                }
+              });
+            });
+            const canJoin = (cand, cur, mKey) => {
+              if (assigned.has(cand.id) || (mKey && decMap.get(cand.id)?.has(mKey))) return { ok: false, avg: 0 };
+              let sum = 0;
+              for (const m of cur) {
+                if (avoidPairs.has(`${cand.id}::${m.id}`)) return { ok: false, avg: 0 };
+                const c = scorePair(m, cand); if (!c.ok) return { ok: false, avg: 0 }; sum += c.score;
+              }
+              return { ok: true, avg: sum / cur.length };
+            };
+            const fill = (init, target, mKey) => {
+              const cur = [...init];
+              while (cur.length < target) {
+                let best = null, bestAvg = -1;
+                for (const c of bList) { const chk = canJoin(c, cur, mKey); if (chk.ok && chk.avg > bestAvg) { bestAvg = chk.avg; best = c; } }
+                if (!best) break;
+                cur.push(best); assigned.add(best.id);
+              }
+              return cur;
+            };
+            const finalize = (members, target, ftCap, mKey, st) => {
+              if (members.length < 2) { members.forEach(m => assigned.delete(m.id)); return; }
+              const picks = pickVenues(members, win, 3);
+              let sel = picks[0] || null;
+              if (st?.venueId) sel = picks.find(p => p.venue.id === st.venueId) || sel;
+              const confs = st?.confirmations || {};
+              const mObjs = members.map((p, idx) => {
+                let sum = 0, cnt = 0;
+                members.forEach(o => { if (o.id !== p.id) { sum += scorePair(p, o).score; cnt++; } });
+                return { profile: p, seat: idx + 1, status: confs[p.id] === 'confirmed' ? 'confirmed' : 'pending', fit: cnt ? Math.round(sum / cnt) : 0 };
+              });
+              const confCount = mObjs.filter(m => m.status === 'confirmed').length;
+              const allConf = mObjs.length >= (is1 ? 2 : 3) && confCount === mObjs.length;
+              const isRevealed = nowMs >= spec.revealAtMs || allConf || Boolean(st?.revealedEarly);
+              const cal = checkCalFree(spec.startsAtMs, spec.duration);
+              const areaCounts = new Map();
+              members.forEach(m => areaCounts.set(m.area, (areaCounts.get(m.area)||0)+1));
+              const consArea = Array.from(areaCounts.entries()).sort((a,b)=>b[1]-a[1])[0][0];
+              const wishlistMap = new Map();
+              members.forEach(m => {
+                const fn = m.displayName.split(/\s+/)[0] || m.displayName;
+                Array.from(new Set(m.savedVenueIds || [])).forEach(vid => {
+                  const vn = byId.get(vid)?.name;
+                  if (!vn) return;
+                  const entry = wishlistMap.get(vid) || { venueId: vid, venueName: vn, savedByNames: [] };
+                  entry.savedByNames.push(fn);
+                  wishlistMap.set(vid, entry);
+                });
+              });
+              const sharedSavedVenues = Array.from(wishlistMap.values()).filter(x => x.savedByNames.length >= 2).sort((a,b) => b.savedByNames.length - a.savedByNames.length).slice(0, 4);
+              const cuisinesList = Array.from(new Set(members.flatMap(m => m.preferredCuisines || [])));
+              const ftApplied = members.length <= 4 && (ftCap || Boolean(sel?.venue.deal?.platforms?.includes('first_table')));
+              const status = st?.bookingStatus === 'booked' ? 'booked' : (confCount >= 2 || allConf) ? 'confirmed' : members.length >= target ? 'full' : members.length >= (is1 ? 2 : 3) ? 'ready' : 'forming';
+              const icebreakers = generateIcebreakers(members[0]?.lookingFor, cuisinesList, isRevealed ? sel?.venue.name : undefined);
+              const summaryVenue = isRevealed && sel ? `${sel.venue.name} (${sel.venue.address})` : `Secret spot in ${AREAS[consArea]?.short || consArea} (unlocks 2h prior)`;
+              const shareSummary = `NeurIPS Table (${win}) — ${mObjs.length}/${target} seated at ${summaryVenue}. Attendees: ${mObjs.map(x => x.profile.displayName).join(', ')}`;
+              tables.push({ matchKey: mKey, timeWindow: win, spec, targetSeats: target, ftCap, ftApplied, status, members: mObjs, confCount, allConf, isRevealed, selectedVenue: sel, venuePicks: picks, areaShort: AREAS[consArea]?.short || consArea, sharedSavedVenues, icebreakers, shareSummary, captainHandle: st?.captainHandle, bookingStatus: st?.bookingStatus || 'unbooked', bookingNote: st?.bookingNote, messages: st?.messages || [], cal, avgFit: Math.round(mObjs.reduce((a,m)=>a+m.fit,0)/mObjs.length) });
+            };
+            statesW.forEach(st => {
+              const active = Object.entries(st.confirmations || {}).filter(([pid, r]) => r !== 'declined' && byPId.has(pid) && !assigned.has(pid)).map(([pid]) => byPId.get(pid)).filter(p => (p.groupSize === 2) === is1);
+              if (!active.length) return;
+              const seed = active[0], ftCap = !is1 && (seed.firstTableOptIn || spec.firstTablePref), target = is1 ? 2 : ftCap ? Math.min(4, Math.max(2, seed.groupSize)) : seed.groupSize >= 6 ? 6 : 4;
+              const ret = [seed]; assigned.add(seed.id);
+              active.slice(1).forEach(x => { if (ret.length < target && canJoin(x, ret, st.matchKey).ok) { ret.push(x); assigned.add(x.id); } });
+              finalize(fill(ret, target, st.matchKey), target, ftCap, st.matchKey, st);
+            });
+            bList.forEach(seed => {
+              if (assigned.has(seed.id)) return;
+              const mKey = `${win}::${seed.id}`;
+              if (decMap.get(seed.id)?.has(mKey)) return;
+              assigned.add(seed.id);
+              const ftCap = !is1 && (seed.firstTableOptIn || spec.firstTablePref), target = is1 ? 2 : ftCap ? Math.min(4, Math.max(2, seed.groupSize)) : seed.groupSize >= 6 ? 6 : 4;
+              finalize(fill([seed], target, mKey), target, ftCap, mKey, states[mKey]);
+            });
+            bList.forEach(p => {
+              if (assigned.has(p.id)) return;
+              const peers = bList.filter(o => o.id !== p.id);
+              let reason = peers.length ? 'All compatible tables full or preference mismatch' : 'First in slot — waiting for 1+ match';
+              if (decMap.get(p.id)?.size) reason = 'Declined / left previous table';
+              else if (peers.length) {
+                const blockers = peers.map(o => scorePair(p, o).blocker).filter(Boolean);
+                if (blockers.length) reason = blockers[0];
+              }
+              waiting.push({ profile: p, reason });
+            });
+          });
+          return { tables, waiting };
+        };
+        const SCENARIOS = [
+          { id: 'haymarket-4', label: '4-Person First Table Dinner', badge: '4/4 Full', nowMs: Date.parse('2026-12-08T15:00:00+11:00'), profiles: [
+            { id: 's1-you', displayName: 'You (Demo)', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Chinese & Cantonese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, researchTrack: 'RL & Agents', savedVenueIds: ['chat-thai-haymarket','auvers-haymarket'], vibeNote: 'RL & agents track — down for laksa.' },
+            { id: 's1-priya', displayName: 'Priya Nair', area: 'Darling Harbour / ICC Sydney', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Japanese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, researchTrack: 'LLM Safety & Alignment', savedVenueIds: ['chat-thai-haymarket'], vibeNote: 'Safety researcher staying by ICC.', socials: { affiliation: 'Mila / Montreal', researchTrack: 'LLM Safety & Alignment', xHandle: '@priyanair_ai', scholarUrl: 'https://scholar.google.com/citations?user=priyanair_demo', githubUrl: 'https://github.com/priyanair-ml' } },
+            { id: 's1-marcus', displayName: 'Marcus Chen', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Solo traveller friendly table', preferredCuisines: ['Chinese & Cantonese','Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, researchTrack: 'RL & Agents', savedVenueIds: ['chat-thai-haymarket','mr-wong'], triedVenueIds: ['bornga'], vibeNote: 'Keen to split dumplings & roti.', socials: { affiliation: 'NUS AI Lab', researchTrack: 'RL & Agents', scholarUrl: 'https://www.semanticscholar.org/author/Marcus-Chen-Demo', linkedinUrl: 'https://www.linkedin.com/in/marcus-chen-ai' } },
+            { id: 's1-elena', displayName: 'Elena Rostova', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Vietnamese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, researchTrack: 'Multimodal & Vision', vibeNote: 'Down for early 50% First Table.', socials: { affiliation: 'ETH Zurich', researchTrack: 'Multimodal & Vision', scholarUrl: 'https://openreview.net/profile?id=~Elena_Rostova_Demo', xHandle: '@erostova_ml' } }
+          ] },
+          { id: 'forming-waitlist', label: 'Forming + Waitlist Backfill', badge: '2/4 + Waitlist', nowMs: Date.parse('2026-12-08T15:00:00+11:00'), profiles: [
+            { id: 's2-you', displayName: 'You (Demo)', area: 'Surry Hills / Darlinghurst', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['French & Italian','Japanese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: false, researchTrack: 'AI Systems & Infra', savedVenueIds: ['pellegrino-2000'] },
+            { id: 's2-mei', displayName: 'Mei Lin', area: 'Surry Hills / Darlinghurst', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['French & Italian','Chinese & Cantonese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: false, researchTrack: 'AI Systems & Infra', savedVenueIds: ['pellegrino-2000'] },
+            { id: 's2-a', displayName: 'Sora Takahashi', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-b', displayName: 'Liam OConnor', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-c', displayName: 'Amina Yusuf', area: 'Darling Harbour / ICC Sydney', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-d', displayName: 'Noah Kim', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-wl', displayName: 'Chloe Park (Waitlist)', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true, vibeNote: 'Waitlist ready to backfill any dropout!' }
+          ] },
+          { id: 'dietary-stress', label: 'Dietary & Budget Stress Test', badge: 'Veg/Halal/$$$', nowMs: Date.parse('2026-12-10T18:15:00+11:00'), profiles: [
+            { id: 's3-v1', displayName: 'Tessa Bloom', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Vietnamese','Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$', dietary: 'Vegan', firstTableOptIn: false },
+            { id: 's3-v2', displayName: 'Arjun Mehta', area: 'CBD / Barangaroo / Circular Quay', preferredCuisines: ['Vietnamese','Chinese & Cantonese'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$', dietary: 'Vegetarian', firstTableOptIn: false },
+            { id: 's3-h1', displayName: 'Zayd Al-Mansoor', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'Halal-friendly', firstTableOptIn: true },
+            { id: 's3-h2', displayName: 'Fatima Hassan', area: 'Darling Harbour / ICC Sydney', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'Halal-friendly', firstTableOptIn: true },
+            { id: 's3-st', displayName: 'Victor Sterling', area: 'Bondi / Coogee / Eastern Suburbs', preferredCuisines: ['Steakhouse & Grill'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false }
+          ] },
+          { id: 'coffee-1on1-dinner-6', label: '1-on-1 Coffee + 6p Dinner', badge: '2p + 6p Split', nowMs: Date.parse('2026-12-07T07:00:00+11:00'), profiles: [
+            { id: 's4-c1', displayName: 'Maya Lin', area: 'Surry Hills / Darlinghurst', lookingFor: 'Quiet 1-on-1 specialty coffee', preferredCuisines: ['Coffee & Brunch','Bakery & Croissants'], timeWindow: 'Mon Dec 7 · 8:00 AM Coffee Drop', groupSize: 2, budgetTier: '$', dietary: 'No restrictions', firstTableOptIn: false, researchTrack: 'LLM Safety & Alignment', savedVenueIds: ['reuben-hills','single-o'] },
+            { id: 's4-c2', displayName: 'Ethan Brooks', area: 'Surry Hills / Darlinghurst', lookingFor: 'Quiet 1-on-1 specialty coffee', preferredCuisines: ['Coffee & Brunch'], timeWindow: 'Mon Dec 7 · 8:00 AM Coffee Drop', groupSize: 2, budgetTier: '$', dietary: 'No restrictions', firstTableOptIn: false, researchTrack: 'LLM Safety & Alignment', savedVenueIds: ['reuben-hills'] },
+            { id: 's4-g1', displayName: 'Grace Wu', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['Chinese & Cantonese','French & Italian'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 6, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's4-g2', displayName: 'Lucas Meyer', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['Chinese & Cantonese','Steakhouse & Grill'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 6, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's4-g3', displayName: 'Sofia Rossi', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Post-poster late-night bite & drinks', preferredCuisines: ['French & Italian','Chinese & Cantonese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 6, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's4-g4', displayName: 'Daniel Cho', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['Chinese & Cantonese','Japanese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 6, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's4-g5', displayName: 'Nadia Novak', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Solo traveller friendly table', preferredCuisines: ['Chinese & Cantonese','French & Italian'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 6, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's4-g6', displayName: 'Samir Roy', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['Chinese & Cantonese','Steakhouse & Grill'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 6, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false }
+          ] },
+          { id: 'secret-reveal', label: 'Secret Reveal Countdown (T-4h)', badge: 'Reveal Test', nowMs: Date.parse('2026-12-08T15:00:00+11:00'), profiles: [
+            { id: 's5-1', displayName: 'You (Demo)', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['French & Italian','Chinese & Cantonese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true },
+            { id: 's5-2', displayName: 'Clara Moreau', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['French & Italian','Japanese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true },
+            { id: 's5-3', displayName: 'Owen Wright', area: 'CBD / Barangaroo / Circular Quay', lookingFor: 'Solo traveller friendly table', preferredCuisines: ['French & Italian','Chinese & Cantonese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true },
+            { id: 's5-4', displayName: 'Yuna Park', area: 'Darling Harbour / ICC Sydney', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['French & Italian','Korean'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true }
+          ] }
+        ];
+        return { normalize, scorePair, parseSlot, run, SCENARIOS };
+      })();
+
+      const activeDropProfiles = state.sandbox.active ? state.sandbox.profiles : state.userMatches;
+      const activeDropStates = state.sandbox.active ? state.sandbox.states : state.matchStates;
+      const dropNowMs = (state.sandbox.active && state.sandbox.nowMs) ? state.sandbox.nowMs : Date.now();
+      const matchRun = dropEngine.run(activeDropProfiles, activeDropStates, dropNowMs);
+      lastMatchRun = matchRun;
+      lastDropScenarios = dropEngine.SCENARIOS;
+
+      document.getElementById('subCntDrops').textContent = matchRun.tables.length;
+      document.getElementById('cntSocial').textContent = allMeetups.length + matchRun.tables.length;
+      document.getElementById('toggleLabBtn').textContent = state.sandbox.active ? 'Match Test Lab (Sandbox Active)' : state.labOpen ? 'Close Test Matching Lab' : 'Test Matching Lab';
+      document.getElementById('matchLabPanel').classList.toggle('hidden', !state.labOpen);
+      document.getElementById('labActiveActions').classList.toggle('hidden', !state.sandbox.active);
+      document.getElementById('labClockBar').classList.toggle('hidden', !state.sandbox.active);
+      document.getElementById('tmSubmitBtn').textContent = state.sandbox.active ? 'Add to Sandbox Pool' : 'Join This Drop';
+      document.getElementById('labScenarioGrid').innerHTML = dropEngine.SCENARIOS.map(sc => {
+        const active = state.sandbox.active && state.sandbox.scenarioId === sc.id;
+        return `<button type="button" data-lab-scenario="${esc(sc.id)}" class="panel" style="text-align:left;cursor:pointer;${active ? 'background:var(--ink);color:#fff;border-color:var(--ink);' : 'background:var(--surface);'}">
+          <div style="font-size:10px;font-weight:800;color:${active ? '#FDE68A' : 'var(--accent)'};">${esc(sc.badge)}</div>
+          <div style="font-size:13px;font-weight:800;margin-top:3px;">${esc(sc.label)}</div>
+        </button>`;
+      }).join('');
+
+      // Draft compatibility preview hint
+      const draftObj = dropEngine.normalize({
+        id: '__draft__',
+        displayName: document.getElementById('tmName').value || 'You',
+        area: document.getElementById('tmArea').value,
+        lookingFor: document.getElementById('tmLooking').value,
+        researchTrack: document.getElementById('tmTrack').value,
+        preferredCuisines: [document.getElementById('tmCuisine').value || 'Malaysian & SE Asian'],
+        timeWindow: document.getElementById('tmWindow').value,
+        groupSize: Number(document.getElementById('tmSize').value || 4),
+        budgetTier: document.getElementById('tmBudget').value,
+        dietary: document.getElementById('tmDietary').value,
+        firstTableOptIn: document.getElementById('tmFirstTable').checked
+      }, 0);
+      const compatCnt = activeDropProfiles.map((p,i)=>dropEngine.normalize(p,i)).filter(p => dropEngine.scorePair(draftObj, p).ok).length;
+      document.getElementById('matchDraftHint').textContent = compatCnt > 0 ? `${compatCnt} compatible attendee(s) in ${draftObj.timeWindow}` : `Open slot — you will seed ${draftObj.timeWindow}`;
+
+      document.getElementById('matchedTablesSection').classList.toggle('hidden', matchRun.tables.length === 0);
+      document.getElementById('matchedTablesCount').textContent = matchRun.tables.length;
+      document.getElementById('sandboxModeBadge').classList.toggle('hidden', !state.sandbox.active);
+      document.getElementById('matchedTablesList').innerHTML = matchRun.tables.map(t => {
+        const v = t.selectedVenue?.venue;
+        const canBookUrl = (t.isRevealed && v) ? (t.ftApplied ? dealUrl('first_table', v.deal?.url).url : (v.booking_url || v.urls.google_maps)) : dealUrl('first_table').url;
+        const step2Done = t.confCount >= 2 || t.allConf;
+        const step3Done = t.isRevealed;
+        const step4Done = t.bookingStatus === 'booked';
+        return `<article class="panel" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:flex-start;">
+            <div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="mono" style="font-size:11px;font-weight:700;color:var(--accent);">${esc(t.timeWindow)}</span>
+                <span class="badge badge-ink">${esc(t.status.toUpperCase())} · ${t.members.length}/${t.targetSeats} seats</span>
+                <span class="badge badge-matcha-soft">${t.avgFit}% group match</span>
+                ${state.calEvents.length ? `<span class="badge ${t.cal.free?'badge-matcha-soft':'badge-accent-soft'}">${t.cal.free?'Calendar Free':'Busy: '+esc(t.cal.title)}</span>` : ''}
+              </div>
+              <h4 class="display" style="margin:4px 0 0;font-size:17px;font-weight:700;">${t.targetSeats===2 ? '1-on-1 '+esc(t.areaShort) : esc(t.areaShort)+' Table for '+t.targetSeats}${t.ftApplied ? ' · 50% First Table Eligible' : ''}</h4>
+              ${t.sharedSavedVenues.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center;"><strong style="font-size:11px;color:var(--accent-ink);">Shared Wishlist:</strong>${t.sharedSavedVenues.map(sv => `<span class="badge badge-accent-soft">${esc(sv.venueName)} (${esc(sv.savedByNames.join(', '))})</span>`).join('')}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn" data-tm-captain="${esc(t.matchKey)}">${t.captainHandle ? 'Captain: ' + esc(t.captainHandle) : 'Volunteer Captain'}</button>
+              <a href="${esc(safeHttpUrl(canBookUrl) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-matcha">${t.ftApplied ? 'Book First Table' : 'Book Venue'}</a>
+              <button type="button" class="btn" data-tm-book="${esc(t.matchKey)}">${t.bookingStatus === 'booked' ? '✓ Booked' : 'Mark Booked'}</button>
+              <button type="button" class="btn" data-tm-ics="${esc(t.matchKey)}">.ics Invite</button>
+              <button type="button" class="btn" data-tm-copy="${esc(t.matchKey)}">Copy Summary</button>
+              <button type="button" class="btn" data-tm-publish="${esc(t.matchKey)}">Publish to Meetups</button>
+            </div>
           </div>
-          <div style="font-size:11px;margin-bottom:6px;"><strong>Area:</strong> ${esc(m.area)} · <strong>Vibe:</strong> ${esc(m.looking)}</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
-            <span class="badge badge-neutral">${esc(m.cuisine)}</span>
-            <span class="badge badge-ink">${esc(m.size)} seats · ${esc(m.budget)} · ${esc(m.dietary)}</span>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;font-size:11px;">
+            ${[
+              { lbl: '1. Matched', done: true, sub: `${t.members.length}/${t.targetSeats} seated` },
+              { lbl: '2. Seats Confirmed', done: step2Done, sub: `${t.confCount}/${t.members.length} confirmed` },
+              { lbl: '3. Venue Revealed', done: step3Done, sub: step3Done ? 'Spot unlocked' : '2h prior lock' },
+              { lbl: '4. Table Booked', done: step4Done, sub: step4Done ? ('Captain ' + (t.captainHandle || '')) : 'Needs captain' }
+            ].map(st => `<div style="border-radius:10px;border:1px solid ${st.done?'var(--matcha-border)':'var(--line)'};background:${st.done?'var(--matcha-soft)':'var(--surface-subtle)'};color:${st.done?'var(--matcha-ink)':'var(--muted)'};padding:7px 10px;">
+              <div style="font-weight:700;">${st.done ? '✓ ' : ''}${st.lbl}</div>
+              <div style="font-size:10px;opacity:0.85;">${esc(st.sub)}</div>
+            </div>`).join('')}
           </div>
-          <p style="margin:0;font-size:12px;color:var(--muted);">${esc(m.note)}</p>
-        </div>`).join('') : '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;">Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group!</div>';
+          <div class="action-2">
+            <div class="panel" style="background:var(--surface-subtle);display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:12px;">Seated Attendees (${t.members.length}/${t.targetSeats})</strong>
+                ${(state.sandbox.active && !t.allConf) ? `<button type="button" class="btn btn-matcha" style="min-height:24px;padding:2px 8px;font-size:10.5px;" data-tm-confirm-all="${esc(t.matchKey)}">Confirm All</button>` : ''}
+              </div>
+              ${t.members.map(m => `<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;font-size:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div><strong>${m.seat}. ${esc(m.profile.displayName)}</strong> <span style="color:var(--muted);">(${m.fit}% · ${esc(m.profile.dietary)})</span></div>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn ${m.status==='confirmed'?'btn-matcha':''}" style="min-height:28px;padding:3px 8px;font-size:11px;" data-tm-confirm="${esc(t.matchKey)}|${esc(m.profile.id)}">${m.status==='confirmed'?'✓ Confirmed':'Confirm'}</button>
+                    <button type="button" class="btn" style="min-height:28px;padding:3px 8px;font-size:11px;" data-tm-decline="${esc(t.matchKey)}|${esc(m.profile.id)}">Dropout</button>
+                  </div>
+                </div>
+                ${socialUtil.badgesHtml(m.profile.socials, m.profile.researchTrack)}
+              </div>`).join('')}
+            </div>
+            <div class="panel" style="background:var(--surface-subtle);display:flex;flex-direction:column;gap:8px;">
+              ${!t.isRevealed ? `
+                <span class="badge badge-accent-soft">Secret Restaurant Sealed (2h prior lock)</span>
+                <div style="font-size:13px;font-weight:700;">Matched Spot Locked in ${esc(t.areaShort)}</div>
+                ${v ? `<div style="font-size:12px;color:var(--muted);">${esc(v.cuisine)} · ${esc(v.price||'$$')} · Bench ${t.selectedVenue.benchScore}/100 · ${v.walk_min}m from ICC</div>` : ''}
+                <button type="button" class="btn btn-accent btn-rect" data-tm-reveal="${esc(t.matchKey)}">Reveal Secret Table Now</button>
+              ` : v ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge badge-matcha-soft">Secret Table Revealed</span><strong style="font-size:11px;">Bench ${t.selectedVenue.benchScore}/100</strong></div>
+                <div style="font-size:16px;font-weight:800;cursor:pointer;color:var(--accent);" data-open-venue="${esc(v.id)}">${esc(v.name)}</div>
+                <div style="font-size:11px;color:var(--muted);">${esc(v.address)} · ${esc(t.selectedVenue.openLabel)}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${t.venuePicks.map((vp, idx) => `<button type="button" class="btn ${vp.venue.id===v.id?'btn-dark':''}" style="font-size:11px;padding:4px 9px;min-height:28px;" data-tm-switch="${esc(t.matchKey)}|${esc(vp.venue.id)}">#${idx+1} ${esc(vp.venue.name)}</button>`).join('')}
+                </div>
+              ` : '<div style="font-size:12px;color:var(--muted);">No venue match found.</div>'}
+              <div style="margin-top:4px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);">
+                <strong style="color:var(--ink);">Table Icebreakers:</strong>
+                ${t.icebreakers.map(q => `<div style="margin-top:2px;">• ${esc(q)}</div>`).join('')}
+              </div>
+            </div>
+          </div>
+          <form data-tm-chat="${esc(t.matchKey)}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <input type="text" class="search-input" style="flex:1;" placeholder="Drop a table check-in note..." />
+            <button type="submit" class="btn btn-dark btn-rect">Send</button>
+            ${t.messages.map(ms => `<span class="badge badge-neutral">${esc(ms.authorName)}: ${esc(ms.text)}</span>`).join('')}
+          </form>
+        </article>`;
+      }).join('');
+
+      document.getElementById('waitPoolCount').textContent = matchRun.waiting.length;
+      document.getElementById('matchList').innerHTML = activeDropProfiles.length === 0
+        ? '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;">Zero fake profiles are seeded here. Join a NeurIPS Week Drop above or open Test Matching Lab to simulate multi-person dinner matches!</div>'
+        : matchRun.waiting.length === 0
+          ? '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--matcha-ink);font-size:12px;font-weight:700;">Everyone in this pool is currently seated at a matched table!</div>'
+          : matchRun.waiting.map(({ profile: m, reason }) => `
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                <strong>${esc(m.displayName)}</strong><span class="mono" style="color:var(--accent);">${esc(m.timeWindow)}</span>
+              </div>
+              <div style="font-size:11px;margin-bottom:6px;"><strong>Area:</strong> ${esc(m.area)} · <strong>Vibe:</strong> ${esc(m.lookingFor)}</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+                <span class="badge badge-neutral">${esc(m.preferredCuisines.join(', '))}</span>
+                <span class="badge badge-ink">${esc(m.groupSize)} seats · ${esc(m.budgetTier)} · ${esc(m.dietary)}</span>
+              </div>
+              ${socialUtil.badgesHtml(m.socials, m.researchTrack)}
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--honey-soft);border:1px solid var(--honey-border);border-radius:8px;padding:6px 8px;font-size:11px;color:var(--honey-ink);">
+                <span><strong>Wait status:</strong> ${esc(reason)}</span>
+                <button type="button" class="btn" style="min-height:24px;padding:2px 7px;font-size:10px;" data-tm-remove="${esc(m.id)}">Remove</button>
+              </div>
+            </div>`).join('');
 
       document.getElementById('dealsGrid').innerHTML = dealVenues.map(v => `
         <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
@@ -4881,9 +5822,10 @@
 
     function triggerGps() {
       if (!navigator.geolocation) return;
+      const m = CITY_META[state.city];
       navigator.geolocation.getCurrentPosition(
         (p) => { state.userLoc = { lat: p.coords.latitude, lng: p.coords.longitude }; document.getElementById('gpsBtn').classList.add('active'); document.getElementById('gpsBtn').textContent = 'GPS On'; document.getElementById('gpsBtnMob').classList.add('active'); document.getElementById('gpsBtnMob').textContent = 'GPS On'; renderAll(); showToast('Sorting distance from your GPS'); },
-        () => { state.userLoc = { lat: -33.8752, lng: 151.1997 }; renderAll(); showToast('Centered on ICC Sydney'); }
+        () => { state.userLoc = { lat: m.hub.lat, lng: m.hub.lng }; renderAll(); showToast(`Centered on ${m.name} ${m.hubShort}`); }
       );
     }
 
@@ -5054,7 +5996,7 @@
         upvotes: 1,
         ids: [...state.lbPicked]
       });
-      localStorage.setItem('wg_lists_v6', JSON.stringify(state.userLists));
+      safeStore.setJson('wg_lists_v6', state.userLists);
       state.lbPicked = [];
       e.target.reset();
       document.getElementById('listBuilderForm').classList.add('hidden');
@@ -5065,7 +6007,7 @@
     document.getElementById('inlineRefForm').onsubmit = (e) => {
       e.preventDefault();
       state.refs = { ft: document.getElementById('inlineRefFT').value.trim(), ec: document.getElementById('inlineRefEC').value.trim() };
-      localStorage.setItem('st_refs_v5', JSON.stringify(state.refs));
+      safeStore.setJson('st_refs_v5', state.refs);
       renderAll();
       showToast('Referral links updated');
     };
@@ -5075,7 +6017,7 @@
     document.getElementById('icsFileInput').onchange = async (e) => {
       const f = e.target.files?.[0]; if (!f) return;
       state.calEvents = parseIcsText(await f.text());
-      localStorage.setItem('wg_cal_v6', JSON.stringify(state.calEvents));
+      safeStore.setJson('wg_cal_v6', state.calEvents);
       document.getElementById('calStatusMsg').textContent = `Imported ${state.calEvents.length} busy events from ${f.name}!`;
       renderAll();
       showToast(`Synced ${state.calEvents.length} calendar events`);
@@ -5088,13 +6030,13 @@
         { title: 'NeurIPS Main Day 3', startMs: Date.parse('2026-12-10T09:00:00+11:00'), endMs: Date.parse('2026-12-10T17:30:00+11:00') },
         { title: 'NeurIPS Workshops', startMs: Date.parse('2026-12-11T09:00:00+11:00'), endMs: Date.parse('2026-12-11T17:00:00+11:00') }
       ];
-      localStorage.setItem('wg_cal_v6', JSON.stringify(state.calEvents));
+      safeStore.setJson('wg_cal_v6', state.calEvents);
       document.getElementById('calStatusMsg').textContent = 'Loaded NeurIPS 2026 daytime schedule (9am–5:30pm AEDT). Evenings show as Free!';
       renderAll();
       showToast('Loaded NeurIPS daytime schedule');
     };
     document.getElementById('clearCalBtn').onclick = () => {
-      state.calEvents = []; localStorage.setItem('wg_cal_v6', '[]');
+      state.calEvents = []; safeStore.setJson('wg_cal_v6', []);
       document.getElementById('calStatusMsg').textContent = 'Calendar cleared.'; renderAll();
       showToast('Calendar cleared');
     };
@@ -5352,7 +6294,7 @@
         const vid = verifyBtn.dataset.verifyVenue;
         const val = verifyBtn.dataset.verifyVal;
         state.verifications[vid] = { status: val, at: new Date().toLocaleDateString('en-AU', { month: 'short', day: 'numeric' }) };
-        localStorage.setItem('wg_verifications_v1', JSON.stringify(state.verifications));
+        safeStore.setJson('wg_verifications_v1', state.verifications);
         if (byId.has(vid)) openVenueSheet(byId.get(vid));
         showToast(val === 'ok' ? 'Thanks — confirmed open!' : 'Flagged issue for review');
         return;
@@ -5364,7 +6306,7 @@
         e.stopPropagation();
         const lid = upvoteBtn.dataset.upvoteList;
         if (state.votes.has(lid)) state.votes.delete(lid); else state.votes.add(lid);
-        localStorage.setItem('wg_votes_v6', JSON.stringify(Array.from(state.votes)));
+        safeStore.setJson('wg_votes_v6', Array.from(state.votes));
         renderAll();
         return;
       }
@@ -5399,7 +6341,7 @@
       if (rsvpBtn) {
         const id = rsvpBtn.dataset.rsvpId, st = rsvpBtn.dataset.rsvpSt;
         if (state.rsvps[id] === st) delete state.rsvps[id]; else state.rsvps[id] = st;
-        localStorage.setItem('st_rsvps_v4', JSON.stringify(state.rsvps));
+        safeStore.setJson('st_rsvps_v4', state.rsvps);
         renderAll();
         showToast(state.rsvps[id] ? `Marked ${state.rsvps[id]}` : 'RSVP removed');
         return;
@@ -5478,62 +6420,373 @@
         sourceLabel: mode === 'host_first_table' ? 'Host First Table · 50% Off' : mode === 'host_eatclub' ? 'Host EatClub Deal' : 'Community Table',
         description: document.getElementById('mNote').value.trim() || 'Open NeurIPS dinner table.'
       });
-      localStorage.setItem('st_meetups_v4', JSON.stringify(state.userMeetups));
+      safeStore.setJson('st_meetups_v4', state.userMeetups);
       document.getElementById('meetupComposer').classList.add('hidden');
       e.target.reset();
       renderAll();
       showToast('Published group table');
     };
 
+    function mutateDropState(matchKey, timeWindow, mutator) {
+      const store = state.sandbox.active ? state.sandbox.states : state.matchStates;
+      const base = store[matchKey] || { matchKey, timeWindow, bookingStatus: 'unbooked', revealedEarly: false, confirmations: {}, messages: [], updatedAt: Date.now() };
+      const next = mutator({ ...base, confirmations: { ...(base.confirmations || {}) }, messages: [...(base.messages || [])] });
+      next.updatedAt = Date.now();
+      store[matchKey] = next;
+      if (!state.sandbox.active) safeStore.setJson('st_match_states_v6', state.matchStates);
+      renderAll();
+    }
+
+    document.getElementById('toggleLabBtn').onclick = () => { state.labOpen = !state.labOpen; renderAll(); };
+    document.getElementById('labExitBtn').onclick = () => { state.sandbox = { active: false, scenarioId: null, profiles: [], states: {}, queue: [], nowMs: null }; renderAll(); };
+    document.getElementById('labInjectBtn').onclick = () => {
+      if (!state.sandbox.active) return;
+      const seed = state.sandbox.profiles[0] || {};
+      const n = state.sandbox.profiles.length + 1;
+      state.sandbox.profiles.push({
+        id: 'sim-dyn-' + Date.now() + '-' + n,
+        displayName: 'Diner #' + n,
+        area: seed.area || 'Surry Hills / Darlinghurst',
+        lookingFor: seed.lookingFor || 'Foodie deep-dive (split the best dishes)',
+        researchTrack: seed.researchTrack,
+        preferredCuisines: seed.preferredCuisines || ['French & Italian'],
+        timeWindow: seed.timeWindow || 'Wed Dec 9 · 7:00 PM Dinner Drop',
+        groupSize: seed.groupSize || 4,
+        budgetTier: seed.budgetTier || '$$',
+        dietary: seed.dietary || 'No restrictions',
+        firstTableOptIn: Boolean(seed.firstTableOptIn),
+        createdAt: Date.now()
+      });
+      renderAll();
+    };
+    document.getElementById('labScenarioGrid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lab-scenario]');
+      if (!b) return;
+      const sid = b.dataset.labScenario;
+      const sc = lastDropScenarios.find(x => x.id === sid);
+      if (!sc) return;
+      state.sandbox = {
+        active: true,
+        scenarioId: sid,
+        nowMs: sc.nowMs,
+        states: {},
+        queue: [],
+        profiles: sc.profiles.map(p => ({ ...p, preferredCuisines: [...(p.preferredCuisines || [])], savedVenueIds: [...(p.savedVenueIds || [])], triedVenueIds: [...(p.triedVenueIds || [])], socials: p.socials ? { ...p.socials } : undefined }))
+      };
+      renderAll();
+    });
+    document.getElementById('labClockBar').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lab-clock]');
+      if (!b || !state.sandbox.active) return;
+      const base = Date.parse('2026-12-08T19:00:00+11:00');
+      state.sandbox.nowMs = b.dataset.labClock === 't4' ? base - 4 * 3600000 : b.dataset.labClock === 't1' ? base - 3600000 : base;
+      renderAll();
+    });
+    document.getElementById('sub-match').addEventListener('click', (e) => {
+      const conf = e.target.closest('[data-tm-confirm]');
+      if (conf) {
+        const [mk, pid] = conf.dataset.tmConfirm.split('|');
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.confirmations[pid] = st.confirmations[pid] === 'confirmed' ? 'pending' : 'confirmed'; return st; });
+        return;
+      }
+      const confAll = e.target.closest('[data-tm-confirm-all]');
+      if (confAll) {
+        const mk = confAll.dataset.tmConfirmAll;
+        const tbl = lastMatchRun.tables.find(x => x.matchKey === mk);
+        if (tbl) {
+          mutateDropState(mk, mk.split('::')[0], (st) => {
+            tbl.members.forEach(m => { st.confirmations[m.profile.id] = 'confirmed'; });
+            return st;
+          });
+        }
+        return;
+      }
+      const dec = e.target.closest('[data-tm-decline]');
+      if (dec) {
+        const [mk, pid] = dec.dataset.tmDecline.split('|');
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.confirmations[pid] = 'declined'; return st; });
+        return;
+      }
+      const rev = e.target.closest('[data-tm-reveal]');
+      if (rev) {
+        const mk = rev.dataset.tmReveal;
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.revealedEarly = true; return st; });
+        return;
+      }
+      const sw = e.target.closest('[data-tm-switch]');
+      if (sw) {
+        const [mk, vid] = sw.dataset.tmSwitch.split('|');
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.venueId = vid; return st; });
+        return;
+      }
+      const cap = e.target.closest('[data-tm-captain]');
+      if (cap) {
+        const mk = cap.dataset.tmCaptain;
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.captainHandle = st.captainHandle ? undefined : '@you'; return st; });
+        return;
+      }
+      const bk = e.target.closest('[data-tm-book]');
+      if (bk) {
+        const mk = bk.dataset.tmBook;
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.bookingStatus = st.bookingStatus === 'booked' ? 'unbooked' : 'booked'; st.captainHandle = st.captainHandle || '@you'; return st; });
+        return;
+      }
+      const copyBtn = e.target.closest('[data-tm-copy]');
+      if (copyBtn) {
+        const mk = copyBtn.dataset.tmCopy;
+        const tbl = lastMatchRun.tables.find(x => x.matchKey === mk);
+        if (tbl) {
+          navigator.clipboard?.writeText(tbl.shareSummary).catch(() => {});
+          copyBtn.textContent = 'Copied Summary!';
+          showToast('Copied table invite summary');
+        }
+        return;
+      }
+      const icsBtn = e.target.closest('[data-tm-ics]');
+      if (icsBtn) {
+        const mk = icsBtn.dataset.tmIcs;
+        const win = mk.split('::')[0];
+        const ts = lastMatchRun.tables.find(x => x.matchKey === mk)?.spec.startsAtMs || Date.parse('2026-12-08T19:00:00+11:00');
+        const fmt = (ms) => new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
+        const txt = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART:${fmt(ts)}\r\nDTEND:${fmt(ts+7200000)}\r\nSUMMARY:NeurIPS Table (${win})\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt],{type:'text/calendar'})); a.download = 'neurips-table.ics'; a.click();
+        return;
+      }
+      const pub = e.target.closest('[data-tm-publish]');
+      if (pub) {
+        const mk = pub.dataset.tmPublish;
+        const win = mk.split('::')[0];
+        const tbl = lastMatchRun.tables.find(x => x.matchKey === mk);
+        const vName = tbl?.isRevealed && tbl?.selectedVenue ? tbl.selectedVenue.venue.name : 'Matched Sydney Spot';
+        state.userMeetups.unshift({ id: 'drop-' + Date.now(), title: 'NeurIPS Matched Table (' + win + ')', venueName: vName, neighborhood: tbl?.areaShort || 'Sydney', dateGroup: win.split('·')[0] || 'NeurIPS', timeLabel: win.split('·')[1] || '7:00 PM', hostName: state.profile?.name || 'You', sourceLabel: 'Drop Match · Open Table', description: tbl?.shareSummary || 'Published from NeurIPS Week Table Drops.' });
+        safeStore.setJson('st_meetups_v4', state.userMeetups);
+        pub.textContent = 'Published!';
+        renderAll();
+        showToast('Published matched table to Meetups');
+        return;
+      }
+      const rem = e.target.closest('[data-tm-remove]');
+      if (rem) {
+        const pid = rem.dataset.tmRemove;
+        if (state.sandbox.active) state.sandbox.profiles = state.sandbox.profiles.filter(p => p.id !== pid);
+        else {
+          state.userMatches = state.userMatches.filter((p, i) => (p.id || ('st-'+i+'-'+(p.name||'').toLowerCase().replace(/[^a-z0-9]/g,''))) !== pid);
+          safeStore.setJson('st_matches_v5', state.userMatches);
+        }
+        renderAll();
+      }
+    });
+    document.getElementById('sub-match').addEventListener('submit', (e) => {
+      const chatForm = e.target.closest('[data-tm-chat]');
+      if (!chatForm) return;
+      e.preventDefault();
+      const inp = chatForm.querySelector('input');
+      const txt = inp?.value.trim();
+      if (!txt) return;
+      const mk = chatForm.dataset.tmChat;
+      mutateDropState(mk, mk.split('::')[0], (st) => { st.messages.push({ authorName: state.profile?.name || 'You', text: txt }); return st; });
+    });
+    ['tmArea','tmLooking','tmTrack','tmWindow','tmCuisine','tmSize','tmBudget','tmDietary','tmFirstTable'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.onchange = () => renderAll();
+    });
+
+    document.getElementById('toggleDropSocialsBtn').onclick = () => {
+      const box = document.getElementById('dropSocialsFields');
+      box.classList.toggle('hidden');
+      document.getElementById('toggleDropSocialsBtn').textContent = box.classList.contains('hidden') ? 'Add Socials / Scholar Page' : 'Hide Socials';
+    };
+
+    const syncProfileSocialInputs = () => {
+      const ps = (state.profile && state.profile.socials) || {};
+      if (state.profile?.name && !document.getElementById('tmName').value) document.getElementById('tmName').value = state.profile.name;
+      document.getElementById('tmTrack').value = ps.researchTrack || 'Any / Open';
+      document.getElementById('tmAffil').value = ps.affiliation || '';
+      document.getElementById('tmScholar').value = ps.scholarUrl || '';
+      document.getElementById('tmX').value = ps.xHandle || '';
+      document.getElementById('tmGithub').value = ps.githubUrl || '';
+      document.getElementById('tmLinkedin').value = ps.linkedinUrl || '';
+      document.getElementById('tmWeb').value = ps.websiteUrl || '';
+    };
+    syncProfileSocialInputs();
+
     document.getElementById('matchForm').onsubmit = (e) => {
       e.preventDefault();
-      state.userMatches.unshift({
-        name: document.getElementById('tmName').value.trim(),
-        area: document.getElementById('tmArea').value,
-        looking: document.getElementById('tmLooking').value,
-        cuisine: document.getElementById('tmCuisine').value,
-        window: document.getElementById('tmWindow').value,
-        size: document.getElementById('tmSize').value,
-        budget: document.getElementById('tmBudget').value,
-        dietary: document.getElementById('tmDietary').value,
-        note: document.getElementById('tmNote').value.trim() || 'In Sydney for NeurIPS week!'
+      const trackVal = document.getElementById('tmTrack').value;
+      const formSocials = socialUtil.normalize({
+        affiliation: document.getElementById('tmAffil').value,
+        researchTrack: trackVal,
+        scholarUrl: document.getElementById('tmScholar').value,
+        xHandle: document.getElementById('tmX').value,
+        githubUrl: document.getElementById('tmGithub').value,
+        linkedinUrl: document.getElementById('tmLinkedin').value,
+        websiteUrl: document.getElementById('tmWeb').value
       });
-      localStorage.setItem('st_matches_v5', JSON.stringify(state.userMatches));
+      const item = {
+        id: (state.sandbox.active ? 'sim-' : 'st-') + Date.now(),
+        displayName: document.getElementById('tmName').value.trim(),
+        area: document.getElementById('tmArea').value,
+        lookingFor: document.getElementById('tmLooking').value,
+        researchTrack: trackVal !== 'Any / Open' ? trackVal : undefined,
+        savedVenueIds: Array.from(state.saved),
+        triedVenueIds: Object.keys(state.tried),
+        preferredCuisines: [document.getElementById('tmCuisine').value],
+        timeWindow: document.getElementById('tmWindow').value,
+        groupSize: Number(document.getElementById('tmSize').value),
+        budgetTier: document.getElementById('tmBudget').value,
+        dietary: document.getElementById('tmDietary').value,
+        firstTableOptIn: document.getElementById('tmFirstTable').checked,
+        vibeNote: document.getElementById('tmNote').value.trim() || 'In Sydney for NeurIPS week!',
+        socials: formSocials,
+        createdAt: Date.now()
+      };
+      if (state.sandbox.active) {
+        state.sandbox.profiles.push(item);
+      } else {
+        if (formSocials) {
+          state.profile = { name: item.displayName || state.profile?.name || '', socials: formSocials };
+          safeStore.setJson('wg_profile_v6', state.profile);
+        }
+        state.userMatches.unshift(item);
+        safeStore.setJson('st_matches_v5', state.userMatches);
+      }
       e.target.reset();
+      syncProfileSocialInputs();
       renderAll();
       showToast('Joined NeurIPS Week Table Drop');
     };
+
+    function extractStaticExportEntries(text) {
+      const data = JSON.parse(text);
+      const out = [];
+      const walk = (node) => {
+        if (!node) return;
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (typeof node === 'object') {
+          const url = node.Link || node.link || node.url || node.href || node.value;
+          const note = node.Title || node.title || node.name || node.Name || node.caption || '';
+          if (typeof url === 'string' && /tiktok\.com|instagram\.com/i.test(url)) out.push({ url, note });
+          Object.values(node).forEach(walk);
+        }
+      };
+      walk(data);
+      return out.slice(0, 60);
+    }
+
+    function applyStaticSocialBatch(entries) {
+      let matched = 0, cols = 0;
+      const names = [];
+      for (const entry of entries) {
+        const u = (entry.url || '').trim();
+        if (/\/@[^/]+\/collection\//i.test(u) || /vt\.tiktok\.com|vm\.tiktok\.com/i.test(u)) cols += 1;
+        const hay = `${entry.note || ''} ${u}`.toLowerCase();
+        const hit = VENUES.find(v => v.tier !== 'hq' && (
+          hay.includes(v.name.toLowerCase()) ||
+          (v.instagram_handle && hay.includes(v.instagram_handle.replace(/^@/, '').toLowerCase()))
+        ));
+        if (!hit) continue;
+        matched += 1;
+        names.push(hit.name);
+        state.saved.add(hit.id);
+        const emb = parseEmbedUrl(u);
+        if (emb && !(state.userMedia[hit.id] || []).some(m => m.embedUrl === emb.embedUrl)) {
+          state.userMedia[hit.id] = [emb, ...(state.userMedia[hit.id] || [])];
+        }
+      }
+      safeStore.setJson('st_media_v4', state.userMedia);
+      safeStore.setJson('st_saved_v4', Array.from(state.saved));
+      document.getElementById('impStatus').textContent = matched
+        ? `Matched & saved ${matched} spots (${names.slice(0, 5).join(', ')}${names.length > 5 ? '...' : ''}).`
+        : (cols ? 'Collection/short links need TikTok user_data_tiktok.json export or Next.js /api/parse-social to resolve.' : 'No venue names matched — add "| Venue Name" after any URL.');
+      renderAll();
+    }
+
+    document.getElementById('citySwitcher').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-city]');
+      if (b) setCity(b.dataset.city);
+    });
 
     document.getElementById('openImportBtn').onclick = () => document.getElementById('importModal').classList.add('open');
     document.getElementById('closeImportModal').onclick = () => document.getElementById('importModal').classList.remove('open');
     document.getElementById('importForm').onsubmit = (e) => {
       e.preventDefault();
+      const rawUrl = document.getElementById('impUrl').value.trim();
       const vid = document.getElementById('impVenue').value;
-      const emb = parseEmbedUrl(document.getElementById('impUrl').value.trim());
+      if (/\/@[^/]+\/collection\//i.test(rawUrl)) {
+        document.getElementById('impStatus').textContent = 'TikTok collections gate their video list behind login — upload your user_data_tiktok.json export below or run scripts/sync_from_social.py --collection.';
+        return;
+      }
+      const emb = parseEmbedUrl(rawUrl);
       if (!emb) { document.getElementById('impStatus').textContent = 'Paste a direct TikTok /video/ID or Instagram /reel/CODE link.'; return; }
       state.userMedia[vid] = [emb, ...(state.userMedia[vid] || [])];
       state.saved.add(vid);
-      localStorage.setItem('st_media_v4', JSON.stringify(state.userMedia));
-      localStorage.setItem('st_saved_v4', JSON.stringify(Array.from(state.saved)));
+      safeStore.setJson('st_media_v4', state.userMedia);
+      safeStore.setJson('st_saved_v4', Array.from(state.saved));
       document.getElementById('impStatus').textContent = 'Embedded video & saved venue!';
       e.target.reset();
       renderAll();
       showToast('Embedded video & saved spot');
     };
+    document.getElementById('impBulkBtn').onclick = () => {
+      const entries = document.getElementById('impBulk').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
+        const parts = line.split('|');
+        return { url: (parts[0] || '').trim(), note: (parts[1] || '').trim() };
+      });
+      applyStaticSocialBatch(entries);
+    };
+    document.getElementById('impJsonFile').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        applyStaticSocialBatch(extractStaticExportEntries(await f.text()));
+      } catch {
+        document.getElementById('impStatus').textContent = 'Could not parse JSON export. Use user_data_tiktok.json or Instagram saved_collections.json.';
+      }
+    };
 
     document.getElementById('openAccountBtn').onclick = () => {
+      const ps = (state.profile && state.profile.socials) || {};
+      document.getElementById('profName').value = state.profile?.name || '';
+      document.getElementById('profAffil').value = ps.affiliation || '';
+      document.getElementById('profTrack').value = ps.researchTrack || 'Any / Open';
+      document.getElementById('profScholar').value = ps.scholarUrl || '';
+      document.getElementById('profX').value = ps.xHandle || '';
+      document.getElementById('profGithub').value = ps.githubUrl || '';
+      document.getElementById('profLinkedin').value = ps.linkedinUrl || '';
+      document.getElementById('profWeb').value = ps.websiteUrl || '';
+      document.getElementById('profPreview').innerHTML = socialUtil.badgesHtml(ps);
+      document.getElementById('profSavedMsg').textContent = '';
       document.getElementById('refFT').value = state.refs.ft || '';
       document.getElementById('refEC').value = state.refs.ec || '';
       document.getElementById('accountModal').classList.add('open');
     };
     document.getElementById('closeAccountModal').onclick = () => document.getElementById('accountModal').classList.remove('open');
+    document.getElementById('profileForm').onsubmit = (e) => {
+      e.preventDefault();
+      const socials = socialUtil.normalize({
+        affiliation: document.getElementById('profAffil').value,
+        researchTrack: document.getElementById('profTrack').value,
+        scholarUrl: document.getElementById('profScholar').value,
+        xHandle: document.getElementById('profX').value,
+        githubUrl: document.getElementById('profGithub').value,
+        linkedinUrl: document.getElementById('profLinkedin').value,
+        websiteUrl: document.getElementById('profWeb').value
+      }) || {};
+      state.profile = { name: document.getElementById('profName').value.trim(), socials };
+      safeStore.setJson('wg_profile_v6', state.profile);
+      document.getElementById('profPreview').innerHTML = socialUtil.badgesHtml(socials);
+      document.getElementById('profSavedMsg').textContent = 'Profile socials saved!';
+      syncProfileSocialInputs();
+      renderAll();
+    };
     document.getElementById('refForm').onsubmit = (e) => {
       e.preventDefault();
+      const m = CITY_META[state.city];
       state.refs = {
-        ft: document.getElementById('refFT').value.trim() || 'https://www.firsttable.com.au/sydney',
-        ec: document.getElementById('refEC').value.trim() || 'https://eatclub.com.au/sydney'
+        ft: document.getElementById('refFT').value.trim() || m.ftBase,
+        ec: document.getElementById('refEC').value.trim() || m.ecBase
       };
-      localStorage.setItem('st_refs_v5', JSON.stringify(state.refs));
+      safeStore.setJson('st_refs_v5', state.refs);
       document.getElementById('refSavedMsg').textContent = 'Saved!';
       renderAll();
       showToast('Referral settings saved');
@@ -5544,13 +6797,13 @@
       const b = e.target.closest('[data-pulse]');
       if (!b) return;
       state.uxPulse.rating = Number(b.dataset.pulse);
-      localStorage.setItem('wg_ux_pulse_v1', JSON.stringify(state.uxPulse));
+      safeStore.setJson('wg_ux_pulse_v1', state.uxPulse);
       renderAll();
     });
     document.getElementById('uxPulseForm').onsubmit = (e) => {
       e.preventDefault();
       state.uxPulse.note = document.getElementById('uxPulseNote').value.trim();
-      localStorage.setItem('wg_ux_pulse_v1', JSON.stringify(state.uxPulse));
+      safeStore.setJson('wg_ux_pulse_v1', state.uxPulse);
       document.getElementById('uxPulseSaved').textContent = 'SAVED';
       showToast('Saved UX Pulse note locally');
     };
@@ -5560,28 +6813,81 @@
       showToast('Copied UX test summary');
     };
 
-    // Deep-link support for ?creator=@handle, ?venue=&review=1, ?shared_meal=
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('creator')) {
-      state.creator = urlParams.get('creator');
+    // Register minimal PWA Service Worker for installed Share Target support
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    }
+
+    // Deep-link support for ?city=melbourne, ?creator=@handle, ?venue=&review=1, ?shared_meal=, and Web Share Target (?share_url, ?share_text, ?share_title)
+    if (initUrlParams.get('creator')) {
+      state.creator = initUrlParams.get('creator');
       state.exploreView = 'az';
       state.tab = 'timeline';
     }
-    const qSharedMeal = urlParams.get('shared_meal');
+    setCity(state.city, true);
+    const qSharedMeal = initUrlParams.get('shared_meal');
     if (qSharedMeal && /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(qSharedMeal)) {
       state.pendingSharedMeal = {
         venueId: qSharedMeal,
-        host: (urlParams.get('host') || 'A friend').replace(/[<>"'`]/g, ' ').trim().slice(0, 32) || 'A friend',
-        dishes: sanitizeDishes((urlParams.get('dishes') || '').split(',').map(s => s.trim()).filter(Boolean)).slice(0, 4),
-        waitTier: ['no_wait','wait_15','wait_30_plus'].includes(urlParams.get('wait')) ? urlParams.get('wait') : undefined
+        host: (initUrlParams.get('host') || 'A friend').replace(/[<>"'`]/g, ' ').trim().slice(0, 32) || 'A friend',
+        dishes: sanitizeDishes((initUrlParams.get('dishes') || '').split(',').map(s => s.trim()).filter(Boolean)).slice(0, 4),
+        waitTier: ['no_wait','wait_15','wait_30_plus'].includes(initUrlParams.get('wait')) ? initUrlParams.get('wait') : undefined
       };
+    }
+    const rawShareUrl = initUrlParams.get('share_url') || '';
+    const rawShareText = initUrlParams.get('share_text') || '';
+    const rawShareTitle = initUrlParams.get('share_title') || '';
+    if (rawShareUrl || rawShareText || rawShareTitle) {
+      const extractSafeShareHttp = (raw) => {
+        if (!raw) return '';
+        try {
+          const u = new URL(raw.trim());
+          return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.toString() : '';
+        } catch {
+          return '';
+        }
+      };
+      const inTextMatch = (rawShareText + ' ' + rawShareTitle).match(/https?:\/\/[^\s<>"']+/i);
+      const extractedUrl = extractSafeShareHttp(rawShareUrl) || (inTextMatch ? extractSafeShareHttp(inTextMatch[0].replace(/[).,\]!?;:'"]+$/, '')) : '');
+      const cleanHint = (rawShareTitle + ' ' + rawShareText).replace(/https?:\/\/[^\s<>"']+/gi, ' ').replace(/\s+/g, ' ').trim();
+      if (extractedUrl) {
+        document.getElementById('impUrl').value = extractedUrl;
+      }
+      const normText = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’`]+/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const hay = ' ' + normText(cleanHint + ' ' + extractedUrl) + ' ';
+      const staticCandidates = [
+        ...DATASETS.sydney.venues.map((v) => ({ venue: v, city: 'sydney' })),
+        ...DATASETS.melbourne.venues.map((v) => ({ venue: v, city: 'melbourne' }))
+      ];
+      const matchedEntry = staticCandidates.find(({ venue: v }) => {
+        if (v.tier === 'hq' || v.tier === 'precinct') return false;
+        const vn = normText(v.name);
+        if (vn.length >= 3 && hay.includes(' ' + vn + ' ')) return true;
+        if (v.instagram_handle && hay.includes(' ' + normText(v.instagram_handle) + ' ')) return true;
+        return false;
+      });
+      if (matchedEntry) {
+        if (matchedEntry.city !== state.city) {
+          setCity(matchedEntry.city, true);
+        }
+        document.getElementById('impVenue').value = matchedEntry.venue.id;
+        document.getElementById('impStatus').textContent = `Matched "${matchedEntry.venue.name}" — tap Embed Video & Save Venue.`;
+      } else if (cleanHint) {
+        document.getElementById('impStatus').textContent = `Shared "${cleanHint.slice(0, 80)}" — select the venue below to save.`;
+      }
+      document.getElementById('importModal').classList.add('open');
+      initUrlParams.delete('share_url');
+      initUrlParams.delete('share_text');
+      initUrlParams.delete('share_title');
+      const cleaned = initUrlParams.toString();
+      window.history.replaceState(null, '', cleaned ? `${window.location.pathname}?${cleaned}` : window.location.pathname);
     }
 
     initMap();
     setTab(state.tab);
-    const qVenue = urlParams.get('venue');
+    const qVenue = initUrlParams.get('venue');
     if (qVenue && byId.has(qVenue)) {
-      if (urlParams.get('review') === '1') state.pendingFocusReview = true;
+      if (initUrlParams.get('review') === '1') state.pendingFocusReview = true;
       openVenueSheet(byId.get(qVenue));
     }
   })();

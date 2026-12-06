@@ -5,32 +5,52 @@ import { useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import type { CitySlug } from "@/lib/cities";
+import type { CityAtlasBundle } from "@/lib/venues-data";
 import type {
+  BusinessStatus,
   LiveWaitSummary,
   MeetupItem,
+  SeatRsvpStatus,
   SnapshotItem,
+  SocialLinks,
   TableMatchProfile,
+  TableMatchState,
   TriedEntry,
   UserListItem,
   UserProfile,
   UserVenueReview,
-  Venue,
   VenueInstagramReel,
   VenueIntentItem,
   VenueIntentType,
+  VenueReviewSnippet,
   VenueReviewStats,
   VenueTikTokVideo,
+  VenueYouTubeVideo,
   VisitSource,
   WaitTier,
   WouldReturnChoice
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
+import { formatCommunityVenueError } from "@/lib/convex-errors";
 import { SydneyTableApp } from "./SydneyTableApp";
 import type {
   CityVoteSummary,
   CronRunSummary,
   TrendingDiscoveryItem
 } from "./CityAndTrends";
+
+export type PasswordAuthArgs =
+  | { flow: "signIn"; email: string; password: string }
+  | { flow: "signUp"; email: string; password: string; displayName?: string }
+  | { flow: "email-verification"; email: string; code?: string }
+  | { flow: "reset"; email: string }
+  | {
+      flow: "reset-verification";
+      email: string;
+      code: string;
+      newPassword: string;
+    };
 
 export interface CommunityVenueRow {
   id: string;
@@ -48,9 +68,47 @@ export interface CommunityVenueRow {
   createdAt: number;
 }
 
+export interface LiveVenueStatusRow {
+  venueId: string;
+  businessStatus: BusinessStatus;
+  googleRating?: number;
+  googleReviews?: number;
+  sentimentScore?: number;
+  hoursSummary?: string;
+}
+
+export interface LiveVenueIntegrationRow {
+  venueId: string;
+  provider: "yelp" | "zomato" | "opentable" | "foursquare" | "tripadvisor" | "osm";
+  externalId?: string;
+  rating?: number;
+  maxRating?: number;
+  reviewCount?: number;
+  price?: string;
+  url: string;
+  isClosed?: boolean;
+  statusNote?: string;
+  metadataJson?: string;
+  syncedAt: number;
+}
+
+export interface LiveVenueIntegrationsBundle {
+  integrations: LiveVenueIntegrationRow[];
+  reviews: Array<{
+    venueId: string;
+    source: VenueReviewSnippet["source"];
+    author: string;
+    rating?: number;
+    snippet: string;
+    sourceUrl?: string;
+    publishedAt: string;
+  }>;
+}
+
 export interface ConvexRuntimeBridge {
   isLive: boolean;
   authResolved: boolean;
+  savedLoaded: boolean;
   user: UserProfile | null;
   googleAuthEnabled: boolean;
   savedIds: string[];
@@ -58,13 +116,17 @@ export interface ConvexRuntimeBridge {
   liveLists: UserListItem[];
   liveMeetups: MeetupItem[];
   liveRsvpState: Record<string, "going" | "interested">;
-  liveRsvpCounts: Record<string, { going: number; interested: number }>;
+  liveRsvpCounts: Record<string, { going: number; interested: number; exact?: boolean }>;
+  liveRsvpPendingKeys: string[];
   liveSnapshots: SnapshotItem[];
   liveTableDrops: TableMatchProfile[];
-  liveTrends: TrendingDiscoveryItem[];
+  liveTableMatchStates: Record<string, TableMatchState>;
+  liveTrendsByCity: Record<CitySlug, TrendingDiscoveryItem[]>;
   liveCronRuns: CronRunSummary[];
   liveCityVotes: CityVoteSummary;
-  liveCommunityVenues: CommunityVenueRow[];
+  liveCommunityVenuesByCity: Record<CitySlug, CommunityVenueRow[]>;
+  liveVenueStatuses: LiveVenueStatusRow[];
+  liveVenueIntegrations: LiveVenueIntegrationsBundle;
   liveReviewStats: Record<string, VenueReviewStats>;
   liveVenueReviews: { venueId: string | null; items: UserVenueReview[] };
   liveIntents: VenueIntentItem[];
@@ -72,13 +134,6 @@ export interface ConvexRuntimeBridge {
   onSelectActiveVenue: (venueId: string | null) => void;
   onGenerateReviewPhotoUploadUrl: () => Promise<string>;
   onReportVenueWait: (venueId: string, waitTier: WaitTier) => Promise<void>;
-  onSavePushSubscription: (sub: {
-    endpoint: string;
-    p256dh: string;
-    auth: string;
-    userAgentLabel?: string;
-  }) => Promise<void>;
-  onRemovePushSubscription: (endpoint?: string) => Promise<void>;
   onRecordVenueIntent: (
     venueId: string,
     intentType: VenueIntentType
@@ -107,7 +162,10 @@ export interface ConvexRuntimeBridge {
     sourceUrl?: string;
   }) => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
-  onToggleSave: (venueId: string) => Promise<void>;
+  onToggleSave: (
+    venueId: string,
+    meta?: { folder?: string; note?: string; sourceLink?: string }
+  ) => Promise<void>;
   onUpsertTried: (entry: {
     venueId: string;
     rating: number;
@@ -136,15 +194,41 @@ export interface ConvexRuntimeBridge {
   }) => Promise<void>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
+  onUpdateMeetup: (args: {
+    meetupId: string;
+    title: string;
+    startsAtIso: string;
+    dateGroup: string;
+    timeLabel: string;
+    seatsTotal: number;
+    bookingMode: "standard" | "host_first_table" | "host_eatclub";
+    description: string;
+    lumaUrl?: string;
+    guestNote?: string;
+  }) => Promise<void>;
+  onCancelMeetup: (meetupId: string) => Promise<void>;
+  onPostTableMessage: (meetupId: string, body: string) => Promise<void>;
+  onMarkAttendance: (args: {
+    meetupId: string;
+    attendeeUserId: string;
+    attendance: "attended" | "no_show" | "excused";
+  }) => Promise<void>;
   onToggleRsvp: (
     meetupId: string,
     status: "going" | "interested"
-  ) => Promise<void>;
+  ) => Promise<{ status: "going" | "interested" | null; syncing?: boolean } | void>;
   onAddSnapshot: (s: SnapshotItem) => Promise<void>;
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
+  onLeaveTableDrop: (dropId: string) => Promise<void>;
+  onUpsertTableMatchState: (state: TableMatchState) => Promise<void>;
+  onCancelTableDrop: (dropId: string) => Promise<void>;
   onAttachMedia: (
     venueId: string,
-    payload: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
+    payload: {
+      tiktok?: VenueTikTokVideo;
+      reel?: VenueInstagramReel;
+      youtube?: VenueYouTubeVideo;
+    }
   ) => Promise<void>;
   onSubmitClaim: (claim: {
     venueId: string;
@@ -153,13 +237,30 @@ export interface ConvexRuntimeBridge {
     couponTitle: string;
     couponCode: string;
   }) => Promise<void>;
-  onPasswordAuth: (args: {
-    email: string;
-    password: string;
+  onPasswordAuth: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
+  onUpdateProfile: (updates: {
     displayName?: string;
-    flow: "signIn" | "signUp";
+    socials: SocialLinks;
   }) => Promise<void>;
+  vapidPublicKey: string | null;
+  pushEnabled: boolean;
+  onSavePushSubscription: (sub: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    userAgent?: string;
+    userAgentLabel?: string;
+  }) => Promise<void>;
+  onRemovePushSubscription: (endpoint?: string) => Promise<void>;
   onSignOut: () => Promise<boolean>;
+}
+
+export interface ShellProps {
+  datasetsByCity: Record<CitySlug, CityAtlasBundle>;
+  initialCity?: CitySlug;
+  initialSnapshotsByCity: Record<CitySlug, SnapshotItem[]>;
+  initialMatches: TableMatchProfile[];
+  lastSyncedLabel: string;
 }
 
 class QueryErrorBoundary extends React.Component<
@@ -202,11 +303,13 @@ function AuthProvidersProbe({
 }
 
 function CommunityVenuesProbe({
+  city,
   onChange
 }: {
+  city: CitySlug;
   onChange: (rows: CommunityVenueRow[]) => void;
 }) {
-  const data = useQuery(api.venues.listCommunityVenues, { city: "sydney" });
+  const data = useQuery(api.venues.listCommunityVenues, { city });
   useEffect(() => {
     if (data !== undefined) {
       onChange(data as CommunityVenueRow[]);
@@ -301,18 +404,74 @@ function VenueWaitReportsProbe({
   return null;
 }
 
-function ConvexConnectedShell(props: {
-  initialVenues: Venue[];
-  initialMeetups: MeetupItem[];
-  initialSnapshots: SnapshotItem[];
-  initialMatches: TableMatchProfile[];
-  lastSyncedLabel: string;
+function VenueStatusesProbe({
+  onChange
+}: {
+  onChange: (rows: LiveVenueStatusRow[]) => void;
 }) {
+  const data = useQuery(api.venues.listLiveStatuses);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as LiveVenueStatusRow[]);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function VenueIntegrationsProbe({
+  onChange
+}: {
+  onChange: (bundle: LiveVenueIntegrationsBundle) => void;
+}) {
+  const data = useQuery(api.venues.listVenueIntegrations);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as LiveVenueIntegrationsBundle);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function PushConfigProbe({
+  onVapidChange,
+  onStatusChange
+}: {
+  onVapidChange: (key: string | null) => void;
+  onStatusChange: (enabled: boolean) => void;
+}) {
+  const vapid = useQuery(api.push.vapidPublicKey);
+  const status = useQuery(api.push.myPushStatus);
+  useEffect(() => {
+    if (vapid !== undefined) {
+      onVapidChange(vapid.configured ? vapid.publicKey : null);
+    }
+  }, [vapid, onVapidChange]);
+  useEffect(() => {
+    if (status !== undefined) {
+      onStatusChange(Boolean(status.enabled));
+    }
+  }, [status, onStatusChange]);
+  return null;
+}
+
+function ConvexConnectedShell(props: ShellProps) {
   const { signIn, signOut } = useAuthActions();
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
-  const [liveCommunityVenues, setLiveCommunityVenues] = useState<
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
+  const [liveMelbourneCommunityVenues, setLiveMelbourneCommunityVenues] =
+    useState<CommunityVenueRow[]>([]);
+  const [liveVenueStatuses, setLiveVenueStatuses] = useState<
+    LiveVenueStatusRow[]
+  >([]);
+  const [liveVenueIntegrations, setLiveVenueIntegrations] =
+    useState<LiveVenueIntegrationsBundle>({
+      integrations: [],
+      reviews: []
+    });
   const [activeVenueId, setActiveVenueId] = useState<string | null>(null);
   const [liveReviewStats, setLiveReviewStats] = useState<
     Record<string, VenueReviewStats>
@@ -337,8 +496,12 @@ function ConvexConnectedShell(props: {
   const liveMeetupData = useQuery(api.meetups.listLive);
   const liveSnapshots = useQuery(api.social.listSnapshots);
   const liveDrops = useQuery(api.social.listTableDrops);
-  const liveTrends = useQuery(api.venues.listTrendingDiscoveries, {
+  const liveMatchStatesRaw = useQuery(api.social.listTableMatchStates);
+  const liveSydneyTrends = useQuery(api.venues.listTrendingDiscoveries, {
     city: "sydney"
+  });
+  const liveMelbourneTrends = useQuery(api.venues.listTrendingDiscoveries, {
+    city: "melbourne"
   });
   const liveCronRuns = useQuery(api.venues.latestCronRuns);
   const liveCityVotes = useQuery(api.venues.listCityVotes);
@@ -346,10 +509,6 @@ function ConvexConnectedShell(props: {
   const toggleSaveMut = useMutation(api.saved.toggle);
   const upsertTriedMut = useMutation(api.social.upsertTried);
   const reportVenueWaitMut = useMutation(api.social.reportVenueWait);
-  const savePushSubscriptionMut = useMutation(api.social.savePushSubscription);
-  const removePushSubscriptionMut = useMutation(
-    api.social.removePushSubscription
-  );
   const generateUploadUrlMut = useMutation(
     api.social.generateReviewPhotoUploadUrl
   );
@@ -358,18 +517,51 @@ function ConvexConnectedShell(props: {
   const toggleVenueInListMut = useMutation(api.social.toggleVenueInList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
+  const updateMeetupMut = useMutation(api.meetups.updateMeetup);
+  const cancelMeetupMut = useMutation(api.meetups.cancelMeetup);
+  const postTableMessageMut = useMutation(api.meetups.postTableMessage);
+  const markAttendanceMut = useMutation(api.meetups.markAttendance);
   const toggleRsvpMut = useMutation(api.meetups.toggleRsvp);
   const addSnapshotMut = useMutation(api.social.addSnapshot);
   const joinDropMut = useMutation(api.social.joinTableDrop);
+  const leaveDropMut = useMutation(api.social.leaveTableDrop);
+  const upsertMatchStateMut = useMutation(api.social.upsertTableMatchState);
+  const updateProfileMut = useMutation(api.social.updateMyProfile);
+  const cancelDropMut = useMutation(api.social.cancelTableDrop);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
+  const savePushSubMut = useMutation(api.push.saveSubscription);
+  const removePushSubMut = useMutation(api.push.removeSubscription);
+
+  const liveTableMatchStates: Record<string, TableMatchState> = {};
+  if (Array.isArray(liveMatchStatesRaw)) {
+    for (const row of liveMatchStatesRaw) {
+      const confirmations: Record<string, SeatRsvpStatus> = {};
+      for (const item of row.confirmations || []) {
+        confirmations[item.profileId] = item.status;
+      }
+      liveTableMatchStates[row.matchKey] = {
+        matchKey: row.matchKey,
+        timeWindow: row.timeWindow,
+        venueId: row.venueId,
+        captainHandle: row.captainHandle,
+        bookingStatus: row.bookingStatus,
+        bookingNote: row.bookingNote,
+        revealedEarly: row.revealedEarly,
+        confirmations,
+        messages: row.messages || [],
+        updatedAt: row.updatedAt
+      };
+    }
+  }
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
     authResolved: currentUser !== undefined,
+    savedLoaded: mySaved !== undefined,
     user: currentUser ?? null,
     googleAuthEnabled,
     savedIds: mySaved ?? [],
@@ -378,15 +570,26 @@ function ConvexConnectedShell(props: {
     liveMeetups: (liveMeetupData?.meetups as MeetupItem[] | undefined) ?? [],
     liveRsvpState: liveMeetupData?.myRsvps ?? {},
     liveRsvpCounts: liveMeetupData?.countsByKey ?? {},
+    liveRsvpPendingKeys: liveMeetupData?.pendingKeys ?? [],
     liveSnapshots: (liveSnapshots as SnapshotItem[] | undefined) ?? [],
     liveTableDrops: (liveDrops as TableMatchProfile[] | undefined) ?? [],
-    liveTrends: (liveTrends as TrendingDiscoveryItem[] | undefined) ?? [],
+    liveTableMatchStates,
+    liveTrendsByCity: {
+      sydney: (liveSydneyTrends as TrendingDiscoveryItem[] | undefined) ?? [],
+      melbourne:
+        (liveMelbourneTrends as TrendingDiscoveryItem[] | undefined) ?? []
+    },
     liveCronRuns: (liveCronRuns as CronRunSummary[] | undefined) ?? [],
     liveCityVotes: (liveCityVotes as CityVoteSummary | undefined) ?? {
       counts: {},
       nominations: {}
     },
-    liveCommunityVenues,
+    liveCommunityVenuesByCity: {
+      sydney: liveSydneyCommunityVenues,
+      melbourne: liveMelbourneCommunityVenues
+    },
+    liveVenueStatuses,
+    liveVenueIntegrations,
     liveReviewStats,
     liveVenueReviews,
     liveIntents,
@@ -404,27 +607,6 @@ function ConvexConnectedShell(props: {
           return;
         }
         throw err;
-      }
-    },
-    onSavePushSubscription: async (sub) => {
-      try {
-        await savePushSubscriptionMut(sub);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (
-          msg.includes("Server Error") ||
-          msg.includes("Could not find public function")
-        ) {
-          return;
-        }
-        throw err;
-      }
-    },
-    onRemovePushSubscription: async (endpoint) => {
-      try {
-        await removePushSubscriptionMut({ endpoint });
-      } catch {
-        // Ignore missing mutation during staged backend rollouts
       }
     },
     onGenerateReviewPhotoUploadUrl: async () => {
@@ -483,23 +665,19 @@ function ConvexConnectedShell(props: {
       try {
         await submitCommunityVenueMut(spot);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (
-          msg.includes("Server Error") ||
-          msg.includes("Could not find public function")
-        ) {
-          throw new Error(
-            "Community spot submission is temporarily unavailable while the backend syncs. Please try again in a few minutes."
-          );
-        }
-        throw err;
+        throw new Error(formatCommunityVenueError(err));
       }
     },
     onGoogleSignIn: async () => {
       await signIn("google");
     },
-    onToggleSave: async (venueId) => {
-      await toggleSaveMut({ venueId });
+    onToggleSave: async (venueId, meta) => {
+      await toggleSaveMut({
+        venueId,
+        ...(meta?.folder ? { folder: meta.folder } : {}),
+        ...(meta?.note ? { note: meta.note } : {}),
+        ...(meta?.sourceLink ? { sourceLink: meta.sourceLink } : {})
+      });
     },
     onUpsertTried: async (entry) => {
       try {
@@ -572,12 +750,44 @@ function ConvexConnectedShell(props: {
         seatsTotal: item.seatsTotal,
         bookingMode: mode,
         dealNote: item.dealNote,
+        lumaUrl: item.lumaUrl,
+        guestNote: item.guestNote,
         description: item.description,
         hostName: item.hostName
       });
     },
+    onUpdateMeetup: async (args) => {
+      await updateMeetupMut({
+        meetupId: args.meetupId as Id<"meetups">,
+        title: args.title,
+        startsAtIso: args.startsAtIso,
+        dateGroup: args.dateGroup,
+        timeLabel: args.timeLabel,
+        seatsTotal: args.seatsTotal,
+        bookingMode: args.bookingMode,
+        description: args.description,
+        lumaUrl: args.lumaUrl,
+        guestNote: args.guestNote
+      });
+    },
     onToggleRsvp: async (meetupId, status) => {
-      await toggleRsvpMut({ meetupKey: meetupId, status });
+      return await toggleRsvpMut({ meetupKey: meetupId, status });
+    },
+    onCancelMeetup: async (meetupId) => {
+      await cancelMeetupMut({ meetupId: meetupId as Id<"meetups"> });
+    },
+    onPostTableMessage: async (meetupId, body) => {
+      await postTableMessageMut({
+        meetupId: meetupId as Id<"meetups">,
+        body
+      });
+    },
+    onMarkAttendance: async ({ meetupId, attendeeUserId, attendance }) => {
+      await markAttendanceMut({
+        meetupId: meetupId as Id<"meetups">,
+        attendeeUserId: attendeeUserId as Id<"users">,
+        attendance
+      });
     },
     onAddSnapshot: async (s) => {
       await addSnapshotMut({
@@ -605,8 +815,35 @@ function ConvexConnectedShell(props: {
         budgetTier: budget,
         dietary: m.dietary,
         firstTableOptIn: m.firstTableOptIn,
-        vibeNote: m.vibeNote
+        vibeNote: m.vibeNote,
+        researchTrack: m.researchTrack,
+        socials: m.socials
       });
+    },
+    onLeaveTableDrop: async (dropId) => {
+      await leaveDropMut({ dropId: dropId as Id<"tableDrops"> });
+    },
+    onUpsertTableMatchState: async (state) => {
+      await upsertMatchStateMut({
+        matchKey: state.matchKey,
+        timeWindow: state.timeWindow,
+        venueId: state.venueId,
+        captainHandle: state.captainHandle,
+        bookingStatus: state.bookingStatus,
+        bookingNote: state.bookingNote,
+        revealedEarly: Boolean(state.revealedEarly),
+        confirmations: Object.entries(state.confirmations).map(
+          ([profileId, status]) => ({
+            profileId,
+            status,
+            updatedAt: state.updatedAt
+          })
+        ),
+        messages: state.messages.slice(-50)
+      });
+    },
+    onCancelTableDrop: async (dropId) => {
+      await cancelDropMut({ dropId: dropId as Id<"tableDrops"> });
     },
     onAttachMedia: async (venueId, payload) => {
       if (payload.tiktok) {
@@ -632,17 +869,81 @@ function ConvexConnectedShell(props: {
           caption: payload.reel.caption
         });
       }
+      if (payload.youtube) {
+        await attachMediaMut({
+          venueId,
+          mediaType: "youtube_video",
+          externalId: payload.youtube.videoId,
+          url: payload.youtube.url,
+          embedUrl: payload.youtube.embedUrl,
+          author: payload.youtube.author,
+          caption: payload.youtube.title,
+          thumbnailUrl: payload.youtube.thumbnailUrl
+        });
+      }
     },
     onSubmitClaim: async (claim) => {
       await submitClaimMut(claim);
     },
-    onPasswordAuth: async ({ email, password, displayName, flow }) => {
-      await signIn("password", {
-        email,
-        password,
-        name: displayName || "",
-        flow
+    onPasswordAuth: async (args) => {
+      const normalizedEmail = args.email.trim().toLowerCase();
+      let payload: Record<string, string>;
+      if (args.flow === "signUp") {
+        payload = {
+          email: normalizedEmail,
+          password: args.password,
+          name: args.displayName?.trim() || "",
+          flow: "signUp"
+        };
+      } else if (args.flow === "signIn") {
+        payload = {
+          email: normalizedEmail,
+          password: args.password,
+          flow: "signIn"
+        };
+      } else if (args.flow === "email-verification") {
+        payload = {
+          email: normalizedEmail,
+          flow: "email-verification",
+          ...(args.code !== undefined
+            ? { code: args.code.replace(/\s+/g, "") }
+            : {})
+        };
+      } else if (args.flow === "reset") {
+        payload = {
+          email: normalizedEmail,
+          flow: "reset"
+        };
+      } else {
+        payload = {
+          email: normalizedEmail,
+          flow: "reset-verification",
+          code: args.code.replace(/\s+/g, ""),
+          newPassword: args.newPassword
+        };
+      }
+      const res = await signIn("password", payload);
+      return { signingIn: Boolean(res?.signingIn) };
+    },
+    onUpdateProfile: async ({ displayName, socials }) => {
+      await updateProfileMut({
+        displayName,
+        socials
       });
+    },
+    vapidPublicKey,
+    pushEnabled,
+    onSavePushSubscription: async (sub) => {
+      const userAgent = sub.userAgent ?? sub.userAgentLabel;
+      await savePushSubMut({
+        endpoint: sub.endpoint,
+        p256dh: sub.p256dh,
+        auth: sub.auth,
+        ...(userAgent ? { userAgent } : {})
+      });
+    },
+    onRemovePushSubscription: async (endpoint) => {
+      await removePushSubMut({ endpoint });
     },
     onSignOut: async () => {
       let revokedServer = false;
@@ -666,8 +967,29 @@ function ConvexConnectedShell(props: {
       <QueryErrorBoundary label="social:authProviders">
         <AuthProvidersProbe onChange={setGoogleAuthEnabled} />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="venues:listCommunityVenues">
-        <CommunityVenuesProbe onChange={setLiveCommunityVenues} />
+      <QueryErrorBoundary label="venues:listCommunityVenues:sydney">
+        <CommunityVenuesProbe
+          city="sydney"
+          onChange={setLiveSydneyCommunityVenues}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listCommunityVenues:melbourne">
+        <CommunityVenuesProbe
+          city="melbourne"
+          onChange={setLiveMelbourneCommunityVenues}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listLiveStatuses">
+        <VenueStatusesProbe onChange={setLiveVenueStatuses} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listVenueIntegrations">
+        <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="push:config">
+        <PushConfigProbe
+          onVapidChange={setVapidPublicKey}
+          onStatusChange={setPushEnabled}
+        />
       </QueryErrorBoundary>
       <QueryErrorBoundary label="social:listVenueReviewStats">
         <VenueReviewStatsProbe onChange={setLiveReviewStats} />
@@ -690,13 +1012,7 @@ function ConvexConnectedShell(props: {
 }
 
 interface ConvexErrorBoundaryProps {
-  fallbackProps: {
-    initialVenues: Venue[];
-    initialMeetups: MeetupItem[];
-    initialSnapshots: SnapshotItem[];
-    initialMatches: TableMatchProfile[];
-    lastSyncedLabel: string;
-  };
+  fallbackProps: ShellProps;
   children: React.ReactNode;
 }
 
@@ -731,7 +1047,7 @@ class ConvexErrorBoundary extends React.Component<
           {!this.state.bannerDismissed && (
             <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-3">
               <span>
-                Live cloud sync hit an interruption — showing cached offline Sydney Food Atlas mode.
+                Live cloud sync hit an interruption — showing cached offline Food Atlas mode.
               </span>
               <button
                 type="button"
@@ -750,13 +1066,7 @@ class ConvexErrorBoundary extends React.Component<
   }
 }
 
-export function SydneyTableShell(props: {
-  initialVenues: Venue[];
-  initialMeetups: MeetupItem[];
-  initialSnapshots: SnapshotItem[];
-  initialMatches: TableMatchProfile[];
-  lastSyncedLabel: string;
-}) {
+export function SydneyTableShell(props: ShellProps) {
   if (isConvexConfigured()) {
     return (
       <ConvexErrorBoundary fallbackProps={props}>

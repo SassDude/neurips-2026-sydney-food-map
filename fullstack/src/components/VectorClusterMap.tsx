@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Venue } from "@/lib/types";
-import { getSydneyClock } from "@/lib/hours";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import { getCityClock } from "@/lib/hours";
 
 type MapStyleId = "positron" | "liberty" | "dark";
 
@@ -15,6 +16,7 @@ const STYLE_URLS: Record<MapStyleId, string> = {
 };
 
 interface VectorClusterMapProps {
+  city?: CitySlug;
   venues: Venue[];
   selectedVenueId: string | null;
   onSelectVenue: (venue: Venue) => void;
@@ -49,6 +51,7 @@ function createCircleGeoJson(
 }
 
 export function VectorClusterMap({
+  city = "sydney",
   venues,
   selectedVenueId,
   onSelectVenue,
@@ -56,6 +59,7 @@ export function VectorClusterMap({
   maxDistanceKm,
   fullHeight = false
 }: VectorClusterMapProps) {
+  const cfg = CITY_CONFIGS[city];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
@@ -84,7 +88,7 @@ export function VectorClusterMap({
           rating: v.google_rating ?? 0,
           label:
             v.tier === "hq"
-              ? "ICC"
+              ? cfg.hubShort
               : v.citations > 0
                 ? `${v.citations}x`
                 : v.google_rating
@@ -97,7 +101,7 @@ export function VectorClusterMap({
         }
       }))
     };
-  }, [venues]);
+  }, [venues, cfg.hubShort]);
 
   const addDataLayers = (map: maplibregl.Map) => {
     if (map.getSource("venues")) return;
@@ -293,8 +297,8 @@ export function VectorClusterMap({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: STYLE_URLS[mapStyle],
-      center: [151.204, -33.8752],
-      zoom: 13.1,
+      center: cfg.mapCenter,
+      zoom: cfg.mapZoom,
       attributionControl: false
     });
 
@@ -331,6 +335,16 @@ export function VectorClusterMap({
     const src = map.getSource("venues") as maplibregl.GeoJSONSource | undefined;
     if (src) src.setData(geojson);
   }, [geojson, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    map.easeTo({
+      center: cfg.mapCenter,
+      zoom: cfg.mapZoom,
+      duration: 500
+    });
+  }, [city, cfg.mapCenter, cfg.mapZoom, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -376,7 +390,7 @@ export function VectorClusterMap({
     }
   }, [userLocation, maxDistanceKm, mapReady]);
 
-  const clk = getSydneyClock();
+  const clk = getCityClock(city);
 
   return (
     <div
@@ -410,7 +424,7 @@ export function VectorClusterMap({
         </div>
 
         <div className="pointer-events-auto rounded-full bg-surface/90 backdrop-blur-md px-2.5 py-1 shadow-pill border border-line font-mono text-[10px] font-semibold text-muted tabular">
-          33.8752°S 151.1997°E · {clk.formattedTime}
+          {Math.abs(cfg.center.lat).toFixed(4)}°S {cfg.center.lng.toFixed(4)}°E · {clk.formattedTime}
         </div>
       </div>
 

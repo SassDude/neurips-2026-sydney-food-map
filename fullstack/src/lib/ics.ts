@@ -103,3 +103,119 @@ export function checkCalendarConflict(
   );
   return hit ? { free: false, conflictTitle: hit.title } : { free: true };
 }
+
+function formatUtcIcsStamp(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+}
+
+function escapeIcsValue(raw: string): string {
+  return raw
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+export interface CalendarExportMeetup {
+  id: string;
+  title: string;
+  venueName: string;
+  neighborhood: string;
+  address?: string;
+  startsAtIso: string;
+  description: string;
+  inviteUrl: string;
+  durationMinutes?: number;
+}
+
+export function buildMeetupIcsFileContent(ev: CalendarExportMeetup): string {
+  const parsedStart = Date.parse(ev.startsAtIso);
+  const startMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
+  const endMs = startMs + (ev.durationMinutes ?? 120) * 60_000;
+  const location = ev.address
+    ? `${ev.venueName}, ${ev.address}`
+    : `${ev.venueName}, ${ev.neighborhood}`;
+  const details = `${ev.description}\n\nRSVP & Table Chat: ${ev.inviteUrl}`;
+
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//wheresgood.food//Group Table//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${ev.id}@wheresgood.food`,
+    `DTSTAMP:${formatUtcIcsStamp(Date.now())}`,
+    `DTSTART:${formatUtcIcsStamp(startMs)}`,
+    `DTEND:${formatUtcIcsStamp(endMs)}`,
+    `SUMMARY:${escapeIcsValue(ev.title)}`,
+    `LOCATION:${escapeIcsValue(location)}`,
+    `DESCRIPTION:${escapeIcsValue(details)}`,
+    `URL:${ev.inviteUrl}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT2H",
+    `DESCRIPTION:${escapeIcsValue(`${ev.title} at ${ev.venueName} starts in 2 hours`)}`,
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT30M",
+    `DESCRIPTION:${escapeIcsValue(`${ev.title} at ${ev.venueName} starts in 30 minutes`)}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+}
+
+export function buildGoogleCalendarUrl(ev: CalendarExportMeetup): string {
+  const parsedStart = Date.parse(ev.startsAtIso);
+  const startMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
+  const endMs = startMs + (ev.durationMinutes ?? 120) * 60_000;
+  const location = ev.address
+    ? `${ev.venueName}, ${ev.address}`
+    : `${ev.venueName}, ${ev.neighborhood}`;
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: ev.title,
+    dates: `${formatUtcIcsStamp(startMs)}/${formatUtcIcsStamp(endMs)}`,
+    location,
+    details: `${ev.description}\n\nRSVP & live seats on wheresgood.food: ${ev.inviteUrl}`
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function buildLumaCopyPayload(args: {
+  title: string;
+  venueName: string;
+  neighborhood: string;
+  address?: string;
+  dateGroup: string;
+  timeLabel: string;
+  seatsTotal: number;
+  description: string;
+  dealNote?: string;
+  inviteUrl: string;
+}): string {
+  const loc = args.address
+    ? `${args.venueName} (${args.address})`
+    : `${args.venueName}, ${args.neighborhood}`;
+  const lines = [
+    args.title,
+    "",
+    `When: ${args.dateGroup} at ${args.timeLabel}`,
+    `Where: ${loc}`,
+    `Seats: ${args.seatsTotal} spots`,
+    "",
+    args.description
+  ];
+  if (args.dealNote) {
+    lines.push("", args.dealNote);
+  }
+  lines.push(
+    "",
+    `RSVP & live seat count on wheresgood.food: ${args.inviteUrl}`
+  );
+  return lines.join("\n");
+}

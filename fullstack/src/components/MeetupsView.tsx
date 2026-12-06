@@ -1,50 +1,532 @@
 "use client";
 
-import React, { useState } from "react";
-import type { MeetupItem, Venue } from "@/lib/types";
+import React, { useEffect, useMemo, useState } from "react";
+import { useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import type {
+  MeetupAttendeeRow,
+  MeetupChatMessage,
+  MeetupItem,
+  UserListItem,
+  Venue
+} from "@/lib/types";
+import { computeBench } from "@/lib/bench";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
-import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
+import {
+  buildGoogleCalendarUrl,
+  buildLumaCopyPayload,
+  buildMeetupIcsFileContent,
+  checkCalendarConflict,
+  type CalendarBusyEvent
+} from "@/lib/ics";
+import { isSafeHttpUrl } from "@/lib/url-safety";
+
+export interface HostTablePreset {
+  venue: Venue;
+  title: string;
+  seats: number;
+  bookingMode: "standard" | "host_first_table" | "host_eatclub";
+  description: string;
+  dateTime?: string;
+}
 
 interface MeetupsViewProps {
+  city?: CitySlug;
   meetups: MeetupItem[];
   venues: Venue[];
   rsvpState: Record<string, "going" | "interested">;
+  rsvpsIncludedInCounts?: boolean;
+  savedIds?: Set<string>;
+  lists?: UserListItem[];
+  isConvexLive?: boolean;
+  highlightedMeetupId?: string | null;
   calendarEvents?: CalendarBusyEvent[];
   referralOverrides?: { ft: string; ec: string };
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
   onCreateMeetup: (item: MeetupItem) => Promise<boolean> | boolean | void;
+  onUpdateMeetup?: (args: {
+    meetupId: string;
+    title: string;
+    startsAtIso: string;
+    dateGroup: string;
+    timeLabel: string;
+    seatsTotal: number;
+    bookingMode: "standard" | "host_first_table" | "host_eatclub";
+    description: string;
+    lumaUrl?: string;
+    guestNote?: string;
+  }) => Promise<boolean> | boolean | void;
+  onCancelMeetup?: (meetupId: string) => Promise<void> | void;
+  onMarkAttendance?: (args: {
+    meetupId: string;
+    attendeeUserId: string;
+    attendance: "attended" | "no_show" | "excused";
+  }) => Promise<void> | void;
+  onPostTableMessage?: (
+    meetupId: string,
+    body: string
+  ) => Promise<void> | void;
+  pushEnabled?: boolean;
+  pushAvailable?: boolean;
+  onTogglePushAlerts?: () => Promise<void> | void;
   onOpenCalendarSync?: () => void;
   onOpenGroupMatch?: () => void;
   defaultVenue?: Venue | null;
+  defaultPreset?: HostTablePreset | null;
   userDisplayName: string;
 }
 
+type VenuePoolMode = "all" | "saved" | "bench" | "deals" | "list";
+
+function toLocalDateTimeInput(iso: string): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "2026-12-08T18:00";
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function downloadIcsFile(filename: string, content: string) {
+  const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function HostAttendancePanel({
+  meetupId,
+  onMarkAttendance
+}: {
+  meetupId: string;
+  onMarkAttendance?: (args: {
+    meetupId: string;
+    attendeeUserId: string;
+    attendance: "attended" | "no_show" | "excused";
+  }) => Promise<void> | void;
+}) {
+  const attendees = useQuery(api.meetups.listHostAttendees, {
+    meetupId: meetupId as Id<"meetups">
+  }) as MeetupAttendeeRow[] | undefined;
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+
+  if (attendees === undefined) {
+    return (
+      <div className="mt-3 rounded-xl border border-line bg-subtle p-3 text-xs text-muted">
+        Loading guest list...
+      </div>
+    );
+  }
+
+  const guests = attendees.filter((a) => !a.isHost);
+
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-subtle p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink">
+          Host Attendance ({attendees.length} going)
+        </span>
+        <span className="text-[11px] text-muted">
+          Mark who arrived after your table starts.
+        </span>
+      </div>
+
+      {guests.length === 0 ? (
+        <p className="text-xs text-muted">
+          No other guests have joined this table yet. Once attendees RSVP, you can check them in here.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {guests.map((guest) => {
+            const busy = busyUserId === guest.userId;
+            return (
+              <div
+                key={guest.userId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-ink truncate">
+                    {guest.displayName}
+                  </div>
+                  <div className="text-[11px] text-muted truncate">
+                    {guest.handle}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(
+                    [
+                      ["attended", "Showed Up"],
+                      ["no_show", "No-Show"],
+                      ["excused", "Excused"]
+                    ] as const
+                  ).map(([code, label]) => {
+                    const active = guest.attendance === code;
+                    const activeCls =
+                      code === "attended"
+                        ? "bg-matcha text-white border-matcha"
+                        : code === "no_show"
+                          ? "bg-closed text-white border-closed"
+                          : "bg-ink text-white border-ink";
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        disabled={busy || !onMarkAttendance}
+                        onClick={async () => {
+                          if (!onMarkAttendance) return;
+                          setBusyUserId(guest.userId);
+                          try {
+                            await onMarkAttendance({
+                              meetupId,
+                              attendeeUserId: guest.userId,
+                              attendance: code
+                            });
+                          } finally {
+                            setBusyUserId(null);
+                          }
+                        }}
+                        className={`btn-press rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                          active
+                            ? activeCls
+                            : "bg-subtle border-line text-ink hover:border-ink"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TableChatPanel({
+  meetupId,
+  guestNote,
+  onPostTableMessage
+}: {
+  meetupId: string;
+  guestNote?: string;
+  onPostTableMessage?: (
+    meetupId: string,
+    body: string
+  ) => Promise<void> | void;
+}) {
+  const data = useQuery(api.meetups.listTableMessages, {
+    meetupId: meetupId as Id<"meetups">
+  }) as { authorized: boolean; messages: MeetupChatMessage[] } | undefined;
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft.trim() || !onPostTableMessage) return;
+    setSending(true);
+    try {
+      await onPostTableMessage(meetupId, draft.trim());
+      setDraft("");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-subtle p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink">
+          Confirmed-Guest Table Coordination
+        </span>
+        <span className="text-[11px] text-muted">
+          Visible only to the host &amp; confirmed Going guests.
+        </span>
+      </div>
+
+      {guestNote && (
+        <div className="rounded-lg border border-matcha-border bg-matcha-soft px-3 py-2 text-xs text-matcha-ink">
+          <span className="font-bold">Host arrival note:</span> {guestNote}
+        </div>
+      )}
+
+      {data === undefined ? (
+        <p className="text-xs text-muted">Loading table messages...</p>
+      ) : !data.authorized ? (
+        <p className="text-xs text-muted">
+          Sign in and RSVP Going to view and send coordination messages for this table.
+        </p>
+      ) : (
+        <>
+          {data.messages.length === 0 ? (
+            <p className="text-xs text-muted">
+              No messages yet. Drop a quick note when you arrive or share where the table is seated.
+            </p>
+          ) : (
+            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+              {data.messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className="rounded-lg border border-line bg-surface px-3 py-2 text-xs space-y-0.5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-ink">
+                      {msg.authorName}{" "}
+                      {msg.isHost && (
+                        <span className="ml-1 rounded bg-ink px-1.5 py-0.5 text-[9.5px] font-semibold text-white">
+                          Host
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-mono text-[10px] text-muted">
+                      {new Date(msg.createdAt).toLocaleTimeString("en-AU", {
+                        hour: "numeric",
+                        minute: "2-digit"
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-ink leading-relaxed">{msg.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {onPostTableMessage && (
+            <form onSubmit={handleSend} className="flex gap-2">
+              <input
+                type="text"
+                maxLength={280}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="e.g. Just arrived, table under Pat near the front window"
+                className="flex-1 min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              />
+              <button
+                type="submit"
+                disabled={sending || !draft.trim()}
+                className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {sending ? "..." : "Send"}
+              </button>
+            </form>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function MeetupsView({
+  city = "sydney",
   meetups,
   venues,
   rsvpState,
+  rsvpsIncludedInCounts = false,
+  savedIds = new Set(),
+  lists = [],
+  isConvexLive = false,
+  highlightedMeetupId = null,
   calendarEvents = [],
   referralOverrides = { ft: "", ec: "" },
   onToggleRsvp,
   onCreateMeetup,
+  onUpdateMeetup,
+  onCancelMeetup,
+  onMarkAttendance,
+  onPostTableMessage,
+  pushEnabled = false,
+  pushAvailable = false,
+  onTogglePushAlerts,
   onOpenCalendarSync,
   onOpenGroupMatch,
   defaultVenue,
+  defaultPreset,
   userDisplayName
 }: MeetupsViewProps) {
-  const [filterKind, setFilterKind] = useState<"all" | "official" | "tables">("all");
-  const [showComposer, setShowComposer] = useState(Boolean(defaultVenue));
-  const [title, setTitle] = useState(
-    defaultVenue ? `NeurIPS Dinner Table at ${defaultVenue.name}` : ""
+  const cfg = CITY_CONFIGS[city];
+  const defaultPhysical = venues.find(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
   );
-  const [venueId, setVenueId] = useState(defaultVenue?.id || "ho-jiak-haymarket");
-  const [dateTime, setDateTime] = useState("2026-12-08T18:00");
-  const [seats, setSeats] = useState(4);
+  const [filterKind, setFilterKind] = useState<"all" | "official" | "tables">(
+    "all"
+  );
+  const [showComposer, setShowComposer] = useState(
+    Boolean(defaultVenue || defaultPreset)
+  );
+  const [title, setTitle] = useState(
+    defaultPreset?.title ||
+      (defaultVenue
+        ? `${city === "melbourne" ? "Melbourne" : "NeurIPS"} Table at ${defaultVenue.name}`
+        : "")
+  );
+  const [venueId, setVenueId] = useState(
+    defaultPreset?.venue.id ||
+      defaultVenue?.id ||
+      defaultPhysical?.id ||
+      "ho-jiak-haymarket"
+  );
+  const [venuePool, setVenuePool] = useState<VenuePoolMode>("all");
+  const [selectedListId, setSelectedListId] = useState<string>(
+    lists[0]?.id || ""
+  );
+  const [cuisineFilter, setCuisineFilter] = useState<string>("All");
+  const [dateTime, setDateTime] = useState(
+    defaultPreset?.dateTime || "2026-12-08T18:00"
+  );
+  const [seats, setSeats] = useState(defaultPreset?.seats || 4);
   const [bookingMode, setBookingMode] = useState<
     "standard" | "host_first_table" | "host_eatclub"
-  >("host_first_table");
-  const [description, setDescription] = useState("");
+  >(defaultPreset?.bookingMode || "host_first_table");
+  const [description, setDescription] = useState(
+    defaultPreset?.description || ""
+  );
+  const [guestNote, setGuestNote] = useState("");
+  const [lumaUrl, setLumaUrl] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const [expandedAttendanceId, setExpandedAttendanceId] = useState<
+    string | null
+  >(null);
+  const [expandedChatId, setExpandedChatId] = useState<string | null>(null);
+  const [editingMeetupId, setEditingMeetupId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDateTime, setEditDateTime] = useState("2026-12-08T18:00");
+  const [editSeats, setEditSeats] = useState(4);
+  const [editBookingMode, setEditBookingMode] = useState<
+    "standard" | "host_first_table" | "host_eatclub"
+  >("standard");
+  const [editDescription, setEditDescription] = useState("");
+  const [editGuestNote, setEditGuestNote] = useState("");
+  const [editLumaUrl, setEditLumaUrl] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedLumaId, setCopiedLumaId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!defaultVenue) return;
+    setShowComposer(true);
+    setVenuePool("all");
+    setCuisineFilter("All");
+    setVenueId(defaultVenue.id);
+    setTitle(
+      `${city === "melbourne" ? "Melbourne" : "NeurIPS"} Table at ${defaultVenue.name}`
+    );
+    if (defaultVenue.deal?.platforms.includes("first_table")) {
+      setBookingMode("host_first_table");
+    } else if (defaultVenue.deal?.platforms.includes("eatclub")) {
+      setBookingMode("host_eatclub");
+    } else {
+      setBookingMode("standard");
+    }
+  }, [defaultVenue, city]);
+
+  useEffect(() => {
+    if (!defaultPreset) return;
+    setShowComposer(true);
+    setVenuePool("all");
+    setCuisineFilter("All");
+    setVenueId(defaultPreset.venue.id);
+    setTitle(defaultPreset.title);
+    setSeats(defaultPreset.seats);
+    setBookingMode(defaultPreset.bookingMode);
+    setDescription(defaultPreset.description);
+    if (defaultPreset.dateTime) {
+      setDateTime(defaultPreset.dateTime);
+    }
+  }, [defaultPreset]);
+
+  useEffect(() => {
+    if (!highlightedMeetupId) return;
+    const el = document.getElementById(`meetup-card-${highlightedMeetupId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightedMeetupId, meetups.length]);
+
+  const diningVenues = useMemo(
+    () =>
+      venues.filter(
+        (v) =>
+          v.tier !== "hq" &&
+          v.tier !== "precinct" &&
+          v.business_status !== "CLOSED_PERMANENTLY"
+      ),
+    [venues]
+  );
+
+  const venueById = useMemo(
+    () => new Map(venues.map((v) => [v.id, v])),
+    [venues]
+  );
+
+  const poolVenues = useMemo(() => {
+    if (venuePool === "saved") {
+      return diningVenues.filter((v) => savedIds.has(v.id));
+    }
+    if (venuePool === "bench") {
+      return [...diningVenues]
+        .filter((v) => {
+          const g = computeBench(v).grade;
+          return g === "S" || g === "A";
+        })
+        .sort((a, b) => computeBench(b).score - computeBench(a).score);
+    }
+    if (venuePool === "deals") {
+      return diningVenues.filter((v) => Boolean(v.deal));
+    }
+    if (venuePool === "list") {
+      const activeList =
+        lists.find((l) => l.id === selectedListId) || lists[0];
+      if (!activeList) return [];
+      const idSet = new Set(activeList.venueIds);
+      return diningVenues.filter((v) => idSet.has(v.id));
+    }
+    return diningVenues;
+  }, [diningVenues, venuePool, savedIds, lists, selectedListId]);
+
+  const poolCuisines = useMemo(() => {
+    const set = new Set<string>();
+    poolVenues.forEach((v) => {
+      if (v.cuisine) set.add(v.cuisine);
+    });
+    return Array.from(set).sort();
+  }, [poolVenues]);
+
+  const filteredPickerVenues = useMemo(() => {
+    if (cuisineFilter === "All") return poolVenues;
+    return poolVenues.filter((v) => v.cuisine === cuisineFilter);
+  }, [poolVenues, cuisineFilter]);
+
+  useEffect(() => {
+    if (cuisineFilter !== "All" && !poolCuisines.includes(cuisineFilter)) {
+      setCuisineFilter("All");
+    }
+  }, [poolCuisines, cuisineFilter]);
+
+  useEffect(() => {
+    if (
+      filteredPickerVenues.length > 0 &&
+      !filteredPickerVenues.some((v) => v.id === venueId)
+    ) {
+      setVenueId(filteredPickerVenues[0].id);
+    }
+  }, [filteredPickerVenues, venueId]);
+
+  const selectedVenueObj = useMemo(
+    () => diningVenues.find((v) => v.id === venueId) || null,
+    [diningVenues, venueId]
+  );
 
   const visibleMeetups = meetups.filter((m) => {
     if (filterKind === "official") return m.isOfficialSideEvent;
@@ -52,17 +534,130 @@ export function MeetupsView({
     return true;
   });
 
+  const buildInviteUrl = (m: MeetupItem): string => {
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://wheresgood.food";
+    const qs = new URLSearchParams({ tab: "meetups", table: m.id });
+    if (m.venueId) qs.set("venue", m.venueId);
+    if (city !== "sydney") qs.set("city", city);
+    return `${origin}/?${qs.toString()}`;
+  };
+
+  const handleShareInvite = async (m: MeetupItem) => {
+    const inviteUrl = buildInviteUrl(m);
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({
+          title: `${m.title} | wheresgood.food`,
+          text: `Join our table at ${m.venueName} (${m.dateGroup} at ${m.timeLabel})`,
+          url: inviteUrl
+        });
+      } else {
+        await navigator.clipboard.writeText(inviteUrl);
+      }
+      setCopiedId(m.id);
+      setTimeout(() => setCopiedId((cur) => (cur === m.id ? null : cur)), 2400);
+    } catch {
+      try {
+        await navigator.clipboard.writeText(inviteUrl);
+        setCopiedId(m.id);
+        setTimeout(
+          () => setCopiedId((cur) => (cur === m.id ? null : cur)),
+          2400
+        );
+      } catch {
+        // Ignore clipboard errors
+      }
+    }
+  };
+
+  const handleCopyForLuma = async (m: MeetupItem) => {
+    const inviteUrl = buildInviteUrl(m);
+    const vObj = m.venueId ? venueById.get(m.venueId) : undefined;
+    const payload = buildLumaCopyPayload({
+      title: m.title,
+      venueName: m.venueName,
+      neighborhood: m.neighborhood,
+      address: vObj?.address,
+      dateGroup: m.dateGroup,
+      timeLabel: m.timeLabel,
+      seatsTotal: m.seatsTotal,
+      description: m.description,
+      dealNote: m.dealNote,
+      inviteUrl
+    });
+    try {
+      await navigator.clipboard.writeText(payload);
+    } catch {
+      // Ignore clipboard errors
+    }
+    setCopiedLumaId(m.id);
+    setTimeout(
+      () => setCopiedLumaId((cur) => (cur === m.id ? null : cur)),
+      3500
+    );
+    window.open("https://lu.ma/create", "_blank", "noopener,noreferrer");
+  };
+
+  const startEditing = (m: MeetupItem) => {
+    setEditingMeetupId(m.id);
+    setEditTitle(m.title);
+    setEditDateTime(toLocalDateTimeInput(m.startsAtIso));
+    setEditSeats(m.seatsTotal);
+    setEditBookingMode(
+      m.bookingMode === "official_side_event" ? "standard" : m.bookingMode
+    );
+    setEditDescription(m.description);
+    setEditGuestNote(m.guestNote || "");
+    setEditLumaUrl(m.lumaUrl || "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent, meetupId: string) => {
+    e.preventDefault();
+    if (!onUpdateMeetup) return;
+    const dt = new Date(editDateTime);
+    setSavingEdit(true);
+    try {
+      const ok = await onUpdateMeetup({
+        meetupId,
+        title: editTitle.trim(),
+        startsAtIso: dt.toISOString(),
+        dateGroup: dt.toLocaleDateString("en-AU", {
+          weekday: "short",
+          month: "short",
+          day: "numeric"
+        }),
+        timeLabel: dt.toLocaleTimeString("en-AU", {
+          hour: "numeric",
+          minute: "2-digit"
+        }),
+        seatsTotal: editSeats,
+        bookingMode: editBookingMode,
+        description: editDescription.trim(),
+        guestNote: editGuestNote.trim() || undefined,
+        lumaUrl: editLumaUrl.trim() || undefined
+      });
+      if (ok !== false) {
+        setEditingMeetupId(null);
+      }
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const chosenVenue = venues.find((v) => v.id === venueId);
-    const venueName = chosenVenue?.name || "Sydney CBD";
+    const venueName = chosenVenue?.name || cfg.defaultNeighborhood;
     const dt = new Date(dateTime);
     const newItem: MeetupItem = {
       id: `table-${Date.now()}`,
       title: title.trim() || `Table at ${venueName}`,
       venueId: chosenVenue?.id,
       venueName,
-      neighborhood: chosenVenue?.neighborhood || "Sydney",
+      neighborhood: chosenVenue?.neighborhood || cfg.name,
       startsAtIso: dt.toISOString(),
       dateGroup: dt.toLocaleDateString("en-AU", {
         weekday: "short",
@@ -84,6 +679,8 @@ export function MeetupsView({
           : bookingMode === "host_eatclub"
             ? "Host unlocked an EatClub off-peak discount table; join via host booking."
             : undefined,
+      lumaUrl: lumaUrl.trim() || undefined,
+      guestNote: guestNote.trim() || undefined,
       sourceLabel:
         bookingMode === "host_first_table"
           ? "Host First Table · 50% Off"
@@ -94,6 +691,7 @@ export function MeetupsView({
         description.trim() ||
         "Open NeurIPS 2026 dinner table. RSVP so we can confirm final headcount.",
       isOfficialSideEvent: false,
+      isHost: true,
       attendeeHandles: []
     };
 
@@ -106,6 +704,8 @@ export function MeetupsView({
       setShowComposer(false);
       setTitle("");
       setDescription("");
+      setGuestNote("");
+      setLumaUrl("");
     } finally {
       setSaving(false);
     }
@@ -115,8 +715,10 @@ export function MeetupsView({
     "first_table",
     undefined,
     undefined,
-    referralOverrides.ft
+    referralOverrides.ft,
+    city
   );
+  const safeFtHref = isSafeHttpUrl(ftRef.url) ? ftRef.url : undefined;
 
   return (
     <div className="space-y-5">
@@ -126,10 +728,13 @@ export function MeetupsView({
             Live Multi-User Meetups &amp; Real Side-Events
           </span>
           <h2 className="font-display mt-1 text-xl font-bold text-ink">
-            NeurIPS 2026 Sydney Tables &amp; Verified Luma Side-Events
+            {city === "melbourne"
+              ? "Melbourne Community Tables & Group Dining"
+              : "NeurIPS 2026 Sydney Tables & Verified Luma Side-Events"}
           </h2>
           <p className="mt-1 text-xs text-muted max-w-2xl">
-            Every official side-event links directly to its real Luma RSVP page. Host a 50% First Table or EatClub group table below so attendees can join.
+            Host a 50% First Table or EatClub group table below so local diners and attendees can join
+            {city === "sydney" ? ", or RSVP to official Luma side-events" : ""}. Every table includes a shareable invite link, calendar export, email reminders, and confirmed-guest coordination chat.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -140,6 +745,19 @@ export function MeetupsView({
               className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent-ink hover:border-accent"
             >
               Group Taste Match →
+            </button>
+          )}
+          {pushAvailable && onTogglePushAlerts && (
+            <button
+              type="button"
+              onClick={() => onTogglePushAlerts()}
+              className={`btn-press rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                pushEnabled
+                  ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                  : "bg-subtle border-line text-ink hover:border-ink"
+              }`}
+            >
+              {pushEnabled ? "Table Alerts On" : "Enable Table Alerts"}
             </button>
           )}
           {onOpenCalendarSync && (
@@ -157,16 +775,18 @@ export function MeetupsView({
                 : "Sync .ics Calendar"}
             </button>
           )}
-          <a
-            href={ftRef.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
-          >
-            {ftRef.isReferralActive
-              ? `First Table · ${HOST_REFERRAL_LABEL}`
-              : "First Table Sydney"}
-          </a>
+          {safeFtHref && (
+            <a
+              href={safeFtHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
+            >
+              {ftRef.isReferralActive
+                ? `First Table · ${HOST_REFERRAL_LABEL}`
+                : `First Table ${cfg.name}`}
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setShowComposer((v) => !v)}
@@ -195,39 +815,13 @@ export function MeetupsView({
             <span className="text-[11px] font-semibold text-muted mr-1">
               Quick-fill starter:
             </span>
-            {[
-              {
-                label: "50% First Table · Lotus Barangaroo",
-                title: "NeurIPS Early-Bird 50% First Table at Lotus Barangaroo",
-                venueId: "lotus-barangaroo",
-                mode: "host_first_table" as const,
-                seats: 4,
-                notes:
-                  "Splitting dumplings, roast duck & wok dishes on First Table 50% off food. Host holds the booking and dines at the table."
-              },
-              {
-                label: "EatClub Deal · Chat Thai Haymarket",
-                title: "Post-Poster EatClub Table at Chat Thai Haymarket",
-                venueId: "chat-thai-haymarket",
-                mode: "host_eatclub" as const,
-                seats: 6,
-                notes:
-                  "Casual late dinner 10 min walk from ICC using an EatClub off-peak discount."
-              },
-              {
-                label: "Morning Coffee · Single O Surry Hills",
-                title: "Pre-Keynote Espresso Walk to Single O",
-                venueId: "single-o",
-                mode: "standard" as const,
-                seats: 5,
-                notes:
-                  "Quick batch brew & jaffle run before morning sessions."
-              }
-            ].map((preset) => (
+            {cfg.quickHostPresets.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
                 onClick={() => {
+                  setVenuePool("all");
+                  setCuisineFilter("All");
                   setTitle(preset.title);
                   if (venues.some((v) => v.id === preset.venueId)) {
                     setVenueId(preset.venueId);
@@ -243,6 +837,117 @@ export function MeetupsView({
             ))}
           </div>
 
+          {/* Uncluttered Venue Picker Filter Strip */}
+          <div className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-muted mr-0.5">
+                  Pick from:
+                </span>
+                {(
+                  [
+                    ["all", "All Spots"],
+                    ["saved", `Saved (${savedIds.size})`],
+                    ["bench", "Bench S/A"],
+                    ["deals", "50% Deals"],
+                    ["list", "From List"]
+                  ] as Array<[VenuePoolMode, string]>
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setVenuePool(mode)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                      venuePool === mode
+                        ? "bg-ink text-white border-ink"
+                        : "bg-surface text-ink border-line hover:border-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                aria-label="Filter venues by cuisine"
+                value={cuisineFilter}
+                onChange={(e) => setCuisineFilter(e.target.value)}
+                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink"
+              >
+                <option value="All">All Cuisines</option>
+                {poolCuisines.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {venuePool === "list" && lists.length > 0 && (
+              <select
+                aria-label="Choose a curated or personal list"
+                value={selectedListId || lists[0]?.id || ""}
+                onChange={(e) => setSelectedListId(e.target.value)}
+                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+              >
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.title} ({l.authorHandle} · {l.venueIds.length} spots)
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                {cfg.name} Venue ({filteredPickerVenues.length})
+              </span>
+              {filteredPickerVenues.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-line bg-surface px-3 py-2 text-xs text-muted">
+                  {venuePool === "saved"
+                    ? "No saved spots yet. Tap the heart on any spot or switch to All Spots."
+                    : "No venues match that filter. Try All Cuisines or All Spots."}
+                </div>
+              ) : (
+                <select
+                  value={venueId}
+                  onChange={(e) => setVenueId(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+                >
+                  {filteredPickerVenues.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} · {v.cuisine} · {v.neighborhood}
+                      {v.deal ? ` · ${v.deal.badge}` : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </label>
+
+            {selectedVenueObj && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                <span className="font-semibold text-ink">
+                  {selectedVenueObj.cuisine}
+                </span>
+                <span>·</span>
+                <span>{selectedVenueObj.neighborhood}</span>
+                <span>·</span>
+                <span className="font-mono font-semibold text-ink">
+                  Bench {computeBench(selectedVenueObj).score} (
+                  {computeBench(selectedVenueObj).grade})
+                </span>
+                {selectedVenueObj.deal && (
+                  <>
+                    <span>·</span>
+                    <span className="font-semibold text-matcha-ink">
+                      {selectedVenueObj.deal.badge}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">Table Title</span>
@@ -251,30 +956,19 @@ export function MeetupsView({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. RL & Agents Early First Table at Lotus Barangaroo"
+                placeholder={
+                  city === "melbourne"
+                    ? "e.g. Friday Dinner Table at Cumulus Inc."
+                    : "e.g. RL & Agents Early First Table at Lotus Barangaroo"
+                }
                 className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
             </label>
 
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Sydney Venue</span>
-              <select
-                value={venueId}
-                onChange={(e) => setVenueId(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-              >
-                {venues
-                  .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
-                  .map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} ({v.neighborhood}){v.deal ? ` · ${v.deal.badge}` : ""}
-                    </option>
-                  ))}
-              </select>
-            </label>
-
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Date &amp; Time (AEDT)</span>
+              <span className="font-semibold text-ink">
+                Date &amp; Time (AEDT)
+              </span>
               <input
                 type="datetime-local"
                 required
@@ -284,39 +978,39 @@ export function MeetupsView({
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">Seats (2–12)</span>
-                <input
-                  type="number"
-                  min={2}
-                  max={12}
-                  value={seats}
-                  onChange={(e) => setSeats(Number(e.target.value))}
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-                />
-              </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">Seats (2–12)</span>
+              <input
+                type="number"
+                min={2}
+                max={12}
+                value={seats}
+                onChange={(e) => setSeats(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              />
+            </label>
 
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">Booking Type</span>
-                <select
-                  value={bookingMode}
-                  onChange={(e) =>
-                    setBookingMode(
-                      e.target.value as
-                        | "standard"
-                        | "host_first_table"
-                        | "host_eatclub"
-                    )
-                  }
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-                >
-                  <option value="host_first_table">Host First Table (50% off)</option>
-                  <option value="host_eatclub">Host EatClub Deal</option>
-                  <option value="standard">Standard Walk-in / Booking</option>
-                </select>
-              </label>
-            </div>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">Booking Type</span>
+              <select
+                value={bookingMode}
+                onChange={(e) =>
+                  setBookingMode(
+                    e.target.value as
+                      | "standard"
+                      | "host_first_table"
+                      | "host_eatclub"
+                  )
+                }
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              >
+                <option value="host_first_table">
+                  Host First Table (50% off)
+                </option>
+                <option value="host_eatclub">Host EatClub Deal</option>
+                <option value="standard">Standard Walk-in / Booking</option>
+              </select>
+            </label>
           </div>
 
           <label className="block space-y-1 text-xs">
@@ -330,6 +1024,37 @@ export function MeetupsView({
             />
           </label>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                Confirmed-Guest Arrival Note{" "}
+                <span className="font-normal text-muted">(private to Going)</span>
+              </span>
+              <input
+                type="text"
+                maxLength={240}
+                value={guestNote}
+                onChange={(e) => setGuestNote(e.target.value)}
+                placeholder="e.g. Booking under Pat, grey hoodie, or WhatsApp link"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              />
+            </label>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                Luma Event Link{" "}
+                <span className="font-normal text-muted">(optional cross-post)</span>
+              </span>
+              <input
+                type="url"
+                value={lumaUrl}
+                onChange={(e) => setLumaUrl(e.target.value)}
+                placeholder="https://lu.ma/your-event"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              />
+            </label>
+          </div>
+
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -340,8 +1065,8 @@ export function MeetupsView({
             </button>
             <button
               type="submit"
-              disabled={saving}
-              className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+              disabled={saving || filteredPickerVenues.length === 0}
+              className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
               {saving ? "Publishing..." : "Publish Live Table"}
             </button>
@@ -381,96 +1106,460 @@ export function MeetupsView({
       <div className="space-y-3">
         {visibleMeetups.map((m) => {
           const myStatus = rsvpState[m.id];
-          const goingCount = m.rsvpCount + (myStatus === "going" ? 1 : 0);
+          const goingCount =
+            m.rsvpCount +
+            (!rsvpsIncludedInCounts && myStatus === "going" ? 1 : 0);
           const interestedCount =
-            m.interestedCount + (myStatus === "interested" ? 1 : 0);
+            m.interestedCount +
+            (!rsvpsIncludedInCounts && myStatus === "interested" ? 1 : 0);
+          const seatsLeft = Math.max(0, m.seatsTotal - goingCount);
+          const isFull = !m.isOfficialSideEvent && seatsLeft === 0;
+          const canManageHost = Boolean(m.isHost && !m.isOfficialSideEvent);
+          const canAccessChat = Boolean(
+            !m.isOfficialSideEvent && (canManageHost || myStatus === "going")
+          );
+          const isAttendanceOpen = expandedAttendanceId === m.id;
+          const isChatOpen = expandedChatId === m.id;
+          const isEditing = editingMeetupId === m.id;
+          const isConfirmingCancel = confirmCancelId === m.id;
+          const isHighlighted = highlightedMeetupId === m.id;
+          const vObj = m.venueId ? venueById.get(m.venueId) : undefined;
+          const inviteUrl = buildInviteUrl(m);
+          const calEvent = {
+            id: m.id,
+            title: m.title,
+            venueName: m.venueName,
+            neighborhood: m.neighborhood,
+            address: vObj?.address,
+            startsAtIso: m.startsAtIso,
+            description: m.description,
+            inviteUrl
+          };
+          const googleCalUrl = buildGoogleCalendarUrl(calEvent);
+          const safeLumaHref =
+            m.lumaUrl && isSafeHttpUrl(m.lumaUrl) ? m.lumaUrl : undefined;
+
           return (
             <article
+              id={`meetup-card-${m.id}`}
               key={m.id}
-              className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className={`rounded-2xl border bg-surface p-4 shadow-card space-y-2.5 transition ${
+                isHighlighted
+                  ? "border-accent ring-2 ring-accent/25"
+                  : "border-line"
+              }`}
             >
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="font-mono font-bold text-accent">
-                    {m.dateGroup} · {m.timeLabel}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-semibold border ${
-                      m.isOfficialSideEvent
-                        ? "bg-subtle border-line text-ink"
-                        : "bg-accent-soft border-accent/25 text-accent-ink"
-                    }`}
-                  >
-                    {m.sourceLabel}
-                  </span>
-                  {calendarEvents.length > 0 && (() => {
-                    const ms = Date.parse(m.startsAtIso);
-                    if (!Number.isFinite(ms)) return null;
-                    const chk = checkCalendarConflict(calendarEvents, ms, 120);
-                    return (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5 max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="font-mono font-bold text-accent">
+                      {m.dateGroup} · {m.timeLabel}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-semibold border ${
+                        m.isOfficialSideEvent
+                          ? "bg-subtle border-line text-ink"
+                          : "bg-accent-soft border-accent/25 text-accent-ink"
+                      }`}
+                    >
+                      {m.sourceLabel}
+                    </span>
+                    {!m.isOfficialSideEvent && (
                       <span
-                        className={`rounded-full px-2 py-0.5 font-semibold border ${
-                          chk.free
-                            ? "bg-matcha-soft text-matcha-ink border-matcha-border"
-                            : "bg-rush-soft text-rush-ink border-rush-border"
+                        className={`rounded-full px-2 py-0.5 font-semibold border tabular ${
+                          isFull
+                            ? "bg-closed-soft border-closed-border text-closed-ink"
+                            : "bg-matcha-soft border-matcha-border text-matcha-ink"
                         }`}
                       >
-                        {chk.free ? "You're Free" : `Busy: ${chk.conflictTitle}`}
+                        {isFull
+                          ? "Table Full"
+                          : `${seatsLeft} of ${m.seatsTotal} seat${seatsLeft === 1 ? "" : "s"} left`}
                       </span>
-                    );
-                  })()}
-                </div>
-                <h3 className="font-display text-base font-bold text-ink">
-                  {m.title}
-                </h3>
-                <p className="text-xs text-muted">
-                  <strong className="text-ink">{m.venueName}</strong> ({m.neighborhood}) · Hosted by{" "}
-                  <span className="font-medium text-ink">{m.hostName}</span>
-                </p>
-                <p className="text-xs text-muted leading-relaxed">{m.description}</p>
-                {m.dealNote && (
-                  <p className="text-[11px] font-semibold text-matcha-ink bg-matcha-soft border border-matcha-border rounded-lg px-2.5 py-1 inline-block">
-                    {m.dealNote}
+                    )}
+                    {canManageHost && (
+                      <span className="rounded-full bg-ink text-white px-2 py-0.5 font-semibold">
+                        You&apos;re Hosting
+                      </span>
+                    )}
+                    {calendarEvents.length > 0 &&
+                      (() => {
+                        const ms = Date.parse(m.startsAtIso);
+                        if (!Number.isFinite(ms)) return null;
+                        const chk = checkCalendarConflict(
+                          calendarEvents,
+                          ms,
+                          120
+                        );
+                        return (
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-semibold border ${
+                              chk.free
+                                ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+                                : "bg-rush-soft text-rush-ink border-rush-border"
+                            }`}
+                          >
+                            {chk.free
+                              ? "You're Free"
+                              : `Busy: ${chk.conflictTitle}`}
+                          </span>
+                        );
+                      })()}
+                  </div>
+                  <h3 className="font-display text-base font-bold text-ink">
+                    {m.title}
+                  </h3>
+                  <p className="text-xs text-muted">
+                    <strong className="text-ink">{m.venueName}</strong> (
+                    {m.neighborhood}) · Hosted by{" "}
+                    <span className="font-medium text-ink">{m.hostName}</span>
                   </p>
-                )}
+                  <p className="text-xs text-muted leading-relaxed">
+                    {m.description}
+                  </p>
+                  {m.dealNote && (
+                    <p className="text-[11px] font-semibold text-matcha-ink bg-matcha-soft border border-matcha-border rounded-lg px-2.5 py-1 inline-block">
+                      {m.dealNote}
+                    </p>
+                  )}
+
+                  {/* Quick Share + Calendar + Luma Action Strip */}
+                  <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleShareInvite(m)}
+                      className="btn-press rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      {copiedId === m.id ? "Invite Link Copied" : "Share Invite"}
+                    </button>
+                    <a
+                      href={googleCalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      + Google Cal
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadIcsFile(
+                          `${m.venueName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`,
+                          buildMeetupIcsFileContent(calEvent)
+                        )
+                      }
+                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      .ics File
+                    </button>
+                    {canManageHost && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyForLuma(m)}
+                        className="btn-press rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink hover:border-accent"
+                      >
+                        {copiedLumaId === m.id
+                          ? "Copied! Paste in Luma"
+                          : "Copy for Luma"}
+                      </button>
+                    )}
+                    {safeLumaHref && (
+                      <a
+                        href={safeLumaHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                      >
+                        Luma Page
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isFull && myStatus !== "going"}
+                      onClick={() => onToggleRsvp(m.id, "going")}
+                      className={`btn-press rounded-xl px-3.5 py-2 text-xs font-semibold border disabled:opacity-50 ${
+                        myStatus === "going"
+                          ? "bg-ink text-white border-ink"
+                          : "bg-subtle text-ink border-line hover:border-ink"
+                      }`}
+                    >
+                      {myStatus === "going"
+                        ? "Going"
+                        : isFull
+                          ? "Full"
+                          : "Join Table"}{" "}
+                      ({m.countsPending ? "Syncing..." : goingCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleRsvp(m.id, "interested")}
+                      className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold border ${
+                        myStatus === "interested"
+                          ? "bg-accent text-white border-accent"
+                          : "bg-surface text-muted border-line hover:text-ink"
+                      }`}
+                    >
+                      Interested (
+                      {m.countsPending ? "Syncing..." : interestedCount})
+                    </button>
+                  </div>
+
+                  {canAccessChat && isConvexLive && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedChatId((cur) => (cur === m.id ? null : m.id))
+                      }
+                      className={`btn-press rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                        isChatOpen
+                          ? "bg-matcha text-white border-matcha"
+                          : "bg-matcha-soft text-matcha-ink border-matcha-border hover:border-matcha"
+                      }`}
+                    >
+                      {isChatOpen ? "Hide Table Chat" : "Table Chat & Arrival"}
+                    </button>
+                  )}
+
+                  {canManageHost && (
+                    <div className="flex flex-wrap items-center gap-1.5 justify-end">
+                      {onUpdateMeetup && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isEditing
+                              ? setEditingMeetupId(null)
+                              : startEditing(m)
+                          }
+                          className={`btn-press rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                            isEditing
+                              ? "bg-ink text-white border-ink"
+                              : "bg-surface text-ink border-line hover:border-ink"
+                          }`}
+                        >
+                          {isEditing ? "Close Edit" : "Edit"}
+                        </button>
+                      )}
+                      {isConvexLive && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedAttendanceId((cur) =>
+                              cur === m.id ? null : m.id
+                            )
+                          }
+                          className={`btn-press rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                            isAttendanceOpen
+                              ? "bg-ink text-white border-ink"
+                              : "bg-surface text-ink border-line hover:border-ink"
+                          }`}
+                        >
+                          {isAttendanceOpen ? "Hide Attendance" : "Attendance"}
+                        </button>
+                      )}
+                      {onCancelMeetup &&
+                        (isConfirmingCancel ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={cancellingId === m.id}
+                              onClick={async () => {
+                                setCancellingId(m.id);
+                                try {
+                                  await onCancelMeetup(m.id);
+                                  setConfirmCancelId(null);
+                                  if (expandedAttendanceId === m.id) {
+                                    setExpandedAttendanceId(null);
+                                  }
+                                  if (expandedChatId === m.id) {
+                                    setExpandedChatId(null);
+                                  }
+                                } finally {
+                                  setCancellingId(null);
+                                }
+                              }}
+                              className="btn-press rounded-xl bg-closed px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                            >
+                              {cancellingId === m.id
+                                ? "Cancelling..."
+                                : "Confirm Cancel?"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCancelId(null)}
+                              className="rounded-xl border border-line bg-surface px-2 py-1.5 text-[11px] font-semibold text-muted"
+                            >
+                              Keep
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(m.id)}
+                            className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-closed hover:border-closed"
+                          >
+                            Cancel Table
+                          </button>
+                        ))}
+                    </div>
+                  )}
+
+                  {isSafeHttpUrl(m.externalUrl) && m.externalUrl && (
+                    <a
+                      href={m.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-center rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      Official Luma RSVP
+                    </a>
+                  )}
+                </div>
               </div>
 
-              <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-2 shrink-0">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onToggleRsvp(m.id, "going")}
-                    className={`btn-press rounded-xl px-3.5 py-2 text-xs font-semibold border ${
-                      myStatus === "going"
-                        ? "bg-ink text-white border-ink"
-                        : "bg-subtle text-ink border-line hover:border-ink"
-                    }`}
-                  >
-                    {myStatus === "going" ? "Going" : "Join Table"} ({goingCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleRsvp(m.id, "interested")}
-                    className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold border ${
-                      myStatus === "interested"
-                        ? "bg-accent text-white border-accent"
-                        : "bg-surface text-muted border-line hover:text-ink"
-                    }`}
-                  >
-                    Interested ({interestedCount})
-                  </button>
-                </div>
-                {m.externalUrl && (
-                  <a
-                    href={m.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-center rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
-                  >
-                    Official Luma RSVP
-                  </a>
-                )}
-              </div>
+              {canManageHost && isEditing && (
+                <form
+                  onSubmit={(e) => handleSaveEdit(e, m.id)}
+                  className="mt-3 rounded-xl border border-line-strong bg-subtle p-3.5 space-y-3"
+                >
+                  <div className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-ink">
+                    Edit Table Details (No Need to Cancel)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-ink">Title</span>
+                      <input
+                        type="text"
+                        required
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-ink">
+                        Date &amp; Time
+                      </span>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={editDateTime}
+                        onChange={(e) => setEditDateTime(e.target.value)}
+                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-ink">
+                        Seats ({Math.max(2, goingCount)}–12)
+                      </span>
+                      <input
+                        type="number"
+                        min={Math.max(2, goingCount)}
+                        max={12}
+                        value={editSeats}
+                        onChange={(e) => setEditSeats(Number(e.target.value))}
+                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-ink">
+                        Booking Type
+                      </span>
+                      <select
+                        value={editBookingMode}
+                        onChange={(e) =>
+                          setEditBookingMode(
+                            e.target.value as
+                              | "standard"
+                              | "host_first_table"
+                              | "host_eatclub"
+                          )
+                        }
+                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      >
+                        <option value="host_first_table">
+                          Host First Table (50% off)
+                        </option>
+                        <option value="host_eatclub">Host EatClub Deal</option>
+                        <option value="standard">
+                          Standard Walk-in / Booking
+                        </option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-ink">Notes</span>
+                    <textarea
+                      rows={2}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                    />
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-ink">
+                        Confirmed-Guest Arrival Note
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={editGuestNote}
+                        onChange={(e) => setEditGuestNote(e.target.value)}
+                        placeholder="Only shown to Going guests"
+                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-ink">
+                        Luma Event URL (optional)
+                      </span>
+                      <input
+                        type="url"
+                        value={editLumaUrl}
+                        onChange={(e) => setEditLumaUrl(e.target.value)}
+                        placeholder="https://lu.ma/..."
+                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMeetupId(null)}
+                      className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="btn-press rounded-lg bg-ink px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {savingEdit ? "Saving..." : "Save Changes"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {canAccessChat && isConvexLive && isChatOpen && (
+                <TableChatPanel
+                  meetupId={m.id}
+                  guestNote={m.guestNote}
+                  onPostTableMessage={onPostTableMessage}
+                />
+              )}
+
+              {canManageHost && isConvexLive && isAttendanceOpen && (
+                <HostAttendancePanel
+                  meetupId={m.id}
+                  onMarkAttendance={onMarkAttendance}
+                />
+              )}
             </article>
           );
         })}

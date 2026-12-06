@@ -1,9 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
+import { CITY_CONFIGS, parseCitySlug } from "@/lib/cities";
 import {
   getInitialSnapshots,
   getInitialTableMatches,
-  loadAtlasData
+  loadMultiCityAtlasData
 } from "@/lib/venues-data";
 import {
   resolveCatalogArea,
@@ -32,7 +33,10 @@ export async function generateMetadata({
   searchParams: PageSearchParams;
 }): Promise<Metadata> {
   const resolved = await searchParams;
-  const { venues } = loadAtlasData();
+  const city = parseCitySlug(pickParam(resolved, "city"));
+  const cfg = CITY_CONFIGS[city];
+  const { byCity } = loadMultiCityAtlasData();
+  const { venues } = byCity[city];
   const matchedVenue = resolveCatalogVenue(venues, pickParam(resolved, "venue"));
   const matchedCuisine = resolveCatalogCuisine(
     venues,
@@ -43,6 +47,7 @@ export async function generateMetadata({
     venues,
     pickParam(resolved, "creator")
   );
+  const tableParam = pickParam(resolved, "table")?.trim() || "";
   const latRaw = pickParam(resolved, "lat");
   const lngRaw = pickParam(resolved, "lng");
   const latNum = latRaw ? Number(latRaw) : NaN;
@@ -50,12 +55,13 @@ export async function generateMetadata({
   const hasGps =
     Number.isFinite(latNum) &&
     Number.isFinite(lngNum) &&
-    latNum >= -34.2 &&
-    latNum <= -33.5 &&
-    lngNum >= 150.8 &&
-    lngNum <= 151.5;
+    latNum >= cfg.bounds.minLat - 0.1 &&
+    latNum <= cfg.bounds.maxLat + 0.1 &&
+    lngNum >= cfg.bounds.minLng - 0.1 &&
+    lngNum <= cfg.bounds.maxLng + 0.1;
 
   const qs = new URLSearchParams();
+  if (city !== "sydney") qs.set("city", city);
   if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
   if (matchedArea) qs.set("area", matchedArea);
   if (matchedVenue) qs.set("venue", matchedVenue.id);
@@ -67,27 +73,27 @@ export async function generateMetadata({
 
   const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/og-preview.png";
 
-  let title = "wheresgood.food | Sydney · Open Right Now";
-  let description =
-    `Live Sydney open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
+  let title = `wheresgood.food | ${cfg.name} · Open Right Now`;
+  let description = `Live ${cfg.name} open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
 
-  if (matchedVenue) {
+  if (tableParam && matchedVenue) {
+    title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
+    description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;
+  } else if (matchedVenue) {
     title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `${matchedVenue.cuisine} in ${matchedVenue.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;
   } else if (matchedCuisine?.isBarFilter) {
-    title = "wheresgood.bar | Sydney Bars & Wine Dens Open Right Now";
-    description =
-      "Live radar of Sydney's best cocktail dens, basement whisky bars, and natural wine rooms open right now.";
+    title = `wheresgood.bar | ${cfg.name} Bars & Wine Dens Open Right Now`;
+    description = `Live radar of ${cfg.name}'s best cocktail dens, basement whisky bars, and natural wine rooms open right now.`;
   } else if (matchedArea) {
     title = `Open Near ${matchedArea} Right Now | wheresgood.food`;
-    description = `Live Sydney spots open right now near ${matchedArea}, ranked by distance and RestaurantBench score.`;
+    description = `Live ${cfg.name} spots open right now near ${matchedArea}, ranked by distance and RestaurantBench score.`;
   } else if (hasGps) {
-    title = "Open Near You in Sydney Right Now | wheresgood.food";
-    description =
-      "Live GPS radar showing the highest-rated Sydney spots open right around this pin.";
+    title = `Open Near You in ${cfg.name} Right Now | wheresgood.food`;
+    description = `Live GPS radar showing the highest-rated ${cfg.name} spots open right around this pin.`;
   } else if (matchedCreator) {
-    title = `${matchedCreator}'s Sydney Picks | wheresgood.food`;
-    description = `Explore ${matchedCreator}'s verified Sydney restaurant recommendations on wheresgood.food.`;
+    title = `${matchedCreator}'s ${cfg.name} Picks | wheresgood.food`;
+    description = `Explore ${matchedCreator}'s verified ${cfg.name} restaurant recommendations on wheresgood.food.`;
   }
 
   return {
@@ -95,7 +101,10 @@ export async function generateMetadata({
     description,
     openGraph: {
       type: "website",
-      url: "https://wheresgood.food",
+      url:
+        city === "melbourne"
+          ? "https://wheresgood.food/melbourne"
+          : "https://wheresgood.food",
       siteName: "wheresgood.food",
       title,
       description,
@@ -117,18 +126,25 @@ export async function generateMetadata({
   };
 }
 
-export default function HomePage() {
-  const { venues, realEvents, lastSyncedLabel } = loadAtlasData();
-  const initialSnapshots = getInitialSnapshots(venues);
-  const initialMatches = getInitialTableMatches();
+export default async function HomePage({
+  searchParams
+}: {
+  searchParams: PageSearchParams;
+}) {
+  const resolved = await searchParams;
+  const initialCity = parseCitySlug(pickParam(resolved, "city"));
+  const { byCity } = loadMultiCityAtlasData();
 
   return (
     <SydneyTableShell
-      initialVenues={venues}
-      initialMeetups={realEvents}
-      initialSnapshots={initialSnapshots}
-      initialMatches={initialMatches}
-      lastSyncedLabel={lastSyncedLabel}
+      datasetsByCity={byCity}
+      initialCity={initialCity}
+      initialSnapshotsByCity={{
+        sydney: getInitialSnapshots(byCity.sydney.venues, "sydney"),
+        melbourne: getInitialSnapshots(byCity.melbourne.venues, "melbourne")
+      }}
+      initialMatches={getInitialTableMatches()}
+      lastSyncedLabel={byCity[initialCity].lastSyncedLabel}
     />
   );
 }

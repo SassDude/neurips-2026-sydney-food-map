@@ -165,7 +165,80 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "city-extra",
   "pancakes-on-the-rocks",
   "harrys-cafe-de-wheels",
-  "ooshman-waterloo"
+  "ooshman-waterloo",
+  "adelaides-kitchen",
+  "ap-place-cbd",
+  "axil-coffee-surry-hills",
+  "babas-place",
+  "bar-conte",
+  "batch-brewing-darling-square",
+  "bessies-and-almas",
+  "beta-coffee",
+  "cairo-takeaway",
+  "cantina-ok",
+  "city-oltra",
+  "clam-bar",
+  "deluca-coffee",
+  "diggy-doos",
+  "double-tap-coffee",
+  "dumpling-and-noodle-house",
+  "erciyes-surry-hills",
+  "fabbrica-pasta-shop",
+  "funkis-koket",
+  "gogyo-surry-hills",
+  "good-ways-deli",
+  "grandfathers-cbd",
+  "gumption",
+  "gyokuu-fish-market",
+  "kaska-darlinghurst",
+  "kiddo-coffee",
+  "leible-coffee",
+  "lmassif-cave",
+  "lord-wolseley-hotel",
+  "mamak-haymarket",
+  "mecca-coffee",
+  "medan-ciak",
+  "mishys-surry-hills",
+  "my-flower-man",
+  "nichi-getsu-do",
+  "ona-coffee-marrickville",
+  "one-another-newtown",
+  "only-coffee-project",
+  "opera-bar",
+  "outta-coffee",
+  "overflow-room",
+  "pablo-and-rustys",
+  "paradiso-potts-point",
+  "parami-cbd",
+  "pieno-surry-hills",
+  "pina-potts-point",
+  "pj-obriens",
+  "porkfat-haymarket",
+  "primary-coffee",
+  "ragazzi-wine-pasta",
+  "sakura-house",
+  "sample-coffee",
+  "september-cafe",
+  "sit-marrickville",
+  "sonoma-bakery",
+  "soulmate-coffee",
+  "south-dowling-sandwiches",
+  "stitch-coffee",
+  "superfreak",
+  "the-caterpillar-club",
+  "the-clock-hotel",
+  "the-cricketers-arms",
+  "the-dolphin-hotel",
+  "the-duke-of-clarence",
+  "the-glenmore",
+  "the-hero-of-waterloo",
+  "the-lord-nelson",
+  "the-old-fitz",
+  "tios-cerveceria",
+  "tobys-estate-chippendale",
+  "vin-cenzos",
+  "wine-bar-at-the-international",
+  "yok-yor-thai-food-factory"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [
@@ -261,11 +334,10 @@ export function validateEmail(raw: unknown): string {
 export function deriveIdentityFromUserRecord(
   user: { name?: unknown; email?: unknown } | null
 ): { displayName: string; handle: string } {
-  const email = typeof user?.email === "string" ? user.email.trim() : "";
   const rawName =
     typeof user?.name === "string" && user.name.trim()
       ? user.name.trim()
-      : email.split("@")[0] || "Member";
+      : "Member";
   const displayName = rawName.replace(/[\r\n\t]+/g, " ").trim().slice(0, 48) || "Member";
   const slug = displayName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24) || "member";
   return {
@@ -403,6 +475,543 @@ export function validateVenueIds(ids: string[], maxCount = 100): string[] {
     throw new Error("Please select at least one venue.");
   }
   return clean;
+}
+
+const RESEND_DOMAIN_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+
+export function generateNumericOtp(length = 8): string {
+  if (!Number.isInteger(length) || length < 6 || length > 12) {
+    throw new Error("OTP length must be between 6 and 12 digits.");
+  }
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== "function") {
+    throw new Error("Secure random generator is unavailable.");
+  }
+  const maxUnbiased = Math.floor(0x100000000 / 10) * 10;
+  const buf = new Uint32Array(length);
+  let digits = "";
+  while (digits.length < length) {
+    cryptoObj.getRandomValues(buf);
+    for (let i = 0; i < buf.length && digits.length < length; i += 1) {
+      if (buf[i] < maxUnbiased) {
+        digits += String(buf[i] % 10);
+      }
+    }
+  }
+  return digits;
+}
+
+export function resolveResendFromAddress(rawDomain?: string | null): string {
+  const cleaned = String(rawDomain ?? "").trim().toLowerCase();
+  const domain =
+    cleaned && cleaned.length <= 253 && RESEND_DOMAIN_RE.test(cleaned)
+      ? cleaned
+      : "wheresgood.food";
+  return `wheresgood.food <auth@${domain}>`;
+}
+
+export function escapeHtmlBasic(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function normalizeOtpCode(raw: unknown): string {
+  const cleaned = String(raw ?? "").replace(/\s+/g, "");
+  if (!/^\d{8}$/.test(cleaned)) {
+    throw new Error("Please enter the 8-digit code from your email.");
+  }
+  return cleaned;
+}
+
+export function isValidResendApiKey(raw: unknown): boolean {
+  return (
+    typeof raw === "string" &&
+    !/[\r\n]/.test(raw) &&
+    raw.trim().length > 0
+  );
+}
+
+export async function verifyCredentialsSafely(
+  retrieveFn: () => Promise<unknown>
+): Promise<boolean> {
+  try {
+    const retrieved = await retrieveFn();
+    return retrieved !== null;
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message === "InvalidSecret" || err.message === "InvalidAccountId")
+    ) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+const ALLOWED_PASSWORD_FLOWS = new Set<string>([
+  "signIn",
+  "signUp",
+  "email-verification",
+  "reset",
+  "reset-verification"
+]);
+
+/**
+ * Enforce strict per-flow parameter allowlists and strip unexpected keys
+ * (such as `redirectTo`, `phone`, or `verifier`) before delegating to Password.
+ */
+export function sanitizePasswordFlowParams(
+  rawParams: Record<string, unknown>,
+  email: string
+): Record<string, unknown> {
+  const flow = rawParams?.flow;
+  if (typeof flow !== "string" || !ALLOWED_PASSWORD_FLOWS.has(flow)) {
+    throw new Error("Invalid flow");
+  }
+  if (flow === "signIn") {
+    if (rawParams.code !== undefined) {
+      throw new Error("Invalid code");
+    }
+    return {
+      flow: "signIn",
+      email,
+      ...(rawParams.password !== undefined
+        ? { password: rawParams.password }
+        : {})
+    };
+  }
+  if (flow === "signUp") {
+    if (rawParams.code !== undefined) {
+      throw new Error("Invalid code");
+    }
+    return {
+      flow: "signUp",
+      email,
+      ...(rawParams.password !== undefined
+        ? { password: rawParams.password }
+        : {}),
+      ...(typeof rawParams.name === "string" ? { name: rawParams.name } : {})
+    };
+  }
+  if (flow === "email-verification") {
+    if (typeof rawParams.code !== "string") {
+      throw new Error("Could not verify code");
+    }
+    const cleanedCode = rawParams.code.replace(/\s+/g, "");
+    if (!/^\d{8}$/.test(cleanedCode)) {
+      throw new Error("Could not verify code");
+    }
+    return {
+      flow: "email-verification",
+      email,
+      code: cleanedCode
+    };
+  }
+  if (flow === "reset") {
+    return {
+      flow: "reset",
+      email
+    };
+  }
+  if (typeof rawParams.code !== "string") {
+    throw new Error("Could not verify code");
+  }
+  const cleanedCode = rawParams.code.replace(/\s+/g, "");
+  if (!/^\d{8}$/.test(cleanedCode)) {
+    throw new Error("Could not verify code");
+  }
+  return {
+    flow: "reset-verification",
+    email,
+    code: cleanedCode,
+    ...(rawParams.newPassword !== undefined
+      ? { newPassword: rawParams.newPassword }
+      : {})
+  };
+}
+
+export interface PasswordAuthorizeProviderLike<TAuthorize> {
+  authorize: TAuthorize;
+  options?: { authorize?: TAuthorize } & Record<string, unknown>;
+}
+
+/**
+ * Wrap a `@convex-dev/auth` Credentials/Password provider while ensuring the
+ * wrapped `authorize` handler survives `providerDefaults` (`merge(provider, provider.options)`)
+ * and delegates to the inner `options.authorize` implementation rather than the
+ * outer `async () => null` placeholder.
+ */
+export function wrapPasswordAuthorize<
+  TAuthorize extends (...args: never[]) => unknown,
+  TProvider extends PasswordAuthorizeProviderLike<TAuthorize>
+>(
+  baseProvider: TProvider,
+  wrap: (realAuthorize: TAuthorize) => TAuthorize
+): TProvider {
+  const realAuthorize =
+    baseProvider.options && typeof baseProvider.options.authorize === "function"
+      ? baseProvider.options.authorize
+      : baseProvider.authorize;
+  const wrappedAuthorize = wrap(realAuthorize);
+  if (baseProvider.options && typeof baseProvider.options === "object") {
+    return {
+      ...baseProvider,
+      authorize: wrappedAuthorize,
+      options: {
+        ...baseProvider.options,
+        authorize: wrappedAuthorize
+      }
+    };
+  }
+  return {
+    ...baseProvider,
+    authorize: wrappedAuthorize
+  };
+}
+
+/**
+ * Enforce per-recipient and global OTP rate limits, parameter allowlists,
+ * credential verification prior to quota/code mutation, and uniform wire error
+ * handling before delegating password flows to Password `authorize`.
+ */
+export function wrapUniformResetAuthorize<
+  TProvider extends {
+    authorize: (params: Record<string, any>, ctx: any) => Promise<any>;
+    options?: Record<string, any>;
+  }
+>(
+  baseProvider: TProvider,
+  deps: {
+    consumeRateLimit: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    consumeGlobalRateLimit?: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    consumeBothRateLimit?: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    inspectAccount?: (
+      email: string,
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ accountExists: boolean; emailVerified: boolean }>;
+    verifyPasswordCredentials?: (
+      email: string,
+      secret: string,
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<boolean>;
+    isResendConfigured?: () => boolean;
+    validatePassword?: (password: unknown) => void;
+    preCheckedResetCtx: WeakSet<object>;
+    preCheckedVerifyCtx: WeakSet<object>;
+    unknownEmailPaddingMs?: number;
+  }
+): TProvider {
+  const paddingMs = deps.unknownEmailPaddingMs ?? 250;
+  const padRemaining = async (startedAt: number) => {
+    const remainingMs = paddingMs - (Date.now() - startedAt);
+    if (remainingMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, remainingMs));
+    }
+  };
+  type AuthorizeFn = TProvider["authorize"];
+  type Ctx = Parameters<AuthorizeFn>[1];
+  return wrapPasswordAuthorize<AuthorizeFn, TProvider>(
+    baseProvider,
+    (realAuthorize) => {
+      return (async (
+        rawParams: Record<string, any>,
+        ctx: Ctx
+      ) => {
+        const raw =
+          rawParams && typeof rawParams === "object" ? rawParams : {};
+        const email = validateEmail(raw.email);
+        const safeParams = sanitizePasswordFlowParams(raw, email);
+        const flow = safeParams.flow;
+        const startedAt = Date.now();
+
+        if (flow === "email-verification") {
+          if (deps.inspectAccount) {
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists || acct.emailVerified) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+          }
+          try {
+            const res = await realAuthorize(safeParams, ctx);
+            if (res === null) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            return res;
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (/InvalidAccountId/i.test(err.message) ||
+                err.message === "Invalid code" ||
+                err.message === "Could not verify code")
+            ) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            throw err;
+          }
+        }
+
+        if (flow === "reset-verification") {
+          deps.validatePassword?.(safeParams.newPassword);
+          if (deps.inspectAccount) {
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+          }
+          try {
+            return await realAuthorize(safeParams, ctx);
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (/InvalidAccountId/i.test(err.message) ||
+                err.message === "Invalid code" ||
+                err.message === "Could not verify code")
+            ) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            throw err;
+          }
+        }
+
+        if (flow === "reset") {
+          const rl = await deps.consumeRateLimit(email, "reset", ctx);
+          if (!rl.allowed) {
+            throw new Error(
+              `Please wait ${rl.retryAfterSec}s before requesting another code.`
+            );
+          }
+          if (deps.inspectAccount) {
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists) {
+              await padRemaining(startedAt);
+              return null;
+            }
+          }
+          if (deps.isResendConfigured && !deps.isResendConfigured()) {
+            console.warn("[auth-email] reset OTP suppressed: not_configured");
+            await padRemaining(startedAt);
+            return null;
+          }
+          if (deps.consumeGlobalRateLimit) {
+            const globalRl = await deps.consumeGlobalRateLimit(
+              email,
+              "reset",
+              ctx
+            );
+            if (!globalRl.allowed) {
+              console.warn(
+                "[auth-email-rl] global cap reached; suppressing uniform send:",
+                "reset"
+              );
+              await padRemaining(startedAt);
+              return null;
+            }
+          }
+          if (ctx && typeof ctx === "object") {
+            deps.preCheckedResetCtx.add(ctx);
+          }
+          try {
+            const res = await realAuthorize(safeParams, ctx);
+            await padRemaining(startedAt);
+            return res;
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (/InvalidAccountId/i.test(err.message) ||
+                /Missing environment variable/i.test(err.message) ||
+                /Unable to send verification email|Email delivery is temporarily unavailable/i.test(
+                  err.message
+                ))
+            ) {
+              console.warn(
+                "[auth-email] reset OTP suppressed:",
+                /InvalidAccountId/i.test(err.message)
+                  ? "account_missing"
+                  : /Missing environment variable/i.test(err.message)
+                    ? "config_error"
+                    : "delivery_failed"
+              );
+              await padRemaining(startedAt);
+              return null;
+            }
+            throw err;
+          } finally {
+            if (ctx && typeof ctx === "object") {
+              deps.preCheckedResetCtx.delete(ctx);
+            }
+          }
+        }
+
+        if (flow === "signIn") {
+          if (deps.inspectAccount) {
+            if (typeof safeParams.password !== "string") {
+              throw new Error("Invalid credentials");
+            }
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists) {
+              throw new Error("Invalid credentials");
+            }
+            if (!acct.emailVerified) {
+              if (deps.verifyPasswordCredentials) {
+                const ok = await deps.verifyPasswordCredentials(
+                  email,
+                  safeParams.password,
+                  ctx
+                );
+                if (!ok) {
+                  throw new Error("Invalid credentials");
+                }
+              }
+              if (deps.isResendConfigured && !deps.isResendConfigured()) {
+                throw new Error(
+                  "Email delivery is temporarily unavailable. Please try again shortly."
+                );
+              }
+              const rl = deps.consumeBothRateLimit
+                ? await deps.consumeBothRateLimit(email, "verify", ctx)
+                : await deps.consumeRateLimit(email, "verify", ctx);
+              if (!rl.allowed) {
+                throw new Error(
+                  `Please wait ${rl.retryAfterSec}s before requesting another code.`
+                );
+              }
+              if (ctx && typeof ctx === "object") {
+                deps.preCheckedVerifyCtx.add(ctx);
+              }
+              try {
+                return await realAuthorize(safeParams, ctx);
+              } catch (err) {
+                if (
+                  err instanceof Error &&
+                  (err.message === "InvalidSecret" ||
+                    err.message === "InvalidAccountId")
+                ) {
+                  throw new Error("Invalid credentials");
+                }
+                throw err;
+              } finally {
+                if (ctx && typeof ctx === "object") {
+                  deps.preCheckedVerifyCtx.delete(ctx);
+                }
+              }
+            }
+            try {
+              return await realAuthorize(safeParams, ctx);
+            } catch (err) {
+              if (
+                err instanceof Error &&
+                (err.message === "InvalidSecret" ||
+                  err.message === "InvalidAccountId")
+              ) {
+                throw new Error("Invalid credentials");
+              }
+              throw err;
+            }
+          }
+          return await realAuthorize(safeParams, ctx);
+        }
+
+        // flow === "signUp"
+        deps.validatePassword?.(safeParams.password);
+        if (deps.inspectAccount) {
+          const acct = await deps.inspectAccount(email, ctx);
+          if (acct.accountExists && acct.emailVerified) {
+            try {
+              return await realAuthorize(safeParams, ctx);
+            } catch (err) {
+              if (
+                err instanceof Error &&
+                (err.message === "TooManyFailedAttempts" ||
+                  /too many failed attempts/i.test(err.message))
+              ) {
+                throw new Error("TooManyFailedAttempts");
+              }
+              if (
+                err instanceof Error &&
+                (/already exists/i.test(err.message) ||
+                  err.message === "InvalidSecret" ||
+                  err.message === "InvalidAccountId")
+              ) {
+                throw new Error("Account already exists");
+              }
+              throw err;
+            }
+          }
+          if (acct.accountExists && !acct.emailVerified) {
+            if (
+              typeof safeParams.password !== "string" ||
+              (deps.verifyPasswordCredentials &&
+                !(await deps.verifyPasswordCredentials(
+                  email,
+                  safeParams.password,
+                  ctx
+                )))
+            ) {
+              throw new Error("Account already exists");
+            }
+          }
+          if (deps.isResendConfigured && !deps.isResendConfigured()) {
+            throw new Error(
+              "Email delivery is temporarily unavailable. Please try again shortly."
+            );
+          }
+          const rl = deps.consumeBothRateLimit
+            ? await deps.consumeBothRateLimit(email, "verify", ctx)
+            : await deps.consumeRateLimit(email, "verify", ctx);
+          if (!rl.allowed) {
+            throw new Error(
+              `Please wait ${rl.retryAfterSec}s before requesting another code.`
+            );
+          }
+          if (ctx && typeof ctx === "object") {
+            deps.preCheckedVerifyCtx.add(ctx);
+          }
+          try {
+            return await realAuthorize(safeParams, ctx);
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (err.message === "TooManyFailedAttempts" ||
+                /too many failed attempts/i.test(err.message))
+            ) {
+              throw new Error("TooManyFailedAttempts");
+            }
+            if (err instanceof Error && /already exists/i.test(err.message)) {
+              throw new Error("Account already exists");
+            }
+            throw err;
+          } finally {
+            if (ctx && typeof ctx === "object") {
+              deps.preCheckedVerifyCtx.delete(ctx);
+            }
+          }
+        }
+        return await realAuthorize(safeParams, ctx);
+      }) as AuthorizeFn;
+    }
+  );
 }
 
 /** Validate and normalize a Google OIDC profile while preserving email_verified. */
@@ -694,4 +1303,713 @@ export function validatePushSubscription(input: {
     p256dh,
     auth
   };
+}
+
+export const NEURIPS_RESEARCH_TRACKS = [
+  "Any / Open",
+  "RL & Agents",
+  "LLM Safety & Alignment",
+  "Multimodal & Vision",
+  "AI Systems & Infra",
+  "Theory & Optimization",
+  "Founders & Applied AI",
+  "Bio & Science AI"
+] as const;
+
+const RESEARCH_TRACK_SET = new Set<string>(NEURIPS_RESEARCH_TRACKS);
+
+export function validateResearchTrack(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (!trimmed) return undefined;
+  if (RESEARCH_TRACK_SET.has(trimmed)) return trimmed;
+  return undefined;
+}
+
+function isDisallowedProfileHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, "");
+  if (
+    !h ||
+    !h.includes(".") ||
+    h === "localhost" ||
+    h.endsWith(".localhost") ||
+    h.endsWith(".local") ||
+    h.endsWith(".internal")
+  ) {
+    return true;
+  }
+  const clean = h.startsWith("[") && h.endsWith("]") ? h.slice(1, -1) : h;
+  if (clean.includes(":")) return true; // Disallow literal IPv6 hosts in profile URLs
+  const ipv4 = clean.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function sanitizePublicProfileUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 250) return undefined;
+  const schemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (schemeMatch) {
+    const scheme = schemeMatch[1].toLowerCase();
+    if (scheme !== "http" && scheme !== "https") return undefined;
+  } else if (!trimmed.includes(".") || /\s/.test(trimmed)) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(schemeMatch ? trimmed : `https://${trimmed}`);
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.username ||
+      parsed.password ||
+      isDisallowedProfileHost(parsed.hostname)
+    ) {
+      return undefined;
+    }
+    const out = parsed.toString();
+    return out.length <= 250 ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function sanitizeProfileSocials(
+  raw:
+    | {
+        affiliation?: string;
+        researchTrack?: string;
+        xHandle?: string;
+        scholarUrl?: string;
+        githubUrl?: string;
+        linkedinUrl?: string;
+        websiteUrl?: string;
+      }
+    | undefined
+    | null
+):
+  | {
+      affiliation?: string;
+      researchTrack?: string;
+      xHandle?: string;
+      scholarUrl?: string;
+      githubUrl?: string;
+      linkedinUrl?: string;
+      websiteUrl?: string;
+    }
+  | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+
+  const affiliationRaw = String(raw.affiliation ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  const affiliation = affiliationRaw ? affiliationRaw.slice(0, 80) : undefined;
+  const researchTrack = validateResearchTrack(raw.researchTrack);
+
+  let xHandle: string | undefined;
+  if (raw.xHandle) {
+    let cand = String(raw.xHandle).trim();
+    if (/^(https?:\/\/)?(www\.)?(x\.com|twitter\.com)\//i.test(cand)) {
+      const safe = sanitizePublicProfileUrl(cand);
+      cand = safe ? new URL(safe).pathname.split("/").filter(Boolean)[0] || "" : "";
+    }
+    const stripped = cand.replace(/^@+/, "");
+    if (/^[A-Za-z0-9_]{1,20}$/.test(stripped)) {
+      xHandle = `@${stripped}`;
+    }
+  }
+
+  let githubUrl: string | undefined;
+  if (raw.githubUrl) {
+    const ghTrim = String(raw.githubUrl).trim();
+    const bare = ghTrim.match(/^@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);
+    if (bare) {
+      githubUrl = `https://github.com/${bare[1]}`;
+    } else {
+      const safe = sanitizePublicProfileUrl(ghTrim);
+      if (safe) {
+        const host = new URL(safe).hostname.toLowerCase();
+        if (host === "github.com" || host.endsWith(".github.com")) {
+          githubUrl = safe;
+        }
+      }
+    }
+  }
+
+  let linkedinUrl: string | undefined;
+  if (raw.linkedinUrl) {
+    const liTrim = String(raw.linkedinUrl).trim();
+    const slug = liTrim.match(
+      /^(?:\/?(?:in|company)\/)?@?([A-Za-z0-9_-]{2,100})\/?$/
+    );
+    if (slug && !liTrim.includes(".")) {
+      const prefix = liTrim.replace(/^\/+/, "").startsWith("company/")
+        ? "company"
+        : "in";
+      linkedinUrl = `https://www.linkedin.com/${prefix}/${slug[1]}`;
+    } else {
+      const safe = sanitizePublicProfileUrl(liTrim);
+      if (safe) {
+        const host = new URL(safe).hostname.toLowerCase();
+        if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+          linkedinUrl = safe;
+        }
+      }
+    }
+  }
+
+  const scholarUrl = sanitizePublicProfileUrl(raw.scholarUrl);
+  const websiteUrl = sanitizePublicProfileUrl(raw.websiteUrl);
+
+  const out: {
+    affiliation?: string;
+    researchTrack?: string;
+    xHandle?: string;
+    scholarUrl?: string;
+    githubUrl?: string;
+    linkedinUrl?: string;
+    websiteUrl?: string;
+  } = {};
+  if (affiliation) out.affiliation = affiliation;
+  if (researchTrack) out.researchTrack = researchTrack;
+  if (xHandle) out.xHandle = xHandle;
+  if (scholarUrl) out.scholarUrl = scholarUrl;
+  if (githubUrl) out.githubUrl = githubUrl;
+  if (linkedinUrl) out.linkedinUrl = linkedinUrl;
+  if (websiteUrl) out.websiteUrl = websiteUrl;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * Custom Convex Auth `createOrUpdateUser` callback helper that strictly isolates
+ * accounts across providers (matching `allowDangerousEmailAccountLinking: false`)
+ * so unverified credentials sign-ups can never link to or overwrite an existing
+ * verified OAuth user's profile or attach unverified credentials to that userId.
+ */
+export async function createOrUpdateIsolatedUser<TUserId extends string>(
+  ctx: {
+    db: {
+      patch: (id: TUserId, value: Record<string, unknown>) => Promise<void>;
+      insert: (
+        table: "users",
+        value: Record<string, unknown>
+      ) => Promise<string>;
+    };
+  },
+  args: {
+    existingUserId: TUserId | null;
+    type: "oauth" | "credentials" | "email" | "phone" | "verification";
+    profile: Record<string, unknown> & {
+      email?: string;
+      phone?: string;
+      emailVerified?: boolean;
+      phoneVerified?: boolean;
+    };
+  }
+): Promise<TUserId> {
+  const {
+    emailVerified: rawEmailVerified,
+    phoneVerified: rawPhoneVerified,
+    ...restProfile
+  } = args.profile;
+
+  if (
+    (args.type === "email" || args.type === "verification") &&
+    args.existingUserId === null
+  ) {
+    throw new Error("InvalidAccountId");
+  }
+  if (args.type === "email" && args.existingUserId !== null) {
+    return args.existingUserId;
+  }
+
+  const emailVerified =
+    args.type !== "credentials" && rawEmailVerified === true;
+  const phoneVerified =
+    args.type !== "credentials" && rawPhoneVerified === true;
+
+  const userData: Record<string, unknown> = {
+    ...restProfile,
+    ...(emailVerified ? { emailVerificationTime: Date.now() } : {}),
+    ...(phoneVerified ? { phoneVerificationTime: Date.now() } : {})
+  };
+  delete userData.id;
+
+  if (args.existingUserId !== null) {
+    await ctx.db.patch(args.existingUserId, userData);
+    return args.existingUserId;
+  }
+
+  return (await ctx.db.insert("users", userData)) as TUserId;
+}
+
+const ADJACENT_SYDNEY_AREAS: Record<string, string[]> = {
+  "Darling Harbour / ICC Sydney": [
+    "Haymarket / Chinatown / Ultimo",
+    "CBD / Barangaroo / Circular Quay",
+    "Pyrmont / Glebe"
+  ],
+  "CBD / Barangaroo / Circular Quay": [
+    "Darling Harbour / ICC Sydney",
+    "Haymarket / Chinatown / Ultimo",
+    "Surry Hills / Darlinghurst",
+    "Pyrmont / Glebe"
+  ],
+  "Haymarket / Chinatown / Ultimo": [
+    "Darling Harbour / ICC Sydney",
+    "CBD / Barangaroo / Circular Quay",
+    "Surry Hills / Darlinghurst",
+    "Pyrmont / Glebe"
+  ],
+  "Surry Hills / Darlinghurst": [
+    "CBD / Barangaroo / Circular Quay",
+    "Haymarket / Chinatown / Ultimo",
+    "Newtown / Marrickville / Inner West"
+  ],
+  "Pyrmont / Glebe": [
+    "Darling Harbour / ICC Sydney",
+    "Haymarket / Chinatown / Ultimo",
+    "CBD / Barangaroo / Circular Quay",
+    "Newtown / Marrickville / Inner West"
+  ],
+  "Newtown / Marrickville / Inner West": [
+    "Pyrmont / Glebe",
+    "Surry Hills / Darlinghurst"
+  ],
+  "Bondi / Coogee / Eastern Suburbs": ["Surry Hills / Darlinghurst"]
+};
+
+const COMPLEMENTARY_VIBE_PAIRS = new Set<string>([
+  "Casual research chat (no pitch decks)::Solo traveller friendly table",
+  "Casual research chat (no pitch decks)::Founders, AI infra & engineering",
+  "Casual research chat (no pitch decks)::Quiet 1-on-1 specialty coffee",
+  "Foodie deep-dive (split the best dishes)::Post-poster late-night bite & drinks",
+  "Foodie deep-dive (split the best dishes)::Solo traveller friendly table",
+  "Post-poster late-night bite & drinks::Solo traveller friendly table"
+]);
+
+function budgetTierRank(tier: string | undefined): number {
+  const cleaned = (tier || "$$").trim();
+  if (cleaned === "$") return 1;
+  if (cleaned === "$$") return 2;
+  if (cleaned === "$$$") return 3;
+  return 2;
+}
+
+export interface TableDropCandidateLike {
+  _id: string;
+  timeWindow: string;
+  area: string;
+  lookingFor: string;
+  preferredCuisines: string[];
+  groupSize: number;
+  budgetTier: "$" | "$$" | "$$$";
+  dietary: string;
+  firstTableOptIn: boolean;
+  researchTrack?: string;
+}
+
+export interface TableConfirmationRecord {
+  profileId: string;
+  status: "pending" | "confirmed" | "declined";
+  updatedAt: number;
+}
+
+export interface TableChatMessageRecord {
+  id: string;
+  authorName: string;
+  authorHandle: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface TableMatchRowLike<TUserId extends string = string> {
+  matchKey: string;
+  timeWindow: string;
+  venueId?: string;
+  captainHandle?: string;
+  captainUserId?: TUserId;
+  bookingStatus: "unbooked" | "booked";
+  bookingNote?: string;
+  revealedEarly: boolean;
+  confirmations: TableConfirmationRecord[];
+  messages: TableChatMessageRecord[];
+}
+
+export function isDropCompatibleWithSeed(
+  candidate: TableDropCandidateLike,
+  seed: TableDropCandidateLike
+): boolean {
+  if (candidate.timeWindow !== seed.timeWindow) return false;
+  if ((candidate.groupSize === 2) !== (seed.groupSize === 2)) return false;
+
+  const bA = budgetTierRank(candidate.budgetTier);
+  const bB = budgetTierRank(seed.budgetTier);
+  if (Math.abs(bA - bB) >= 2) return false;
+
+  const dA = (candidate.dietary || "No restrictions").trim() || "No restrictions";
+  const dB = (seed.dietary || "No restrictions").trim() || "No restrictions";
+  let dietaryScore = 0;
+  if (dA === dB || dA === "No restrictions" || dB === "No restrictions") {
+    dietaryScore = 5;
+  } else if (
+    (dA === "Vegan" && dB === "Vegetarian") ||
+    (dA === "Vegetarian" && dB === "Vegan")
+  ) {
+    dietaryScore = 4;
+  } else {
+    return false;
+  }
+
+  let score = dietaryScore;
+
+  if (candidate.area === seed.area) {
+    score += 25;
+  } else if (ADJACENT_SYDNEY_AREAS[candidate.area]?.includes(seed.area)) {
+    score += 14;
+  } else {
+    score += 4;
+  }
+
+  const sharedCuisines = candidate.preferredCuisines.filter((c) =>
+    seed.preferredCuisines.includes(c)
+  );
+  if (sharedCuisines.length >= 2) {
+    score += 20;
+  } else if (sharedCuisines.length === 1) {
+    score += 14;
+  }
+
+  if (candidate.lookingFor === seed.lookingFor) {
+    score += 15;
+  } else if (
+    COMPLEMENTARY_VIBE_PAIRS.has(`${candidate.lookingFor}::${seed.lookingFor}`) ||
+    COMPLEMENTARY_VIBE_PAIRS.has(`${seed.lookingFor}::${candidate.lookingFor}`)
+  ) {
+    score += 9;
+  } else {
+    score += 4;
+  }
+
+  score += bA === bB ? 8 : 3;
+
+  if (candidate.firstTableOptIn && seed.firstTableOptIn) {
+    score += 2;
+  } else if (!candidate.firstTableOptIn && !seed.firstTableOptIn) {
+    score += 1;
+  }
+
+  const trackA = validateResearchTrack(candidate.researchTrack);
+  const trackB = validateResearchTrack(seed.researchTrack);
+  if (
+    trackA &&
+    trackB &&
+    trackA !== "Any / Open" &&
+    trackB !== "Any / Open" &&
+    trackA.toLowerCase() === trackB.toLowerCase()
+  ) {
+    score += 6;
+  }
+
+  return score >= 28;
+}
+
+export function computeNextTableMatchState<TUserId extends string>(input: {
+  userId: TUserId;
+  callerName: string;
+  callerHandle: string;
+  myDrop: TableDropCandidateLike;
+  seedRow: TableDropCandidateLike;
+  matchKey: string;
+  timeWindow: string;
+  sameWindowMatches: TableMatchRowLike<TUserId>[];
+  existing: TableMatchRowLike<TUserId> | null;
+  args: {
+    venueId?: string;
+    captainHandle?: string;
+    bookingStatus: "unbooked" | "booked";
+    bookingNote?: string;
+    revealedEarly: boolean;
+    confirmations: TableConfirmationRecord[];
+    messages: TableChatMessageRecord[];
+  };
+  now: number;
+}): TableMatchRowLike<TUserId> & { updatedAt: number } {
+  const cleanTimeWindow = cleanBoundedText(input.timeWindow, 80, "timeWindow");
+  const cleanMatchKey = cleanBoundedText(input.matchKey, 140, "matchKey");
+  if (!cleanMatchKey.startsWith(`${cleanTimeWindow}::`)) {
+    throw new Error("Invalid table match key for this drop slot.");
+  }
+  if (
+    input.myDrop.timeWindow !== cleanTimeWindow ||
+    input.seedRow.timeWindow !== cleanTimeWindow
+  ) {
+    throw new Error("Matched table seed not found for this drop slot.");
+  }
+  if ((input.myDrop.groupSize === 2) !== (input.seedRow.groupSize === 2)) {
+    throw new Error("Your drop preference does not match this table bucket.");
+  }
+
+  const myDropId = String(input.myDrop._id);
+  const seedDropId = String(input.seedRow._id);
+
+  // Build persisted confirmations FIRST so prior declined lockout is evaluated before caller args.
+  const confById = new Map<string, TableConfirmationRecord>();
+  for (const entry of input.existing?.confirmations ?? []) {
+    confById.set(entry.profileId, entry);
+  }
+  const priorConf = confById.get(myDropId);
+  if (priorConf?.status === "declined") {
+    throw new Error(
+      "You have declined this table and can no longer modify or post to it."
+    );
+  }
+
+  // Block callers who are actively seated or serving as captain on another table in the same slot.
+  const activeElsewhere = input.sameWindowMatches.some(
+    (row) =>
+      row.matchKey !== cleanMatchKey &&
+      (row.captainUserId === input.userId ||
+        row.confirmations.some(
+          (c) => c.profileId === myDropId && c.status !== "declined"
+        ))
+  );
+  if (activeElsewhere) {
+    throw new Error(
+      "You are already active on another matched table in this time slot."
+    );
+  }
+
+  // Non-seed newcomers must pass compatibility and seat-capacity gates.
+  if (myDropId !== seedDropId && !priorConf) {
+    if (!isDropCompatibleWithSeed(input.myDrop, input.seedRow)) {
+      throw new Error(
+        "Your drop profile is not compatible with this matched table."
+      );
+    }
+    const targetCap =
+      input.seedRow.groupSize === 2
+        ? 2
+        : Math.max(4, Math.min(6, Math.trunc(input.seedRow.groupSize)));
+    const activeSeats = new Set<string>([seedDropId]);
+    for (const c of input.existing?.confirmations ?? []) {
+      if (c.status !== "declined") {
+        activeSeats.add(c.profileId);
+      }
+    }
+    if (activeSeats.size >= targetCap) {
+      throw new Error("This matched table is already full.");
+    }
+  }
+
+  const mySubmittedConf = input.args.confirmations.find(
+    (c) => c.profileId === myDropId
+  );
+
+  const existingMessages = [...(input.existing?.messages ?? [])];
+  const existingMsgIds = new Set(existingMessages.map((m) => m.id));
+  const newlySubmitted = input.args.messages.filter(
+    (m) => !existingMsgIds.has(m.id)
+  );
+
+  const existingCaptainUserId = input.existing?.captainUserId;
+  const existingCaptainHandle = input.existing?.captainHandle;
+  const hasCaptain = Boolean(existingCaptainUserId || existingCaptainHandle);
+  const isCaptain = Boolean(
+    existingCaptainUserId && existingCaptainUserId === input.userId
+  );
+
+  // A call submitting status: "declined" can only mark the caller declined (and release captaincy if caller holds captainUserId).
+  if (mySubmittedConf?.status === "declined") {
+    if (newlySubmitted.length > 0) {
+      throw new Error(
+        "Attendees who declined this table cannot post in its chat."
+      );
+    }
+    confById.set(myDropId, {
+      profileId: myDropId,
+      status: "declined",
+      updatedAt: input.now
+    });
+    return {
+      matchKey: cleanMatchKey,
+      timeWindow: cleanTimeWindow,
+      venueId: input.existing?.venueId,
+      captainHandle: isCaptain ? undefined : existingCaptainHandle,
+      captainUserId: isCaptain ? undefined : existingCaptainUserId,
+      bookingStatus: input.existing?.bookingStatus ?? "unbooked",
+      bookingNote: input.existing?.bookingNote,
+      revealedEarly: Boolean(input.existing?.revealedEarly),
+      confirmations: Array.from(confById.values()).slice(0, 12),
+      messages: existingMessages.slice(-50),
+      updatedAt: input.now
+    };
+  }
+
+  let cleanVenueId: string | undefined;
+  if (input.args.venueId !== undefined && input.args.venueId.trim() !== "") {
+    const vid = input.args.venueId.trim();
+    if (!CLAIMABLE_VENUE_IDS.has(vid)) {
+      throw new Error("Selected venue is not an approved Sydney venue.");
+    }
+    cleanVenueId = vid;
+  }
+
+  const cleanBookingNote =
+    input.args.bookingNote !== undefined
+      ? input.args.bookingNote.trim()
+        ? cleanBoundedText(input.args.bookingNote, 200, "bookingNote", 0)
+        : undefined
+      : input.existing?.bookingNote;
+
+  if (mySubmittedConf) {
+    confById.set(myDropId, {
+      profileId: myDropId,
+      status: mySubmittedConf.status,
+      updatedAt: input.now
+    });
+  } else if (!priorConf) {
+    confById.set(myDropId, {
+      profileId: myDropId,
+      status: "pending",
+      updatedAt: input.now
+    });
+  }
+  const mergedConfirmations = Array.from(confById.values()).slice(0, 12);
+
+  let nextCaptainHandle = existingCaptainHandle;
+  let nextCaptainUserId = existingCaptainUserId;
+  if (input.args.captainHandle === undefined) {
+    if (isCaptain) {
+      nextCaptainHandle = undefined;
+      nextCaptainUserId = undefined;
+    }
+  } else if (!hasCaptain) {
+    nextCaptainHandle = input.callerHandle;
+    nextCaptainUserId = input.userId;
+  }
+  if (
+    input.args.bookingStatus === "booked" &&
+    !nextCaptainHandle &&
+    !nextCaptainUserId
+  ) {
+    nextCaptainHandle = input.callerHandle;
+    nextCaptainUserId = input.userId;
+  }
+
+  const canEditBooking = !hasCaptain || isCaptain;
+  const nextBookingStatus = canEditBooking
+    ? input.args.bookingStatus
+    : (input.existing?.bookingStatus ?? "unbooked");
+  const nextBookingNote = canEditBooking
+    ? cleanBookingNote
+    : input.existing?.bookingNote;
+
+  if (newlySubmitted.length > 0) {
+    const latest = newlySubmitted[newlySubmitted.length - 1];
+    const msgText = cleanBoundedText(latest.text, 280, "message", 1);
+    existingMessages.push({
+      id: `msg-${input.now}-${myDropId.slice(-6)}`,
+      authorName: input.callerName,
+      authorHandle: input.callerHandle,
+      text: msgText,
+      createdAt: input.now
+    });
+  }
+
+  return {
+    matchKey: cleanMatchKey,
+    timeWindow: cleanTimeWindow,
+    venueId: cleanVenueId ?? input.existing?.venueId,
+    captainHandle: nextCaptainHandle,
+    captainUserId: nextCaptainUserId,
+    bookingStatus: nextBookingStatus,
+    bookingNote: nextBookingNote,
+    revealedEarly: Boolean(input.existing?.revealedEarly || input.args.revealedEarly),
+    confirmations: mergedConfirmations,
+    messages: existingMessages.slice(-50),
+    updatedAt: input.now
+  };
+}
+
+/**
+ * Determine whether a row modified during a resumable ascending `_creationTime`
+ * backfill has already been scanned (or postdates the snapshot cutoff) and
+ * therefore needs live delta reconciliation.
+ */
+export function isBackfillRowAccountedFor(
+  row: { _creationTime: number; _id: string },
+  watermark: {
+    cutoffCreationTime: number;
+    scannedUpTo: number;
+    scannedLastId?: string;
+  }
+): boolean {
+  if (row._creationTime > watermark.cutoffCreationTime) {
+    return true;
+  }
+  if (row._creationTime < watermark.scannedUpTo) {
+    return true;
+  }
+  if (
+    row._creationTime === watermark.scannedUpTo &&
+    watermark.scannedLastId !== undefined &&
+    row._id <= watermark.scannedLastId
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Compute exact `{ going, interested }` counter deltas for a meetup RSVP transition. */
+export function computeMeetupDeltaForTransition(
+  prevStatus: "going" | "interested" | null,
+  nextStatus: "going" | "interested" | null
+): { going: number; interested: number } {
+  let going = 0;
+  let interested = 0;
+  if (prevStatus === "going") going -= 1;
+  if (prevStatus === "interested") interested -= 1;
+  if (nextStatus === "going") going += 1;
+  if (nextStatus === "interested") interested += 1;
+  return { going, interested };
+}
+
+/**
+ * Determine whether a newly inserted verified city vote during an active `by_city_voter`
+ * backfill should increment `liveDelta` immediately (either postdating `cutoffCreationTime`
+ * or sorting at/before the last scanned `voterKey`, so future pages will not count it).
+ */
+export function shouldIncrementCityVoteLiveDelta(
+  row: { voterKey: string; _creationTime: number },
+  watermark: { cutoffCreationTime: number; scannedLastVoterKey?: string }
+): boolean {
+  if (row._creationTime > watermark.cutoffCreationTime) {
+    return true;
+  }
+  if (
+    watermark.scannedLastVoterKey !== undefined &&
+    row.voterKey <= watermark.scannedLastVoterKey
+  ) {
+    return true;
+  }
+  return false;
 }
