@@ -801,12 +801,19 @@
 
     /* Centered & Sheet Modals (Never scale(0)) */
     .modal-wrap {
-      position: fixed; inset: 0; z-index: 70; background: rgba(20, 27, 23, 0.45);
+      position: fixed; inset: 0; z-index: 80; background: rgba(20, 27, 23, 0.45);
       backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center;
       opacity: 0; pointer-events: none;
       transition: opacity 180ms var(--ease-out);
     }
     @media (min-width: 640px) { .modal-wrap { align-items: center; padding: 16px; } }
+    @media (max-width: 640px) {
+      .modal-wrap { background: rgba(20, 27, 23, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .modal-box input, .modal-box select, .modal-box textarea { font-size: 16px; }
+    }
+    #closeCalModal, #closeImportModal, #closeAccountModal {
+      min-width: 40px; min-height: 40px; padding: 0; font-size: 18px; line-height: 1; flex-shrink: 0;
+    }
     .modal-wrap.open { opacity: 1; pointer-events: auto; }
     .modal-box {
       width: 100%; max-width: 520px; max-height: 88%; overflow-y: auto;
@@ -1556,7 +1563,7 @@
           <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">Smart Availability Check</div>
           <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Sync Your Calendar (.ics)</h3>
         </div>
-        <button type="button" id="closeCalModal" class="btn" style="padding:4px 10px;" aria-label="Close">×</button>
+        <button type="button" id="closeCalModal" class="btn" aria-label="Close">×</button>
       </div>
       <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
         Upload any Google, Apple, Outlook, or NeurIPS `.ics` file (or load the NeurIPS daytime conference preset). Every Meetup and Restaurant Booking slot will show whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
@@ -1609,7 +1616,7 @@
           <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">Rodeo / Corner Style Sync</div>
           <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Pin &amp; Embed a TikTok or Instagram Reel</h3>
         </div>
-        <button type="button" id="closeImportModal" class="btn" style="padding:4px 10px;" aria-label="Close">×</button>
+        <button type="button" id="closeImportModal" class="btn" aria-label="Close">×</button>
       </div>
       <form id="importForm" style="display:flex;flex-direction:column;gap:10px;">
         <input id="impUrl" type="url" required class="search-input" placeholder="https://www.tiktok.com/@creator/video/..." />
@@ -1662,7 +1669,7 @@
           </span>
           <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Saved Places &amp; Referral Links</h3>
         </div>
-        <button type="button" id="closeAccountModal" class="btn" style="padding:4px 10px;" aria-label="Close">×</button>
+        <button type="button" id="closeAccountModal" class="btn" aria-label="Close">×</button>
       </div>
       <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;">
         Saved Places, Tried ratings, and embeds persist on this device. Configure personal First Table / EatClub referral links below:
