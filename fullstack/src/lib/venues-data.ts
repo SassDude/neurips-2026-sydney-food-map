@@ -1,5 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
+import rawMasterJson from "../../data/venues_master.json";
+import thumbsJson from "../../data/thumbnails.json";
+import enrichedJson from "../../data/enriched_media_and_events.json";
 import type {
   BusinessStatus,
   MeetupItem,
@@ -96,14 +97,6 @@ interface EnrichedMediaPayload {
   real_neurips_events?: MeetupItem[];
 }
 
-function resolveDataFile(relativeCandidates: string[]): string | null {
-  for (const rel of relativeCandidates) {
-    const abs = path.resolve(process.cwd(), rel);
-    if (fs.existsSync(abs)) return abs;
-  }
-  return null;
-}
-
 const ICC_LAT = -33.8752;
 const ICC_LNG = 151.1997;
 
@@ -122,34 +115,15 @@ export function loadAtlasData(): {
 } {
   if (cachedBundle) return cachedBundle;
 
-  const masterPath = resolveDataFile([
-    "data/venues_master.json",
-    "../site-repo/data/venues_master.json"
-  ]);
-  const thumbsPath = resolveDataFile([
-    "data/thumbnails.json",
-    "../site-repo/data/thumbnails.json"
-  ]);
-  const enrichedPath = resolveDataFile([
-    "data/enriched_media_and_events.json",
-    "../data/enriched_media_and_events.json"
-  ]);
+  const rawMaster = rawMasterJson as unknown as {
+    last_synced_label?: string;
+    thread_count?: number;
+    venues: RawVenue[];
+  };
 
-  const rawMaster = masterPath
-    ? (JSON.parse(fs.readFileSync(masterPath, "utf-8")) as {
-        last_synced_label?: string;
-        thread_count?: number;
-        venues: RawVenue[];
-      })
-    : { venues: [] };
+  const thumbs = thumbsJson as unknown as Record<string, string>;
 
-  const thumbs: Record<string, string> = thumbsPath
-    ? JSON.parse(fs.readFileSync(thumbsPath, "utf-8"))
-    : {};
-
-  const enriched: EnrichedMediaPayload = enrichedPath
-    ? JSON.parse(fs.readFileSync(enrichedPath, "utf-8"))
-    : {};
+  const enriched = enrichedJson as unknown as EnrichedMediaPayload;
 
   const enrichedVenues = enriched.venues || {};
 
