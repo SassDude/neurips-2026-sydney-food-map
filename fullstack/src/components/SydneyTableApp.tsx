@@ -76,6 +76,10 @@ import { prepareReviewPhoto } from "@/lib/image-upload";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
+import {
+  planStorageOwnershipTransition,
+  writeAccountScopedStorage
+} from "@/lib/storage-ownership";
 import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
@@ -912,7 +916,7 @@ export function SydneyTableApp({
     [allLists]
   );
 
-  // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?venue=, ?lat/&lng=, ?city=, PWA ?share_url=) and localStorage
+  // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?venue=, ?lat/&lng=, ?city=, PWA ?share_url=) and Notification permission
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -1008,182 +1012,201 @@ export function SydneyTableApp({
           : window.location.pathname;
         window.history.replaceState(null, "", nextUrl);
       }
-      const importedMedia = readLocalImportedMedia();
-      if (Object.keys(importedMedia).length > 0) {
-        setMediaOverrides((prev) => {
-          const next = { ...prev };
-          for (const citySlug of ["sydney", "melbourne"] as CitySlug[]) {
-            for (const v of datasetsByCity[citySlug].venues) {
-              const extra = importedMedia[v.id];
-              if (!extra) continue;
-              const key = `${citySlug}:${v.id}`;
-              const cur = next[key] || {};
-              next[key] = {
-                tiktok: extra.tiktok?.length
-                  ? [...extra.tiktok, ...(cur.tiktok || [])]
-                  : cur.tiktok,
-                reel: extra.reel?.length
-                  ? [...extra.reel, ...(cur.reel || [])]
-                  : cur.reel,
-                youtube: extra.youtube?.length
-                  ? [...(cur.youtube || []), ...extra.youtube]
-                  : cur.youtube
-              };
-            }
-          }
-          return next;
-        });
-      }
-      const rawSaved = safeReadStorageJson<string[]>("wg_saved");
-      if (Array.isArray(rawSaved)) setLocalSavedIds(new Set(rawSaved));
-      const rawTried = safeReadStorageJson<Record<string, TriedEntry>>("wg_tried");
-      if (rawTried && typeof rawTried === "object") setLocalTried(rawTried);
-      const rawIntents = safeReadStorageJson<VenueIntentItem[]>("wg_intents");
-      if (Array.isArray(rawIntents)) setLocalIntents(rawIntents);
-      const rawPrompts = safeReadStorageJson<VisitPromptStore>(
-        "wg_visit_prompts"
-      );
-      if (
-        rawPrompts &&
-        typeof rawPrompts === "object" &&
-        Array.isArray(rawPrompts.prompts)
-      ) {
-        setVisitPromptStore(rawPrompts);
-      }
-      const rawAlerts = safeReadStorageJson<boolean>("wg_review_alerts");
-      if (typeof rawAlerts === "boolean") setReviewAlertsEnabled(rawAlerts);
-      const rawDisliked = safeReadStorageJson<string[]>("wg_disliked");
-      if (Array.isArray(rawDisliked)) setDislikedIds(new Set(rawDisliked));
-      const rawTastePrefs = safeReadStorageJson<{
-        dietaryLocks?: string[];
-        maxPrice?: PriceTierLock | null;
-      }>("wg_taste_prefs");
-      if (rawTastePrefs && typeof rawTastePrefs === "object") {
-        if (Array.isArray(rawTastePrefs.dietaryLocks)) {
-          setTasteDietaryLocks(rawTastePrefs.dietaryLocks);
-        }
-        if (
-          rawTastePrefs.maxPrice === "$" ||
-          rawTastePrefs.maxPrice === "$$" ||
-          rawTastePrefs.maxPrice === "$$$" ||
-          rawTastePrefs.maxPrice === "$$$$" ||
-          rawTastePrefs.maxPrice === null
-        ) {
-          setTasteMaxPrice(rawTastePrefs.maxPrice);
-        }
-      }
-      const rawWaits = safeReadStorageJson<
-        Array<{ venueId: string; waitTier: WaitTier; createdAt: number }>
-      >("wg_wait_reports");
-      if (Array.isArray(rawWaits)) setLocalWaitReports(rawWaits);
       if (typeof Notification !== "undefined") {
         setNotifPermission(Notification.permission);
       } else {
         setNotifPermission("unsupported");
       }
-      const rawLists = safeReadStorageJson<UserListItem[]>("wg_lists");
-      if (Array.isArray(rawLists)) setLocalLists(rawLists);
-      const rawVotes = safeReadStorageJson<string[]>("wg_votes");
-      if (Array.isArray(rawVotes)) setLocalUpvotedIds(new Set(rawVotes));
-      const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
-      if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
-      const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
-      if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
-      const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>("wg_rsvps");
-      if (rawRsvp && typeof rawRsvp === "object") setLocalRsvpState(rawRsvp);
-      const rawMatches = safeReadStorageJson<TableMatchProfile[]>("wg_matches_v1");
-      if (Array.isArray(rawMatches)) setLocalMatches(rawMatches);
-      const rawMatchStates = safeReadStorageJson<Record<string, TableMatchState>>(
-        "wg_match_states_v1"
-      );
-      if (rawMatchStates && typeof rawMatchStates === "object") {
-        setLocalMatchStates(rawMatchStates);
-      }
-      const rawUser = safeReadStorageJson<UserProfile>("wg_user");
-      if (rawUser && typeof rawUser === "object") setLocalUser(rawUser);
-      const rawSocials = safeReadStorageJson<SocialLinks>("wg_profile_socials");
-      if (rawSocials && typeof rawSocials === "object") setLocalSocials(rawSocials);
-      const rawVerif = safeReadStorageJson<
-        Record<string, { status: "ok" | "flag"; at: string }>
-      >("wg_verifications_v1");
-      if (rawVerif && typeof rawVerif === "object") setVerifications(rawVerif);
-      const rawPulse = safeReadStorageJson<{ rating: number; note: string }>(
-        "wg_ux_pulse_v1"
-      );
-      if (rawPulse && typeof rawPulse === "object") setUxPulse(rawPulse);
-      const rawVenueMedia =
-        safeReadStorageJson<Record<string, StoredVenueMediaEntry>>(
-          "wg_venue_media_v1"
-        );
-      if (rawVenueMedia && typeof rawVenueMedia === "object") {
-        const sanitizedMedia: Record<string, StoredVenueMediaEntry> = {};
-        for (const [k, entry] of Object.entries(rawVenueMedia).slice(
-          0,
-          MAX_LOCAL_VENUE_MEDIA_VENUES
-        )) {
-          if (!entry || typeof entry !== "object") continue;
-          const cleanYt = Array.isArray(entry.youtube)
-            ? entry.youtube
-                .filter(
-                  (x) =>
-                    x &&
-                    typeof x.videoId === "string" &&
-                    isSafeHttpUrl(x.url) &&
-                    isSafeEmbedUrl(x.embedUrl)
-                )
-                .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
-            : undefined;
-          const cleanTt = Array.isArray(entry.tiktok)
-            ? entry.tiktok
-                .filter(
-                  (x) =>
-                    x &&
-                    typeof x.videoId === "string" &&
-                    isSafeHttpUrl(x.url) &&
-                    isSafeEmbedUrl(x.embedUrl)
-                )
-                .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
-            : undefined;
-          const cleanIg = Array.isArray(entry.reel)
-            ? entry.reel
-                .filter(
-                  (x) =>
-                    x &&
-                    typeof x.shortcode === "string" &&
-                    isSafeHttpUrl(x.url) &&
-                    isSafeEmbedUrl(x.embedUrl)
-                )
-                .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
-                .map((x) => ({
-                  ...x,
-                  kind: (x.kind === "post" ? "post" : "reel") as "reel" | "post"
-                }))
-            : undefined;
-          if (cleanYt?.length || cleanTt?.length || cleanIg?.length) {
-            sanitizedMedia[k] = {
-              ...(cleanYt?.length ? { youtube: cleanYt } : {}),
-              ...(cleanTt?.length ? { tiktok: cleanTt } : {}),
-              ...(cleanIg?.length ? { reel: cleanIg } : {})
-            };
-          }
-        }
-        setLocalVenueMedia(sanitizedMedia);
-      }
     } catch {
-      // Ignore storage/URL parsing errors
+      // Ignore URL parsing errors
     }
   }, []);
 
-  const persistUserStorage = useCallback(
-    (key: (typeof WG_STORAGE_KEYS)[number], value: unknown) => {
+  const restoreAccountScopedStorage = useCallback(
+    (expectedOwnerId: string) => {
       try {
-        localStorage.setItem(key, JSON.stringify(value));
-        localStorage.setItem("wg_storage_owner", convex?.user?.id ?? "local");
+        const importedMedia = readLocalImportedMedia(expectedOwnerId);
+        if (Object.keys(importedMedia).length > 0) {
+          setMediaOverrides((prev) => {
+            const next = { ...prev };
+            for (const citySlug of ["sydney", "melbourne"] as CitySlug[]) {
+              for (const v of datasetsByCity[citySlug].venues) {
+                const extra = importedMedia[v.id];
+                if (!extra) continue;
+                const key = `${citySlug}:${v.id}`;
+                const cur = next[key] || {};
+                next[key] = {
+                  tiktok: extra.tiktok?.length
+                    ? [...extra.tiktok, ...(cur.tiktok || [])]
+                    : cur.tiktok,
+                  reel: extra.reel?.length
+                    ? [...extra.reel, ...(cur.reel || [])]
+                    : cur.reel,
+                  youtube: extra.youtube?.length
+                    ? [...(cur.youtube || []), ...extra.youtube]
+                    : cur.youtube
+                };
+              }
+            }
+            return next;
+          });
+        }
+        const rawSaved = safeReadStorageJson<string[]>("wg_saved");
+        if (Array.isArray(rawSaved)) setLocalSavedIds(new Set(rawSaved));
+        const rawTried = safeReadStorageJson<Record<string, TriedEntry>>("wg_tried");
+        if (rawTried && typeof rawTried === "object") setLocalTried(rawTried);
+        const rawIntents = safeReadStorageJson<VenueIntentItem[]>("wg_intents");
+        if (Array.isArray(rawIntents)) setLocalIntents(rawIntents);
+        const rawPrompts = safeReadStorageJson<VisitPromptStore>(
+          "wg_visit_prompts"
+        );
+        if (
+          rawPrompts &&
+          typeof rawPrompts === "object" &&
+          Array.isArray(rawPrompts.prompts)
+        ) {
+          setVisitPromptStore(rawPrompts);
+        }
+        const rawAlerts = safeReadStorageJson<boolean>("wg_review_alerts");
+        if (typeof rawAlerts === "boolean") setReviewAlertsEnabled(rawAlerts);
+        const rawDisliked = safeReadStorageJson<string[]>("wg_disliked");
+        if (Array.isArray(rawDisliked)) setDislikedIds(new Set(rawDisliked));
+        const rawTastePrefs = safeReadStorageJson<{
+          dietaryLocks?: string[];
+          maxPrice?: PriceTierLock | null;
+        }>("wg_taste_prefs");
+        if (rawTastePrefs && typeof rawTastePrefs === "object") {
+          if (Array.isArray(rawTastePrefs.dietaryLocks)) {
+            setTasteDietaryLocks(rawTastePrefs.dietaryLocks);
+          }
+          if (
+            rawTastePrefs.maxPrice === "$" ||
+            rawTastePrefs.maxPrice === "$$" ||
+            rawTastePrefs.maxPrice === "$$$" ||
+            rawTastePrefs.maxPrice === "$$$$" ||
+            rawTastePrefs.maxPrice === null
+          ) {
+            setTasteMaxPrice(rawTastePrefs.maxPrice);
+          }
+        }
+        const rawWaits = safeReadStorageJson<
+          Array<{ venueId: string; waitTier: WaitTier; createdAt: number }>
+        >("wg_wait_reports");
+        if (Array.isArray(rawWaits)) setLocalWaitReports(rawWaits);
+        const rawLists = safeReadStorageJson<UserListItem[]>("wg_lists");
+        if (Array.isArray(rawLists)) setLocalLists(rawLists);
+        const rawVotes = safeReadStorageJson<string[]>("wg_votes");
+        if (Array.isArray(rawVotes)) setLocalUpvotedIds(new Set(rawVotes));
+        const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
+        if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
+        const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
+        if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
+        const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>(
+          "wg_rsvps"
+        );
+        if (rawRsvp && typeof rawRsvp === "object") setLocalRsvpState(rawRsvp);
+        const rawMatches = safeReadStorageJson<TableMatchProfile[]>("wg_matches_v1");
+        if (Array.isArray(rawMatches)) setLocalMatches(rawMatches);
+        const rawMatchStates = safeReadStorageJson<Record<string, TableMatchState>>(
+          "wg_match_states_v1"
+        );
+        if (rawMatchStates && typeof rawMatchStates === "object") {
+          setLocalMatchStates(rawMatchStates);
+        }
+        const rawUser = safeReadStorageJson<UserProfile>("wg_user");
+        if (rawUser && typeof rawUser === "object") setLocalUser(rawUser);
+        const rawSocials = safeReadStorageJson<SocialLinks>("wg_profile_socials");
+        if (rawSocials && typeof rawSocials === "object") setLocalSocials(rawSocials);
+        const rawVerif = safeReadStorageJson<
+          Record<string, { status: "ok" | "flag"; at: string }>
+        >("wg_verifications_v1");
+        if (rawVerif && typeof rawVerif === "object") setVerifications(rawVerif);
+        const rawPulse = safeReadStorageJson<{ rating: number; note: string }>(
+          "wg_ux_pulse_v1"
+        );
+        if (rawPulse && typeof rawPulse === "object") setUxPulse(rawPulse);
+        const rawVenueMedia =
+          safeReadStorageJson<Record<string, StoredVenueMediaEntry>>(
+            "wg_venue_media_v1"
+          );
+        if (rawVenueMedia && typeof rawVenueMedia === "object") {
+          const sanitizedMedia: Record<string, StoredVenueMediaEntry> = {};
+          for (const [k, entry] of Object.entries(rawVenueMedia).slice(
+            0,
+            MAX_LOCAL_VENUE_MEDIA_VENUES
+          )) {
+            if (!entry || typeof entry !== "object") continue;
+            const cleanYt = Array.isArray(entry.youtube)
+              ? entry.youtube
+                  .filter(
+                    (x) =>
+                      x &&
+                      typeof x.videoId === "string" &&
+                      isSafeHttpUrl(x.url) &&
+                      isSafeEmbedUrl(x.embedUrl)
+                  )
+                  .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+              : undefined;
+            const cleanTt = Array.isArray(entry.tiktok)
+              ? entry.tiktok
+                  .filter(
+                    (x) =>
+                      x &&
+                      typeof x.videoId === "string" &&
+                      isSafeHttpUrl(x.url) &&
+                      isSafeEmbedUrl(x.embedUrl)
+                  )
+                  .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+              : undefined;
+            const cleanIg = Array.isArray(entry.reel)
+              ? entry.reel
+                  .filter(
+                    (x) =>
+                      x &&
+                      typeof x.shortcode === "string" &&
+                      isSafeHttpUrl(x.url) &&
+                      isSafeEmbedUrl(x.embedUrl)
+                  )
+                  .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+                  .map((x) => ({
+                    ...x,
+                    kind: (x.kind === "post" ? "post" : "reel") as "reel" | "post"
+                  }))
+              : undefined;
+            if (cleanYt?.length || cleanTt?.length || cleanIg?.length) {
+              sanitizedMedia[k] = {
+                ...(cleanYt?.length ? { youtube: cleanYt } : {}),
+                ...(cleanTt?.length ? { tiktok: cleanTt } : {}),
+                ...(cleanIg?.length ? { reel: cleanIg } : {})
+              };
+            }
+          }
+          setLocalVenueMedia(sanitizedMedia);
+        }
       } catch {
         // Ignore storage errors
       }
     },
-    [convex?.user?.id]
+    [datasetsByCity]
+  );
+
+  const persistUserStorage = useCallback(
+    (key: (typeof WG_STORAGE_KEYS)[number], value: unknown) => {
+      try {
+        writeAccountScopedStorage({
+          storage: localStorage,
+          keys: WG_STORAGE_KEYS,
+          key,
+          value,
+          isLive: Boolean(convex?.isLive),
+          authResolved: Boolean(convex?.authResolved),
+          userId: convex?.user?.id ?? null
+        });
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [convex?.isLive, convex?.authResolved, convex?.user?.id]
   );
 
   const handleUpdateProfile = async (updates: {
@@ -1282,6 +1305,7 @@ export function SydneyTableApp({
     setSessionResetKey((k) => k + 1);
   }, [initialMatches]);
 
+  const hydratedOwnerRef = useRef<string | null>(null);
   useEffect(() => {
     if (!radarActive) {
       if (
@@ -1379,46 +1403,55 @@ export function SydneyTableApp({
 
   useEffect(() => {
     const curId = convex?.user?.id ?? null;
-    if (
+    let owner: string | null = null;
+    let hasAnyStoredKey = false;
+    try {
+      owner = localStorage.getItem("wg_storage_owner");
+      hasAnyStoredKey = WG_STORAGE_KEYS.some(
+        (k) => localStorage.getItem(k) !== null
+      );
+    } catch {
+      // Ignore storage errors
+    }
+    const plan = planStorageOwnershipTransition({
+      owner,
+      hasAnyStoredKey,
+      isLive: Boolean(convex?.isLive),
+      authResolved: Boolean(convex?.authResolved),
+      curUserId: curId,
+      prevResolvedUserId: prevConvexUserIdRef.current,
+      hydratedOwner: hydratedOwnerRef.current
+    });
+    if (plan.action === "defer") {
+      return;
+    }
+    const alreadyClearedSignOut =
+      curId === null &&
       prevConvexUserIdRef.current !== null &&
-      prevConvexUserIdRef.current !== curId
-    ) {
-      if (
-        curId === null &&
-        clearedForUserIdRef.current === prevConvexUserIdRef.current
-      ) {
-        clearedForUserIdRef.current = null;
-      } else {
-        clearedForUserIdRef.current = null;
+      clearedForUserIdRef.current === prevConvexUserIdRef.current;
+    clearedForUserIdRef.current = null;
+    if (plan.clearExisting) {
+      if (!alreadyClearedSignOut) {
         clearSessionStorageAndState();
       }
-    } else if (curId !== null) {
-      clearedForUserIdRef.current = null;
+    } else if (plan.action === "restore") {
+      restoreAccountScopedStorage(curId ?? "local");
+    }
+    if (plan.stampOwner !== null) {
       try {
-        const owner = localStorage.getItem("wg_storage_owner");
-        if (owner && owner !== curId) {
-          clearSessionStorageAndState();
-        }
-        localStorage.setItem("wg_storage_owner", curId);
-      } catch {
-        // Ignore storage errors
-      }
-    } else if (convex?.isLive && convex.authResolved) {
-      try {
-        const owner = localStorage.getItem("wg_storage_owner");
-        if (owner && owner !== "local") {
-          clearSessionStorageAndState();
-        }
+        localStorage.setItem("wg_storage_owner", plan.stampOwner);
       } catch {
         // Ignore storage errors
       }
     }
-    prevConvexUserIdRef.current = curId;
+    prevConvexUserIdRef.current = plan.nextPrevUserId;
+    hydratedOwnerRef.current = plan.nextHydratedOwner;
   }, [
     convex?.isLive,
     convex?.authResolved,
     convex?.user?.id,
-    clearSessionStorageAndState
+    clearSessionStorageAndState,
+    restoreAccountScopedStorage
   ]);
 
   const persistSaved = (next: Set<string>) => {
@@ -1683,9 +1716,23 @@ export function SydneyTableApp({
       };
     }
 
+    if (convex?.isLive && !convex.authResolved) {
+      const msg =
+        "Still checking your sign-in status — please try again in a moment.";
+      pushToast(msg);
+      throw new Error(msg);
+    }
+
     try {
-      localStorage.setItem("wg_tried", JSON.stringify(next));
-      localStorage.setItem("wg_storage_owner", convex?.user?.id ?? "local");
+      writeAccountScopedStorage({
+        storage: localStorage,
+        keys: WG_STORAGE_KEYS,
+        key: "wg_tried",
+        value: next,
+        isLive: Boolean(convex?.isLive),
+        authResolved: Boolean(convex?.authResolved),
+        userId: convex?.user?.id ?? null
+      });
     } catch {
       const msg =
         "Device storage is full — try removing an old photo or signing in to sync to cloud.";
@@ -5266,6 +5313,11 @@ export function SydneyTableApp({
           setSubmitSpotOpen(true);
         }}
         onMatchedVenueSave={async (venueId, embed, meta) => {
+          if (convex?.isLive && !convex.authResolved) {
+            throw new Error(
+              "Still checking your sign-in status — please tap Save again in a moment."
+            );
+          }
           if (convex?.isLive && convex.user) {
             if (!convex.savedLoaded) {
               throw new Error(

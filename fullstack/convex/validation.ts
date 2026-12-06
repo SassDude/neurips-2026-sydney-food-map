@@ -1037,17 +1037,15 @@ export function mapGoogleOAuthProfile(profile: {
   const rawId =
     typeof profile.sub === "string" && profile.sub.trim()
       ? profile.sub.trim()
-      : typeof profile.id === "string" && profile.id.trim()
-        ? profile.id.trim()
-        : "";
+      : "";
   if (!rawId) {
     throw new Error("Google profile is missing a valid account subject.");
   }
-  const emailVerified = profile.email_verified === true;
   const email =
     typeof profile.email === "string" && profile.email.trim()
       ? validateEmail(profile.email)
       : undefined;
+  const emailVerified = Boolean(email) && profile.email_verified === true;
   const rawName =
     typeof profile.name === "string" && profile.name.trim()
       ? profile.name
@@ -1512,6 +1510,7 @@ export function sanitizeProfileSocials(
 export async function createOrUpdateIsolatedUser<TUserId extends string>(
   ctx: {
     db: {
+      get?: (id: TUserId) => Promise<Record<string, unknown> | null>;
       patch: (id: TUserId, value: Record<string, unknown>) => Promise<void>;
       insert: (
         table: "users",
@@ -1551,15 +1550,58 @@ export async function createOrUpdateIsolatedUser<TUserId extends string>(
   const phoneVerified =
     args.type !== "credentials" && rawPhoneVerified === true;
 
+  const cleanProfile = Object.fromEntries(
+    Object.entries(restProfile).filter(
+      ([key, value]) => key !== "id" && value !== undefined
+    )
+  );
+
   const userData: Record<string, unknown> = {
-    ...restProfile,
+    ...cleanProfile,
     ...(emailVerified ? { emailVerificationTime: Date.now() } : {}),
     ...(phoneVerified ? { phoneVerificationTime: Date.now() } : {})
   };
-  delete userData.id;
 
   if (args.existingUserId !== null) {
-    await ctx.db.patch(args.existingUserId, userData);
+    const patchData: Record<string, unknown> = { ...userData };
+    const emailFieldPresent = "email" in cleanProfile;
+    const phoneFieldPresent = "phone" in cleanProfile;
+
+    if (
+      args.type === "oauth" &&
+      !emailVerified &&
+      (emailFieldPresent || rawEmailVerified === false)
+    ) {
+      patchData.emailVerificationTime = undefined;
+    } else if (
+      args.type === "credentials" &&
+      typeof cleanProfile.email === "string" &&
+      ctx.db.get
+    ) {
+      const existing = await ctx.db.get(args.existingUserId);
+      if (existing && existing.email !== cleanProfile.email) {
+        patchData.emailVerificationTime = undefined;
+      }
+    }
+
+    if (
+      args.type === "oauth" &&
+      !phoneVerified &&
+      (phoneFieldPresent || rawPhoneVerified === false)
+    ) {
+      patchData.phoneVerificationTime = undefined;
+    } else if (
+      args.type === "credentials" &&
+      typeof cleanProfile.phone === "string" &&
+      ctx.db.get
+    ) {
+      const existing = await ctx.db.get(args.existingUserId);
+      if (existing && existing.phone !== cleanProfile.phone) {
+        patchData.phoneVerificationTime = undefined;
+      }
+    }
+
+    await ctx.db.patch(args.existingUserId, patchData);
     return args.existingUserId;
   }
 
