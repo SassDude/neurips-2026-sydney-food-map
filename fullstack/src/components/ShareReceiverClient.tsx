@@ -11,7 +11,7 @@ import { buildDirectDirectionsUrl, buildExactGoogleMapsUrl, buildNativeInstagram
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import type { UserProfile, Venue } from "@/lib/types";
 import { BrandLogo } from "./BrandLogo";
-import type { CommunityVenueRow } from "./ConvexBridge";
+import type { CommunityVenueRow, PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { AuthModal } from "./Modals";
 import {
@@ -62,12 +62,7 @@ interface ShareConvexBridge {
     sourceUrl?: string;
   }) => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
-  onPasswordAuth: (args: {
-    email: string;
-    password: string;
-    displayName?: string;
-    flow: "signIn" | "signUp";
-  }) => Promise<void>;
+  onPasswordAuth: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
   onSignOut: () => Promise<boolean>;
 }
 
@@ -1011,13 +1006,45 @@ function ShareConvexConnected(props: {
     onGoogleSignIn: async () => {
       await signIn("google");
     },
-    onPasswordAuth: async ({ email, password, displayName, flow }) => {
-      await signIn("password", {
-        email,
-        password,
-        name: displayName || "",
-        flow
-      });
+    onPasswordAuth: async (args) => {
+      const normalizedEmail = args.email.trim().toLowerCase();
+      let payload: Record<string, string>;
+      if (args.flow === "signUp") {
+        payload = {
+          email: normalizedEmail,
+          password: args.password,
+          name: args.displayName?.trim() || "",
+          flow: "signUp"
+        };
+      } else if (args.flow === "signIn") {
+        payload = {
+          email: normalizedEmail,
+          password: args.password,
+          flow: "signIn"
+        };
+      } else if (args.flow === "email-verification") {
+        payload = {
+          email: normalizedEmail,
+          flow: "email-verification",
+          ...(args.code !== undefined
+            ? { code: args.code.replace(/\s+/g, "") }
+            : {})
+        };
+      } else if (args.flow === "reset") {
+        payload = {
+          email: normalizedEmail,
+          flow: "reset"
+        };
+      } else {
+        payload = {
+          email: normalizedEmail,
+          flow: "reset-verification",
+          code: args.code.replace(/\s+/g, ""),
+          newPassword: args.newPassword
+        };
+      }
+      const res = await signIn("password", payload);
+      return { signingIn: Boolean(res?.signingIn) };
     },
     onSignOut: async () => {
       let revokedServer = false;
