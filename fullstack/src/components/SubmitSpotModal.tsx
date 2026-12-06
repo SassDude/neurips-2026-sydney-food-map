@@ -215,7 +215,7 @@ export function SubmitSpotModal({
               Submit a Missing Sydney Spot
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Pin a restaurant, cafe, or bar straight onto the live map for everyone.
+              Suggest a restaurant, cafe, or bar for moderator review on the live map.
             </p>
           </div>
           <button
@@ -231,7 +231,7 @@ export function SubmitSpotModal({
         {!user ? (
           <div className="rounded-xl border border-line bg-subtle p-4 space-y-2.5">
             <p className="text-xs text-ink font-medium">
-              Sign in to publish a live spot onto wheresgood.food (takes 10 seconds and keeps the map spam-free).
+              Sign in to submit a spot for wheresgood.food review (takes 10 seconds and keeps the map spam-free).
             </p>
             <button
               type="button"
@@ -356,13 +356,13 @@ export function SubmitSpotModal({
               </label>
 
               <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">TikTok / IG / Website URL</span>
+                <span className="font-semibold text-ink">Social / Maps / Review URL</span>
                 <input
                   type="url"
                   maxLength={350}
                   value={sourceUrl}
                   onChange={(e) => setSourceUrl(e.target.value)}
-                  placeholder="https://..."
+                  placeholder="https://www.instagram.com/... or Google Maps link"
                   className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
@@ -387,7 +387,7 @@ export function SubmitSpotModal({
                 disabled={busy}
                 className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
               >
-                {busy ? "Publishing..." : "Publish Spot Live"}
+                {busy ? "Submitting..." : "Submit Spot for Review"}
               </button>
             </div>
           </form>

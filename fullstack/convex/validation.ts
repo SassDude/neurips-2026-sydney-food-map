@@ -458,3 +458,89 @@ export function mapGoogleOAuthProfile(profile: {
     emailVerified
   };
 }
+
+const COMMUNITY_COORDINATE_BOUNDS: Record<
+  string,
+  { minLat: number; maxLat: number; minLng: number; maxLng: number }
+> = {
+  sydney: { minLat: -34.25, maxLat: -33.5, minLng: 150.7, maxLng: 151.45 },
+  melbourne: { minLat: -38.1, maxLat: -37.55, minLng: 144.65, maxLng: 145.35 },
+  tokyo: { minLat: 35.45, maxLat: 35.9, minLng: 139.45, maxLng: 140.0 },
+  sf: { minLat: 37.6, maxLat: 37.9, minLng: -122.55, maxLng: -122.3 },
+  london: { minLat: 51.3, maxLat: 51.7, minLng: -0.4, maxLng: 0.25 },
+  nyc: { minLat: 40.5, maxLat: 40.95, minLng: -74.15, maxLng: -73.7 }
+};
+
+/** Validate finite coordinates within the declared community city bounding box. */
+export function isValidCommunityCoords(
+  city: string,
+  lat: number,
+  lng: number
+): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  const bounds = COMMUNITY_COORDINATE_BOUNDS[city.trim().toLowerCase()];
+  if (!bounds) return false;
+  return (
+    lat >= bounds.minLat &&
+    lat <= bounds.maxLat &&
+    lng >= bounds.minLng &&
+    lng <= bounds.maxLng
+  );
+}
+
+const COMMUNITY_SOURCE_ALLOWLIST = new Set([
+  "instagram.com",
+  "tiktok.com",
+  "x.com",
+  "twitter.com",
+  "youtube.com",
+  "youtu.be",
+  "reddit.com",
+  "google.com",
+  "maps.app.goo.gl",
+  "goo.gl",
+  "yelp.com",
+  "broadsheet.com.au",
+  "timeout.com",
+  "concreteplayground.com",
+  "goodfood.com.au"
+]);
+
+/** Restrict community venue links to HTTPS, credential-free, allowlisted hosts. */
+export function sanitizeCommunitySourceUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    for (const domain of COMMUNITY_SOURCE_ALLOWLIST) {
+      if (host === domain || host.endsWith(`.${domain}`)) {
+        return parsed.toString().slice(0, 300);
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/** Normalize and validate Instagram handles (alphanumeric, underscores, interior dots). */
+export function cleanInstagramHandle(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const stripped = raw.trim().replace(/^@+/, "");
+  if (!stripped) return undefined;
+  if (
+    stripped.length > 30 ||
+    stripped.includes("..") ||
+    !/^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$/.test(stripped)
+  ) {
+    throw new Error("Instagram handle contains invalid characters.");
+  }
+  return stripped;
+}

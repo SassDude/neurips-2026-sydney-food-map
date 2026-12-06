@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
 
@@ -44,6 +45,15 @@ export function AuthModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (open) return;
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setStatusMsg(null);
+    setLoading(false);
+  }, [open]);
+
   if (!open) return null;
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
@@ -62,6 +72,10 @@ export function AuthModal({
           displayName: displayName.trim() || undefined,
           flow
         });
+        setEmail("");
+        setPassword("");
+        setDisplayName("");
+        setStatusMsg(null);
         setLoading(false);
         onClose();
       } catch {
@@ -82,6 +96,10 @@ export function AuthModal({
       displayName: fallbackName,
       handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
     });
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setStatusMsg(null);
     setLoading(false);
     onClose();
   };
@@ -100,10 +118,8 @@ export function AuthModal({
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+            <BrandLogo size="sm" />
+            <h2 className="font-display text-lg font-bold text-ink mt-1">
               {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
             </h2>
           </div>
@@ -294,6 +310,14 @@ export function SocialImportModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (open) return;
+    setUrl("");
+    setNote("");
+    setResultMsg(null);
+    setLoading(false);
+  }, [open]);
 
   if (!open) return null;
 

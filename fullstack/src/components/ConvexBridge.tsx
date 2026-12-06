@@ -42,6 +42,7 @@ export interface CommunityVenueRow {
 
 export interface ConvexRuntimeBridge {
   isLive: boolean;
+  authResolved: boolean;
   user: UserProfile | null;
   googleAuthEnabled: boolean;
   savedIds: string[];
@@ -214,6 +215,7 @@ function ConvexConnectedShell(props: {
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
+    authResolved: currentUser !== undefined,
     user: currentUser ?? null,
     googleAuthEnabled,
     savedIds: mySaved ?? [],
