@@ -575,7 +575,7 @@ export function DealsView({
                 const res = getDealReferralUrl(
                   p,
                   v.name,
-                  v.deal?.url,
+                  v.deal?.platform_urls?.[p] || v.deal?.url,
                   p === "first_table"
                     ? referralOverrides.ft
                     : referralOverrides.ec,

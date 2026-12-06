@@ -23,7 +23,7 @@ export {
 } from "./external-links";
 
 export const DEFAULT_FIRST_TABLE_BASE = "https://www.firsttable.com.au/sydney";
-export const DEFAULT_EATCLUB_BASE = "https://eatclub.com.au/sydney";
+export const DEFAULT_EATCLUB_BASE = "https://eatclub.com.au/venues/sydney";
 
 export const ENV_FIRST_TABLE_REFERRAL =
   process.env.NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL || "";
@@ -43,8 +43,10 @@ export function isCustomReferralUrl(url: string | undefined): boolean {
     trimmed !== DEFAULT_EATCLUB_BASE &&
     !trimmed.endsWith("firsttable.com.au/sydney") &&
     !trimmed.endsWith("eatclub.com.au/sydney") &&
+    !trimmed.endsWith("eatclub.com.au/venues/sydney") &&
     !trimmed.endsWith("firsttable.com.au/melbourne") &&
-    !trimmed.endsWith("eatclub.com.au/melbourne")
+    !trimmed.endsWith("eatclub.com.au/melbourne") &&
+    !trimmed.endsWith("eatclub.com.au/venues/melbourne")
   );
 }
 
@@ -76,7 +78,7 @@ export function getDealReferralUrl(
       : DEFAULT_FIRST_TABLE_BASE;
   const cityEcBase =
     city === "melbourne"
-      ? "https://eatclub.com.au/melbourne"
+      ? "https://eatclub.com.au/venues/melbourne"
       : DEFAULT_EATCLUB_BASE;
   const fallback = safeHub || (platform === "first_table" ? cityFtBase : cityEcBase);
   return { url: fallback, isReferralActive: false };

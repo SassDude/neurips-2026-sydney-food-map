@@ -788,7 +788,7 @@ def _apply_venue_external_urls(
         r"^https?://(?:www\.)?google\.com/maps/search/\?api=1&",
         booking_url,
     ):
-        venue["booking_url"] = gmaps_url
+        venue["booking_url"] = None
     return urls
 
 
@@ -1072,8 +1072,32 @@ def merge_enriched_html(
         item["quiet_window"] = extra.get("quiet_window")
         item["busy_bars"] = extra.get("busy_bars")
         item["dietary_tags"] = extra.get("dietary_tags") or []
-        item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
-        item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+        booking_mode = extra.get("booking_mode") or item.get("booking_mode")
+        if booking_mode:
+            item["booking_mode"] = booking_mode
+        booking_note = extra.get("booking_note") if extra.get("booking_note") is not None else item.get("booking_note")
+        if booking_note:
+            item["booking_note"] = booking_note
+        else:
+            item.pop("booking_note", None)
+        if booking_mode == "walk_in":
+            item["booking_url"] = None
+            item["booking_provider"] = None
+            item.pop("booking_embed_type", None)
+            item.pop("booking_embed_id", None)
+            item.pop("booking_embed_url", None)
+        else:
+            item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
+            item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+            embed_type = extra.get("booking_embed_type") or item.get("booking_embed_type")
+            embed_id = extra.get("booking_embed_id") or item.get("booking_embed_id")
+            embed_url = safe_http_url(extra.get("booking_embed_url") or item.get("booking_embed_url"))
+            if embed_type:
+                item["booking_embed_type"] = embed_type
+            if embed_id:
+                item["booking_embed_id"] = embed_id
+            if embed_url:
+                item["booking_embed_url"] = embed_url
         for key in (
             "yelp_alias",
             "opentable_rid",
@@ -1095,6 +1119,13 @@ def merge_enriched_html(
             deal_copy = dict(item["deal"])
             if deal_copy.get("url"):
                 deal_copy["url"] = safe_http_url(deal_copy.get("url")) or ""
+            if isinstance(deal_copy.get("platform_urls"), dict):
+                clean_plat_urls = {}
+                for plat_k, plat_u in deal_copy["platform_urls"].items():
+                    safe_pu = safe_http_url(plat_u)
+                    if safe_pu:
+                        clean_plat_urls[plat_k] = safe_pu
+                deal_copy["platform_urls"] = clean_plat_urls
             item["deal"] = deal_copy
         item["photo_b64"] = thumbs.get(v["id"])
 
