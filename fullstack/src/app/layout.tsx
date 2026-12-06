@@ -1,7 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import "./globals.css";
+
+const caveat = Caveat({
+  subsets: ["latin"],
+  variable: "--font-caveat"
+});
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -42,10 +48,10 @@ export const metadata: Metadata = {
       "156 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
     images: [
       {
-        url: "/api/og",
+        url: "/og-preview.png",
         width: 1200,
         height: 630,
-        alt: "wheresgood.food live Sydney open-now radar preview"
+        alt: "wheresgood.food — Find where's actually good in Sydney (NeurIPS 2026 Live Food Atlas)"
       }
     ]
   },
@@ -54,7 +60,7 @@ export const metadata: Metadata = {
     title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
     description:
       "156 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
-    images: ["/api/og"]
+    images: ["/og-preview.png"]
   },
   appleWebApp: {
     capable: true,
@@ -71,10 +77,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${display.variable} ${mono.variable}`}
+      className={`${caveat.variable} ${jakarta.variable} ${display.variable} ${mono.variable}`}
     >
       <body className="font-sans antialiased">
         <ConvexClientProvider>{children}</ConvexClientProvider>
+        <Analytics />
       </body>
     </html>
   );

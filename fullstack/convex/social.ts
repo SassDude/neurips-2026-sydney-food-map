@@ -12,6 +12,18 @@ import {
   validateVenueIds
 } from "./validation";
 
+export const authProviders = query({
+  args: {},
+  handler: async () => {
+    return {
+      password: true,
+      google: Boolean(
+        process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
+      )
+    };
+  }
+});
+
 export const revokeCurrentSession = mutation({
   args: {},
   returns: v.object({ revoked: v.boolean() }),
@@ -95,7 +107,28 @@ export const addSnapshot = mutation({
   handler: async (ctx, args) => {
     const userId = await getActiveAuthUserId(ctx);
     if (!userId) throw new Error("Sign in to drop a live IRL Snapshot.");
+    const user = await ctx.db.get(userId);
+    if (!user) throw new Error("Account not found. Please sign in again.");
     const identity = await getServerAuthorIdentity(ctx, userId);
+
+    const now = Date.now();
+    const recentMine = await ctx.db
+      .query("snapshots")
+      .withIndex("by_user_created", (q) =>
+        q.eq("userId", userId).gt("createdAt", now - 3600_000)
+      )
+      .take(5);
+    if (recentMine.length >= 4) {
+      throw new Error("Rate limit reached. You can share up to 4 snapshots per hour.");
+    }
+
+    const totalMine = await ctx.db
+      .query("snapshots")
+      .withIndex("by_user_created", (q) => q.eq("userId", userId))
+      .take(16);
+    if (totalMine.length >= 15) {
+      throw new Error("Snapshot limit reached for this account.");
+    }
 
     const venueId = cleanBoundedText(args.venueId, 80, "venueId");
     const venueName = cleanBoundedText(args.venueName, 120, "venueName");
@@ -114,7 +147,7 @@ export const addSnapshot = mutation({
       imageUrl,
       caption,
       vibeTag,
-      createdAt: Date.now()
+      createdAt: now
     });
   }
 });
@@ -208,6 +241,25 @@ export const joinTableDrop = mutation({
 
 export const listVenueMedia = query({
   args: { venueId: v.string() },
+  returns: v.array(
+    v.object({
+      _id: v.id("venueMedia"),
+      _creationTime: v.number(),
+      venueId: v.string(),
+      mediaType: v.union(
+        v.literal("tiktok_video"),
+        v.literal("instagram_reel"),
+        v.literal("youtube_video")
+      ),
+      externalId: v.string(),
+      url: v.string(),
+      embedUrl: v.string(),
+      author: v.string(),
+      caption: v.string(),
+      thumbnailUrl: v.optional(v.string()),
+      createdAt: v.number()
+    })
+  ),
   handler: async (ctx, args) => {
     const venueId = cleanBoundedText(args.venueId, 80, "venueId");
     const rows = await ctx.db
@@ -223,11 +275,17 @@ export const listVenueMedia = query({
           row.thumbnailUrl
         );
         sanitized.push({
-          ...row,
+          _id: row._id,
+          _creationTime: row._creationTime,
+          venueId: row.venueId,
+          mediaType: row.mediaType,
           externalId: canonical.externalId,
           url: canonical.url,
           embedUrl: canonical.embedUrl,
-          thumbnailUrl: canonical.thumbnailUrl
+          author: row.author,
+          caption: row.caption,
+          thumbnailUrl: canonical.thumbnailUrl,
+          createdAt: row.createdAt
         });
       } catch {
         // Omit invalid legacy rows whose IDs fail canonical validation
@@ -257,8 +315,27 @@ export const attachVenueMedia = mutation({
     if (!userId) {
       throw new Error("Sign in to attach live social videos to venues.");
     }
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("Account not found. Please sign in again.");
+    }
 
     const venueId = cleanBoundedText(args.venueId, 80, "venueId");
+    if (!CLAIMABLE_VENUE_IDS.has(venueId)) {
+      const normalizedCommunityId = venueId.startsWith("community-")
+        ? ctx.db.normalizeId(
+            "communityVenues",
+            venueId.slice("community-".length)
+          )
+        : null;
+      const communityDoc = normalizedCommunityId
+        ? await ctx.db.get(normalizedCommunityId)
+        : null;
+      if (!communityDoc || communityDoc.status === "rejected") {
+        throw new Error("Please select a valid atlas venue.");
+      }
+    }
+
     const canonical = buildCanonicalVenueMedia(
       args.mediaType,
       args.externalId,
@@ -274,6 +351,27 @@ export const attachVenueMedia = mutation({
       )
       .unique();
     if (existing) return existing._id;
+
+    const now = Date.now();
+    const myVenueMedia = await ctx.db
+      .query("venueMedia")
+      .withIndex("by_venue_user", (q) =>
+        q.eq("venueId", venueId).eq("addedByUserId", userId)
+      )
+      .take(6);
+    if (myVenueMedia.length >= 5) {
+      throw new Error("You can attach up to 5 videos per venue.");
+    }
+
+    const recentMine = await ctx.db
+      .query("venueMedia")
+      .withIndex("by_user_created", (q) =>
+        q.eq("addedByUserId", userId).gt("createdAt", now - 3600_000)
+      )
+      .take(11);
+    if (recentMine.length >= 10) {
+      throw new Error("Rate limit reached. You can attach up to 10 videos per hour.");
+    }
 
     const existingForVenue = await ctx.db
       .query("venueMedia")
@@ -293,7 +391,7 @@ export const attachVenueMedia = mutation({
       caption,
       thumbnailUrl: canonical.thumbnailUrl,
       addedByUserId: userId,
-      createdAt: Date.now()
+      createdAt: now
     });
   }
 });
@@ -311,6 +409,10 @@ export const submitClaim = mutation({
     if (!userId) {
       throw new Error("Sign in to submit a restaurant claim.");
     }
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("Account not found. Please sign in again.");
+    }
 
     const venueId = cleanBoundedText(args.venueId, 80, "venueId");
     if (!CLAIMABLE_VENUE_IDS.has(venueId)) {
@@ -322,22 +424,46 @@ export const submitClaim = mutation({
     const couponTitle = cleanBoundedText(args.couponTitle, 120, "couponTitle");
     const couponCode = cleanBoundedText(args.couponCode, 32, "couponCode").toUpperCase();
 
-    const duplicate = await ctx.db
+    const existingEmailClaim = await ctx.db
       .query("restaurantClaims")
       .withIndex("by_venue_email", (q) =>
         q.eq("venueId", venueId).eq("ownerEmail", ownerEmail)
       )
+      .collect();
+    for (const row of existingEmailClaim) {
+      if (row.submittedByUserId === userId) {
+        if (row.status === "pending") {
+          await ctx.db.patch(row._id, {
+            contactName,
+            couponTitle,
+            couponCode
+          });
+          return row._id;
+        }
+        throw new Error("This claim has already been reviewed.");
+      }
+      if (row.status === "verified") {
+        throw new Error("A verified claim for this venue is already on file.");
+      }
+    }
+
+    const myVenueClaim = await ctx.db
+      .query("restaurantClaims")
+      .withIndex("by_venue_user", (q) =>
+        q.eq("venueId", venueId).eq("submittedByUserId", userId)
+      )
       .first();
-    if (duplicate) {
-      if (duplicate.status === "pending" && duplicate.submittedByUserId === userId) {
-        await ctx.db.patch(duplicate._id, {
+    if (myVenueClaim) {
+      if (myVenueClaim.status === "pending") {
+        await ctx.db.patch(myVenueClaim._id, {
+          ownerEmail,
           contactName,
           couponTitle,
           couponCode
         });
-        return duplicate._id;
+        return myVenueClaim._id;
       }
-      throw new Error("A claim for this venue and email is already on file.");
+      throw new Error("You already have a reviewed claim on file for this venue.");
     }
 
     const myClaims = await ctx.db

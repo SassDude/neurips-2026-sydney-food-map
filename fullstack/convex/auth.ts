@@ -1,12 +1,15 @@
 import { convexAuth } from "@convex-dev/auth/server";
+import Google from "@auth/core/providers/google";
 import { Email } from "@convex-dev/auth/providers/Email";
 import { Password } from "@convex-dev/auth/providers/Password";
+import { ConvexError } from "convex/values";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import {
   cleanBoundedText,
   escapeHtmlBasic,
   generateNumericOtp,
+  mapGoogleOAuthProfile,
   normalizeOtpCode,
   resolveResendFromAddress,
   validateEmail,
@@ -162,6 +165,18 @@ const basePassword = Password({
     const name = cleanBoundedText(rawName, 80, "Display name", 1);
     return { email, name };
   },
+  validatePasswordRequirements(password: string) {
+    if (
+      typeof password !== "string" ||
+      password.trim().length === 0 ||
+      password.length < 10 ||
+      password.length > 128
+    ) {
+      throw new ConvexError(
+        "Password must be between 10 and 128 characters."
+      );
+    }
+  },
   verify: createResendOtpProvider("verify"),
   reset: createResendOtpProvider("reset")
 });
@@ -178,7 +193,16 @@ const passwordProvider = wrapUniformResetAuthorize(basePassword, {
 });
 
 // Password authentication with mandatory Resend OTP email verification
-// and self-service OTP password reset (auth@wheresgood.food).
+// and self-service OTP password reset (auth@wheresgood.food), plus optional
+// 1-tap Google Sign-In when AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set.
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [passwordProvider]
+  providers: [
+    passwordProvider,
+    Google({
+      allowDangerousEmailAccountLinking: false,
+      profile(profile) {
+        return mapGoogleOAuthProfile(profile);
+      }
+    })
+  ]
 });

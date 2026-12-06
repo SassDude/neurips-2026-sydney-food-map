@@ -1,12 +1,19 @@
 import {
   internalMutation,
+  internalQuery,
   mutation,
   query,
   type MutationCtx
 } from "./_generated/server";
 import { v } from "convex/values";
 import { getActiveAuthUserId } from "./authHelpers";
-import { ALLOWED_EXPANSION_CITIES, cleanBoundedText } from "./validation";
+import {
+  ALLOWED_EXPANSION_CITIES,
+  cleanBoundedText,
+  cleanInstagramHandle,
+  isValidCommunityCoords,
+  sanitizeCommunitySourceUrl
+} from "./validation";
 
 export const listLiveStatuses = query({
   args: {},
@@ -396,5 +403,198 @@ export const voteNextCity = mutation({
       updatedAt: now
     });
     return { voted: true, updated: false };
+  }
+});
+
+const ALLOWED_COMMUNITY_CITIES = new Set([
+  "sydney",
+  "melbourne",
+  "tokyo",
+  "sf",
+  "london",
+  "nyc"
+]);
+
+export const listCommunityVenues = query({
+  args: { city: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const city = (args.city || "sydney").toLowerCase();
+    if (!ALLOWED_COMMUNITY_CITIES.has(city)) return [];
+    const rows = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_city_status_created", (q) =>
+        q.eq("city", city).eq("status", "approved")
+      )
+      .order("desc")
+      .take(100);
+    return rows.map((r) => ({
+      id: `community-${r._id}`,
+      name: r.name,
+      neighborhood: r.neighborhood,
+      cuisine: r.cuisine,
+      address: r.address,
+      lat: r.lat,
+      lng: r.lng,
+      price: r.price,
+      tips: r.tips,
+      instagramHandle: r.instagramHandle,
+      sourceUrl: sanitizeCommunitySourceUrl(r.sourceUrl),
+      submittedByName: r.submittedByName,
+      createdAt: r.createdAt
+    }));
+  }
+});
+
+export const submitCommunityVenue = mutation({
+  args: {
+    city: v.optional(v.string()),
+    name: v.string(),
+    neighborhood: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    price: v.string(),
+    tips: v.string(),
+    instagramHandle: v.optional(v.string()),
+    sourceUrl: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to add a new spot to wheresgood.food.");
+    }
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("Account not found. Please sign in again.");
+    }
+    const rawSubmittedBy =
+      (typeof user.name === "string" && user.name.trim()) || "Community";
+    const submittedByName = cleanBoundedText(rawSubmittedBy, 60, "Submitter", 1);
+
+    const name = cleanBoundedText(args.name, 90, "Spot name", 2);
+    const city = cleanBoundedText(args.city || "sydney", 32, "City", 2).toLowerCase();
+    if (!ALLOWED_COMMUNITY_CITIES.has(city)) {
+      throw new Error("Unsupported city.");
+    }
+
+    if (!isValidCommunityCoords(city, args.lat, args.lng)) {
+      throw new Error(`Coordinates must be valid and within ${city}.`);
+    }
+
+    const now = Date.now();
+    const hourAgo = now - 3600_000;
+    const recentMine = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_user", (q) =>
+        q.eq("submittedByUserId", userId).gt("createdAt", hourAgo)
+      )
+      .take(4);
+    if (recentMine.length >= 3) {
+      throw new Error("Rate limit reached. You can submit up to 3 spots per hour.");
+    }
+
+    const totalMine = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_user", (q) => q.eq("submittedByUserId", userId))
+      .take(11);
+    if (totalMine.length >= 10) {
+      throw new Error("Community spot submission limit reached for this account.");
+    }
+
+    const sourceUrl = sanitizeCommunitySourceUrl(args.sourceUrl);
+    const ig = cleanInstagramHandle(args.instagramHandle);
+    const price = ["$", "$$", "$$$", "$$$$"].includes(args.price)
+      ? args.price
+      : "$$";
+
+    return await ctx.db.insert("communityVenues", {
+      city,
+      name,
+      neighborhood: cleanBoundedText(args.neighborhood || "Sydney CBD", 60, "Neighborhood", 1),
+      cuisine: cleanBoundedText(args.cuisine || "Modern Australian", 50, "Cuisine", 1),
+      address: cleanBoundedText(args.address || "Sydney NSW", 140, "Address", 1),
+      lat: args.lat,
+      lng: args.lng,
+      price,
+      tips: cleanBoundedText(args.tips || "Community-submitted spot on wheresgood.food.", 260, "Tips", 1),
+      instagramHandle: ig,
+      sourceUrl,
+      status: "pending",
+      submittedByUserId: userId,
+      submittedByName,
+      createdAt: now
+    });
+  }
+});
+
+export const moderateCommunityVenue = internalMutation({
+  args: {
+    venueId: v.id("communityVenues"),
+    status: v.union(v.literal("approved"), v.literal("rejected"))
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.venueId);
+    if (!existing) {
+      throw new Error("Community venue not found.");
+    }
+    await ctx.db.patch(args.venueId, { status: args.status });
+    return { updated: true, status: args.status };
+  }
+});
+
+export const recordClickEvent = internalMutation({
+  args: {
+    eventType: v.union(
+      v.literal("referral_first_table"),
+      v.literal("referral_eatclub"),
+      v.literal("booking_click"),
+      v.literal("share_near_me"),
+      v.literal("venue_open")
+    ),
+    targetId: v.string(),
+    label: v.string()
+  },
+  handler: async (ctx, args) => {
+    const minuteAgo = Date.now() - 60_000;
+    const recent = await ctx.db
+      .query("clickEvents")
+      .withIndex("by_type_created", (q) =>
+        q.eq("eventType", args.eventType).gt("createdAt", minuteAgo)
+      )
+      .take(61);
+    if (recent.length >= 60) {
+      return { throttled: true };
+    }
+    await ctx.db.insert("clickEvents", {
+      eventType: args.eventType,
+      targetId: cleanBoundedText(args.targetId, 80, "Target", 1),
+      label: cleanBoundedText(args.label, 100, "Label", 1),
+      createdAt: Date.now()
+    });
+    return { throttled: false };
+  }
+});
+
+export const getAnalyticsSummary = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const types = [
+      "referral_first_table",
+      "referral_eatclub",
+      "booking_click",
+      "share_near_me",
+      "venue_open"
+    ] as const;
+    const totals: Record<string, number> = {};
+    for (const t of types) {
+      const rows = await ctx.db
+        .query("clickEvents")
+        .withIndex("by_type_created", (q) => q.eq("eventType", t))
+        .order("desc")
+        .take(500);
+      totals[t] = rows.length;
+    }
+    return totals;
   }
 });

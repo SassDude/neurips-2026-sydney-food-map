@@ -65,7 +65,7 @@ export async function generateMetadata({
     qs.set("lng", lngNum.toFixed(4));
   }
 
-  const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/api/og";
+  const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/og-preview.png";
 
   let title = "wheresgood.food | Sydney · Open Right Now";
   let description =

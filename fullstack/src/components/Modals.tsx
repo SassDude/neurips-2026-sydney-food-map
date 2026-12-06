@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
@@ -38,7 +39,7 @@ function formatAuthError(err: unknown, mode: AuthModalMode): string {
     return cleaned;
   }
   if (
-    /valid email|Display name|Invalid password|8-digit|Verification code does not match|temporarily unavailable|Unable to send verification email/i.test(
+    /valid email|Display name|Invalid password|between 10 and 128 characters|8-digit|Verification code does not match|temporarily unavailable|Unable to send verification email/i.test(
       cleaned
     )
   ) {
@@ -51,6 +52,8 @@ export function AuthModal({
   open,
   onClose,
   user,
+  googleAuthEnabled,
+  onGoogleSignIn,
   onPasswordAuth,
   onLocalSignIn,
   onSignOut
@@ -58,6 +61,8 @@ export function AuthModal({
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  googleAuthEnabled?: boolean;
+  onGoogleSignIn?: () => Promise<void>;
   onPasswordAuth?: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void;
@@ -75,21 +80,6 @@ export function AuthModal({
   const openEpochRef = useRef(0);
 
   useEffect(() => {
-    openEpochRef.current += 1;
-    if (!open) return;
-    setMode("signUp");
-    setEmail("");
-    setPassword("");
-    setDisplayName("");
-    setNewPassword("");
-    setCode("");
-    setStatusMsg(null);
-    setInfoMsg(null);
-    setResendCooldown(0);
-    setLoading(false);
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -105,6 +95,21 @@ export function AuthModal({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [open, resendCooldown]);
+
+  useEffect(() => {
+    openEpochRef.current += 1;
+    if (open) return;
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setNewPassword("");
+    setCode("");
+    setStatusMsg(null);
+    setInfoMsg(null);
+    setResendCooldown(0);
+    setMode("signUp");
+    setLoading(false);
+  }, [open]);
 
   if (!open) return null;
 
@@ -240,6 +245,12 @@ export function AuthModal({
           newPassword
         });
         if (openEpochRef.current !== reqEpoch) return;
+        setEmail("");
+        setPassword("");
+        setNewPassword("");
+        setCode("");
+        setDisplayName("");
+        setStatusMsg(null);
         setLoading(false);
         onClose();
       } catch (err) {
@@ -257,6 +268,10 @@ export function AuthModal({
       displayName: fallbackName,
       handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
     });
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setStatusMsg(null);
     setLoading(false);
     onClose();
   };
@@ -285,10 +300,8 @@ export function AuthModal({
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+            <BrandLogo size="sm" />
+            <h2 className="font-display text-lg font-bold text-ink mt-1">
               {headingText}
             </h2>
           </div>
@@ -334,8 +347,42 @@ export function AuthModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
-            {cloudReady && (mode === "signUp" || mode === "signIn") && (
+          <div className="space-y-3">
+            {cloudReady &&
+              googleAuthEnabled &&
+              onGoogleSignIn &&
+              (mode === "signUp" || mode === "signIn") && (
+                <>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={async () => {
+                      const reqEpoch = openEpochRef.current;
+                      setLoading(true);
+                      setStatusMsg(null);
+                      try {
+                        await onGoogleSignIn();
+                      } catch {
+                        if (openEpochRef.current !== reqEpoch) return;
+                        setLoading(false);
+                        setStatusMsg(
+                          "Unable to sign in with Google right now. Please try again."
+                        );
+                      }
+                    }}
+                    className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition"
+                  >
+                    <span>Continue with Google</span>
+                  </button>
+                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
+                    <span className="h-px flex-1 bg-line" />
+                    <span>or email</span>
+                    <span className="h-px flex-1 bg-line" />
+                  </div>
+                </>
+              )}
+            <form onSubmit={handleSubmit} className="space-y-3">
+              {cloudReady && (mode === "signUp" || mode === "signIn") && (
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                 <button
                   type="button"
@@ -380,7 +427,6 @@ export function AuthModal({
                 />
               </label>
             )}
-
             {(mode === "signUp" ||
               mode === "signIn" ||
               mode === "forgot-password" ||
@@ -390,6 +436,7 @@ export function AuthModal({
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@university.edu"
@@ -404,10 +451,12 @@ export function AuthModal({
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={10}
+                  maxLength={128}
+                  autoComplete={mode === "signIn" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
+                  placeholder="Minimum 10 characters"
                   className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
@@ -447,10 +496,12 @@ export function AuthModal({
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={10}
+                  maxLength={128}
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
+                  placeholder="Minimum 10 characters"
                   className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
@@ -536,7 +587,8 @@ export function AuthModal({
             {statusMsg && (
               <p className="text-xs font-semibold text-accent-ink">{statusMsg}</p>
             )}
-          </form>
+            </form>
+          </div>
         )}
       </div>
     </div>
@@ -568,6 +620,14 @@ export function SocialImportModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (open) return;
+    setUrl("");
+    setNote("");
+    setResultMsg(null);
+    setLoading(false);
+  }, [open]);
 
   if (!open) return null;
 

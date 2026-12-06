@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   isPrivateOrReservedIp,
@@ -20,6 +23,7 @@ import {
   isSafeHttpUrl,
   isSafeSnapshotImageUrl,
   isSafeXCitationUrl,
+  normalizeConvexUrl,
   parseSocialUrl,
   parseSupportedSocialPost,
   toSafeXCitationUrl
@@ -32,13 +36,17 @@ import {
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
+  cleanInstagramHandle,
   deriveIdentityFromUserRecord,
   escapeHtmlBasic,
   generateNumericOtp,
+  isValidCommunityCoords,
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
+  mapGoogleOAuthProfile,
   normalizeOtpCode,
   resolveResendFromAddress,
+  sanitizeCommunitySourceUrl,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
   validateSeatsTotal,
@@ -504,4 +512,215 @@ test("convex/auth.ts wrapUniformResetAuthorize survives materializeProvider and 
   );
   assert.equal(rlCalls, 2);
   assert.equal(storeCalls, 1);
+});
+
+test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
+  assert.equal(
+    normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud"),
+    "https://uncommon-shark-690.ap-southeast-2.convex.cloud"
+  );
+  assert.equal(
+    normalizeConvexUrl("  https://uncommon-shark-690.ap-southeast-2.convex.cloud///  "),
+    "https://uncommon-shark-690.ap-southeast-2.convex.cloud"
+  );
+  assert.equal(
+    normalizeConvexUrl("https://example.convex.cloud/sub/"),
+    "https://example.convex.cloud/sub"
+  );
+  assert.equal(
+    normalizeConvexUrl("http://127.0.0.1:3210/", true),
+    "http://127.0.0.1:3210"
+  );
+  assert.equal(
+    normalizeConvexUrl("http://localhost:3210/", true),
+    "http://localhost:3210"
+  );
+  assert.equal(normalizeConvexUrl("http://127.0.0.1:3210", false), null);
+  assert.equal(
+    normalizeConvexUrl("http://uncommon-shark-690.ap-southeast-2.convex.cloud", true),
+    null
+  );
+  assert.equal(
+    normalizeConvexUrl("https://user:pass@uncommon-shark-690.ap-southeast-2.convex.cloud"),
+    null
+  );
+  assert.equal(
+    normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud?foo=1"),
+    null
+  );
+  assert.equal(
+    normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud#frag"),
+    null
+  );
+  assert.equal(normalizeConvexUrl("javascript:alert(1)"), null);
+  assert.equal(normalizeConvexUrl(""), null);
+  assert.equal(normalizeConvexUrl(undefined), null);
+});
+
+test("convex/validation.ts mapGoogleOAuthProfile preserves email_verified and strips unsafe avatars", () => {
+  assert.throws(() => mapGoogleOAuthProfile({ email: "a@uni.edu" }), /subject/i);
+
+  const unverifiedFalse = mapGoogleOAuthProfile({
+    sub: "sub-1",
+    email: "Alice@uni.edu",
+    email_verified: false,
+    name: "Alice",
+    picture: "javascript:alert(1)"
+  });
+  assert.equal(unverifiedFalse.emailVerified, false);
+  assert.equal(unverifiedFalse.email, "alice@uni.edu");
+  assert.equal(unverifiedFalse.image, undefined);
+
+  const unverifiedAbsent = mapGoogleOAuthProfile({
+    sub: "sub-2",
+    email: "bob@uni.edu"
+  });
+  assert.equal(unverifiedAbsent.emailVerified, false);
+
+  const verifiedTrue = mapGoogleOAuthProfile({
+    sub: "sub-3",
+    email: "carol@uni.edu",
+    email_verified: true,
+    picture: "https://lh3.googleusercontent.com/a/photo"
+  });
+  assert.equal(verifiedTrue.emailVerified, true);
+  assert.equal(verifiedTrue.image, "https://lh3.googleusercontent.com/a/photo");
+});
+
+test("convex telemetry, Google OAuth, and vercel-build source invariants stay hardened", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const authSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "auth.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const buildSrc = fs.readFileSync(
+    path.join(fullstackDir, "scripts", "vercel-build.mjs"),
+    "utf8"
+  );
+
+  assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
+  assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
+  assert.match(authSrc, /allowDangerousEmailAccountLinking:\s*false/);
+  assert.match(authSrc, /mapGoogleOAuthProfile/);
+  assert.match(buildSrc, /shell:\s*false/);
+  assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
+});
+
+test("convex/validation.ts enforces community coordinates, allowlisted source URLs, and Instagram handles", () => {
+  assert.equal(isValidCommunityCoords("sydney", -33.8752, 151.1997), true);
+  assert.equal(isValidCommunityCoords("melbourne", -37.8136, 144.9631), true);
+  assert.equal(isValidCommunityCoords("tokyo", 35.6762, 139.6503), true);
+  assert.equal(isValidCommunityCoords("sf", 37.7749, -122.4194), true);
+  assert.equal(isValidCommunityCoords("london", 51.5072, -0.1276), true);
+  assert.equal(isValidCommunityCoords("nyc", 40.7128, -74.006), true);
+  assert.equal(isValidCommunityCoords("sydney", 0, 0), false);
+  assert.equal(isValidCommunityCoords("melbourne", -33.8752, 151.1997), false);
+  assert.equal(isValidCommunityCoords("unknown", -33.8752, 151.1997), false);
+  assert.equal(isValidCommunityCoords("sydney", Number.NaN, 151.2), false);
+
+  assert.equal(
+    sanitizeCommunitySourceUrl("https://www.instagram.com/p/C9abc123/"),
+    "https://www.instagram.com/p/C9abc123/"
+  );
+  assert.equal(
+    sanitizeCommunitySourceUrl("https://maps.app.goo.gl/xyz"),
+    "https://maps.app.goo.gl/xyz"
+  );
+  assert.equal(
+    sanitizeCommunitySourceUrl("https://www.broadsheet.com.au/sydney/food"),
+    "https://www.broadsheet.com.au/sydney/food"
+  );
+  assert.equal(sanitizeCommunitySourceUrl("https://evil.example/phish"), undefined);
+  assert.equal(sanitizeCommunitySourceUrl("http://instagram.com/foo"), undefined);
+  assert.equal(
+    sanitizeCommunitySourceUrl("https://user:pass@instagram.com/foo"),
+    undefined
+  );
+  assert.equal(sanitizeCommunitySourceUrl("javascript:alert(1)"), undefined);
+
+  assert.equal(cleanInstagramHandle("@SingleO.Sydney_1"), "SingleO.Sydney_1");
+  assert.equal(cleanInstagramHandle("   "), undefined);
+  assert.throws(() => cleanInstagramHandle(".."), /invalid characters/i);
+  assert.throws(() => cleanInstagramHandle("."), /invalid characters/i);
+  assert.throws(() => cleanInstagramHandle("foo/bar"), /invalid characters/i);
+  assert.throws(() => cleanInstagramHandle("foo..bar"), /invalid characters/i);
+});
+
+test("run-4 confirmed security remediations hold across schema, Convex RPC, and client sign-out purge", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const schemaSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "schema.ts"),
+    "utf8"
+  );
+  const socialSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "social.ts"),
+    "utf8"
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+
+  // 1. listVenueMedia omits ...row spread and addedByUserId
+  const lvmMatch = socialSrc.match(
+    /export const listVenueMedia = query\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(lvmMatch, "listVenueMedia definition must exist");
+  assert.doesNotMatch(lvmMatch[1], /\.\.\.row\b/);
+  assert.doesNotMatch(lvmMatch[1], /\baddedByUserId\b/);
+  assert.match(lvmMatch[1], /returns:\s*v\.array\(/);
+
+  // 2. addSnapshot, attachVenueMedia, and submitClaim enforce per-user quotas & non-blocking pending claims
+  assert.match(schemaSrc, /by_user_created",\s*\["userId",\s*"createdAt"\]/);
+  assert.match(schemaSrc, /by_venue_user",\s*\["venueId",\s*"addedByUserId"\]/);
+  assert.match(schemaSrc, /by_venue_user",\s*\["venueId",\s*"submittedByUserId"\]/);
+  assert.match(schemaSrc, /by_city_status_created",\s*\["city",\s*"status",\s*"createdAt"\]/);
+  assert.match(socialSrc, /withIndex\("by_user_created"[\s\S]*?recentMine\.length >= 4/);
+  assert.match(socialSrc, /withIndex\("by_venue_user"[\s\S]*?myVenueMedia\.length >= 5/);
+  assert.match(socialSrc, /withIndex\("by_venue_user"[\s\S]*?myVenueClaim/);
+  assert.match(socialSrc, /if \(row\.status === "verified"\)/);
+
+  // 3. Community venues require moderation approval & append after curated venues
+  assert.match(venuesSrc, /q\.eq\("city",\s*city\)\.eq\("status",\s*"approved"\)/);
+  assert.match(venuesSrc, /status:\s*"pending"/);
+  assert.match(venuesSrc, /export const moderateCommunityVenue = internalMutation\(/);
+  assert.match(appSrc, /hot_30d:\s*false/);
+  assert.match(appSrc, /return \[\.\.\.baseVenues,\s*\.\.\.extras\]/);
+
+  // 4. Sign-out clears storage synchronously, resets residual states/inputs, and tracks owner
+  assert.match(appSrc, /"wg_storage_owner"/);
+  assert.match(appSrc, /setActiveListVenueIds\(null\)/);
+  assert.match(appSrc, /setUserLocation\(null\)/);
+  assert.match(appSrc, /setSessionResetKey\(/);
+  assert.match(
+    appSrc,
+    /onSignOut=\{async \(\) => \{\s*clearSessionStorageAndState\(\);\s*const revoked/
+  );
+  assert.match(appSrc, /<DealsView\s+key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<AuthModal\s+key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<CalendarSyncModal\s+key=\{sessionResetKey\}/);
+  assert.match(modalsSrc, /if \(open\) return;\s*setEmail\(""\);\s*setPassword\(""\)/);
 });

@@ -115,7 +115,7 @@ export function VenueSheet({
     let cancelled = false;
     setAutoLoading(true);
     fetch(
-      `/api/venue-media?name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}`
+      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}`
     )
       .then((r) => r.json())
       .then((d: { videos?: VenueYouTubeVideo[] }) => {
@@ -829,9 +829,10 @@ export function VenueSheet({
                         src={v.embedUrl}
                         title={v.title}
                         loading="lazy"
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
                         referrerPolicy="strict-origin-when-cross-origin"
                         className="w-full aspect-video"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
                       />
                       <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
@@ -857,6 +858,8 @@ export function VenueSheet({
                       <iframe
                         src={v.embedUrl}
                         title={v.caption}
+                        loading="lazy"
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
                         referrerPolicy="no-referrer"
                         className="w-full h-[500px]"
                         allow="encrypted-media; picture-in-picture"
@@ -878,6 +881,8 @@ export function VenueSheet({
                       <iframe
                         src={r.embedUrl}
                         title={r.caption}
+                        loading="lazy"
+                        sandbox="allow-scripts allow-same-origin allow-presentation"
                         referrerPolicy="no-referrer"
                         className="w-full h-[480px]"
                       />

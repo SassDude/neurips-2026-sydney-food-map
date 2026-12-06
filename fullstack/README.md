@@ -11,7 +11,7 @@ Real-time full-stack social food atlas for NeurIPS 2026 Sydney powered by **Conv
 
 ## Local Setup (2 Commands)
 ```bash
-npm install --legacy-peer-deps
+npm ci
 npx convex dev
 ```
 Then initialize Convex Auth keys once against your Convex deployment:

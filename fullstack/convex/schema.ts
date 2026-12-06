@@ -47,7 +47,9 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_venueId", ["venueId"])
-    .index("by_venue_external", ["venueId", "externalId"]),
+    .index("by_venue_external", ["venueId", "externalId"])
+    .index("by_venue_user", ["venueId", "addedByUserId"])
+    .index("by_user_created", ["addedByUserId", "createdAt"]),
 
   // Daily indexed best reviews for still-open venues
   venueReviews: defineTable({
@@ -138,7 +140,9 @@ export default defineSchema({
     caption: v.string(),
     vibeTag: v.string(),
     createdAt: v.number()
-  }).index("by_createdAt", ["createdAt"]),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_user_created", ["userId", "createdAt"]),
 
   // Timeleft-style NeurIPS Week Table Drops
   tableDrops: defineTable({
@@ -178,6 +182,7 @@ export default defineSchema({
     .index("by_venueId", ["venueId"])
     .index("by_venue_status", ["venueId", "status"])
     .index("by_venue_email", ["venueId", "ownerEmail"])
+    .index("by_venue_user", ["venueId", "submittedByUserId"])
     .index("by_userId", ["submittedByUserId"]),
 
   // Personal Tried Passport (track every spot you have tried with 1-5 rating & note)
@@ -261,6 +266,48 @@ export default defineSchema({
     verifiedCount: v.number(),
     updatedAt: v.number()
   }).index("by_city", ["citySlug"]),
+
+  // Community-submitted venues (live user expansion across Sydney & upcoming cities)
+  communityVenues: defineTable({
+    city: v.string(),
+    name: v.string(),
+    neighborhood: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    price: v.string(),
+    tips: v.string(),
+    instagramHandle: v.optional(v.string()),
+    sourceUrl: v.optional(v.string()),
+    status: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected")
+      )
+    ),
+    submittedByUserId: v.id("users"),
+    submittedByName: v.string(),
+    createdAt: v.number()
+  })
+    .index("by_city_created", ["city", "createdAt"])
+    .index("by_city_status_created", ["city", "status", "createdAt"])
+    .index("by_user", ["submittedByUserId", "createdAt"]),
+
+  // Privacy-safe outbound referral & spot click telemetry (zero PII)
+  clickEvents: defineTable({
+    eventType: v.union(
+      v.literal("referral_first_table"),
+      v.literal("referral_eatclub"),
+      v.literal("booking_click"),
+      v.literal("share_near_me"),
+      v.literal("venue_open")
+    ),
+    targetId: v.string(),
+    label: v.string(),
+    createdAt: v.number()
+  }).index("by_type_created", ["eventType", "createdAt"]),
 
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({

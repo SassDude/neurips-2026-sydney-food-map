@@ -272,3 +272,29 @@ export function isSafeXCitationUrl(
 ): boolean {
   return toSafeXCitationUrl(handle, rawUrl) !== null;
 }
+
+/** Normalize a Convex backend URL without trailing slashes or query/hash parts. */
+export function normalizeConvexUrl(
+  raw: string | undefined | null,
+  allowLocalHttp = false
+): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return null;
+    const isAllowedHttps = parsed.protocol === "https:";
+    const isAllowedLocalHttp =
+      allowLocalHttp &&
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    if (!isAllowedHttps && !isAllowedLocalHttp) return null;
+    // ConvexReactClient concatenates `${address}/api/<ver>/sync` directly,
+    // so reject query/hash and strip trailing slashes to prevent `//api/.../sync` 404s.
+    if (parsed.search || parsed.hash) return null;
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return null;
+  }
+}

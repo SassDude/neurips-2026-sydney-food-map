@@ -1,6 +1,6 @@
 {
   "type": "FeatureCollection",
-  "name": "NeurIPS 2026 Sydney Food Recommendations (43 X Threads)",
+  "name": "NeurIPS 2026 Sydney Food Recommendations (54 X Threads)",
   "features": [
     {
       "type": "Feature",
@@ -44,7 +44,7 @@
         "name": "Single O",
         "tier": "top10",
         "rank": 1,
-        "citations": 6,
+        "citations": 8,
         "category": "Coffee & Cafes",
         "neighborhood": "Surry Hills",
         "address": "60-64 Reservoir St, Surry Hills NSW 2010",
@@ -58,11 +58,116 @@
           "@odyzhou",
           "@poetential",
           "@PrinceofCross",
-          "@tfburns"
+          "@tfburns",
+          "@kevin_jy_lu",
+          "@rene3zhang"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.881180,151.209681",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881180,151.209681&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.881180,151.209681&q=Single%20O"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.190668,
+          -33.87438
+        ]
+      },
+      "properties": {
+        "id": "sydney-fish-market",
+        "name": "Sydney Fish Market",
+        "tier": "top10",
+        "rank": 2,
+        "citations": 6,
+        "category": "Casual & Seafood",
+        "neighborhood": "Pyrmont / Blackwattle Bay",
+        "address": "1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037",
+        "dist_km_from_icc": 0.84,
+        "walk_min_from_icc": 16,
+        "transit_label": "10m L1 / 16m walk",
+        "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters. Also recommended by @lillian_ma_ & @Zijian200021 for scampi, Australian rock lobster, sea urchin (uni), and oysters.",
+        "cited_by": [
+          "@cminehan",
+          "@poetential",
+          "@xingsthatmatter",
+          "@Zijian200021",
+          "@ananyaaiml",
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874380,151.190668",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874380,151.190668&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874380,151.190668&q=Sydney%20Fish%20Market"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.200466,
+          -33.877916
+        ]
+      },
+      "properties": {
+        "id": "edition-roasters",
+        "name": "Edition Roasters",
+        "tier": "top10",
+        "rank": 3,
+        "citations": 5,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Haymarket / Darling Square",
+        "address": "60 Darling Dr, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.31,
+        "walk_min_from_icc": 5,
+        "transit_label": "5m walk from ICC",
+        "tips": "60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.",
+        "cited_by": [
+          "@odyzhou",
+          "@PrinceofCross",
+          "@lillian_ma_",
+          "@matthewcanham",
+          "@richysaltpacket"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877916,151.200466",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877916,151.200466&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877916,151.200466&q=Edition%20Roasters"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.21099,
+          -33.882901
+        ]
+      },
+      "properties": {
+        "id": "reuben-hills",
+        "name": "Reuben Hills",
+        "tier": "top10",
+        "rank": 4,
+        "citations": 5,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "61 Albion St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.35,
+        "walk_min_from_icc": 20,
+        "transit_label": "9m Uber / 14m L1",
+        "tips": "61 Albion St, Surry Hills. Roastery & brunch cafe with long tables and sunny outdoor benches; walk-ins only.",
+        "cited_by": [
+          "@justiinqin",
+          "@poetential",
+          "@kevin_jy_lu",
+          "@anthonydever",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.882901,151.210990",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882901,151.210990&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.882901,151.210990&q=Reuben%20Hills"
       }
     },
     {
@@ -78,7 +183,7 @@
         "id": "restaurant-hubert",
         "name": "Restaurant Hubert",
         "tier": "top10",
-        "rank": 2,
+        "rank": 5,
         "citations": 4,
         "category": "Steak & Bistro",
         "neighborhood": "CBD",
@@ -103,31 +208,32 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.190668,
-          -33.87438
+          151.204802,
+          -33.868654
         ]
       },
       "properties": {
-        "id": "sydney-fish-market",
-        "name": "Sydney Fish Market",
+        "id": "skittle-lane",
+        "name": "Skittle Lane",
         "tier": "top10",
-        "rank": 3,
-        "citations": 3,
-        "category": "Casual & Seafood",
-        "neighborhood": "Pyrmont / Blackwattle Bay",
-        "address": "1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037",
-        "dist_km_from_icc": 0.84,
-        "walk_min_from_icc": 16,
-        "transit_label": "10m L1 / 16m walk",
-        "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters.",
+        "rank": 6,
+        "citations": 4,
+        "category": "Coffee & Cafes",
+        "neighborhood": "CBD",
+        "address": "40 King St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.87,
+        "walk_min_from_icc": 14,
+        "transit_label": "14m walk from ICC",
+        "tips": "Well-known specialty coffee roaster/bar tucked into the CBD (King St).",
         "cited_by": [
-          "@cminehan",
-          "@poetential",
-          "@xingsthatmatter"
+          "@SenpieEth",
+          "@matthewcanham",
+          "@anthonydever",
+          "@rene3zhang"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874380,151.190668",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874380,151.190668&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874380,151.190668&q=Sydney%20Fish%20Market"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868654,151.204802",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868654,151.204802&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868654,151.204802&q=Skittle%20Lane"
       }
     },
     {
@@ -143,7 +249,7 @@
         "id": "ho-jiak-haymarket",
         "name": "Ho Jiak Haymarket",
         "tier": "top10",
-        "rank": 4,
+        "rank": 7,
         "citations": 3,
         "category": "Asian & Chinatown",
         "neighborhood": "Haymarket",
@@ -175,7 +281,7 @@
         "id": "bistecca",
         "name": "Bistecca",
         "tier": "top10",
-        "rank": 5,
+        "rank": 8,
         "citations": 3,
         "category": "Steak & Bistro",
         "neighborhood": "CBD",
@@ -207,7 +313,7 @@
         "id": "paramount-coffee-project",
         "name": "Paramount Coffee Project",
         "tier": "top10",
-        "rank": 6,
+        "rank": 9,
         "citations": 3,
         "category": "Coffee & Cafes",
         "neighborhood": "Surry Hills",
@@ -239,7 +345,7 @@
         "id": "firedoor",
         "name": "Firedoor",
         "tier": "top10",
-        "rank": 7,
+        "rank": 10,
         "citations": 3,
         "category": "Steak & Bistro",
         "neighborhood": "Surry Hills",
@@ -263,38 +369,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20985,
-          -33.86918
-        ]
-      },
-      "properties": {
-        "id": "the-gidley",
-        "name": "The Gidley",
-        "tier": "top10",
-        "rank": 8,
-        "citations": 3,
-        "category": "Steak & Bistro",
-        "neighborhood": "CBD",
-        "address": "Basement, 161 King St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.15,
-        "walk_min_from_icc": 18,
-        "transit_label": "7m Uber / 18m walk",
-        "tips": "161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.",
-        "cited_by": [
-          "@justiinqin",
-          "@odyzhou",
-          "@poetential"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869180,151.209850",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869180,151.209850&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869180,151.209850&q=The%20Gidley"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.201477,
           -33.878352
         ]
@@ -302,8 +376,8 @@
       "properties": {
         "id": "marrickville-pork-roll-darling-sq",
         "name": "Marrickville Pork Roll (Darling Sq)",
-        "tier": "top10",
-        "rank": 9,
+        "tier": "multi",
+        "rank": null,
         "citations": 3,
         "category": "Casual & Seafood",
         "neighborhood": "Darling Square / Haymarket",
@@ -327,31 +401,95 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.200466,
-          -33.877916
+          151.20353,
+          -33.878996
         ]
       },
       "properties": {
-        "id": "edition-roasters",
-        "name": "Edition Roasters",
-        "tier": "top10",
-        "rank": 10,
+        "id": "bornga",
+        "name": "Bornga",
+        "tier": "multi",
+        "rank": null,
         "citations": 3,
-        "category": "Coffee & Cafes",
-        "neighborhood": "Haymarket / Darling Square",
-        "address": "60 Darling Dr, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.31,
-        "walk_min_from_icc": 5,
-        "transit_label": "5m walk from ICC",
-        "tips": "60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.",
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / CBD",
+        "address": "Lvl 1, 78 Harbour St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.55,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk from ICC",
+        "tips": "Popular Korean BBQ restaurant in Haymarket: great for group dinners.",
         "cited_by": [
-          "@odyzhou",
-          "@PrinceofCross",
-          "@lillian_ma_"
+          "@raealisa",
+          "@theIBAA",
+          "@Zijian200021"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877916,151.200466",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877916,151.200466&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877916,151.200466&q=Edition%20Roasters"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878996,151.203530",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878996,151.203530&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878996,151.203530&q=Bornga"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20985,
+          -33.86918
+        ]
+      },
+      "properties": {
+        "id": "the-gidley",
+        "name": "The Gidley",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Steak & Bistro",
+        "neighborhood": "CBD",
+        "address": "Basement, 161 King St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.15,
+        "walk_min_from_icc": 18,
+        "transit_label": "7m Uber / 18m walk",
+        "tips": "161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.",
+        "cited_by": [
+          "@justiinqin",
+          "@odyzhou",
+          "@poetential"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869180,151.209850",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869180,151.209850&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869180,151.209850&q=The%20Gidley"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.201435,
+          -33.864561
+        ]
+      },
+      "properties": {
+        "id": "bourke-street-bakery",
+        "name": "Bourke Street Bakery",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Barangaroo",
+        "address": "2/100 Barangaroo Ave (Mercantile Walk), Barangaroo NSW 2000",
+        "dist_km_from_icc": 1.19,
+        "walk_min_from_icc": 19,
+        "transit_label": "8m Uber / 19m walk",
+        "tips": "Iconic Sydney artisan bakery (Barangaroo branch is close to ICC; original in Surry Hills). Must-order: Chicken Empanada Sausage Roll.",
+        "cited_by": [
+          "@poetential",
+          "@rene3zhang",
+          "@cra"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.864561,151.201435",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864561,151.201435&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.864561,151.201435&q=Bourke%20Street%20Bakery"
       }
     },
     {
@@ -391,6 +529,70 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.210115,
+          -33.883517
+        ]
+      },
+      "properties": {
+        "id": "jibbi",
+        "name": "Jibbi",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "Shop 2, 216-224 Commonwealth St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.33,
+        "walk_min_from_icc": 21,
+        "transit_label": "9m Uber / 21m walk",
+        "tips": "Surry Hills specialty cafe known for both coffee and matcha; ask for an off-menu 'magic'.",
+        "cited_by": [
+          "@ptuls",
+          "@kevin_jy_lu",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.883517,151.210115",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883517,151.210115&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.883517,151.210115&q=Jibbi"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.207683,
+          -33.863356
+        ]
+      },
+      "properties": {
+        "id": "diggy-doos",
+        "name": "Diggy Doo's Coffee",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Coffee & Cafes",
+        "neighborhood": "CBD",
+        "address": "3/2 Bridge St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.51,
+        "walk_min_from_icc": 24,
+        "transit_label": "24m walk / 10m Uber",
+        "tips": "Cult CBD espresso bar at 2 Bridge St (Anchor House); praised across X (@matthewcanham, @kevin_jy_lu, @rene3zhang) for precision pours.",
+        "cited_by": [
+          "@matthewcanham",
+          "@kevin_jy_lu",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863356,151.207683",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863356,151.207683&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.863356,151.207683&q=Diggy%20Doo%27s%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.20988,
           -33.862134
         ]
@@ -423,30 +625,62 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20353,
-          -33.878996
+          151.215205,
+          -33.887169
         ]
       },
       "properties": {
-        "id": "bornga",
-        "name": "Bornga",
+        "id": "artificer",
+        "name": "Artificer",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.95,
+        "walk_min_from_icc": 31,
+        "transit_label": "10m Uber / 18m transit",
+        "tips": "Minimalist specialty coffee bar in Surry Hills; ask for an off-menu 'magic' (double ristretto with steamed milk).",
+        "cited_by": [
+          "@ptuls",
+          "@anthonydever",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.887169,151.215205",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887169,151.215205&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.887169,151.215205&q=Artificer"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.205658,
+          -33.878487
+        ]
+      },
+      "properties": {
+        "id": "pho-gia-hoi",
+        "name": "Pho Gia Hoi",
         "tier": "multi",
         "rank": null,
         "citations": 2,
         "category": "Asian & Chinatown",
-        "neighborhood": "Haymarket / CBD",
-        "address": "Lvl 1, 78 Harbour St, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.55,
+        "neighborhood": "Haymarket",
+        "address": "711 George St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.66,
         "walk_min_from_icc": 10,
-        "transit_label": "10m walk from ICC",
-        "tips": "Popular Korean BBQ restaurant in Haymarket: great for group dinners.",
+        "transit_label": "10m walk / 4m Uber",
+        "tips": "@p0stmanpat_ pick: no-frills Chinatown noodle institution for spicy Bun Bo Hue and steaming beef pho bowls (daily 9:30am-9pm).",
         "cited_by": [
-          "@raealisa",
-          "@theIBAA"
+          "@p0stmanpat_",
+          "@brianluidog"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878996,151.203530",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878996,151.203530&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878996,151.203530&q=Bornga"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878487,151.205658",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878487,151.205658&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878487,151.205658&q=Pho%20Gia%20Hoi"
       }
     },
     {
@@ -509,6 +743,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.880519,151.203437",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.880519,151.203437&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.880519,151.203437&q=Homm%20Dessert%20%28Homme%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.205996,
+          -33.86987
+        ]
+      },
+      "properties": {
+        "id": "leible-coffee",
+        "name": "Leible Coffee",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Coffee & Cafes",
+        "neighborhood": "CBD",
+        "address": "89 York St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.83,
+        "walk_min_from_icc": 13,
+        "transit_label": "13m walk / 5m Uber",
+        "tips": "@matthewcanham & @kevin_jy_lu pick on York St (also 130 Pitt St): renowned for cold brew and signature Nautilus blend.",
+        "cited_by": [
+          "@matthewcanham",
+          "@kevin_jy_lu"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869870,151.205996",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869870,151.205996&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869870,151.205996&q=Leible%20Coffee"
       }
     },
     {
@@ -609,37 +874,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.21099,
-          -33.882901
-        ]
-      },
-      "properties": {
-        "id": "reuben-hills",
-        "name": "Reuben Hills",
-        "tier": "multi",
-        "rank": null,
-        "citations": 2,
-        "category": "Coffee & Cafes",
-        "neighborhood": "Surry Hills",
-        "address": "61 Albion St, Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.35,
-        "walk_min_from_icc": 20,
-        "transit_label": "9m Uber / 14m L1",
-        "tips": "61 Albion St, Surry Hills. Roastery & brunch cafe with long tables and sunny outdoor benches; walk-ins only.",
-        "cited_by": [
-          "@justiinqin",
-          "@poetential"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.882901,151.210990",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882901,151.210990&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.882901,151.210990&q=Reuben%20Hills"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.210336,
           -33.866006
         ]
@@ -671,6 +905,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.207721,
+          -33.885987
+        ]
+      },
+      "properties": {
+        "id": "beta-coffee",
+        "name": "Beta Coffee",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "76 Devonshire St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.41,
+        "walk_min_from_icc": 22,
+        "transit_label": "22m walk / 9m Uber",
+        "tips": "Globally ranked Surry Hills multi-roaster brew bar on Devonshire St; top pick from @kevin_jy_lu and @rene3zhang (sydney.renee.wiki).",
+        "cited_by": [
+          "@kevin_jy_lu",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.885987,151.207721",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885987,151.207721&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.885987,151.207721&q=Beta%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.201674,
           -33.862574
         ]
@@ -695,6 +960,130 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862574,151.201674",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862574,151.201674&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.862574,151.201674&q=Haven"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20937,
+          -33.88651
+        ]
+      },
+      "properties": {
+        "id": "humble-bakery",
+        "name": "Humble Bakery",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Surry Hills",
+        "address": "Shop 2, 50 Holt St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.54,
+        "walk_min_from_icc": 25,
+        "transit_label": "9m Uber / 25m walk",
+        "tips": "Porteno team's viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls. Also at Kent St CBD with modern takes on lamingtons.",
+        "cited_by": [
+          "@PrinceofCross",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886510,151.209370",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886510,151.209370&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886510,151.209370&q=Humble%20Bakery"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.225089,
+          -33.87379
+        ]
+      },
+      "properties": {
+        "id": "primary-coffee",
+        "name": "Primary Coffee Roasters",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Potts Point / Marrickville",
+        "address": "1/9 Ward Ave, Potts Point NSW 2011",
+        "dist_km_from_icc": 2.35,
+        "walk_min_from_icc": 37,
+        "transit_label": "37m walk / 16m Uber",
+        "tips": "Top Sydney specialty roaster (@anthonydever #1 pick & @rene3zhang top pick) with locations in Potts Point and Marrickville.",
+        "cited_by": [
+          "@anthonydever",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.873790,151.225089",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.873790,151.225089&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.873790,151.225089&q=Primary%20Coffee%20Roasters"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.178425,
+          -33.896999
+        ]
+      },
+      "properties": {
+        "id": "tokyo-lamington",
+        "name": "Tokyo Lamington",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Desserts & Pastries",
+        "neighborhood": "Newtown",
+        "address": "277 Australia St, Newtown NSW 2042",
+        "dist_km_from_icc": 3.12,
+        "walk_min_from_icc": 50,
+        "transit_label": "14m Uber / 24m transit",
+        "tips": "Creative Japanese-Australian twists on the classic lamington in Newtown (visitor shortlist item).",
+        "cited_by": [
+          "@SenpieEth",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.896999,151.178425",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.896999,151.178425&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.896999,151.178425&q=Tokyo%20Lamington"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.160975,
+          -33.912584
+        ]
+      },
+      "properties": {
+        "id": "algorithm",
+        "name": "Algorithm",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Marrickville",
+        "address": "109 Marrickville Rd, Marrickville NSW 2204",
+        "dist_km_from_icc": 5.48,
+        "walk_min_from_icc": 88,
+        "transit_label": "20m Uber / 36m transit",
+        "tips": "Specialty coffee spot in Marrickville with a fitting name for NeurIPS attendees: order the Rhythm coffee.",
+        "cited_by": [
+          "@poetential",
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.912584,151.160975",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.912584,151.160975&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.912584,151.160975&q=Algorithm"
       }
     },
     {
@@ -1572,36 +1961,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.205658,
-          -33.878487
-        ]
-      },
-      "properties": {
-        "id": "pho-gia-hoi",
-        "name": "Pho Gia Hoi",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Asian & Chinatown",
-        "neighborhood": "Haymarket",
-        "address": "711 George St, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.66,
-        "walk_min_from_icc": 10,
-        "transit_label": "10m walk / 4m Uber",
-        "tips": "@p0stmanpat_ pick: no-frills Chinatown noodle institution for spicy Bun Bo Hue and steaming beef pho bowls (daily 9:30am-9pm).",
-        "cited_by": [
-          "@p0stmanpat_"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878487,151.205658",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878487,151.205658&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878487,151.205658&q=Pho%20Gia%20Hoi"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.206921,
           -33.874332
         ]
@@ -1722,6 +2081,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.206669,
+          -33.871435
+        ]
+      },
+      "properties": {
+        "id": "stitch-coffee",
+        "name": "Stitch Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "CBD / Marrickville",
+        "address": "QVB, 455 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.77,
+        "walk_min_from_icc": 12,
+        "transit_label": "12m walk / 5m Uber",
+        "tips": "@rene3zhang pick with a convenient CBD espresso bar in QVB (plus Marrickville roastery).",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.871435,151.206669",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871435,151.206669&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.871435,151.206669&q=Stitch%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.207038,
           -33.877637
         ]
@@ -1782,6 +2171,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.190768,
+          -33.87428
+        ]
+      },
+      "properties": {
+        "id": "gyokuu-fish-market",
+        "name": "Gyokuu",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Pyrmont / Blackwattle Bay",
+        "address": "New Sydney Fish Market, 1 Bridge Rd, Pyrmont NSW 2009",
+        "dist_km_from_icc": 0.83,
+        "walk_min_from_icc": 13,
+        "transit_label": "13m walk / 5m Uber",
+        "tips": "@ananyaaiml lunch pick at the new Sydney Fish Market: fresh Japanese sashimi and oysters by the dozen.",
+        "cited_by": [
+          "@ananyaaiml"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874280,151.190768",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874280,151.190768&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874280,151.190768&q=Gyokuu"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.204812,
           -33.880868
         ]
@@ -1805,6 +2224,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.880868,151.204812",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.880868,151.204812&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.880868,151.204812&q=Kajiken"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.204068,
+          -33.881942
+        ]
+      },
+      "properties": {
+        "id": "outta-coffee",
+        "name": "Outta Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Haymarket",
+        "address": "Ground Floor, 17 Valentine St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.85,
+        "walk_min_from_icc": 13,
+        "transit_label": "13m walk / 5m Uber",
+        "tips": "@rene3zhang top pick right near ICC/Haymarket on Valentine St — compact specialty espresso & matcha bar.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.881942,151.204068",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881942,151.204068&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.881942,151.204068&q=Outta%20Coffee"
       }
     },
     {
@@ -1932,29 +2381,29 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.204802,
-          -33.868654
+          151.205421,
+          -33.868848
         ]
       },
       "properties": {
-        "id": "skittle-lane",
-        "name": "Skittle Lane",
+        "id": "pj-obriens",
+        "name": "P.J. O'Brien's",
         "tier": "single",
         "rank": null,
         "citations": 1,
-        "category": "Coffee & Cafes",
+        "category": "Pubs & Wine Bars",
         "neighborhood": "CBD",
-        "address": "40 King St, Sydney NSW 2000",
-        "dist_km_from_icc": 0.87,
+        "address": "57 King St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.88,
         "walk_min_from_icc": 14,
-        "transit_label": "14m walk from ICC",
-        "tips": "Well-known specialty coffee roaster/bar tucked into the CBD (King St).",
+        "transit_label": "14m walk / 6m Uber",
+        "tips": "@tomau1704 Sydney local tip: 10-min walk from ICC on King St for a $28.50 Sunday roast, proper pints, and zero DJs.",
         "cited_by": [
-          "@SenpieEth"
+          "@tomau1704"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868654,151.204802",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868654,151.204802&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868654,151.204802&q=Skittle%20Lane"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868848,151.205421",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868848,151.205421&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868848,151.205421&q=P.J.%20O%27Brien%27s"
       }
     },
     {
@@ -1985,6 +2434,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.882941,151.203549",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882941,151.203549&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.882941,151.203549&q=1915%20Lanzhou%20Beef%20Noodles"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20763,
+          -33.869389
+        ]
+      },
+      "properties": {
+        "id": "gumption",
+        "name": "Gumption by Coffee Alchemy",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "CBD",
+        "address": "Shop 11, The Strand Arcade, 412-414 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.98,
+        "walk_min_from_icc": 15,
+        "transit_label": "15m walk / 6m Uber",
+        "tips": "@matthewcanham pick inside historic Strand Arcade: Marrickville's Coffee Alchemy flagship bar famous for batch brew and espresso.",
+        "cited_by": [
+          "@matthewcanham"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869389,151.207630",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869389,151.207630&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869389,151.207630&q=Gumption%20by%20Coffee%20Alchemy"
       }
     },
     {
@@ -2412,36 +2891,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.201435,
-          -33.864561
-        ]
-      },
-      "properties": {
-        "id": "bourke-street-bakery",
-        "name": "Bourke Street Bakery",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Brunch & Bakeries",
-        "neighborhood": "Barangaroo",
-        "address": "2/100 Barangaroo Ave (Mercantile Walk), Barangaroo NSW 2000",
-        "dist_km_from_icc": 1.19,
-        "walk_min_from_icc": 19,
-        "transit_label": "8m Uber / 19m walk",
-        "tips": "Iconic Sydney artisan bakery (Barangaroo branch is close to ICC; original in Surry Hills). Must-order: Chicken Empanada Sausage Roll.",
-        "cited_by": [
-          "@poetential"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.864561,151.201435",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864561,151.201435&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.864561,151.201435&q=Bourke%20Street%20Bakery"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.192254,
           -33.884025
         ]
@@ -2532,6 +2981,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.209384,
+          -33.883343
+        ]
+      },
+      "properties": {
+        "id": "kiddo-coffee",
+        "name": "Kiddo Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "84 Mary St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.27,
+        "walk_min_from_icc": 20,
+        "transit_label": "20m walk / 8m Uber",
+        "tips": "@rene3zhang Surry Hills pick on Mary St for neighborhood specialty coffee.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.883343,151.209384",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883343,151.209384&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.883343,151.209384&q=Kiddo%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.207652,
           -33.86631
         ]
@@ -2562,29 +3041,29 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.210115,
-          -33.883517
+          151.194624,
+          -33.885687
         ]
       },
       "properties": {
-        "id": "jibbi",
-        "name": "Jibbi",
+        "id": "tobys-estate-chippendale",
+        "name": "Toby's Estate",
         "tier": "single",
         "rank": null,
         "citations": 1,
         "category": "Coffee & Cafes",
-        "neighborhood": "Surry Hills",
-        "address": "Shop 2, 216-224 Commonwealth St, Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.33,
-        "walk_min_from_icc": 21,
-        "transit_label": "9m Uber / 21m walk",
-        "tips": "Surry Hills specialty cafe known for both coffee and matcha; ask for an off-menu 'magic'.",
+        "neighborhood": "Chippendale",
+        "address": "32-36 City Rd, Chippendale NSW 2008",
+        "dist_km_from_icc": 1.26,
+        "walk_min_from_icc": 20,
+        "transit_label": "20m walk / 8m Uber",
+        "tips": "@Zijian200021 NeurIPS Survival Guide pick: iconic Chippendale flagship roastery previously ranked world's best coffee shop.",
         "cited_by": [
-          "@ptuls"
+          "@Zijian200021"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.883517,151.210115",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883517,151.210115&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.883517,151.210115&q=Jibbi"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.885687,151.194624",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885687,151.194624&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.885687,151.194624&q=Toby%27s%20Estate"
       }
     },
     {
@@ -2862,6 +3341,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.214749,
+          -33.878866
+        ]
+      },
+      "properties": {
+        "id": "mecca-coffee",
+        "name": "Mecca Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Darlinghurst / Alexandria",
+        "address": "Shop 11, 90 Oxford St (via Foley St), Darlinghurst NSW 2010",
+        "dist_km_from_icc": 1.45,
+        "walk_min_from_icc": 23,
+        "transit_label": "23m walk / 10m Uber",
+        "tips": "@rene3zhang top pick (Foley St lane off Oxford St, plus Alexandria roastery) — pioneering Sydney specialty roaster.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878866,151.214749",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878866,151.214749&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878866,151.214749&q=Mecca%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.214698,
           -33.878405
         ]
@@ -2952,6 +3461,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.209137,
+          -33.886724
+        ]
+      },
+      "properties": {
+        "id": "sample-coffee",
+        "name": "Sample Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "118 Devonshire St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.55,
+        "walk_min_from_icc": 24,
+        "transit_label": "24m walk / 10m Uber",
+        "tips": "@rene3zhang Surry Hills pick (Devonshire St, also in St Peters): beloved Sydney specialty roaster & espresso bar.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886724,151.209137",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886724,151.209137&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886724,151.209137&q=Sample%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.207106,
           -33.862766
         ]
@@ -2975,36 +3514,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862766,151.207106",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862766,151.207106&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.862766,151.207106&q=Banksia%20Bakehouse"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.20937,
-          -33.88651
-        ]
-      },
-      "properties": {
-        "id": "humble-bakery",
-        "name": "Humble Bakery",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Brunch & Bakeries",
-        "neighborhood": "Surry Hills",
-        "address": "Shop 2, 50 Holt St, Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.54,
-        "walk_min_from_icc": 25,
-        "transit_label": "9m Uber / 25m walk",
-        "tips": "Porteno team's viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls. Also at Kent St CBD with modern takes on lamingtons.",
-        "cited_by": [
-          "@PrinceofCross"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886510,151.209370",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886510,151.209370&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886510,151.209370&q=Humble%20Bakery"
       }
     },
     {
@@ -3095,6 +3604,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862250,151.210850",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862250,151.210850&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.862250,151.210850&q=Cafe%20Sydney"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.216501,
+          -33.883386
+        ]
+      },
+      "properties": {
+        "id": "overflow-room",
+        "name": "Overflow Room",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Surry Hills",
+        "address": "2/1 Marys Pl, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.8,
+        "walk_min_from_icc": 28,
+        "transit_label": "28m walk / 12m Uber",
+        "tips": "@rene3zhang top pick tucked on Marys Pl in Surry Hills for thoughtful single-origin espresso and filter coffee.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.883386,151.216501",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883386,151.216501&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.883386,151.216501&q=Overflow%20Room"
       }
     },
     {
@@ -3245,36 +3784,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.859645,151.207022",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.859645,151.207022&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.859645,151.207022&q=The%20Australian%20%28The%20Rocks%29"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.215205,
-          -33.887169
-        ]
-      },
-      "properties": {
-        "id": "artificer",
-        "name": "Artificer",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Coffee & Cafes",
-        "neighborhood": "Surry Hills",
-        "address": "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.95,
-        "walk_min_from_icc": 31,
-        "transit_label": "10m Uber / 18m transit",
-        "tips": "Minimalist specialty coffee bar in Surry Hills; ask for an off-menu 'magic' (double ristretto with steamed milk).",
-        "cited_by": [
-          "@ptuls"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.887169,151.215205",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887169,151.215205&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.887169,151.215205&q=Artificer"
       }
     },
     {
@@ -3462,6 +3971,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.22369,
+          -33.871968
+        ]
+      },
+      "properties": {
+        "id": "pina-potts-point",
+        "name": "Pina",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Potts Point",
+        "address": "Shop 4, 29 Orwell St, Potts Point NSW 2011",
+        "dist_km_from_icc": 2.24,
+        "walk_min_from_icc": 35,
+        "transit_label": "35m walk / 15m Uber",
+        "tips": "@rene3zhang top pick on Orwell St, Potts Point: acclaimed sunny cafe famed for scrambled eggs, seasonal plates & coffee.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.871968,151.223690",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871968,151.223690&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.871968,151.223690&q=Pina"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.224368,
           -33.872975
         ]
@@ -3485,6 +4024,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.872975,151.224368",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872975,151.224368&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.872975,151.224368&q=IKI%20Dining"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.224653,
+          -33.878704
+        ]
+      },
+      "properties": {
+        "id": "kaska-darlinghurst",
+        "name": "KASKA Eatery & Cafe",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Darlinghurst",
+        "address": "19A Boundary St, Darlinghurst NSW 2010",
+        "dist_km_from_icc": 2.34,
+        "walk_min_from_icc": 37,
+        "transit_label": "37m walk / 16m Uber",
+        "tips": "@rene3zhang Darlinghurst brunch & specialty coffee pick on Boundary St.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878704,151.224653",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878704,151.224653&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878704,151.224653&q=KASKA%20Eatery%20%26%20Cafe"
       }
     },
     {
@@ -3552,6 +4121,66 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.225096,
+          -33.884643
+        ]
+      },
+      "properties": {
+        "id": "funkis-koket",
+        "name": "Funkis Köket",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Paddington",
+        "address": "202 Oxford St, Paddington NSW 2021",
+        "dist_km_from_icc": 2.57,
+        "walk_min_from_icc": 40,
+        "transit_label": "40m walk / 17m Uber",
+        "tips": "@rene3zhang Paddington pick: Scandinavian-inspired cafe & fika plates on Oxford St.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.884643,151.225096",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884643,151.225096&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.884643,151.225096&q=Funkis%20K%C3%B6ket"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.226709,
+          -33.878824
+        ]
+      },
+      "properties": {
+        "id": "september-cafe",
+        "name": "September Cafe",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Darlinghurst",
+        "address": "27 Boundary St, Darlinghurst NSW 2010",
+        "dist_km_from_icc": 2.53,
+        "walk_min_from_icc": 40,
+        "transit_label": "40m walk / 17m Uber",
+        "tips": "@rene3zhang Darlinghurst pick on Boundary St for specialty coffee & pastries.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878824,151.226709",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878824,151.226709&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878824,151.226709&q=September%20Cafe"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.18333,
           -33.893815
         ]
@@ -3575,6 +4204,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.893815,151.183330",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.893815,151.183330&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.893815,151.183330&q=El%20Jannah"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.184735,
+          -33.895533
+        ]
+      },
+      "properties": {
+        "id": "one-another-newtown",
+        "name": "One Another",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Newtown",
+        "address": "131 Wilson St, Newtown NSW 2042",
+        "dist_km_from_icc": 2.65,
+        "walk_min_from_icc": 41,
+        "transit_label": "41m walk / 17m Uber",
+        "tips": "@rene3zhang Newtown neighborhood specialty coffee & toastie spot on Wilson St.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.895533,151.184735",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.895533,151.184735&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.895533,151.184735&q=One%20Another"
       }
     },
     {
@@ -3612,36 +4271,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.178425,
-          -33.896999
-        ]
-      },
-      "properties": {
-        "id": "tokyo-lamington",
-        "name": "Tokyo Lamington",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Desserts & Pastries",
-        "neighborhood": "Newtown",
-        "address": "277 Australia St, Newtown NSW 2042",
-        "dist_km_from_icc": 3.12,
-        "walk_min_from_icc": 50,
-        "transit_label": "14m Uber / 24m transit",
-        "tips": "Creative Japanese-Australian twists on the classic lamington in Newtown (visitor shortlist item).",
-        "cited_by": [
-          "@SenpieEth"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.896999,151.178425",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.896999,151.178425&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.896999,151.178425&q=Tokyo%20Lamington"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.231885,
           -33.886506
         ]
@@ -3665,6 +4294,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886506,151.231885",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886506,151.231885&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.886506,151.231885&q=Saint%20Peter"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.173473,
+          -33.897606
+        ]
+      },
+      "properties": {
+        "id": "soulmate-coffee",
+        "name": "Soulmate Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Newtown",
+        "address": "39 Phillip St, Newtown NSW 2042",
+        "dist_km_from_icc": 3.47,
+        "walk_min_from_icc": 54,
+        "transit_label": "54m walk / 22m Uber",
+        "tips": "@rene3zhang Newtown corner cafe famous for coffee and creative brunch sandwiches.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.897606,151.173473",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.897606,151.173473&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.897606,151.173473&q=Soulmate%20Coffee"
       }
     },
     {
@@ -3762,6 +4421,96 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.169189,
+          -33.90263
+        ]
+      },
+      "properties": {
+        "id": "superfreak",
+        "name": "Superfreak",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Marrickville",
+        "address": "333A Enmore Rd, Marrickville NSW 2204",
+        "dist_km_from_icc": 4.15,
+        "walk_min_from_icc": 65,
+        "transit_label": "65m walk / 22m Uber",
+        "tips": "@rene3zhang Inner West pick on Enmore Rd in Marrickville.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.902630,151.169189",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.902630,151.169189&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.902630,151.169189&q=Superfreak"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.165923,
+          -33.903819
+        ]
+      },
+      "properties": {
+        "id": "deluca-coffee",
+        "name": "Deluca Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Marrickville",
+        "address": "5 Denby St, Marrickville NSW 2204",
+        "dist_km_from_icc": 4.46,
+        "walk_min_from_icc": 70,
+        "transit_label": "70m walk / 22m Uber",
+        "tips": "@rene3zhang Inner West roastery & cafe pick on Denby St, Marrickville.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.903819,151.165923",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.903819,151.165923&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.903819,151.165923&q=Deluca%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.167265,
+          -33.907214
+        ]
+      },
+      "properties": {
+        "id": "double-tap-coffee",
+        "name": "Double Tap Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Marrickville",
+        "address": "54 Smith St, Marrickville NSW 2204",
+        "dist_km_from_icc": 4.65,
+        "walk_min_from_icc": 73,
+        "transit_label": "73m walk / 22m Uber",
+        "tips": "@rene3zhang Inner West coffee pick on Smith St, Marrickville.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.907214,151.167265",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.907214,151.167265&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.907214,151.167265&q=Double%20Tap%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.153492,
           -33.896496
         ]
@@ -3792,29 +4541,119 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.160975,
-          -33.912584
+          151.195899,
+          -33.920674
         ]
       },
       "properties": {
-        "id": "algorithm",
-        "name": "Algorithm",
+        "id": "sonoma-bakery",
+        "name": "Sonoma Bakery",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Alexandria",
+        "address": "32 Birmingham St, Alexandria NSW 2015",
+        "dist_km_from_icc": 5.07,
+        "walk_min_from_icc": 79,
+        "transit_label": "79m walk / 22m Uber",
+        "tips": "@rene3zhang pick: cult Sydney sourdough bakery & cafe in Alexandria (plus Glebe/Waterloo/Paddington outposts).",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.920674,151.195899",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.920674,151.195899&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.920674,151.195899&q=Sonoma%20Bakery"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.161576,
+          -33.913364
+        ]
+      },
+      "properties": {
+        "id": "ona-coffee-marrickville",
+        "name": "ONA Coffee",
         "tier": "single",
         "rank": null,
         "citations": 1,
         "category": "Coffee & Cafes",
         "neighborhood": "Marrickville",
-        "address": "109 Marrickville Rd, Marrickville NSW 2204",
-        "dist_km_from_icc": 5.48,
-        "walk_min_from_icc": 88,
-        "transit_label": "20m Uber / 36m transit",
-        "tips": "Specialty coffee spot in Marrickville with a fitting name for NeurIPS attendees: order the Rhythm coffee.",
+        "address": "140 Marrickville Rd, Marrickville NSW 2204",
+        "dist_km_from_icc": 5.51,
+        "walk_min_from_icc": 86,
+        "transit_label": "86m walk / 22m Uber",
+        "tips": "@anthonydever pick: flagship Marrickville warehouse cafe by world barista champion Sasa Sestic with rare reserve pours.",
         "cited_by": [
-          "@poetential"
+          "@anthonydever"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.912584,151.160975",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.912584,151.160975&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.912584,151.160975&q=Algorithm"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.913364,151.161576",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.913364,151.161576&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.913364,151.161576&q=ONA%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.200632,
+          -33.82429
+        ]
+      },
+      "properties": {
+        "id": "only-coffee-project",
+        "name": "Only Coffee Project",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Crows Nest / North Sydney",
+        "address": "Shop 2/118 Willoughby Rd, Crows Nest NSW 2065",
+        "dist_km_from_icc": 5.66,
+        "walk_min_from_icc": 88,
+        "transit_label": "88m walk / 22m Uber",
+        "tips": "@kevin_jy_lu specialty coffee pick on the Lower North Shore; minimalist multi-roaster espresso and filter bar.",
+        "cited_by": [
+          "@kevin_jy_lu"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.824290,151.200632",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.824290,151.200632&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.824290,151.200632&q=Only%20Coffee%20Project"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.152292,
+          -33.914982
+        ]
+      },
+      "properties": {
+        "id": "sit-marrickville",
+        "name": "SIT",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Marrickville",
+        "address": "387 Illawarra Rd, Marrickville NSW 2204",
+        "dist_km_from_icc": 6.22,
+        "walk_min_from_icc": 97,
+        "transit_label": "97m walk / 22m Uber",
+        "tips": "@rene3zhang Marrickville coffee pick on Illawarra Rd.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.914982,151.152292",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.914982,151.152292&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.914982,151.152292&q=SIT"
       }
     },
     {
@@ -3845,6 +4684,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.887174,151.271802",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887174,151.271802&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.887174,151.271802&q=The%20Shop%20%26%20Wine%20Bar"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.273687,
+          -33.89768
+        ]
+      },
+      "properties": {
+        "id": "my-flower-man",
+        "name": "My Flower Man",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Bondi",
+        "address": "32A Fletcher St, Bondi NSW 2026",
+        "dist_km_from_icc": 7.27,
+        "walk_min_from_icc": 114,
+        "transit_label": "114m walk / 22m Uber",
+        "tips": "@rene3zhang top Bondi pick: neighborhood cafe & florals on Fletcher St.",
+        "cited_by": [
+          "@rene3zhang"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.897680,151.273687",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.897680,151.273687&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.897680,151.273687&q=My%20Flower%20Man"
       }
     },
     {
