@@ -500,6 +500,12 @@ export const submitCommunityVenue = mutation({
     if (!isValidCommunityCoords(city, args.lat, args.lng)) {
       throw new ConvexError(`Coordinates must be valid and within ${city}.`);
     }
+    if (
+      city === "melbourne" &&
+      (args.lat < -38.15 || args.lat > -37.55 || args.lng < 144.65 || args.lng > 145.35)
+    ) {
+      throw new ConvexError("Coordinates must be within Greater Melbourne.");
+    }
 
     const now = Date.now();
     const hourAgo = now - 3600_000;
@@ -515,6 +521,19 @@ export const submitCommunityVenue = mutation({
       );
     }
 
+    const dayAgo = now - 86_400_000;
+    const recentCity = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_city_created", (q) =>
+        q.eq("city", city).gt("createdAt", dayAgo)
+      )
+      .take(31);
+    if (recentCity.length >= 30) {
+      throw new ConvexError(
+        "Daily community submission capacity for this city reached. Please try again tomorrow."
+      );
+    }
+
     const totalMine = await ctx.db
       .query("communityVenues")
       .withIndex("by_user", (q) => q.eq("submittedByUserId", userId))
@@ -525,13 +544,17 @@ export const submitCommunityVenue = mutation({
       );
     }
 
+    const defaultNeighborhood =
+      city === "melbourne" ? "Melbourne CBD" : "Sydney CBD";
+    const defaultAddress =
+      city === "melbourne" ? "Melbourne VIC" : "Sydney NSW";
     const sourceUrl = sanitizeCommunitySourceUrl(args.sourceUrl);
     const ig = asConvexValidationError(() =>
       cleanInstagramHandle(args.instagramHandle)
     );
     const neighborhood = asConvexValidationError(() =>
       cleanBoundedText(
-        args.neighborhood || "Sydney CBD",
+        args.neighborhood || defaultNeighborhood,
         60,
         "Neighborhood",
         1
@@ -541,7 +564,7 @@ export const submitCommunityVenue = mutation({
       cleanBoundedText(args.cuisine || "Modern Australian", 50, "Cuisine", 1)
     );
     const address = asConvexValidationError(() =>
-      cleanBoundedText(args.address || "Sydney NSW", 140, "Address", 1)
+      cleanBoundedText(args.address || defaultAddress, 140, "Address", 1)
     );
     const tips = asConvexValidationError(() =>
       cleanBoundedText(
