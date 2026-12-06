@@ -6,6 +6,37 @@ import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { CuisineIcon } from "./CuisineIcon";
 
+const SYDNEY_AREAS = [
+  "Darling Harbour / ICC Sydney",
+  "CBD / Barangaroo / Circular Quay",
+  "Haymarket / Chinatown / Ultimo",
+  "Surry Hills / Darlinghurst",
+  "Pyrmont / Glebe",
+  "Newtown / Marrickville / Inner West",
+  "Bondi / Coogee / Eastern Suburbs"
+];
+
+const LOOKING_FOR_OPTIONS = [
+  "Casual research chat (no pitch decks)",
+  "Founders, AI infra & engineering",
+  "Foodie deep-dive (split the best dishes)",
+  "Solo traveller friendly table",
+  "Post-poster late-night bite & drinks",
+  "Quiet 1-on-1 specialty coffee"
+];
+
+const DROP_WINDOWS = [
+  "Mon Dec 7 · 8:00 AM Coffee Drop",
+  "Mon Dec 7 · 7:00 PM Dinner Drop",
+  "Tue Dec 8 · 12:30 PM Lunch Drop",
+  "Tue Dec 8 · 7:00 PM Dinner Drop",
+  "Wed Dec 9 · 12:30 PM Lunch Drop",
+  "Wed Dec 9 · 7:00 PM Dinner Drop",
+  "Thu Dec 10 · 7:30 PM Late Dinner Drop",
+  "Fri Dec 11 · 5:30 PM First Table 50% Drop",
+  "Sat Dec 12 · 10:00 AM Post-NeurIPS Brunch Drop"
+];
+
 export function CuratorsView({
   venues,
   onSelectCreator
@@ -13,12 +44,15 @@ export function CuratorsView({
   venues: Venue[];
   onSelectCreator: (handle: string) => void;
 }) {
+  const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
+
   const byCreator = new Map<
     string,
     {
       handle: string;
       platform: "x" | "tiktok" | "instagram";
       venues: Venue[];
+      topCuisine: string;
     }
   >();
 
@@ -27,7 +61,8 @@ export function CuratorsView({
       const existing = byCreator.get(h.handle) || {
         handle: h.handle,
         platform: "x" as const,
-        venues: []
+        venues: [],
+        topCuisine: v.cuisine
       };
       if (!existing.venues.some((x) => x.id === v.id)) {
         existing.venues.push(v);
@@ -36,40 +71,88 @@ export function CuratorsView({
     });
   });
 
-  const sorted = Array.from(byCreator.values()).sort(
-    (a, b) => b.venues.length - a.venues.length
-  );
+  const sorted = Array.from(byCreator.values())
+    .map((c) => {
+      const counts = new Map<string, number>();
+      c.venues.forEach((v) =>
+        counts.set(v.cuisine, (counts.get(v.cuisine) || 0) + 1)
+      );
+      const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0];
+      return { ...c, topCuisine: top ? top[0] : "Dining" };
+    })
+    .sort((a, b) => b.venues.length - a.venues.length);
+
+  const copyListLink = (e: React.MouseEvent, handle: string) => {
+    e.stopPropagation();
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("creator", handle);
+    navigator.clipboard?.writeText(url.toString()).catch(() => {});
+    setCopiedHandle(handle);
+    setTimeout(() => setCopiedHandle(null), 2000);
+  };
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
         <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
-          Filter By Person
+          Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
         <h2 className="mt-1 text-xl font-bold text-ink">
-          NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
+          Top NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
         </h2>
         <p className="mt-1 text-xs text-muted">
-          Click any recommender below to isolate their exact Sydney picks on the map and directory. Profile photos resolve live from X via Unavatar with clean fallbacks.
+          Tap any recommender to isolate their exact Sydney picks on the map, or copy a shareable link to their curated list. Profile photos load live from X via Unavatar.
         </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-        {sorted.map((c) => (
-          <button
+        {sorted.map((c, idx) => (
+          <div
             key={c.handle}
-            type="button"
             onClick={() => onSelectCreator(c.handle)}
-            className="text-left rounded-2xl border border-line bg-white p-4 shadow-card hover:border-ink/40 hover:-translate-y-0.5 transition flex flex-col justify-between gap-3"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") onSelectCreator(c.handle);
+            }}
+            className="text-left rounded-2xl border border-line bg-white p-4 shadow-card hover:border-ink/40 hover:-translate-y-0.5 transition flex flex-col justify-between gap-3 cursor-pointer"
           >
-            <div className="flex items-center gap-3">
-              <CreatorAvatar handle={c.handle} platform={c.platform} size="lg" />
-              <div className="min-w-0">
-                <div className="font-bold text-sm text-ink truncate">{c.handle}</div>
-                <div className="text-xs text-muted">
-                  {c.venues.length} Sydney recommendation{c.venues.length > 1 ? "s" : ""}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative">
+                  <CreatorAvatar
+                    handle={c.handle}
+                    platform={c.platform}
+                    size="lg"
+                  />
+                  <span
+                    className={`absolute -left-1.5 -top-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
+                      idx < 3
+                        ? "bg-ink text-white"
+                        : "bg-paper text-muted border border-line"
+                    }`}
+                  >
+                    #{idx + 1}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-ink truncate">
+                    {c.handle}
+                  </div>
+                  <div className="text-xs text-muted">
+                    {c.venues.length} pick{c.venues.length > 1 ? "s" : ""} ·{" "}
+                    {c.topCuisine}
+                  </div>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={(e) => copyListLink(e, c.handle)}
+                className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold text-ink hover:border-ink"
+              >
+                {copiedHandle === c.handle ? "Copied" : "Share List"}
+              </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {c.venues.slice(0, 4).map((v) => (
@@ -86,7 +169,7 @@ export function CuratorsView({
                 </span>
               )}
             </div>
-          </button>
+          </div>
         ))}
       </div>
     </div>
@@ -151,13 +234,13 @@ export function SnapshotsView({
             IRL Food &amp; Table Snapshots
           </h2>
           <p className="mt-1 text-xs text-muted max-w-xl">
-            Candid food photos and table moments dropped by NeurIPS diners across Sydney. Tap any snapshot to open the exact venue card, reviews, and walking route.
+            Candid food photos and table moments dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card, opening hours, and walking route.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowDrop((v) => !v)}
-          className="rounded-full bg-rose-maple px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+          className="rounded-full bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
         >
           {showDrop ? "Close" : "+ Drop a Snapshot"}
         </button>
@@ -173,7 +256,7 @@ export function SnapshotsView({
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -185,13 +268,15 @@ export function SnapshotsView({
             </select>
           </label>
           <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">Photo URL (optional if venue has cover)</span>
+            <span className="font-semibold text-ink">
+              Photo URL (optional if venue has cover)
+            </span>
             <input
               type="url"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs sm:col-span-2">
@@ -202,13 +287,13 @@ export function SnapshotsView({
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="e.g. Char Kway Teow + kopi ice before afternoon workshops"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
             />
           </label>
           <div className="sm:col-span-2 flex justify-end">
             <button
               type="submit"
-              className="rounded-full bg-ink px-5 py-2 text-xs font-semibold text-white"
+              className="rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
             >
               Post Snapshot
             </button>
@@ -265,13 +350,17 @@ export function TableMatchView({
   onJoinMatch: (m: TableMatchProfile) => void;
   userDisplayName: string;
 }) {
+  const [area, setArea] = useState(SYDNEY_AREAS[0]);
+  const [lookingFor, setLookingFor] = useState(LOOKING_FOR_OPTIONS[0]);
   const [selectedCuisines, setSelectedCuisines] = useState<string[]>([
     "Coffee & Brunch",
     "Malaysian & SE Asian"
   ]);
-  const [timeWindow, setTimeWindow] = useState("Tue Dec 8 · 6:30 PM Dinner");
+  const [timeWindow, setTimeWindow] = useState(DROP_WINDOWS[3]);
   const [groupSize, setGroupSize] = useState(4);
   const [budgetTier, setBudgetTier] = useState<"$" | "$$" | "$$$">("$$");
+  const [dietary, setDietary] = useState("No restrictions");
+  const [firstTableOptIn, setFirstTableOptIn] = useState(true);
   const [vibeNote, setVibeNote] = useState("");
   const [joinedNotice, setJoinedNotice] = useState(false);
 
@@ -281,6 +370,17 @@ export function TableMatchView({
     );
   };
 
+  const computeMatchPct = (other: TableMatchProfile): number => {
+    let score = 45;
+    if (other.area === area) score += 20;
+    if (other.lookingFor === lookingFor) score += 15;
+    if (other.timeWindow === timeWindow) score += 10;
+    if (other.preferredCuisines.some((c) => selectedCuisines.includes(c))) {
+      score += 10;
+    }
+    return Math.min(99, score);
+  };
+
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedCuisines.length === 0) return;
@@ -288,13 +388,18 @@ export function TableMatchView({
       id: `match-${Date.now()}`,
       displayName: userDisplayName || "You",
       handle: `@${(userDisplayName || "researcher").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+      area,
+      lookingFor,
       preferredCuisines: selectedCuisines,
       timeWindow,
       groupSize,
       budgetTier,
+      dietary,
+      firstTableOptIn,
       vibeNote:
-        vibeNote.trim() || "Down for great food and relaxed NeurIPS conversation.",
-      neuripsTrack: "Verified Attendee"
+        vibeNote.trim() ||
+        "In Sydney for NeurIPS week and down for great food.",
+      neuripsTrack: "NeurIPS Week Drop"
     };
     try {
       await fetch("/api/matches", {
@@ -312,23 +417,61 @@ export function TableMatchView({
 
   return (
     <div className="space-y-5">
-      {/* Checkmate-inspired Quiet Minimalist Banner */}
-      <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-muted">
-          <span>Quiet by design</span>
-          <span>·</span>
-          <span>Activity first</span>
-          <span>·</span>
-          <span>Small 4-person tables</span>
+      {/* Timeleft-for-NeurIPS-Week Banner */}
+      <div className="rounded-2xl border border-line bg-white p-5 sm:p-6 shadow-card">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-rose-maple">
+          <span>Timeleft-style Conference Drops</span>
+          <span className="text-muted">·</span>
+          <span className="text-muted">Mon Dec 7 - Sat Dec 12</span>
+          <span className="text-muted">·</span>
+          <span className="text-muted">Secret table revealed 2h prior</span>
         </div>
         <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink">
-          Table Match
+          NeurIPS Week Table Drops
         </h2>
-        <p className="mt-1 text-xs text-muted max-w-xl leading-relaxed">
-          Inspired by LA Chess Club &amp; Checkmate: skip awkward networking mixers. Pick the cuisines and dinner window you actually want, and get grouped with 3 other NeurIPS attendees heading to the same neighbourhood.
+        <p className="mt-1 text-xs text-muted max-w-2xl leading-relaxed">
+          Since everyone is only in Sydney for one week, drops run 3 times daily (Coffee, Lunch, Dinner) instead of Wednesdays only. Tell us what area you are staying in and what kind of table you are looking for, and we match you with 3-5 compatible attendees nearby.
         </p>
 
         <form onSubmit={handleJoin} className="mt-5 space-y-4">
+          {/* Row 1: Area + Looking For */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                Where are you staying / dining area?
+              </span>
+              <select
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+              >
+                {SYDNEY_AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                What are you looking for?
+              </span>
+              <select
+                value={lookingFor}
+                onChange={(e) => setLookingFor(e.target.value)}
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+              >
+                {LOOKING_FOR_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {/* Row 2: Cuisines */}
           <div>
             <span className="block text-xs font-semibold text-ink mb-2">
               Pick up to 3 cuisines
@@ -355,20 +498,20 @@ export function TableMatchView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* Row 3: Drop Window + Table Size + Budget + Dietary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Time Window</span>
+              <span className="font-semibold text-ink">Conference Drop Slot</span>
               <select
                 value={timeWindow}
                 onChange={(e) => setTimeWindow(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
               >
-                <option>Mon Dec 7 · 8:00 AM Coffee Walk</option>
-                <option>Mon Dec 7 · 7:00 PM Dinner</option>
-                <option>Tue Dec 8 · 6:30 PM Dinner</option>
-                <option>Wed Dec 9 · 12:30 PM Lunch Walk</option>
-                <option>Thu Dec 10 · 7:30 PM Late Dinner</option>
-                <option>Fri Dec 11 · 5:30 PM Early First Table</option>
+                {DROP_WINDOWS.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -377,49 +520,76 @@ export function TableMatchView({
               <select
                 value={groupSize}
                 onChange={(e) => setGroupSize(Number(e.target.value))}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
               >
                 <option value={2}>2 people (1-on-1)</option>
                 <option value={4}>4 people (Ideal First Table)</option>
-                <option value={6}>6 people (Banquet)</option>
+                <option value={6}>6 people (Timeleft style)</option>
               </select>
             </label>
 
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Budget</span>
+              <span className="font-semibold text-ink">Budget (AUD)</span>
               <select
                 value={budgetTier}
                 onChange={(e) =>
                   setBudgetTier(e.target.value as "$" | "$$" | "$$$")
                 }
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
               >
                 <option value="$">$ Casual ($15-30)</option>
                 <option value="$$">$$ Mid-range ($35-70)</option>
                 <option value="$$$">$$$ Splurge / Steak ($80+)</option>
               </select>
             </label>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">Dietary</span>
+              <select
+                value={dietary}
+                onChange={(e) => setDietary(e.target.value)}
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              >
+                <option>No restrictions</option>
+                <option>Vegetarian</option>
+                <option>Vegan</option>
+                <option>Halal-friendly</option>
+                <option>Gluten-free</option>
+              </select>
+            </label>
           </div>
+
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={firstTableOptIn}
+              onChange={(e) => setFirstTableOptIn(e.target.checked)}
+              className="rounded border-line accent-sage h-4 w-4"
+            />
+            <span>
+              Prefer a 50% off First Table / EatClub group booking when available
+            </span>
+          </label>
 
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={vibeNote}
               onChange={(e) => setVibeNote(e.target.value)}
-              placeholder="Optional note (e.g. Working on post-training, down for spicy laksa or Bistecca)"
+              placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)"
               className="flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs text-ink"
             />
             <button
               type="submit"
-              className="rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
+              className="rounded-xl bg-ink px-5 py-3 text-xs font-semibold text-white hover:bg-black"
             >
-              Join Table Match Pool
+              Join This Drop
             </button>
           </div>
 
           {joinedNotice && (
             <p className="text-xs font-semibold text-sage">
-              You are in the Table Match pool. Once Supabase Auth is connected, matching diners see your card live across devices.
+              Added to the NeurIPS Week Drop pool! Connect Supabase or Convex to match live across attendees&apos; phones.
             </p>
           )}
         </form>
@@ -428,11 +598,11 @@ export function TableMatchView({
       {/* Active Pool */}
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-ink">
-          Active Table Match Requests ({matches.length})
+          Active Drop Requests ({matches.length})
         </h3>
         {matches.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-white/60 p-8 text-center text-xs text-muted">
-            No live match cards yet. Zero fake profiles are seeded here. Submit your dining window above to open the first match pool.
+            Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -441,9 +611,18 @@ export function TableMatchView({
                 key={m.id}
                 className="rounded-2xl border border-line bg-white p-4 shadow-card space-y-2"
               >
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-ink">{m.displayName}</span>
-                  <span className="font-mono text-rose-maple">{m.timeWindow}</span>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-emerald-900">
+                    {computeMatchPct(m)}% match
+                  </span>
+                </div>
+                <div className="font-mono text-[11px] font-semibold text-rose-maple">
+                  {m.timeWindow}
+                </div>
+                <div className="text-[11px] text-ink">
+                  <span className="font-semibold">Area:</span> {m.area} ·{" "}
+                  <span className="font-semibold">Vibe:</span> {m.lookingFor}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {m.preferredCuisines.map((c) => (
@@ -455,8 +634,13 @@ export function TableMatchView({
                     </span>
                   ))}
                   <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold">
-                    {m.groupSize} seats · {m.budgetTier}
+                    {m.groupSize} seats · {m.budgetTier} · {m.dietary}
                   </span>
+                  {m.firstTableOptIn && (
+                    <span className="rounded-full bg-emerald-50 text-emerald-900 px-2 py-0.5 text-[11px] font-semibold">
+                      50% First Table OK
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-muted">{m.vibeNote}</p>
               </div>
@@ -522,7 +706,7 @@ export function DealsView({
             href={getDealReferralUrl("first_table")}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl bg-sage px-4 py-2 text-xs font-semibold text-white"
+            className="rounded-xl bg-sage px-4 py-2.5 text-xs font-semibold text-white"
           >
             Open First Table Sydney · {HOST_REFERRAL_LABEL}
           </a>
@@ -530,7 +714,7 @@ export function DealsView({
             href={getDealReferralUrl("eatclub")}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-900"
+            className="rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-semibold text-emerald-900"
           >
             Open EatClub Sydney · {HOST_REFERRAL_LABEL}
           </a>
@@ -567,7 +751,7 @@ export function DealsView({
                   href={getDealReferralUrl(p, v.name)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl bg-sage px-3 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white"
                 >
                   {p === "first_table" ? "Book First Table" : "Book EatClub"}
                 </a>
@@ -575,7 +759,7 @@ export function DealsView({
               <button
                 type="button"
                 onClick={() => onHostAtVenue(v)}
-                className="rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
               >
                 Host Group Table
               </button>
@@ -607,7 +791,7 @@ export function DealsView({
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -626,7 +810,7 @@ export function DealsView({
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
               placeholder="Alex Chen"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs">
@@ -637,7 +821,7 @@ export function DealsView({
               value={ownerEmail}
               onChange={(e) => setOwnerEmail(e.target.value)}
               placeholder="bookings@yourvenue.com.au"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs">
@@ -649,14 +833,14 @@ export function DealsView({
                 value={couponTitle}
                 onChange={(e) => setCouponTitle(e.target.value)}
                 placeholder="Free pastry with batch brew"
-                className="flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+                className="flex-1 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
               />
               <input
                 type="text"
                 required
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
-                className="w-28 rounded-xl border border-line bg-paper px-3 py-2 text-xs font-mono uppercase"
+                className="w-28 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-mono uppercase"
               />
             </div>
           </label>
@@ -674,7 +858,7 @@ export function DealsView({
           )}
           <button
             type="submit"
-            className="rounded-xl bg-ink px-5 py-2 text-xs font-semibold text-white hover:bg-black"
+            className="rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
           >
             Submit Claim
           </button>

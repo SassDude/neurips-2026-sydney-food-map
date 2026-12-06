@@ -5,10 +5,14 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 const MatchSchema = z.object({
   displayName: z.string().min(2).max(60),
   handle: z.string().max(50).optional(),
+  area: z.string().max(80).optional(),
+  lookingFor: z.string().max(100).optional(),
   preferredCuisines: z.array(z.string()).min(1).max(5),
-  timeWindow: z.string().min(2).max(60),
+  timeWindow: z.string().min(2).max(80),
   groupSize: z.number().int().min(2).max(8),
   budgetTier: z.enum(["$", "$$", "$$$"]),
+  dietary: z.string().max(40).optional(),
+  firstTableOptIn: z.boolean().optional(),
   vibeNote: z.string().max(220).optional()
 });
 

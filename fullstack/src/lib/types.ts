@@ -34,6 +34,15 @@ export interface VenueInstagramReel {
   caption: string;
 }
 
+export interface VenueYouTubeVideo {
+  videoId: string;
+  title: string;
+  author: string;
+  url: string;
+  embedUrl: string;
+  thumbnailUrl: string;
+}
+
 export interface VenueFoodPhoto {
   url: string;
   caption: string;
@@ -82,6 +91,13 @@ export interface Venue {
   recent_review_summary?: string;
   tiktok_buzz?: string;
   instagram_handle?: string;
+  hours_summary?: string;
+  hours_schedule?: Record<string, Array<[number, number]>>;
+  hours_verified?: boolean;
+  busy_peak?: string;
+  quiet_window?: string;
+  busy_bars?: number[];
+  dietary_tags: string[];
   sources: string[];
   handles: Array<{ handle: string; url: string }>;
   creators: VenueCreator[];
@@ -90,6 +106,7 @@ export interface Venue {
   photos: VenueFoodPhoto[];
   tiktok_videos: VenueTikTokVideo[];
   instagram_reels: VenueInstagramReel[];
+  youtube_videos: VenueYouTubeVideo[];
   featured_reviews: VenueReviewSnippet[];
   urls: {
     google_maps_exact: string;
@@ -116,7 +133,11 @@ export interface MeetupItem {
   seatsTotal: number;
   rsvpCount: number;
   interestedCount: number;
-  bookingMode: "standard" | "host_first_table" | "host_eatclub" | "official_side_event";
+  bookingMode:
+    | "standard"
+    | "host_first_table"
+    | "host_eatclub"
+    | "official_side_event";
   dealNote?: string;
   externalUrl?: string;
   sourceLabel: string;
@@ -142,10 +163,14 @@ export interface TableMatchProfile {
   id: string;
   displayName: string;
   handle: string;
+  area: string;
+  lookingFor: string;
   preferredCuisines: string[];
   timeWindow: string;
   groupSize: number;
   budgetTier: string;
+  dietary: string;
+  firstTableOptIn: boolean;
   vibeNote: string;
   neuripsTrack: string;
 }
@@ -163,6 +188,7 @@ export interface FilterState {
   cuisine: string;
   source: string;
   creator: string;
+  dietary: string;
   maxDistanceKm: number | null;
   minRating: number;
   minSentiment: number;
@@ -170,5 +196,6 @@ export interface FilterState {
   hot30dOnly: boolean;
   dealsOnly: boolean;
   openOnly: boolean;
+  openNowOnly: boolean;
   savedOnly: boolean;
 }

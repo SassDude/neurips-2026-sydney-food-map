@@ -9,7 +9,8 @@ import type {
   VenueFoodPhoto,
   VenueInstagramReel,
   VenueReviewSnippet,
-  VenueTikTokVideo
+  VenueTikTokVideo,
+  VenueYouTubeVideo
 } from "./types";
 import {
   buildDirectDirectionsUrl,
@@ -77,10 +78,18 @@ interface EnrichedMediaPayload {
       still_open_note?: string;
       tiktok_videos?: VenueTikTokVideo[];
       instagram_reels?: VenueInstagramReel[];
+      youtube_videos?: VenueYouTubeVideo[];
       photos?: VenueFoodPhoto[];
       featured_reviews?: VenueReviewSnippet[];
       hot_30d?: boolean;
       recent_30d_mentions?: number;
+      hours_summary?: string;
+      hours_schedule?: Record<string, Array<[number, number]>>;
+      hours_verified?: boolean;
+      busy_peak?: string;
+      quiet_window?: string;
+      busy_bars?: number[];
+      dietary_tags?: string[];
     }
   >;
   real_neurips_events?: MeetupItem[];
@@ -237,6 +246,13 @@ export function loadAtlasData(): {
       recent_review_summary: v.recent_review_summary,
       tiktok_buzz: v.tiktok_buzz,
       instagram_handle: igHandle,
+      hours_summary: extra.hours_summary,
+      hours_schedule: extra.hours_schedule,
+      hours_verified: extra.hours_verified,
+      busy_peak: extra.busy_peak,
+      quiet_window: extra.quiet_window,
+      busy_bars: extra.busy_bars,
+      dietary_tags: extra.dietary_tags || [],
       sources: Array.from(sourcesSet),
       handles: v.handles || [],
       creators: v.creators || [],
@@ -245,6 +261,7 @@ export function loadAtlasData(): {
       photos: extraPhotos,
       tiktok_videos: tiktokVideos,
       instagram_reels: instagramReels,
+      youtube_videos: extra.youtube_videos || [],
       featured_reviews: reviews,
       urls: {
         google_maps_exact: buildExactGoogleMapsUrl(

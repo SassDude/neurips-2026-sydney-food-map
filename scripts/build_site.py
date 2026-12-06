@@ -328,6 +328,14 @@ def build():
         )
         item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
         item["featured_reviews"] = extra.get("featured_reviews") or []
+        item["youtube_videos"] = extra.get("youtube_videos") or []
+        item["hours_summary"] = extra.get("hours_summary")
+        item["hours_schedule"] = extra.get("hours_schedule")
+        item["hours_verified"] = bool(extra.get("hours_verified", False))
+        item["busy_peak"] = extra.get("busy_peak")
+        item["quiet_window"] = extra.get("quiet_window")
+        item["busy_bars"] = extra.get("busy_bars")
+        item["dietary_tags"] = extra.get("dietary_tags") or []
         item["photo_b64"] = thumbs.get(v["id"])
 
         # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok video search

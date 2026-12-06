@@ -9,9 +9,11 @@ import type {
   UserProfile,
   Venue,
   VenueInstagramReel,
-  VenueTikTokVideo
+  VenueTikTokVideo,
+  VenueYouTubeVideo
 } from "@/lib/types";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getSydneyOpenStatus } from "@/lib/hours";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
@@ -24,7 +26,7 @@ import {
   TableMatchView
 } from "./SocialTabs";
 import { AuthModal, SocialImportModal } from "./Modals";
-import { FlameIcon } from "./CuisineIcon";
+import { FlameIcon, HeartIcon, MapPinIcon } from "./CuisineIcon";
 
 type TabId =
   | "timeline"
@@ -92,6 +94,7 @@ export function SydneyTableApp({
     cuisine: "All",
     source: "all",
     creator: "all",
+    dietary: "all",
     maxDistanceKm: null,
     minRating: 0,
     minSentiment: 0,
@@ -99,12 +102,19 @@ export function SydneyTableApp({
     hot30dOnly: false,
     dealsOnly: false,
     openOnly: true,
+    openNowOnly: false,
     savedOnly: false
   });
 
-  // Hydrate saved places, RSVPs, and local/Supabase session
+  // Hydrate URL ?creator=@handle deep-links, saved places, RSVPs, and local/Supabase session
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const sharedCreator = params.get("creator");
+      if (sharedCreator) {
+        setFilters((f) => ({ ...f, creator: sharedCreator }));
+        setTab("directory");
+      }
       const rawSaved = localStorage.getItem("sydney_table_saved");
       if (rawSaved) setSavedIds(new Set(JSON.parse(rawSaved) as string[]));
       const rawRsvp = localStorage.getItem("sydney_table_rsvps");
@@ -215,7 +225,6 @@ export function SydneyTableApp({
         }
       },
       () => {
-        // Fallback to ICC Sydney if user declines GPS
         setUserLocation({ lat: -33.8752, lng: 151.1997 });
       },
       { enableHighAccuracy: true, timeout: 8000 }
@@ -224,13 +233,23 @@ export function SydneyTableApp({
 
   const attachMediaToVenue = (
     venueId: string,
-    payload: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
+    payload: {
+      tiktok?: VenueTikTokVideo;
+      reel?: VenueInstagramReel;
+      youtube?: VenueYouTubeVideo[];
+    }
   ) => {
     setVenues((prev) =>
       prev.map((v) => {
         if (v.id !== venueId) return v;
         return {
           ...v,
+          youtube_videos: payload.youtube
+            ? [...v.youtube_videos, ...payload.youtube].filter(
+                (item, index, arr) =>
+                  arr.findIndex((x) => x.videoId === item.videoId) === index
+              )
+            : v.youtube_videos,
           tiktok_videos: payload.tiktok
             ? [
                 payload.tiktok,
@@ -281,7 +300,16 @@ export function SydneyTableApp({
       if (filters.openOnly && v.business_status === "CLOSED_PERMANENTLY") {
         return false;
       }
+      if (filters.openNowOnly && !getSydneyOpenStatus(v).isOpenNow) {
+        return false;
+      }
       if (filters.cuisine !== "All" && v.cuisine !== filters.cuisine) {
+        return false;
+      }
+      if (
+        filters.dietary !== "all" &&
+        !v.dietary_tags.includes(filters.dietary)
+      ) {
         return false;
       }
       if (filters.source !== "all") {
@@ -297,7 +325,10 @@ export function SydneyTableApp({
       ) {
         return false;
       }
-      if (filters.minRating > 0 && (v.google_rating || 0) < filters.minRating) {
+      if (
+        filters.minRating > 0 &&
+        (v.google_rating || 0) < filters.minRating
+      ) {
         return false;
       }
       if (
@@ -340,7 +371,6 @@ export function SydneyTableApp({
     [venues, selectedVenueId]
   );
 
-  // Luma-style chronological buckets for the Timeline view
   const timelineBuckets = useMemo(() => {
     const dining = filteredVenues.filter(
       (v) => v.tier !== "hq" && v.tier !== "precinct"
@@ -362,7 +392,7 @@ export function SydneyTableApp({
       {
         id: "lunch",
         timeTag: "11:30 AM - 3:00 PM",
-        title: "Quick Lunch Walk (<15 min from ICC)",
+        title: "Quick Lunch Walk (<18 min from ICC)",
         subtitle: "Fast dumplings, pork rolls, laksa, and fresh seafood",
         items: dining
           .filter(
@@ -413,7 +443,7 @@ export function SydneyTableApp({
     { id: "curators", label: "Curators", count: topCreators.length },
     { id: "meetups", label: "Meetups", count: meetups.length },
     { id: "snapshots", label: "Snapshots", count: snapshots.length },
-    { id: "match", label: "Table Match" },
+    { id: "match", label: "Table Drops" },
     {
       id: "deals",
       label: "Deals",
@@ -427,48 +457,47 @@ export function SydneyTableApp({
   };
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      {/* Top Bar (Maple Script Brand + Checkmate Minimal Meta + Auth & Sync) */}
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/90 backdrop-blur">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setTab("timeline")}
-              className="flex items-baseline gap-2 text-left"
-            >
-              <span className="font-script text-3xl font-bold leading-none text-rose-maple">
-                sydney table
-              </span>
-              <span className="hidden sm:inline-block rounded-full border border-line bg-white px-2.5 py-0.5 text-[10px] font-semibold text-muted">
-                NeurIPS 2026 · Open-Checked {lastSyncedLabel}
-              </span>
-            </button>
-          </div>
+    <div className="min-h-screen bg-paper text-ink pb-20 md:pb-10">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/92 backdrop-blur">
+        <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("timeline")}
+            className="flex items-baseline gap-2 text-left"
+          >
+            <span className="font-script text-3xl font-bold leading-none text-rose-maple">
+              sydney table
+            </span>
+            <span className="hidden sm:inline-block rounded-full border border-line bg-white px-2.5 py-0.5 text-[10px] font-semibold text-muted">
+              NeurIPS 2026 · Open-Checked {lastSyncedLabel}
+            </span>
+          </button>
 
-          {/* Right Action Pills */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink transition"
+              className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink transition"
             >
-              + Sync TikTok / IG
+              + Sync Video
             </button>
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-black transition"
+              className="rounded-full bg-ink px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-black transition"
             >
-              {user ? `${user.displayName} (${savedIds.size})` : `Sign In · Saved (${savedIds.size})`}
+              {user
+                ? `${user.displayName} (${savedIds.size})`
+                : `Sign In (${savedIds.size})`}
             </button>
           </div>
         </div>
 
-        {/* Centered Floating Pill Navigation (whosin.town x Luma) */}
+        {/* Floating Pill Nav (always accessible; extra compact scroll on mobile, full centered pill on desktop) */}
         <nav
           aria-label="Primary sections"
-          className="mx-auto max-w-7xl px-4 sm:px-6 pb-3 flex justify-center"
+          className="mx-auto max-w-7xl px-3.5 sm:px-6 pb-2.5 flex justify-start md:justify-center"
         >
           <div className="inline-flex items-center gap-1 overflow-x-auto max-w-full rounded-full border border-line bg-white p-1 shadow-pill no-scrollbar">
             {navItems.map((item) => {
@@ -478,7 +507,7 @@ export function SydneyTableApp({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition ${
                     active
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink hover:bg-paper"
@@ -487,7 +516,7 @@ export function SydneyTableApp({
                   <span>{item.label}</span>
                   {typeof item.count === "number" && (
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                      className={`rounded-full px-1.5 text-[10px] ${
                         active
                           ? "bg-white/20 text-white"
                           : "bg-paper text-muted"
@@ -503,9 +532,8 @@ export function SydneyTableApp({
         </nav>
       </header>
 
-      {/* Main Content Container */}
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-5 space-y-5">
-        {/* Shared Centered Filter Bar for Timeline, Full Map, and Directory */}
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-3.5 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
         {(tab === "timeline" || tab === "map" || tab === "directory") && (
           <CommandFilterBar
             filters={filters}
@@ -520,22 +548,20 @@ export function SydneyTableApp({
           />
         )}
 
-        {/* TAB 1: LUMA TIMELINE + LIVE VECTOR MAP PREVIEW */}
         {tab === "timeline" && (
           <div className="space-y-6">
-            {/* Compact Hero + Embedded Vector Map Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-              <div className="lg:col-span-5 rounded-2xl border border-line bg-white p-5 shadow-card flex flex-col justify-between gap-4">
-                <div className="space-y-2.5">
+              <div className="lg:col-span-5 rounded-2xl border border-line bg-white p-4 sm:p-5 shadow-card flex flex-col justify-between gap-4">
+                <div className="space-y-2">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-2.5 py-1 text-[11px] font-semibold text-orange-900">
                     <FlameIcon className="w-3.5 h-3.5 text-flame" />
-                    Live Sydney Food Atlas · 63 Venues Open-Checked
+                    Live Sydney Food Atlas · Open Hours &amp; Auto Video Reviews
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink leading-tight">
                     Where Sydney locals &amp; NeurIPS diners actually eat.
                   </h1>
                   <p className="text-xs leading-relaxed text-muted">
-                    Clustered vector street map, daily open-status checks (1 closed spot already caught), verified Google ratings &amp; sentiment, native Instagram handles, embedded TikTok/Reel drops, real Luma side-events, and 50% off First Table group bookings.
+                    Clean clustered vector street map, live Sydney opening &amp; busy hours, auto-pulled on-platform food reviews, verified Google ratings, 15 real NeurIPS Luma side-events, and Timeleft-style conference Table Drops.
                   </p>
                 </div>
 
@@ -545,14 +571,21 @@ export function SydneyTableApp({
                     onClick={() => setTab("map")}
                     className="rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-white hover:bg-black"
                   >
-                    Open Full-Screen Map
+                    Full-Screen Map
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("match")}
+                    className="rounded-xl bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
+                  >
+                    Join Table Drops
                   </button>
                   <button
                     type="button"
                     onClick={() => setTab("meetups")}
-                    className="rounded-xl border border-line bg-paper px-4 py-2.5 text-xs font-semibold text-ink hover:border-ink"
+                    className="rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                   >
-                    15 Real Side-Events &amp; Tables
+                    15 Real Side-Events
                   </button>
                 </div>
               </div>
@@ -568,7 +601,6 @@ export function SydneyTableApp({
               </div>
             </div>
 
-            {/* Luma-style Chronological Dining Buckets */}
             <div className="space-y-6">
               {timelineBuckets.map((bucket) => (
                 <section key={bucket.id} className="space-y-3">
@@ -577,7 +609,9 @@ export function SydneyTableApp({
                       <span className="font-mono text-[11px] font-semibold text-rose-maple">
                         {bucket.timeTag}
                       </span>
-                      <h2 className="text-lg font-bold text-ink">{bucket.title}</h2>
+                      <h2 className="text-lg font-bold text-ink">
+                        {bucket.title}
+                      </h2>
                     </div>
                     <p className="text-xs text-muted">{bucket.subtitle}</p>
                   </div>
@@ -597,28 +631,24 @@ export function SydneyTableApp({
               ))}
               {timelineBuckets.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-line bg-white p-10 text-center text-sm text-muted">
-                  No Sydney spots match your active filters. Try widening the distance radius or resetting rating/sentiment thresholds.
+                  No Sydney spots match your active filters. Try turning off Open Now or widening your rating/distance filter.
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* TAB 2: FULL-SCREEN CLEAN VECTOR MAP (Centered Filters Above, Zero Side-Pushed Clutter) */}
         {tab === "map" && (
-          <div className="space-y-4">
-            <VectorClusterMap
-              venues={filteredVenues}
-              selectedVenueId={selectedVenueId}
-              onSelectVenue={(v) => setSelectedVenueId(v.id)}
-              userLocation={userLocation}
-              maxDistanceKm={filters.maxDistanceKm}
-              fullHeight
-            />
-          </div>
+          <VectorClusterMap
+            venues={filteredVenues}
+            selectedVenueId={selectedVenueId}
+            onSelectVenue={(v) => setSelectedVenueId(v.id)}
+            userLocation={userLocation}
+            maxDistanceKm={filters.maxDistanceKm}
+            fullHeight
+          />
         )}
 
-        {/* TAB 3: FULL 3-COL DIRECTORY */}
         {tab === "directory" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredVenues
@@ -636,7 +666,6 @@ export function SydneyTableApp({
           </div>
         )}
 
-        {/* TAB 4: CURATORS WITH REAL PFPs */}
         {tab === "curators" && (
           <CuratorsView
             venues={venues}
@@ -647,7 +676,6 @@ export function SydneyTableApp({
           />
         )}
 
-        {/* TAB 5: MEETUPS (REAL NEURIPS EVENTS + HOST FIRST TABLE / EATCLUB) */}
         {tab === "meetups" && (
           <MeetupsView
             meetups={meetups}
@@ -663,7 +691,6 @@ export function SydneyTableApp({
           />
         )}
 
-        {/* TAB 6: MAPLE SNAPSHOTS */}
         {tab === "snapshots" && (
           <SnapshotsView
             snapshots={snapshots}
@@ -674,7 +701,6 @@ export function SydneyTableApp({
           />
         )}
 
-        {/* TAB 7: CHECKMATE TABLE MATCH */}
         {tab === "match" && (
           <TableMatchView
             matches={matches}
@@ -684,7 +710,6 @@ export function SydneyTableApp({
           />
         )}
 
-        {/* TAB 8: DEALS + RESTAURANT CLAIMS */}
         {tab === "deals" && (
           <DealsView
             venues={venues}
@@ -697,7 +722,96 @@ export function SydneyTableApp({
         )}
       </main>
 
-      {/* Venue Slide-Over Sheet */}
+      {/* MOBILE FIXED BOTTOM TAB BAR (1-handed native thumb navigation) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-white/95 backdrop-blur px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-lg"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setFilters((f) => ({ ...f, savedOnly: false }));
+            setTab("timeline");
+          }}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            tab === "timeline" && !filters.savedOnly
+              ? "text-rose-maple"
+              : "text-muted"
+          }`}
+        >
+          <FlameIcon className="w-5 h-5" />
+          <span>Explore</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("map")}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            tab === "map" ? "text-rose-maple" : "text-muted"
+          }`}
+        >
+          <MapPinIcon className="w-5 h-5" />
+          <span>Map</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("match")}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            tab === "match" ? "text-rose-maple" : "text-muted"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            className="w-5 h-5"
+            aria-hidden="true"
+          >
+            <circle cx="9" cy="9" r="3" />
+            <circle cx="16" cy="10" r="2.5" />
+            <path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7 0" />
+          </svg>
+          <span>Drops</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("meetups")}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            tab === "meetups" ? "text-rose-maple" : "text-muted"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            className="w-5 h-5"
+            aria-hidden="true"
+          >
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+            <path d="M8 3v4M16 3v4M3.5 10h17" />
+          </svg>
+          <span>Meetups</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setFilters((f) => ({ ...f, savedOnly: true }));
+            setTab("directory");
+          }}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            filters.savedOnly ? "text-rose-maple" : "text-muted"
+          }`}
+        >
+          <HeartIcon filled={filters.savedOnly} className="w-5 h-5" />
+          <span>Saved ({savedIds.size})</span>
+        </button>
+      </nav>
+
       <VenueSheet
         venue={selectedVenue}
         saved={selectedVenue ? savedIds.has(selectedVenue.id) : false}
@@ -715,7 +829,6 @@ export function SydneyTableApp({
         }}
       />
 
-      {/* Auth & Device Sync Modal */}
       <AuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}
@@ -740,7 +853,6 @@ export function SydneyTableApp({
         }}
       />
 
-      {/* Drop a TikTok / IG Reel Modal */}
       <SocialImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}

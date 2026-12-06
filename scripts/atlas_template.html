@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>sydney table | NeurIPS 2026 Sydney Live Food Atlas</title>
-  <meta name="description" content="NeurIPS 2026 Sydney Food Atlas: 105 curated Sydney spots, daily open-status audit, clean vector map clustering, real Luma side-events, embedded TikToks & Reels, and First Table / EatClub deals." />
+  <meta name="description" content="NeurIPS 2026 Sydney Food Atlas: 105 curated Sydney spots, live Sydney opening & busy hours, auto-pulled video reviews, clean vector map clustering, real Luma side-events, Timeleft-style Table Drops, and First Table deals." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -26,7 +26,7 @@
       --shadow-card: 0 2px 10px -2px rgba(21,20,18,0.06), 0 1px 2px rgba(21,20,18,0.04);
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
+    html, body { margin: 0; padding: 0; overflow-x: hidden; }
     body {
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       background-color: var(--paper);
@@ -39,25 +39,25 @@
     button, input, select, textarea { font-family: inherit; }
     .script-logo {
       font-family: 'Caveat', cursive;
-      font-size: 32px;
+      font-size: 31px;
       font-weight: 700;
       line-height: 1;
       color: var(--rose);
       letter-spacing: -0.01em;
     }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .container { max-width: 1240px; margin: 0 auto; padding: 0 18px; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
 
     /* Sticky Maple x Luma Header */
     header.topbar {
       position: sticky; top: 0; z-index: 30;
-      background: rgba(249,247,243,0.92);
+      background: rgba(249,247,243,0.94);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid rgba(232,227,218,0.85);
     }
     .topbar-row {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; padding: 11px 0 8px; flex-wrap: wrap;
+      gap: 10px; padding: 10px 0 8px;
     }
     .brand-group { display: flex; align-items: baseline; gap: 10px; cursor: pointer; background: none; border: 0; padding: 0; }
     .status-chip {
@@ -65,12 +65,13 @@
       background: var(--surface); border: 1px solid var(--line);
       border-radius: 999px; padding: 3px 10px;
     }
-    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 640px) { .status-chip { display: none; } }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
-      color: var(--ink); font-size: 12px; font-weight: 600; padding: 7px 14px;
-      cursor: pointer; transition: all 0.14s ease;
+      color: var(--ink); font-size: 12px; font-weight: 600; padding: 7px 13px;
+      cursor: pointer; transition: all 0.14s ease; min-height: 36px;
     }
     .btn:hover { border-color: var(--ink); }
     .btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -78,12 +79,11 @@
     .btn-rose { background: var(--rose); color: #fff; border-color: var(--rose); }
     .btn-rose:hover { opacity: 0.92; }
     .btn-sage { background: var(--sage); color: #fff; border-color: var(--sage); }
-    .btn-rect { border-radius: 11px; padding: 9px 14px; }
+    .btn-rect { border-radius: 11px; padding: 10px 14px; min-height: 42px; }
 
-    /* Centered Floating Pill Nav (whosin.town x Luma) */
-    nav.pill-nav-wrap {
-      display: flex; justify-content: center; padding: 2px 0 11px;
-    }
+    /* Centered Floating Pill Nav */
+    nav.pill-nav-wrap { display: flex; justify-content: center; padding: 2px 0 10px; }
+    @media (max-width: 767px) { nav.pill-nav-wrap { justify-content: flex-start; } }
     .pill-nav {
       display: inline-flex; align-items: center; gap: 4px;
       max-width: 100%; overflow-x: auto; scrollbar-width: none;
@@ -92,9 +92,9 @@
     }
     .pill-nav::-webkit-scrollbar { display: none; }
     .nav-btn {
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
       border: 0; background: transparent; color: var(--muted);
-      font-size: 12px; font-weight: 600; padding: 6px 13px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
       cursor: pointer; transition: all 0.14s ease;
     }
     .nav-btn:hover { color: var(--ink); background: var(--paper); }
@@ -105,29 +105,37 @@
     }
     .nav-btn.active .nav-count { background: rgba(255,255,255,0.2); color: #fff; }
 
-    main { padding: 18px 0 56px; }
-    .stack { display: flex; flex-direction: column; gap: 18px; }
+    main { padding: 14px 0 88px; }
+    @media (min-width: 768px) { main { padding: 18px 0 56px; } }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
 
-    /* Centered Docked Filter Bar (Never pushed off to the side!) */
+    /* Centered Filter Dock (Desktop Full vs Mobile Compact + Bottom Sheet) */
     .filter-dock {
       width: 100%; margin: 0 auto;
       background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
-      border: 1px solid var(--line); border-radius: 18px; padding: 14px;
+      border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px;
       box-shadow: var(--shadow-card);
     }
-    .filter-row-1 {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    .desktop-filters { display: block; }
+    .mobile-filters-bar { display: none; }
+    @media (max-width: 767px) {
+      .desktop-filters { display: none; }
+      .mobile-filters-bar { display: flex; flex-direction: column; gap: 8px; }
+      .filter-dock { padding: 10px 12px; }
     }
+    .filter-row-1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .search-input {
-      flex: 1 1 210px; min-width: 180px;
-      border: 1px solid var(--line); background: rgba(249,247,243,0.75);
-      border-radius: 11px; padding: 8px 12px; font-size: 13px; color: var(--ink);
+      flex: 1 1 200px; min-width: 0;
+      border: 1px solid var(--line); background: rgba(249,247,243,0.8);
+      border-radius: 11px; padding: 9px 12px; font-size: 13px; color: var(--ink);
+      min-height: 40px;
     }
     .search-input:focus { outline: none; border-color: var(--ink); background: #fff; }
     .select-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      border: 1px solid var(--line); background: rgba(249,247,243,0.75);
+      display: inline-flex; align-items: center; gap: 5px;
+      border: 1px solid var(--line); background: rgba(249,247,243,0.8);
       border-radius: 11px; padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--ink);
+      min-height: 38px;
     }
     .select-pill select {
       border: 0; background: transparent; font-size: 12px; font-weight: 600;
@@ -135,12 +143,11 @@
     }
     .gps-mini {
       border: 1px solid var(--line); background: #fff; color: var(--ink);
-      border-radius: 7px; padding: 2px 7px; font-size: 11px; font-weight: 700; cursor: pointer;
+      border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
     .gps-mini.on { background: #0284C7; border-color: #0284C7; color: #fff; }
-
     .filter-row-2 {
-      margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center;
+      margin-top: 9px; display: flex; flex-wrap: wrap; align-items: center;
       justify-content: space-between; gap: 8px;
     }
     .toggle-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -148,16 +155,19 @@
       display: inline-flex; align-items: center; gap: 5px;
       border-radius: 999px; border: 1px solid var(--line); background: var(--paper);
       color: var(--ink); font-size: 12px; font-weight: 600; padding: 5px 11px; cursor: pointer;
+      white-space: nowrap;
     }
     .chip-toggle.hot { background: var(--flame-soft); border-color: #FED7AA; color: #9A3412; }
     .chip-toggle.hot.active { background: var(--flame); border-color: var(--flame); color: #fff; }
     .chip-toggle.deal { background: var(--sage-soft); border-color: #A7F3D0; color: #065F46; }
     .chip-toggle.deal.active { background: var(--sage); border-color: var(--sage); color: #fff; }
+    .chip-toggle.opennow { background: var(--sage-soft); border-color: #A7F3D0; color: #065F46; }
+    .chip-toggle.opennow.active { background: #047857; border-color: #047857; color: #fff; }
     .chip-toggle.active { background: var(--ink); border-color: var(--ink); color: #fff; }
     .chip-toggle.saved.active { background: var(--rose); border-color: var(--rose); color: #fff; }
 
     .cuisine-strip {
-      margin-top: 10px; display: flex; align-items: center; gap: 6px;
+      margin-top: 9px; display: flex; align-items: center; gap: 6px;
       overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
     }
     .cuisine-strip::-webkit-scrollbar { display: none; }
@@ -166,7 +176,6 @@
       border-radius: 999px; border: 1px solid var(--line); background: rgba(249,247,243,0.85);
       color: var(--ink); font-size: 12px; font-weight: 600; padding: 6px 12px; cursor: pointer;
     }
-    .cuisine-pill:hover { border-color: rgba(21,20,18,0.4); }
     .cuisine-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 
     /* Hero + Vector Map Grid */
@@ -174,27 +183,27 @@
     @media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; } }
     .hero-card {
       background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
-      padding: 22px; box-shadow: var(--shadow-card);
-      display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+      padding: 20px; box-shadow: var(--shadow-card);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
     }
     .hero-kicker {
       display: inline-flex; align-items: center; gap: 6px; width: fit-content;
       background: var(--flame-soft); border: 1px solid #FED7AA; color: #9A3412;
       border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700;
     }
-    .hero-title { margin: 10px 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 800; }
+    .hero-title { margin: 8px 0 6px; font-size: 26px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 800; }
     .hero-copy { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
 
     /* Clean MapLibre Vector Map Container */
     .map-shell {
-      position: relative; width: 100%; height: 420px;
+      position: relative; width: 100%; height: 390px;
       border-radius: 18px; overflow: hidden; border: 1px solid var(--line);
       background: #EFECE6;
     }
-    .map-shell.full { height: calc(100vh - 235px); min-height: 520px; }
+    .map-shell.full { height: calc(100vh - 245px); min-height: 460px; }
     .map-canvas { width: 100%; height: 100%; }
     .map-style-bar {
-      position: absolute; left: 12px; bottom: 34px; z-index: 10;
+      position: absolute; left: 10px; bottom: 32px; z-index: 10;
       display: inline-flex; gap: 3px; background: rgba(255,255,255,0.95);
       backdrop-filter: blur(8px); border: 1px solid var(--line);
       border-radius: 999px; padding: 3px; box-shadow: var(--shadow-pill);
@@ -205,13 +214,14 @@
     }
     .map-style-btn.active { background: var(--ink); color: #fff; }
     .map-legend {
-      position: absolute; left: 12px; top: 12px; z-index: 10;
-      display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      position: absolute; left: 10px; top: 10px; z-index: 10;
+      display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
       background: rgba(255,255,255,0.93); backdrop-filter: blur(8px);
-      border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px;
-      font-size: 11px; font-weight: 600; color: var(--ink); box-shadow: var(--shadow-pill);
+      border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
+      font-size: 10.5px; font-weight: 600; color: var(--ink); box-shadow: var(--shadow-pill);
     }
-    .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+    @media (max-width: 560px) { .map-legend { display: none; } }
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
 
     /* Cards & Grids */
     .bucket-head {
@@ -232,7 +242,7 @@
     .vcard:hover { transform: translateY(-2px); border-color: rgba(21,20,18,0.35); }
     .vcard.closed { border-color: #FECACA; background: #FEF2F2; opacity: 0.85; }
     .vthumb {
-      position: relative; height: 142px; border-radius: 11px; overflow: hidden;
+      position: relative; height: 148px; border-radius: 11px; overflow: hidden;
       background: #EEEAE2; margin-bottom: 10px;
     }
     .vthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -248,24 +258,26 @@
     .badge-ink { background: var(--ink); color: #fff; border-radius: 6px; padding: 2px 7px; }
     .badge-star { background: #FFFBEB; border: 1px solid #FDE68A; color: #78350F; border-radius: 6px; padding: 2px 7px; }
     .badge-sent { background: var(--paper); border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 2px 7px; }
+    .badge-vid { background: var(--rose-soft); color: #9D174D; border-radius: 6px; padding: 2px 7px; }
 
     .save-icon-btn {
       position: absolute; right: 8px; top: 8px;
-      width: 30px; height: 30px; border-radius: 999px; border: 0;
+      width: 34px; height: 34px; border-radius: 999px; border: 0;
       display: inline-flex; align-items: center; justify-content: center;
-      background: rgba(255,255,255,0.92); color: var(--ink); cursor: pointer;
+      background: rgba(255,255,255,0.94); color: var(--ink); cursor: pointer; font-size: 15px;
     }
     .save-icon-btn.saved { background: var(--rose); color: #fff; }
     .vmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); }
     .vcuisine { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink); }
-    .vname { margin: 5px 0 6px; font-size: 16px; font-weight: 800; letter-spacing: -0.015em; }
-    .vmetrics { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .vname { margin: 5px 0 4px; font-size: 16px; font-weight: 800; letter-spacing: -0.015em; }
+    .vopen { font-size: 11px; margin-bottom: 7px; display: flex; align-items: center; gap: 5px; }
+    .vmetrics { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
     .vtip {
       margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .vfoot {
-      margin-top: 12px; padding-top: 9px; border-top: 1px solid rgba(232,227,218,0.7);
+      margin-top: 11px; padding-top: 9px; border-top: 1px solid rgba(232,227,218,0.7);
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .avatar-stack { display: flex; align-items: center; }
@@ -277,15 +289,33 @@
     }
     .avatar:first-child { margin-left: 0; }
     .avatar-lg { width: 42px; height: 42px; font-size: 13px; margin-left: 0; }
-    .src-tag {
-      font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 5px;
-      background: #F2EFE9; color: var(--ink);
-    }
+    .src-tag { font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 5px; background: #F2EFE9; color: var(--ink); }
     .src-tag.ig { background: var(--rose-soft); color: var(--rose); }
 
-    /* Slide-over Sheet & Modals */
+    /* Mobile Bottom Tab Bar */
+    .mobile-bottom-nav {
+      display: none;
+    }
+    @media (max-width: 767px) {
+      .mobile-bottom-nav {
+        position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+        background: rgba(255,255,255,0.96); backdrop-filter: blur(12px);
+        border-top: 1px solid var(--line);
+        padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        box-shadow: 0 -6px 24px rgba(21,20,18,0.08);
+      }
+      .mb-btn {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        border: 0; background: none; color: var(--muted);
+        font-size: 10px; font-weight: 700; padding: 4px 2px; cursor: pointer;
+      }
+      .mb-btn.active { color: var(--rose); }
+    }
+
+    /* Slide-over Sheet (Right Drawer on Desktop, Bottom Sheet on Mobile!) */
     .overlay {
-      position: fixed; inset: 0; z-index: 60; background: rgba(21,20,18,0.42);
+      position: fixed; inset: 0; z-index: 60; background: rgba(21,20,18,0.45);
       backdrop-filter: blur(2px); display: none; justify-content: flex-end;
     }
     .overlay.open { display: flex; }
@@ -293,32 +323,63 @@
       width: 100%; max-width: 560px; height: 100%; overflow-y: auto;
       background: var(--paper); border-left: 1px solid var(--line);
       box-shadow: -12px 0 40px rgba(0,0,0,0.16);
+      display: flex; flex-direction: column;
+    }
+    @media (max-width: 640px) {
+      .overlay { align-items: flex-end; justify-content: center; }
+      .sheet {
+        max-width: 100%; height: auto; max-height: 92vh;
+        border-left: 0; border-top: 1px solid var(--line);
+        border-radius: 24px 24px 0 0;
+      }
     }
     .sheet-head {
       position: sticky; top: 0; z-index: 10;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 13px 18px; background: rgba(249,247,243,0.96);
+      padding: 12px 16px; background: rgba(249,247,243,0.96);
       backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
     }
-    .sheet-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .sheet-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+    .sheet-sticky-bar {
+      display: none;
+    }
+    @media (max-width: 640px) {
+      .sheet-sticky-bar {
+        position: sticky; bottom: 0; z-index: 12;
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+        background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
+        border-top: 1px solid var(--line);
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      }
+    }
     .panel {
       background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-      padding: 16px; box-shadow: var(--shadow-card);
+      padding: 15px; box-shadow: var(--shadow-card);
     }
-    .stat-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 520px) { .stat-4 { grid-template-columns: repeat(2, 1fr); } }
     .action-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     @media (max-width: 480px) { .action-2 { grid-template-columns: 1fr; } }
 
+    .busy-chart { display: flex; align-items: flex-end; gap: 3px; height: 64px; padding-top: 6px; }
+    .busy-bar { flex: 1; border-radius: 3px 3px 0 0; min-height: 4px; background: rgba(21,20,18,0.22); }
+    .busy-bar.peak { background: rgba(234,88,12,0.82); }
+    .busy-bar.now { background: var(--rose); }
+    .busy-bar.zero { background: #F1EFEA; }
+
     .modal-wrap {
-      position: fixed; inset: 0; z-index: 70; background: rgba(21,20,18,0.44);
-      backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 16px;
+      position: fixed; inset: 0; z-index: 70; background: rgba(21,20,18,0.46);
+      backdrop-filter: blur(2px); display: none; align-items: flex-end; justify-content: center;
     }
+    @media (min-width: 640px) { .modal-wrap { align-items: center; padding: 16px; } }
     .modal-wrap.open { display: flex; }
     .modal-box {
-      width: 100%; max-width: 480px; background: var(--surface);
-      border: 1px solid var(--line); border-radius: 18px; padding: 22px;
+      width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 22px 22px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
       box-shadow: 0 24px 60px rgba(0,0,0,0.2);
     }
+    @media (min-width: 640px) { .modal-box { border-radius: 18px; padding: 22px; } }
     .hidden { display: none !important; }
     .banner-closed {
       background: #FEF2F2; border: 1px solid #FCA5A5; color: #7F1D1D;
@@ -335,8 +396,8 @@
     }
     .event-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 14px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 16px; padding: 16px; box-shadow: var(--shadow-card);
+      gap: 12px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 16px; padding: 15px; box-shadow: var(--shadow-card);
     }
   </style>
 </head>
@@ -349,7 +410,7 @@
           <span class="status-chip">NeurIPS 2026 · Open-Checked __SYNCED_LABEL__</span>
         </button>
         <div class="top-actions">
-          <button class="btn" id="openImportBtn" type="button">+ Sync TikTok / IG</button>
+          <button class="btn" id="openImportBtn" type="button">+ Sync Video</button>
           <button class="btn btn-dark" id="openAccountBtn" type="button">Saved (<span id="savedCountBadge">0</span>)</button>
         </div>
       </div>
@@ -362,7 +423,7 @@
           <button class="nav-btn" data-tab="curators" type="button">Curators <span class="nav-count" id="cntCurators">0</span></button>
           <button class="nav-btn" data-tab="meetups" type="button">Meetups <span class="nav-count" id="cntMeetups">0</span></button>
           <button class="nav-btn" data-tab="snapshots" type="button">Snapshots <span class="nav-count" id="cntSnapshots">0</span></button>
-          <button class="nav-btn" data-tab="match" type="button">Table Match</button>
+          <button class="nav-btn" data-tab="match" type="button">Table Drops</button>
           <button class="nav-btn" data-tab="deals" type="button">Deals <span class="nav-count" id="cntDeals">0</span></button>
         </div>
       </nav>
@@ -370,80 +431,112 @@
   </header>
 
   <main class="container stack">
-    <!-- Centered Filter Dock (shared by Timeline, Full Map & Directory) -->
+    <!-- Centered Filter Dock -->
     <section class="filter-dock" id="filterDock" aria-label="Atlas filters">
-      <div class="filter-row-1">
-        <input class="search-input" id="fSearch" type="search" placeholder="Search venues, dishes, suburbs, or @handles..." />
-
-        <label class="select-pill">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="#F59E0B" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.6z"/></svg>
-          <select id="fRating" aria-label="Minimum Google Rating">
-            <option value="0">Any rating</option>
-            <option value="4">4.0+ Google</option>
-            <option value="4.5">4.5+ Google</option>
-            <option value="4.7">4.7+ Elite</option>
-          </select>
-        </label>
-
-        <label class="select-pill">
-          <select id="fSentiment" aria-label="Minimum Sentiment">
-            <option value="0">Any sentiment</option>
-            <option value="80">80%+ positive</option>
-            <option value="88">88%+ beloved</option>
-            <option value="92">92%+ cult tier</option>
-          </select>
-        </label>
-
-        <label class="select-pill">
-          <select id="fRecs" aria-label="Minimum Recommendations">
-            <option value="0">Any recs</option>
-            <option value="2">2+ recs</option>
-            <option value="3">3+ recs</option>
-            <option value="5">5+ recs</option>
-          </select>
-        </label>
-
-        <div class="select-pill">
-          <button type="button" id="gpsBtn" class="gps-mini">Near Me</button>
-          <select id="fDist" aria-label="Max Distance">
-            <option value="">Any dist</option>
-            <option value="0.8">Within 800m</option>
-            <option value="1.5">Within 1.5 km</option>
-            <option value="3">Within 3 km</option>
-            <option value="5">Within 5 km</option>
-          </select>
+      <!-- MOBILE COMPACT BAR (< 768px) -->
+      <div class="mobile-filters-bar">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="search-input" id="fSearchMob" type="search" placeholder="Search spots, dishes, @handles..." />
+          <button type="button" id="tOpenNowMob" class="btn btn-rect" style="padding:8px 10px;font-size:11px;">Open Now</button>
+          <button type="button" id="openMobileFilterBtn" class="btn btn-dark btn-rect" style="padding:8px 11px;font-size:11px;">Filters <span id="mobFilterBadge"></span></button>
         </div>
-
-        <label class="select-pill">
-          <select id="fSource" aria-label="Source Platform">
-            <option value="all">All sources</option>
-            <option value="x">X / Twitter</option>
-            <option value="tiktok">TikTok</option>
-            <option value="instagram">Instagram</option>
-            <option value="deal">EatClub / First Table</option>
-          </select>
-        </label>
-
-        <label class="select-pill">
-          <select id="fCreator" aria-label="Filter by Person">
-            <option value="all">Any recommender</option>
-          </select>
-        </label>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;">
+            <button type="button" id="gpsBtnMob" class="chip-toggle">Near Me</button>
+            <button type="button" id="tHotMob" class="chip-toggle hot">Hot 30d</button>
+            <button type="button" id="tDealsMob" class="chip-toggle deal">50% Deals</button>
+          </div>
+          <strong id="matchSummaryMob" style="font-size:11px;white-space:nowrap;">0 spots</strong>
+        </div>
       </div>
 
-      <div class="filter-row-2">
-        <div class="toggle-group">
-          <button type="button" id="tHot" class="chip-toggle hot">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.7 2.4c.3 2.5-.9 4.4-2.3 5.9-1.2 1.3-2.4 2.7-2.4 5 0 2.5 1.8 4.4 4.2 4.4 2.6 0 4.5-2 4.5-4.7 0-1.6-.6-3-1.4-4.1.9.4 2.4 1.8 2.4 4.7 0 4.1-3.1 7.4-7.2 7.4-4 0-7-3-7-7 0-3.4 2.2-6 4.4-8.1 1.7-1.6 3.5-3.1 4.8-3.5z"/></svg>
-            Hot 30d
-          </button>
-          <button type="button" id="tDeals" class="chip-toggle deal">50% First Table &amp; EatClub</button>
-          <button type="button" id="tOpen" class="chip-toggle active">Still Open Only</button>
-          <button type="button" id="tSaved" class="chip-toggle saved">Saved Only</button>
+      <!-- DESKTOP FULL BAR (>= 768px) -->
+      <div class="desktop-filters">
+        <div class="filter-row-1">
+          <input class="search-input" id="fSearch" type="search" placeholder="Search venues, dishes, suburbs, or @handles..." />
+
+          <label class="select-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="#F59E0B" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.6z"/></svg>
+            <select id="fRating" aria-label="Minimum Google Rating">
+              <option value="0">Any rating</option>
+              <option value="4">4.0+ Google</option>
+              <option value="4.5">4.5+ Google</option>
+              <option value="4.7">4.7+ Elite</option>
+            </select>
+          </label>
+
+          <label class="select-pill">
+            <select id="fSentiment" aria-label="Minimum Sentiment">
+              <option value="0">Any sentiment</option>
+              <option value="80">80%+ positive</option>
+              <option value="88">88%+ beloved</option>
+              <option value="92">92%+ cult tier</option>
+            </select>
+          </label>
+
+          <label class="select-pill">
+            <select id="fRecs" aria-label="Minimum Recommendations">
+              <option value="0">Any recs</option>
+              <option value="2">2+ recs</option>
+              <option value="3">3+ recs</option>
+              <option value="5">5+ recs</option>
+            </select>
+          </label>
+
+          <div class="select-pill">
+            <button type="button" id="gpsBtn" class="gps-mini">Near Me</button>
+            <select id="fDist" aria-label="Max Distance">
+              <option value="">Any dist</option>
+              <option value="0.8">Within 800m</option>
+              <option value="1.5">Within 1.5 km</option>
+              <option value="3">Within 3 km</option>
+              <option value="5">Within 5 km</option>
+            </select>
+          </div>
+
+          <label class="select-pill">
+            <select id="fDietary" aria-label="Dietary and Group Friendly">
+              <option value="all">Any dietary / group</option>
+              <option value="vegetarian">Vegetarian-friendly</option>
+              <option value="halal_friendly">Halal-friendly</option>
+              <option value="gluten_free">Gluten-free</option>
+              <option value="walk_in">Walk-in friendly</option>
+              <option value="groups_6_plus">Groups 6+</option>
+            </select>
+          </label>
+
+          <label class="select-pill">
+            <select id="fSource" aria-label="Source Platform">
+              <option value="all">All sources</option>
+              <option value="x">X / Twitter</option>
+              <option value="tiktok">TikTok</option>
+              <option value="instagram">Instagram</option>
+              <option value="deal">EatClub / First Table</option>
+            </select>
+          </label>
+
+          <label class="select-pill">
+            <select id="fCreator" aria-label="Filter by Person">
+              <option value="all">Any recommender</option>
+            </select>
+          </label>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);">
-          <strong id="matchSummary" style="color:var(--ink);">0 places</strong>
-          <button type="button" id="resetFiltersBtn" style="border:0;background:none;text-decoration:underline;cursor:pointer;font-size:12px;color:var(--muted);font-weight:600;">Reset</button>
+
+        <div class="filter-row-2">
+          <div class="toggle-group">
+            <button type="button" id="tOpenNow" class="chip-toggle opennow">Open Right Now (Sydney)</button>
+            <button type="button" id="tHot" class="chip-toggle hot">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.7 2.4c.3 2.5-.9 4.4-2.3 5.9-1.2 1.3-2.4 2.7-2.4 5 0 2.5 1.8 4.4 4.2 4.4 2.6 0 4.5-2 4.5-4.7 0-1.6-.6-3-1.4-4.1.9.4 2.4 1.8 2.4 4.7 0 4.1-3.1 7.4-7.2 7.4-4 0-7-3-7-7 0-3.4 2.2-6 4.4-8.1 1.7-1.6 3.5-3.1 4.8-3.5z"/></svg>
+              Hot 30d
+            </button>
+            <button type="button" id="tDeals" class="chip-toggle deal">50% First Table &amp; EatClub</button>
+            <button type="button" id="tOpen" class="chip-toggle active">Still Trading Only</button>
+            <button type="button" id="tSaved" class="chip-toggle saved">Saved Only</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);">
+            <strong id="matchSummary" style="color:var(--ink);">0 places</strong>
+            <button type="button" id="resetFiltersBtn" style="border:0;background:none;text-decoration:underline;cursor:pointer;font-size:12px;color:var(--muted);font-weight:600;">Reset</button>
+          </div>
         </div>
       </div>
 
@@ -457,17 +550,17 @@
           <div>
             <span class="hero-kicker">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="#EA580C" aria-hidden="true"><path d="M12.7 2.4c.3 2.5-.9 4.4-2.3 5.9-1.2 1.3-2.4 2.7-2.4 5 0 2.5 1.8 4.4 4.2 4.4 2.6 0 4.5-2 4.5-4.7 0-1.6-.6-3-1.4-4.1.9.4 2.4 1.8 2.4 4.7 0 4.1-3.1 7.4-7.2 7.4-4 0-7-3-7-7 0-3.4 2.2-6 4.4-8.1 1.7-1.6 3.5-3.1 4.8-3.5z"/></svg>
-              Live Sydney Food Atlas · 63 Venues Open-Checked
+              Live Sydney Hours · Auto Video Reviews · 63 Open-Checked
             </span>
             <h1 class="hero-title">Where Sydney locals &amp; NeurIPS diners actually eat.</h1>
             <p class="hero-copy">
-              Apple-clean clustered vector street map, daily open-status checks (1 closed Haymarket spot already caught), verified Google ratings &amp; sentiment, direct Instagram venue handles, inline TikTok/Reel embeds, 15 real NeurIPS Luma side-events, and 50% off First Table group tables.
+              Clean clustered vector street map, live Sydney opening &amp; busy hours, 39 auto-pulled on-platform food reviews, verified Google ratings &amp; review counts, 15 real NeurIPS Luma side-events, and Timeleft-style Table Drops.
             </p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="btn btn-dark btn-rect" id="heroFullMapBtn">Open Full-Screen Map</button>
-            <button type="button" class="btn btn-rect" id="heroMeetupsBtn">15 Real Side-Events &amp; Tables</button>
-            <a class="btn btn-rect" href="neurips_2026_sydney_food_google_mymaps.kml" download>Download Google Maps KML</a>
+            <button type="button" class="btn btn-dark btn-rect" id="heroFullMapBtn">Full-Screen Map</button>
+            <button type="button" class="btn btn-rose btn-rect" id="heroDropsBtn">Join Table Drops</button>
+            <a class="btn btn-rect" href="neurips_2026_sydney_food_google_mymaps.kml" download>Google Maps KML</a>
           </div>
         </div>
         <div id="timelineMapSlot"></div>
@@ -485,12 +578,12 @@
       <div id="directoryGrid" class="grid-3"></div>
     </section>
 
-    <!-- VIEW: CURATORS -->
+    <!-- VIEW: CURATORS LEADERBOARD -->
     <section id="view-curators" class="stack hidden">
       <div class="panel">
-        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--rose);">Filter By Person</div>
-        <h2 style="margin:4px 0;font-size:20px;font-weight:800;">NeurIPS &amp; Sydney Recommenders</h2>
-        <p style="margin:0;font-size:12px;color:var(--muted);">Click any person to filter the entire map and directory to their exact picks. Profile pictures load live from X via Unavatar with crisp fallbacks.</p>
+        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--rose);">Creator Leaderboard &amp; Shareable Ranked Lists</div>
+        <h2 style="margin:4px 0;font-size:20px;font-weight:800;">Top NeurIPS &amp; Sydney Food Recommenders</h2>
+        <p style="margin:0;font-size:12px;color:var(--muted);">Tap any recommender to filter the entire map to their picks, or copy a shareable list link (<code>?creator=@handle</code>).</p>
       </div>
       <div id="curatorsGrid" class="grid-3"></div>
     </section>
@@ -502,7 +595,7 @@
           <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--rose);">Real NeurIPS Side-Events &amp; Group Tables</div>
           <h2 style="margin:4px 0;font-size:20px;font-weight:800;">NeurIPS 2026 Sydney Luma Events &amp; Host Group Tables</h2>
           <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
-            All 15 official side-events link directly to their real Luma RSVP page. Hosting a 50% off First Table or EatClub group booking? Publish a table below (host attends per venue terms) or share your host referral link.
+            All 15 official side-events link directly to their real Luma RSVP page. Hosting a 50% off First Table or EatClub group booking? Publish a table below (host attends per venue terms).
           </p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -511,11 +604,8 @@
         </div>
       </div>
 
-      <form id="meetupComposer" class="panel hidden" style="display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <strong style="font-size:14px;">Host a Group Table (Standard, First Table 50% Off, or EatClub)</strong>
-          <span style="font-size:11px;color:var(--muted);">Note: First Table requires the booking holder to attend the table.</span>
-        </div>
+      <form id="meetupComposer" class="panel hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <strong style="font-size:14px;">Host a Group Table (Standard, First Table 50% Off, or EatClub)</strong>
         <div class="action-2">
           <input id="mTitle" class="search-input" required placeholder="Title (e.g. RL & Agents Early First Table)" />
           <select id="mVenue" class="search-input"></select>
@@ -536,59 +626,90 @@
       <div id="meetupsList" class="stack"></div>
     </section>
 
-    <!-- VIEW: SNAPSHOTS (Maple Style) -->
+    <!-- VIEW: SNAPSHOTS -->
     <section id="view-snapshots" class="stack hidden">
-      <div class="panel" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-        <div>
-          <span class="script-logo" style="font-size:24px;">maple style</span>
-          <h2 style="margin:2px 0 4px;font-size:20px;font-weight:800;">IRL Food &amp; Table Snapshots</h2>
-          <p style="margin:0;font-size:12px;color:var(--muted);">Candid food shots from verified Sydney spots. Click any card to inspect the venue, reviews, and walking route.</p>
-        </div>
+      <div class="panel">
+        <span class="script-logo" style="font-size:24px;">maple style</span>
+        <h2 style="margin:2px 0 4px;font-size:20px;font-weight:800;">IRL Food &amp; Table Snapshots</h2>
+        <p style="margin:0;font-size:12px;color:var(--muted);">Candid food shots from verified Sydney spots. Tap any card to inspect opening hours, videos, and walking route.</p>
       </div>
       <div id="snapshotsGrid" class="grid-3"></div>
     </section>
 
-    <!-- VIEW: TABLE MATCH (Checkmate Style) -->
+    <!-- VIEW: TIMELEFT-STYLE NEURIPS WEEK TABLE DROPS -->
     <section id="view-match" class="stack hidden">
       <div class="panel">
-        <div style="font-size:11px;font-weight:600;color:var(--muted);">Quiet by design · Activity first · Small 4-person tables</div>
-        <h2 style="margin:6px 0 4px;font-size:24px;font-weight:800;">Table Match</h2>
-        <p style="margin:0 0 14px;font-size:12px;color:var(--muted);max-width:620px;line-height:1.5;">
-          Inspired by LA Chess Club &amp; Checkmate: pick your cuisine, dining window, and table size to match with 3 other NeurIPS attendees heading to the same Sydney neighbourhood.
+        <div style="font-size:11px;font-weight:700;color:var(--rose);">Timeleft-style Conference Drops · Mon Dec 7 - Sat Dec 12 · Secret table revealed 2h prior</div>
+        <h2 style="margin:6px 0 4px;font-size:24px;font-weight:800;">NeurIPS Week Table Drops</h2>
+        <p style="margin:0 0 14px;font-size:12px;color:var(--muted);max-width:650px;line-height:1.5;">
+          Built for 1-week conference visitors: drops run 3 times daily (Coffee, Lunch, Dinner). Tell us what area you are staying in and what you are looking for, and get matched with 3-5 compatible attendees nearby.
         </p>
-        <form id="matchForm" style="display:flex;flex-direction:column;gap:12px;">
+        <form id="matchForm" style="display:flex;flex-direction:column;gap:10px;">
           <div class="action-2">
             <input id="tmName" class="search-input" required placeholder="Your name or @handle" />
-            <select id="tmCuisine" class="search-input"></select>
-            <select id="tmWindow" class="search-input">
-              <option>Mon Dec 7 · 8:00 AM Coffee Walk</option>
-              <option>Tue Dec 8 · 6:30 PM Dinner</option>
-              <option>Wed Dec 9 · 12:30 PM Lunch Walk</option>
-              <option>Thu Dec 10 · 7:30 PM Late Dinner</option>
-              <option>Fri Dec 11 · 5:30 PM Early First Table</option>
+            <select id="tmArea" class="search-input">
+              <option>Darling Harbour / ICC Sydney</option>
+              <option>CBD / Barangaroo / Circular Quay</option>
+              <option>Haymarket / Chinatown / Ultimo</option>
+              <option>Surry Hills / Darlinghurst</option>
+              <option>Pyrmont / Glebe</option>
+              <option>Newtown / Marrickville / Inner West</option>
+              <option>Bondi / Coogee / Eastern Suburbs</option>
             </select>
+            <select id="tmLooking" class="search-input">
+              <option>Casual research chat (no pitch decks)</option>
+              <option>Founders, AI infra &amp; engineering</option>
+              <option>Foodie deep-dive (split best dishes)</option>
+              <option>Solo traveller friendly table</option>
+              <option>Post-poster late-night bite &amp; drinks</option>
+              <option>Quiet 1-on-1 specialty coffee</option>
+            </select>
+            <select id="tmWindow" class="search-input">
+              <option>Mon Dec 7 · 8:00 AM Coffee Drop</option>
+              <option>Mon Dec 7 · 7:00 PM Dinner Drop</option>
+              <option>Tue Dec 8 · 12:30 PM Lunch Drop</option>
+              <option selected>Tue Dec 8 · 7:00 PM Dinner Drop</option>
+              <option>Wed Dec 9 · 12:30 PM Lunch Drop</option>
+              <option>Wed Dec 9 · 7:00 PM Dinner Drop</option>
+              <option>Thu Dec 10 · 7:30 PM Late Dinner Drop</option>
+              <option>Fri Dec 11 · 5:30 PM First Table 50% Drop</option>
+              <option>Sat Dec 12 · 10:00 AM Post-NeurIPS Brunch Drop</option>
+            </select>
+            <select id="tmCuisine" class="search-input"></select>
             <select id="tmSize" class="search-input">
               <option value="2">2 seats (1-on-1)</option>
               <option value="4" selected>4 seats (Ideal First Table)</option>
-              <option value="6">6 seats (Banquet)</option>
+              <option value="6">6 seats (Timeleft style)</option>
+            </select>
+            <select id="tmBudget" class="search-input">
+              <option value="$">$ Casual ($15-30 AUD)</option>
+              <option value="$$" selected>$$ Mid-range ($35-70 AUD)</option>
+              <option value="$$$">$$$ Splurge / Steak ($80+)</option>
+            </select>
+            <select id="tmDietary" class="search-input">
+              <option>No restrictions</option>
+              <option>Vegetarian</option>
+              <option>Vegan</option>
+              <option>Halal-friendly</option>
+              <option>Gluten-free</option>
             </select>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="tmNote" class="search-input" placeholder="Optional note (e.g. Working on agents, down for spicy laksa)" />
-            <button type="submit" class="btn btn-dark btn-rect">Join Table Match Pool</button>
+            <input id="tmNote" class="search-input" placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)" />
+            <button type="submit" class="btn btn-dark btn-rect">Join This Drop</button>
           </div>
         </form>
       </div>
       <div id="matchList" class="grid-3"></div>
     </section>
 
-    <!-- VIEW: DEALS & RESTAURANT CLAIMS -->
+    <!-- VIEW: DEALS -->
     <section id="view-deals" class="stack hidden">
       <div class="panel" style="background:var(--sage-soft);border-color:#A7F3D0;">
         <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);">EatClub &amp; First Table Partners</div>
         <h2 style="margin:4px 0 6px;font-size:20px;font-weight:800;">50% Off First Table &amp; Off-Peak EatClub Deals</h2>
         <p style="margin:0 0 12px;font-size:12px;color:#065F46;max-width:680px;line-height:1.5;">
-          Referral-ready partner links below (set your personal First Table / EatClub invite URL via Settings or deploy the full-stack Next.js app with env vars).
+          Referral-ready partner links below (configure your personal First Table / EatClub invite URL inside Saved Settings).
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener" class="btn btn-sage btn-rect">First Table Sydney · Host Referral</a>
@@ -599,15 +720,39 @@
     </section>
   </main>
 
-  <!-- Single Shared MapLibre GL Map (re-parented cleanly between Timeline and Full Map!) -->
+  <!-- MOBILE FIXED BOTTOM NAV BAR -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile quick tabs">
+    <button type="button" class="mb-btn active" data-mb-tab="timeline">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12.7 2.4c.3 2.5-.9 4.4-2.3 5.9-1.2 1.3-2.4 2.7-2.4 5 0 2.5 1.8 4.4 4.2 4.4 2.6 0 4.5-2 4.5-4.7 0-1.6-.6-3-1.4-4.1.9.4 2.4 1.8 2.4 4.7 0 4.1-3.1 7.4-7.2 7.4-4 0-7-3-7-7 0-3.4 2.2-6 4.4-8.1 1.7-1.6 3.5-3.1 4.8-3.5z"/></svg>
+      <span>Explore</span>
+    </button>
+    <button type="button" class="mb-btn" data-mb-tab="map">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span>Map</span>
+    </button>
+    <button type="button" class="mb-btn" data-mb-tab="match">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="3"/><circle cx="16" cy="10" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7 0"/></svg>
+      <span>Drops</span>
+    </button>
+    <button type="button" class="mb-btn" data-mb-tab="meetups">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
+      <span>Meetups</span>
+    </button>
+    <button type="button" class="mb-btn" data-mb-tab="saved">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.4 4.6a5.4 5.4 0 0 0-7.6 0L12 5.4l-.8-.8a5.4 5.4 0 0 0-7.6 7.6l.8.8L12 20.6l7.6-7.6.8-.8a5.4 5.4 0 0 0 0-7.6z"/></svg>
+      <span>Saved</span>
+    </button>
+  </nav>
+
+  <!-- Shared MapLibre GL Map -->
   <div id="mapParking" class="hidden">
     <div class="map-shell" id="mapShell">
       <div id="vectorMap" class="map-canvas"></div>
       <div class="map-legend">
         <span><span class="dot" style="background:var(--flame);"></span> Hot 30d</span>
-        <span><span class="dot" style="background:var(--rose);"></span> Recommended</span>
+        <span><span class="dot" style="background:var(--rose);"></span> Rec</span>
         <span><span class="dot" style="background:var(--sage);"></span> Deal</span>
-        <span><span class="dot" style="background:var(--ink);"></span> Multi-spot cluster</span>
+        <span><span class="dot" style="background:var(--ink);"></span> Cluster</span>
       </div>
       <div class="map-style-bar">
         <button type="button" class="map-style-btn active" data-style="positron">Minimal</button>
@@ -617,12 +762,32 @@
     </div>
   </div>
 
-  <!-- Venue Detail Slide-Over Sheet -->
+  <!-- Mobile Filter Bottom Sheet -->
+  <div class="modal-wrap" id="mobileFilterModal" role="dialog" aria-modal="true">
+    <div class="modal-box" style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:17px;font-weight:800;">Filter Sydney Spots</h3>
+        <button type="button" id="resetFiltersMobBtn" style="border:0;background:none;color:var(--rose);font-size:12px;font-weight:700;text-decoration:underline;">Reset all</button>
+      </div>
+      <div class="action-2">
+        <select id="mfRating" class="search-input"><option value="0">Any Google rating</option><option value="4">4.0+ Google</option><option value="4.5">4.5+ Google</option><option value="4.7">4.7+ Elite</option></select>
+        <select id="mfSentiment" class="search-input"><option value="0">Any sentiment</option><option value="80">80%+ positive</option><option value="88">88%+ beloved</option><option value="92">92%+ cult tier</option></select>
+        <select id="mfRecs" class="search-input"><option value="0">Any recs</option><option value="2">2+ recs</option><option value="3">3+ recs</option><option value="5">5+ recs</option></select>
+        <select id="mfDist" class="search-input"><option value="">Any distance</option><option value="0.8">Within 800m</option><option value="1.5">Within 1.5 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select>
+        <select id="mfDietary" class="search-input"><option value="all">Any dietary / group</option><option value="vegetarian">Vegetarian</option><option value="halal_friendly">Halal-friendly</option><option value="gluten_free">Gluten-free</option><option value="walk_in">Walk-in friendly</option><option value="groups_6_plus">Groups 6+</option></select>
+        <select id="mfSource" class="search-input"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="deal">EatClub / First Table</option></select>
+      </div>
+      <select id="mfCreator" class="search-input"></select>
+      <button type="button" id="applyMobFiltersBtn" class="btn btn-dark btn-rect" style="width:100%;">Show Matching Spots</button>
+    </div>
+  </div>
+
+  <!-- Venue Detail Sheet -->
   <div class="overlay" id="venueOverlay" role="dialog" aria-modal="true">
     <div class="sheet" id="venueSheet"></div>
   </div>
 
-  <!-- Sync TikTok / IG Modal -->
+  <!-- Sync TikTok / IG Modal + iOS Share-Sheet Recipe -->
   <div class="modal-wrap" id="importModal" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
@@ -632,15 +797,15 @@
         </div>
         <button type="button" id="closeImportModal" class="btn" style="padding:4px 10px;">x</button>
       </div>
-      <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;">
-        Paste any TikTok video URL (<code>tiktok.com/@.../video/ID</code>) or Instagram Reel URL (<code>instagram.com/reel/CODE</code>) and choose the Sydney venue to embed the player right on its card and save it to your list.
-      </p>
       <form id="importForm" style="display:flex;flex-direction:column;gap:10px;">
         <input id="impUrl" type="url" required class="search-input" placeholder="https://www.tiktok.com/@creator/video/..." />
         <select id="impVenue" class="search-input"></select>
         <button type="submit" class="btn btn-rose btn-rect">Embed Video &amp; Save Venue</button>
       </form>
-      <div id="impStatus" style="margin-top:10px;font-size:12px;font-weight:600;color:var(--sage);"></div>
+      <div id="impStatus" style="margin-top:8px;font-size:12px;font-weight:600;color:var(--sage);"></div>
+      <div style="margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11px;line-height:1.5;">
+        <strong>iPhone 1-Tap Share-Sheet Shortcut:</strong> In Apple Shortcuts, enable "Show in Share Sheet (URLs)" with 1 action: <em>Get Contents of URL</em> (POST JSON <code>{"url": Shortcut Input}</code>) pointed at your Vercel full-stack deployment <code>/api/parse-social</code>.
+      </div>
     </div>
   </div>
 
@@ -655,7 +820,7 @@
         <button type="button" id="closeAccountModal" class="btn" style="padding:4px 10px;">x</button>
       </div>
       <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;">
-        Your Saved Places, RSVPs, and embedded videos are stored on this device. For cross-device login sync (phone + laptop), deploy the full-stack Next.js + Supabase bundle in <code>fullstack/</code>. You can also set your personal First Table / EatClub referral links below:
+        Saved Places and embeds persist on this device. For cross-device login sync, deploy the Next.js + Supabase app in <code>fullstack/</code>. Configure your personal First Table / EatClub referral links below:
       </p>
       <form id="refForm" style="display:flex;flex-direction:column;gap:8px;">
         <label style="font-size:11px;font-weight:700;">First Table Referral URL
@@ -684,12 +849,17 @@
       dark: 'https://tiles.openfreemap.org/styles/dark'
     };
 
+    const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const BUSY_LABELS = ['6a','7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p','6p','7p','8p','9p','10p'];
+    const DIET_LABELS = { vegetarian:'Veg', halal_friendly:'Halal', gluten_free:'GF', walk_in:'Walk-in', groups_6_plus:'Groups 6+' };
+
     const state = {
       tab: 'timeline',
       search: '',
       cuisine: 'All',
       source: 'all',
       creator: 'all',
+      dietary: 'all',
       minRating: 0,
       minSentiment: 0,
       minRecs: 0,
@@ -697,19 +867,99 @@
       hotOnly: false,
       dealsOnly: false,
       openOnly: true,
+      openNowOnly: false,
       savedOnly: false,
       userLoc: null,
       mapStyle: 'positron',
       saved: new Set(JSON.parse(localStorage.getItem('st_saved_v4') || '[]')),
       rsvps: JSON.parse(localStorage.getItem('st_rsvps_v4') || '{}'),
       userMeetups: JSON.parse(localStorage.getItem('st_meetups_v4') || '[]'),
-      userMatches: JSON.parse(localStorage.getItem('st_matches_v4') || '[]'),
+      userMatches: JSON.parse(localStorage.getItem('st_matches_v5') || '[]'),
       userMedia: JSON.parse(localStorage.getItem('st_media_v4') || '{}'),
       refs: JSON.parse(localStorage.getItem('st_refs_v4') || '{"ft":"https://www.firsttable.com.au/sydney","ec":"https://eatclub.com.au/sydney"}')
     };
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const byId = new Map(VENUES.map(v => [v.id, v]));
+
+    function fmtHour(h) {
+      const n = ((h % 24) + 24) % 24, hr = Math.floor(n), mn = Math.round((n - hr) * 60);
+      const ap = hr >= 12 ? 'PM' : 'AM', h12 = hr % 12 === 0 ? 12 : hr % 12;
+      return mn === 0 ? `${h12}:00 ${ap}` : `${h12}:${String(mn).padStart(2,'0')} ${ap}`;
+    }
+
+    function getSydneyClock() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+        const wd = (parts.find(p => p.type === 'weekday') || {}).value || 'Sun';
+        const hr = Number((parts.find(p => p.type === 'hour') || {}).value || 12) % 24;
+        const mn = Number((parts.find(p => p.type === 'minute') || {}).value || 0);
+        const idx = Math.max(0, DAY_NAMES.findIndex(d => wd.startsWith(d)));
+        return { dayIndex: idx, hourFloat: hr + mn / 60, hourInt: hr, label: `${fmtHour(hr + mn/60)} Sydney` };
+      } catch {
+        const d = new Date();
+        return { dayIndex: d.getDay(), hourFloat: d.getHours() + d.getMinutes()/60, hourInt: d.getHours(), label: fmtHour(d.getHours()) };
+      }
+    }
+
+    function hoursMetaFor(v) {
+      if (v.hours_schedule && v.hours_summary) {
+        return {
+          summary: v.hours_summary, schedule: v.hours_schedule, verified: !!v.hours_verified,
+          busy_peak: v.busy_peak || '12:30 PM - 2:00 PM & 6:30 PM - 8:30 PM',
+          quiet_window: v.quiet_window || 'Early opening or mid-afternoon',
+          busy_bars: v.busy_bars || [0,0,0,0,0,45,85,80,40,25,35,65,95,90,65,35,0]
+        };
+      }
+      const c = (v.cuisine || '').toLowerCase();
+      if (c.includes('coffee') || c.includes('brunch') || c.includes('bakery')) {
+        return {
+          summary: 'Typical cafe hours: 7:00 AM - 3:00 PM (verify on Maps)', verified: false,
+          schedule: {'0':[[7.5,15]],'1':[[7,15]],'2':[[7,15]],'3':[[7,15]],'4':[[7,15]],'5':[[7,15]],'6':[[7.5,15]]},
+          busy_peak: '8:30 AM - 11:30 AM', quiet_window: '7:00 AM - 8:00 AM or after 1:30 PM',
+          busy_bars: [0,35,75,95,90,75,60,45,20,0,0,0,0,0,0,0,0]
+        };
+      }
+      if (c.includes('pub') || c.includes('wine') || c.includes('bar')) {
+        return {
+          summary: 'Typical bar hours: 4:00 PM - 12:00 AM (verify on Maps)', verified: false,
+          schedule: {'0':[[14,22]],'1':[[16,24]],'2':[[16,24]],'3':[[16,24]],'4':[[16,24]],'5':[[15,25]],'6':[[15,25]]},
+          busy_peak: '7:30 PM - 11:00 PM', quiet_window: '4:30 PM - 6:30 PM',
+          busy_bars: [0,0,0,0,0,0,0,0,0,0,35,60,75,90,100,95,80]
+        };
+      }
+      if (c.includes('gelato') || c.includes('dessert')) {
+        return {
+          summary: 'Typical dessert hours: 12:00 PM - 10:30 PM (verify on Maps)', verified: false,
+          schedule: {'0':[[12,22.5]],'1':[[12,22.5]],'2':[[12,22.5]],'3':[[12,22.5]],'4':[[12,22.5]],'5':[[12,23]],'6':[[12,23]]},
+          busy_peak: '8:00 PM - 10:00 PM', quiet_window: '2:00 PM - 5:00 PM',
+          busy_bars: [0,0,0,0,0,0,35,45,45,45,50,60,70,85,100,90,55]
+        };
+      }
+      return {
+        summary: 'Typical dining hours: 11:30 AM - 9:30 PM (verify on Maps)', verified: false,
+        schedule: {'0':[[11.5,21.5]],'1':[[11.5,21.5]],'2':[[11.5,21.5]],'3':[[11.5,21.5]],'4':[[11.5,21.5]],'5':[[11.5,22]],'6':[[11.5,22]]},
+        busy_peak: '12:15 PM - 1:45 PM & 6:30 PM - 8:30 PM', quiet_window: '2:30 PM - 5:30 PM',
+        busy_bars: [0,0,0,0,0,45,85,80,40,25,35,65,95,90,65,35,0]
+      };
+    }
+
+    function openStatusFor(v) {
+      if (v.business_status === 'CLOSED_PERMANENTLY') return { open: false, label: 'Permanently closed' };
+      const clk = getSydneyClock(), meta = hoursMetaFor(v);
+      const today = meta.schedule[String(clk.dayIndex)] || [];
+      const prev = meta.schedule[String((clk.dayIndex + 6) % 7)] || [];
+      for (const [s, e] of prev) {
+        if (e > 24 && clk.hourFloat < e - 24) return { open: true, label: `Open now · until ${fmtHour(e)}` };
+      }
+      for (const [s, e] of today) {
+        if (clk.hourFloat >= s && clk.hourFloat < e) return { open: true, label: `Open now · until ${fmtHour(e)}` };
+      }
+      const next = today.find(([s]) => s > clk.hourFloat);
+      if (next) return { open: false, label: `Closed · Opens ${fmtHour(next[0])}` };
+      const nd = (clk.dayIndex + 1) % 7, tom = meta.schedule[String(nd)] || [];
+      return { open: false, label: tom[0] ? `Closed · Opens ${DAY_NAMES[nd]} ${fmtHour(tom[0][0])}` : 'Closed today' };
+    }
 
     function haversineKm(lat1, lng1, lat2, lng2) {
       const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
@@ -757,7 +1007,9 @@
       return VENUES.filter(v => {
         if (v.tier === 'hq') return state.tab === 'map';
         if (state.openOnly && v.business_status === 'CLOSED_PERMANENTLY') return false;
+        if (state.openNowOnly && !openStatusFor(v).open) return false;
         if (state.cuisine !== 'All' && v.cuisine !== state.cuisine) return false;
+        if (state.dietary !== 'all' && !(v.dietary_tags || []).includes(state.dietary)) return false;
         if (state.source !== 'all') {
           if (state.source === 'deal') { if (!v.deal) return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
@@ -769,9 +1021,7 @@
         if (state.hotOnly && !v.hot_30d) return false;
         if (state.dealsOnly && !v.deal) return false;
         if (state.savedOnly && !state.saved.has(v.id)) return false;
-        if (state.maxDistKm !== null) {
-          if (haversineKm(origin.lat, origin.lng, v.lat, v.lng) > state.maxDistKm) return false;
-        }
+        if (state.maxDistKm !== null && haversineKm(origin.lat, origin.lng, v.lat, v.lng) > state.maxDistKm) return false;
         if (q) {
           const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips || ''} ${(v.pros || []).join(' ')} ${(v.handles || []).map(h => h.handle).join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -786,7 +1036,9 @@
       const distLbl = km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
       const isSaved = state.saved.has(v.id);
       const isClosed = v.business_status === 'CLOSED_PERMANENTLY';
+      const os = openStatusFor(v);
       const handles = (v.handles || []).slice(0, 3);
+      const vidCount = (v.youtube_videos || []).length + (state.userMedia[v.id] || []).length;
       return `
         <article class="vcard ${isClosed ? 'closed' : ''}" data-open-venue="${esc(v.id)}">
           <div>
@@ -807,7 +1059,7 @@
                   ${isClosed ? `<span class="badge badge-red">Closed</span>` : ''}
                   ${v.deal ? `<span class="badge badge-sage">${esc(v.deal.badge)}</span>` : ''}
                 </div>
-                <button type="button" class="btn" style="padding:3px 9px;${isSaved ? 'background:var(--rose);border-color:var(--rose);color:#fff;' : ''}" data-save-venue="${esc(v.id)}">${isSaved ? 'Saved' : 'Save'}</button>
+                <button type="button" class="btn" style="padding:3px 9px;min-height:30px;${isSaved ? 'background:var(--rose);border-color:var(--rose);color:#fff;' : ''}" data-save-venue="${esc(v.id)}">${isSaved ? 'Saved' : 'Save'}</button>
               </div>
             `}
             <div class="vmeta">
@@ -815,11 +1067,17 @@
               <span>${esc(v.neighborhood)} · ${distLbl}</span>
             </div>
             <h3 class="vname">${esc(v.name)}</h3>
+            <div class="vopen">
+              <span class="dot" style="width:6px;height:6px;background:${os.open ? '#10B981' : isClosed ? '#DC2626' : '#9CA3AF'};"></span>
+              <span style="color:${os.open ? '#065F46' : 'var(--muted)'};font-weight:${os.open ? '700' : '500'};">${esc(os.label)}</span>
+            </div>
             <div class="vmetrics">
               ${v.citations > 0 ? `<span class="badge badge-ink">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
               ${v.google_rating ? `<span class="badge badge-star">${starSvg} ${Number(v.google_rating).toFixed(1)}${v.google_reviews_label ? ` (${esc(v.google_reviews_label)})` : ''}</span>` : ''}
-              ${v.sentiment_score ? `<span class="badge badge-sent">${v.sentiment_score}% ${esc(v.sentiment_label || 'Positive')}</span>` : ''}
+              ${v.sentiment_score ? `<span class="badge badge-sent">${v.sentiment_score}%</span>` : ''}
+              ${vidCount > 0 ? `<span class="badge badge-vid">${vidCount} video${vidCount > 1 ? 's' : ''}</span>` : ''}
             </div>
+            ${(v.dietary_tags || []).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">${v.dietary_tags.slice(0,3).map(t => `<span style="font-size:10px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);">${esc(DIET_LABELS[t] || t)}</span>`).join('')}</div>` : ''}
             <p class="vtip">${v.pros && v.pros[0] ? `Standout: ${esc(v.pros[0])}. ` : ''}${esc(v.tips || '')}</p>
           </div>
           <div class="vfoot">
@@ -838,7 +1096,6 @@
         </article>`;
     }
 
-    // Build Cuisine Chips & Creator Select once
     const cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
     const creatorMap = new Map();
     VENUES.forEach(v => (v.handles || []).forEach(h => {
@@ -848,8 +1105,9 @@
     }));
     const sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
 
-    document.getElementById('fCreator').innerHTML = '<option value="all">Any recommender</option>' +
-      sortedCreators.map(([h, list]) => `<option value="${esc(h)}">${esc(h)} (${list.length})</option>`).join('');
+    const creatorOpts = '<option value="all">Any recommender</option>' + sortedCreators.map(([h, list]) => `<option value="${esc(h)}">${esc(h)} (${list.length})</option>`).join('');
+    document.getElementById('fCreator').innerHTML = creatorOpts;
+    document.getElementById('mfCreator').innerHTML = creatorOpts;
     document.getElementById('tmCuisine').innerHTML = cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     const venueOpts = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`).join('');
     document.getElementById('mVenue').innerHTML = venueOpts;
@@ -861,9 +1119,8 @@
         cuisines.map(c => `<button type="button" class="cuisine-pill ${state.cuisine === c ? 'active' : ''}" data-cuisine="${esc(c)}">${cuisineSvg(c)}<span>${esc(c)}</span></button>`).join('');
     }
 
-    // MapLibre GL Vector Map (OpenFreeMap Positron / Liberty / Dark)
-    let map = null;
-    let mapLoaded = false;
+    // MapLibre GL Vector Map
+    let map = null, mapLoaded = false;
 
     function buildGeoJson(list) {
       return {
@@ -975,8 +1232,14 @@
     function openVenueSheet(v) {
       const isClosed = v.business_status === 'CLOSED_PERMANENTLY';
       const isSaved = state.saved.has(v.id);
+      const os = openStatusFor(v);
+      const hm = hoursMetaFor(v);
+      const clk = getSydneyClock();
+      const ytVids = v.youtube_videos || [];
       const customMedia = state.userMedia[v.id] || [];
+      const totalVids = ytVids.length + customMedia.length;
       const reviews = v.featured_reviews || [];
+
       const sheet = document.getElementById('venueSheet');
       sheet.innerHTML = `
         <div class="sheet-head">
@@ -986,74 +1249,102 @@
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn ${isSaved ? 'btn-rose' : ''}" id="sheetSaveBtn">${isSaved ? 'Saved' : 'Save'}</button>
-            <button type="button" class="btn" id="sheetCloseBtn" style="padding:5px 11px;">x</button>
+            <button type="button" class="btn" id="sheetCloseBtn" style="padding:5px 12px;">x</button>
           </div>
         </div>
         <div class="sheet-body">
           ${isClosed ? `<div class="banner-closed"><strong>Flagged Closed (${esc(v.last_verified_label)})</strong><br/>Our daily open-status check caught that this venue is no longer trading.</div>` : `
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              <span class="banner-open">${esc(v.last_verified_label || 'Open · Verified Dec 2026')}</span>
-              ${v.hot_30d ? `<span class="badge badge-flame-soft" style="padding:4px 10px;font-size:11px;">${flameSvg} Hot in past 30 days</span>` : ''}
+              <span class="banner-open" style="${os.open ? '' : 'background:#F5F5F4;border-color:var(--line);color:var(--muted);'}">${esc(os.label)}</span>
+              ${v.hot_30d ? `<span class="badge badge-flame-soft" style="padding:4px 10px;font-size:11px;">${flameSvg} Hot 30d</span>` : ''}
             </div>
           `}
           <div>
-            <h2 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-0.02em;">${esc(v.name)}</h2>
+            <h2 style="margin:0;font-size:23px;font-weight:800;letter-spacing:-0.02em;">${esc(v.name)}</h2>
             <p style="margin:4px 0 0;font-size:13px;color:var(--muted);">${esc(v.address)} · ${esc(v.transit_label || '')}</p>
           </div>
-          ${v.photo_b64 ? `<img src="${v.photo_b64}" alt="${esc(v.name)}" style="width:100%;height:200px;object-fit:cover;border-radius:14px;border:1px solid var(--line);" />` : ''}
-          <div class="stat-3">
-            <div class="panel" style="padding:11px;">
-              <div style="font-size:11px;color:var(--muted);">Google Rating</div>
-              <div style="font-size:18px;font-weight:800;margin-top:2px;">${v.google_rating ? Number(v.google_rating).toFixed(1) : 'N/A'}</div>
-              <div style="font-size:10px;color:var(--muted);">${v.google_reviews_label ? esc(v.google_reviews_label) + ' reviews' : 'Live sync'}</div>
+          ${v.photo_b64 ? `<img src="${v.photo_b64}" alt="${esc(v.name)}" style="width:100%;height:195px;object-fit:cover;border-radius:14px;border:1px solid var(--line);" />` : ''}
+
+          <div class="stat-4">
+            <div class="panel" style="padding:10px;">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Google Maps</div>
+              <div style="font-size:16px;font-weight:800;margin-top:2px;">${v.google_rating ? Number(v.google_rating).toFixed(1) : 'N/A'}</div>
+              <div style="font-size:10px;color:var(--muted);">${v.google_reviews ? Number(v.google_reviews).toLocaleString() + ' reviews' : (v.google_reviews_label ? esc(v.google_reviews_label) + ' reviews' : 'Places sync')}</div>
             </div>
-            <div class="panel" style="padding:11px;">
-              <div style="font-size:11px;color:var(--muted);">Sentiment</div>
-              <div style="font-size:18px;font-weight:800;margin-top:2px;">${v.sentiment_score ? v.sentiment_score + '%' : 'Tracked'}</div>
+            <div class="panel" style="padding:10px;">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Sentiment</div>
+              <div style="font-size:16px;font-weight:800;margin-top:2px;">${v.sentiment_score ? v.sentiment_score + '%' : 'Tracked'}</div>
               <div style="font-size:10px;color:var(--muted);">${esc(v.sentiment_label || 'Verified')}</div>
             </div>
-            <div class="panel" style="padding:11px;">
-              <div style="font-size:11px;color:var(--muted);">Recommendations</div>
-              <div style="font-size:18px;font-weight:800;margin-top:2px;">${v.citations > 0 ? v.citations + 'x' : 'Featured'}</div>
-              <div style="font-size:10px;color:var(--muted);">${esc(v.price || v.neighborhood)}</div>
+            <div class="panel" style="padding:10px;">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">TikTok / Video</div>
+              <div style="font-size:16px;font-weight:800;margin-top:2px;">${totalVids > 0 ? totalVids + ' live' : (v.citations > 0 ? v.citations + 'x X' : 'Live')}</div>
+              <div style="font-size:10px;color:var(--muted);">${(v.sources || []).includes('tiktok') ? 'Viral buzz' : 'Search live'}</div>
+            </div>
+            <div class="panel" style="padding:10px;">
+              <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Instagram</div>
+              <div style="font-size:13px;font-weight:800;margin-top:4px;color:var(--rose);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.instagram_handle ? '@' + esc(v.instagram_handle) : 'Tag feed'}</div>
+              <div style="font-size:10px;color:var(--muted);">${v.citations > 0 ? v.citations + 'x X recs' : 'Direct app'}</div>
+            </div>
+          </div>
+
+          <!-- Opening Hours & Busy Hours Bar Chart -->
+          <div class="panel" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);">Opening Hours &amp; Busy Times (${esc(clk.label)})</span>
+              <span class="badge badge-sent">${hm.verified ? 'Verified Hours' : 'Typical Hours'}</span>
+            </div>
+            <div style="font-size:12px;font-weight:600;color:var(--ink);">${esc(hm.summary)}</div>
+            <div class="busy-chart">
+              ${hm.busy_bars.map((val, idx) => {
+                const hr = 6 + idx;
+                const cls = hr === clk.hourInt ? 'busy-bar now' : val >= 85 ? 'busy-bar peak' : val === 0 ? 'busy-bar zero' : 'busy-bar';
+                return `<div class="${cls}" style="height:${Math.max(8, val)}%;" title="${BUSY_LABELS[idx]}: ${val}% busy"></div>`;
+              }).join('')}
+            </div>
+            <div class="mono" style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);">
+              <span>6a</span><span>9a</span><span>12p</span><span>3p</span><span>6p</span><span>9p</span>
+            </div>
+            <div class="action-2" style="font-size:11px;">
+              <div style="background:var(--flame-soft);border:1px solid #FED7AA;border-radius:10px;padding:7px 9px;color:#9A3412;"><strong>Peak rush:</strong> ${esc(hm.busy_peak)}</div>
+              <div style="background:var(--sage-soft);border:1px solid #A7F3D0;border-radius:10px;padding:7px 9px;color:#065F46;"><strong>Best walk-in:</strong> ${esc(hm.quiet_window)}</div>
             </div>
           </div>
 
           <div class="action-2">
-            <a href="${esc(v.urls.google_maps)}" target="_blank" rel="noopener" class="btn btn-dark btn-rect">Open Exact Pin (Google Maps)</a>
-            <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-rect">Walk Directions from Here</a>
-            <a href="${esc(v.urls.instagram_direct)}" target="_blank" rel="noopener" class="btn btn-rect" style="background:var(--rose-soft);border-color:#FBCFE8;color:#9D174D;">${v.instagram_handle ? 'Instagram @' + esc(v.instagram_handle) : 'Open Instagram Tag'}</a>
-            <a href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener" class="btn btn-rect">Search TikTok Videos</a>
+            <a href="${esc(v.urls.google_maps)}" target="_blank" rel="noopener" class="btn btn-dark btn-rect">Exact Pin (Google Maps)</a>
+            <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-rect">Walk from Here</a>
+            <a href="${esc(v.urls.instagram_direct)}" target="_blank" rel="noopener" class="btn btn-rect" style="background:var(--rose-soft);border-color:#FBCFE8;color:#9D174D;">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
+            <a href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener" class="btn btn-rect">Search TikToks</a>
           </div>
 
-          ${v.deal ? `
-            <div class="panel" style="background:var(--sage-soft);border-color:#A7F3D0;">
-              <div style="font-size:12px;font-weight:800;color:var(--sage);">${esc(v.deal.badge)}</div>
-              <p style="margin:6px 0 10px;font-size:12px;color:#065F46;line-height:1.5;">${esc(v.deal.detail)}</p>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                ${(v.deal.platforms || []).map(p => `<a href="${esc(dealUrl(p))}" target="_blank" rel="noopener" class="btn btn-sage btn-rect">${p === 'first_table' ? 'First Table · Host Referral' : 'EatClub · Host Referral'}</a>`).join('')}
-              </div>
+          <!-- Auto-Pulled Restaurant Video Reviews + TikTok / IG Reel Embeds -->
+          <div class="panel" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);">Auto-Pulled Food Reviews, TikToks &amp; Reels</span>
+              <span style="font-size:11px;font-weight:700;color:var(--rose);">${totalVids} playable</span>
             </div>
-          ` : ''}
+            ${v.tiktok_buzz ? `<p style="margin:0;font-size:12px;color:var(--muted);">${esc(v.tiktok_buzz)}</p>` : ''}
+            ${ytVids.map(yt => `
+              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;">
+                <iframe src="${esc(yt.embedUrl)}" title="${esc(yt.title)}" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                <div style="background:#fff;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;font-size:11px;">
+                  <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(yt.title)}</strong>
+                  <span style="color:var(--muted);white-space:nowrap;">${esc(yt.author)}</span>
+                </div>
+              </div>`).join('')}
+            ${customMedia.map(m => `<iframe src="${esc(m.embedUrl)}" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
+            <form id="sheetEmbedForm" style="display:flex;gap:6px;">
+              <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste TikTok /video/ID or IG /reel/CODE..." />
+              <button type="submit" class="btn btn-dark btn-rect">Embed</button>
+            </form>
+          </div>
 
           <div class="panel">
             <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Local Consensus &amp; What to Order</div>
             <p style="margin:0;font-size:13px;line-height:1.55;">${esc(v.tips || '')}</p>
             ${v.pros && v.pros.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;">${v.pros.map(p => `<span class="badge badge-sent">+ ${esc(p)}</span>`).join('')}</div>` : ''}
             ${v.watch_out ? `<p style="margin:10px 0 0;background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:8px 10px;font-size:12px;color:#78350F;"><strong>Watch out:</strong> ${esc(v.watch_out)}</p>` : ''}
-          </div>
-
-          <div class="panel">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);">TikToks &amp; Instagram Reels On-Platform</span>
-              <span style="font-size:11px;color:var(--muted);">${customMedia.length} embedded</span>
-            </div>
-            ${v.tiktok_buzz ? `<p style="margin:0 0 10px;font-size:12px;color:var(--muted);">${esc(v.tiktok_buzz)}</p>` : ''}
-            ${customMedia.map(m => `<iframe src="${esc(m.embedUrl)}" style="width:100%;height:480px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
-            <form id="sheetEmbedForm" style="display:flex;gap:6px;">
-              <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste tiktok.com/@.../video/ID or instagram.com/reel/CODE" />
-              <button type="submit" class="btn btn-dark btn-rect">Embed</button>
-            </form>
           </div>
 
           ${reviews.length ? `
@@ -1077,11 +1368,17 @@
               </div>
             </div>
           ` : ''}
+        </div>
+        <div class="sheet-sticky-bar">
+          <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-dark btn-rect">Walk There</a>
+          <a href="${esc(v.urls.instagram_direct)}" target="_blank" rel="noopener" class="btn btn-rect" style="background:var(--rose-soft);border-color:#FBCFE8;color:#9D174D;">Instagram</a>
+          <button type="button" id="sheetSaveBtnMob" class="btn btn-rect ${isSaved ? 'btn-rose' : ''}">${isSaved ? 'Saved' : 'Save Spot'}</button>
         </div>`;
 
       document.getElementById('venueOverlay').classList.add('open');
       document.getElementById('sheetCloseBtn').onclick = () => document.getElementById('venueOverlay').classList.remove('open');
       document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
+      document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
       document.getElementById('sheetEmbedForm').onsubmit = (e) => {
         e.preventDefault();
         const url = document.getElementById('sheetEmbedUrl').value.trim();
@@ -1094,7 +1391,7 @@
       sheet.querySelectorAll('[data-filter-creator]').forEach(btn => {
         btn.onclick = () => {
           state.creator = btn.dataset.filterCreator;
-          document.getElementById('fCreator').value = state.creator;
+          syncFilterInputs();
           document.getElementById('venueOverlay').classList.remove('open');
           setTab('directory');
         };
@@ -1116,7 +1413,41 @@
       renderAll();
     }
 
+    function syncFilterInputs() {
+      document.getElementById('fSearch').value = state.search;
+      document.getElementById('fSearchMob').value = state.search;
+      document.getElementById('fRating').value = String(state.minRating);
+      document.getElementById('mfRating').value = String(state.minRating);
+      document.getElementById('fSentiment').value = String(state.minSentiment);
+      document.getElementById('mfSentiment').value = String(state.minSentiment);
+      document.getElementById('fRecs').value = String(state.minRecs);
+      document.getElementById('mfRecs').value = String(state.minRecs);
+      document.getElementById('fDist').value = state.maxDistKm ?? '';
+      document.getElementById('mfDist').value = state.maxDistKm ?? '';
+      document.getElementById('fDietary').value = state.dietary;
+      document.getElementById('mfDietary').value = state.dietary;
+      document.getElementById('fSource').value = state.source;
+      document.getElementById('mfSource').value = state.source;
+      document.getElementById('fCreator').value = state.creator;
+      document.getElementById('mfCreator').value = state.creator;
+
+      document.getElementById('tOpenNow').classList.toggle('active', state.openNowOnly);
+      document.getElementById('tOpenNowMob').classList.toggle('btn-sage', state.openNowOnly);
+      document.getElementById('tHot').classList.toggle('active', state.hotOnly);
+      document.getElementById('tHotMob').classList.toggle('active', state.hotOnly);
+      document.getElementById('tDeals').classList.toggle('active', state.dealsOnly);
+      document.getElementById('tDealsMob').classList.toggle('active', state.dealsOnly);
+      document.getElementById('tOpen').classList.toggle('active', state.openOnly);
+      document.getElementById('tOpen').textContent = state.openOnly ? 'Still Trading Only' : 'Including Closed';
+      document.getElementById('tSaved').classList.toggle('active', state.savedOnly);
+
+      const adv = (state.minRating > 0 ? 1 : 0) + (state.minSentiment > 0 ? 1 : 0) + (state.minRecs > 0 ? 1 : 0) +
+        (state.maxDistKm ? 1 : 0) + (state.dietary !== 'all' ? 1 : 0) + (state.source !== 'all' ? 1 : 0) + (state.creator !== 'all' ? 1 : 0);
+      document.getElementById('mobFilterBadge').textContent = adv > 0 ? `(${adv})` : '';
+    }
+
     function renderAll() {
+      syncFilterInputs();
       const list = getFiltered();
       const nonHq = list.filter(v => v.tier !== 'hq');
       const totalNonHq = VENUES.filter(v => v.tier !== 'hq').length;
@@ -1131,6 +1462,8 @@
       const dealVenues = VENUES.filter(v => v.deal);
       document.getElementById('cntDeals').textContent = dealVenues.length;
       document.getElementById('matchSummary').textContent = `${nonHq.length} of ${totalNonHq} places`;
+      document.getElementById('matchSummaryMob').textContent = `${nonHq.length} spots`;
+      document.getElementById('applyMobFiltersBtn').textContent = `Show ${nonHq.length} Sydney Spots`;
 
       document.getElementById('ftMeetupRefBtn').href = dealUrl('first_table');
       document.getElementById('ftDealBtn').href = dealUrl('first_table');
@@ -1139,7 +1472,6 @@
       renderCuisineStrip();
       updateMapData(list);
 
-      // Timeline Buckets
       const dining = nonHq.filter(v => v.tier !== 'precinct');
       const buckets = [
         { tag: '7:00 AM - 11:00 AM', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & croissants before keynotes', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
@@ -1155,28 +1487,32 @@
             <span style="font-size:12px;color:var(--muted);">${b.sub}</span>
           </div>
           <div class="grid-3">${b.items.map(cardHtml).join('')}</div>
-        </div>`).join('') : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters.</div>';
+        </div>`).join('') : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters. Try turning off Open Now or resetting filters.</div>';
 
-      // Directory
       document.getElementById('directoryGrid').innerHTML = nonHq.map(cardHtml).join('');
 
-      // Curators with Real PFPs
-      document.getElementById('curatorsGrid').innerHTML = sortedCreators.map(([h, items]) => `
-        <button type="button" class="vcard" data-pick-creator="${esc(h)}" style="text-align:left;">
-          <div style="display:flex;align-items:center;gap:12px;">
-            ${avatarHtml(h, true)}
-            <div>
-              <div style="font-weight:800;font-size:14px;">${esc(h)}</div>
-              <div style="font-size:12px;color:var(--muted);">${items.length} Sydney recommendation${items.length > 1 ? 's' : ''}</div>
+      // Curators Leaderboard + Shareable Lists
+      document.getElementById('curatorsGrid').innerHTML = sortedCreators.map(([h, items], idx) => `
+        <div class="vcard" data-pick-creator="${esc(h)}" style="text-align:left;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="position:relative;">
+                ${avatarHtml(h, true)}
+                <span style="position:absolute;left:-5px;top:-5px;background:${idx < 3 ? 'var(--ink)' : 'var(--paper)'};color:${idx < 3 ? '#fff' : 'var(--muted)'};border:1px solid var(--line);border-radius:999px;font-size:10px;font-weight:800;padding:1px 6px;">#${idx + 1}</span>
+              </div>
+              <div>
+                <div style="font-weight:800;font-size:14px;">${esc(h)}</div>
+                <div style="font-size:12px;color:var(--muted);">${items.length} Sydney pick${items.length > 1 ? 's' : ''}</div>
+              </div>
             </div>
+            <button type="button" class="btn" style="padding:4px 9px;min-height:28px;font-size:10px;" data-share-creator="${esc(h)}">Share List</button>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:12px;">
             ${items.slice(0, 4).map(x => `<span class="badge badge-sent">${esc(x.name)}</span>`).join('')}
             ${items.length > 4 ? `<span style="font-size:11px;color:var(--muted);">+${items.length - 4} more</span>` : ''}
           </div>
-        </button>`).join('');
+        </div>`).join('');
 
-      // Meetups
       document.getElementById('meetupsList').innerHTML = allMeetups.map(m => {
         const my = state.rsvps[m.id];
         return `
@@ -1200,7 +1536,6 @@
           </article>`;
       }).join('');
 
-      // Snapshots
       document.getElementById('snapshotsGrid').innerHTML = snapVenues.map(v => `
         <article class="vcard" data-open-venue="${esc(v.id)}" style="padding:0;overflow:hidden;">
           <img src="${v.photo_b64}" alt="${esc(v.name)}" style="width:100%;height:190px;object-fit:cover;display:block;" />
@@ -1212,20 +1547,19 @@
           </div>
         </article>`).join('');
 
-      // Table Match
       document.getElementById('matchList').innerHTML = state.userMatches.length ? state.userMatches.map(m => `
         <div class="panel">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
             <strong>${esc(m.name)}</strong><span class="mono" style="color:var(--rose);">${esc(m.window)}</span>
           </div>
+          <div style="font-size:11px;margin-bottom:6px;"><strong>Area:</strong> ${esc(m.area)} · <strong>Vibe:</strong> ${esc(m.looking)}</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
             <span class="badge badge-sent">${esc(m.cuisine)}</span>
-            <span class="badge badge-ink">${esc(m.size)} seats</span>
+            <span class="badge badge-ink">${esc(m.size)} seats · ${esc(m.budget)} · ${esc(m.dietary)}</span>
           </div>
           <p style="margin:0;font-size:12px;color:var(--muted);">${esc(m.note)}</p>
-        </div>`).join('') : '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;">No live table matches yet. Zero fake profiles are seeded here. Join the pool above to open the first table!</div>';
+        </div>`).join('') : '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;">Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group!</div>';
 
-      // Deals
       document.getElementById('dealsGrid').innerHTML = dealVenues.map(v => `
         <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
           <div>
@@ -1243,6 +1577,10 @@
     function setTab(next) {
       state.tab = next;
       document.querySelectorAll('#pillNav .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === next));
+      document.querySelectorAll('.mb-btn').forEach(b => {
+        const t = b.dataset.mbTab;
+        b.classList.toggle('active', t === 'saved' ? state.savedOnly : (!state.savedOnly && t === next));
+      });
       ['timeline','map','directory','curators','meetups','snapshots','match','deals'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== next);
       });
@@ -1251,54 +1589,66 @@
       renderAll();
     }
 
-    // Event Delegation & Bindings
-    document.getElementById('pillNav').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-tab]');
-      if (btn) setTab(btn.dataset.tab);
-    });
-    document.getElementById('brandHome').onclick = () => setTab('timeline');
-    document.getElementById('heroFullMapBtn').onclick = () => setTab('map');
-    document.getElementById('heroMeetupsBtn').onclick = () => setTab('meetups');
+    function resetAllFilters() {
+      state.search = ''; state.cuisine = 'All'; state.source = 'all'; state.creator = 'all'; state.dietary = 'all';
+      state.minRating = 0; state.minSentiment = 0; state.minRecs = 0; state.maxDistKm = null;
+      state.hotOnly = false; state.dealsOnly = false; state.openOnly = true; state.openNowOnly = false; state.savedOnly = false;
+      renderAll();
+    }
 
-    document.getElementById('fSearch').oninput = (e) => { state.search = e.target.value; renderAll(); };
-    document.getElementById('fRating').onchange = (e) => { state.minRating = Number(e.target.value); renderAll(); };
-    document.getElementById('fSentiment').onchange = (e) => { state.minSentiment = Number(e.target.value); renderAll(); };
-    document.getElementById('fRecs').onchange = (e) => { state.minRecs = Number(e.target.value); renderAll(); };
-    document.getElementById('fDist').onchange = (e) => { state.maxDistKm = e.target.value ? Number(e.target.value) : null; renderAll(); };
-    document.getElementById('fSource').onchange = (e) => { state.source = e.target.value; renderAll(); };
-    document.getElementById('fCreator').onchange = (e) => { state.creator = e.target.value; renderAll(); };
-
-    document.getElementById('gpsBtn').onclick = () => {
+    function triggerGps() {
       if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(
-        (p) => { state.userLoc = { lat: p.coords.latitude, lng: p.coords.longitude }; document.getElementById('gpsBtn').classList.add('on'); document.getElementById('gpsBtn').textContent = 'GPS On'; renderAll(); },
+        (p) => { state.userLoc = { lat: p.coords.latitude, lng: p.coords.longitude }; document.getElementById('gpsBtn').classList.add('on'); document.getElementById('gpsBtn').textContent = 'GPS On'; document.getElementById('gpsBtnMob').classList.add('active'); document.getElementById('gpsBtnMob').textContent = 'GPS On'; renderAll(); },
         () => { state.userLoc = { lat: -33.8752, lng: 151.1997 }; renderAll(); }
       );
-    };
+    }
 
-    document.getElementById('tHot').onclick = (e) => { state.hotOnly = !state.hotOnly; e.currentTarget.classList.toggle('active', state.hotOnly); renderAll(); };
-    document.getElementById('tDeals').onclick = (e) => { state.dealsOnly = !state.dealsOnly; e.currentTarget.classList.toggle('active', state.dealsOnly); renderAll(); };
-    document.getElementById('tOpen').onclick = (e) => { state.openOnly = !state.openOnly; e.currentTarget.classList.toggle('active', state.openOnly); e.currentTarget.textContent = state.openOnly ? 'Still Open Only' : 'Including Closed'; renderAll(); };
-    document.getElementById('tSaved').onclick = (e) => { state.savedOnly = !state.savedOnly; e.currentTarget.classList.toggle('active', state.savedOnly); renderAll(); };
+    // Bindings
+    document.getElementById('pillNav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { state.savedOnly = false; setTab(b.dataset.tab); } });
+    document.querySelectorAll('.mb-btn').forEach(b => {
+      b.onclick = () => {
+        if (b.dataset.mbTab === 'saved') { state.savedOnly = true; setTab('directory'); }
+        else { state.savedOnly = false; setTab(b.dataset.mbTab); }
+      };
+    });
+    document.getElementById('brandHome').onclick = () => { state.savedOnly = false; setTab('timeline'); };
+    document.getElementById('heroFullMapBtn').onclick = () => setTab('map');
+    document.getElementById('heroDropsBtn').onclick = () => setTab('match');
 
-    document.getElementById('resetFiltersBtn').onclick = () => {
-      state.search = ''; state.cuisine = 'All'; state.source = 'all'; state.creator = 'all';
-      state.minRating = 0; state.minSentiment = 0; state.minRecs = 0; state.maxDistKm = null;
-      state.hotOnly = false; state.dealsOnly = false; state.openOnly = true; state.savedOnly = false;
-      document.getElementById('fSearch').value = '';
-      document.getElementById('fRating').value = '0';
-      document.getElementById('fSentiment').value = '0';
-      document.getElementById('fRecs').value = '0';
-      document.getElementById('fDist').value = '';
-      document.getElementById('fSource').value = 'all';
-      document.getElementById('fCreator').value = 'all';
-      document.getElementById('tHot').classList.remove('active');
-      document.getElementById('tDeals').classList.remove('active');
-      document.getElementById('tOpen').classList.add('active');
-      document.getElementById('tOpen').textContent = 'Still Open Only';
-      document.getElementById('tSaved').classList.remove('active');
-      renderAll();
-    };
+    document.getElementById('fSearch').oninput = (e) => { state.search = e.target.value; renderAll(); };
+    document.getElementById('fSearchMob').oninput = (e) => { state.search = e.target.value; renderAll(); };
+    document.getElementById('fRating').onchange = (e) => { state.minRating = Number(e.target.value); renderAll(); };
+    document.getElementById('mfRating').onchange = (e) => { state.minRating = Number(e.target.value); renderAll(); };
+    document.getElementById('fSentiment').onchange = (e) => { state.minSentiment = Number(e.target.value); renderAll(); };
+    document.getElementById('mfSentiment').onchange = (e) => { state.minSentiment = Number(e.target.value); renderAll(); };
+    document.getElementById('fRecs').onchange = (e) => { state.minRecs = Number(e.target.value); renderAll(); };
+    document.getElementById('mfRecs').onchange = (e) => { state.minRecs = Number(e.target.value); renderAll(); };
+    document.getElementById('fDist').onchange = (e) => { state.maxDistKm = e.target.value ? Number(e.target.value) : null; renderAll(); };
+    document.getElementById('mfDist').onchange = (e) => { state.maxDistKm = e.target.value ? Number(e.target.value) : null; renderAll(); };
+    document.getElementById('fDietary').onchange = (e) => { state.dietary = e.target.value; renderAll(); };
+    document.getElementById('mfDietary').onchange = (e) => { state.dietary = e.target.value; renderAll(); };
+    document.getElementById('fSource').onchange = (e) => { state.source = e.target.value; renderAll(); };
+    document.getElementById('mfSource').onchange = (e) => { state.source = e.target.value; renderAll(); };
+    document.getElementById('fCreator').onchange = (e) => { state.creator = e.target.value; renderAll(); };
+    document.getElementById('mfCreator').onchange = (e) => { state.creator = e.target.value; renderAll(); };
+
+    document.getElementById('gpsBtn').onclick = triggerGps;
+    document.getElementById('gpsBtnMob').onclick = triggerGps;
+    document.getElementById('tOpenNow').onclick = () => { state.openNowOnly = !state.openNowOnly; renderAll(); };
+    document.getElementById('tOpenNowMob').onclick = () => { state.openNowOnly = !state.openNowOnly; renderAll(); };
+    document.getElementById('tHot').onclick = () => { state.hotOnly = !state.hotOnly; renderAll(); };
+    document.getElementById('tHotMob').onclick = () => { state.hotOnly = !state.hotOnly; renderAll(); };
+    document.getElementById('tDeals').onclick = () => { state.dealsOnly = !state.dealsOnly; renderAll(); };
+    document.getElementById('tDealsMob').onclick = () => { state.dealsOnly = !state.dealsOnly; renderAll(); };
+    document.getElementById('tOpen').onclick = () => { state.openOnly = !state.openOnly; renderAll(); };
+    document.getElementById('tSaved').onclick = () => { state.savedOnly = !state.savedOnly; renderAll(); };
+    document.getElementById('resetFiltersBtn').onclick = resetAllFilters;
+    document.getElementById('resetFiltersMobBtn').onclick = resetAllFilters;
+
+    document.getElementById('openMobileFilterBtn').onclick = () => document.getElementById('mobileFilterModal').classList.add('open');
+    document.getElementById('applyMobFiltersBtn').onclick = () => document.getElementById('mobileFilterModal').classList.remove('open');
+    document.getElementById('mobileFilterModal').addEventListener('click', (e) => { if (e.target.id === 'mobileFilterModal') e.currentTarget.classList.remove('open'); });
 
     document.getElementById('cuisineStrip').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cuisine]');
@@ -1320,10 +1670,20 @@
     });
 
     document.addEventListener('click', (e) => {
+      const shareCreator = e.target.closest('[data-share-creator]');
+      if (shareCreator) {
+        e.stopPropagation();
+        const url = new URL(window.location.href);
+        url.searchParams.set('creator', shareCreator.dataset.shareCreator);
+        navigator.clipboard?.writeText(url.toString()).catch(() => {});
+        shareCreator.textContent = 'Copied!';
+        setTimeout(() => { shareCreator.textContent = 'Share List'; }, 1800);
+        return;
+      }
       const saveBtn = e.target.closest('[data-save-venue]');
       if (saveBtn) { e.stopPropagation(); toggleSave(saveBtn.dataset.saveVenue); return; }
       const pickCreator = e.target.closest('[data-pick-creator]');
-      if (pickCreator) { state.creator = pickCreator.dataset.pickCreator; document.getElementById('fCreator').value = state.creator; setTab('directory'); return; }
+      if (pickCreator) { state.creator = pickCreator.dataset.pickCreator; setTab('directory'); return; }
       const rsvpBtn = e.target.closest('[data-rsvp-id]');
       if (rsvpBtn) {
         const id = rsvpBtn.dataset.rsvpId, st = rsvpBtn.dataset.rsvpSt;
@@ -1339,7 +1699,6 @@
       if (e.target.id === 'venueOverlay') e.currentTarget.classList.remove('open');
     });
 
-    // Meetup Composer
     document.getElementById('toggleComposerBtn').onclick = () => document.getElementById('meetupComposer').classList.toggle('hidden');
     document.getElementById('cancelMeetupBtn').onclick = () => document.getElementById('meetupComposer').classList.add('hidden');
     document.getElementById('meetupComposer').onsubmit = (e) => {
@@ -1364,22 +1723,24 @@
       renderAll();
     };
 
-    // Table Match
     document.getElementById('matchForm').onsubmit = (e) => {
       e.preventDefault();
       state.userMatches.unshift({
         name: document.getElementById('tmName').value.trim(),
+        area: document.getElementById('tmArea').value,
+        looking: document.getElementById('tmLooking').value,
         cuisine: document.getElementById('tmCuisine').value,
         window: document.getElementById('tmWindow').value,
         size: document.getElementById('tmSize').value,
-        note: document.getElementById('tmNote').value.trim() || 'Down for great Sydney food!'
+        budget: document.getElementById('tmBudget').value,
+        dietary: document.getElementById('tmDietary').value,
+        note: document.getElementById('tmNote').value.trim() || 'In Sydney for NeurIPS week!'
       });
-      localStorage.setItem('st_matches_v4', JSON.stringify(state.userMatches));
+      localStorage.setItem('st_matches_v5', JSON.stringify(state.userMatches));
       e.target.reset();
       renderAll();
     };
 
-    // Import Modal & Account/Referral Modal
     document.getElementById('openImportBtn').onclick = () => document.getElementById('importModal').classList.add('open');
     document.getElementById('closeImportModal').onclick = () => document.getElementById('importModal').classList.remove('open');
     document.getElementById('importForm').onsubmit = (e) => {
@@ -1413,8 +1774,15 @@
       renderAll();
     };
 
+    // Deep-link support for ?creator=@handle shareable lists
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('creator')) {
+      state.creator = urlParams.get('creator');
+      state.tab = 'directory';
+    }
+
     initMap();
-    renderAll();
+    setTab(state.tab);
   })();
   </script>
 </body>

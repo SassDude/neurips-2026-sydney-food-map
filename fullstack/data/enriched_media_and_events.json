@@ -24,6 +24,95 @@
           "snippet": "Reservoir St flagship opens 7am weekdays; must-orders are specialty coffee, Banana Bread Espresso Cold Foam Cold Brew, and toasted banana bread.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Fri 7:00 AM - 3:30 PM · Sat-Sun 8:00 AM - 3:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            8,
+            15
+          ]
+        ],
+        "1": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "2": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "3": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "4": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "5": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "6": [
+          [
+            8,
+            15
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:30 AM - 11:00 AM (Sat/Sun queues 15-30m)",
+      "quiet_window": "Weekdays 7:00 AM - 8:00 AM or after 1:30 PM",
+      "busy_bars": [
+        0,
+        35,
+        75,
+        95,
+        90,
+        75,
+        65,
+        55,
+        30,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "blb0xieJQ8A",
+          "title": "POPULAR COFFEE SPOT Single O at Surry Hills ☕️ Ice Long Black - Morning Coffee Start",
+          "author": "Bobby’s Food Tour",
+          "url": "https://www.youtube.com/watch?v=blb0xieJQ8A",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/blb0xieJQ8A",
+          "thumbnailUrl": "https://i.ytimg.com/vi/blb0xieJQ8A/hqdefault.jpg"
+        },
+        {
+          "videoId": "x0lrMYOz6TE",
+          "title": "Visiting Sydney? You HAVE TO visit Single O for their legendary banana bread and avo hummus brekkie!",
+          "author": "Melissa",
+          "url": "https://www.youtube.com/watch?v=x0lrMYOz6TE",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/x0lrMYOz6TE",
+          "thumbnailUrl": "https://i.ytimg.com/vi/x0lrMYOz6TE/hqdefault.jpg"
+        }
       ]
     },
     "sydney-fish-market": {
@@ -48,6 +137,96 @@
           "rating": 5,
           "snippet": "Newly rebuilt waterfront market close to ICC Sydney. Go hungry before 10am to beat midday crowds and order fresh Sydney rock oysters.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Sun-Thu 7:00 AM - 10:00 PM · Fri-Sat 7:00 AM - 12:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            22
+          ]
+        ],
+        "1": [
+          [
+            7,
+            22
+          ]
+        ],
+        "2": [
+          [
+            7,
+            22
+          ]
+        ],
+        "3": [
+          [
+            7,
+            22
+          ]
+        ],
+        "4": [
+          [
+            7,
+            22
+          ]
+        ],
+        "5": [
+          [
+            7,
+            24
+          ]
+        ],
+        "6": [
+          [
+            7,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "11:30 AM - 2:30 PM (Peak tourist & lunch crush)",
+      "quiet_window": "Before 10:00 AM for freshest sashimi & oysters",
+      "busy_bars": [
+        0,
+        25,
+        40,
+        60,
+        85,
+        100,
+        95,
+        75,
+        55,
+        45,
+        50,
+        65,
+        75,
+        70,
+        50,
+        35,
+        20
+      ],
+      "dietary_tags": [
+        "gluten_free",
+        "walk_in",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "TW_CTtL2n2I",
+          "title": "Everything we ate at the NEW Sydney Fish Market 2026 that just opened!",
+          "author": "anniesbucketlist",
+          "url": "https://www.youtube.com/watch?v=TW_CTtL2n2I",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/TW_CTtL2n2I",
+          "thumbnailUrl": "https://i.ytimg.com/vi/TW_CTtL2n2I/hqdefault.jpg"
+        },
+        {
+          "videoId": "-oQp6DzMpVM",
+          "title": "Trying all the best food at the brand new  Sydney fish market",
+          "author": "Jack's Dining Room",
+          "url": "https://www.youtube.com/watch?v=-oQp6DzMpVM",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/-oQp6DzMpVM",
+          "thumbnailUrl": "https://i.ytimg.com/vi/-oQp6DzMpVM/hqdefault.jpg"
         }
       ]
     },
@@ -74,6 +253,96 @@
           "snippet": "Short walk from ICC Sydney on Hay St; beloved Malaysian street food, reserve ahead for groups of 3 or more.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Wed 11:00 AM - 11:00 PM · Thu-Sat 11:00 AM - 11:30 PM · Sun 11:00 AM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            22
+          ]
+        ],
+        "1": [
+          [
+            11,
+            23
+          ]
+        ],
+        "2": [
+          [
+            11,
+            23
+          ]
+        ],
+        "3": [
+          [
+            11,
+            23
+          ]
+        ],
+        "4": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "5": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "6": [
+          [
+            11,
+            23.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "12:15 PM - 1:45 PM & 6:30 PM - 8:30 PM",
+      "quiet_window": "2:30 PM - 5:15 PM (fast walk-in seating)",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        45,
+        85,
+        80,
+        45,
+        30,
+        35,
+        65,
+        95,
+        95,
+        75,
+        50,
+        30
+      ],
+      "dietary_tags": [
+        "halal_friendly",
+        "vegetarian",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "tniDba7eqsU",
+          "title": "Is This Sydney's Best Malaysian Food? - Hojiak Town Hall",
+          "author": "PhatLife Project",
+          "url": "https://www.youtube.com/watch?v=tniDba7eqsU",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/tniDba7eqsU",
+          "thumbnailUrl": "https://i.ytimg.com/vi/tniDba7eqsU/hqdefault.jpg"
+        },
+        {
+          "videoId": "uI6VxijZ0Fk",
+          "title": "Ho Jiak TownHall - Creative and Crazy Delicious Take on Malaysian Dishes! Sydney Australia",
+          "author": "AdrianWidjy",
+          "url": "https://www.youtube.com/watch?v=uI6VxijZ0Fk",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/uI6VxijZ0Fk",
+          "thumbnailUrl": "https://i.ytimg.com/vi/uI6VxijZ0Fk/hqdefault.jpg"
+        }
       ]
     },
     "bistecca": {
@@ -98,6 +367,90 @@
           "rating": 5,
           "snippet": "Serves one cut: ironbark charcoal Tuscan-style T-bone. Extremely hard to book in December so reserve as early as possible.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Mon-Tue, Sat 4:00 PM - 2:00 AM · Wed-Fri 12:00 PM - 2:00 AM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            16,
+            26
+          ]
+        ],
+        "2": [
+          [
+            16,
+            26
+          ]
+        ],
+        "3": [
+          [
+            12,
+            26
+          ]
+        ],
+        "4": [
+          [
+            12,
+            26
+          ]
+        ],
+        "5": [
+          [
+            12,
+            26
+          ]
+        ],
+        "6": [
+          [
+            16,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "7:00 PM - 9:30 PM (Bookings essential weeks ahead)",
+      "quiet_window": "Wed-Fri 12:00 PM lunch or bar seats after 9:45 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        65,
+        60,
+        35,
+        20,
+        45,
+        70,
+        95,
+        100,
+        90,
+        70,
+        50
+      ],
+      "dietary_tags": [
+        "gluten_free",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "05VSumFQxIY",
+          "title": "BISTECCA Is THE Speakeasy Steakhouse In Sydney, Australia That You Simply Must Visit!",
+          "author": "The Hungry Road",
+          "url": "https://www.youtube.com/watch?v=05VSumFQxIY",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/05VSumFQxIY",
+          "thumbnailUrl": "https://i.ytimg.com/vi/05VSumFQxIY/hqdefault.jpg"
+        },
+        {
+          "videoId": "bBnC7EJminI",
+          "title": "SYDNEY'S CHEAPEST BISTECCA? 🥩 #SYDNEY",
+          "author": "Sir Issac Eatsalot",
+          "url": "https://www.youtube.com/watch?v=bBnC7EJminI",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/bBnC7EJminI",
+          "thumbnailUrl": "https://i.ytimg.com/vi/bBnC7EJminI/hqdefault.jpg"
         }
       ]
     },
@@ -124,6 +477,95 @@
           "snippet": "Grab specialty coffee downstairs at PCP then head upstairs to A.P House rooftop bakery for city views and the egg and cheese sando.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Daily 7:00 AM - 4:00 PM (Kitchen until ~3:00 PM)",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            16
+          ]
+        ],
+        "1": [
+          [
+            7,
+            16
+          ]
+        ],
+        "2": [
+          [
+            7,
+            16
+          ]
+        ],
+        "3": [
+          [
+            7,
+            16
+          ]
+        ],
+        "4": [
+          [
+            7,
+            16
+          ]
+        ],
+        "5": [
+          [
+            7,
+            16
+          ]
+        ],
+        "6": [
+          [
+            7,
+            16
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "9:00 AM - 12:00 PM",
+      "quiet_window": "7:00 AM - 8:15 AM or 2:00 PM - 3:30 PM",
+      "busy_bars": [
+        0,
+        30,
+        65,
+        90,
+        95,
+        85,
+        75,
+        55,
+        35,
+        15,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "iC1m49cfFV8",
+          "title": "Paramount Coffee Project Australian Breakfast Review @ Surry Hills Sydney NSW Australia + A.P House",
+          "author": "DRelicious Story 4K",
+          "url": "https://www.youtube.com/watch?v=iC1m49cfFV8",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/iC1m49cfFV8",
+          "thumbnailUrl": "https://i.ytimg.com/vi/iC1m49cfFV8/hqdefault.jpg"
+        },
+        {
+          "videoId": "Xx-vxfRyv88",
+          "title": "Exploring Sydney's Iconic Cafes: Paramount Coffee Project Surry Hills #SydneyCafes #CoffeeAdventures",
+          "author": "Cella's Channel",
+          "url": "https://www.youtube.com/watch?v=Xx-vxfRyv88",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/Xx-vxfRyv88",
+          "thumbnailUrl": "https://i.ytimg.com/vi/Xx-vxfRyv88/hqdefault.jpg"
+        }
       ]
     },
     "firedoor": {
@@ -148,6 +590,87 @@
           "rating": 5,
           "snippet": "Wood-fired Surry Hills landmark ranked near the top of the World's 101 Best Steak list; watch for December cancellations if booked out.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Wed-Thu 5:30 PM - 11:00 PM · Fri-Sat 12-4 PM, 5:30-11 PM · Sun-Tue Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [
+          [
+            17.5,
+            23
+          ]
+        ],
+        "4": [
+          [
+            17.5,
+            23
+          ]
+        ],
+        "5": [
+          [
+            12,
+            16
+          ],
+          [
+            17.5,
+            23
+          ]
+        ],
+        "6": [
+          [
+            12,
+            16
+          ],
+          [
+            17.5,
+            23
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 9:30 PM (Waitlist / reservation only)",
+      "quiet_window": "Fri/Sat lunch sitting 12:00 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        65,
+        70,
+        45,
+        0,
+        0,
+        55,
+        90,
+        100,
+        90,
+        65,
+        35
+      ],
+      "dietary_tags": [
+        "gluten_free"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "5Jx2ishAJ6Q",
+          "title": "Why This Steak Is No.1 in Australia? 🔥 | Firedoor #Shorts #steak #australia #trulist",
+          "author": "Trulist | Real Rankings. Beyond Reviews",
+          "url": "https://www.youtube.com/watch?v=5Jx2ishAJ6Q",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/5Jx2ishAJ6Q",
+          "thumbnailUrl": "https://i.ytimg.com/vi/5Jx2ishAJ6Q/hqdefault.jpg"
+        },
+        {
+          "videoId": "Dds_A7375IQ",
+          "title": "Firedoor Restaurant Review - Lennox Hastie’s Steakhouse is the World’s #1 steakhouse",
+          "author": "PhatLife Project",
+          "url": "https://www.youtube.com/watch?v=Dds_A7375IQ",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/Dds_A7375IQ",
+          "thumbnailUrl": "https://i.ytimg.com/vi/Dds_A7375IQ/hqdefault.jpg"
         }
       ]
     },
@@ -174,6 +697,95 @@
           "snippet": "Press the buzzer at 161 King St basement for clubby steakhouse service, prime rib eye, and the cult burger.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            22
+          ]
+        ],
+        "1": [
+          [
+            12,
+            24
+          ]
+        ],
+        "2": [
+          [
+            12,
+            24
+          ]
+        ],
+        "3": [
+          [
+            12,
+            24
+          ]
+        ],
+        "4": [
+          [
+            12,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 9:30 PM (Spinal-cut burger sells out late)",
+      "quiet_window": "Lounge walk-in 4:30 PM - 6:00 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        70,
+        75,
+        45,
+        30,
+        45,
+        75,
+        95,
+        100,
+        90,
+        70,
+        45
+      ],
+      "dietary_tags": [
+        "gluten_free",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "Vxfd33sKBjk",
+          "title": "Sydney's Best Steak🔥Unforgettable Gidley Dining Experience.",
+          "author": "Mark Wiens Clips",
+          "url": "https://www.youtube.com/watch?v=Vxfd33sKBjk",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/Vxfd33sKBjk",
+          "thumbnailUrl": "https://i.ytimg.com/vi/Vxfd33sKBjk/hqdefault.jpg"
+        },
+        {
+          "videoId": "RYAtbt04mAU",
+          "title": "Best Burger in the World! The Gidley's Review!",
+          "author": "Mark Wiens Clips",
+          "url": "https://www.youtube.com/watch?v=RYAtbt04mAU",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/RYAtbt04mAU",
+          "thumbnailUrl": "https://i.ytimg.com/vi/RYAtbt04mAU/hqdefault.jpg"
+        }
       ]
     },
     "marrickville-pork-roll-darling-sq": {
@@ -198,6 +810,94 @@
           "rating": 5,
           "snippet": "Darling Square branch is 6 minutes from ICC Sydney for legendary crackling pork banh mi between conference sessions.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Daily 9:00 AM - 4:00 PM (Darling Square kiosk)",
+      "hours_schedule": {
+        "0": [
+          [
+            9,
+            16
+          ]
+        ],
+        "1": [
+          [
+            9,
+            16
+          ]
+        ],
+        "2": [
+          [
+            9,
+            16
+          ]
+        ],
+        "3": [
+          [
+            9,
+            16
+          ]
+        ],
+        "4": [
+          [
+            9,
+            16
+          ]
+        ],
+        "5": [
+          [
+            9,
+            16
+          ]
+        ],
+        "6": [
+          [
+            9,
+            16
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "12:00 PM - 1:45 PM (Fast-moving queue)",
+      "quiet_window": "10:00 AM - 11:30 AM or after 2:15 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        30,
+        50,
+        75,
+        100,
+        90,
+        55,
+        25,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "yegzByCk-E0",
+          "title": "Sydney’s Top 5 Banh Mi places. Marrickville Pork Roll, Haymarket #sydney #australiadiaries  #travel",
+          "author": "Travel With Satheesh",
+          "url": "https://www.youtube.com/watch?v=yegzByCk-E0",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/yegzByCk-E0",
+          "thumbnailUrl": "https://i.ytimg.com/vi/yegzByCk-E0/hqdefault.jpg"
+        },
+        {
+          "videoId": "jBVk5r78ff8",
+          "title": "TRYING SYDNEYS MERRICKVILLE PORK ROLL 🇦🇺",
+          "author": "Taste Cadets",
+          "url": "https://www.youtube.com/watch?v=jBVk5r78ff8",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/jBVk5r78ff8",
+          "thumbnailUrl": "https://i.ytimg.com/vi/jBVk5r78ff8/hqdefault.jpg"
         }
       ]
     },
@@ -224,6 +924,123 @@
           "snippet": "Upscale Bridge Lane Cantonese dining room ideal for large NeurIPS lab and team dinners; book ahead.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Sun-Wed 12-3 PM, 5:30-10:30 PM · Thu-Sat 12-3 PM, 5:30-11:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            22.5
+          ]
+        ],
+        "1": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            22.5
+          ]
+        ],
+        "2": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            22.5
+          ]
+        ],
+        "3": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            22.5
+          ]
+        ],
+        "4": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            23.5
+          ]
+        ],
+        "5": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            23.5
+          ]
+        ],
+        "6": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            23.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "12:30 PM - 2:00 PM (Dim sum) & 7:00 PM - 9:30 PM",
+      "quiet_window": "Walk-in 5:30 PM sharp when doors open",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        85,
+        90,
+        55,
+        0,
+        0,
+        60,
+        95,
+        100,
+        90,
+        65,
+        35
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "W7koPLulxI8",
+          "title": "Rick Stein visits Dan Hong at Sydney's Mr Wong restaurant",
+          "author": "SBS Food",
+          "url": "https://www.youtube.com/watch?v=W7koPLulxI8",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/W7koPLulxI8",
+          "thumbnailUrl": "https://i.ytimg.com/vi/W7koPLulxI8/hqdefault.jpg"
+        },
+        {
+          "videoId": "ZlKs3ApUcbE",
+          "title": "Mr Wong’s Sydney. Outstanding!!!! Very fulfilling and classy. Not cheap, but youget what you pay for",
+          "author": "Tim Bo",
+          "url": "https://www.youtube.com/watch?v=ZlKs3ApUcbE",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/ZlKs3ApUcbE",
+          "thumbnailUrl": "https://i.ytimg.com/vi/ZlKs3ApUcbE/hqdefault.jpg"
+        }
       ]
     },
     "restaurant-hubert": {
@@ -248,6 +1065,122 @@
           "rating": 5,
           "snippet": "Atmospheric underground French bistro under 15 Bligh St with live jazz; ideal for a memorable non-banquet dinner.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Daily 12:00 PM - 3:00 PM, 5:00 PM - 12:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ],
+        "1": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ],
+        "2": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ],
+        "3": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ],
+        "4": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 9:30 PM (Live jazz starts early evening)",
+      "quiet_window": "5:00 PM - 6:00 PM Bar Pincer happy hour walk-in",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        65,
+        70,
+        40,
+        0,
+        0,
+        70,
+        90,
+        100,
+        95,
+        80,
+        55
+      ],
+      "dietary_tags": [
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "y997S6hon4A",
+          "title": "MASSIVE Birthday FEAST at Hubert Sydney + MUST TRY Taco Rice in Kirribilli! VLOGMAS 2022 EP. 4",
+          "author": "Janice Fung",
+          "url": "https://www.youtube.com/watch?v=y997S6hon4A",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/y997S6hon4A",
+          "thumbnailUrl": "https://i.ytimg.com/vi/y997S6hon4A/hqdefault.jpg"
+        },
+        {
+          "videoId": "ToMWOW9PJME",
+          "title": "📍Restaurant Hubert, Sydney  think jazz, live music, and a serene evening 🎷",
+          "author": "TREATS | Nick x Shelyla",
+          "url": "https://www.youtube.com/watch?v=ToMWOW9PJME",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/ToMWOW9PJME",
+          "thumbnailUrl": "https://i.ytimg.com/vi/ToMWOW9PJME/hqdefault.jpg"
         }
       ]
     },
@@ -274,6 +1207,95 @@
           "snippet": "Right beside ICC Sydney on Darling Dr; opens 8am for specialty coffee, matcha, and brunch (note the 2-hour seating limit).",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Sun-Wed 8:00 AM - 4:00 PM · Thu-Sat 8:00 AM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            8,
+            16
+          ]
+        ],
+        "1": [
+          [
+            8,
+            16
+          ]
+        ],
+        "2": [
+          [
+            8,
+            16
+          ]
+        ],
+        "3": [
+          [
+            8,
+            16
+          ]
+        ],
+        "4": [
+          [
+            8,
+            22
+          ]
+        ],
+        "5": [
+          [
+            8,
+            22
+          ]
+        ],
+        "6": [
+          [
+            8,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "9:30 AM - 1:00 PM",
+      "quiet_window": "8:00 AM - 9:00 AM before ICC sessions",
+      "busy_bars": [
+        0,
+        0,
+        45,
+        75,
+        90,
+        85,
+        80,
+        65,
+        45,
+        30,
+        35,
+        50,
+        65,
+        60,
+        40,
+        20,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "eSd8OzER3pg",
+          "title": "🇦🇺 Edition Roasters MidCity Coffee Shop Review @ George st SYDNEY AUSTRALIA",
+          "author": "DRelicious Story 4K",
+          "url": "https://www.youtube.com/watch?v=eSd8OzER3pg",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/eSd8OzER3pg",
+          "thumbnailUrl": "https://i.ytimg.com/vi/eSd8OzER3pg/hqdefault.jpg"
+        },
+        {
+          "videoId": "rk5Xd0qbKro",
+          "title": "EDITION Coffee Roasters   Japanese Cafe in Darling Square Sydney",
+          "author": "Kudzi's World",
+          "url": "https://www.youtube.com/watch?v=rk5Xd0qbKro",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/rk5Xd0qbKro",
+          "thumbnailUrl": "https://i.ytimg.com/vi/rk5Xd0qbKro/hqdefault.jpg"
+        }
       ]
     },
     "bornga": {
@@ -298,6 +1320,98 @@
           "rating": 5,
           "snippet": "Reliable Haymarket Korean BBQ a 10-minute walk from ICC; great for group dinners.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Mon-Thu 4:00 PM - 10:30 PM · Fri-Sun from 11:30 AM - 11:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11.5,
+            22.5
+          ]
+        ],
+        "1": [
+          [
+            16,
+            22.5
+          ]
+        ],
+        "2": [
+          [
+            16,
+            22.5
+          ]
+        ],
+        "3": [
+          [
+            16,
+            22.5
+          ]
+        ],
+        "4": [
+          [
+            16,
+            22.5
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            15
+          ],
+          [
+            16.5,
+            23
+          ]
+        ],
+        "6": [
+          [
+            11.5,
+            23
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 8:30 PM (KBBQ group rush)",
+      "quiet_window": "5:00 PM - 6:00 PM early dinner",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        40,
+        65,
+        55,
+        30,
+        0,
+        45,
+        75,
+        95,
+        100,
+        85,
+        55,
+        25
+      ],
+      "dietary_tags": [
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "9wA0aawIKj0",
+          "title": "Bornga Korean BBQ in Sydney Rhodes",
+          "author": "Jules 줄스언니",
+          "url": "https://www.youtube.com/watch?v=9wA0aawIKj0",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/9wA0aawIKj0",
+          "thumbnailUrl": "https://i.ytimg.com/vi/9wA0aawIKj0/hqdefault.jpg"
+        },
+        {
+          "videoId": "t2m952gOCcE",
+          "title": "Eating at Bornga #sydneyeats #sydney #goodfood",
+          "author": "Stelly",
+          "url": "https://www.youtube.com/watch?v=t2m952gOCcE",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/t2m952gOCcE",
+          "thumbnailUrl": "https://i.ytimg.com/vi/t2m952gOCcE/hqdefault.jpg"
         }
       ]
     },
@@ -324,6 +1438,89 @@
           "snippet": "Beloved CBD basement cocktail and dive tavern on Park St without any corporate pretension.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Sat 4:00 PM - 2:00 AM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            16,
+            26
+          ]
+        ],
+        "2": [
+          [
+            16,
+            26
+          ]
+        ],
+        "3": [
+          [
+            16,
+            26
+          ]
+        ],
+        "4": [
+          [
+            16,
+            26
+          ]
+        ],
+        "5": [
+          [
+            16,
+            26
+          ]
+        ],
+        "6": [
+          [
+            16,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:30 PM - 12:30 AM",
+      "quiet_window": "5:00 PM - 7:30 PM for easy booth seating",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        35,
+        55,
+        70,
+        85,
+        95,
+        100,
+        90
+      ],
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "PheBm_DxmUI",
+          "title": "Hummguide : Charlie Lehmann tells stories on Ramblin Rascal Tavern",
+          "author": "Hummguide Experiences",
+          "url": "https://www.youtube.com/watch?v=PheBm_DxmUI",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/PheBm_DxmUI",
+          "thumbnailUrl": "https://i.ytimg.com/vi/PheBm_DxmUI/hqdefault.jpg"
+        },
+        {
+          "videoId": "bXwdpm4fzps",
+          "title": "HOW-TO MAKE A SAZERAC : Charlie from Ramblin Rascal Tavern",
+          "author": "Hummguide Experiences",
+          "url": "https://www.youtube.com/watch?v=bXwdpm4fzps",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/bXwdpm4fzps",
+          "thumbnailUrl": "https://i.ytimg.com/vi/bXwdpm4fzps/hqdefault.jpg"
+        }
       ]
     },
     "an-an-vietnamese-eatery": {
@@ -348,6 +1545,96 @@
           "rating": 5,
           "snippet": "Standout Clarence St CBD spot for Northern-style pho with a clean, subtle umami broth.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Daily 11:00 AM - 9:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            21
+          ]
+        ],
+        "1": [
+          [
+            11,
+            21
+          ]
+        ],
+        "2": [
+          [
+            11,
+            21
+          ]
+        ],
+        "3": [
+          [
+            11,
+            21
+          ]
+        ],
+        "4": [
+          [
+            11,
+            21
+          ]
+        ],
+        "5": [
+          [
+            11,
+            21
+          ]
+        ],
+        "6": [
+          [
+            11,
+            21
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "12:00 PM - 1:45 PM & 6:30 PM - 8:00 PM",
+      "quiet_window": "2:30 PM - 5:30 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        40,
+        90,
+        80,
+        40,
+        25,
+        30,
+        55,
+        85,
+        80,
+        45,
+        15,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "gluten_free",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "N55RKZUwLAo",
+          "title": "New Vietnamese spot in Sydney cbd 📍An An Vietnamese  #sydney#vietnamesefood",
+          "author": "Hungry Junho",
+          "url": "https://www.youtube.com/watch?v=N55RKZUwLAo",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/N55RKZUwLAo",
+          "thumbnailUrl": "https://i.ytimg.com/vi/N55RKZUwLAo/hqdefault.jpg"
+        },
+        {
+          "videoId": "BIAPGF0PGr0",
+          "title": "NORTHERN STYLE VIETNAMESE EATERY in Sydney 🍜🤤",
+          "author": "welcome to my belly",
+          "url": "https://www.youtube.com/watch?v=BIAPGF0PGr0",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/BIAPGF0PGr0",
+          "thumbnailUrl": "https://i.ytimg.com/vi/BIAPGF0PGr0/hqdefault.jpg"
         }
       ]
     },
@@ -374,6 +1661,95 @@
           "snippet": "Albion St Surry Hills micro-roastery with sunny outdoor benches; walk-ins only.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Fri 7:00 AM - 3:30 PM · Sat-Sun 7:30 AM - 3:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7.5,
+            15.5
+          ]
+        ],
+        "1": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "2": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "3": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "4": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "5": [
+          [
+            7,
+            15.5
+          ]
+        ],
+        "6": [
+          [
+            7.5,
+            15.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:30 AM - 12:30 PM",
+      "quiet_window": "7:00 AM - 8:00 AM or after 1:45 PM",
+      "busy_bars": [
+        0,
+        35,
+        70,
+        90,
+        95,
+        85,
+        75,
+        55,
+        30,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "w8ko_yODynY",
+          "title": "Surry Hills Café Date ☕️ | Reuben Hills Sydney 시드니 서리힐즈 루벤힐카페",
+          "author": "ROSÉ COUPLE  시드니 로제커플",
+          "url": "https://www.youtube.com/watch?v=w8ko_yODynY",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/w8ko_yODynY",
+          "thumbnailUrl": "https://i.ytimg.com/vi/w8ko_yODynY/hqdefault.jpg"
+        },
+        {
+          "videoId": "JKbIKnB_ddA",
+          "title": "Café hopping - Reuben Hills - Surry Hills Sydney    #surryhills #reubenhills #cafehopping",
+          "author": "Specialty Roasters",
+          "url": "https://www.youtube.com/watch?v=JKbIKnB_ddA",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/JKbIKnB_ddA",
+          "thumbnailUrl": "https://i.ytimg.com/vi/JKbIKnB_ddA/hqdefault.jpg"
+        }
       ]
     },
     "rockpool-bar-grill": {
@@ -399,6 +1775,102 @@
           "snippet": "Classic Hunter St steakhouse and a dependable high-end backup if Bistecca and Firedoor are booked out.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Fri 12-3 PM · Mon-Sat 6-10 PM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "2": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "3": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "4": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "5": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "6": [
+          [
+            18,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "7:00 PM - 9:00 PM",
+      "quiet_window": "Bar walk-in for the famous Wagyu burger at 6:00 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        75,
+        80,
+        45,
+        0,
+        0,
+        0,
+        80,
+        100,
+        95,
+        65,
+        20
+      ],
+      "dietary_tags": [
+        "gluten_free",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "MtrFicqey7Y",
+          "title": "Life is Good. Rockpool , one of the best steak house in Sydney.",
+          "author": "Jo Vasconcelos",
+          "url": "https://www.youtube.com/watch?v=MtrFicqey7Y",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/MtrFicqey7Y",
+          "thumbnailUrl": "https://i.ytimg.com/vi/MtrFicqey7Y/hqdefault.jpg"
+        }
       ]
     },
     "gelato-messina": {
@@ -423,6 +1895,96 @@
           "rating": 5,
           "snippet": "Iconic Sydney gelato with Circular Quay and Darlinghurst branches; pistachio praline is a must-order.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "hours_summary": "Daily 12:00 PM - 11:00 PM (Fri-Sat until 11:30 PM)",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            23
+          ]
+        ],
+        "1": [
+          [
+            12,
+            23
+          ]
+        ],
+        "2": [
+          [
+            12,
+            23
+          ]
+        ],
+        "3": [
+          [
+            12,
+            23
+          ]
+        ],
+        "4": [
+          [
+            12,
+            23
+          ]
+        ],
+        "5": [
+          [
+            12,
+            23.5
+          ]
+        ],
+        "6": [
+          [
+            12,
+            23.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:00 PM - 10:30 PM (Post-dinner dessert line)",
+      "quiet_window": "2:00 PM - 5:00 PM afternoon scoop",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        40,
+        50,
+        45,
+        45,
+        50,
+        60,
+        70,
+        85,
+        100,
+        95,
+        65
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "gluten_free",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "mP6WCssWt0I",
+          "title": "I Tried The BEST Gelato In Sydney",
+          "author": "Wekty",
+          "url": "https://www.youtube.com/watch?v=mP6WCssWt0I",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/mP6WCssWt0I",
+          "thumbnailUrl": "https://i.ytimg.com/vi/mP6WCssWt0I/hqdefault.jpg"
+        },
+        {
+          "videoId": "jdIPjUgZso4",
+          "title": "🇮🇹 I Came From Rome to Judge Sydney’s Most Famous Gelato 🍦",
+          "author": "FullFil",
+          "url": "https://www.youtube.com/watch?v=jdIPjUgZso4",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/jdIPjUgZso4",
+          "thumbnailUrl": "https://i.ytimg.com/vi/jdIPjUgZso4/hqdefault.jpg"
         }
       ]
     },
@@ -628,6 +2190,77 @@
           "snippet": "Decadent pink-iced finger bun with a thick slab of salted butter, standout caramelized Basque cheesecake, and crunchy-crust sourdough.",
           "dateLabel": "Verified Dec 2026"
         }
+      ],
+      "hours_summary": "Mon-Fri 7:00 AM - 3:00 PM · Sat-Sun 8:00 AM - 2:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            8,
+            14
+          ]
+        ],
+        "1": [
+          [
+            7,
+            15
+          ]
+        ],
+        "2": [
+          [
+            7,
+            15
+          ]
+        ],
+        "3": [
+          [
+            7,
+            15
+          ]
+        ],
+        "4": [
+          [
+            7,
+            15
+          ]
+        ],
+        "5": [
+          [
+            7,
+            15
+          ]
+        ],
+        "6": [
+          [
+            8,
+            14
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:30 AM - 11:30 AM (Finger bun rush)",
+      "quiet_window": "7:00 AM - 8:00 AM weekdays",
+      "busy_bars": [
+        0,
+        40,
+        80,
+        95,
+        90,
+        75,
+        55,
+        35,
+        15,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
       ]
     },
     "lode-pies-pastries": {
@@ -686,7 +2319,97 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Mon-Fri 11:30 AM - Late · Sat 12:00 PM - Late (Kitchen pause 3-5 PM) · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            11.5,
+            15
+          ],
+          [
+            17,
+            23.5
+          ]
+        ],
+        "2": [
+          [
+            11.5,
+            15
+          ],
+          [
+            17,
+            23.5
+          ]
+        ],
+        "3": [
+          [
+            11.5,
+            15
+          ],
+          [
+            17,
+            23.5
+          ]
+        ],
+        "4": [
+          [
+            11.5,
+            15
+          ],
+          [
+            17,
+            23.5
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            15
+          ],
+          [
+            17,
+            23.5
+          ]
+        ],
+        "6": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            23.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "12:15 PM - 2:00 PM & 6:30 PM - 9:00 PM",
+      "quiet_window": "5:00 PM EatClub off-peak sitting",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        45,
+        90,
+        80,
+        0,
+        0,
+        0,
+        65,
+        95,
+        95,
+        80,
+        55,
+        30
+      ],
+      "dietary_tags": [
+        "gluten_free",
+        "groups_6_plus"
+      ]
     },
     "banksia-bakehouse": {
       "instagram_handle": "banksiabakehouse",
@@ -746,7 +2469,98 @@
       "recent_30d_mentions": 0,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Sun-Thu 10:00 AM - 10:00 PM · Fri-Sat 10:00 AM - 2:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            10,
+            22
+          ]
+        ],
+        "1": [
+          [
+            10,
+            22
+          ]
+        ],
+        "2": [
+          [
+            10,
+            22
+          ]
+        ],
+        "3": [
+          [
+            10,
+            22
+          ]
+        ],
+        "4": [
+          [
+            10,
+            22
+          ]
+        ],
+        "5": [
+          [
+            10,
+            26
+          ]
+        ],
+        "6": [
+          [
+            10,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 9:00 PM",
+      "quiet_window": "2:30 PM - 5:30 PM or late-night Fri/Sat after 10:30 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        30,
+        55,
+        85,
+        80,
+        45,
+        35,
+        45,
+        75,
+        100,
+        95,
+        80,
+        60,
+        45
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "gluten_free",
+        "walk_in",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "Mc8Rkn1TqkU",
+          "title": "Chat Thai OG ORIGINAL Thailand Restaurant Review @ HayMarket SYDNEY NSW Australia 🇦🇺",
+          "author": "DRelicious Story 4K",
+          "url": "https://www.youtube.com/watch?v=Mc8Rkn1TqkU",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/Mc8Rkn1TqkU",
+          "thumbnailUrl": "https://i.ytimg.com/vi/Mc8Rkn1TqkU/hqdefault.jpg"
+        },
+        {
+          "videoId": "EX1SuvfUTDg",
+          "title": "TRADITIONAL ISAN FOOD IN HAYMARKET #sydneyeats #restaurantsinsydney #isanfood #thaifood #mukbang",
+          "author": "Sita Li",
+          "url": "https://www.youtube.com/watch?v=EX1SuvfUTDg",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/EX1SuvfUTDg",
+          "thumbnailUrl": "https://i.ytimg.com/vi/EX1SuvfUTDg/hqdefault.jpg"
+        }
+      ]
     },
     "bottega-coco": {
       "instagram_handle": "bottegacocosydney",
@@ -756,7 +2570,79 @@
       "recent_30d_mentions": 0,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Sun-Thu 8:00 AM - 9:00 PM · Fri-Sat 8:00 AM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            8,
+            21
+          ]
+        ],
+        "1": [
+          [
+            8,
+            21
+          ]
+        ],
+        "2": [
+          [
+            8,
+            21
+          ]
+        ],
+        "3": [
+          [
+            8,
+            21
+          ]
+        ],
+        "4": [
+          [
+            8,
+            21
+          ]
+        ],
+        "5": [
+          [
+            8,
+            22
+          ]
+        ],
+        "6": [
+          [
+            8,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "12:00 PM - 2:00 PM & 6:30 PM - 8:30 PM",
+      "quiet_window": "5:00 PM - 6:00 PM First Table sitting",
+      "busy_bars": [
+        0,
+        0,
+        40,
+        55,
+        65,
+        75,
+        90,
+        80,
+        45,
+        35,
+        40,
+        65,
+        90,
+        85,
+        55,
+        25,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "gluten_free",
+        "groups_6_plus"
+      ]
     },
     "lotus-barangaroo": {
       "instagram_handle": "lotusbarangaroo",
@@ -766,7 +2652,124 @@
       "recent_30d_mentions": 0,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Daily 12:00 PM - 3:00 PM, 5:30 PM - 9:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "1": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "2": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "3": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "4": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "5": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "6": [
+          [
+            12,
+            15
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 8:30 PM",
+      "quiet_window": "5:30 PM First Table 50% off sitting",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        70,
+        75,
+        40,
+        0,
+        0,
+        55,
+        90,
+        95,
+        75,
+        35,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "groups_6_plus"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "M3jFjnvfIVQ",
+          "title": "MUST ORDER!! At Lotus Barangaroo 📍Sydney",
+          "author": "Amy and Aaron",
+          "url": "https://www.youtube.com/watch?v=M3jFjnvfIVQ",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/M3jFjnvfIVQ",
+          "thumbnailUrl": "https://i.ytimg.com/vi/M3jFjnvfIVQ/hqdefault.jpg"
+        },
+        {
+          "videoId": "F7c0CfZSS7g",
+          "title": "Lotus Barangaroo, Sydney",
+          "author": "GaelJacob",
+          "url": "https://www.youtube.com/watch?v=F7c0CfZSS7g",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/F7c0CfZSS7g",
+          "thumbnailUrl": "https://i.ytimg.com/vi/F7c0CfZSS7g/hqdefault.jpg"
+        }
+      ]
     },
     "bills-surry-hills": {
       "instagram_handle": "billsaustralia",
@@ -776,7 +2779,97 @@
       "recent_30d_mentions": 0,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Daily 7:00 AM - 10:00 PM (Walk-ins all day; dinner bookings from 5 PM)",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            22
+          ]
+        ],
+        "1": [
+          [
+            7,
+            22
+          ]
+        ],
+        "2": [
+          [
+            7,
+            22
+          ]
+        ],
+        "3": [
+          [
+            7,
+            22
+          ]
+        ],
+        "4": [
+          [
+            7,
+            22
+          ]
+        ],
+        "5": [
+          [
+            7,
+            22
+          ]
+        ],
+        "6": [
+          [
+            7,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:30 AM - 12:30 PM (Ricotta hotcakes brunch)",
+      "quiet_window": "Weekdays 2:30 PM - 5:30 PM",
+      "busy_bars": [
+        0,
+        40,
+        80,
+        100,
+        95,
+        85,
+        75,
+        55,
+        35,
+        30,
+        40,
+        65,
+        80,
+        75,
+        50,
+        25,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "gluten_free",
+        "walk_in"
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "ducqo_15C5M",
+          "title": "Best brunch in Sydney? | Bills, Surry Hills",
+          "author": "Cynthia Cho",
+          "url": "https://www.youtube.com/watch?v=ducqo_15C5M",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/ducqo_15C5M",
+          "thumbnailUrl": "https://i.ytimg.com/vi/ducqo_15C5M/hqdefault.jpg"
+        },
+        {
+          "videoId": "k-wAHkTzK7g",
+          "title": "Let’s get brunch! Pass the ricotta hotcakes please   📍Bills, Sydney  #sydneyfood #sydneybrunch",
+          "author": "Cara cynchmakes",
+          "url": "https://www.youtube.com/watch?v=k-wAHkTzK7g",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/k-wAHkTzK7g",
+          "thumbnailUrl": "https://i.ytimg.com/vi/k-wAHkTzK7g/hqdefault.jpg"
+        }
+      ]
     },
     "hearthe": {
       "instagram_handle": "hearthe_aus",
@@ -826,7 +2919,72 @@
       "recent_30d_mentions": 0,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Tue-Fri 5:00 PM - Late · Sat 12-2:30 PM, 5 PM - Late · Sun-Mon Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [],
+        "2": [
+          [
+            17,
+            23
+          ]
+        ],
+        "3": [
+          [
+            17,
+            23
+          ]
+        ],
+        "4": [
+          [
+            17,
+            23
+          ]
+        ],
+        "5": [
+          [
+            17,
+            23
+          ]
+        ],
+        "6": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17,
+            23
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 9:30 PM (Degustation seatings)",
+      "quiet_window": "5:00 PM First Table sitting",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        50,
+        55,
+        0,
+        0,
+        0,
+        60,
+        90,
+        95,
+        85,
+        55,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "gluten_free"
+      ]
     },
     "brasserie-1930": {
       "instagram_handle": "brasserie1930",
@@ -836,7 +2994,88 @@
       "recent_30d_mentions": 0,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Tue-Fri 12-3 PM, 6-10 PM · Sat 12:30-3 PM, 5-10 PM · Sun-Mon Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [],
+        "2": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "3": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "4": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "5": [
+          [
+            12,
+            15
+          ],
+          [
+            18,
+            22
+          ]
+        ],
+        "6": [
+          [
+            12.5,
+            15
+          ],
+          [
+            17,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "7:00 PM - 9:00 PM",
+      "quiet_window": "5:00 PM Sat or 6:00 PM First Table sitting",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        65,
+        70,
+        40,
+        0,
+        0,
+        40,
+        80,
+        95,
+        85,
+        50,
+        0
+      ],
+      "dietary_tags": [
+        "gluten_free",
+        "groups_6_plus"
+      ]
     },
     "artificer": {
       "instagram_handle": "artificercoffee",
@@ -846,7 +3085,78 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "hours_summary": "Mon-Fri 6:30 AM - 2:30 PM · Sat-Sun 7:00 AM - 2:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            14
+          ]
+        ],
+        "1": [
+          [
+            6.5,
+            14.5
+          ]
+        ],
+        "2": [
+          [
+            6.5,
+            14.5
+          ]
+        ],
+        "3": [
+          [
+            6.5,
+            14.5
+          ]
+        ],
+        "4": [
+          [
+            6.5,
+            14.5
+          ]
+        ],
+        "5": [
+          [
+            6.5,
+            14.5
+          ]
+        ],
+        "6": [
+          [
+            7,
+            14
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "7:30 AM - 10:30 AM",
+      "quiet_window": "6:30 AM - 7:15 AM or 12:30 PM - 2:00 PM",
+      "busy_bars": [
+        35,
+        70,
+        95,
+        100,
+        85,
+        65,
+        45,
+        30,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ]
     },
     "skittle-lane": {
       "instagram_handle": "skittlelanecoffee",
@@ -1007,7 +3317,38 @@
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": []
-    }
+    },
+    "guzman-y-gomez": {},
+    "mr-lam": {},
+    "taste-of-changbai": {},
+    "don-don": {},
+    "yo-chi": {},
+    "sushi-hub": {},
+    "common-supply": {},
+    "kajiken": {},
+    "hotel-cbd": {},
+    "ace-hotel-sydney-good-chemistry-coffee": {},
+    "mamuki-bake-bar": {},
+    "zushi": {},
+    "fishbowl": {},
+    "pool-club-at-ivy": {},
+    "jibbi": {},
+    "the-meat-wine-co": {},
+    "the-australian-the-rocks": {},
+    "jinius": {},
+    "iki-dining": {},
+    "el-jannah": {},
+    "tokyo-lamington": {},
+    "fiore-bread": {},
+    "the-grounds-of-alexandria": {},
+    "frangos": {},
+    "algorithm": {},
+    "the-shop-wine-bar": {},
+    "north-bondi-rsl": {},
+    "little-l-s": {},
+    "cafe-crop": {},
+    "butter-boy": {},
+    "dolce-bakehouse-gelato": {}
   },
   "real_neurips_events": [
     {

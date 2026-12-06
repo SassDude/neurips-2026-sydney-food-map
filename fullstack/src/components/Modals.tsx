@@ -317,6 +317,16 @@ export function SocialImportModal({
             {resultMsg}
           </div>
         )}
+
+        {/* 1-Tap iOS Share-Sheet Shortcut Recipe */}
+        <div className="rounded-xl border border-line bg-paper/80 p-3.5 space-y-1.5 text-[11px]">
+          <div className="font-bold text-ink">
+            iPhone 1-Tap Share-Sheet Shortcut (Rodeo / Corner workflow)
+          </div>
+          <p className="text-muted leading-relaxed">
+            In Apple Shortcuts: create a shortcut enabled for &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <strong>Get Contents of URL</strong> (Method: <code>POST</code>, JSON body <code>&#123;&quot;url&quot;: Shortcut Input&#125;</code>) pointed at <code>https://your-vercel-app.vercel.app/api/parse-social</code>. Then share any TikTok or IG Reel straight to your Sydney map while scrolling.
+          </p>
+        </div>
       </div>
     </div>
   );
