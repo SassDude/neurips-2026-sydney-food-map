@@ -36,6 +36,11 @@ import {
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
 import { HeartIcon, MapPinIcon } from "./CuisineIcon";
+import {
+  CitySwitcherModal,
+  FreshSydneyFeed,
+  type CityVoteSummary
+} from "./CityAndTrends";
 
 type TabId = "timeline" | "map" | "bench" | "lists" | "social" | "deals";
 type SocialSubId = "meetups" | "match" | "curators" | "snapshots";
@@ -161,6 +166,12 @@ export function SydneyTableApp({
   const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
     null
   );
+  const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [shareNearMsg, setShareNearMsg] = useState<string | null>(null);
+  const [localCityVotes, setLocalCityVotes] = useState<CityVoteSummary>({
+    counts: {},
+    nominations: {}
+  });
 
   const [localSavedIds, setLocalSavedIds] = useState<Set<string>>(new Set());
   const [localRsvpState, setLocalRsvpState] = useState<
@@ -283,6 +294,7 @@ export function SydneyTableApp({
     });
   }, [convex, localLists, localUpvotedIds]);
 
+  // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?venue=, ?lat/&lng=, ?city=, PWA ?share_url=) and localStorage
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -291,6 +303,59 @@ export function SydneyTableApp({
         setFilters((f) => ({ ...f, creator: sharedCreator }));
         setExploreView("az");
         setTab("timeline");
+      }
+      const sharedCuisine = params.get("cuisine");
+      if (sharedCuisine) {
+        const normalizedCuisine =
+          sharedCuisine.toLowerCase() === "all" ? "All" : sharedCuisine;
+        setFilters((f) => ({ ...f, cuisine: normalizedCuisine }));
+        setTab("timeline");
+      }
+      const sharedVenue = params.get("venue");
+      if (sharedVenue) {
+        setSelectedVenueId(sharedVenue);
+      }
+      const sharedLat = Number(params.get("lat"));
+      const sharedLng = Number(params.get("lng"));
+      if (
+        Number.isFinite(sharedLat) &&
+        Number.isFinite(sharedLng) &&
+        sharedLat > -34.2 &&
+        sharedLat < -33.5 &&
+        sharedLng > 150.8 &&
+        sharedLng < 151.5
+      ) {
+        setUserLocation({ lat: sharedLat, lng: sharedLng });
+        setFilters((f) => ({ ...f, openNowOnly: true }));
+      }
+      const sharedTab = params.get("tab");
+      if (sharedTab === "directory") {
+        setExploreView("az");
+        setTab("timeline");
+      } else if (
+        sharedTab === "meetups" ||
+        sharedTab === "match" ||
+        sharedTab === "curators" ||
+        sharedTab === "snapshots"
+      ) {
+        setSocialSub(sharedTab);
+        setTab("social");
+      } else if (
+        sharedTab === "timeline" ||
+        sharedTab === "map" ||
+        sharedTab === "bench" ||
+        sharedTab === "lists" ||
+        sharedTab === "social" ||
+        sharedTab === "deals"
+      ) {
+        setTab(sharedTab);
+      }
+      const sharedCity = params.get("city");
+      if (sharedCity && sharedCity.toLowerCase() !== "sydney") {
+        setCityModalOpen(true);
+      }
+      if (params.get("share_url") || params.get("share_text")) {
+        setImportOpen(true);
       }
       const rawSaved = localStorage.getItem("wg_saved");
       if (rawSaved) setLocalSavedIds(new Set(JSON.parse(rawSaved) as string[]));
@@ -930,46 +995,125 @@ export function SydneyTableApp({
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
   };
 
+  const handleShareNearMe = async () => {
+    const buildAndShare = async (lat: number, lng: number, isGps: boolean) => {
+      const dining = venues.filter(
+        (v) => v.tier !== "hq" && v.tier !== "precinct"
+      );
+      let closestArea = "Sydney CBD";
+      let bestDist = Infinity;
+      for (const v of dining) {
+        const d = haversineKm(lat, lng, v.lat, v.lng);
+        if (d < bestDist) {
+          bestDist = d;
+          closestArea = v.neighborhood;
+        }
+      }
+      const qs = new URLSearchParams();
+      if (isGps) {
+        qs.set("lat", lat.toFixed(4));
+        qs.set("lng", lng.toFixed(4));
+      }
+      qs.set("area", closestArea);
+      if (filters.cuisine !== "All") {
+        qs.set("cuisine", filters.cuisine);
+      }
+      const shareUrl = `${window.location.origin}/?${qs.toString()}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: `Open near ${closestArea} right now | wheresgood.food`,
+            text: `Live open spots near ${closestArea} on wheresgood.food`,
+            url: shareUrl
+          });
+          setShareNearMsg(`Shared ${closestArea} radar!`);
+        } else {
+          await navigator.clipboard.writeText(shareUrl);
+          setShareNearMsg(`Copied ${closestArea} live card link!`);
+        }
+      } catch {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          setShareNearMsg(`Copied ${closestArea} live card link!`);
+        } catch {
+          setShareNearMsg(shareUrl);
+        }
+      }
+      setTimeout(() => setShareNearMsg(null), 3500);
+    };
+
+    if (userLocation) {
+      await buildAndShare(userLocation.lat, userLocation.lng, true);
+      return;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setUserLocation({ lat, lng });
+          void buildAndShare(lat, lng, true);
+        },
+        () => {
+          void buildAndShare(-33.8752, 151.1997, false);
+        },
+        { timeout: 4500 }
+      );
+    } else {
+      await buildAndShare(-33.8752, 151.1997, false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-mist text-ink pb-20 md:pb-10">
       {/* Sticky Frosted Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-mist/85 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveListVenueIds(null);
-              setTab("timeline");
-            }}
-            className="flex items-center gap-2 text-left min-h-[38px]"
-          >
-            <span
-              aria-hidden="true"
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-ink text-white flex items-center justify-center shrink-0"
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveListVenueIds(null);
+                setFilters((f) => ({ ...f, cuisine: "All" }));
+                setTab("timeline");
+              }}
+              className="flex items-center gap-2 text-left min-h-[38px] shrink-0"
             >
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
+              <span
+                aria-hidden="true"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-ink text-white flex items-center justify-center shrink-0"
               >
-                <circle cx="12" cy="12" r="7.5" />
-                <circle cx="12" cy="12" r="2.2" fill="#C8286B" stroke="none" />
-                <path
-                  d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
-            <span className="font-display text-[18px] sm:text-[21px] font-bold tracking-[-0.03em] leading-none text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <span className="hidden lg:inline-block rounded-full border border-line bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted">
-              SYD//26 · {lastSyncedLabel}
-            </span>
-          </button>
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <circle cx="12" cy="12" r="7.5" />
+                  <circle cx="12" cy="12" r="2.2" fill="#C8286B" stroke="none" />
+                  <path
+                    d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+              <span className="font-display text-[18px] sm:text-[21px] font-bold tracking-[-0.03em] leading-none text-ink">
+                wheresgood<span className="text-accent">.food</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCityModalOpen(true)}
+              className="hidden md:inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+              title="Switch city or vote for the next city edition"
+            >
+              <span>SYD//26 · {lastSyncedLabel}</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
@@ -1184,15 +1328,24 @@ export function SydneyTableApp({
                         Zero-friction pick for right now
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => spinRoulette()}
-                      className={`btn-press rounded-full bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover transition-transform ${
-                        spinning ? "scale-[0.95]" : ""
-                      }`}
-                    >
-                      Spin a Pick
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={handleShareNearMe}
+                        className="btn-press rounded-full border border-matcha-border bg-matcha-soft px-3 py-1.5 text-[11px] font-semibold text-matcha-ink hover:border-matcha transition"
+                      >
+                        {shareNearMsg || "Share Near Me"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => spinRoulette()}
+                        className={`btn-press rounded-full bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover transition-transform ${
+                          spinning ? "scale-[0.95]" : ""
+                        }`}
+                      >
+                        Spin a Pick
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-1">
@@ -1283,6 +1436,15 @@ export function SydneyTableApp({
                 />
               </div>
             </div>
+
+            {filters.cuisine === "All" && !filters.search && (
+              <FreshSydneyFeed
+                trends={convex?.liveTrends ?? []}
+                cronRuns={convex?.liveCronRuns ?? []}
+                venues={venues}
+                onOpenVenue={(v) => setSelectedVenueId(v.id)}
+              />
+            )}
 
             {/* Explore Segmented Switcher: By Time of Day | A-Z Index */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2071,6 +2233,54 @@ export function SydneyTableApp({
               ? `Synced ${next.length} calendar events`
               : "Calendar cleared"
           );
+        }}
+      />
+
+      <CitySwitcherModal
+        open={cityModalOpen}
+        onClose={() => setCityModalOpen(false)}
+        cityVotes={convex?.isLive ? convex.liveCityVotes : localCityVotes}
+        onVoteCity={async ({ citySlug, spotSuggestion, socialUrl }) => {
+          let voterId = "guest";
+          try {
+            const existing = localStorage.getItem("wg_voter_id");
+            if (existing) {
+              voterId = existing;
+            } else {
+              voterId = `v-${Math.random().toString(36).slice(2, 10)}`;
+              localStorage.setItem("wg_voter_id", voterId);
+            }
+          } catch {
+            // Ignore
+          }
+          if (convex?.isLive) {
+            await convex.onVoteNextCity({
+              citySlug,
+              clientVoterId: voterId,
+              spotSuggestion,
+              socialUrl
+            });
+          } else {
+            setLocalCityVotes((prev) => ({
+              counts: {
+                ...prev.counts,
+                [citySlug]: (prev.counts[citySlug] || 0) + 1
+              },
+              nominations: spotSuggestion
+                ? {
+                    ...prev.nominations,
+                    [citySlug]: [
+                      {
+                        spot: spotSuggestion,
+                        socialUrl,
+                        createdAt: Date.now()
+                      },
+                      ...(prev.nominations[citySlug] || [])
+                    ]
+                  }
+                : prev.nominations
+            }));
+          }
         }}
       />
     </div>

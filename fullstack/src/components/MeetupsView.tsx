@@ -168,13 +168,65 @@ export function MeetupsView({
           onSubmit={handleSubmit}
           className="anim-arc-in rounded-2xl border border-line-strong bg-surface p-5 shadow-card space-y-4"
         >
-          <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-ink">
               Host a Group Table (Standard, First Table 50% Off, or EatClub)
             </h3>
             <span className="text-[11px] text-muted">
               Note: First Table requires the booking holder to dine at the table.
             </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-muted mr-1">
+              Quick-fill starter:
+            </span>
+            {[
+              {
+                label: "50% First Table · Lotus Barangaroo",
+                title: "NeurIPS Early-Bird 50% First Table at Lotus Barangaroo",
+                venueId: "lotus-barangaroo",
+                mode: "host_first_table" as const,
+                seats: 4,
+                notes:
+                  "Splitting dumplings, roast duck & wok dishes on First Table 50% off food. Host holds the booking and dines at the table."
+              },
+              {
+                label: "EatClub Deal · Chat Thai Haymarket",
+                title: "Post-Poster EatClub Table at Chat Thai Haymarket",
+                venueId: "chat-thai-haymarket",
+                mode: "host_eatclub" as const,
+                seats: 6,
+                notes:
+                  "Casual late dinner 10 min walk from ICC using an EatClub off-peak discount."
+              },
+              {
+                label: "Morning Coffee · Single O Surry Hills",
+                title: "Pre-Keynote Espresso Walk to Single O",
+                venueId: "single-o",
+                mode: "standard" as const,
+                seats: 5,
+                notes:
+                  "Quick batch brew & jaffle run before morning sessions."
+              }
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  setTitle(preset.title);
+                  if (venues.some((v) => v.id === preset.venueId)) {
+                    setVenueId(preset.venueId);
+                  }
+                  setBookingMode(preset.mode);
+                  setSeats(preset.seats);
+                  setDescription(preset.notes);
+                }}
+                className="rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink transition"
+              >
+                {preset.label}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

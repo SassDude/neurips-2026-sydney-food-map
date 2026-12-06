@@ -206,6 +206,39 @@ export default defineSchema({
     endMs: v.number()
   }).index("by_userId", ["userId"]),
 
+  // Daily auto-discovered trending food posts (Reddit r/FoodSydney, YouTube, social)
+  trendingDiscoveries: defineTable({
+    externalId: v.string(),
+    city: v.string(),
+    source: v.union(
+      v.literal("reddit"),
+      v.literal("youtube"),
+      v.literal("tiktok"),
+      v.literal("x")
+    ),
+    title: v.string(),
+    url: v.string(),
+    author: v.string(),
+    score: v.number(),
+    snippet: v.string(),
+    matchedVenueId: v.optional(v.string()),
+    publishedAt: v.string(),
+    discoveredAt: v.number()
+  })
+    .index("by_city_discovered", ["city", "discoveredAt"])
+    .index("by_externalId", ["externalId"]),
+
+  // Multi-city expansion demand votes & crowd-submitted spot leads
+  cityVotes: defineTable({
+    citySlug: v.string(),
+    voterKey: v.string(),
+    spotSuggestion: v.optional(v.string()),
+    socialUrl: v.optional(v.string()),
+    createdAt: v.number()
+  })
+    .index("by_city", ["citySlug"])
+    .index("by_city_voter", ["citySlug", "voterKey"]),
+
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({
     jobName: v.string(),
