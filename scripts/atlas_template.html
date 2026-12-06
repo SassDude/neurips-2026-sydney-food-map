@@ -1683,12 +1683,12 @@
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
         <div>
           <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">Rodeo / Corner Style Sync</div>
-          <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Pin &amp; Embed a TikTok or Instagram Reel</h3>
+          <h3 class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;">Pin &amp; Embed a TikTok, Instagram Reel / Post, or YouTube Video</h3>
         </div>
         <button type="button" id="closeImportModal" class="btn" aria-label="Close">×</button>
       </div>
       <form id="importForm" style="display:flex;flex-direction:column;gap:10px;">
-        <input id="impUrl" type="url" required class="search-input" placeholder="https://www.tiktok.com/@creator/video/..." />
+        <input id="impUrl" type="url" required class="search-input" placeholder="https://www.tiktok.com/@creator/video/... or instagram.com/reel/... or /p/..." />
         <select id="impVenue" class="pop-select"></select>
         <button type="submit" class="btn btn-accent btn-rect">Embed Video &amp; Save Venue</button>
       </form>
@@ -1999,11 +1999,14 @@
     function safeEmbedUrl(raw) {
       try {
         const u = new URL(String(raw ?? '').trim());
-        if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash) return null;
+        if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hash) return null;
         const host = u.hostname.toLowerCase();
-        if (host === 'www.youtube-nocookie.com' && /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) return u.toString();
-        if (host === 'www.tiktok.com' && /^\/embed\/v2\/\d{10,24}$/.test(u.pathname)) return u.toString();
-        if (host === 'www.instagram.com' && /^\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?$/.test(u.pathname)) return u.toString();
+        if (host === 'www.youtube-nocookie.com' && !u.search && /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) return u.toString();
+        if (host === 'www.tiktok.com') {
+          if (!u.search && /^\/embed\/v2\/\d{10,24}$/.test(u.pathname)) return u.toString();
+          if (/^\/player\/v1\/\d{10,24}$/.test(u.pathname) && (!u.search || u.search === '?description=1&music_info=1')) return u.toString();
+        }
+        if (host === 'www.instagram.com' && !u.search && /^\/(?:reel|p)\/[A-Za-z0-9_-]{5,20}\/embed\/?$/.test(u.pathname)) return u.toString();
       } catch {}
       return null;
     }
@@ -2047,7 +2050,7 @@
         g = Math.round((rn * 0.72 + vb * 0.28) * 30);
       }
       const s = v.sentiment_score ? Math.round((Math.max(40, Math.min(100, v.sentiment_score)) / 100) * 20) : 13;
-      let z = 2 + (v.hot_30d ? 4 : 0) + ((v.sources || []).includes('tiktok') ? 2 : 0) + (((v.sources || []).includes('instagram') || v.instagram_handle) ? 1 : 0) + ((v.youtube_videos || []).length > 0 ? 1 : 0);
+      let z = 2 + (v.hot_30d ? 4 : 0) + ((v.sources || []).includes('tiktok') ? 2 : 0) + (((v.sources || []).includes('instagram') || v.instagram_handle) ? 1 : 0) + ((((v.youtube_videos || []).length + (v.tiktok_videos || []).length + (v.instagram_reels || []).length) > 0) ? 1 : 0);
       z = Math.min(10, z);
       let a = (v.walk_min <= 10 ? 8 : v.walk_min <= 18 ? 6 : v.walk_min <= 30 ? 4 : 3) + (v.deal ? 2 : 0) + (v.hours_verified ? 1 : 0);
       a = Math.min(10, a);
@@ -2682,18 +2685,27 @@
       ov.classList.remove('open');
     }
 
-    function openVenueSheet(v) {
+    function openVenueSheet(v, mediaFilter = 'all') {
       const isClosed = v.business_status === 'CLOSED_PERMANENTLY';
       const isSaved = state.saved.has(v.id);
       const os = openStatusFor(v);
       const hm = hoursMetaFor(v);
       const clk = getSydneyClock();
       const bench = computeBench(v);
-      const ytVids = v.youtube_videos || [];
-      const ttVids = v.tiktok_videos || [];
-      const igReels = v.instagram_reels || [];
-      const customMedia = state.userMedia[v.id] || [];
-      const totalVids = ytVids.length + ttVids.length + igReels.length + customMedia.length;
+      const customMedia = (state.userMedia[v.id] || []).filter(m => safeEmbedUrl(m.embedUrl));
+      const customYt = customMedia.filter(m => m.type === 'youtube');
+      const customTt = customMedia.filter(m => m.type === 'tiktok');
+      const customIg = customMedia.filter(m => m.type === 'instagram');
+      const ytVids = (v.youtube_videos || []).filter(yt => safeEmbedUrl(yt.embedUrl));
+      const ttVids = (v.tiktok_videos || []).filter(tt => safeEmbedUrl(tt.embedUrl));
+      const igReels = (v.instagram_reels || []).filter(ig => safeEmbedUrl(ig.embedUrl));
+      const ttTotal = ttVids.length + customTt.length;
+      const igTotal = igReels.length + customIg.length;
+      const ytTotal = ytVids.length + customYt.length;
+      const totalVids = ttTotal + igTotal + ytTotal;
+      const showTt = mediaFilter === 'all' || mediaFilter === 'tiktok';
+      const showIg = mediaFilter === 'all' || mediaFilter === 'instagram';
+      const showYt = mediaFilter === 'all' || mediaFilter === 'youtube';
       const reviews = v.featured_reviews || [];
       const verif = state.verifications[v.id];
 
@@ -2859,33 +2871,46 @@
               <span class="mono" style="font-size:11px;font-weight:700;color:var(--accent);">${totalVids} playable</span>
             </div>
             ${v.tiktok_buzz ? `<p style="margin:0;font-size:12px;color:var(--muted);">${esc(v.tiktok_buzz)}</p>` : ''}
-            ${ytVids.filter(yt => safeEmbedUrl(yt.embedUrl)).map(yt => `
-              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;">
-                <iframe src="${esc(safeEmbedUrl(yt.embedUrl))}" title="${esc(yt.title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                <div style="background:#fff;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;font-size:11px;">
-                  <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(yt.title)}</strong>
-                  <span style="color:var(--muted);white-space:nowrap;">${esc(yt.author)}</span>
-                </div>
-              </div>`).join('')}
-            ${ttVids.filter(tt => safeEmbedUrl(tt.embedUrl)).map(tt => `
+            ${totalVids > 0 ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" data-sheet-media-filter="all" class="btn ${mediaFilter === 'all' ? 'btn-dark' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">All (${totalVids})</button>
+                ${ttTotal > 0 ? `<button type="button" data-sheet-media-filter="tiktok" class="btn ${mediaFilter === 'tiktok' ? 'btn-dark' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">TikTok (${ttTotal})</button>` : ''}
+                ${igTotal > 0 ? `<button type="button" data-sheet-media-filter="instagram" class="btn ${mediaFilter === 'instagram' ? 'btn-dark' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">Instagram (${igTotal})</button>` : ''}
+                ${ytTotal > 0 ? `<button type="button" data-sheet-media-filter="youtube" class="btn ${mediaFilter === 'youtube' ? 'btn-dark' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">YouTube (${ytTotal})</button>` : ''}
+              </div>
+            ` : ''}
+            ${showTt ? ttVids.map(tt => `
               <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);">
-                <iframe src="${esc(safeEmbedUrl(tt.embedUrl))}" title="${esc(tt.caption || v.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <iframe src="${esc(safeEmbedUrl(tt.embedUrl))}" title="${esc(tt.caption || v.name)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
                 <div style="padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;border-top:1px solid var(--line);">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(tt.caption || 'TikTok food pick')}</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;"><span class="badge" style="padding:1px 6px;font-size:9.5px;flex-shrink:0;">TikTok</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(tt.caption || 'TikTok food pick')}</span></span>
                   ${safeHttpUrl(tt.url) ? `<a href="${esc(safeHttpUrl(tt.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;white-space:nowrap;">${esc(tt.author || '@tiktok')} ↗</a>` : `<span style="color:var(--muted);white-space:nowrap;">${esc(tt.author || '@tiktok')}</span>`}
                 </div>
-              </div>`).join('')}
-            ${igReels.filter(ig => safeEmbedUrl(ig.embedUrl)).map(ig => `
+              </div>`).join('') : ''}
+            ${showTt ? customTt.map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" title="${esc(v.name)} TikTok embed" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('') : ''}
+            ${showIg ? igReels.map(ig => {
+              const isPost = ig.kind === 'post' || String(ig.embedUrl || '').includes('/p/');
+              return `
               <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);">
-                <iframe src="${esc(safeEmbedUrl(ig.embedUrl))}" title="${esc(ig.caption || v.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <iframe src="${esc(safeEmbedUrl(ig.embedUrl))}" title="${esc(ig.caption || v.name)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
                 <div style="padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;border-top:1px solid var(--line);">
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ig.caption || 'Instagram Reel')}</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;"><span class="badge badge-accent-soft" style="padding:1px 6px;font-size:9.5px;flex-shrink:0;">${isPost ? 'IG Post' : 'IG Reel'}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ig.caption || (isPost ? 'Instagram Post' : 'Instagram Reel'))}</span></span>
                   ${safeHttpUrl(ig.url) ? `<a href="${esc(safeHttpUrl(ig.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;white-space:nowrap;">${esc(ig.author || 'Instagram')} ↗</a>` : `<span style="color:var(--muted);white-space:nowrap;">${esc(ig.author || 'Instagram')}</span>`}
                 </div>
-              </div>`).join('')}
-            ${customMedia.filter(m => safeEmbedUrl(m.embedUrl)).map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
+              </div>`;
+            }).join('') : ''}
+            ${showIg ? customIg.map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" title="${esc(v.name)} Instagram embed" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="no-referrer" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('') : ''}
+            ${showYt ? ytVids.map(yt => `
+              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#000;">
+                <iframe src="${esc(safeEmbedUrl(yt.embedUrl))}" title="${esc(yt.title)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                <div style="background:#fff;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;font-size:11px;">
+                  <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;"><span class="badge" style="padding:1px 6px;font-size:9.5px;flex-shrink:0;">YouTube</span><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(yt.title)}</strong></span>
+                  <span style="color:var(--muted);white-space:nowrap;">${esc(yt.author)}</span>
+                </div>
+              </div>`).join('') : ''}
+            ${showYt ? customYt.map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" title="${esc(v.name)} YouTube embed" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:12px;" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`).join('') : ''}
             <form id="sheetEmbedForm" style="display:flex;gap:6px;">
-              <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste TikTok /video/ID or IG /reel/CODE..." />
+              <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste TikTok /video/ID, IG /reel/CODE or /p/CODE..." />
               <button type="submit" class="btn btn-dark btn-rect">Embed</button>
             </form>
             <div id="sheetEmbedErr" class="inline-error hidden"></div>
@@ -3019,23 +3044,27 @@
       const guestsSel = document.getElementById('sheetBookGuests');
       if (guestsSel) guestsSel.onchange = updateBookCal;
       document.getElementById('sheetCloseBtn').onclick = closeVenueSheet;
-      document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
-      document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
+      document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v, mediaFilter); };
+      document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v, mediaFilter); };
+      sheet.querySelectorAll('[data-sheet-media-filter]').forEach(btn => {
+        btn.onclick = () => openVenueSheet(v, btn.dataset.sheetMediaFilter || 'all');
+      });
       document.getElementById('sheetEmbedForm').onsubmit = (e) => {
         e.preventDefault();
         const url = document.getElementById('sheetEmbedUrl').value.trim();
         const emb = parseEmbedUrl(url);
         const errEl = document.getElementById('sheetEmbedErr');
         if (!emb) {
-          errEl.textContent = 'Paste a full TikTok video URL (/video/123...) or Instagram Reel URL (/reel/ABC...).';
+          errEl.textContent = 'Paste a TikTok (/video/123...), Instagram (/reel/CODE or /p/CODE), or YouTube link.';
           errEl.classList.remove('hidden');
           return;
         }
         errEl.classList.add('hidden');
-        state.userMedia[v.id] = [emb, ...(state.userMedia[v.id] || [])];
+        const existing = state.userMedia[v.id] || [];
+        state.userMedia[v.id] = [emb, ...existing.filter(x => x.embedUrl !== emb.embedUrl)];
         safeStore.setJson('st_media_v4', state.userMedia);
         showToast('Embedded video on ' + v.name);
-        openVenueSheet(v);
+        openVenueSheet(v, 'all');
       };
       sheet.querySelectorAll('[data-filter-creator]').forEach(btn => {
         btn.onclick = () => {
@@ -3048,10 +3077,34 @@
     }
 
     function parseEmbedUrl(url) {
-      const tt = url.match(/\/video\/(\d{10,24})/);
-      if (tt) return { type: 'tiktok', embedUrl: `https://www.tiktok.com/embed/v2/${tt[1]}` };
-      const ig = url.match(/\/(?:reel|p|tv)\/([A-Za-z0-9_-]{5,20})/);
-      if (ig) return { type: 'instagram', embedUrl: `https://www.instagram.com/reel/${ig[1]}/embed/` };
+      try {
+        const u = new URL(String(url || '').trim());
+        if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+        const host = u.hostname.toLowerCase();
+        if (host === 'tiktok.com' || host === 'www.tiktok.com' || host === 'm.tiktok.com') {
+          const tt = u.pathname.match(/(?:\/video|\/photo|\/embed\/v2|\/player\/v1)\/(\d{10,24})(?:\/|$)/);
+          if (tt) return { type: 'tiktok', embedUrl: `https://www.tiktok.com/player/v1/${tt[1]}?description=1&music_info=1` };
+        }
+        if (host === 'instagram.com' || host === 'www.instagram.com' || host === 'm.instagram.com') {
+          const ig = u.pathname.match(/^\/(reel|reels|p)\/([A-Za-z0-9_-]{5,20})(?:\/|$)/);
+          if (ig) {
+            const seg = ig[1] === 'p' ? 'p' : 'reel';
+            return { type: 'instagram', kind: seg === 'p' ? 'post' : 'reel', embedUrl: `https://www.instagram.com/${seg}/${ig[2]}/embed/` };
+          }
+        }
+        if (host === 'youtu.be') {
+          const ym = u.pathname.match(/^\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+          if (ym) return { type: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${ym[1]}` };
+        }
+        if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com') {
+          const vParam = u.searchParams.get('v');
+          if (u.pathname === '/watch' && vParam && /^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+            return { type: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${vParam}` };
+          }
+          const yp = u.pathname.match(/^\/(?:shorts|embed)\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+          if (yp) return { type: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${yp[1]}` };
+        }
+      } catch {}
       return null;
     }
 
@@ -4645,8 +4698,9 @@
         return;
       }
       const emb = parseEmbedUrl(rawUrl);
-      if (!emb) { document.getElementById('impStatus').textContent = 'Paste a direct TikTok /video/ID or Instagram /reel/CODE link.'; return; }
-      state.userMedia[vid] = [emb, ...(state.userMedia[vid] || [])];
+      if (!emb) { document.getElementById('impStatus').textContent = 'Paste a direct TikTok /video/ID, Instagram /reel/CODE or /p/CODE, or YouTube link.'; return; }
+      const existing = state.userMedia[vid] || [];
+      state.userMedia[vid] = [emb, ...existing.filter(x => x.embedUrl !== emb.embedUrl)];
       state.saved.add(vid);
       safeStore.setJson('st_media_v4', state.userMedia);
       safeStore.setJson('st_saved_v4', Array.from(state.saved));
