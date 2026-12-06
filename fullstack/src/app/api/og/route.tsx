@@ -89,6 +89,20 @@ export async function GET(req: NextRequest) {
   const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
   const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
 
+  // Also check Vercel edge IP geolocation when no explicit query coords/area were provided
+  const ipLat = clampCoord(
+    req.headers.get("x-vercel-ip-latitude"),
+    -34.15,
+    -33.55,
+    ICC_LAT
+  );
+  const ipLng = clampCoord(
+    req.headers.get("x-vercel-ip-longitude"),
+    150.85,
+    151.45,
+    ICC_LNG
+  );
+
   const { venues } = loadAtlasData();
   const dining = venues.filter(
     (v) =>
@@ -97,12 +111,24 @@ export async function GET(req: NextRequest) {
       v.business_status !== "CLOSED_PERMANENTLY"
   );
 
-  // If a specific neighborhood/area was passed without coordinates, anchor on that area's centroid
+  // Anchor resolution priority:
+  // 1. Explicit ?lat & ?lng (Share Near Me link)
+  // 2. Explicit ?area=<neighborhood> centroid
+  // 3. Vercel IP geolocation if request is inside Sydney
+  // 4. Default ICC Sydney / Darling Harbour anchor
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
-  const hasCustomGps = latParsed.isCustom && lngParsed.isCustom;
+  const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
+  const hasSydneyIp = !hasExplicitGps && !areaParam && ipLat.isCustom && ipLng.isCustom;
+  const hasCustomGps = hasExplicitGps || hasSydneyIp;
 
-  if (!hasCustomGps && areaParam) {
+  if (hasSydneyIp) {
+    anchorLat = ipLat.value;
+    anchorLng = ipLng.value;
+  }
+
+  let resolvedArea = areaParam;
+  if (!hasExplicitGps && areaParam) {
     const areaMatches = dining.filter((v) =>
       v.neighborhood.toLowerCase().includes(areaParam.toLowerCase())
     );
@@ -111,6 +137,15 @@ export async function GET(req: NextRequest) {
         areaMatches.reduce((acc, v) => acc + v.lat, 0) / areaMatches.length;
       anchorLng =
         areaMatches.reduce((acc, v) => acc + v.lng, 0) / areaMatches.length;
+    }
+  } else if (!resolvedArea && hasCustomGps) {
+    let bestD = Infinity;
+    for (const v of dining) {
+      const d = haversineKm(anchorLat, anchorLng, v.lat, v.lng);
+      if (d < bestD) {
+        bestD = d;
+        resolvedArea = v.neighborhood;
+      }
     }
   }
 
@@ -161,16 +196,16 @@ export async function GET(req: NextRequest) {
     }
     if (a.open.isOpenNow !== b.open.isOpenNow) return a.open.isOpenNow ? -1 : 1;
     const areaBonusA =
-      areaParam &&
-      a.venue.neighborhood.toLowerCase().includes(areaParam.toLowerCase())
+      resolvedArea &&
+      a.venue.neighborhood.toLowerCase().includes(resolvedArea.toLowerCase())
         ? 18
         : 0;
     const areaBonusB =
-      areaParam &&
-      b.venue.neighborhood.toLowerCase().includes(areaParam.toLowerCase())
+      resolvedArea &&
+      b.venue.neighborhood.toLowerCase().includes(resolvedArea.toLowerCase())
         ? 18
         : 0;
-    const distWeight = hasCustomGps || areaParam ? 28 : 8;
+    const distWeight = hasCustomGps || resolvedArea ? 28 : 22;
     const scoreA = a.bench.score + areaBonusA - a.distKm * distWeight;
     const scoreB = b.bench.score + areaBonusB - b.distKm * distWeight;
     return scoreB - scoreA;
@@ -220,15 +255,18 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Dynamic editorial copy
+  // Dynamic editorial copy (Style #2: tight local open-now radar look across all links)
   const clockLabel = formatSydneyClockLabel();
   const isBarMode = cuisineParam.toLowerCase().includes("bar");
   const brandLabel = isBarMode ? "wheresgood.bar" : "wheresgood.food";
 
-  let headline = "What's actually good & open right now.";
-  let subline =
-    "Live Sydney opening hours, RestaurantBench rankings, video reviews & 50% deals.";
-  let radarLabel = "NEAR ICC SYDNEY";
+  const displayArea = resolvedArea || "ICC Sydney";
+  let headline =
+    openCountNow > 0
+      ? `Open near ${truncate(displayArea, 18)} right now.`
+      : `Top spots near ${truncate(displayArea, 18)}.`;
+  let subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+  let radarLabel = `NEAR ${displayArea.toUpperCase()}`;
 
   if (focused) {
     headline = truncate(focused.venue.name, 34);
@@ -239,32 +277,17 @@ export async function GET(req: NextRequest) {
       openCountNow > 0
         ? "Sydney bars open right now."
         : "Sydney's best bars & late-night dens.";
-    subline =
-      "Basement whisky bars, mezcal dens, natural wine rooms & walk-in cocktails.";
-    radarLabel = areaParam
-      ? `BARS · ${areaParam.toUpperCase()}`
+    subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+    radarLabel = resolvedArea
+      ? `BARS · ${resolvedArea.toUpperCase()}`
       : "BARS · SYDNEY CBD";
-  } else if (areaParam) {
-    headline =
-      openCountNow > 0
-        ? `Open near ${truncate(areaParam, 18)} right now.`
-        : `Top spots around ${truncate(areaParam, 18)}.`;
-    subline = `Sorted by live distance & RestaurantBench score · ${clockLabel}`;
-    radarLabel = `NEAR ${areaParam.toUpperCase()}`;
-  } else if (hasCustomGps) {
-    headline =
-      openCountNow > 0
-        ? "Open right near you in Sydney."
-        : "Closest top-rated spots near you.";
-    subline = `Live GPS radar (${anchorLat.toFixed(3)}°S, ${anchorLng.toFixed(3)}°E) · Ranked by RestaurantBench`;
-    radarLabel = "LIVE GPS RADAR";
   } else if (creatorParam) {
     headline = `${truncate(creatorParam, 22)}'s Sydney picks.`;
-    subline = `Curated creator map on wheresgood.food · ${openCountNow} open right now.`;
+    subline = `Curated creator radar · ${openCountNow} open right now · ${clockLabel}`;
     radarLabel = "CREATOR MAP";
   } else if (cuisineParam && cuisineParam.toLowerCase() !== "all") {
-    headline = `Best ${truncate(cuisineParam, 22)} in Sydney.`;
-    subline = `${openCountNow} open right now · Ranked by RestaurantBench & proximity.`;
+    headline = `Best ${truncate(cuisineParam, 22)} open now.`;
+    subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
     radarLabel = cuisineParam.toUpperCase();
   }
 
