@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readStreamTextBounded } from "@/lib/ssrf";
 import { loadAtlasData } from "@/lib/venues-data";
 
@@ -133,7 +133,7 @@ async function fetchYouTubeVideosForVenue(
  */
 export async function GET(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`venue-media:${clientIp}`, 30, 60_000);
+  const rl = await checkRateLimitDistributed(`venue-media:${clientIp}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { videos: [] },

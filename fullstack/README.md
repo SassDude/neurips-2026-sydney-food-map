@@ -5,7 +5,7 @@ Real-time full-stack social food atlas for NeurIPS 2026 Sydney powered by **Conv
 ## Architecture
 - **Frontend:** Next.js 15 App Router, React 19, Tailwind CSS, MapLibre GL JS (OpenFreeMap Positron vector tiles).
 - **Real-Time Backend:** **Convex** (`convex/schema.ts`, `convex/saved.ts`, `convex/meetups.ts`, `convex/social.ts`, `convex/venues.ts`).
-- **Authentication:** **Convex Auth** (`@convex-dev/auth` with Password sign-in out of the box; zero third-party email API keys required).
+- **Authentication:** **Convex Auth** (`@convex-dev/auth` with Password + Resend 8-digit OTP email verification and password reset).
 - **Daily Open-Status & Best-Review Cron:** `convex/crons.ts` + `convex/refreshActions.ts` (`"use node";`), scheduled daily at 5:00 AM Sydney AEDT (`18:00 UTC`).
 - **Auto-Pulled Restaurant Video Embeds:** `/api/venue-media` & `/api/parse-social`.
 
@@ -26,9 +26,14 @@ npm run dev
 ## Deploy to Vercel + Convex
 1. Push to GitHub and import into Vercel with **Root Directory** set to `fullstack`.
 2. In Convex Dashboard -> Settings -> Environment Variables, add:
-   - `GOOGLE_PLACES_API_KEY` (activates the daily 5am AEDT open-status & review cron)
+   - `RESEND_API_KEY` (required in production for auth OTP email verification & password reset)
+   - `RESEND_EMAIL_DOMAIN` (verified Resend sending domain, e.g. `wheresgood.food`; sends from `auth@<domain>`)
    - `SITE_URL` (your Vercel domain)
+   - `GOOGLE_PLACES_API_KEY` (optional; activates the daily 5am AEDT open-status & review cron)
 3. In Vercel Environment Variables, add:
    - `NEXT_PUBLIC_CONVEX_URL` (your Convex production URL)
+   - `NEXT_PUBLIC_CONVEX_SITE_URL` (optional Convex HTTP site URL)
+   - `KV_REST_API_URL` & `KV_REST_API_TOKEN` (optional Vercel KV / Upstash Redis for distributed cross-instance API rate limiting; falls back to per-instance in-memory LRU when unset)
+   - `TRUST_PROXY_HEADERS` (optional non-Vercel reverse-proxy flag `"1"` to read `cf-connecting-ip` / `x-real-ip` / `x-forwarded-for`; when unset off Vercel, API rate limits fail closed into a shared `"anonymous"` bucket)
    - `NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL` & `NEXT_PUBLIC_EATCLUB_REFERRAL_URL`
    - Set Vercel Build Command to `npx convex deploy --cmd 'npm run build'` (with `CONVEX_DEPLOY_KEY`).

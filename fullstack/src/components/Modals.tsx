@@ -1,8 +1,51 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
+
+type AuthModalMode =
+  | "signUp"
+  | "signIn"
+  | "verify-email"
+  | "forgot-password"
+  | "reset-verification";
+
+function formatAuthError(err: unknown, mode: AuthModalMode): string {
+  const raw = err instanceof Error ? err.message : "";
+  const cleaned = raw
+    .replace(/^\[CONVEX[^\]]*\]\s*/i, "")
+    .replace(/^Uncaught Error:\s*/i, "")
+    .split(/\s+at\s+(?:async\s+)?[A-Za-z0-9_$.[\]<>]+\s*\(/)[0]
+    .trim();
+
+  if (/InvalidSecret|InvalidAccountId|Invalid credentials/i.test(cleaned)) {
+    return "Incorrect email or password.";
+  }
+  if (/TooManyFailedAttempts/i.test(cleaned)) {
+    return "Too many failed attempts. Please wait a few minutes or reset your password.";
+  }
+  if (/already exists/i.test(cleaned)) {
+    return "An account with that email already exists. Try Sign In or Forgot password.";
+  }
+  if (/Could not verify code|Invalid code|Expired verification code/i.test(cleaned)) {
+    return mode === "verify-email"
+      ? "That verification code is invalid or expired. Check the 8 digits or request a new code."
+      : "That reset code is invalid or expired. Request a new code if needed.";
+  }
+  if (/Please wait \d+s/i.test(cleaned)) {
+    return cleaned;
+  }
+  if (
+    /valid email|Display name|Invalid password|8-digit|Verification code does not match|temporarily unavailable|Unable to send verification email/i.test(
+      cleaned
+    )
+  ) {
+    return cleaned;
+  }
+  return "Authentication failed. Please check your details and try again.";
+}
 
 export function AuthModal({
   open,
@@ -15,21 +58,36 @@ export function AuthModal({
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
-  onPasswordAuth?: (args: {
-    email: string;
-    password: string;
-    displayName?: string;
-    flow: "signIn" | "signUp";
-  }) => Promise<void>;
+  onPasswordAuth?: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void;
 }) {
-  const [flow, setFlow] = useState<"signIn" | "signUp">("signUp");
+  const [mode, setMode] = useState<AuthModalMode>("signUp");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [code, setCode] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
+  const openEpochRef = useRef(0);
+
+  useEffect(() => {
+    openEpochRef.current += 1;
+    if (!open) return;
+    setMode("signUp");
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setNewPassword("");
+    setCode("");
+    setStatusMsg(null);
+    setInfoMsg(null);
+    setResendCooldown(0);
+    setLoading(false);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -40,47 +98,178 @@ export function AuthModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open || resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [open, resendCooldown]);
+
   if (!open) return null;
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
+  const switchMode = (nextMode: AuthModalMode, nextInfo: string | null = null) => {
+    setMode(nextMode);
+    setStatusMsg(null);
+    setInfoMsg(nextInfo);
+    setCode("");
+    setNewPassword("");
+  };
+
+  const handleResend = async (targetFlow: "email-verification" | "reset") => {
+    if (!cloudReady || !onPasswordAuth || resendCooldown > 0 || loading) return;
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) return;
+    const reqEpoch = openEpochRef.current;
     setLoading(true);
     setStatusMsg(null);
+    try {
+      await onPasswordAuth({ flow: targetFlow, email: trimmedEmail });
+      if (openEpochRef.current !== reqEpoch) return;
+      setLoading(false);
+      setResendCooldown(30);
+      setInfoMsg(
+        targetFlow === "email-verification"
+          ? `Sent a fresh 8-digit verification code to ${trimmedEmail}.`
+          : `If an account exists for ${trimmedEmail}, we sent a fresh 8-digit reset code.`
+      );
+    } catch (err) {
+      if (openEpochRef.current !== reqEpoch) return;
+      setLoading(false);
+      setStatusMsg(formatAuthError(err, mode));
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) return;
+    const reqEpoch = openEpochRef.current;
+    setLoading(true);
+    setStatusMsg(null);
+    setInfoMsg(null);
 
     if (cloudReady && onPasswordAuth) {
       try {
+        if (mode === "signUp") {
+          const res = await onPasswordAuth({
+            flow: "signUp",
+            email: trimmedEmail,
+            password,
+            displayName: displayName.trim() || undefined
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          if (res.signingIn) {
+            onClose();
+          } else {
+            setResendCooldown(30);
+            switchMode(
+              "verify-email",
+              `We sent an 8-digit verification code to ${trimmedEmail}. Enter it below (expires in 15 minutes).`
+            );
+          }
+          return;
+        }
+
+        if (mode === "signIn") {
+          const res = await onPasswordAuth({
+            flow: "signIn",
+            email: trimmedEmail,
+            password
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          if (res.signingIn) {
+            onClose();
+          } else {
+            setResendCooldown(30);
+            switchMode(
+              "verify-email",
+              `Please verify your email before signing in. We sent an 8-digit code to ${trimmedEmail} (expires in 15 minutes).`
+            );
+          }
+          return;
+        }
+
+        if (mode === "verify-email") {
+          const cleanedCode = code.replace(/\s+/g, "");
+          if (!/^\d{8}$/.test(cleanedCode)) {
+            setLoading(false);
+            setStatusMsg("Please enter the 8-digit code from your email.");
+            return;
+          }
+          await onPasswordAuth({
+            flow: "email-verification",
+            email: trimmedEmail,
+            code: cleanedCode
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          onClose();
+          return;
+        }
+
+        if (mode === "forgot-password") {
+          await onPasswordAuth({
+            flow: "reset",
+            email: trimmedEmail
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          setResendCooldown(30);
+          switchMode(
+            "reset-verification",
+            `If an account exists for ${trimmedEmail}, we sent an 8-digit reset code. Enter it below with your new password.`
+          );
+          return;
+        }
+
+        const cleanedCode = code.replace(/\s+/g, "");
+        if (!/^\d{8}$/.test(cleanedCode)) {
+          setLoading(false);
+          setStatusMsg("Please enter the 8-digit reset code from your email.");
+          return;
+        }
         await onPasswordAuth({
-          email: email.trim(),
-          password,
-          displayName: displayName.trim() || undefined,
-          flow
+          flow: "reset-verification",
+          email: trimmedEmail,
+          code: cleanedCode,
+          newPassword
         });
+        if (openEpochRef.current !== reqEpoch) return;
         setLoading(false);
         onClose();
       } catch (err) {
+        if (openEpochRef.current !== reqEpoch) return;
         setLoading(false);
-        setStatusMsg(
-          err instanceof Error
-            ? err.message
-            : "Authentication failed. Check your email and password."
-        );
+        setStatusMsg(formatAuthError(err, mode));
       }
       return;
     }
 
-    const fallbackName = displayName.trim() || email.split("@")[0];
+    const fallbackName = displayName.trim() || trimmedEmail.split("@")[0];
     onLocalSignIn({
-      id: `local-${email.trim().toLowerCase()}`,
-      email: email.trim(),
+      id: `local-${trimmedEmail}`,
+      email: trimmedEmail,
       displayName: fallbackName,
       handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
     });
     setLoading(false);
     onClose();
   };
+
+  const headingText = user
+    ? "Your Convex Synced Account"
+    : mode === "verify-email"
+      ? "Verify Your Email"
+      : mode === "forgot-password"
+        ? "Reset Your Password"
+        : mode === "reset-verification"
+          ? "Enter 8-Digit Reset Code"
+          : "Sign In & Sync Live via Convex";
 
   return (
     <div
@@ -100,7 +289,7 @@ export function AuthModal({
               wheresgood<span className="text-accent">.food</span>
             </span>
             <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
+              {headingText}
             </h2>
           </div>
           <button
@@ -146,13 +335,13 @@ export function AuthModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
-            {cloudReady && (
+            {cloudReady && (mode === "signUp" || mode === "signIn") && (
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => setFlow("signUp")}
+                  onClick={() => switchMode("signUp")}
                   className={`rounded-lg py-1.5 transition ${
-                    flow === "signUp"
+                    mode === "signUp"
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink"
                   }`}
@@ -161,9 +350,9 @@ export function AuthModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFlow("signIn")}
+                  onClick={() => switchMode("signIn")}
                   className={`rounded-lg py-1.5 transition ${
-                    flow === "signIn"
+                    mode === "signIn"
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink"
                   }`}
@@ -172,7 +361,14 @@ export function AuthModal({
                 </button>
               </div>
             )}
-            {(flow === "signUp" || !cloudReady) && (
+
+            {infoMsg && (
+              <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-medium text-matcha-ink">
+                {infoMsg}
+              </div>
+            )}
+
+            {(mode === "signUp" || !cloudReady) && (
               <label className="block space-y-1 text-xs">
                 <span className="font-semibold text-ink">Display Name</span>
                 <input
@@ -184,18 +380,25 @@ export function AuthModal({
                 />
               </label>
             )}
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Email Address</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@university.edu"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-              />
-            </label>
-            {cloudReady && (
+
+            {(mode === "signUp" ||
+              mode === "signIn" ||
+              mode === "forgot-password" ||
+              !cloudReady) && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">Email Address</span>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@university.edu"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                />
+              </label>
+            )}
+
+            {cloudReady && (mode === "signUp" || mode === "signIn") && (
               <label className="block space-y-1 text-xs">
                 <span className="font-semibold text-ink">Password</span>
                 <input
@@ -209,6 +412,50 @@ export function AuthModal({
                 />
               </label>
             )}
+
+            {cloudReady &&
+              (mode === "verify-email" || mode === "reset-verification") && (
+                <>
+                  <div className="rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-muted">
+                    Email:{" "}
+                    <span className="font-semibold text-ink">
+                      {email.trim().toLowerCase()}
+                    </span>
+                  </div>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-ink">
+                      8-Digit Code
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={12}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      placeholder="12345678"
+                      className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-sm font-mono tracking-widest text-ink"
+                    />
+                  </label>
+                </>
+              )}
+
+            {cloudReady && mode === "reset-verification" && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">New Password</span>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                />
+              </label>
+            )}
+
             <button
               type="submit"
               disabled={loading}
@@ -216,12 +463,76 @@ export function AuthModal({
             >
               {loading
                 ? "Connecting..."
-                : cloudReady
-                  ? flow === "signUp"
+                : !cloudReady
+                  ? "Continue with Local Profile"
+                  : mode === "signUp"
                     ? "Create Convex Account"
-                    : "Sign In with Convex"
-                  : "Continue with Local Profile"}
+                    : mode === "signIn"
+                      ? "Sign In with Convex"
+                      : mode === "verify-email"
+                        ? "Verify & Sign In"
+                        : mode === "forgot-password"
+                          ? "Send 8-Digit Reset Code"
+                          : "Reset Password & Sign In"}
             </button>
+
+            {cloudReady && mode === "signIn" && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => switchMode("forgot-password")}
+                  className="text-xs font-semibold text-accent hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+
+            {cloudReady &&
+              (mode === "verify-email" || mode === "reset-verification") && (
+                <div className="flex items-center justify-between text-xs">
+                  <button
+                    type="button"
+                    disabled={loading || resendCooldown > 0}
+                    onClick={() =>
+                      handleResend(
+                        mode === "verify-email"
+                          ? "email-verification"
+                          : "reset"
+                      )
+                    }
+                    className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
+                  >
+                    {resendCooldown > 0
+                      ? `Resend code (${resendCooldown}s)`
+                      : "Resend code"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      switchMode(mode === "verify-email" ? "signUp" : "signIn")
+                    }
+                    className="font-semibold text-muted hover:text-ink"
+                  >
+                    {mode === "verify-email"
+                      ? "Use a different email"
+                      : "Back to Sign In"}
+                  </button>
+                </div>
+              )}
+
+            {cloudReady && mode === "forgot-password" && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => switchMode("signIn")}
+                  className="text-xs font-semibold text-muted hover:text-ink"
+                >
+                  Back to Sign In
+                </button>
+              </div>
+            )}
+
             {statusMsg && (
               <p className="text-xs font-semibold text-accent-ink">{statusMsg}</p>
             )}

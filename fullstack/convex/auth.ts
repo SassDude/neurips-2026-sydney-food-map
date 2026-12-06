@@ -1,24 +1,184 @@
 import { convexAuth } from "@convex-dev/auth/server";
+import { Email } from "@convex-dev/auth/providers/Email";
 import { Password } from "@convex-dev/auth/providers/Password";
-import { cleanBoundedText, validateEmail } from "./validation";
+import { internal } from "./_generated/api";
+import type { ActionCtx } from "./_generated/server";
+import {
+  cleanBoundedText,
+  escapeHtmlBasic,
+  generateNumericOtp,
+  normalizeOtpCode,
+  resolveResendFromAddress,
+  validateEmail,
+  wrapUniformResetAuthorize
+} from "./validation";
 
-// Password auth works immediately with zero third-party email/OAuth keys.
-// You can add Google or GitHub OAuth providers here anytime via @auth/core/providers/*.
-// NOTE: Configure an external transactional email provider (`verify` + `reset`) in production
-// to enforce mailbox ownership verification before preventing pre-registration reservation.
-export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [
-    Password({
-      profile(params) {
-        const email = validateEmail(params.email);
-        const fallbackName = email.split("@")[0] || "Member";
-        const rawName =
-          typeof params.name === "string" && params.name.trim()
-            ? params.name
-            : fallbackName;
-        const name = cleanBoundedText(rawName, 80, "Display name", 1);
-        return { email, name };
+const OTP_MAX_AGE_SECONDS = 15 * 60;
+const RESEND_TIMEOUT_MS = 10_000;
+const UNKNOWN_EMAIL_PADDING_MS = 250;
+
+// Track action contexts that already passed pre-lookup rate limiting so
+// registered accounts are never charged twice while unknown emails hit the same limits.
+const preCheckedResetCtx = new WeakSet<object>();
+const preCheckedVerifyCtx = new WeakSet<object>();
+
+function buildAuthOtpEmailHtml(args: {
+  heading: string;
+  intro: string;
+  token: string;
+}): string {
+  const safeHeading = escapeHtmlBasic(args.heading);
+  const safeIntro = escapeHtmlBasic(args.intro);
+  const safeToken = escapeHtmlBasic(args.token);
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#EFF3F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141B17;">
+  <div style="max-width:460px;margin:0 auto;background:#FFFFFF;border:1px solid #D1DDD5;border-radius:16px;padding:28px;">
+    <div style="font-size:15px;font-weight:700;letter-spacing:-0.01em;margin-bottom:14px;">
+      wheresgood<span style="color:#C8286B;">.food</span>
+    </div>
+    <h1 style="margin:0 0 10px;font-size:20px;line-height:1.25;color:#141B17;">${safeHeading}</h1>
+    <p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#4E5E55;">${safeIntro}</p>
+    <div style="background:#F6F9F7;border:1px solid #D1DDD5;border-radius:12px;padding:14px 18px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:0.18em;color:#141B17;">
+      ${safeToken}
+    </div>
+    <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#4E5E55;">
+      This code expires in 15 minutes. If you did not request this, you can safely ignore this email.
+    </p>
+  </div>
+</body>
+</html>`;
+}
+
+function createResendOtpProvider(kind: "verify" | "reset") {
+  const isReset = kind === "reset";
+  const preCheckedSet = isReset ? preCheckedResetCtx : preCheckedVerifyCtx;
+  return Email({
+    id: isReset ? "resend-otp-reset" : "resend-otp-verify",
+    maxAge: OTP_MAX_AGE_SECONDS,
+    async generateVerificationToken() {
+      return generateNumericOtp(8);
+    },
+    async authorize(params, account) {
+      const normalizedEmail = validateEmail(params.email);
+      params.code = normalizeOtpCode(params.code);
+      if (account.providerAccountId !== normalizedEmail) {
+        throw new Error("Verification code does not match this email address.");
       }
-    })
-  ]
+    },
+    async sendVerificationRequest(params, ...extra: unknown[]) {
+      const to = validateEmail(params.identifier);
+      const ctx = extra[0] as ActionCtx | undefined;
+      if (ctx && typeof ctx.runMutation === "function" && !preCheckedSet.has(ctx)) {
+        const rl = await ctx.runMutation(
+          internal.authHelpers.consumeAuthEmailRateLimit,
+          { email: to, purpose: kind }
+        );
+        if (!rl.allowed) {
+          throw new Error(
+            `Please wait ${rl.retryAfterSec}s before requesting another code.`
+          );
+        }
+      }
+
+      const apiKey = process.env.RESEND_API_KEY?.trim();
+      if (!apiKey) {
+        throw new Error(
+          "Email delivery is temporarily unavailable. Please try again shortly."
+        );
+      }
+
+      const from = resolveResendFromAddress(process.env.RESEND_EMAIL_DOMAIN);
+      const heading = isReset
+        ? "Reset your wheresgood.food password"
+        : "Verify your wheresgood.food email";
+      const intro = isReset
+        ? "Enter this 8-digit code in the password reset form to choose a new password:"
+        : "Enter this 8-digit code in wheresgood.food to confirm your email and finish signing in:";
+      const subject = isReset
+        ? `${params.token} is your wheresgood.food password reset code`
+        : `${params.token} is your wheresgood.food verification code`;
+      const text = `${heading}\n\n${intro}\n\n${params.token}\n\nThis code expires in 15 minutes. If you did not request this, you can safely ignore this email.`;
+      const html = buildAuthOtpEmailHtml({
+        heading,
+        intro,
+        token: params.token
+      });
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), RESEND_TIMEOUT_MS);
+      try {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            from,
+            to: [to],
+            subject,
+            text,
+            html
+          }),
+          signal: controller.signal
+        });
+        if (!res.ok) {
+          console.error("[auth-email] Resend HTTP status:", res.status);
+          throw new Error(
+            "Unable to send verification email right now. Please try again shortly."
+          );
+        }
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          err.message.includes("Unable to send verification email")
+        ) {
+          throw err;
+        }
+        console.error("[auth-email] Resend request failed");
+        throw new Error(
+          "Unable to send verification email right now. Please try again shortly."
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  });
+}
+
+const basePassword = Password({
+  profile(params) {
+    const email = validateEmail(params.email);
+    params.email = email;
+    if (typeof params.code === "string") {
+      params.code = params.code.replace(/\s+/g, "");
+    }
+    const fallbackName = email.split("@")[0] || "Member";
+    const rawName =
+      typeof params.name === "string" && params.name.trim()
+        ? params.name
+        : fallbackName;
+    const name = cleanBoundedText(rawName, 80, "Display name", 1);
+    return { email, name };
+  },
+  verify: createResendOtpProvider("verify"),
+  reset: createResendOtpProvider("reset")
+});
+
+const passwordProvider = wrapUniformResetAuthorize(basePassword, {
+  consumeRateLimit: async (email, purpose, ctx) =>
+    await ctx.runMutation(internal.authHelpers.consumeAuthEmailRateLimit, {
+      email,
+      purpose
+    }),
+  preCheckedResetCtx,
+  preCheckedVerifyCtx,
+  unknownEmailPaddingMs: UNKNOWN_EMAIL_PADDING_MS
+});
+
+// Password authentication with mandatory Resend OTP email verification
+// and self-service OTP password reset (auth@wheresgood.food).
+export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
+  providers: [passwordProvider]
 });

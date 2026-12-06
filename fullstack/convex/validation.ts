@@ -404,3 +404,167 @@ export function validateVenueIds(ids: string[], maxCount = 100): string[] {
   }
   return clean;
 }
+
+const RESEND_DOMAIN_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+
+export function generateNumericOtp(length = 8): string {
+  if (!Number.isInteger(length) || length < 6 || length > 12) {
+    throw new Error("OTP length must be between 6 and 12 digits.");
+  }
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== "function") {
+    throw new Error("Secure random generator is unavailable.");
+  }
+  const maxUnbiased = Math.floor(0x100000000 / 10) * 10;
+  const buf = new Uint32Array(length);
+  let digits = "";
+  while (digits.length < length) {
+    cryptoObj.getRandomValues(buf);
+    for (let i = 0; i < buf.length && digits.length < length; i += 1) {
+      if (buf[i] < maxUnbiased) {
+        digits += String(buf[i] % 10);
+      }
+    }
+  }
+  return digits;
+}
+
+export function resolveResendFromAddress(rawDomain?: string | null): string {
+  const cleaned = String(rawDomain ?? "").trim().toLowerCase();
+  const domain =
+    cleaned && cleaned.length <= 253 && RESEND_DOMAIN_RE.test(cleaned)
+      ? cleaned
+      : "wheresgood.food";
+  return `wheresgood.food <auth@${domain}>`;
+}
+
+export function escapeHtmlBasic(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function normalizeOtpCode(raw: unknown): string {
+  const cleaned = String(raw ?? "").replace(/\s+/g, "");
+  if (!/^\d{8}$/.test(cleaned)) {
+    throw new Error("Please enter the 8-digit code from your email.");
+  }
+  return cleaned;
+}
+
+export interface PasswordAuthorizeProviderLike<TAuthorize> {
+  authorize: TAuthorize;
+  options?: { authorize?: TAuthorize } & Record<string, unknown>;
+}
+
+/**
+ * Wrap a `@convex-dev/auth` Credentials/Password provider while ensuring the
+ * wrapped `authorize` handler survives `providerDefaults` (`merge(provider, provider.options)`)
+ * and delegates to the inner `options.authorize` implementation rather than the
+ * outer `async () => null` placeholder.
+ */
+export function wrapPasswordAuthorize<
+  TAuthorize extends (...args: never[]) => unknown,
+  TProvider extends PasswordAuthorizeProviderLike<TAuthorize>
+>(
+  baseProvider: TProvider,
+  wrap: (realAuthorize: TAuthorize) => TAuthorize
+): TProvider {
+  const realAuthorize =
+    baseProvider.options && typeof baseProvider.options.authorize === "function"
+      ? baseProvider.options.authorize
+      : baseProvider.authorize;
+  const wrappedAuthorize = wrap(realAuthorize);
+  if (baseProvider.options && typeof baseProvider.options === "object") {
+    return {
+      ...baseProvider,
+      authorize: wrappedAuthorize,
+      options: {
+        ...baseProvider.options,
+        authorize: wrappedAuthorize
+      }
+    };
+  }
+  return {
+    ...baseProvider,
+    authorize: wrappedAuthorize
+  };
+}
+
+/**
+ * Enforce per-recipient rate limiting and uniform unknown-account error handling
+ * before delegating `reset` / resend `email-verification` flows to Password `authorize`.
+ */
+export function wrapUniformResetAuthorize<
+  TProvider extends {
+    authorize: (params: Record<string, any>, ctx: any) => Promise<any>;
+    options?: Record<string, any>;
+  }
+>(
+  baseProvider: TProvider,
+  deps: {
+    consumeRateLimit: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    preCheckedResetCtx: WeakSet<object>;
+    preCheckedVerifyCtx: WeakSet<object>;
+    unknownEmailPaddingMs?: number;
+  }
+): TProvider {
+  const paddingMs = deps.unknownEmailPaddingMs ?? 250;
+  type AuthorizeFn = TProvider["authorize"];
+  type Ctx = Parameters<AuthorizeFn>[1];
+  return wrapPasswordAuthorize<AuthorizeFn, TProvider>(
+    baseProvider,
+    (realAuthorize) => {
+      return (async (
+        params: Record<string, any>,
+        ctx: Ctx
+      ) => {
+        const flow = params.flow;
+        const isResetRequest = flow === "reset";
+        const isVerifyResend =
+          flow === "email-verification" && params.code === undefined;
+        if (!isResetRequest && !isVerifyResend) {
+          return await realAuthorize(params, ctx);
+        }
+
+        const email = validateEmail(params.email);
+        params.email = email;
+        const purpose = isResetRequest ? "reset" : "verify";
+        const rl = await deps.consumeRateLimit(email, purpose, ctx);
+        if (!rl.allowed) {
+          throw new Error(
+            `Please wait ${rl.retryAfterSec}s before requesting another code.`
+          );
+        }
+
+        const startedAt = Date.now();
+        const preCheckedSet = isResetRequest
+          ? deps.preCheckedResetCtx
+          : deps.preCheckedVerifyCtx;
+        preCheckedSet.add(ctx);
+        try {
+          return await realAuthorize(params, ctx);
+        } catch (err) {
+          if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
+            const remainingMs = paddingMs - (Date.now() - startedAt);
+            if (remainingMs > 0) {
+              await new Promise((resolve) => setTimeout(resolve, remainingMs));
+            }
+            return null;
+          }
+          throw err;
+        } finally {
+          preCheckedSet.delete(ctx);
+        }
+      }) as AuthorizeFn;
+    }
+  );
+}
