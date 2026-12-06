@@ -9,16 +9,204 @@ import json
 import math
 import pathlib
 import re
+import shutil
 import urllib.parse
+from typing import Any
 from xml.sax.saxutils import escape as xml_escape
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
+FULLSTACK_DATA_DIR = ROOT / "fullstack" / "data"
 SCRIPTS_DIR = ROOT / "scripts"
 X_HOST_ALLOWLIST = {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}
-X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d{1,25})/?$")
-X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$")
+SOCIAL_HOST_ALLOWLIST = {
+    "tiktok.com",
+    "www.tiktok.com",
+    "m.tiktok.com",
+    "vt.tiktok.com",
+    "vm.tiktok.com",
+    "instagram.com",
+    "www.instagram.com",
+    "youtube.com",
+    "www.youtube.com",
+    "youtu.be",
+    "reddit.com",
+    "www.reddit.com",
+}
+TIKTOK_EMBED_RE = re.compile(r"^https://www\.tiktok\.com/embed/v2/(\d{10,24})$")
+IG_EMBED_RE = re.compile(r"^https://www\.instagram\.com/reel/([A-Za-z0-9_-]{5,20})/embed/$")
+X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/([0-9]{1,20})/?$", re.ASCII)
+X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$", re.ASCII)
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+CITY_HUB_PLACE_QUERIES = {
+    "sydney": "ICC Sydney, 14 Darling Dr, Sydney NSW 2000",
+    "melbourne": "Flinders St Station, Flinders St, Melbourne VIC 3000",
+}
+ICC_SYDNEY_PLACE_QUERY = CITY_HUB_PLACE_QUERIES["sydney"]
+TIKTOK_PLACE_HOST_ALLOWLIST = {"tiktok.com", "www.tiktok.com"}
+TIKTOK_PLACE_PATH_RE = re.compile(r"^/place/[A-Za-z0-9._%-]+-\d{10,24}/?$")
+TIKTOK_PLACE_ID_RE = re.compile(r"^\d{10,24}$")
+GENERIC_LOCALITIES = {
+    "cbd",
+    "sydney cbd",
+    "sydney",
+    "melbourne cbd",
+    "melbourne",
+    "multiple locations",
+}
+
+
+def city_display_name(city: str | None = None) -> str:
+    return "Melbourne" if str(city or "").strip().lower() == "melbourne" else "Sydney"
+
+
+def clean_venue_name(name: str) -> str:
+    """Remove parenthetical qualifiers from a venue name for cleaner place searches."""
+    raw = str(name or "").strip()
+    cleaned = re.sub(r"\s+", " ", re.sub(r"\s*\([^)]*\)", "", raw)).strip()
+    return cleaned or raw
+
+
+def clean_venue_address(address: str | None) -> str:
+    """Remove parenthetical street hints from a venue address."""
+    raw = str(address or "").strip()
+    cleaned = re.sub(r"\s*\([^)]*\)", "", raw)
+    cleaned = re.sub(r"\s+,", ",", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip(" ,")
+
+
+def build_google_maps_place_query(
+    name: str,
+    address: str | None = None,
+    neighborhood: str | None = None,
+    city: str = "sydney",
+) -> str:
+    """Build a restaurant/venue place query string instead of raw lat,lng coordinates."""
+    clean_name = clean_venue_name(name)
+    clean_addr = clean_venue_address(address)
+    if clean_name and clean_addr:
+        if clean_addr.lower().startswith(clean_name.lower()):
+            return clean_addr
+        return f"{clean_name}, {clean_addr}"
+    if clean_name:
+        city_name = city_display_name(city)
+        locality = str(neighborhood or "").split("/")[0].strip()
+        parts = [clean_name]
+        if (
+            locality
+            and locality.lower() not in GENERIC_LOCALITIES
+            and locality.lower() not in clean_name.lower()
+        ):
+            parts.append(locality)
+        joined = ", ".join(parts)
+        if city_name.lower() not in joined.lower():
+            joined = f"{joined}, {city_name}"
+        return joined
+    return clean_addr
+
+
+def build_google_maps_place_url(
+    name: str,
+    address: str | None,
+    neighborhood: str | None,
+    lat: float,
+    lng: float,
+    place_id: str | None = None,
+    city: str = "sydney",
+) -> str:
+    """Build a Google Maps URL that opens the restaurant/place listing rather than a bare coordinate pin."""
+    query = build_google_maps_place_query(name, address, neighborhood, city=city)
+    if query:
+        q = urllib.parse.quote(query, safe="")
+        pid = str(place_id or "").strip()
+        if pid:
+            return f"https://www.google.com/maps/search/?api=1&query={q}&query_place_id={urllib.parse.quote(pid, safe='')}"
+        return f"https://www.google.com/maps/search/?api=1&query={q}"
+    return f"https://www.google.com/maps/search/?api=1&query={float(lat):.6f},{float(lng):.6f}"
+
+
+def build_google_maps_directions_url(
+    name: str,
+    address: str | None,
+    neighborhood: str | None,
+    lat: float,
+    lng: float,
+    origin_query: str | None = None,
+    place_id: str | None = None,
+    city: str = "sydney",
+) -> str:
+    """Build a Google Maps walking directions URL targeting the restaurant/place listing."""
+    dest_query = build_google_maps_place_query(name, address, neighborhood, city=city)
+    dest = (
+        urllib.parse.quote(dest_query, safe="")
+        if dest_query
+        else f"{float(lat):.6f},{float(lng):.6f}"
+    )
+    pid = str(place_id or "").strip()
+    place_param = (
+        f"&destination_place_id={urllib.parse.quote(pid, safe='')}"
+        if (dest_query and pid)
+        else ""
+    )
+    if origin_query and origin_query.strip():
+        origin = urllib.parse.quote(origin_query.strip(), safe="")
+        return f"https://www.google.com/maps/dir/?api=1&origin={origin}&destination={dest}{place_param}&travelmode=walking"
+    return f"https://www.google.com/maps/dir/?api=1&destination={dest}{place_param}&travelmode=walking"
+
+
+def safe_tiktok_place_url(raw_url: str | None) -> str:
+    """Validate a canonical TikTok /place/<slug>-<poi_id> URL, returning '' if invalid."""
+    if not raw_url:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(str(raw_url).strip())
+        host = (parsed.hostname or "").lower()
+        path = parsed.path or ""
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and host in TIKTOK_PLACE_HOST_ALLOWLIST
+            and not parsed.query
+            and not parsed.fragment
+            and TIKTOK_PLACE_PATH_RE.fullmatch(path)
+        ):
+            return f"https://www.tiktok.com{path.rstrip('/')}"
+    except Exception:
+        pass
+    return ""
+
+
+def build_tiktok_place_url(
+    name: str,
+    neighborhood: str | None = None,
+    city: str = "sydney",
+    tiktok_place_url: str | None = None,
+    tiktok_place_id: str | None = None,
+) -> str:
+    """Build a TikTok tagged-place URL (/place/ when POI ID exists, else Top/Place /search?q=)."""
+    direct = safe_tiktok_place_url(tiktok_place_url)
+    if direct:
+        return direct
+    city_name = city_display_name(city)
+    pid = str(tiktok_place_id or "").strip()
+    if TIKTOK_PLACE_ID_RE.fullmatch(pid):
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", clean_venue_name(name)).strip("-") or f"{city_name}-Place"
+        return f"https://www.tiktok.com/place/{urllib.parse.quote(slug, safe='-')}-{pid}"
+    clean_name = clean_venue_name(name)
+    locality = str(neighborhood or "").split("/")[0].strip()
+    if (
+        not locality
+        or locality.lower() in GENERIC_LOCALITIES
+        or locality.lower() in clean_name.lower()
+        or city_name.lower() in clean_name.lower()
+    ):
+        locality = ""
+    parts = [p for p in (clean_name, locality) if p]
+    query = " ".join(parts).strip() or f"{city_name} food"
+    if city_name.lower() not in query.lower():
+        query = f"{query} {city_name}"
+    return f"https://www.tiktok.com/search?q={urllib.parse.quote(query, safe='')}"
 
 
 def safe_x_status_url(handle: str, raw_url: str | None) -> str:
@@ -47,6 +235,110 @@ def safe_x_status_url(handle: str, raw_url: str | None) -> str:
     return ""
 
 
+def safe_social_url(raw_url: str | None) -> str:
+    """Validate non-X social citation URLs against an explicit https allowlist."""
+    if not raw_url:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(str(raw_url).strip())
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and host in SOCIAL_HOST_ALLOWLIST
+        ):
+            clean_query = parsed.query if host == "www.youtube.com" and parsed.path == "/watch" else ""
+            return urllib.parse.urlunparse(("https", host, parsed.path or "/", "", clean_query, ""))
+    except Exception:
+        pass
+    return ""
+
+
+def safe_http_url(raw_url: str | None) -> str | None:
+    """Allow only clean http(s) URLs without control chars, credentials, or authority backslashes."""
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
+        return None
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme.lower() in ("http", "https")
+            and host
+            and not parsed.username
+            and not parsed.password
+            and "@" not in (parsed.netloc or "")
+            and "\\" not in (parsed.netloc or "")
+        ):
+            return cleaned
+    except Exception:
+        return None
+    return None
+
+
+def safe_inline_json(obj) -> str:
+    """Serialize JSON for inline <script> blocks, escaping </, HTML comment starts, and U+2028/U+2029."""
+    return (
+        json.dumps(obj, ensure_ascii=False)
+        .replace("</", "<\\/")
+        .replace("<!--", "\\u003c!--")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
+    """Keep only canonically validated TikTok or Instagram Reel embeds (no query/hash)."""
+    out = []
+    seen = set()
+    for item in raw_list or []:
+        if not isinstance(item, dict):
+            continue
+        emb = str(item.get("embedUrl") or "").strip().split("?")[0].split("#")[0]
+        if kind == "tiktok":
+            m = TIKTOK_EMBED_RE.fullmatch(emb)
+            if not m:
+                continue
+            vid = m.group(1)
+            if vid in seen:
+                continue
+            seen.add(vid)
+            author = str(item.get("author") or "TikTok").strip()[:80]
+            fallback_url = f"https://www.tiktok.com/video/{vid}"
+            if author.startswith("@") and re.fullmatch(r"@[A-Za-z0-9._]{1,30}", author):
+                fallback_url = f"https://www.tiktok.com/{author}/video/{vid}"
+            safe_url = safe_social_url(item.get("url")) or fallback_url
+            out.append({
+                "videoId": vid,
+                "url": safe_url,
+                "embedUrl": emb,
+                "author": author,
+                "caption": str(item.get("caption") or "").strip()[:300],
+            })
+        elif kind == "instagram":
+            if emb.endswith("/embed"):
+                emb = emb + "/"
+            m = IG_EMBED_RE.fullmatch(emb)
+            if not m:
+                continue
+            code = m.group(1)
+            if code in seen:
+                continue
+            seen.add(code)
+            safe_url = safe_social_url(item.get("url")) or f"https://www.instagram.com/reel/{code}/"
+            out.append({
+                "shortcode": code,
+                "url": safe_url,
+                "embedUrl": emb,
+                "author": str(item.get("author") or "Instagram").strip()[:80],
+                "caption": str(item.get("caption") or "").strip()[:300],
+            })
+    return out
+
+
 def neutralize_csv_cell(val):
     """Prevent spreadsheet formula interpretation on untrusted text cells while keeping finite numbers raw."""
     if val is None:
@@ -73,6 +365,166 @@ def render_template_single_pass(tpl: str, replacements: dict[str, str]) -> str:
     pattern = re.compile("|".join(re.escape(k) for k in replacements))
     return pattern.sub(lambda m: replacements[m.group(0)], tpl)
 
+
+def safe_https_provider_url(raw_url: str | None, allowed_hosts: tuple[str, ...]) -> str:
+    """Return canonical HTTPS URL only when host matches an allowlisted domain."""
+    if not raw_url:
+        return ""
+    trimmed = str(raw_url).strip()
+    if (
+        len(trimmed) > 600
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(trimmed)
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and any(host == h or host.endswith(f".{h}") for h in allowed_hosts)
+        ):
+            return parsed.geturl()
+    except Exception:
+        pass
+    return ""
+
+
+def _safe_osm_https_url(raw_url: Any) -> str | None:
+    """Return canonical HTTPS URL without credentials or control chars, or None."""
+    if not isinstance(raw_url, str):
+        return None
+    trimmed = raw_url.strip()
+    if (
+        not trimmed
+        or len(trimmed) > 500
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
+        return None
+    try:
+        p = urllib.parse.urlparse(trimmed)
+    except ValueError:
+        return None
+    if p.scheme == "https" and p.hostname and p.username is None and p.password is None:
+        return p.geturl()
+    return None
+
+
+def sanitize_integrations(raw_integ: Any) -> dict[str, Any]:
+    """Sanitize integrations dict so unsafe or unpinned URLs never survive into built HTML."""
+    if not isinstance(raw_integ, dict):
+        return {}
+    provider_hosts = {
+        "yelp": ("yelp.com", "yelp.com.au"),
+        "zomato": ("zomato.com",),
+        "foursquare": ("foursquare.com",),
+        "tripadvisor": ("tripadvisor.com", "tripadvisor.com.au"),
+        "opentable": ("opentable.com.au", "opentable.com"),
+    }
+    clean_integ: dict[str, Any] = {}
+    for pname, pval in raw_integ.items():
+        if not isinstance(pval, dict):
+            continue
+        if pname == "osm":
+            osm_entry = dict(pval)
+            osm_url = safe_https_provider_url(pval.get("osmUrl"), ("openstreetmap.org",))
+            osm_entry["osmUrl"] = osm_url or None
+            osm_entry["website"] = _safe_osm_https_url(pval.get("website"))
+            cleaned_osm = {k: v2 for k, v2 in osm_entry.items() if v2 is not None}
+            if cleaned_osm:
+                clean_integ["osm"] = cleaned_osm
+        elif pname in provider_hosts:
+            entry = dict(pval)
+            safe_u = safe_https_provider_url(pval.get("url"), provider_hosts[pname])
+            if safe_u:
+                entry["url"] = safe_u
+                clean_integ[pname] = entry
+    return clean_integ
+
+
+def build_platform_urls(item: dict) -> dict[str, str]:
+    """Build deterministic zero-key deep links for OpenTable, Yelp, Zomato, TripAdvisor, Foursquare, Resy, Guides, Delivery, and Uber."""
+    name = str(item.get("name") or "")
+    clean_name = name.split("(")[0].strip() or name
+    neighborhood = str(item.get("neighborhood") or "Sydney").strip()
+    address = str(item.get("address") or f"{clean_name}, Sydney NSW").strip()
+    lat_s = f"{float(item['lat']):.6f}"
+    lng_s = f"{float(item['lng']):.6f}"
+
+    ot_rid = re.sub(r"[^0-9]", "", str(item.get("opentable_rid") or ""))
+    ot_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("opentable_slug") or ""))
+    if ot_slug and ot_rid:
+        ot_url = (
+            f"https://www.opentable.com.au/r/{urllib.parse.quote(ot_slug)}"
+            f"?restref={ot_rid}&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+    elif ot_rid:
+        ot_url = (
+            f"https://www.opentable.com.au/restaurant/profile/{ot_rid}"
+            f"?covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+    else:
+        ot_url = (
+            f"https://www.opentable.com.au/s/?term={urllib.parse.quote(f'{clean_name} Sydney')}"
+            f"&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+
+    yelp_alias = re.sub(r"[^A-Za-z0-9_-]", "", str(item.get("yelp_alias") or ""))
+    loc = f"{neighborhood}, Sydney NSW" if neighborhood and neighborhood != "Sydney" else "Sydney NSW"
+    yelp_url = (
+        f"https://www.yelp.com.au/biz/{urllib.parse.quote(yelp_alias)}"
+        if yelp_alias
+        else f"https://www.yelp.com.au/search?find_desc={urllib.parse.quote(clean_name)}&find_loc={urllib.parse.quote(loc)}"
+    )
+
+    zomato_q = f"{clean_name} {neighborhood}".strip() if neighborhood and neighborhood != "Sydney" else clean_name
+    zomato_url = safe_https_provider_url(item.get("zomato_url"), ("zomato.com",)) or (
+        f"https://www.zomato.com/sydney/restaurants?q={urllib.parse.quote(zomato_q)}"
+    )
+
+    ta_url = safe_https_provider_url(
+        item.get("tripadvisor_url"), ("tripadvisor.com", "tripadvisor.com.au")
+    ) or f"https://www.tripadvisor.com.au/Search?q={urllib.parse.quote(f'{clean_name} {neighborhood} Sydney')}"
+
+    fsq_id = re.sub(r"[^A-Za-z0-9]", "", str(item.get("foursquare_id") or ""))
+    fsq_url = (
+        f"https://foursquare.com/v/{urllib.parse.quote(fsq_id)}"
+        if fsq_id
+        else f"https://foursquare.com/explore?near=Sydney%2C%20NSW&q={urllib.parse.quote(clean_name)}"
+    )
+
+    resy_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("resy_slug") or ""))
+    resy_url = (
+        f"https://resy.com/cities/sydney-nsw/venues/{urllib.parse.quote(resy_slug)}?date=2026-12-08&seats=2"
+        if resy_slug
+        else f"https://resy.com/cities/sydney-nsw?date=2026-12-08&seats=2&query={urllib.parse.quote(clean_name)}"
+    )
+
+    return {
+        "opentable_search": ot_url,
+        "yelp_search": yelp_url,
+        "zomato_search": zomato_url,
+        "tripadvisor_search": ta_url,
+        "foursquare_search": fsq_url,
+        "resy_search": resy_url,
+        "broadsheet_search": f"https://www.broadsheet.com.au/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "goodfood_search": f"https://www.goodfood.com.au/search?text={urllib.parse.quote(clean_name)}",
+        "timeout_search": f"https://www.timeout.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "concrete_playground_search": f"https://concreteplayground.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "ubereats_search": f"https://www.ubereats.com/au/search?q={urllib.parse.quote(clean_name)}",
+        "doordash_search": f"https://www.doordash.com/en-AU/search/store/{urllib.parse.quote(clean_name, safe='')}/",
+        "uber_ride": (
+            f"https://m.uber.com/ul/?action=setPickup&pickup=my_location"
+            f"&dropoff[latitude]={lat_s}&dropoff[longitude]={lng_s}"
+            f"&dropoff[nickname]={urllib.parse.quote(clean_name)}"
+            f"&dropoff[formatted_address]={urllib.parse.quote(address)}"
+        ),
+        "osm_map": f"https://www.openstreetmap.org/?mlat={lat_s}&mlon={lng_s}#map=18/{lat_s}/{lng_s}",
+    }
+
 KML_STYLES = {
     "hq": ("ff1f1a17", "http://maps.google.com/mapfiles/kml/shapes/star.png", 1.35),
     "top10": ("ff3e8ad8", "http://maps.google.com/mapfiles/kml/paddle/ylw-stars.png", 1.25),
@@ -92,15 +544,17 @@ def style_id_for(v):
         return "style_hq"
     if v["tier"] == "top10":
         return "style_top10"
+    if v.get("category") not in KML_STYLES:
+        return "style_casual___seafood"
     return "style_" + "".join(c.lower() if c.isalnum() else "_" for c in v["category"])
 
 
-def placemark_xml(v):
+def placemark_xml(v, hub_label="ICC Sydney", handle_fallback="Conference HQ"):
     prefix = f"#{v['rank']:02d} " if v["tier"] == "top10" else ""
     title = xml_escape(f"{prefix}{v['name']}")
-    handles_str = ", ".join(h["handle"] for h in v["handles"]) if v["handles"] else "Conference HQ"
+    handles_str = ", ".join(h["handle"] for h in v["handles"]) if v["handles"] else handle_fallback
     badge = (
-        "Conference HQ" if v["tier"] == "hq"
+        handle_fallback if v["tier"] == "hq"
         else f"Top 10 Consensus (#{v['rank']:02d} · {v['citations']} citations)" if v["tier"] == "top10"
         else f"{v['citations']} citations" if v["citations"] > 1
         else "1 citation"
@@ -109,10 +563,10 @@ def placemark_xml(v):
         f"<b>{html.escape(v['category'])} · {html.escape(v['neighborhood'])}</b><br/>"
         f"<b>Status:</b> {html.escape(badge)}<br/>"
         f"<b>Address:</b> {html.escape(v['address'])}<br/>"
-        f"<b>From ICC Sydney:</b> {html.escape(v['transit_label'])} ({v['dist_km']} km)<br/><br/>"
+        f"<b>From {html.escape(hub_label)}:</b> {html.escape(v['transit_label'])} ({v['dist_km']} km)<br/><br/>"
         f"{html.escape(v['tips'])}<br/><br/>"
         f"<b>Cited by:</b> {html.escape(handles_str)}<br/><br/>"
-        f"<a href=\"{html.escape(v['urls']['directions_from_icc'])}\">Directions from ICC Sydney (Google Maps)</a> | "
+        f"<a href=\"{html.escape(v['urls']['directions_from_icc'])}\">Directions from {html.escape(hub_label)} (Google Maps)</a> | "
         f"<a href=\"{html.escape(v['urls']['directions_from_here'])}\">Directions from My Location</a> | "
         f"<a href=\"{html.escape(v['urls']['google_maps'])}\">Open Place in Google Maps</a>"
     )
@@ -127,7 +581,7 @@ def placemark_xml(v):
       </Placemark>"""
 
 
-def build_kml(doc_name, doc_desc, folder_groups):
+def build_kml(doc_name, doc_desc, folder_groups, hub_label="ICC Sydney", handle_fallback="Conference HQ"):
     styles_xml = []
     for key, (color, icon, scale) in KML_STYLES.items():
         sid = "style_" + (
@@ -147,7 +601,7 @@ def build_kml(doc_name, doc_desc, folder_groups):
     for fname, items in folder_groups:
         if not items:
             continue
-        pms = "\n".join(placemark_xml(v) for v in items)
+        pms = "\n".join(placemark_xml(v, hub_label=hub_label, handle_fallback=handle_fallback) for v in items)
         folders_xml.append(f"""    <Folder>
       <name>{xml_escape(fname)}</name>
 {pms}
@@ -196,26 +650,122 @@ def recompute_tiers(venues):
     return hq + physical + precincts
 
 
-def _sync_venue_creators_and_urls(venues):
-    """Sanitize X URLs, keep citations/creators/sources synced, and normalize exact map coordinates."""
+def _sanitize_handle_entry(h: dict) -> dict:
+    handle = str(h.get("handle", "")).strip()
+    raw_url = str(h.get("url") or "").strip()
+    if raw_url:
+        try:
+            host = (urllib.parse.urlparse(raw_url).hostname or "").lower()
+        except Exception:
+            host = ""
+        if host in SOCIAL_HOST_ALLOWLIST:
+            return {"handle": handle, "url": safe_social_url(raw_url)}
+    return {"handle": handle, "url": safe_x_status_url(handle, raw_url)}
+
+
+def _apply_venue_external_urls(
+    venue: dict,
+    extra: dict | None = None,
+    city: str = "sydney",
+    hub_place_query: str | None = None,
+    include_instagram_direct: bool = False,
+    ig_handle: str | None = None,
+    fallback_slug: str = "sydneyfood",
+) -> dict:
+    """Populate place-based Google Maps, Apple Maps, TikTok Places, and optional Instagram URLs."""
+    extra_dict = extra or {}
+    place_id = extra_dict.get("google_place_id") or venue.get("google_place_id")
+    tt_place_url = extra_dict.get("tiktok_place_url") or venue.get("tiktok_place_url")
+    tt_place_id = extra_dict.get("tiktok_place_id") or venue.get("tiktok_place_id")
+    origin_q = hub_place_query or CITY_HUB_PLACE_QUERIES.get(city, ICC_SYDNEY_PLACE_QUERY)
+
+    lat_f = float(venue["lat"])
+    lng_f = float(venue["lng"])
+    lat_s = f"{lat_f:.6f}"
+    lng_s = f"{lng_f:.6f}"
+    gmaps_url = build_google_maps_place_url(
+        venue["name"],
+        venue.get("address"),
+        venue.get("neighborhood"),
+        lat_f,
+        lng_f,
+        place_id,
+        city=city,
+    )
+    urls = dict(venue.get("urls") or {})
+    urls["google_maps"] = gmaps_url
+    urls["google_reviews"] = gmaps_url
+    urls["directions_from_here"] = build_google_maps_directions_url(
+        venue["name"],
+        venue.get("address"),
+        venue.get("neighborhood"),
+        lat_f,
+        lng_f,
+        place_id=place_id,
+        city=city,
+    )
+    urls["directions_from_icc"] = build_google_maps_directions_url(
+        venue["name"],
+        venue.get("address"),
+        venue.get("neighborhood"),
+        lat_f,
+        lng_f,
+        origin_query=origin_q,
+        place_id=place_id,
+        city=city,
+    )
+    urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(venue['name'])}"
+    urls["tiktok_search"] = build_tiktok_place_url(
+        venue["name"], venue.get("neighborhood"), city, tt_place_url, tt_place_id
+    )
+    if include_instagram_direct:
+        ig_slug = "".join(ch for ch in venue["name"].lower().replace("&", "and") if ch.isalnum()) or fallback_slug
+        urls["instagram_direct"] = (
+            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
+            if ig_handle
+            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+        )
+    venue["urls"] = urls
+    booking_url = str(venue.get("booking_url") or "").strip()
+    if re.match(
+        r"^https?://(?:www\.)?google\.com/maps/search/\?api=1&",
+        booking_url,
+    ):
+        venue["booking_url"] = gmaps_url
+    return urls
+
+
+def _sync_venue_creators_and_urls(
+    venues,
+    hub_lat: float = -33.8752,
+    hub_lng: float = 151.1997,
+    city: str = "sydney",
+    enriched_venues: dict | None = None,
+    hub_place_query: str | None = None,
+):
+    """Sanitize X/social URLs, keep citations/creators/sources synced, and build place-based URLs."""
     for v in venues:
-        handles = [
-            {
-                "handle": str(h.get("handle", "")),
-                "url": safe_x_status_url(h.get("handle", ""), h.get("url")),
-            }
-            for h in (v.get("handles") or [])
-        ]
+        v["city"] = v.get("city") or city
+        handles = [_sanitize_handle_entry(h) for h in (v.get("handles") or [])]
         v["handles"] = handles
         creators = list(v.get("creators") or [])
         sources = list(v.get("sources") or [])
 
         for c in creators:
-            if (c.get("platform") or "").lower() == "x":
+            plat = (c.get("platform") or "").lower()
+            if plat == "x":
                 c["url"] = safe_x_status_url(c.get("handle", ""), c.get("url"))
+            elif c.get("url"):
+                c["url"] = safe_social_url(c.get("url"))
 
         if v.get("tier") != "hq":
-            v["citations"] = len(handles)
+            x_handles = [h for h in handles if not h["url"] or "x.com/" in h["url"]]
+            if city == "sydney":
+                v["citations"] = len(handles)
+            elif not v.get("citations"):
+                v["citations"] = max(len(handles), len(creators))
+            elif x_handles and len(handles) > 0 and len(x_handles) == len(handles):
+                v["citations"] = len(handles)
             existing_x = {
                 (c.get("handle") or "").lower()
                 for c in creators
@@ -223,36 +773,71 @@ def _sync_venue_creators_and_urls(venues):
             }
             for h in handles:
                 hl = h["handle"].lower()
-                if hl and hl not in existing_x:
+                if hl and (not h["url"] or "x.com/" in h["url"]) and hl not in existing_x:
                     creators.append({"handle": h["handle"], "platform": "x", "url": h["url"]})
                     existing_x.add(hl)
-            if handles and "x" not in sources:
+            if x_handles and "x" not in sources:
                 sources.append("x")
 
         v["creators"] = creators
         v["sources"] = sources
 
-        lat_s = f"{float(v['lat']):.6f}"
-        lng_s = f"{float(v['lng']):.6f}"
-        u = dict(v.get("urls") or {})
-        u["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
-        u["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
-        u["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
-        u["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(v['name'])}"
-        v["urls"] = u
+        extra = (enriched_venues or {}).get(v["id"]) or {}
+        _apply_venue_external_urls(
+            v,
+            extra,
+            city=city,
+            hub_place_query=hub_place_query or CITY_HUB_PLACE_QUERIES.get(city, ICC_SYDNEY_PLACE_QUERY),
+        )
 
 
-def build():
-    master = json.loads((DATA_DIR / "venues_master.json").read_text(encoding="utf-8"))
-    thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
-    _sync_venue_creators_and_urls(master["venues"])
+def normalize_master_and_export(
+    master_filename,
+    city,
+    hub_lat,
+    hub_lng,
+    hub_label,
+    hub_short,
+    hq_title,
+    csv_filename,
+    geojson_filename,
+    geojson_name_tpl,
+    full_kml_filename,
+    full_kml_name,
+    full_kml_desc_tpl,
+    top10_kml_filename,
+    top10_kml_name,
+    top10_kml_desc_tpl,
+    first_layer_title,
+    top10_hq_layer_title,
+    top10_list_title,
+    handle_fallback,
+    enriched_filename: str | None = None,
+    hub_place_query: str | None = None,
+):
+    master_path = DATA_DIR / master_filename
+    master = json.loads(master_path.read_text(encoding="utf-8"))
+    enr_file = enriched_filename or (
+        "melbourne_enriched_media.json" if city == "melbourne" else "enriched_media_and_events.json"
+    )
+    enr_path = DATA_DIR / enr_file
+    enriched_venues = (
+        (json.loads(enr_path.read_text(encoding="utf-8")).get("venues") or {})
+        if enr_path.exists()
+        else {}
+    )
+    _sync_venue_creators_and_urls(
+        master["venues"],
+        hub_lat=hub_lat,
+        hub_lng=hub_lng,
+        city=city,
+        enriched_venues=enriched_venues,
+        hub_place_query=hub_place_query,
+    )
     venues = recompute_tiers(master["venues"])
     master["venues"] = venues
     master_json_text = json.dumps(master, indent=2, ensure_ascii=False)
-    (DATA_DIR / "venues_master.json").write_text(master_json_text, encoding="utf-8")
-    fs_data_dir = ROOT / "fullstack" / "data"
-    if fs_data_dir.is_dir():
-        (fs_data_dir / "venues_master.json").write_text(master_json_text, encoding="utf-8")
+    master_path.write_text(master_json_text, encoding="utf-8", newline="\n")
 
     venue_count = sum(1 for v in venues if v["tier"] in ("top10", "multi", "single"))
     multi_count = sum(1 for v in venues if v["tier"] in ("top10", "multi"))
@@ -260,25 +845,19 @@ def build():
     thread_count = master["thread_count"]
     synced_label = master["last_synced_label"]
 
-    # 1. CSV
-    csv_path = ROOT / "neurips_2026_sydney_food.csv"
+    # 1. CSV (with spreadsheet formula injection neutralization)
+    csv_path = ROOT / csv_filename
     with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow([
             "Name", "Tier", "Top 10 Rank", "Citations", "Category", "Neighborhood",
-            "Address", "Latitude", "Longitude", "Distance from ICC (km)", "Transit from ICC",
-            "Must-Order & Tips", "Cited By (X)", "Google Maps Link", "Directions from ICC (Google Maps)"
+            "Address", "Latitude", "Longitude", f"Distance from {hub_label} (km)",
+            f"Transit from {hub_label}", "Must-Order & Tips", "Cited By",
+            "Google Maps Link", f"Directions from {hub_label} (Google Maps)"
         ])
         for v in venues:
-            v["handles"] = [
-                {
-                    "handle": str(h.get("handle", "")),
-                    "url": safe_x_status_url(h.get("handle", ""), h.get("url")),
-                }
-                for h in (v.get("handles") or [])
-            ]
             tier_label = (
-                "Conference HQ" if v["tier"] == "hq"
+                hq_title if v["tier"] == "hq"
                 else f"Top 10 (#{v['rank']:02d})" if v["tier"] == "top10"
                 else "Multi-Cited (2+)" if v["tier"] == "multi"
                 else "Food Precinct" if v["tier"] == "precinct"
@@ -306,131 +885,86 @@ def build():
     # 2. GeoJSON
     geojson_obj = {
         "type": "FeatureCollection",
-        "name": f"NeurIPS 2026 Sydney Food Recommendations ({thread_count} X Threads)",
+        "name": geojson_name_tpl.format(threads=thread_count),
         "features": [
             {
                 "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [v["lng"], v["lat"]]},
                 "properties": {
-                    "id": v["id"], "name": v["name"], "tier": v["tier"], "rank": v["rank"],
+                    "id": v["id"], "city": city, "name": v["name"], "tier": v["tier"], "rank": v["rank"],
                     "citations": v["citations"], "category": v["category"],
                     "neighborhood": v["neighborhood"], "address": v["address"],
-                    "dist_km_from_icc": v["dist_km"], "walk_min_from_icc": v["walk_min"],
+                    f"dist_km_from_{hub_short.lower()}": v["dist_km"],
+                    f"walk_min_from_{hub_short.lower()}": v["walk_min"],
                     "transit_label": v["transit_label"], "tips": v["tips"],
                     "cited_by": [h["handle"] for h in v["handles"]],
                     "google_maps_url": v["urls"]["google_maps"],
-                    "directions_from_icc_url": v["urls"]["directions_from_icc"],
+                    f"directions_from_{hub_short.lower()}_url": v["urls"]["directions_from_icc"],
                     "apple_maps_url": v["urls"]["apple_maps"],
                 },
             }
             for v in venues
         ],
     }
-    (ROOT / "neurips_2026_sydney_food.geojson").write_text(
-        json.dumps(geojson_obj, indent=2, ensure_ascii=False), encoding="utf-8"
+    (ROOT / geojson_filename).write_text(
+        json.dumps(geojson_obj, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n"
     )
 
-    # 3. KMLs (8 non-overlapping layers for Google My Maps)
+    # 3. KMLs (non-overlapping layers for Google My Maps)
     full_folders = [
-        ("01 · ICC Sydney & Top 10 Consensus", [v for v in venues if v["tier"] in ("hq", "top10")]),
+        (first_layer_title, [v for v in venues if v["tier"] in ("hq", "top10")]),
         ("02 · Coffee, Cafes & Bakeries", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] in ("Coffee & Cafes", "Brunch & Bakeries")]),
         ("03 · Steak, Bistro & Fine Dining", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Steak & Bistro"]),
         ("04 · Asian & Chinatown", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Asian & Chinatown"]),
-        ("05 · Casual, Street Food & Seafood", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Casual & Seafood"]),
+        ("05 · Casual, Street Food & Seafood", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] in ("Casual & Seafood",)]),
         ("06 · Desserts, Gelato & CroissantBench", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Desserts & Pastries"]),
         ("07 · Pubs & Wine Bars", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Pubs & Wine Bars"]),
         ("08 · Food Precincts & Suburbs", [v for v in venues if v["tier"] == "precinct"]),
     ]
-    (ROOT / "neurips_2026_sydney_food_google_mymaps.kml").write_text(
+    (ROOT / full_kml_filename).write_text(
         build_kml(
-            f"NeurIPS 2026 Sydney Food Guide ({thread_count} X Threads)",
-            f"All {venue_count} physical Sydney food spots + {precinct_count} food precincts + ICC Sydney HQ sourced from {thread_count} audited NeurIPS 2026 X threads (synced {synced_label}).",
+            full_kml_name.format(threads=thread_count),
+            full_kml_desc_tpl.format(venues=venue_count, precincts=precinct_count, threads=thread_count, synced=synced_label),
             full_folders,
+            hub_label=hub_label,
+            handle_fallback=handle_fallback,
         ),
         encoding="utf-8",
+        newline="\n",
     )
 
     top10_folders = [
-        ("Conference HQ (ICC Sydney)", [v for v in venues if v["tier"] == "hq"]),
-        ("Top 10 Consensus Food Spots", [v for v in venues if v["tier"] == "top10"]),
+        (top10_hq_layer_title, [v for v in venues if v["tier"] == "hq"]),
+        (top10_list_title, [v for v in venues if v["tier"] == "top10"]),
     ]
-    (ROOT / "neurips_2026_sydney_food_top10.kml").write_text(
+    (ROOT / top10_kml_filename).write_text(
         build_kml(
-            "NeurIPS 2026 Sydney Top 10 Food Consensus",
-            f"ICC Sydney + Top 10 most-cited Sydney food recommendations from {thread_count} audited NeurIPS 2026 X threads.",
+            top10_kml_name,
+            top10_kml_desc_tpl.format(threads=thread_count),
             top10_folders,
+            hub_label=hub_label,
+            handle_fallback=handle_fallback,
         ),
         encoding="utf-8",
+        newline="\n",
     )
+    return master, venues, venue_count, multi_count, precinct_count, thread_count, synced_label
 
-    # 4. Trails
-    by_id = {v["id"]: v for v in venues}
-    cname_to_id = {v["canonical_name"]: v["id"] for v in venues}
-    trails = [
-        {
-            "id": "icc-quick-walk",
-            "name": "ICC Quick Walk",
-            "subtitle": "Skip Darling Harbour tourist traps in 15 min total walking",
-            "mode": "walking",
-            "stops": [
-                cname_to_id["ICC Sydney"],
-                cname_to_id["Edition Roasters"],
-                cname_to_id["Marrickville Pork Roll"],
-                cname_to_id["Ho Jiak"],
-                cname_to_id["Bornga"],
-            ],
-        },
-        {
-            "id": "surry-hills-coffee",
-            "name": "Surry Hills Coffee",
-            "subtitle": "Sydney's highest-cited specialty roasteries & rooftop bakery",
-            "mode": "walking",
-            "stops": [
-                cname_to_id["Single O"],
-                cname_to_id["Paramount Coffee Project / Paramount House (PCP & A.P House)"],
-                cname_to_id["Reuben Hills"],
-                cname_to_id["Artificer"],
-            ],
-        },
-        {
-            "id": "croissantbench-v1",
-            "name": "CroissantBench v1",
-            "subtitle": "@pennepastaa's viral CBD to Darlinghurst pastry run",
-            "mode": "walking",
-            "stops": [
-                cname_to_id["Banksia Bakehouse"],
-                cname_to_id["Lune Croissanterie"],
-                cname_to_id["Loulou Boulangerie"],
-                cname_to_id["Shadow Baking"],
-            ],
-        },
-        {
-            "id": "cbd-steak-jazz",
-            "name": "CBD Steak & Jazz",
-            "subtitle": "Subterranean steakhouses, dim sum & late-night dive bar",
-            "mode": "walking",
-            "stops": [
-                cname_to_id["The Gidley"],
-                cname_to_id["Bistecca"],
-                cname_to_id["Mr Wong"],
-                cname_to_id["Restaurant Hubert"],
-                cname_to_id["Ramblin Rascal Tavern"],
-            ],
-        },
-    ]
-    for tr in trails:
-        stop_objs = [by_id[sid] for sid in tr["stops"] if sid in by_id]
-        origin = urllib.parse.quote(f"{stop_objs[0]['name']}, {stop_objs[0]['address']}")
-        dest = urllib.parse.quote(f"{stop_objs[-1]['name']}, {stop_objs[-1]['address']}")
-        wps = "|".join(f"{s['name']}, {s['address']}" for s in stop_objs[1:-1])
-        tr["google_route_url"] = (
-            f"https://www.google.com/maps/dir/?api=1&origin={origin}&destination={dest}"
-            + (f"&waypoints={urllib.parse.quote(wps)}" if wps else "")
-            + f"&travelmode={tr['mode']}"
-        )
 
-    # 5. Merge enriched media, open status, verified IG handles, fixed deep links & real NeurIPS events
-    enriched_path = DATA_DIR / "enriched_media_and_events.json"
+def merge_enriched_html(
+    venues,
+    enriched_filename: str,
+    thumbs_filename: str,
+    hub_lat: float,
+    hub_lng: float,
+    fallback_slug: str,
+    city_tag_suffix: str,
+    city: str = "sydney",
+    hub_place_query: str | None = None,
+):
+    thumbs_path = DATA_DIR / thumbs_filename
+    thumbs = json.loads(thumbs_path.read_text(encoding="utf-8")) if thumbs_path.exists() else {}
+    enriched_path = DATA_DIR / enriched_filename
     enriched = (
         json.loads(enriched_path.read_text(encoding="utf-8"))
         if enriched_path.exists()
@@ -448,6 +982,14 @@ def build():
         item["business_status"] = extra.get("business_status") or item.get("business_status") or "OPERATIONAL"
         item["last_verified_label"] = extra.get("still_open_note") or "Open · Verified Dec 2026"
         citations = int(item.get("citations") or 0)
+        tt_vids = sanitize_embed_videos(extra.get("tiktok_videos") or item.get("tiktok_videos") or [], "tiktok")
+        ig_reels = sanitize_embed_videos(extra.get("instagram_reels") or item.get("instagram_reels") or [], "instagram")
+        item["tiktok_videos"] = tt_vids
+        item["instagram_reels"] = ig_reels
+        if tt_vids and "tiktok" not in (item.get("sources") or []):
+            item["sources"] = list(item.get("sources") or []) + ["tiktok"]
+        if ig_reels and "instagram" not in (item.get("sources") or []):
+            item["sources"] = list(item.get("sources") or []) + ["instagram"]
         item["hot_30d"] = bool(
             extra["hot_30d"]
             if "hot_30d" in extra
@@ -455,7 +997,17 @@ def build():
         )
         item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
         item["featured_reviews"] = extra.get("featured_reviews") or []
-        item["youtube_videos"] = extra.get("youtube_videos") or []
+        yt_out = []
+        for yt in extra.get("youtube_videos") or []:
+            if not isinstance(yt, dict):
+                continue
+            yt_copy = dict(yt)
+            yt_copy["url"] = safe_http_url(yt.get("url")) or ""
+            yt_copy["embedUrl"] = safe_http_url(yt.get("embedUrl")) or ""
+            yt_copy["thumbnailUrl"] = safe_http_url(yt.get("thumbnailUrl")) or ""
+            if yt_copy["url"] and yt_copy["embedUrl"]:
+                yt_out.append(yt_copy)
+        item["youtube_videos"] = yt_out
         item["hours_summary"] = extra.get("hours_summary")
         item["hours_schedule"] = extra.get("hours_schedule")
         item["hours_verified"] = bool(extra.get("hours_verified", False))
@@ -463,29 +1015,244 @@ def build():
         item["quiet_window"] = extra.get("quiet_window")
         item["busy_bars"] = extra.get("busy_bars")
         item["dietary_tags"] = extra.get("dietary_tags") or []
-        item["booking_url"] = extra.get("booking_url") or item.get("booking_url")
+        item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
         item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+        for key in (
+            "yelp_alias",
+            "opentable_rid",
+            "opentable_slug",
+            "resy_slug",
+            "zomato_url",
+            "tripadvisor_url",
+            "foursquare_id",
+        ):
+            val = extra.get(key) if extra.get(key) is not None else item.get(key)
+            if val is not None:
+                item[key] = val
+        raw_integ = extra.get("integrations") if extra.get("integrations") is not None else item.get("integrations")
+        item.pop("integrations", None)
+        clean_integ = sanitize_integrations(raw_integ)
+        if clean_integ:
+            item["integrations"] = clean_integ
+        if isinstance(item.get("deal"), dict):
+            deal_copy = dict(item["deal"])
+            if deal_copy.get("url"):
+                deal_copy["url"] = safe_http_url(deal_copy.get("url")) or ""
+            item["deal"] = deal_copy
         item["photo_b64"] = thumbs.get(v["id"])
 
-        # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok /tag/ video feed
-        lat_s = f"{float(item['lat']):.6f}"
-        lng_s = f"{float(item['lng']):.6f}"
-        ig_slug = "".join(ch for ch in item["name"].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
-        tt_base = "".join(ch for ch in item["name"].split("(")[0].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
-        tt_tag = tt_base if "sydney" in tt_base else f"{tt_base}sydney"
-        urls = dict(item.get("urls") or {})
-        urls["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
-        urls["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
-        urls["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
-        urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(item['name'])}"
-        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag)}"
-        urls["instagram_direct"] = (
-            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
-            if ig_handle
-            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+        _apply_venue_external_urls(
+            item,
+            extra,
+            city=city,
+            hub_place_query=hub_place_query or CITY_HUB_PLACE_QUERIES.get(city, ICC_SYDNEY_PLACE_QUERY),
+            include_instagram_direct=True,
+            ig_handle=ig_handle,
+            fallback_slug=fallback_slug,
         )
-        item["urls"] = urls
+        item["urls"].update(build_platform_urls(item))
         venues_for_html.append(item)
+
+    return venues_for_html, real_events
+
+
+def _attach_route_urls(trails_list, by_id):
+    valid = []
+    for tr in trails_list:
+        stop_objs = [by_id[sid] for sid in tr["stops"] if sid in by_id]
+        if len(stop_objs) < 2:
+            continue
+        city = tr.get("city") or "sydney"
+        origin_q = build_google_maps_place_query(
+            stop_objs[0]["name"], stop_objs[0].get("address"), stop_objs[0].get("neighborhood"), city=city
+        )
+        dest_q = build_google_maps_place_query(
+            stop_objs[-1]["name"], stop_objs[-1].get("address"), stop_objs[-1].get("neighborhood"), city=city
+        )
+        origin = urllib.parse.quote(origin_q, safe="")
+        dest = urllib.parse.quote(dest_q, safe="")
+        wps = "|".join(
+            build_google_maps_place_query(s["name"], s.get("address"), s.get("neighborhood"), city=city)
+            for s in stop_objs[1:-1]
+        )
+        tr["stops"] = [s["id"] for s in stop_objs]
+        tr["google_route_url"] = (
+            f"https://www.google.com/maps/dir/?api=1&origin={origin}&destination={dest}"
+            + (f"&waypoints={urllib.parse.quote(wps, safe='')}" if wps else "")
+            + f"&travelmode={tr['mode']}"
+        )
+        valid.append(tr)
+    return valid
+
+
+def build():
+    # 1. Sydney master + CSV / GeoJSON / KML exports + enriched HTML payload
+    _, venues, venue_count, multi_count, precinct_count, thread_count, synced_label = normalize_master_and_export(
+        master_filename="venues_master.json",
+        city="sydney",
+        hub_lat=-33.8752,
+        hub_lng=151.1997,
+        hub_label="ICC Sydney",
+        hub_short="ICC",
+        hq_title="Conference HQ",
+        csv_filename="neurips_2026_sydney_food.csv",
+        geojson_filename="neurips_2026_sydney_food.geojson",
+        geojson_name_tpl="NeurIPS 2026 Sydney Food Recommendations ({threads} X Threads)",
+        full_kml_filename="neurips_2026_sydney_food_google_mymaps.kml",
+        full_kml_name="NeurIPS 2026 Sydney Food Guide ({threads} X Threads)",
+        full_kml_desc_tpl="All {venues} physical Sydney food spots + {precincts} food precincts + ICC Sydney HQ sourced from {threads} audited NeurIPS 2026 X threads (synced {synced}).",
+        top10_kml_filename="neurips_2026_sydney_food_top10.kml",
+        top10_kml_name="NeurIPS 2026 Sydney Top 10 Food Consensus",
+        top10_kml_desc_tpl="ICC Sydney + Top 10 most-cited Sydney food recommendations from {threads} audited NeurIPS 2026 X threads.",
+        first_layer_title="01 · ICC Sydney & Top 10 Consensus",
+        top10_hq_layer_title="Conference HQ (ICC Sydney)",
+        top10_list_title="Top 10 Consensus Food Spots",
+        handle_fallback="Conference HQ",
+        enriched_filename="enriched_media_and_events.json",
+        hub_place_query=CITY_HUB_PLACE_QUERIES["sydney"],
+    )
+
+    by_id = {v["id"]: v for v in venues}
+    cname_to_id = {v["canonical_name"]: v["id"] for v in venues}
+    trails = _attach_route_urls(
+        [
+            {
+                "id": "icc-quick-walk",
+                "city": "sydney",
+                "name": "ICC Quick Walk",
+                "subtitle": "Skip Darling Harbour tourist traps in 15 min total walking",
+                "mode": "walking",
+                "stops": [
+                    cname_to_id.get("ICC Sydney", ""),
+                    cname_to_id.get("Edition Roasters", ""),
+                    cname_to_id.get("Marrickville Pork Roll", ""),
+                    cname_to_id.get("Ho Jiak", ""),
+                    cname_to_id.get("Bornga", ""),
+                ],
+            },
+            {
+                "id": "surry-hills-coffee",
+                "city": "sydney",
+                "name": "Surry Hills Coffee",
+                "subtitle": "Sydney's highest-cited specialty roasteries & rooftop bakery",
+                "mode": "walking",
+                "stops": [
+                    cname_to_id.get("Single O", ""),
+                    cname_to_id.get("Paramount Coffee Project / Paramount House (PCP & A.P House)", ""),
+                    cname_to_id.get("Reuben Hills", ""),
+                    cname_to_id.get("Artificer", ""),
+                ],
+            },
+            {
+                "id": "croissantbench-v1",
+                "city": "sydney",
+                "name": "CroissantBench v1",
+                "subtitle": "@pennepastaa's viral CBD to Darlinghurst pastry run",
+                "mode": "walking",
+                "stops": [
+                    cname_to_id.get("Banksia Bakehouse", ""),
+                    cname_to_id.get("Lune Croissanterie", ""),
+                    cname_to_id.get("Loulou Boulangerie", ""),
+                    cname_to_id.get("Shadow Baking", ""),
+                ],
+            },
+            {
+                "id": "cbd-steak-jazz",
+                "city": "sydney",
+                "name": "CBD Steak & Jazz",
+                "subtitle": "Subterranean steakhouses, dim sum & late-night dive bar",
+                "mode": "walking",
+                "stops": [
+                    cname_to_id.get("The Gidley", ""),
+                    cname_to_id.get("Bistecca", ""),
+                    cname_to_id.get("Mr Wong", ""),
+                    cname_to_id.get("Restaurant Hubert", ""),
+                    cname_to_id.get("Ramblin Rascal Tavern", ""),
+                ],
+            },
+        ],
+        by_id,
+    )
+
+    venues_for_html, real_events = merge_enriched_html(
+        venues,
+        "enriched_media_and_events.json",
+        "thumbnails.json",
+        hub_lat=-33.8752,
+        hub_lng=151.1997,
+        fallback_slug="sydneyfood",
+        city_tag_suffix="sydney",
+        city="sydney",
+        hub_place_query=CITY_HUB_PLACE_QUERIES["sydney"],
+    )
+
+    # 2. Melbourne master + CSV / GeoJSON / KML exports + enriched HTML payload
+    _, melb_venues, melb_venue_count, melb_multi_count, melb_precinct_count, _, _ = normalize_master_and_export(
+        master_filename="melbourne_venues_master.json",
+        city="melbourne",
+        hub_lat=-37.8183,
+        hub_lng=144.9671,
+        hub_label="Flinders St",
+        hub_short="CBD",
+        hq_title="Melbourne CBD Hub",
+        csv_filename="melbourne_food_atlas.csv",
+        geojson_filename="melbourne_food_atlas.geojson",
+        geojson_name_tpl="wheresgood.food Melbourne Atlas ({threads} Creator Lists)",
+        full_kml_filename="melbourne_food_atlas_google_mymaps.kml",
+        full_kml_name="wheresgood.food Melbourne Food Atlas",
+        full_kml_desc_tpl="All {venues} physical Melbourne food spots + {precincts} food precincts + Flinders St CBD Hub (synced {synced}).",
+        top10_kml_filename="melbourne_food_atlas_top10.kml",
+        top10_kml_name="wheresgood.food Melbourne Top 10 Consensus",
+        top10_kml_desc_tpl="Flinders St CBD Hub + Top 10 most-cited Melbourne food recommendations ({threads} social sources).",
+        first_layer_title="01 · Flinders St CBD & Top 10 Consensus",
+        top10_hq_layer_title="Melbourne CBD Hub (Flinders St)",
+        top10_list_title="Melbourne Top 10 Consensus Spots",
+        handle_fallback="Melbourne Hub",
+        enriched_filename="melbourne_enriched_media.json",
+        hub_place_query=CITY_HUB_PLACE_QUERIES["melbourne"],
+    )
+    melb_venues_html, melb_events = merge_enriched_html(
+        melb_venues,
+        "melbourne_enriched_media.json",
+        "melbourne_thumbnails.json",
+        hub_lat=-37.8183,
+        hub_lng=144.9671,
+        fallback_slug="melbournefood",
+        city_tag_suffix="melbourne",
+        city="melbourne",
+        hub_place_query=CITY_HUB_PLACE_QUERIES["melbourne"],
+    )
+    melb_by_id = {v["id"]: v for v in melb_venues}
+    melb_physical = [v for v in melb_venues if v["tier"] in ("top10", "multi", "single")]
+    melb_trails = _attach_route_urls(
+        [
+            {
+                "id": "melb-cbd-laneways",
+                "city": "melbourne",
+                "name": "Melbourne CBD & Flinders Lane Walk",
+                "subtitle": "Laneway coffee, Chinatown dumplings & iconic Flinders Lane plates",
+                "mode": "walking",
+                "stops": [v["id"] for v in melb_physical if "cbd" in v.get("neighborhood", "").lower()][:4],
+            },
+            {
+                "id": "melb-fitzroy-run",
+                "city": "melbourne",
+                "name": "Fitzroy & Collingwood Coffee + Pastry",
+                "subtitle": "Gertrude St & Smith St bakeries, roasters & wine rooms",
+                "mode": "walking",
+                "stops": [v["id"] for v in melb_physical if any(sub in v.get("neighborhood", "").lower() for sub in ("fitzroy", "collingwood"))][:4],
+            },
+            {
+                "id": "melb-top-consensus",
+                "city": "melbourne",
+                "name": "Melbourne Consensus Top 5",
+                "subtitle": "Highest-cited creator & local favourite picks across the inner north & CBD",
+                "mode": "walking",
+                "stops": [v["id"] for v in melb_physical[:5]],
+            },
+        ],
+        melb_by_id,
+    )
 
     tpl = (SCRIPTS_DIR / "atlas_template.html").read_text(encoding="utf-8")
     kicker = f"NEURIPS 2026 SYDNEY · N = {thread_count} X THREADS · {venue_count} VENUES · OPEN-CHECKED {synced_label.upper()}"
@@ -497,13 +1264,37 @@ def build():
             "__VENUE_COUNT__": str(venue_count),
             "__MULTI_COUNT__": str(multi_count),
             "__TOTAL_PINS__": str(len(venues)),
-            "__VENUES_JSON__": json.dumps(venues_for_html, ensure_ascii=False).replace("</", "<\\/"),
-            "__TRAILS_JSON__": json.dumps(trails, ensure_ascii=False).replace("</", "<\\/"),
-            "__EVENTS_JSON__": json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"),
+            "__MELBOURNE_VENUE_COUNT__": str(melb_venue_count),
+            "__MELBOURNE_MULTI_COUNT__": str(melb_multi_count),
+            "__MELBOURNE_TOTAL_PINS__": str(len(melb_venues)),
+            "__VENUES_JSON__": safe_inline_json(venues_for_html),
+            "__MELBOURNE_VENUES_JSON__": safe_inline_json(melb_venues_html),
+            "__TRAILS_JSON__": safe_inline_json(trails),
+            "__MELBOURNE_TRAILS_JSON__": safe_inline_json(melb_trails),
+            "__EVENTS_JSON__": safe_inline_json(real_events),
+            "__MELBOURNE_EVENTS_JSON__": safe_inline_json(melb_events),
         },
     )
-    (ROOT / "index.html").write_text(rendered, encoding="utf-8")
-    print(f"Built site: {len(venues)} pins ({venue_count} venues, {precinct_count} precincts), {len(real_events)} real events, synced {synced_label}")
+    (ROOT / "index.html").write_text(rendered, encoding="utf-8", newline="\n")
+
+    FULLSTACK_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    for fname in (
+        "venues_master.json",
+        "enriched_media_and_events.json",
+        "thumbnails.json",
+        "melbourne_venues_master.json",
+        "melbourne_enriched_media.json",
+        "melbourne_thumbnails.json",
+    ):
+        src = DATA_DIR / fname
+        if src.exists():
+            shutil.copy2(src, FULLSTACK_DATA_DIR / fname)
+
+    print(
+        f"Built site: Sydney {len(venues)} pins ({venue_count} venues, {precinct_count} precincts), {len(real_events)} events; "
+        f"Melbourne {len(melb_venues)} pins ({melb_venue_count} venues, {melb_precinct_count} precincts); "
+        f"synced 6 JSONs to fullstack/data, date {synced_label}"
+    )
 
 
 if __name__ == "__main__":

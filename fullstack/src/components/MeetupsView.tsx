@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { MeetupItem, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 
 interface MeetupsViewProps {
+  city?: CitySlug;
   meetups: MeetupItem[];
   venues: Venue[];
   rsvpState: Record<string, "going" | "interested">;
+  rsvpsIncludedInCounts?: boolean;
   calendarEvents?: CalendarBusyEvent[];
   referralOverrides?: { ft: string; ec: string };
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
@@ -19,9 +23,11 @@ interface MeetupsViewProps {
 }
 
 export function MeetupsView({
+  city = "sydney",
   meetups,
   venues,
   rsvpState,
+  rsvpsIncludedInCounts = false,
   calendarEvents = [],
   referralOverrides = { ft: "", ec: "" },
   onToggleRsvp,
@@ -30,12 +36,20 @@ export function MeetupsView({
   defaultVenue,
   userDisplayName
 }: MeetupsViewProps) {
+  const cfg = CITY_CONFIGS[city];
+  const defaultPhysical = venues.find(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  );
   const [filterKind, setFilterKind] = useState<"all" | "official" | "tables">("all");
   const [showComposer, setShowComposer] = useState(Boolean(defaultVenue));
   const [title, setTitle] = useState(
-    defaultVenue ? `NeurIPS Dinner Table at ${defaultVenue.name}` : ""
+    defaultVenue
+      ? `${city === "melbourne" ? "Melbourne" : "NeurIPS"} Dinner Table at ${defaultVenue.name}`
+      : ""
   );
-  const [venueId, setVenueId] = useState(defaultVenue?.id || "ho-jiak-haymarket");
+  const [venueId, setVenueId] = useState(
+    defaultVenue?.id || defaultPhysical?.id || "ho-jiak-haymarket"
+  );
   const [dateTime, setDateTime] = useState("2026-12-08T18:00");
   const [seats, setSeats] = useState(4);
   const [bookingMode, setBookingMode] = useState<
@@ -53,14 +67,14 @@ export function MeetupsView({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const chosenVenue = venues.find((v) => v.id === venueId);
-    const venueName = chosenVenue?.name || "Sydney CBD";
+    const venueName = chosenVenue?.name || cfg.defaultNeighborhood;
     const dt = new Date(dateTime);
     const newItem: MeetupItem = {
       id: `table-${Date.now()}`,
       title: title.trim() || `Table at ${venueName}`,
       venueId: chosenVenue?.id,
       venueName,
-      neighborhood: chosenVenue?.neighborhood || "Sydney",
+      neighborhood: chosenVenue?.neighborhood || cfg.name,
       startsAtIso: dt.toISOString(),
       dateGroup: dt.toLocaleDateString("en-AU", {
         weekday: "short",
@@ -113,8 +127,10 @@ export function MeetupsView({
     "first_table",
     undefined,
     undefined,
-    referralOverrides.ft
+    referralOverrides.ft,
+    city
   );
+  const safeFtHref = isSafeHttpUrl(ftRef.url) ? ftRef.url : undefined;
 
   return (
     <div className="space-y-5">
@@ -124,10 +140,12 @@ export function MeetupsView({
             Live Multi-User Meetups &amp; Real Side-Events
           </span>
           <h2 className="font-display mt-1 text-xl font-bold text-ink">
-            NeurIPS 2026 Sydney Tables &amp; Verified Luma Side-Events
+            {city === "melbourne"
+              ? "Melbourne Community Tables & Group Dining"
+              : "NeurIPS 2026 Sydney Tables & Verified Luma Side-Events"}
           </h2>
           <p className="mt-1 text-xs text-muted max-w-2xl">
-            Every official side-event links directly to its real Luma RSVP page. Host a 50% First Table or EatClub group table below so attendees can join.
+            Host a 50% First Table or EatClub group table below so local diners and attendees can join{city === "sydney" ? ", or RSVP to official Luma side-events" : ""}.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -146,16 +164,18 @@ export function MeetupsView({
                 : "Sync .ics Calendar"}
             </button>
           )}
-          <a
-            href={ftRef.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
-          >
-            {ftRef.isReferralActive
-              ? `First Table · ${HOST_REFERRAL_LABEL}`
-              : "First Table Sydney"}
-          </a>
+          {safeFtHref && (
+            <a
+              href={safeFtHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
+            >
+              {ftRef.isReferralActive
+                ? `First Table · ${HOST_REFERRAL_LABEL}`
+                : `First Table ${cfg.name}`}
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setShowComposer((v) => !v)}
@@ -184,35 +204,7 @@ export function MeetupsView({
             <span className="text-[11px] font-semibold text-muted mr-1">
               Quick-fill starter:
             </span>
-            {[
-              {
-                label: "50% First Table · Lotus Barangaroo",
-                title: "NeurIPS Early-Bird 50% First Table at Lotus Barangaroo",
-                venueId: "lotus-barangaroo",
-                mode: "host_first_table" as const,
-                seats: 4,
-                notes:
-                  "Splitting dumplings, roast duck & wok dishes on First Table 50% off food. Host holds the booking and dines at the table."
-              },
-              {
-                label: "EatClub Deal · Chat Thai Haymarket",
-                title: "Post-Poster EatClub Table at Chat Thai Haymarket",
-                venueId: "chat-thai-haymarket",
-                mode: "host_eatclub" as const,
-                seats: 6,
-                notes:
-                  "Casual late dinner 10 min walk from ICC using an EatClub off-peak discount."
-              },
-              {
-                label: "Morning Coffee · Single O Surry Hills",
-                title: "Pre-Keynote Espresso Walk to Single O",
-                venueId: "single-o",
-                mode: "standard" as const,
-                seats: 5,
-                notes:
-                  "Quick batch brew & jaffle run before morning sessions."
-              }
-            ].map((preset) => (
+            {cfg.quickHostPresets.map((preset) => (
               <button
                 key={preset.label}
                 type="button"
@@ -240,13 +232,17 @@ export function MeetupsView({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. RL & Agents Early First Table at Lotus Barangaroo"
+                placeholder={
+                  city === "melbourne"
+                    ? "e.g. Friday Dinner Table at Cumulus Inc."
+                    : "e.g. RL & Agents Early First Table at Lotus Barangaroo"
+                }
                 className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
             </label>
 
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Sydney Venue</span>
+              <span className="font-semibold text-ink">{cfg.name} Venue</span>
               <select
                 value={venueId}
                 onChange={(e) => setVenueId(e.target.value)}
@@ -370,9 +366,11 @@ export function MeetupsView({
       <div className="space-y-3">
         {visibleMeetups.map((m) => {
           const myStatus = rsvpState[m.id];
-          const goingCount = m.rsvpCount + (myStatus === "going" ? 1 : 0);
+          const goingCount =
+            m.rsvpCount + (!rsvpsIncludedInCounts && myStatus === "going" ? 1 : 0);
           const interestedCount =
-            m.interestedCount + (myStatus === "interested" ? 1 : 0);
+            m.interestedCount +
+            (!rsvpsIncludedInCounts && myStatus === "interested" ? 1 : 0);
           return (
             <article
               key={m.id}
@@ -435,7 +433,8 @@ export function MeetupsView({
                         : "bg-subtle text-ink border-line hover:border-ink"
                     }`}
                   >
-                    {myStatus === "going" ? "Going" : "Join Table"} ({goingCount})
+                    {myStatus === "going" ? "Going" : "Join Table"} (
+                    {m.countsPending ? "Syncing…" : goingCount})
                   </button>
                   <button
                     type="button"
@@ -446,10 +445,10 @@ export function MeetupsView({
                         : "bg-surface text-muted border-line hover:text-ink"
                     }`}
                   >
-                    Interested ({interestedCount})
+                    Interested ({m.countsPending ? "Syncing…" : interestedCount})
                   </button>
                 </div>
-                {m.externalUrl && (
+                {isSafeHttpUrl(m.externalUrl) && m.externalUrl && (
                   <a
                     href={m.externalUrl}
                     target="_blank"

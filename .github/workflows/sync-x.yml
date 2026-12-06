@@ -1,0 +1,60 @@
+name: Sync NeurIPS Sydney Food Posts from X
+
+on:
+  schedule:
+    # Run every 6 hours during NeurIPS 2026 week
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-x-map
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Sync new X posts and rebuild map
+        env:
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+        run: |
+          python scripts/sync_from_x.py
+          python scripts/sync_from_x.py --audit --strict
+
+      - name: Open PR with updated map if changed
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: bot/sync-x-map
+          delete-branch: true
+          commit-message: "chore: auto-sync NeurIPS Sydney food map from X"
+          title: "chore: auto-sync NeurIPS Sydney food map from X"
+          body: "Automated 6-hour X sync and static atlas rebuild. Excludes `data/pending_review.json` for manual review."
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          add-paths: |
+            index.html
+            data/venues_master.json
+            data/watch_conversations.json
+            data/sync_state.json
+            fullstack/data/venues_master.json
+            neurips_2026_sydney_food.csv
+            neurips_2026_sydney_food.geojson
+            neurips_2026_sydney_food_google_mymaps.kml
+            neurips_2026_sydney_food_top10.kml

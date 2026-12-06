@@ -4,14 +4,17 @@ import React, { useEffect, useMemo, useState } from "react";
 import type { TriedEntry, UserListItem, Venue } from "@/lib/types";
 import { computeBench } from "@/lib/bench";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import { CuisineIcon, StarIcon } from "./CuisineIcon";
 
 export function BenchView({
+  cityName = "Sydney",
   venues,
   triedMap,
   onOpenVenue,
   onToggleTried
 }: {
+  cityName?: string;
   venues: Venue[];
   triedMap: Record<string, TriedEntry>;
   onOpenVenue: (v: Venue) => void;
@@ -54,7 +57,7 @@ export function BenchView({
               wheresgood.food Composite Index (0–100)
             </span>
             <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
-              Sydney RestaurantBench Leaderboard
+              {cityName} RestaurantBench Leaderboard
             </h2>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -67,7 +70,7 @@ export function BenchView({
           </div>
         </div>
         <p className="text-xs text-muted leading-relaxed max-w-3xl">
-          Scores every open Sydney venue on 5 transparent telemetry signals:{" "}
+          Scores every open {cityName} venue on 5 transparent telemetry signals:{" "}
           <strong>Community Recs (30)</strong> +{" "}
           <strong>Google Rating × Volume (30)</strong> +{" "}
           <strong>Online Sentiment (20)</strong> +{" "}
@@ -232,7 +235,7 @@ export function BenchView({
                   >
                     {isTried ? "✓ Tried" : "Mark Tried"}
                   </button>
-                  {v.booking_url && (
+                  {isSafeHttpUrl(v.booking_url) && v.booking_url && (
                     <a
                       href={v.booking_url}
                       target="_blank"
@@ -254,6 +257,7 @@ export function BenchView({
 }
 
 export function ListsView({
+  cityName = "Sydney",
   venues,
   savedIds,
   triedMap,
@@ -264,6 +268,7 @@ export function ListsView({
   onViewListOnMap,
   userDisplayName
 }: {
+  cityName?: string;
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
@@ -327,7 +332,7 @@ export function ListsView({
       title: title.trim(),
       description:
         description.trim() ||
-        `Curated Sydney food list by ${userDisplayName || "a diner"}.`,
+        `Curated ${cityName} food list by ${userDisplayName || "a diner"}.`,
       venueIds: pickedIds,
       isPublic
     });
@@ -354,7 +359,7 @@ export function ListsView({
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Check off every Sydney restaurant you visit and rate it 1–5 stars.
+            Check off every {cityName} restaurant you visit and rate it 1–5 stars.
           </p>
         </div>
 

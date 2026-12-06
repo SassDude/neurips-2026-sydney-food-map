@@ -334,11 +334,10 @@ export function validateEmail(raw: unknown): string {
 export function deriveIdentityFromUserRecord(
   user: { name?: unknown; email?: unknown } | null
 ): { displayName: string; handle: string } {
-  const email = typeof user?.email === "string" ? user.email.trim() : "";
   const rawName =
     typeof user?.name === "string" && user.name.trim()
       ? user.name.trim()
-      : email.split("@")[0] || "Member";
+      : "Member";
   const displayName = rawName.replace(/[\r\n\t]+/g, " ").trim().slice(0, 48) || "Member";
   const slug = displayName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24) || "member";
   return {
@@ -529,6 +528,113 @@ export function normalizeOtpCode(raw: unknown): string {
   return cleaned;
 }
 
+export function isValidResendApiKey(raw: unknown): boolean {
+  return (
+    typeof raw === "string" &&
+    !/[\r\n]/.test(raw) &&
+    raw.trim().length > 0
+  );
+}
+
+export async function verifyCredentialsSafely(
+  retrieveFn: () => Promise<unknown>
+): Promise<boolean> {
+  try {
+    const retrieved = await retrieveFn();
+    return retrieved !== null;
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message === "InvalidSecret" || err.message === "InvalidAccountId")
+    ) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+const ALLOWED_PASSWORD_FLOWS = new Set<string>([
+  "signIn",
+  "signUp",
+  "email-verification",
+  "reset",
+  "reset-verification"
+]);
+
+/**
+ * Enforce strict per-flow parameter allowlists and strip unexpected keys
+ * (such as `redirectTo`, `phone`, or `verifier`) before delegating to Password.
+ */
+export function sanitizePasswordFlowParams(
+  rawParams: Record<string, unknown>,
+  email: string
+): Record<string, unknown> {
+  const flow = rawParams?.flow;
+  if (typeof flow !== "string" || !ALLOWED_PASSWORD_FLOWS.has(flow)) {
+    throw new Error("Invalid flow");
+  }
+  if (flow === "signIn") {
+    if (rawParams.code !== undefined) {
+      throw new Error("Invalid code");
+    }
+    return {
+      flow: "signIn",
+      email,
+      ...(rawParams.password !== undefined
+        ? { password: rawParams.password }
+        : {})
+    };
+  }
+  if (flow === "signUp") {
+    if (rawParams.code !== undefined) {
+      throw new Error("Invalid code");
+    }
+    return {
+      flow: "signUp",
+      email,
+      ...(rawParams.password !== undefined
+        ? { password: rawParams.password }
+        : {}),
+      ...(typeof rawParams.name === "string" ? { name: rawParams.name } : {})
+    };
+  }
+  if (flow === "email-verification") {
+    if (typeof rawParams.code !== "string") {
+      throw new Error("Could not verify code");
+    }
+    const cleanedCode = rawParams.code.replace(/\s+/g, "");
+    if (!/^\d{8}$/.test(cleanedCode)) {
+      throw new Error("Could not verify code");
+    }
+    return {
+      flow: "email-verification",
+      email,
+      code: cleanedCode
+    };
+  }
+  if (flow === "reset") {
+    return {
+      flow: "reset",
+      email
+    };
+  }
+  if (typeof rawParams.code !== "string") {
+    throw new Error("Could not verify code");
+  }
+  const cleanedCode = rawParams.code.replace(/\s+/g, "");
+  if (!/^\d{8}$/.test(cleanedCode)) {
+    throw new Error("Could not verify code");
+  }
+  return {
+    flow: "reset-verification",
+    email,
+    code: cleanedCode,
+    ...(rawParams.newPassword !== undefined
+      ? { newPassword: rawParams.newPassword }
+      : {})
+  };
+}
+
 export interface PasswordAuthorizeProviderLike<TAuthorize> {
   authorize: TAuthorize;
   options?: { authorize?: TAuthorize } & Record<string, unknown>;
@@ -569,8 +675,9 @@ export function wrapPasswordAuthorize<
 }
 
 /**
- * Enforce per-recipient rate limiting and uniform unknown-account error handling
- * before delegating `reset` / resend `email-verification` flows to Password `authorize`.
+ * Enforce per-recipient and global OTP rate limits, parameter allowlists,
+ * credential verification prior to quota/code mutation, and uniform wire error
+ * handling before delegating password flows to Password `authorize`.
  */
 export function wrapUniformResetAuthorize<
   TProvider extends {
@@ -585,6 +692,27 @@ export function wrapUniformResetAuthorize<
       purpose: "verify" | "reset",
       ctx: Parameters<TProvider["authorize"]>[1]
     ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    consumeGlobalRateLimit?: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    consumeBothRateLimit?: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    inspectAccount?: (
+      email: string,
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ accountExists: boolean; emailVerified: boolean }>;
+    verifyPasswordCredentials?: (
+      email: string,
+      secret: string,
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<boolean>;
+    isResendConfigured?: () => boolean;
+    validatePassword?: (password: unknown) => void;
     preCheckedResetCtx: WeakSet<object>;
     preCheckedVerifyCtx: WeakSet<object>;
     unknownEmailPaddingMs?: number;
@@ -603,29 +731,38 @@ export function wrapUniformResetAuthorize<
     baseProvider,
     (realAuthorize) => {
       return (async (
-        params: Record<string, any>,
+        rawParams: Record<string, any>,
         ctx: Ctx
       ) => {
-        const flow = params.flow;
-        const isResetRequest = flow === "reset";
-        const isBlankCode =
-          params.code === undefined ||
-          params.code === null ||
-          (typeof params.code === "string" && params.code.trim().length === 0);
-        const isVerifyResend = flow === "email-verification" && isBlankCode;
-        const isCodeVerification =
-          flow === "reset-verification" ||
-          (flow === "email-verification" && !isBlankCode);
+        const raw =
+          rawParams && typeof rawParams === "object" ? rawParams : {};
+        const email = validateEmail(raw.email);
+        const safeParams = sanitizePasswordFlowParams(raw, email);
+        const flow = safeParams.flow;
+        const startedAt = Date.now();
 
-        if (isCodeVerification) {
-          if (typeof params.code !== "string" || params.code.trim().length === 0) {
-            throw new Error("Could not verify code");
+        if (flow === "email-verification") {
+          if (deps.inspectAccount) {
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists || acct.emailVerified) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
           }
-          const startedAt = Date.now();
           try {
-            return await realAuthorize(params, ctx);
+            const res = await realAuthorize(safeParams, ctx);
+            if (res === null) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            return res;
           } catch (err) {
-            if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
+            if (
+              err instanceof Error &&
+              (/InvalidAccountId/i.test(err.message) ||
+                err.message === "Invalid code" ||
+                err.message === "Could not verify code")
+            ) {
               await padRemaining(startedAt);
               throw new Error("Could not verify code");
             }
@@ -633,40 +770,245 @@ export function wrapUniformResetAuthorize<
           }
         }
 
-        if (!isResetRequest && !isVerifyResend) {
-          return await realAuthorize(params, ctx);
+        if (flow === "reset-verification") {
+          deps.validatePassword?.(safeParams.newPassword);
+          if (deps.inspectAccount) {
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+          }
+          try {
+            return await realAuthorize(safeParams, ctx);
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (/InvalidAccountId/i.test(err.message) ||
+                err.message === "Invalid code" ||
+                err.message === "Could not verify code")
+            ) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            throw err;
+          }
         }
 
-        // Prevent injected `code` on `reset` or blank `code` on `email-verification`
-        // from routing signInViaProvider() into code verification instead of send.
-        delete params.code;
-
-        const email = validateEmail(params.email);
-        params.email = email;
-        const purpose = isResetRequest ? "reset" : "verify";
-        const rl = await deps.consumeRateLimit(email, purpose, ctx);
-        if (!rl.allowed) {
-          throw new Error(
-            `Please wait ${rl.retryAfterSec}s before requesting another code.`
-          );
-        }
-
-        const startedAt = Date.now();
-        const preCheckedSet = isResetRequest
-          ? deps.preCheckedResetCtx
-          : deps.preCheckedVerifyCtx;
-        preCheckedSet.add(ctx);
-        try {
-          return await realAuthorize(params, ctx);
-        } catch (err) {
-          if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
+        if (flow === "reset") {
+          const rl = await deps.consumeRateLimit(email, "reset", ctx);
+          if (!rl.allowed) {
+            throw new Error(
+              `Please wait ${rl.retryAfterSec}s before requesting another code.`
+            );
+          }
+          if (deps.inspectAccount) {
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists) {
+              await padRemaining(startedAt);
+              return null;
+            }
+          }
+          if (deps.isResendConfigured && !deps.isResendConfigured()) {
+            console.warn("[auth-email] reset OTP suppressed: not_configured");
             await padRemaining(startedAt);
             return null;
           }
-          throw err;
-        } finally {
-          preCheckedSet.delete(ctx);
+          if (deps.consumeGlobalRateLimit) {
+            const globalRl = await deps.consumeGlobalRateLimit(
+              email,
+              "reset",
+              ctx
+            );
+            if (!globalRl.allowed) {
+              console.warn(
+                "[auth-email-rl] global cap reached; suppressing uniform send:",
+                "reset"
+              );
+              await padRemaining(startedAt);
+              return null;
+            }
+          }
+          if (ctx && typeof ctx === "object") {
+            deps.preCheckedResetCtx.add(ctx);
+          }
+          try {
+            const res = await realAuthorize(safeParams, ctx);
+            await padRemaining(startedAt);
+            return res;
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (/InvalidAccountId/i.test(err.message) ||
+                /Missing environment variable/i.test(err.message) ||
+                /Unable to send verification email|Email delivery is temporarily unavailable/i.test(
+                  err.message
+                ))
+            ) {
+              console.warn(
+                "[auth-email] reset OTP suppressed:",
+                /InvalidAccountId/i.test(err.message)
+                  ? "account_missing"
+                  : /Missing environment variable/i.test(err.message)
+                    ? "config_error"
+                    : "delivery_failed"
+              );
+              await padRemaining(startedAt);
+              return null;
+            }
+            throw err;
+          } finally {
+            if (ctx && typeof ctx === "object") {
+              deps.preCheckedResetCtx.delete(ctx);
+            }
+          }
         }
+
+        if (flow === "signIn") {
+          if (deps.inspectAccount) {
+            if (typeof safeParams.password !== "string") {
+              throw new Error("Invalid credentials");
+            }
+            const acct = await deps.inspectAccount(email, ctx);
+            if (!acct.accountExists) {
+              throw new Error("Invalid credentials");
+            }
+            if (!acct.emailVerified) {
+              if (deps.verifyPasswordCredentials) {
+                const ok = await deps.verifyPasswordCredentials(
+                  email,
+                  safeParams.password,
+                  ctx
+                );
+                if (!ok) {
+                  throw new Error("Invalid credentials");
+                }
+              }
+              if (deps.isResendConfigured && !deps.isResendConfigured()) {
+                throw new Error(
+                  "Email delivery is temporarily unavailable. Please try again shortly."
+                );
+              }
+              const rl = deps.consumeBothRateLimit
+                ? await deps.consumeBothRateLimit(email, "verify", ctx)
+                : await deps.consumeRateLimit(email, "verify", ctx);
+              if (!rl.allowed) {
+                throw new Error(
+                  `Please wait ${rl.retryAfterSec}s before requesting another code.`
+                );
+              }
+              if (ctx && typeof ctx === "object") {
+                deps.preCheckedVerifyCtx.add(ctx);
+              }
+              try {
+                return await realAuthorize(safeParams, ctx);
+              } catch (err) {
+                if (
+                  err instanceof Error &&
+                  (err.message === "InvalidSecret" ||
+                    err.message === "InvalidAccountId")
+                ) {
+                  throw new Error("Invalid credentials");
+                }
+                throw err;
+              } finally {
+                if (ctx && typeof ctx === "object") {
+                  deps.preCheckedVerifyCtx.delete(ctx);
+                }
+              }
+            }
+            try {
+              return await realAuthorize(safeParams, ctx);
+            } catch (err) {
+              if (
+                err instanceof Error &&
+                (err.message === "InvalidSecret" ||
+                  err.message === "InvalidAccountId")
+              ) {
+                throw new Error("Invalid credentials");
+              }
+              throw err;
+            }
+          }
+          return await realAuthorize(safeParams, ctx);
+        }
+
+        // flow === "signUp"
+        deps.validatePassword?.(safeParams.password);
+        if (deps.inspectAccount) {
+          const acct = await deps.inspectAccount(email, ctx);
+          if (acct.accountExists && acct.emailVerified) {
+            try {
+              return await realAuthorize(safeParams, ctx);
+            } catch (err) {
+              if (
+                err instanceof Error &&
+                (err.message === "TooManyFailedAttempts" ||
+                  /too many failed attempts/i.test(err.message))
+              ) {
+                throw new Error("TooManyFailedAttempts");
+              }
+              if (
+                err instanceof Error &&
+                (/already exists/i.test(err.message) ||
+                  err.message === "InvalidSecret" ||
+                  err.message === "InvalidAccountId")
+              ) {
+                throw new Error("Account already exists");
+              }
+              throw err;
+            }
+          }
+          if (acct.accountExists && !acct.emailVerified) {
+            if (
+              typeof safeParams.password !== "string" ||
+              (deps.verifyPasswordCredentials &&
+                !(await deps.verifyPasswordCredentials(
+                  email,
+                  safeParams.password,
+                  ctx
+                )))
+            ) {
+              throw new Error("Account already exists");
+            }
+          }
+          if (deps.isResendConfigured && !deps.isResendConfigured()) {
+            throw new Error(
+              "Email delivery is temporarily unavailable. Please try again shortly."
+            );
+          }
+          const rl = deps.consumeBothRateLimit
+            ? await deps.consumeBothRateLimit(email, "verify", ctx)
+            : await deps.consumeRateLimit(email, "verify", ctx);
+          if (!rl.allowed) {
+            throw new Error(
+              `Please wait ${rl.retryAfterSec}s before requesting another code.`
+            );
+          }
+          if (ctx && typeof ctx === "object") {
+            deps.preCheckedVerifyCtx.add(ctx);
+          }
+          try {
+            return await realAuthorize(safeParams, ctx);
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (err.message === "TooManyFailedAttempts" ||
+                /too many failed attempts/i.test(err.message))
+            ) {
+              throw new Error("TooManyFailedAttempts");
+            }
+            if (err instanceof Error && /already exists/i.test(err.message)) {
+              throw new Error("Account already exists");
+            }
+            throw err;
+          } finally {
+            if (ctx && typeof ctx === "object") {
+              deps.preCheckedVerifyCtx.delete(ctx);
+            }
+          }
+        }
+        return await realAuthorize(safeParams, ctx);
       }) as AuthorizeFn;
     }
   );
@@ -1037,6 +1379,17 @@ export async function createOrUpdateIsolatedUser<TUserId extends string>(
     phoneVerified: rawPhoneVerified,
     ...restProfile
   } = args.profile;
+
+  if (
+    (args.type === "email" || args.type === "verification") &&
+    args.existingUserId === null
+  ) {
+    throw new Error("InvalidAccountId");
+  }
+  if (args.type === "email" && args.existingUserId !== null) {
+    return args.existingUserId;
+  }
+
   const emailVerified =
     args.type !== "credentials" && rawEmailVerified === true;
   const phoneVerified =
@@ -1444,4 +1797,68 @@ export function computeNextTableMatchState<TUserId extends string>(input: {
     messages: existingMessages.slice(-50),
     updatedAt: input.now
   };
+}
+
+/**
+ * Determine whether a row modified during a resumable ascending `_creationTime`
+ * backfill has already been scanned (or postdates the snapshot cutoff) and
+ * therefore needs live delta reconciliation.
+ */
+export function isBackfillRowAccountedFor(
+  row: { _creationTime: number; _id: string },
+  watermark: {
+    cutoffCreationTime: number;
+    scannedUpTo: number;
+    scannedLastId?: string;
+  }
+): boolean {
+  if (row._creationTime > watermark.cutoffCreationTime) {
+    return true;
+  }
+  if (row._creationTime < watermark.scannedUpTo) {
+    return true;
+  }
+  if (
+    row._creationTime === watermark.scannedUpTo &&
+    watermark.scannedLastId !== undefined &&
+    row._id <= watermark.scannedLastId
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Compute exact `{ going, interested }` counter deltas for a meetup RSVP transition. */
+export function computeMeetupDeltaForTransition(
+  prevStatus: "going" | "interested" | null,
+  nextStatus: "going" | "interested" | null
+): { going: number; interested: number } {
+  let going = 0;
+  let interested = 0;
+  if (prevStatus === "going") going -= 1;
+  if (prevStatus === "interested") interested -= 1;
+  if (nextStatus === "going") going += 1;
+  if (nextStatus === "interested") interested += 1;
+  return { going, interested };
+}
+
+/**
+ * Determine whether a newly inserted verified city vote during an active `by_city_voter`
+ * backfill should increment `liveDelta` immediately (either postdating `cutoffCreationTime`
+ * or sorting at/before the last scanned `voterKey`, so future pages will not count it).
+ */
+export function shouldIncrementCityVoteLiveDelta(
+  row: { voterKey: string; _creationTime: number },
+  watermark: { cutoffCreationTime: number; scannedLastVoterKey?: string }
+): boolean {
+  if (row._creationTime > watermark.cutoffCreationTime) {
+    return true;
+  }
+  if (
+    watermark.scannedLastVoterKey !== undefined &&
+    row.voterKey <= watermark.scannedLastVoterKey
+  ) {
+    return true;
+  }
+  return false;
 }

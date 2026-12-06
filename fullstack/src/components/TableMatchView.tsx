@@ -11,6 +11,7 @@ import type {
   Venue
 } from "@/lib/types";
 import type { CalendarBusyEvent } from "@/lib/ics";
+import type { CitySlug } from "@/lib/cities";
 import { getDealReferralUrl } from "@/lib/referrals";
 import { hasAnySocials, normalizeSocialLinks } from "@/lib/socials";
 import {
@@ -32,6 +33,7 @@ import { CuisineIcon } from "./CuisineIcon";
 import { SocialLinksBadges } from "./SocialLinksBadges";
 
 export interface TableMatchViewProps {
+  city?: CitySlug;
   matches: TableMatchProfile[];
   venues?: Venue[];
   cuisines: string[];

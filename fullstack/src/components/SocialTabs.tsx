@@ -1,22 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { track } from "@vercel/analytics";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { SnapshotItem, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
-import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
+import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
 export { TableMatchView } from "./TableMatchView";
 
 export function CuratorsView({
+  city = "sydney",
   venues,
   onSelectCreator,
   onShareCreator
 }: {
+  city?: CitySlug;
   venues: Venue[];
   onSelectCreator: (handle: string) => void;
   onShareCreator?: (handle: string) => void;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
   const byCreator = new Map<
@@ -31,9 +35,15 @@ export function CuratorsView({
 
   venues.forEach((v) => {
     v.handles.forEach((h) => {
+      const plat: "x" | "tiktok" | "instagram" =
+        h.url?.includes("tiktok.com")
+          ? "tiktok"
+          : h.url?.includes("instagram.com")
+            ? "instagram"
+            : "x";
       const existing = byCreator.get(h.handle) || {
         handle: h.handle,
-        platform: "x" as const,
+        platform: plat,
         venues: [],
         topCuisine: v.cuisine
       };
@@ -41,6 +51,18 @@ export function CuratorsView({
         existing.venues.push(v);
       }
       byCreator.set(h.handle, existing);
+    });
+    v.creators.forEach((c) => {
+      const existing = byCreator.get(c.handle) || {
+        handle: c.handle,
+        platform: c.platform,
+        venues: [],
+        topCuisine: v.cuisine
+      };
+      if (!existing.venues.some((x) => x.id === v.id)) {
+        existing.venues.push(v);
+      }
+      byCreator.set(c.handle, existing);
     });
   });
 
@@ -73,7 +95,7 @@ export function CuratorsView({
           Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
         <h2 className="font-display mt-1 text-xl font-bold text-ink">
-          Top NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
+          Top {city === "sydney" ? "NeurIPS & " : ""}{cfg.name} Food Recommenders ({sorted.length})
         </h2>
         <p className="mt-1 text-xs text-muted">
           Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
@@ -151,23 +173,35 @@ export function CuratorsView({
 }
 
 export function SnapshotsView({
+  city = "sydney",
   snapshots,
   venues,
   onAddSnapshot,
   onOpenVenue,
   userDisplayName
 }: {
+  city?: CitySlug;
   snapshots: SnapshotItem[];
   venues: Venue[];
   onAddSnapshot: (s: SnapshotItem) => Promise<boolean> | boolean | void;
   onOpenVenue: (venueId: string) => void;
   userDisplayName: string;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [showDrop, setShowDrop] = useState(false);
-  const [venueId, setVenueId] = useState("single-o");
+  const [venueId, setVenueId] = useState(
+    venues.find((v) => v.tier !== "hq" && v.tier !== "precinct")?.id || "single-o"
+  );
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const first = venues.find((v) => v.tier !== "hq" && v.tier !== "precinct");
+    if (first && !venues.some((v) => v.id === venueId)) {
+      setVenueId(first.id);
+    }
+  }, [city, venues, venueId]);
 
   const venueThumbById = new Map(venues.map((v) => [v.id, v.thumbnail || ""]));
 
@@ -186,11 +220,11 @@ export function SnapshotsView({
     if (!resolvedImageUrl) return;
     const item: SnapshotItem = {
       id: `snap-${Date.now()}`,
-      authorName: userDisplayName || "Sydney Diner",
+      authorName: userDisplayName || `${cfg.name} Diner`,
       authorHandle: `@${(userDisplayName || "diner").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
       venueId,
-      venueName: v?.name || "Sydney Spot",
-      neighborhood: v?.neighborhood || "Sydney",
+      venueName: v?.name || `${cfg.name} Spot`,
+      neighborhood: v?.neighborhood || cfg.name,
       imageUrl: resolvedImageUrl,
       caption: caption.trim(),
       vibeTag: "IRL Drop",
@@ -213,10 +247,10 @@ export function SnapshotsView({
             IRL Table Archive
           </span>
           <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
-            Sydney Food &amp; Table Snapshots
+            {cfg.name} Food &amp; Table Snapshots
           </h2>
           <p className="mt-1 text-xs text-muted max-w-xl">
-            Candid food photos dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card and walking route.
+            Candid food photos dropped by diners across {cfg.name}. Tap any snapshot to open the venue card and walking route.
           </p>
         </div>
         <button
@@ -344,6 +378,7 @@ export function SnapshotsView({
 }
 
 export function DealsView({
+  city = "sydney",
   venues,
   referralOverrides = { ft: "", ec: "" },
   onSaveReferrals,
@@ -351,6 +386,7 @@ export function DealsView({
   onHostAtVenue,
   onSubmitClaim
 }: {
+  city?: CitySlug;
   venues: Venue[];
   referralOverrides?: { ft: string; ec: string };
   onSaveReferrals?: (next: { ft: string; ec: string }) => void;
@@ -364,6 +400,7 @@ export function DealsView({
     couponCode: string;
   }) => Promise<boolean>;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const dealVenues = venues.filter((v) => Boolean(v.deal));
   const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -381,14 +418,18 @@ export function DealsView({
     "first_table",
     undefined,
     undefined,
-    referralOverrides.ft
+    referralOverrides.ft,
+    city
   );
   const ecHeader = getDealReferralUrl(
     "eatclub",
     undefined,
     undefined,
-    referralOverrides.ec
+    referralOverrides.ec,
+    city
   );
+  const safeFtHeaderUrl = isSafeHttpUrl(ftHeader.url) ? ftHeader.url : cfg.firstTableBase;
+  const safeEcHeaderUrl = isSafeHttpUrl(ecHeader.url) ? ecHeader.url : cfg.eatClubBase;
 
   const handleSaveRefs = (e: React.FormEvent) => {
     e.preventDefault();
@@ -429,7 +470,7 @@ export function DealsView({
       <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-matcha">
-            {dealVenues.length} Verified Sydney EatClub &amp; First Table Partners
+            {dealVenues.length} Verified {cfg.name} EatClub &amp; First Table Partners
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
@@ -444,11 +485,11 @@ export function DealsView({
           </span>
         </div>
         <h2 className="font-display text-xl font-bold text-ink">
-          50% Off First Table &amp; Up to 40% Off EatClub in Sydney
+          50% Off First Table &amp; Up to 40% Off EatClub in {cfg.name}
         </h2>
         <p className="text-xs text-muted max-w-2xl leading-relaxed">
           {ftHeader.isReferralActive && ecHeader.isReferralActive
-            ? "Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across Sydney."
+            ? `Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across ${cfg.name}.`
             : "Paste your First Table or EatClub invite URL below so every booking credits your account."}
         </p>
 
@@ -482,7 +523,7 @@ export function DealsView({
 
         <div className="pt-1 flex flex-wrap gap-2">
           <a
-            href={ftHeader.url}
+            href={safeFtHeaderUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track("referral_first_table", { source: "deals_header" })}
@@ -490,10 +531,10 @@ export function DealsView({
           >
             {ftHeader.isReferralActive
               ? `First Table · ${HOST_REFERRAL_LABEL}`
-              : "Browse First Table Sydney"}
+              : `Browse First Table ${cfg.name}`}
           </a>
           <a
-            href={ecHeader.url}
+            href={safeEcHeaderUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track("referral_eatclub", { source: "deals_header" })}
@@ -501,7 +542,7 @@ export function DealsView({
           >
             {ecHeader.isReferralActive
               ? `EatClub · ${HOST_REFERRAL_LABEL}`
-              : "Browse EatClub Sydney"}
+              : `Browse EatClub ${cfg.name}`}
           </a>
         </div>
       </div>
@@ -523,7 +564,7 @@ export function DealsView({
                 {v.name}
               </h3>
               <p className="text-xs text-muted">
-                {v.cuisine} · {v.neighborhood} · {v.walk_min}m from ICC
+                {v.cuisine} · {v.neighborhood} · {v.walk_min}m from {cfg.hubShort}
               </p>
               <p className="mt-2 text-xs text-ink leading-relaxed">
                 {v.deal?.detail}
@@ -537,12 +578,18 @@ export function DealsView({
                   v.deal?.url,
                   p === "first_table"
                     ? referralOverrides.ft
-                    : referralOverrides.ec
+                    : referralOverrides.ec,
+                  city
                 );
+                const safeUrl = isSafeHttpUrl(res.url)
+                  ? res.url
+                  : p === "first_table"
+                    ? cfg.firstTableBase
+                    : cfg.eatClubBase;
                 return (
                   <a
                     key={p}
-                    href={res.url}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold ${
@@ -579,7 +626,7 @@ export function DealsView({
       >
         <div>
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-            For Sydney Venues
+            For {cfg.name} Venues
           </span>
           <h3 className="font-display mt-1 text-lg font-bold text-ink">
             Claim Your Restaurant &amp; Offer a NeurIPS Loyalty Coupon

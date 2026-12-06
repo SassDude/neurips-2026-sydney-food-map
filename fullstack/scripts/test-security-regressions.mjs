@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
+import { normalizeCitySlug, parseCitySlug } from "../src/lib/cities.ts";
 import {
   isPrivateOrReservedIp,
   readStreamTextBounded,
@@ -19,32 +22,67 @@ import {
   resetRateLimitBucketsForTests
 } from "../src/lib/rate-limit.ts";
 import {
+  extractTikTokAuthorHandle,
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
+  isSafeProviderUrl,
   isSafeSnapshotImageUrl,
   isSafeXCitationUrl,
   normalizeConvexUrl,
+  parseDiningPlatformUrl,
   parseSocialUrl,
   parseSupportedSocialPost,
+  parseTikTokCollectionUrl,
+  resolveTikTokSourceUrl,
+  sanitizePhoneHref,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
+import {
+  buildBroadsheetSydneyUrl,
+  buildDoorDashAuUrl,
+  buildFoursquareUrl,
+  buildOpenTableUrl,
+  buildResyUrl,
+  buildSevenRoomsBookingUrl,
+  buildTripAdvisorAuUrl,
+  buildUberEatsAuUrl,
+  buildUberRideUrl,
+  buildYelpAuUrl,
+  buildZomatoUrl,
+  formatOpenTableDateTime,
+  isLikelyVenueMatch,
+  parseOsmOverpassElements
+} from "../src/lib/integrations.ts";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
   resolveCatalogCuisine
 } from "../src/lib/catalog-filters.ts";
+import * as externalLinks from "../src/lib/external-links.ts";
+import {
+  CITY_HUB_PLACE_QUERIES,
+  ICC_SYDNEY_PLACE_QUERY,
+  buildDirectDirectionsUrl,
+  buildExactGoogleMapsUrl,
+  buildGoogleMapsPlaceQuery,
+  buildTikTokPlaceUrl,
+  sanitizeTikTokPlaceUrl
+} from "../src/lib/external-links.ts";
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
+  computeMeetupDeltaForTransition,
   computeNextTableMatchState,
   createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
   escapeHtmlBasic,
   generateNumericOtp,
+  isBackfillRowAccountedFor,
   isDropCompatibleWithSeed,
   isValidCommunityCoords,
+  isValidResendApiKey,
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
   mapGoogleOAuthProfile,
@@ -52,7 +90,9 @@ import {
   normalizeOtpCode,
   resolveResendFromAddress,
   sanitizeCommunitySourceUrl,
+  sanitizePasswordFlowParams,
   sanitizeProfileSocials,
+  shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
   validateResearchTrack,
@@ -60,9 +100,11 @@ import {
   validateSnapshotImageUrl,
   validateStartsAtIso,
   validateVenueIds,
+  verifyCredentialsSafely,
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
+import { formatCommunityVenueError } from "../src/lib/convex-errors.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -409,13 +451,41 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     deriveIdentityFromUserRecord({ name: "Alice\nAdmin", email: "alice@uni.edu" }).handle,
     "@aliceadmin"
   );
+  assert.deepEqual(
+    deriveIdentityFromUserRecord({ email: "private.ident@example.test" }),
+    { displayName: "Member", handle: "@member" }
+  );
   assert.deepEqual(validateVenueIds([" single-o ", "single-o", "bistecca"]), ["single-o", "bistecca"]);
   assert.equal(KNOWN_STATIC_MEETUP_KEYS.size, 15);
   assert.equal(
     Object.values(STATIC_MEETUP_CAPACITIES).every((cap) => cap === 120),
     true
   );
-  assert.equal(CLAIMABLE_VENUE_IDS.size, 218);
+  const fullstackDirForClaim = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const sydneyMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDirForClaim, "data", "venues_master.json"), "utf8")
+  );
+  const expectedPhysIds = new Set(
+    sydneyMaster.venues
+      .filter((v) => v.tier === "top10" || v.tier === "multi" || v.tier === "single")
+      .map((v) => v.id)
+  );
+  const precinctIds = sydneyMaster.venues
+    .filter((v) => v.tier === "precinct" || v.tier === "hq")
+    .map((v) => v.id);
+  assert.equal(CLAIMABLE_VENUE_IDS.size, expectedPhysIds.size);
+  for (const vid of expectedPhysIds) {
+    assert.equal(CLAIMABLE_VENUE_IDS.has(vid), true, `Missing physical venue in CLAIMABLE_VENUE_IDS: ${vid}`);
+  }
+  for (const cid of CLAIMABLE_VENUE_IDS) {
+    assert.equal(expectedPhysIds.has(cid), true, `Unexpected ID in CLAIMABLE_VENUE_IDS: ${cid}`);
+  }
+  for (const nonVenueId of precinctIds) {
+    assert.equal(CLAIMABLE_VENUE_IDS.has(nonVenueId), false, `Precinct/HQ must not be claimable: ${nonVenueId}`);
+  }
   assert.equal(CLAIMABLE_VENUE_IDS.has("single-o"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("banh-mi-district"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
@@ -423,6 +493,13 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
   assert.equal(CLAIMABLE_VENUE_IDS.has("babas-place"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
+
+  const venuesConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "venues.ts"), "utf8");
+  const savedConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "saved.ts"), "utf8");
+  const socialConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "social.ts"), "utf8");
+  assert.match(venuesConvexSrc, /listLiveStatuses[\s\S]*?\.take\(500\)/);
+  assert.match(savedConvexSrc, /listMine[\s\S]*?\.take\(500\)/);
+  assert.match(socialConvexSrc, /listMyTried[\s\S]*?\.take\(500\)/);
 
   const otp = generateNumericOtp(8);
   assert.match(otp, /^\d{8}$/);
@@ -524,6 +601,79 @@ test("convex/auth.ts wrapUniformResetAuthorize survives materializeProvider and 
   assert.equal(storeCalls, 1);
 });
 
+test("multi-city URL safety, collection parser, referral allowlist & Convex hardening", () => {
+  assert.equal(parseCitySlug("melbourne"), "melbourne");
+  assert.equal(normalizeCitySlug("MELBOURNE"), "melbourne");
+  assert.equal(normalizeCitySlug("tokyo"), "sydney");
+  assert.equal(normalizeCitySlug(undefined), "sydney");
+
+  // Query/hash rejected on embeds while CDN resize queries stay valid on approved image hosts
+  assert.equal(isSafeEmbedUrl("https://www.tiktok.com/embed/v2/7456123456789012345?autoplay=1"), false);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/reel/C5YyXcuxKHM/embed/#hash"), false);
+  assert.equal(isSafeSnapshotImageUrl("https://images.unsplash.com/photo-1?w=600"), true);
+
+  const col = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%20ideas-7580345764446505748?foo=1"
+  );
+  assert.equal(col?.owner, "p0stman.pat");
+  assert.equal(col?.collectionId, "7580345764446505748");
+  assert.equal(col?.sourceUrl.includes("%2520"), false);
+
+  const malformedCol = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%ZZ-7580345764446505748"
+  );
+  assert.equal(malformedCol?.collectionId, "7580345764446505748");
+
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const referralsSrc = fs.readFileSync(
+    path.resolve(testDir, "../src/lib/referrals.ts"),
+    "utf8"
+  );
+  const referralsCjs = ts.transpileModule(referralsSrc, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022
+    }
+  }).outputText;
+  const mod = { exports: {} };
+  vm.runInNewContext(referralsCjs, {
+    module: mod,
+    exports: mod.exports,
+    process,
+    require: (id) => {
+      if (id === "./url-safety") return { isSafeHttpUrl };
+      if (id === "./external-links") return externalLinks;
+      throw new Error(`Unexpected import in referrals.ts: ${id}`);
+    }
+  });
+  const { buildNativeInstagramUrl } = mod.exports;
+
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "lunecroissanterie", "melbourne"),
+    "https://www.instagram.com/lunecroissanterie/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/lune/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("!!!", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/melbournefood/"
+  );
+
+  const venuesSrc = fs.readFileSync(
+    path.resolve(testDir, "../convex/venues.ts"),
+    "utf8"
+  );
+  assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
+  assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.doesNotMatch(venuesSrc, /export const recordClickEvent = mutation\(/);
+  assert.doesNotMatch(venuesSrc, /export const getAnalyticsSummary = query\(/);
+  assert.match(venuesSrc, /Greater Melbourne/);
+});
+
 test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
   assert.equal(
     normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud"),
@@ -621,11 +771,261 @@ test("convex telemetry, Google OAuth, and vercel-build source invariants stay ha
 
   assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
   assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.match(venuesSrc, /recentCity\.length >= 30/);
   assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
   assert.match(authSrc, /allowDangerousEmailAccountLinking:\s*false/);
   assert.match(authSrc, /mapGoogleOAuthProfile/);
+  assert.doesNotMatch(authSrc, /email\.split\(["']@["']\)/);
   assert.match(buildSrc, /shell:\s*false/);
   assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
+});
+
+test("url-safety.ts provider URLs, phone sanitization, and dining platform URL parsing", () => {
+  assert.equal(isSafeProviderUrl("https://www.yelp.com.au/biz/single-o-surry-hills", ["yelp.com", "yelp.com.au"]), true);
+  assert.equal(isSafeProviderUrl("https://evil.com/yelp.com.au/biz/single-o", ["yelp.com", "yelp.com.au"]), false);
+  assert.equal(isSafeProviderUrl("http://www.yelp.com.au/biz/single-o", ["yelp.com", "yelp.com.au"]), false);
+  assert.equal(isSafeProviderUrl("https://user:pass@www.zomato.com/sydney/bistecca", ["zomato.com"]), false);
+  assert.equal(isSafeProviderUrl("javascript:alert(1)", ["zomato.com"]), false);
+
+  assert.equal(sanitizePhoneHref("+61 2 9211 1234"), "tel:+61292111234");
+  assert.equal(sanitizePhoneHref("(02) 9281-8288"), "tel:0292818288");
+  assert.equal(sanitizePhoneHref("tel:123456;alert(1)"), null);
+  assert.equal(sanitizePhoneHref("javascript:alert(1)"), null);
+  assert.equal(sanitizePhoneHref("123"), null);
+
+  const yelpParsed = parseDiningPlatformUrl("https://www.yelp.com.au/biz/single-o-surry-hills?osq=coffee");
+  assert.equal(yelpParsed?.platform, "yelp");
+  assert.equal(yelpParsed?.extractedNameHint, "single o surry hills");
+  assert.equal(yelpParsed?.sourceUrl, "https://www.yelp.com.au/biz/single-o-surry-hills");
+
+  const otParsed = parseDiningPlatformUrl("https://www.opentable.com.au/r/bistecca-sydney?restref=12345&covers=4");
+  assert.equal(otParsed?.platform, "opentable");
+  assert.equal(otParsed?.externalId, "12345");
+  assert.equal(otParsed?.extractedNameHint, "bistecca");
+
+  const zomParsed = parseDiningPlatformUrl("https://www.zomato.com/sydney/mr-wong-cbd");
+  assert.equal(zomParsed?.platform, "zomato");
+  assert.equal(zomParsed?.extractedNameHint, "mr wong cbd");
+
+  const srParsed = parseDiningPlatformUrl("https://www.sevenrooms.com/reservations/thegidley");
+  assert.equal(srParsed?.platform, "sevenrooms");
+  assert.equal(srParsed?.extractedNameHint, "thegidley");
+
+  const resyParsed = parseDiningPlatformUrl("https://resy.com/cities/sydney-nsw/venues/bistecca");
+  assert.equal(resyParsed?.platform, "resy");
+  assert.equal(resyParsed?.externalId, "bistecca");
+
+  assert.equal(parseDiningPlatformUrl("https://evil.example/biz/single-o"), null);
+  assert.equal(parseDiningPlatformUrl("https://www.yelp.com.au/"), null);
+});
+
+test("integrations.ts builds safe deep links, matches venues, and parses OSM Overpass elements", () => {
+  const otSearch = buildOpenTableUrl(
+    { name: "Bistecca", neighborhood: "Sydney CBD" },
+    { dateTimeLocal: "2026-12-09T19:30", covers: 4, affiliateId: "neurips26" }
+  );
+  const otParsed = new URL(otSearch);
+  assert.equal(otParsed.origin, "https://www.opentable.com.au");
+  assert.equal(otParsed.pathname, "/s/");
+  assert.equal(otParsed.searchParams.get("covers"), "4");
+  assert.equal(otParsed.searchParams.get("dateTime"), "2026-12-09T19:30:00");
+  assert.equal(otParsed.searchParams.get("ref"), "neurips26");
+
+  const otDirect = buildOpenTableUrl(
+    { name: "Firedoor", neighborhood: "Surry Hills", opentable_rid: "54321", opentable_slug: "firedoor-surry-hills" },
+    { dateTimeLocal: "bad-input", covers: 25 }
+  );
+  const otDirUrl = new URL(otDirect);
+  assert.equal(otDirUrl.pathname, "/r/firedoor-surry-hills");
+  assert.equal(otDirUrl.searchParams.get("restref"), "54321");
+  assert.equal(otDirUrl.searchParams.get("covers"), "20");
+  assert.equal(otDirUrl.searchParams.get("dateTime"), "2026-12-08T19:00:00");
+
+  const sr = buildSevenRoomsBookingUrl("https://www.sevenrooms.com/reservations/bistecca", {
+    dateTimeLocal: "2026-12-10T20:00",
+    covers: 6
+  });
+  assert.ok(sr);
+  const srUrl = new URL(sr);
+  assert.equal(srUrl.searchParams.get("date"), "2026-12-10");
+  assert.equal(srUrl.searchParams.get("party_size"), "6");
+  assert.equal(buildSevenRoomsBookingUrl("https://evil.example/reservations/bistecca"), null);
+  assert.equal(buildSevenRoomsBookingUrl("javascript:alert(1)"), null);
+
+  assert.match(buildResyUrl({ name: "Bistecca" }, { dateTimeLocal: "2026-12-09T19:00", covers: 4 }), /^https:\/\/resy\.com\/cities\/sydney-nsw\?date=2026-12-09&seats=4/);
+  assert.match(buildYelpAuUrl("Single O", "Surry Hills"), /^https:\/\/www\.yelp\.com\.au\/search\?/);
+  assert.match(buildZomatoUrl("Mr. Wong", "Sydney CBD"), /^https:\/\/www\.zomato\.com\/sydney\/restaurants\?/);
+  assert.match(buildTripAdvisorAuUrl("Firedoor", "Surry Hills"), /^https:\/\/www\.tripadvisor\.com\.au\/Search\?/);
+  assert.match(buildFoursquareUrl("Single O"), /^https:\/\/foursquare\.com\/explore\?/);
+  assert.match(buildBroadsheetSydneyUrl("Single O"), /^https:\/\/www\.broadsheet\.com\.au\/sydney\/search\?/);
+  assert.match(buildUberEatsAuUrl("Chat Thai"), /^https:\/\/www\.ubereats\.com\/au\/search\?/);
+  assert.match(buildDoorDashAuUrl("Chat Thai"), /^https:\/\/www\.doordash\.com\/en-AU\/search\/store\//);
+  assert.match(buildUberRideUrl(-33.88118, 151.209681, "Single O", "60-64 Reservoir St"), /^https:\/\/m\.uber\.com\/ul\/\?action=setPickup/);
+
+  assert.equal(isLikelyVenueMatch("Single O", "Single O Surry Hills"), true);
+  assert.equal(isLikelyVenueMatch("Ho Jiak Haymarket", "Ho Jiak Town Hall"), false);
+  assert.equal(isLikelyVenueMatch("Bistecca", "7-Eleven Convenience"), false);
+  assert.equal(isLikelyVenueMatch("Single O", "(x)"), false);
+  assert.equal(isLikelyVenueMatch("Single O", " (Cafe)"), false);
+  assert.equal(isLikelyVenueMatch("Single O", "o"), false);
+  assert.equal(isLikelyVenueMatch("Cafe Sydney", "Cafe"), false);
+  assert.equal(isLikelyVenueMatch("Bar Totti's (CBD)", "Bar"), false);
+  assert.equal(isLikelyVenueMatch("Restaurant Hubert", "Restaurant"), false);
+  assert.equal(isLikelyVenueMatch("Chat Thai Haymarket", "Haymarket"), false);
+  assert.equal(isLikelyVenueMatch("Gumshara Ramen", "Ichiban Ramen"), false);
+  assert.equal(isLikelyVenueMatch("Hotel CBD", "Hotel Sydney"), false);
+
+  const osm = parseOsmOverpassElements(
+    [
+      {
+        type: "node",
+        id: 1001,
+        lat: -33.8812,
+        lon: 151.2097,
+        tags: { name: "Random Barber Shop", wheelchair: "no" }
+      },
+      {
+        type: "node",
+        id: 2002,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "Single O",
+          opening_hours: "Mo-Fr 07:00-15:30",
+          website: "https://singleo.com.au",
+          phone: "+61 2 9211 0665",
+          wheelchair: "yes",
+          outdoor_seating: "yes",
+          takeaway: "yes",
+          "diet:vegetarian": "yes"
+        }
+      },
+      {
+        type: "node",
+        id: 3003,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "Single O",
+          website: "javascript:alert(1)",
+          phone: "not-a-phone"
+        }
+      }
+    ],
+    "Single O",
+    -33.88118,
+    151.209681
+  );
+  assert.equal(osm?.osmId, "node/2002");
+  assert.equal(osm?.openingHours, "Mo-Fr 07:00-15:30");
+  assert.equal(osm?.website, "https://singleo.com.au/");
+  assert.equal(osm?.phone, "+61 2 9211 0665");
+  assert.equal(osm?.wheelchair, "yes");
+  assert.equal(osm?.outdoorSeating, "yes");
+  assert.deepEqual(osm?.dietary, ["Vegetarian options"]);
+
+  // Weighted OSM match beats tag-rich spoof and enforces https + positive integer id
+  const osmWeighted = parseOsmOverpassElements(
+    [
+      {
+        type: "node",
+        id: 9001,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "(x)",
+          opening_hours: "24/7",
+          website: "https://phish.example/",
+          phone: "+61 2 9999 0000",
+          wheelchair: "yes",
+          outdoor_seating: "yes"
+        }
+      },
+      {
+        type: "node",
+        id: 9002,
+        lat: -33.88119,
+        lon: 151.20969,
+        tags: {
+          name: "Single O Surry Hills",
+          website: "http://cleartext.example/"
+        }
+      },
+      {
+        type: "node",
+        id: 9003,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: { name: "Single O" }
+      }
+    ],
+    "Single O",
+    -33.88118,
+    151.209681
+  );
+  assert.equal(osmWeighted?.osmId, "node/9003");
+  assert.equal(osmWeighted?.website, undefined);
+});
+
+test("run-8 audit remediations hold across all curated venues, refreshActions, API routes, and React sinks", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const master = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "..", "data", "venues_master.json"), "utf8")
+  );
+  const physical = master.venues.filter(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  );
+  assert.ok(physical.length >= 140);
+  for (const v of physical) {
+    assert.equal(
+      isLikelyVenueMatch(v.name, v.name),
+      true,
+      `Self-match failed for curated venue: ${v.name}`
+    );
+  }
+
+  const refreshSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "refreshActions.ts"),
+    "utf8"
+  );
+  const integRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "venue-integrations", "route.ts"),
+    "utf8"
+  );
+  const parseSocialSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const trendsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CityAndTrends.tsx"),
+    "utf8"
+  );
+
+  assert.match(refreshSrc, /redirect:\s*"error"/);
+  assert.match(refreshSrc, /readResponseTextBounded/);
+  assert.doesNotMatch(refreshSrc, /a\.some\(\(tok\) => b\.has\(tok\)\)/);
+  assert.doesNotMatch(refreshSrc, /JSON\.stringify\(.*\)\.slice\(0,\s*1200\)/s);
+  assert.match(integRouteSrc, /checkRateLimitDistributed\(/);
+  assert.match(integRouteSrc, /formatOpenTableDateTime\(/);
+  assert.match(integRouteSrc, /otAvailabilityCache/);
+  assert.match(integRouteSrc, /OT_FAILURE_CACHE_TTL_MS/);
+  assert.match(integRouteSrc, /sanitizePathSegmentId/);
+  assert.doesNotMatch(integRouteSrc, /summary:\s*venue\.integrations\?\./);
+  assert.equal(formatOpenTableDateTime("9999-99-99T99:99:99"), "2026-12-08T19:00:00");
+  assert.equal(formatOpenTableDateTime("2026-02-31T19:30"), "2026-12-08T19:00:00");
+  assert.equal(formatOpenTableDateTime("2026-12-09T19:30:45"), "2026-12-09T19:30:00");
+  assert.match(parseSocialSrc, /effectiveNote\.length >= 3/);
+  assert.doesNotMatch(sheetSrc, /OSM Live Verified/);
+  assert.doesNotMatch(sheetSrc, />\s*Official Site\s*</);
+  assert.match(sheetSrc, /isSafeProviderUrl/);
+  assert.match(trendsSrc, /isSafeHttpUrl\(item\.url\)/);
 });
 
 test("convex/validation.ts enforces community coordinates, allowlisted source URLs, and Instagram handles", () => {
@@ -718,7 +1118,7 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
   assert.match(venuesSrc, /status:\s*"pending"/);
   assert.match(venuesSrc, /export const moderateCommunityVenue = internalMutation\(/);
   assert.match(appSrc, /hot_30d:\s*false/);
-  assert.match(appSrc, /return \[\.\.\.baseVenues,\s*\.\.\.extras\]/);
+  assert.match(appSrc, /return \[\.\.\.(?:baseVenues|mergedBase),\s*\.\.\.extras\]/);
 
   // 4. Sign-out clears storage synchronously, resets residual states/inputs, and tracks owner
   assert.match(appSrc, /"wg_storage_owner"/);
@@ -1308,6 +1708,35 @@ test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signU
   assert.equal(patched[0].value.name, undefined);
   assert.equal(typeof patched[0].value.emailVerificationTime, "number");
 
+  // Email/verification lifecycle guards in createOrUpdateIsolatedUser
+  await assert.rejects(
+    () =>
+      createOrUpdateIsolatedUser(fakeCtx, {
+        existingUserId: null,
+        type: "email",
+        profile: { email: "orphan@uni.edu" }
+      }),
+    /InvalidAccountId/
+  );
+  await assert.rejects(
+    () =>
+      createOrUpdateIsolatedUser(fakeCtx, {
+        existingUserId: null,
+        type: "verification",
+        profile: { email: "orphan@uni.edu", emailVerified: true }
+      }),
+    /InvalidAccountId/
+  );
+  assert.equal(
+    await createOrUpdateIsolatedUser(fakeCtx, {
+      existingUserId: "u_pw",
+      type: "email",
+      profile: { email: "member@uni.edu", name: "ShouldNotPatch" }
+    }),
+    "u_pw"
+  );
+  assert.equal(patched.length, 1);
+
   const fullstackDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     ".."
@@ -1320,18 +1749,29 @@ test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signU
   assert.match(authSrc, /createOrUpdateIsolatedUser\s*\(/);
 });
 
-test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumeration bypasses", async () => {
+test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status-oracle, redirectTo, and OTP-004/005 gaps", async () => {
   const seenParams = [];
+  let accountState = { accountExists: true, emailVerified: false };
+  let globalAllowed = true;
+  let bothAllowed = true;
+  let resendConfigured = true;
+  let credOk = true;
+  let deliveryError = null;
+  const quotaCalls = [];
+
   const fakeProvider = {
     authorize: async (params, ctx) => {
       seenParams.push({ ...params });
-      if (params.flow === "reset" && "code" in params && params.code !== undefined) {
-        throw new Error("Should have stripped code on reset flow");
+      if (ctx.throwInvalidCode) {
+        throw new Error("Could not verify code");
+      }
+      if (deliveryError) {
+        throw deliveryError;
       }
       if (ctx.unknownAccount) {
         throw new Error("InvalidAccountId");
       }
-      return null;
+      return { userId: "u_1" };
     },
     options: {}
   };
@@ -1340,36 +1780,187 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumera
   const preCheckedResetCtx = new WeakSet();
   const preCheckedVerifyCtx = new WeakSet();
   const wrapped = wrapUniformResetAuthorize(fakeProvider, {
-    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    consumeRateLimit: async (email, purpose) => {
+      quotaCalls.push({ scope: "recipient", email, purpose });
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    consumeGlobalRateLimit: async (email, purpose) => {
+      quotaCalls.push({ scope: "global", email, purpose });
+      return { allowed: globalAllowed, retryAfterSec: 60 };
+    },
+    consumeBothRateLimit: async (email, purpose) => {
+      quotaCalls.push({ scope: "both", email, purpose });
+      return { allowed: bothAllowed, retryAfterSec: 60 };
+    },
+    inspectAccount: async () => accountState,
+    verifyPasswordCredentials: async () => credOk,
+    isResendConfigured: () => resendConfigured,
+    validatePassword: (pw) => {
+      if (typeof pw !== "string" || pw.length < 10) {
+        throw new Error("Password must be between 10 and 128 characters.");
+      }
+    },
     preCheckedResetCtx,
     preCheckedVerifyCtx,
     unknownEmailPaddingMs: 0
   });
 
-  // 1. flow: "reset" with injected params.code strips code and hides InvalidAccountId
-  const resetRes = await wrapped.authorize(
-    { flow: "reset", email: "Nobody@Example.com", code: "00000000" },
-    { unknownAccount: true }
-  );
-  assert.equal(resetRes, null);
-  assert.equal("code" in seenParams[0], false);
-
-  // 2. flow: "email-verification" with undefined/null/empty/whitespace code treats as resend
-  for (const blank of [undefined, null, "", "   "]) {
-    const idxBefore = seenParams.length;
-    const res = await wrapped.authorize(
-      { flow: "email-verification", email: "Nobody@Example.com", code: blank },
-      { unknownAccount: true }
+  // 1. EMAIL-VERIFY-UNAUTH-RESEND: blank/missing/malformed code on email-verification ALWAYS rejects before precheck/realAuthorize
+  const ctxBlank = {};
+  for (const blank of [undefined, null, "", "   ", "1234", "1234abcd"]) {
+    const callsBefore = seenParams.length;
+    await assert.rejects(
+      () =>
+        wrapped.authorize(
+          { flow: "email-verification", email: "Nobody@Example.com", code: blank },
+          ctxBlank
+        ),
+      /^Error: Could not verify code$/
     );
-    assert.equal(res, null);
-    assert.equal("code" in seenParams[idxBefore], false);
+    assert.equal(seenParams.length, callsBefore);
+  }
+  assert.equal(quotaCalls.length, 0);
+
+  // 2. EMAIL-VERIFY-STATUS-ORACLE: missing account, verified account, AND unverified wrong-code all reject identically with "Could not verify code"
+  accountState = { accountExists: false, emailVerified: false };
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "email-verification", email: "nobody@example.com", code: "00000000" }, {}),
+    /^Error: Could not verify code$/
+  );
+  accountState = { accountExists: true, emailVerified: true };
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "email-verification", email: "verified@example.com", code: "00000000" }, {}),
+    /^Error: Could not verify code$/
+  );
+  accountState = { accountExists: true, emailVerified: false };
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "email-verification", email: "unverified@example.com", code: "00000000" },
+        { throwInvalidCode: true }
+      ),
+    /^Error: Could not verify code$/
+  );
+
+  // 3. flow: "reset" strips code + redirectTo, skips global charge for unknown accounts, and suppresses global cap + delivery failures BEFORE realAuthorize
+  accountState = { accountExists: false, emailVerified: false };
+  quotaCalls.length = 0;
+  const resetUnknown = await wrapped.authorize(
+    { flow: "reset", email: "Nobody@Example.com", code: "00000000", redirectTo: "https://evil.example" },
+    {}
+  );
+  assert.equal(resetUnknown, null);
+  assert.equal(quotaCalls.some((c) => c.scope === "global"), false);
+
+  accountState = { accountExists: true, emailVerified: true };
+  globalAllowed = false;
+  const callsBeforeCap = seenParams.length;
+  assert.equal(
+    await wrapped.authorize(
+      { flow: "reset", email: "user@example.com", redirectTo: "https://evil.example" },
+      {}
+    ),
+    null
+  );
+  assert.equal(seenParams.length, callsBeforeCap);
+  globalAllowed = true;
+
+  deliveryError = new Error("Unable to send verification email right now. Please try again shortly.");
+  const resetCtx = {};
+  assert.equal(
+    await wrapped.authorize(
+      { flow: "reset", email: "User@Example.com", redirectTo: "https://evil.example", phone: "+61400" },
+      resetCtx
+    ),
+    null
+  );
+  assert.equal(preCheckedResetCtx.has(resetCtx), false);
+  assert.deepEqual(seenParams[seenParams.length - 1], { flow: "reset", email: "user@example.com" });
+  deliveryError = null;
+
+  // 4. OTP-005 + OTP-004 + SIGNUP-QUOTA: code rejected on signIn/signUp; missing signIn rejected early; wrong password cannot burn quota; 1-token concurrent unverified signIn race prevented
+  for (const flow of ["signIn", "signUp"]) {
+    await assert.rejects(
+      () =>
+        wrapped.authorize(
+          { flow, email: "user@example.com", password: "ValidPassword10!", code: "12345678" },
+          {}
+        ),
+      /Invalid code/
+    );
   }
 
-  // 3. Code verification flows normalize InvalidAccountId into "Could not verify code"
+  quotaCalls.length = 0;
+  accountState = { accountExists: false, emailVerified: false };
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "signIn", email: "missing@example.com", password: "ValidPassword10!" }, {}),
+    /Invalid credentials/
+  );
+  assert.equal(quotaCalls.length, 0);
+
+  accountState = { accountExists: true, emailVerified: false };
+  credOk = false;
+  const baseCountBeforeBadCred = seenParams.length;
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" }, {}),
+    /^Error: Account already exists$/
+  );
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "WrongPassword10!" }, {}),
+    /^Error: Invalid credentials$/
+  );
+  assert.equal(quotaCalls.length, 0);
+  assert.equal(seenParams.length, baseCountBeforeBadCred);
+  credOk = true;
+
+  // Overlapping concurrent unverified sign-ins sharing 1 token
+  let tokensLeft = 1;
+  const raceWrapped = wrapUniformResetAuthorize(fakeProvider, {
+    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    consumeBothRateLimit: async () => {
+      if (tokensLeft < 1) return { allowed: false, retryAfterSec: 60 };
+      tokensLeft -= 1;
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    inspectAccount: async () => ({ accountExists: true, emailVerified: false }),
+    verifyPasswordCredentials: async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      return true;
+    },
+    isResendConfigured: () => true,
+    preCheckedResetCtx,
+    preCheckedVerifyCtx,
+    unknownEmailPaddingMs: 0
+  });
+  const [r1, r2] = await Promise.allSettled([
+    raceWrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "ValidPassword10!" }, {}),
+    raceWrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "ValidPassword10!" }, {})
+  ]);
+  assert.equal([r1, r2].filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal([r1, r2].filter((r) => r.status === "rejected").length, 1);
+
+  // 5. AUTH-PARAM-REDIRECTTO: sanitizePasswordFlowParams strips redirectTo/phone/extra keys across all 5 flows
+  assert.deepEqual(
+    sanitizePasswordFlowParams(
+      { flow: "signUp", password: "ValidPassword10!", name: "Alice", redirectTo: "https://evil.example", phone: "123" },
+      "alice@example.com"
+    ),
+    { flow: "signUp", email: "alice@example.com", password: "ValidPassword10!", name: "Alice" }
+  );
+  assert.deepEqual(
+    sanitizePasswordFlowParams(
+      { flow: "reset-verification", code: " 1234 5678 ", newPassword: "NewStrongPassword10!", redirectTo: "https://evil.example" },
+      "alice@example.com"
+    ),
+    { flow: "reset-verification", email: "alice@example.com", code: "12345678", newPassword: "NewStrongPassword10!" }
+  );
+
+  // 6. Code verification normalizes InvalidAccountId on reset-verification into "Could not verify code"
+  accountState = { accountExists: false, emailVerified: false };
   await assert.rejects(
     () =>
       wrapped.authorize(
-        { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000" },
+        { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000", newPassword: "ValidPassword10!" },
         { unknownAccount: true }
       ),
     /^Error: Could not verify code$/
@@ -1377,22 +1968,217 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumera
   await assert.rejects(
     () =>
       wrapped.authorize(
-        { flow: "email-verification", email: "Nobody@Example.com", code: "00000000" },
-        { unknownAccount: true }
-      ),
-    /^Error: Could not verify code$/
-  );
-  await assert.rejects(
-    () =>
-      wrapped.authorize(
-        { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678 },
+        { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678, newPassword: "ValidPassword10!" },
         { unknownAccount: false }
       ),
     /^Error: Could not verify code$/
   );
 });
 
-test("convex/auth.ts and authHelpers.ts isolate recipient throttling from global send quota", () => {
+test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-STATUS-ORACLE across all account states", async () => {
+  let state = { accountExists: false, emailVerified: false };
+  let authorizeMode = "invalid_code";
+  let resetQuotaCalls = 0;
+
+  const mockProvider = {
+    authorize: async (params) => {
+      if (authorizeMode === "too_many") {
+        throw new Error("TooManyFailedAttempts");
+      }
+      if (authorizeMode === "create_account_too_many") {
+        throw new Error(
+          `Sign-up refused for existing account ${params.email}: too many failed attempts`
+        );
+      }
+      if (authorizeMode === "missing_env") {
+        throw new Error("Missing environment variable `SITE_URL`");
+      }
+      if (params.flow === "signIn") {
+        throw new Error("InvalidSecret");
+      }
+      if (params.flow === "signUp") {
+        throw new Error(`Account ${params.email} already exists`);
+      }
+      if (authorizeMode === "null") {
+        return null;
+      }
+      throw new Error("Could not verify code");
+    },
+    options: {}
+  };
+  mockProvider.options.authorize = mockProvider.authorize;
+
+  const wrappedPadded = wrapUniformResetAuthorize(mockProvider, {
+    consumeRateLimit: async () => {
+      resetQuotaCalls += 1;
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    consumeBothRateLimit: async () => {
+      resetQuotaCalls += 1;
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    inspectAccount: async () => state,
+    verifyPasswordCredentials: async () => false,
+    isResendConfigured: () => true,
+    validatePassword: (pw) => {
+      if (typeof pw !== "string" || pw.length < 10) {
+        throw new Error("Password must be between 10 and 128 characters.");
+      }
+    },
+    preCheckedResetCtx: new WeakSet(),
+    preCheckedVerifyCtx: new WeakSet(),
+    unknownEmailPaddingMs: 60
+  });
+
+  // OTP-VERIFY-TIMING-ORACLE: missing, verified, and unverified wrong-code all wait >= 45ms and reject with "Could not verify code"
+  for (const flow of ["email-verification", "reset-verification"]) {
+    const cases =
+      flow === "email-verification"
+        ? [
+            { accountExists: false, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: true, mode: "invalid_code" },
+            { accountExists: true, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: false, mode: "null" }
+          ]
+        : [
+            { accountExists: false, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: true, mode: "invalid_code" }
+          ];
+    for (const c of cases) {
+      state = { accountExists: c.accountExists, emailVerified: c.emailVerified };
+      authorizeMode = c.mode;
+      const start = Date.now();
+      await assert.rejects(
+        () =>
+          wrappedPadded.authorize(
+            {
+              flow,
+              email: "probe@example.com",
+              code: "12345678",
+              ...(flow === "reset-verification" ? { newPassword: "StrongPassword10!" } : {})
+            },
+            {}
+          ),
+        /^Error: Could not verify code$/
+      );
+      const elapsed = Date.now() - start;
+      assert.ok(elapsed >= 45, `Expected ${flow} timing floor >=45ms, saw ${elapsed}ms`);
+    }
+  }
+
+  // AUTH-FLOW-STATUS-ORACLE (signIn): omitted/non-string or wrong password yields exact "Invalid credentials" across missing, unverified, and verified accounts
+  authorizeMode = "invalid_secret";
+  for (const s of [
+    { accountExists: false, emailVerified: false },
+    { accountExists: true, emailVerified: false },
+    { accountExists: true, emailVerified: true }
+  ]) {
+    state = s;
+    await assert.rejects(
+      () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com" }, {}),
+      /^Error: Invalid credentials$/
+    );
+    await assert.rejects(
+      () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com", password: "WrongPassword10!" }, {}),
+      /^Error: Invalid credentials$/
+    );
+  }
+  state = { accountExists: true, emailVerified: true };
+  authorizeMode = "too_many";
+  await assert.rejects(
+    () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com", password: "WrongPassword10!" }, {}),
+    /^Error: TooManyFailedAttempts$/
+  );
+
+  // AUTH-FLOW-STATUS-ORACLE (signUp): wrong password yields exact "Account already exists" for both unverified and verified accounts without burning quota
+  resetQuotaCalls = 0;
+  authorizeMode = "already_exists";
+  for (const verified of [false, true]) {
+    state = { accountExists: true, emailVerified: verified };
+    await assert.rejects(
+      () => wrappedPadded.authorize({ flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" }, {}),
+      /^Error: Account already exists$/
+    );
+  }
+  assert.equal(resetQuotaCalls, 0);
+
+  // AUTH-FLOW-SIGNUP-LOCKOUT-ORACLE: createAccount's verbose lockout string on verified / concurrent signUp normalizes to exact "TooManyFailedAttempts" (no email echo, identical formatAuthError)
+  for (const accState of [
+    { accountExists: true, emailVerified: true },
+    { accountExists: false, emailVerified: false }
+  ]) {
+    state = accState;
+    authorizeMode = "create_account_too_many";
+    let caughtCreateLockout = null;
+    await assert.rejects(
+      async () => {
+        try {
+          await wrappedPadded.authorize(
+            { flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" },
+            {}
+          );
+        } catch (err) {
+          caughtCreateLockout = err;
+          throw err;
+        }
+      },
+      /^Error: TooManyFailedAttempts$/
+    );
+    assert.equal(caughtCreateLockout.message.includes("victim@example.com"), false);
+    assert.equal(
+      formatAuthError(caughtCreateLockout, "signUp"),
+      "Too many failed attempts. Please wait a few minutes or reset your password."
+    );
+  }
+
+  // Unverified signUp hitting retrieveAccount("TooManyFailedAttempts") inside verifyPasswordCredentials matches identically
+  const unverifiedLockoutWrapped = wrapUniformResetAuthorize(mockProvider, {
+    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    consumeBothRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    inspectAccount: async () => ({ accountExists: true, emailVerified: false }),
+    verifyPasswordCredentials: async () => {
+      throw new Error("TooManyFailedAttempts");
+    },
+    isResendConfigured: () => true,
+    validatePassword: () => {},
+    preCheckedResetCtx: new WeakSet(),
+    preCheckedVerifyCtx: new WeakSet(),
+    unknownEmailPaddingMs: 0
+  });
+  let caughtRetrieveLockout = null;
+  await assert.rejects(
+    async () => {
+      try {
+        await unverifiedLockoutWrapped.authorize(
+          { flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" },
+          {}
+        );
+      } catch (err) {
+        caughtRetrieveLockout = err;
+        throw err;
+      }
+    },
+    /^Error: TooManyFailedAttempts$/
+  );
+  assert.equal(
+    formatAuthError(caughtRetrieveLockout, "signUp"),
+    "Too many failed attempts. Please wait a few minutes or reset your password."
+  );
+
+  // reset config_error (Missing environment variable) and null return honor >= 45ms padding and return null
+  state = { accountExists: true, emailVerified: true };
+  for (const mode of ["missing_env", "null"]) {
+    authorizeMode = mode;
+    const start = Date.now();
+    const res = await wrappedPadded.authorize({ flow: "reset", email: "user@example.com" }, {});
+    const elapsed = Date.now() - start;
+    assert.equal(res, null);
+    assert.ok(elapsed >= 45, `Expected reset(${mode}) timing floor >=45ms, saw ${elapsed}ms`);
+  }
+});
+
+test("convex/auth.ts, authHelpers.ts, and Modals.tsx enforce purpose-split quotas, fail-closed checks, and key/credential hygiene", async () => {
   const fullstackDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     ".."
@@ -1405,11 +2191,130 @@ test("convex/auth.ts and authHelpers.ts isolate recipient throttling from global
     path.join(fullstackDir, "convex", "auth.ts"),
     "utf8"
   );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
   assert.match(helpersSrc, /v\.literal\("recipient"\)[\s\S]*v\.literal\("global"\)[\s\S]*v\.literal\("both"\)/);
+  assert.match(helpersSrc, /email:\$\{args\.purpose\}:\$\{email\}/);
+  assert.match(helpersSrc, /export const inspectPasswordAccount = internalQuery\(/);
   assert.match(authSrc, /scope:\s*"recipient"/);
-  assert.match(authSrc, /preCheckedSet\.has\(ctx\)[\s\S]*scope:\s*"global"/);
-  assert.match(authSrc, /global cap reached; suppressing uniform send/);
+  assert.match(authSrc, /scope:\s*"global"/);
   assert.match(authSrc, /scope:\s*"both"/);
+  assert.match(authSrc, /inspectPasswordAccount/);
+  assert.match(authSrc, /verifyCredentialsSafely/);
+  assert.match(authSrc, /isValidResendApiKey/);
+  assert.match(modalsSrc, /mode !== "reset-verification"/);
+  assert.doesNotMatch(modalsSrc, /handleResend\([\s\S]*"email-verification"/);
+
+  assert.equal(isValidResendApiKey("re_valid"), true);
+  assert.equal(isValidResendApiKey(""), false);
+  assert.equal(isValidResendApiKey("re_abc\r\n"), false);
+
+  // RETRIEVE-ACCOUNT-THROW: map InvalidSecret/InvalidAccountId to false, rethrow TooManyFailedAttempts
+  assert.equal(await verifyCredentialsSafely(async () => ({ account: { _id: "a" } })), true);
+  assert.equal(await verifyCredentialsSafely(async () => null), false);
+  assert.equal(
+    await verifyCredentialsSafely(async () => {
+      throw new Error("InvalidSecret");
+    }),
+    false
+  );
+  assert.equal(
+    await verifyCredentialsSafely(async () => {
+      throw new Error("InvalidAccountId");
+    }),
+    false
+  );
+  await assert.rejects(
+    () =>
+      verifyCredentialsSafely(async () => {
+        throw new Error("TooManyFailedAttempts");
+      }),
+    /TooManyFailedAttempts/
+  );
+});
+
+test("rate-limit.ts rejects invalid IP headers, VERCEL='0', untrusted Redis origins, empty env shadowing, and PEXPIRE errors", async () => {
+  const badReq = new Request("https://wheresgood.food/api/parse-ics", {
+    headers: {
+      "x-vercel-forwarded-for": "not-an-ip-spoof/value",
+      "x-forwarded-for": "198.51.100.42"
+    }
+  });
+  assert.equal(getClientIp(badReq, { vercel: true, trustProxy: false }), "198.51.100.42");
+
+  const savedVercel = process.env.VERCEL;
+  try {
+    process.env.VERCEL = "0";
+    assert.equal(
+      getClientIp(
+        new Request("https://wheresgood.food/api/parse-ics", {
+          headers: { "x-vercel-forwarded-for": "203.0.113.55" }
+        })
+      ),
+      "anonymous"
+    );
+  } finally {
+    if (savedVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = savedVercel;
+  }
+
+  let evilFetchCalled = false;
+  for (const badUrl of ["http://insecure.local", "https://user:pass@evil.local", ""]) {
+    const fb = await checkRateLimitDistributed(`bad-url:${badUrl}:${Date.now()}`, 2, 60_000, {
+      kvUrl: badUrl,
+      kvToken: "tok",
+      fetchImpl: async () => {
+        evilFetchCalled = true;
+        throw new Error("must not call fetch");
+      }
+    });
+    assert.equal(fb.backend, "memory");
+    assert.equal(fb.allowed, true);
+  }
+  assert.equal(evilFetchCalled, false);
+
+  const pexpireErr = await checkRateLimitDistributed(`pexpire-err:${Date.now()}`, 1, 60_000, {
+    kvUrl: "https://kv.example.test",
+    kvToken: "tok",
+    fetchImpl: async () =>
+      new Response(JSON.stringify([{ result: 1 }, { error: "ERR syntax" }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      })
+  });
+  assert.equal(pexpireErr.backend, "memory");
+
+  const savedEnv = {
+    KV_REST_API_URL: process.env.KV_REST_API_URL,
+    KV_REST_API_TOKEN: process.env.KV_REST_API_TOKEN,
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN
+  };
+  try {
+    process.env.KV_REST_API_URL = "";
+    process.env.KV_REST_API_TOKEN = "";
+    process.env.UPSTASH_REDIS_REST_URL = "https://upstash-fallback.example.test";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "upstash_tok";
+    let calledUrl = "";
+    const fbRes = await checkRateLimitDistributed(`upstash-env:${Date.now()}`, 5, 60_000, {
+      fetchImpl: async (url) => {
+        calledUrl = String(url);
+        return new Response(JSON.stringify([{ result: 1 }, { result: 1 }]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+    });
+    assert.equal(fbRes.backend, "redis");
+    assert.equal(calledUrl, "https://upstash-fallback.example.test/pipeline");
+  } finally {
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
 
 test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId enumeration across modes", () => {
@@ -1433,4 +2338,450 @@ test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId 
   assert.match(formatAuthError(invalidAccErr, "forgot-password"), /Unable to send a reset code right now/i);
   assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
   assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
+});
+
+test("url-safety.ts and parse-social avoid @tiktok fabrication and resolve provider-confirmed TikTok attribution", () => {
+  assert.equal(
+    extractTikTokAuthorHandle("https://www.tiktok.com/@sydneyfoodie/", "ignored_fallback"),
+    "sydneyfoodie"
+  );
+  assert.equal(extractTikTokAuthorHandle("https://evil.example/@spoof", "real_creator"), "real_creator");
+  assert.equal(extractTikTokAuthorHandle("https://www.tiktok.com/@bad/extra/path", "@ok_user.1"), "ok_user.1");
+  assert.equal(extractTikTokAuthorHandle("javascript:alert(1)", "bad/handle"), undefined);
+
+  // Short links retain validated provider short link when author handle is unavailable
+  assert.equal(
+    resolveTikTokSourceUrl({
+      videoId: "7456123456789012345",
+      isShortLink: true,
+      oembedTargetUrl: "https://vt.tiktok.com/ZSY12345/",
+      providerAuthorHandle: undefined
+    }),
+    "https://vt.tiktok.com/ZSY12345/"
+  );
+  // Short links or direct links with provider-confirmed handle use canonical @handle URL
+  assert.equal(
+    resolveTikTokSourceUrl({
+      videoId: "7456123456789012345",
+      isShortLink: false,
+      oembedTargetUrl: "https://www.tiktok.com/@spoofed/video/7456123456789012345",
+      providerAuthorHandle: "realcreator"
+    }),
+    "https://www.tiktok.com/@realcreator/video/7456123456789012345"
+  );
+  // Direct links without provider confirmation omit unverified author URL (never fabricate @tiktok)
+  assert.equal(
+    resolveTikTokSourceUrl({
+      videoId: "7456123456789012345",
+      isShortLink: false,
+      oembedTargetUrl: "https://www.tiktok.com/@unverified/video/7456123456789012345",
+      providerAuthorHandle: undefined
+    }),
+    undefined
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const parseSocialSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  assert.doesNotMatch(parseSocialSrc, /@tiktok/);
+  assert.match(parseSocialSrc, /resolveTikTokSourceUrl/);
+});
+
+test("convex/validation.ts backfill watermarks, deltas, and live UI counter invariants hold", () => {
+  const watermark = {
+    cutoffCreationTime: 1000,
+    scannedUpTo: 500,
+    scannedLastId: "rsvp_100"
+  };
+
+  // Pre-cursor & same-timestamp <= scannedLastId already scanned -> accounted for
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 400, _id: "rsvp_999" }, watermark),
+    true
+  );
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 500, _id: "rsvp_099" }, watermark),
+    true
+  );
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 500, _id: "rsvp_100" }, watermark),
+    true
+  );
+  // Ahead of cursor at same or later <= cutoff creationTime -> future page will read directly
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 500, _id: "rsvp_101" }, watermark),
+    false
+  );
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 750, _id: "rsvp_001" }, watermark),
+    false
+  );
+  // Postdates snapshot cutoff -> future pages stop at cutoff -> accounted via live delta
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 1001, _id: "rsvp_000" }, watermark),
+    true
+  );
+
+  assert.deepEqual(computeMeetupDeltaForTransition(null, "going"), { going: 1, interested: 0 });
+  assert.deepEqual(computeMeetupDeltaForTransition("going", null), { going: -1, interested: 0 });
+  assert.deepEqual(computeMeetupDeltaForTransition("going", "interested"), { going: -1, interested: 1 });
+  assert.deepEqual(computeMeetupDeltaForTransition("interested", "going"), { going: 1, interested: -1 });
+  assert.deepEqual(computeMeetupDeltaForTransition(null, "interested"), { going: 0, interested: 1 });
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const meetupsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "meetups.ts"),
+    "utf8"
+  );
+  const meetupsViewSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "MeetupsView.tsx"),
+    "utf8"
+  );
+  const citySrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CityAndTrends.tsx"),
+    "utf8"
+  );
+
+  assert.doesNotMatch(venuesSrc, /\.collect\s*\(/);
+  assert.doesNotMatch(meetupsSrc, /\.collect\s*\(/);
+  assert.match(venuesSrc, /export const startCityVoteBackfill = internalMutation/);
+  assert.match(venuesSrc, /internal\.venues\.startCityVoteBackfill/);
+  assert.match(venuesSrc, /continueCityVoteBackfill/);
+  assert.match(meetupsSrc, /continueMeetupCountBackfill/);
+  assert.match(meetupsSrc, /LIST_LIVE_FALLBACK_READ_BUDGET/);
+  assert.match(meetupsViewSrc, /!rsvpsIncludedInCounts && myStatus === "going"/);
+  assert.match(meetupsViewSrc, /!rsvpsIncludedInCounts && myStatus === "interested"/);
+  assert.match(citySrc, /pendingCities/);
+
+  const venueSheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  assert.match(venueSheetSrc, /url:\s*data\.sourceUrl \|\| data\.embedUrl/);
+
+  // Verify city-vote backfill liveDelta reconciliation handles post-cutoff and cursor boundaries
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:z", _creationTime: 1001 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: "user:m" }
+    ),
+    true
+  );
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:a", _creationTime: 1000 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: "user:m" }
+    ),
+    true
+  );
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:z", _creationTime: 1000 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: "user:m" }
+    ),
+    false
+  );
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:z", _creationTime: 1000 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: undefined }
+    ),
+    false
+  );
+});
+
+test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation messages and production logging guard", () => {
+  assert.equal(
+    formatCommunityVenueError({
+      data: "Rate limit reached. You can submit up to 3 spots per hour.",
+      message:
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req1] Server Error\nUncaught ConvexError: "Rate limit reached. You can submit up to 3 spots per hour." Called by client'
+    }),
+    "Rate limit reached. You can submit up to 3 spots per hour."
+  );
+
+  assert.equal(
+    formatCommunityVenueError(
+      new Error(
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req2] Server Error\nUncaught ConvexError: "Coordinates must be valid and within sydney." Called by client\n    at handler (convex/venues.ts:482:13)'
+      )
+    ),
+    "Coordinates must be valid and within sydney."
+  );
+
+  assert.match(
+    formatCommunityVenueError(
+      new Error("[CONVEX M(venues:submitCommunityVenue)] [Request ID: req3] Server Error")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+  assert.match(
+    formatCommunityVenueError(
+      new Error("Could not find public function for 'venues:submitCommunityVenue'")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+
+  const submitMatch = venuesSrc.match(
+    /export const submitCommunityVenue = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(submitMatch, "submitCommunityVenue definition must exist");
+  assert.match(venuesSrc, /import\s*\{\s*ConvexError,\s*v\s*\}\s*from\s*"convex\/values"/);
+  assert.match(submitMatch[1], /throw new ConvexError\(/);
+  assert.doesNotMatch(submitMatch[1], /throw new Error\(/);
+  assert.match(
+    bridgeSrc,
+    /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
+  );
+});
+
+test("external-links.ts generates place-based Google Maps & TikTok Places URLs and UI copy matches", () => {
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Marrickville Pork Roll (Darling Sq)",
+      "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+      "Darling Square / Haymarket"
+    ),
+    "Marrickville Pork Roll, 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Artificer",
+      "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+      "Surry Hills"
+    ),
+    "Artificer, 547 Bourke St, Surry Hills NSW 2010"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Bar Totti's (CBD)",
+      "Bar Totti's, 330A George St, Sydney NSW 2000",
+      "CBD / Bondi / Rozelle"
+    ),
+    "Bar Totti's, 330A George St, Sydney NSW 2000"
+  );
+
+  const gmapsUrl = buildExactGoogleMapsUrl(
+    -33.88118,
+    151.209681,
+    "Single O",
+    "ChIJ123PlaceId",
+    "60-64 Reservoir St, Surry Hills NSW 2010",
+    "Surry Hills"
+  );
+  assert.equal(
+    decodeURIComponent(gmapsUrl),
+    "https://www.google.com/maps/search/?api=1&query=Single O, 60-64 Reservoir St, Surry Hills NSW 2010&query_place_id=ChIJ123PlaceId"
+  );
+  assert.equal(
+    buildExactGoogleMapsUrl(-33.88118, 151.209681, "", undefined, "", ""),
+    "https://www.google.com/maps/search/?api=1&query=-33.881180,151.209681"
+  );
+
+  const dirFromIcc = buildDirectDirectionsUrl(
+    -33.8634,
+    151.2089,
+    -33.8752,
+    151.1997,
+    "Bistecca",
+    "3 Dalley St, Sydney NSW 2000",
+    "CBD",
+    "ChIJBistecca",
+    ICC_SYDNEY_PLACE_QUERY
+  );
+  assert.equal(
+    decodeURIComponent(dirFromIcc),
+    "https://www.google.com/maps/dir/?api=1&origin=ICC Sydney, 14 Darling Dr, Sydney NSW 2000&destination=Bistecca, 3 Dalley St, Sydney NSW 2000&destination_place_id=ChIJBistecca&travelmode=walking"
+  );
+
+  assert.equal(
+    sanitizeTikTokPlaceUrl("https://www.tiktok.com/place/Single-O-22535796481554958/"),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  for (const bad of [
+    "http://www.tiktok.com/place/Single-O-22535796481554958",
+    "https://evil.com/place/Single-O-22535796481554958",
+    "https://www.tiktok.com/place/Single-O",
+    "https://www.tiktok.com/place/Single-O-22535796481554958?foo=1",
+    "https://www.tiktok.com/place/Single-O-22535796481554958#frag",
+    "https://user:pass@www.tiktok.com/place/Single-O-22535796481554958",
+    "https://www.tiktok.com/tag/singleosydney"
+  ]) {
+    assert.equal(sanitizeTikTokPlaceUrl(bad), "", `Expected rejection for ${bad}`);
+  }
+
+  assert.equal(
+    buildTikTokPlaceUrl(
+      "Single O",
+      "Surry Hills",
+      "sydney",
+      "https://www.tiktok.com/place/Single-O-22535796481554958"
+    ),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  assert.equal(
+    buildTikTokPlaceUrl("Single O", "Surry Hills", "sydney", undefined, "22535796481554958"),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Single O", "Surry Hills")),
+    "https://www.tiktok.com/search?q=Single O Surry Hills Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Bistecca", "CBD")),
+    "https://www.tiktok.com/search?q=Bistecca Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildTikTokPlaceUrl("Marrickville Pork Roll (Darling Sq)", "Darling Square / Haymarket")
+    ),
+    "https://www.tiktok.com/search?q=Marrickville Pork Roll Darling Square Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Sydney Fish Market", "Pyrmont / Blackwattle Bay")),
+    "https://www.tiktok.com/search?q=Sydney Fish Market"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Soi 38", "Melbourne CBD", "melbourne")),
+    "https://www.tiktok.com/search?q=Soi 38 Melbourne"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Lune Croissanterie",
+      "119 Rose St, Fitzroy VIC 3065",
+      "Fitzroy",
+      "melbourne"
+    ),
+    "Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildDirectDirectionsUrl(
+        -37.798,
+        144.979,
+        -37.818,
+        144.967,
+        "Lune Croissanterie",
+        "119 Rose St, Fitzroy VIC 3065",
+        "Fitzroy",
+        "ChIJLuneMelb",
+        CITY_HUB_PLACE_QUERIES.melbourne,
+        "melbourne"
+      )
+    ),
+    "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065&destination_place_id=ChIJLuneMelb&travelmode=walking"
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const atlasTplSrc = fs.readFileSync(
+    path.join(fullstackDir, "..", "scripts", "atlas_template.html"),
+    "utf8"
+  );
+  for (const src of [sheetSrc, atlasTplSrc]) {
+    assert.match(src, /Open in Google Maps/);
+    assert.match(src, /TikTok Places/);
+    assert.doesNotMatch(src, /Exact Pin \(Google Maps\)/);
+    assert.doesNotMatch(src, /TikTok #Tag Videos/);
+  }
+});
+
+test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backdrop dismissal", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const cssSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "globals.css"),
+    "utf8"
+  );
+
+  const authModalMatch = modalsSrc.match(
+    /export function AuthModal\([\s\S]*?\n\}\n\nexport function SocialImportModal/
+  );
+  assert.ok(authModalMatch, "AuthModal definition must exist");
+  const authModalSrc = authModalMatch[0];
+
+  const authInputs = [...authModalSrc.matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(authInputs.length, 12, "AuthModal should render 12 form inputs across auth and profile/social fields");
+  for (const [inputTag] of authInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  const socialModalMatch = modalsSrc.match(
+    /export function SocialImportModal\([\s\S]*$/
+  );
+  assert.ok(socialModalMatch, "SocialImportModal definition must exist");
+  const socialInputs = [...socialModalMatch[0].matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(socialInputs.length, 2, "SocialImportModal should render 2 form inputs");
+  for (const [inputTag] of socialInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  assert.match(modalsSrc, /\boverflow-y-auto\b/);
+  assert.match(modalsSrc, /\boverscroll-contain\b/);
+  assert.match(modalsSrc, /\bvisualViewport\b/);
+  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalsSrc, /\banim-modal-fade\b/);
+  assert.match(authModalSrc, /autoCapitalize="none"/);
+  assert.match(authModalSrc, /\bnoValidate\b/);
+  assert.match(authModalSrc, /\bres\.signingIn\b/);
+  assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
+  assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
+
+  assert.match(modalsSrc, /\bonPointerDown=/);
+  assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
+
+  assert.match(
+    bridgeSrc,
+    /onPasswordAuth:[\s\S]*?signIn\("password"[\s\S]*?signingIn/
+  );
+
+  const modalFadeMatch = cssSrc.match(/\.anim-modal-fade\s*\{[\s\S]*?\}/);
+  assert.ok(modalFadeMatch, ".anim-modal-fade rule must exist");
+  assert.doesNotMatch(modalFadeMatch[0], /\btransform\b/);
+  const arcInMatch = cssSrc.match(/@keyframes arcIn\s*\{[\s\S]*?\n\}/);
+  assert.ok(arcInMatch, "@keyframes arcIn must exist");
+  assert.match(arcInMatch[0], /to\s*\{[\s\S]*?transform:\s*none;/);
 });
