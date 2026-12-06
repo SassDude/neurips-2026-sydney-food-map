@@ -3,6 +3,28 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.wheresgood.food" }],
+        destination: "https://wheresgood.food/:path*",
+        permanent: true
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "wheresgood.bar" }],
+        destination: "https://wheresgood.food/:path*",
+        permanent: false
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.wheresgood.bar" }],
+        destination: "https://wheresgood.food/:path*",
+        permanent: false
+      }
+    ];
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
