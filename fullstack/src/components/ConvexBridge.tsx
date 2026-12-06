@@ -213,7 +213,20 @@ export interface ConvexRuntimeBridge {
   }) => Promise<{ added: boolean; spotCount: number }>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
+  onUpdateMeetup: (args: {
+    meetupId: string;
+    title: string;
+    startsAtIso: string;
+    dateGroup: string;
+    timeLabel: string;
+    seatsTotal: number;
+    bookingMode: "standard" | "host_first_table" | "host_eatclub";
+    description: string;
+    lumaUrl?: string;
+    guestNote?: string;
+  }) => Promise<void>;
   onCancelMeetup: (meetupId: string) => Promise<void>;
+  onPostTableMessage: (meetupId: string, body: string) => Promise<void>;
   onMarkAttendance: (args: {
     meetupId: string;
     attendeeUserId: string;
@@ -443,7 +456,9 @@ function ConvexConnectedShell(props: ShellProps) {
   const addSpotToListMut = useMutation(api.social.addSpotToCollaborativeList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
+  const updateMeetupMut = useMutation(api.meetups.updateMeetup);
   const cancelMeetupMut = useMutation(api.meetups.cancelMeetup);
+  const postTableMessageMut = useMutation(api.meetups.postTableMessage);
   const markAttendanceMut = useMutation(api.meetups.markAttendance);
   const toggleRsvpMut = useMutation(api.meetups.toggleRsvp);
   const addSnapshotMut = useMutation(api.social.addSnapshot);
@@ -608,8 +623,24 @@ function ConvexConnectedShell(props: ShellProps) {
         seatsTotal: item.seatsTotal,
         bookingMode: mode,
         dealNote: item.dealNote,
+        lumaUrl: item.lumaUrl,
+        guestNote: item.guestNote,
         description: item.description,
         hostName: item.hostName
+      });
+    },
+    onUpdateMeetup: async (args) => {
+      await updateMeetupMut({
+        meetupId: args.meetupId as Id<"meetups">,
+        title: args.title,
+        startsAtIso: args.startsAtIso,
+        dateGroup: args.dateGroup,
+        timeLabel: args.timeLabel,
+        seatsTotal: args.seatsTotal,
+        bookingMode: args.bookingMode,
+        description: args.description,
+        lumaUrl: args.lumaUrl,
+        guestNote: args.guestNote
       });
     },
     onToggleRsvp: async (meetupId, status) => {
@@ -617,6 +648,12 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     onCancelMeetup: async (meetupId) => {
       await cancelMeetupMut({ meetupId: meetupId as Id<"meetups"> });
+    },
+    onPostTableMessage: async (meetupId, body) => {
+      await postTableMessageMut({
+        meetupId: meetupId as Id<"meetups">,
+        body
+      });
     },
     onMarkAttendance: async ({ meetupId, attendeeUserId, attendance }) => {
       await markAttendanceMut({

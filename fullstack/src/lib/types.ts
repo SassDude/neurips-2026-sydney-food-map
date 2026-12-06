@@ -246,11 +246,22 @@ export interface MeetupItem {
     | "official_side_event";
   dealNote?: string;
   externalUrl?: string;
+  lumaUrl?: string;
+  guestNote?: string;
   sourceLabel: string;
   description: string;
   isOfficialSideEvent: boolean;
   isHost?: boolean;
   attendeeHandles: string[];
+}
+
+export interface MeetupChatMessage {
+  id: string;
+  authorName: string;
+  authorHandle: string;
+  isHost: boolean;
+  body: string;
+  createdAt: number;
 }
 
 export interface MeetupAttendeeRow {

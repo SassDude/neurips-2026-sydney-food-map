@@ -51,6 +51,7 @@ export async function generateMetadata({
   const matchedList = await resolvePublicListForShare(
     pickParam(resolved, "list")
   );
+  const tableParam = pickParam(resolved, "table")?.trim() || "";
   const latRaw = pickParam(resolved, "lat");
   const lngRaw = pickParam(resolved, "lng");
   const latNum = latRaw ? Number(latRaw) : NaN;
@@ -94,6 +95,9 @@ export async function generateMetadata({
         : ""
     } · watch clips & export to Google Maps on wheresgood.food.`;
     canonicalShareUrl = `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
+  } else if (tableParam && matchedVenue) {
+    title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
+    description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;
   } else if (matchedVenue) {
     title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `${matchedVenue.cuisine} in ${matchedVenue.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;

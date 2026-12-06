@@ -49,7 +49,7 @@ import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
 import { VenueSheet } from "./VenueSheet";
-import { MeetupsView } from "./MeetupsView";
+import { MeetupsView, type HostTablePreset } from "./MeetupsView";
 import {
   CuratorsView,
   DealsView,
@@ -631,6 +631,11 @@ export function SydneyTableApp({
     null
   );
   const [hostTargetVenue, setHostTargetVenue] = useState<Venue | null>(null);
+  const [hostTablePreset, setHostTablePreset] =
+    useState<HostTablePreset | null>(null);
+  const [highlightedMeetupId, setHighlightedMeetupId] = useState<string | null>(
+    null
+  );
   const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
     null
   );
@@ -875,8 +880,13 @@ export function SydneyTableApp({
         setFilters((f) => ({ ...f, cuisine: normalizedCuisine }));
         setTab("timeline");
       }
+      const sharedTable = params.get("table");
       const sharedVenue = params.get("venue");
-      if (sharedVenue) {
+      if (sharedTable) {
+        setHighlightedMeetupId(sharedTable);
+        setSocialSub("meetups");
+        setTab("social");
+      } else if (sharedVenue) {
         setSelectedVenueId(sharedVenue);
       }
       const sharedCity = params.get("city");
@@ -2088,6 +2098,7 @@ export function SydneyTableApp({
 
   const handleInstaHost = useCallback((v: Venue) => {
     setSelectedVenueId(null);
+    setHostTablePreset(null);
     setHostTargetVenue(v);
     setSocialSub("meetups");
     setTab("social");
@@ -3076,6 +3087,7 @@ export function SydneyTableApp({
                 savedIds={savedIds}
                 lists={allLists}
                 isConvexLive={Boolean(convex?.isLive)}
+                highlightedMeetupId={highlightedMeetupId}
                 calendarEvents={calendarEvents}
                 referralOverrides={referralOverrides}
                 onToggleRsvp={toggleRsvp}
@@ -3100,8 +3112,51 @@ export function SydneyTableApp({
                     setLocalMeetups((prev) => [item, ...prev]);
                   }
                   setHostTargetVenue(null);
+                  setHostTablePreset(null);
                   pushToast("Published group table");
                   return true;
+                }}
+                onUpdateMeetup={async (args) => {
+                  if (convex?.isLive) {
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to edit your table");
+                      return false;
+                    }
+                    try {
+                      await convex.onUpdateMeetup(args);
+                      pushToast("Updated group table");
+                      return true;
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not update group table"
+                      );
+                      return false;
+                    }
+                  } else {
+                    setLocalMeetups((prev) =>
+                      prev.map((m) =>
+                        m.id === args.meetupId
+                          ? {
+                              ...m,
+                              title: args.title,
+                              startsAtIso: args.startsAtIso,
+                              dateGroup: args.dateGroup,
+                              timeLabel: args.timeLabel,
+                              seatsTotal: args.seatsTotal,
+                              bookingMode: args.bookingMode,
+                              description: args.description,
+                              lumaUrl: args.lumaUrl,
+                              guestNote: args.guestNote
+                            }
+                          : m
+                      )
+                    );
+                    pushToast("Updated group table");
+                    return true;
+                  }
                 }}
                 onCancelMeetup={async (meetupId) => {
                   if (convex?.isLive) {
@@ -3127,6 +3182,22 @@ export function SydneyTableApp({
                     pushToast("Cancelled group table");
                   }
                 }}
+                onPostTableMessage={async (meetupId, body) => {
+                  if (!convex?.isLive || !convex.user) {
+                    setAuthOpen(true);
+                    pushToast("Sign in to send table messages");
+                    return;
+                  }
+                  try {
+                    await convex.onPostTableMessage(meetupId, body);
+                  } catch (err) {
+                    pushToast(
+                      err instanceof Error
+                        ? err.message
+                        : "Could not send message"
+                    );
+                  }
+                }}
                 onMarkAttendance={async (args) => {
                   if (!convex?.isLive || !convex.user) return;
                   try {
@@ -3148,6 +3219,7 @@ export function SydneyTableApp({
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
                 defaultVenue={hostTargetVenue}
+                defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}
               />
             )}
