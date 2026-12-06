@@ -304,6 +304,25 @@ class SecurityRegressionTests(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_security_ci_workflow_hardening(self):
+        import re
+        ci_path = ROOT / ".github" / "workflows" / "security-ci.yml"
+        if not ci_path.exists():
+            ci_path = ROOT / "scripts" / "security-ci.workflow.yml"
+        self.assertTrue(ci_path.exists(), "Security CI workflow file is missing")
+        wf = ci_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("persist-credentials: false", wf)
+        self.assertIn("audit --audit-level=moderate", wf)
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 3)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

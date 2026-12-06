@@ -1,0 +1,59 @@
+name: Security CI Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Daily 7:00 AM AEDT (20:00 UTC)
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: fullstack/package-lock.json
+
+      - name: Run Python security regressions
+        run: python scripts/test_security_regressions.py -v
+
+      - name: Install fullstack dependencies cleanly
+        run: npm --prefix fullstack ci
+
+      - name: Run npm audit (moderate+)
+        run: npm --prefix fullstack audit --audit-level=moderate
+
+      - name: TypeScript typecheck
+        run: npm --prefix fullstack run typecheck
+
+      - name: Run JS/Convex security regressions
+        run: node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
+
+      - name: Production Next.js build
+        run: npm --prefix fullstack run build
