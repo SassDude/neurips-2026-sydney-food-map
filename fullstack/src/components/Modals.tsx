@@ -8,6 +8,8 @@ export function AuthModal({
   open,
   onClose,
   user,
+  googleAuthEnabled,
+  onGoogleSignIn,
   onPasswordAuth,
   onLocalSignIn,
   onSignOut
@@ -15,6 +17,8 @@ export function AuthModal({
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  googleAuthEnabled?: boolean;
+  onGoogleSignIn?: () => Promise<void>;
   onPasswordAuth?: (args: {
     email: string;
     password: string;
@@ -145,7 +149,38 @@ export function AuthModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="space-y-3">
+            {cloudReady && googleAuthEnabled && onGoogleSignIn && (
+              <>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    setStatusMsg(null);
+                    try {
+                      await onGoogleSignIn();
+                    } catch (err) {
+                      setLoading(false);
+                      setStatusMsg(
+                        err instanceof Error
+                          ? err.message
+                          : "Google sign-in failed."
+                      );
+                    }
+                  }}
+                  className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition"
+                >
+                  <span>Continue with Google</span>
+                </button>
+                <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
+                  <span className="h-px flex-1 bg-line" />
+                  <span>or email</span>
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+              </>
+            )}
+            <form onSubmit={handleSubmit} className="space-y-3">
             {cloudReady && (
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                 <button
@@ -225,7 +260,8 @@ export function AuthModal({
             {statusMsg && (
               <p className="text-xs font-semibold text-accent-ink">{statusMsg}</p>
             )}
-          </form>
+            </form>
+          </div>
         )}
       </div>
     </div>

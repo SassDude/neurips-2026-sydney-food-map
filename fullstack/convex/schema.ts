@@ -262,6 +262,40 @@ export default defineSchema({
     updatedAt: v.number()
   }).index("by_city", ["citySlug"]),
 
+  // Community-submitted venues (live user expansion across Sydney & upcoming cities)
+  communityVenues: defineTable({
+    city: v.string(),
+    name: v.string(),
+    neighborhood: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    price: v.string(),
+    tips: v.string(),
+    instagramHandle: v.optional(v.string()),
+    sourceUrl: v.optional(v.string()),
+    submittedByUserId: v.id("users"),
+    submittedByName: v.string(),
+    createdAt: v.number()
+  })
+    .index("by_city_created", ["city", "createdAt"])
+    .index("by_user", ["submittedByUserId", "createdAt"]),
+
+  // Privacy-safe outbound referral & spot click telemetry (zero PII)
+  clickEvents: defineTable({
+    eventType: v.union(
+      v.literal("referral_first_table"),
+      v.literal("referral_eatclub"),
+      v.literal("booking_click"),
+      v.literal("share_near_me"),
+      v.literal("venue_open")
+    ),
+    targetId: v.string(),
+    label: v.string(),
+    createdAt: v.number()
+  }).index("by_type_created", ["eventType", "createdAt"]),
+
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({
     jobName: v.string(),

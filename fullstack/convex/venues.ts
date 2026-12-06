@@ -398,3 +398,181 @@ export const voteNextCity = mutation({
     return { voted: true, updated: false };
   }
 });
+
+const ALLOWED_COMMUNITY_CITIES = new Set([
+  "sydney",
+  "melbourne",
+  "tokyo",
+  "sf",
+  "london",
+  "nyc"
+]);
+
+export const listCommunityVenues = query({
+  args: { city: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const city = (args.city || "sydney").toLowerCase();
+    if (!ALLOWED_COMMUNITY_CITIES.has(city)) return [];
+    const rows = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_city_created", (q) => q.eq("city", city))
+      .order("desc")
+      .take(100);
+    return rows.map((r) => ({
+      id: `community-${r._id}`,
+      name: r.name,
+      neighborhood: r.neighborhood,
+      cuisine: r.cuisine,
+      address: r.address,
+      lat: r.lat,
+      lng: r.lng,
+      price: r.price,
+      tips: r.tips,
+      instagramHandle: r.instagramHandle,
+      sourceUrl: sanitizeVoteSocialUrl(r.sourceUrl),
+      submittedByName: r.submittedByName,
+      createdAt: r.createdAt
+    }));
+  }
+});
+
+export const submitCommunityVenue = mutation({
+  args: {
+    city: v.optional(v.string()),
+    name: v.string(),
+    neighborhood: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    price: v.string(),
+    tips: v.string(),
+    instagramHandle: v.optional(v.string()),
+    sourceUrl: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to add a new spot to wheresgood.food.");
+    }
+    const user = await ctx.db.get(userId);
+    const rawSubmittedBy =
+      (user && typeof user.name === "string" && user.name.trim()) || "Community";
+    const submittedByName = cleanBoundedText(rawSubmittedBy, 60, "Submitter", 1);
+
+    const name = cleanBoundedText(args.name, 90, "Spot name", 2);
+    const city = cleanBoundedText(args.city || "sydney", 32, "City", 2).toLowerCase();
+    if (!ALLOWED_COMMUNITY_CITIES.has(city)) {
+      throw new Error("Unsupported city.");
+    }
+
+    if (
+      !Number.isFinite(args.lat) ||
+      !Number.isFinite(args.lng) ||
+      args.lat < -90 ||
+      args.lat > 90 ||
+      args.lng < -180 ||
+      args.lng > 180
+    ) {
+      throw new Error("Valid latitude and longitude coordinates are required.");
+    }
+    if (
+      city === "sydney" &&
+      (args.lat < -34.25 || args.lat > -33.5 || args.lng < 150.7 || args.lng > 151.45)
+    ) {
+      throw new Error("Coordinates must be within Greater Sydney.");
+    }
+
+    const hourAgo = Date.now() - 3600_000;
+    const recentMine = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_user", (q) =>
+        q.eq("submittedByUserId", userId).gt("createdAt", hourAgo)
+      )
+      .take(11);
+    if (recentMine.length >= 10) {
+      throw new Error("Rate limit reached. You can submit up to 10 spots per hour.");
+    }
+
+    const sourceUrl = sanitizeVoteSocialUrl(args.sourceUrl);
+    const ig = args.instagramHandle
+      ? cleanBoundedText(args.instagramHandle, 40, "Instagram handle", 0).replace(/^@+/, "")
+      : undefined;
+    const price = ["$", "$$", "$$$", "$$$$"].includes(args.price)
+      ? args.price
+      : "$$";
+
+    return await ctx.db.insert("communityVenues", {
+      city,
+      name,
+      neighborhood: cleanBoundedText(args.neighborhood || "Sydney CBD", 60, "Neighborhood", 1),
+      cuisine: cleanBoundedText(args.cuisine || "Modern Australian", 50, "Cuisine", 1),
+      address: cleanBoundedText(args.address || "Sydney NSW", 140, "Address", 1),
+      lat: args.lat,
+      lng: args.lng,
+      price,
+      tips: cleanBoundedText(args.tips || "Community-submitted spot on wheresgood.food.", 260, "Tips", 1),
+      instagramHandle: ig || undefined,
+      sourceUrl,
+      submittedByUserId: userId,
+      submittedByName,
+      createdAt: Date.now()
+    });
+  }
+});
+
+export const recordClickEvent = mutation({
+  args: {
+    eventType: v.union(
+      v.literal("referral_first_table"),
+      v.literal("referral_eatclub"),
+      v.literal("booking_click"),
+      v.literal("share_near_me"),
+      v.literal("venue_open")
+    ),
+    targetId: v.string(),
+    label: v.string()
+  },
+  handler: async (ctx, args) => {
+    const minuteAgo = Date.now() - 60_000;
+    const recent = await ctx.db
+      .query("clickEvents")
+      .withIndex("by_type_created", (q) =>
+        q.eq("eventType", args.eventType).gt("createdAt", minuteAgo)
+      )
+      .take(61);
+    if (recent.length >= 60) {
+      return { throttled: true };
+    }
+    await ctx.db.insert("clickEvents", {
+      eventType: args.eventType,
+      targetId: cleanBoundedText(args.targetId, 80, "Target", 1),
+      label: cleanBoundedText(args.label, 100, "Label", 1),
+      createdAt: Date.now()
+    });
+    return { throttled: false };
+  }
+});
+
+export const getAnalyticsSummary = query({
+  args: {},
+  handler: async (ctx) => {
+    const types = [
+      "referral_first_table",
+      "referral_eatclub",
+      "booking_click",
+      "share_near_me",
+      "venue_open"
+    ] as const;
+    const totals: Record<string, number> = {};
+    for (const t of types) {
+      const rows = await ctx.db
+        .query("clickEvents")
+        .withIndex("by_type_created", (q) => q.eq("eventType", t))
+        .order("desc")
+        .take(500);
+      totals[t] = rows.length;
+    }
+    return totals;
+  }
+});

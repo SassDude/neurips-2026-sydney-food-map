@@ -12,6 +12,18 @@ import {
   validateVenueIds
 } from "./validation";
 
+export const authProviders = query({
+  args: {},
+  handler: async () => {
+    return {
+      password: true,
+      google: Boolean(
+        process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
+      )
+    };
+  }
+});
+
 export const revokeCurrentSession = mutation({
   args: {},
   returns: v.object({ revoked: v.boolean() }),

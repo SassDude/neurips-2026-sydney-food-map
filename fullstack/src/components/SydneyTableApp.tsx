@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { track } from "@vercel/analytics";
 import type {
   FilterState,
   MeetupItem,
@@ -15,6 +16,12 @@ import type {
   VenueYouTubeVideo
 } from "@/lib/types";
 import type { ConvexRuntimeBridge } from "./ConvexBridge";
+import {
+  buildDirectDirectionsUrl,
+  buildExactGoogleMapsUrl,
+  buildNativeInstagramUrl,
+  buildTikTokDirectTagUrl
+} from "@/lib/referrals";
 import { getSydneyOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import type { CalendarBusyEvent } from "@/lib/ics";
@@ -35,6 +42,7 @@ import {
   ListsView
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
+import { SubmitSpotModal } from "./SubmitSpotModal";
 import { HeartIcon, MapPinIcon } from "./CuisineIcon";
 import {
   CitySwitcherModal,
@@ -137,7 +145,79 @@ export function SydneyTableApp({
   const [exploreView, setExploreView] = useState<ExploreViewId>("time");
   const [azLetter, setAzLetter] = useState<string>("All");
 
-  const [venues, setVenues] = useState<Venue[]>(initialVenues);
+  const [baseVenues, setVenues] = useState<Venue[]>(initialVenues);
+  const [submitSpotOpen, setSubmitSpotOpen] = useState(false);
+
+  const venues = useMemo<Venue[]>(() => {
+    const community = convex?.liveCommunityVenues ?? [];
+    if (community.length === 0) return baseVenues;
+    const existingIds = new Set(baseVenues.map((v) => v.id));
+    const extras: Venue[] = community
+      .filter((c) => !existingIds.has(c.id))
+      .map((c, i) => {
+        const distKm = Number(
+          haversineKm(-33.8752, 151.1997, c.lat, c.lng).toFixed(2)
+        );
+        const walkMin = Math.max(3, Math.round((distKm / 4.8) * 60));
+        return {
+          id: c.id,
+          canonical_name: c.name,
+          name: c.name,
+          rank: baseVenues.length + i + 1,
+          tier: "community",
+          citations: 1,
+          recent_30d_mentions: 1,
+          hot_30d: true,
+          business_status: "OPERATIONAL",
+          last_verified_label: "Community Added",
+          category: c.cuisine,
+          cuisine: c.cuisine,
+          neighborhood: c.neighborhood,
+          address: c.address,
+          lat: c.lat,
+          lng: c.lng,
+          dist_km: distKm,
+          walk_min: walkMin,
+          transit_label: `${walkMin}m walk from ICC`,
+          tips: c.tips,
+          price: c.price,
+          pros: [`Added by ${c.submittedByName}`],
+          dietary_tags: [],
+          instagram_handle: c.instagramHandle,
+          sources: ["community"],
+          handles: [
+            {
+              handle: `@${c.submittedByName.toLowerCase().replace(/[^a-z0-9]/g, "") || "community"}`,
+              url: c.sourceUrl || "https://wheresgood.food"
+            }
+          ],
+          creators: [],
+          photos: [],
+          tiktok_videos: [],
+          instagram_reels: [],
+          youtube_videos: [],
+          featured_reviews: [
+            {
+              source: "x",
+              author: c.submittedByName,
+              snippet: c.tips,
+              dateLabel: "Just added",
+              url: c.sourceUrl
+            }
+          ],
+          urls: {
+            google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
+            directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
+            directions_from_icc: buildDirectDirectionsUrl(c.lat, c.lng, -33.8752, 151.1997),
+            apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
+            tiktok_search: buildTikTokDirectTagUrl(c.name),
+            instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle),
+            google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
+          }
+        };
+      });
+    return [...extras, ...baseVenues];
+  }, [baseVenues, convex?.liveCommunityVenues]);
   const [localMeetups, setLocalMeetups] = useState<MeetupItem[]>([]);
   const [localSnapshots, setLocalSnapshots] = useState<SnapshotItem[]>([]);
   const [localMatches, setLocalMatches] =
@@ -1154,6 +1234,14 @@ export function SydneyTableApp({
             </button>
             <button
               type="button"
+              onClick={() => setSubmitSpotOpen(true)}
+              aria-label="Submit a missing Sydney spot"
+              className="btn-press hidden md:inline-flex rounded-full border border-accent/35 bg-accent-soft px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-accent-ink hover:border-accent"
+            >
+              + Spot
+            </button>
+            <button
+              type="button"
               onClick={() => setImportOpen(true)}
               aria-label="Add TikTok or Instagram Video"
               className="btn-press rounded-full border border-line bg-surface px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
@@ -1341,6 +1429,13 @@ export function SydneyTableApp({
                         className="btn-press rounded-full border border-matcha-border bg-matcha-soft px-3 py-1.5 text-[11px] font-semibold text-matcha-ink hover:border-matcha transition"
                       >
                         {shareNearMsg || "Share Near Me"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSubmitSpotOpen(true)}
+                        className="btn-press md:hidden rounded-full border border-accent/35 bg-accent-soft px-3 py-1.5 text-[11px] font-semibold text-accent-ink"
+                      >
+                        + Add Spot
                       </button>
                       <button
                         type="button"
@@ -2253,6 +2348,8 @@ export function SydneyTableApp({
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
+        googleAuthEnabled={convex?.googleAuthEnabled}
+        onGoogleSignIn={convex?.onGoogleSignIn}
         onPasswordAuth={convex?.onPasswordAuth}
         onLocalSignIn={(profile) => {
           setLocalUser(profile);
@@ -2312,6 +2409,30 @@ export function SydneyTableApp({
               ? `Synced ${next.length} calendar events`
               : "Calendar cleared"
           );
+        }}
+      />
+
+      <SubmitSpotModal
+        open={submitSpotOpen}
+        onClose={() => setSubmitSpotOpen(false)}
+        user={user}
+        onOpenAuth={() => setAuthOpen(true)}
+        onSubmitSpot={async (spot) => {
+          if (convex?.isLive) {
+            await convex.onSubmitCommunityVenue({
+              city: "sydney",
+              ...spot
+            });
+            try {
+              track("submit_community_spot", {
+                neighborhood: spot.neighborhood,
+                cuisine: spot.cuisine
+              });
+            } catch {
+              // Ignore
+            }
+            pushToast(`Published ${spot.name} live to the Sydney map!`);
+          }
         }}
       />
 

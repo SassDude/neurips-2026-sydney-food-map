@@ -24,9 +24,26 @@ import type {
   TrendingDiscoveryItem
 } from "./CityAndTrends";
 
+export interface CommunityVenueRow {
+  id: string;
+  name: string;
+  neighborhood: string;
+  cuisine: string;
+  address: string;
+  lat: number;
+  lng: number;
+  price: string;
+  tips: string;
+  instagramHandle?: string;
+  sourceUrl?: string;
+  submittedByName: string;
+  createdAt: number;
+}
+
 export interface ConvexRuntimeBridge {
   isLive: boolean;
   user: UserProfile | null;
+  googleAuthEnabled: boolean;
   savedIds: string[];
   triedEntries: TriedEntry[];
   liveLists: UserListItem[];
@@ -38,12 +55,37 @@ export interface ConvexRuntimeBridge {
   liveTrends: TrendingDiscoveryItem[];
   liveCronRuns: CronRunSummary[];
   liveCityVotes: CityVoteSummary;
+  liveCommunityVenues: CommunityVenueRow[];
   onVoteNextCity: (args: {
     citySlug: string;
     clientVoterId?: string;
     spotSuggestion?: string;
     socialUrl?: string;
   }) => Promise<void>;
+  onSubmitCommunityVenue: (spot: {
+    city?: string;
+    name: string;
+    neighborhood: string;
+    cuisine: string;
+    address: string;
+    lat: number;
+    lng: number;
+    price: string;
+    tips: string;
+    instagramHandle?: string;
+    sourceUrl?: string;
+  }) => Promise<void>;
+  onRecordClickEvent: (args: {
+    eventType:
+      | "referral_first_table"
+      | "referral_eatclub"
+      | "booking_click"
+      | "share_near_me"
+      | "venue_open";
+    targetId: string;
+    label: string;
+  }) => Promise<void>;
+  onGoogleSignIn: () => Promise<void>;
   onToggleSave: (venueId: string) => Promise<void>;
   onUpsertTried: (entry: {
     venueId: string;
@@ -97,6 +139,7 @@ function ConvexConnectedShell(props: {
   const { signIn, signOut } = useAuthActions();
 
   const currentUser = useQuery(api.social.currentUser);
+  const authProviders = useQuery(api.social.authProviders);
   const mySaved = useQuery(api.saved.listMine);
   const myTried = useQuery(api.social.listMyTried);
   const liveLists = useQuery(api.social.listCustomLists);
@@ -108,6 +151,9 @@ function ConvexConnectedShell(props: {
   });
   const liveCronRuns = useQuery(api.venues.latestCronRuns);
   const liveCityVotes = useQuery(api.venues.listCityVotes);
+  const liveCommunityVenues = useQuery(api.venues.listCommunityVenues, {
+    city: "sydney"
+  });
 
   const toggleSaveMut = useMutation(api.saved.toggle);
   const upsertTriedMut = useMutation(api.social.upsertTried);
@@ -120,11 +166,14 @@ function ConvexConnectedShell(props: {
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
+  const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
+  const recordClickEventMut = useMutation(api.venues.recordClickEvent);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
     user: currentUser ?? null,
+    googleAuthEnabled: Boolean(authProviders?.google),
     savedIds: mySaved ?? [],
     triedEntries: (myTried as TriedEntry[] | undefined) ?? [],
     liveLists: (liveLists as UserListItem[] | undefined) ?? [],
@@ -139,8 +188,19 @@ function ConvexConnectedShell(props: {
       counts: {},
       nominations: {}
     },
+    liveCommunityVenues:
+      (liveCommunityVenues as CommunityVenueRow[] | undefined) ?? [],
     onVoteNextCity: async (args) => {
       await voteNextCityMut(args);
+    },
+    onSubmitCommunityVenue: async (spot) => {
+      await submitCommunityVenueMut(spot);
+    },
+    onRecordClickEvent: async (args) => {
+      await recordClickEventMut(args);
+    },
+    onGoogleSignIn: async () => {
+      await signIn("google");
     },
     onToggleSave: async (venueId) => {
       await toggleSaveMut({ venueId });

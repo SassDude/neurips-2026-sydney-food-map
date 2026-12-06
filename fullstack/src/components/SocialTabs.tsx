@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { track } from "@vercel/analytics";
 import type { SnapshotItem, TableMatchProfile, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
@@ -817,6 +818,7 @@ export function DealsView({
             href={ftHeader.url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => track("referral_first_table", { source: "deals_header" })}
             className="btn-press rounded-xl bg-matcha px-4 py-2.5 text-xs font-semibold text-white hover:bg-matcha-hover"
           >
             {ftHeader.isReferralActive
@@ -827,6 +829,7 @@ export function DealsView({
             href={ecHeader.url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => track("referral_eatclub", { source: "deals_header" })}
             className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-4 py-2.5 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
           >
             {ecHeader.isReferralActive
