@@ -18,10 +18,11 @@ import type {
   VenueYouTubeVideo
 } from "./types";
 import {
+  CITY_HUB_PLACE_QUERIES,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokDirectTagUrl
+  buildTikTokPlaceUrl
 } from "./referrals";
 import { buildAllVenuePlatformUrls } from "./integrations";
 
@@ -57,6 +58,8 @@ interface RawVenue {
   watch_out?: string;
   recent_review_summary?: string;
   tiktok_buzz?: string;
+  tiktok_place_url?: string;
+  tiktok_place_id?: string;
   instagram_handle?: string;
   sources?: string[];
   handles?: Array<{ handle: string; url: string }>;
@@ -86,6 +89,9 @@ interface EnrichedMediaPayload {
   venues?: Record<
     string,
     {
+      google_place_id?: string;
+      tiktok_place_url?: string;
+      tiktok_place_id?: string;
       instagram_handle?: string;
       business_status?: BusinessStatus;
       still_open_note?: string;
@@ -202,6 +208,17 @@ function hydrateCityAtlas(
     const deal = v.deal ? { ...v.deal } : undefined;
     const rawBookingUrl = extra.booking_url || (v as unknown as { booking_url?: string }).booking_url;
     const rawBookingProvider = extra.booking_provider || (v as unknown as { booking_provider?: string }).booking_provider;
+    const placeId = extra.google_place_id || v.google_place_id;
+    const hubPlaceQuery = CITY_HUB_PLACE_QUERIES[city];
+    const googleMapsPlaceUrl = buildExactGoogleMapsUrl(
+      v.lat,
+      v.lng,
+      v.name,
+      placeId,
+      v.address,
+      v.neighborhood,
+      city
+    );
     const yelpAlias = extra.yelp_alias || v.yelp_alias;
     const opentableRid = extra.opentable_rid || v.opentable_rid;
     const opentableSlug = extra.opentable_slug || v.opentable_slug;
@@ -225,8 +242,8 @@ function hydrateCityAtlas(
 
     const platformUrls = buildAllVenuePlatformUrls({
       name: v.name,
-      neighborhood: v.neighborhood || "Sydney",
-      address: v.address || "Sydney NSW",
+      neighborhood: v.neighborhood || cfg.defaultNeighborhood,
+      address: v.address || cfg.defaultAddress,
       lat: v.lat,
       lng: v.lng,
       yelp_alias: yelpAlias,
@@ -256,6 +273,7 @@ function hydrateCityAtlas(
       address: v.address || cfg.defaultAddress,
       lat: v.lat,
       lng: v.lng,
+      google_place_id: placeId,
       dist_km: v.dist_km ?? 0,
       walk_min: v.walk_min ?? 0,
       transit_label: v.transit_label || "",
@@ -299,28 +317,41 @@ function hydrateCityAtlas(
       youtube_videos: ytVideos,
       featured_reviews: reviews,
       urls: {
-        google_maps_exact: buildExactGoogleMapsUrl(
+        google_maps_exact: googleMapsPlaceUrl,
+        directions_from_here: buildDirectDirectionsUrl(
           v.lat,
           v.lng,
+          undefined,
+          undefined,
           v.name,
-          v.google_place_id
+          v.address,
+          v.neighborhood,
+          placeId,
+          undefined,
+          city
         ),
-        directions_from_here: buildDirectDirectionsUrl(v.lat, v.lng),
         directions_from_icc: buildDirectDirectionsUrl(
           v.lat,
           v.lng,
           cfg.center.lat,
-          cfg.center.lng
+          cfg.center.lng,
+          v.name,
+          v.address,
+          v.neighborhood,
+          placeId,
+          hubPlaceQuery,
+          city
         ),
         apple_maps: `https://maps.apple.com/?daddr=${v.lat.toFixed(6)},${v.lng.toFixed(6)}&q=${encodeURIComponent(v.name)}`,
-        tiktok_search: buildTikTokDirectTagUrl(v.name, city),
-        instagram_direct: buildNativeInstagramUrl(v.name, igHandle, city),
-        google_reviews: buildExactGoogleMapsUrl(
-          v.lat,
-          v.lng,
+        tiktok_search: buildTikTokPlaceUrl(
           v.name,
-          v.google_place_id
+          v.neighborhood,
+          city,
+          extra.tiktok_place_url || v.tiktok_place_url,
+          extra.tiktok_place_id || v.tiktok_place_id
         ),
+        instagram_direct: buildNativeInstagramUrl(v.name, igHandle, city),
+        google_reviews: googleMapsPlaceUrl,
         ...platformUrls
       }
     };

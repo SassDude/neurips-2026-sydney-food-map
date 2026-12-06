@@ -23,10 +23,11 @@ import type {
 } from "@/lib/types";
 import type { ConvexRuntimeBridge, ShellProps } from "./ConvexBridge";
 import {
+  CITY_HUB_PLACE_QUERIES,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokDirectTagUrl
+  buildTikTokPlaceUrl
 } from "@/lib/referrals";
 import { buildAllVenuePlatformUrls } from "@/lib/integrations";
 import { getCityOpenStatus } from "@/lib/hours";
@@ -351,22 +352,55 @@ export function SydneyTableApp({
               lat: c.lat,
               lng: c.lng
             }),
-            google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
-            directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
+            google_maps_exact: buildExactGoogleMapsUrl(
+              c.lat,
+              c.lng,
+              c.name,
+              undefined,
+              c.address,
+              c.neighborhood,
+              activeCity
+            ),
+            directions_from_here: buildDirectDirectionsUrl(
+              c.lat,
+              c.lng,
+              undefined,
+              undefined,
+              c.name,
+              c.address,
+              c.neighborhood,
+              undefined,
+              undefined,
+              activeCity
+            ),
             directions_from_icc: buildDirectDirectionsUrl(
               c.lat,
               c.lng,
               cfg.center.lat,
-              cfg.center.lng
+              cfg.center.lng,
+              c.name,
+              c.address,
+              c.neighborhood,
+              undefined,
+              CITY_HUB_PLACE_QUERIES[activeCity],
+              activeCity
             ),
             apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
-            tiktok_search: buildTikTokDirectTagUrl(c.name, activeCity),
+            tiktok_search: buildTikTokPlaceUrl(c.name, c.neighborhood, activeCity),
             instagram_direct: buildNativeInstagramUrl(
               c.name,
               c.instagramHandle,
               activeCity
             ),
-            google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
+            google_reviews: buildExactGoogleMapsUrl(
+              c.lat,
+              c.lng,
+              c.name,
+              undefined,
+              c.address,
+              c.neighborhood,
+              activeCity
+            )
           }
         };
       });

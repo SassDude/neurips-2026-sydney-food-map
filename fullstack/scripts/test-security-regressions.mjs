@@ -57,6 +57,16 @@ import {
   resolveCatalogCreator,
   resolveCatalogCuisine
 } from "../src/lib/catalog-filters.ts";
+import * as externalLinks from "../src/lib/external-links.ts";
+import {
+  CITY_HUB_PLACE_QUERIES,
+  ICC_SYDNEY_PLACE_QUERY,
+  buildDirectDirectionsUrl,
+  buildExactGoogleMapsUrl,
+  buildGoogleMapsPlaceQuery,
+  buildTikTokPlaceUrl,
+  sanitizeTikTokPlaceUrl
+} from "../src/lib/external-links.ts";
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
@@ -621,6 +631,7 @@ test("multi-city URL safety, collection parser, referral allowlist & Convex hard
     process,
     require: (id) => {
       if (id === "./url-safety") return { isSafeHttpUrl };
+      if (id === "./external-links") return externalLinks;
       throw new Error(`Unexpected import in referrals.ts: ${id}`);
     }
   });
@@ -1380,6 +1391,163 @@ test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation 
     bridgeSrc,
     /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
   );
+});
+
+test("external-links.ts generates place-based Google Maps & TikTok Places URLs and UI copy matches", () => {
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Marrickville Pork Roll (Darling Sq)",
+      "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+      "Darling Square / Haymarket"
+    ),
+    "Marrickville Pork Roll, 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Artificer",
+      "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+      "Surry Hills"
+    ),
+    "Artificer, 547 Bourke St, Surry Hills NSW 2010"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Bar Totti's (CBD)",
+      "Bar Totti's, 330A George St, Sydney NSW 2000",
+      "CBD / Bondi / Rozelle"
+    ),
+    "Bar Totti's, 330A George St, Sydney NSW 2000"
+  );
+
+  const gmapsUrl = buildExactGoogleMapsUrl(
+    -33.88118,
+    151.209681,
+    "Single O",
+    "ChIJ123PlaceId",
+    "60-64 Reservoir St, Surry Hills NSW 2010",
+    "Surry Hills"
+  );
+  assert.equal(
+    decodeURIComponent(gmapsUrl),
+    "https://www.google.com/maps/search/?api=1&query=Single O, 60-64 Reservoir St, Surry Hills NSW 2010&query_place_id=ChIJ123PlaceId"
+  );
+  assert.equal(
+    buildExactGoogleMapsUrl(-33.88118, 151.209681, "", undefined, "", ""),
+    "https://www.google.com/maps/search/?api=1&query=-33.881180,151.209681"
+  );
+
+  const dirFromIcc = buildDirectDirectionsUrl(
+    -33.8634,
+    151.2089,
+    -33.8752,
+    151.1997,
+    "Bistecca",
+    "3 Dalley St, Sydney NSW 2000",
+    "CBD",
+    "ChIJBistecca",
+    ICC_SYDNEY_PLACE_QUERY
+  );
+  assert.equal(
+    decodeURIComponent(dirFromIcc),
+    "https://www.google.com/maps/dir/?api=1&origin=ICC Sydney, 14 Darling Dr, Sydney NSW 2000&destination=Bistecca, 3 Dalley St, Sydney NSW 2000&destination_place_id=ChIJBistecca&travelmode=walking"
+  );
+
+  assert.equal(
+    sanitizeTikTokPlaceUrl("https://www.tiktok.com/place/Single-O-22535796481554958/"),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  for (const bad of [
+    "http://www.tiktok.com/place/Single-O-22535796481554958",
+    "https://evil.com/place/Single-O-22535796481554958",
+    "https://www.tiktok.com/place/Single-O",
+    "https://www.tiktok.com/place/Single-O-22535796481554958?foo=1",
+    "https://www.tiktok.com/place/Single-O-22535796481554958#frag",
+    "https://user:pass@www.tiktok.com/place/Single-O-22535796481554958",
+    "https://www.tiktok.com/tag/singleosydney"
+  ]) {
+    assert.equal(sanitizeTikTokPlaceUrl(bad), "", `Expected rejection for ${bad}`);
+  }
+
+  assert.equal(
+    buildTikTokPlaceUrl(
+      "Single O",
+      "Surry Hills",
+      "sydney",
+      "https://www.tiktok.com/place/Single-O-22535796481554958"
+    ),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  assert.equal(
+    buildTikTokPlaceUrl("Single O", "Surry Hills", "sydney", undefined, "22535796481554958"),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Single O", "Surry Hills")),
+    "https://www.tiktok.com/search?q=Single O Surry Hills Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Bistecca", "CBD")),
+    "https://www.tiktok.com/search?q=Bistecca Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildTikTokPlaceUrl("Marrickville Pork Roll (Darling Sq)", "Darling Square / Haymarket")
+    ),
+    "https://www.tiktok.com/search?q=Marrickville Pork Roll Darling Square Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Sydney Fish Market", "Pyrmont / Blackwattle Bay")),
+    "https://www.tiktok.com/search?q=Sydney Fish Market"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Soi 38", "Melbourne CBD", "melbourne")),
+    "https://www.tiktok.com/search?q=Soi 38 Melbourne"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Lune Croissanterie",
+      "119 Rose St, Fitzroy VIC 3065",
+      "Fitzroy",
+      "melbourne"
+    ),
+    "Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildDirectDirectionsUrl(
+        -37.798,
+        144.979,
+        -37.818,
+        144.967,
+        "Lune Croissanterie",
+        "119 Rose St, Fitzroy VIC 3065",
+        "Fitzroy",
+        "ChIJLuneMelb",
+        CITY_HUB_PLACE_QUERIES.melbourne,
+        "melbourne"
+      )
+    ),
+    "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065&destination_place_id=ChIJLuneMelb&travelmode=walking"
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const atlasTplSrc = fs.readFileSync(
+    path.join(fullstackDir, "..", "scripts", "atlas_template.html"),
+    "utf8"
+  );
+  for (const src of [sheetSrc, atlasTplSrc]) {
+    assert.match(src, /Open in Google Maps/);
+    assert.match(src, /TikTok Places/);
+    assert.doesNotMatch(src, /Exact Pin \(Google Maps\)/);
+    assert.doesNotMatch(src, /TikTok #Tag Videos/);
+  }
 });
 
 test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backdrop dismissal", () => {
