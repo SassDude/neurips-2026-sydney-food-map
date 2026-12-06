@@ -1,0 +1,37 @@
+{
+  "name": "wheresgood",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI for wheresgood.food — live open-now Sydney restaurants, cafes, bars, deals, and NeurIPS 2026 meetups around ICC Sydney.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "wheresgood": "./bin/wheresgood.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "SKILL.md",
+    "README.md"
+  ],
+  "keywords": [
+    "sydney",
+    "food",
+    "restaurants",
+    "neurips",
+    "cli",
+    "agent-skill",
+    "wheresgood"
+  ],
+  "homepage": "https://wheresgood.food",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sassdude/neurips-2026-sydney-food-map.git",
+    "directory": "cli"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -8,7 +8,9 @@
     "build:vercel": "node scripts/vercel-build.mjs",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:security": "node --experimental-strip-types scripts/test-security-regressions.mjs",
+    "test:agent": "node --experimental-strip-types scripts/test-agent-stack.mjs"
   },
   "dependencies": {
     "@auth/core": "^0.41.3",

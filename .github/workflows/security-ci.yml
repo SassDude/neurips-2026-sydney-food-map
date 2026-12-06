@@ -55,5 +55,11 @@ jobs:
       - name: Run JS/Convex security regressions
         run: node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
 
+      - name: Run Agent API & MCP tests
+        run: node --experimental-strip-types fullstack/scripts/test-agent-stack.mjs
+
+      - name: Run CLI tests
+        run: node --test cli/test/cli.test.mjs
+
       - name: Production Next.js build
         run: npm --prefix fullstack run build

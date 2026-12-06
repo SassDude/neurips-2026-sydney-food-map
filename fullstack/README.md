@@ -32,3 +32,28 @@ npm run dev
    - `NEXT_PUBLIC_CONVEX_URL` (your Convex production URL)
    - `NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL` & `NEXT_PUBLIC_EATCLUB_REFERRAL_URL`
    - `CONVEX_DEPLOY_KEY` (required for Vercel Production; `vercel.json` runs `scripts/vercel-build.mjs` to deploy Convex together with Next.js via `convex deploy --cmd 'npm run build'` and fails fast on production if `CONVEX_DEPLOY_KEY` is missing).
+
+## AI Agent Integration (CLI, HTTP API & Remote MCP)
+
+All agent interfaces are **read-only, zero-auth, and CORS-enabled**:
+
+- **CLI (`cli/`, zero dependencies):**
+  ```bash
+  npx wheresgood open --near icc --cuisine ramen --max-walk 15
+  # Or locally from the repo root:
+  node cli/bin/wheresgood.mjs pick --mood dinner --group 6 --count 3
+  ```
+- **Remote MCP (`POST /api/mcp`):**
+  ```json
+  {
+    "mcpServers": {
+      "wheresgood": {
+        "type": "http",
+        "url": "https://wheresgood.food/api/mcp"
+      }
+    }
+  }
+  ```
+- **Filtered HTTP API & Discovery Docs:**
+  - `GET /api/v1/venues`, `GET /api/v1/venues/[id]`, `GET /api/v1/pick`, `GET /api/v1/meetups`, `GET /api/v1/meta`
+  - `/llms.txt` and `/skill.md`
