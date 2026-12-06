@@ -1,6 +1,7 @@
 import csv
 import json
 import pathlib
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -246,6 +247,15 @@ class SecurityRegressionTests(unittest.TestCase):
                         "match_terms": ["Single O"],
                     },
                     {
+                        "id": "bistecca",
+                        "name": "Bistecca",
+                        "canonical_name": "Bistecca",
+                        "tier": "single",
+                        "citations": 0,
+                        "handles": [],
+                        "match_terms": ["Bistecca"],
+                    },
+                    {
                         "id": "icc-sydney",
                         "name": "ICC Sydney",
                         "canonical_name": "ICC Sydney",
@@ -278,7 +288,7 @@ class SecurityRegressionTests(unittest.TestCase):
                     "handle": "@alice",
                     "url": "https://x.com/alice/status/555666777",
                     "text": long_text,
-                    "matched_venue_ids": ["spice-alley", "injected-fake-id"],
+                    "matched_venue_ids": ["bistecca", "spice-alley", "injected-fake-id"],
                 }
             ]
             with mock.patch.object(sync_from_x, "DATA_DIR", tmp_data):
@@ -315,9 +325,11 @@ class SecurityRegressionTests(unittest.TestCase):
                 (tmp_data / "venues_master.json").read_text(encoding="utf-8")
             )
             single_o = next(v for v in updated_master["venues"] if v["id"] == "single-o")
+            bistecca = next(v for v in updated_master["venues"] if v["id"] == "bistecca")
             icc = next(v for v in updated_master["venues"] if v["id"] == "icc-sydney")
             spice = next(v for v in updated_master["venues"] if v["id"] == "spice-alley")
             self.assertEqual(len(single_o["handles"]), 2)
+            self.assertEqual(len(bistecca["handles"]), 0)
             self.assertEqual(len(icc["handles"]), 0)
             self.assertEqual(len(spice["handles"]), 0)
             self.assertIn("555666777", updated_master["seen_tweet_ids"])
@@ -917,10 +929,50 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertIn("open-pr:", wf)
         self.assertIn("needs: extract-and-build", wf)
         self.assertIn("persist-credentials: false", wf)
-        self.assertIn(
-            "--require-hashes --only-binary :all: --no-deps -r scripts/requirements-sync.txt",
+        self.assertRegex(
             wf,
+            r"run:\s*\|\s*\n\s+python\s+-m\s+pip\s+install\s+--no-cache-dir\s+--require-hashes\s+--only-binary\s+:all:\s+--no-deps\s+-r\s+scripts/requirements-sync\.txt",
+            "pip --only-binary :all: must use a YAML block scalar (run: |) so ': ' does not break workflow YAML parsing",
         )
+        self.assertIsNone(
+            re.search(r"^\s*(?:-\s*)?run:\s+python\b.*--only-binary\s+:all:", wf, re.M),
+            "sync-social.yml must not place --only-binary :all: inside an unquoted single-line run scalar",
+        )
+
+        # Validate every workflow file avoids unquoted plain scalars containing ': ' or trailing ':'
+        for yml_path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            block_indent = None
+            for lineno, raw_line in enumerate(
+                yml_path.read_text(encoding="utf-8").splitlines(),
+                start=1,
+            ):
+                if not raw_line.strip():
+                    continue
+                indent = len(raw_line) - len(raw_line.lstrip(" "))
+                stripped = raw_line.strip()
+                if block_indent is not None:
+                    if indent > block_indent:
+                        continue
+                    block_indent = None
+                if stripped.startswith("#"):
+                    continue
+                m = re.match(r"^(?:-\s+)?[A-Za-z0-9_.-]+\s*:\s*(.*)$", stripped)
+                if not m:
+                    continue
+                raw_val = m.group(1).strip()
+                if not raw_val or raw_val.startswith("#"):
+                    continue
+                if re.match(r"^[|>][+-]?\d*(?:\s+#.*)?$", raw_val):
+                    block_indent = indent
+                    continue
+                if raw_val.startswith(("'", '"', "[", "{")):
+                    continue
+                cleaned_val = re.split(r"\s+#", raw_val, maxsplit=1)[0].strip()
+                self.assertFalse(
+                    ": " in cleaned_val or cleaned_val.endswith(":"),
+                    f"{yml_path.name}:{lineno} has unsafe unquoted YAML plain scalar with ': ': {raw_line!r}",
+                )
+
         req = (ROOT / "scripts" / "requirements-sync.txt").read_text(encoding="utf-8")
         self.assertIn("yt-dlp==", req)
         self.assertIn("--hash=sha256:", req)
