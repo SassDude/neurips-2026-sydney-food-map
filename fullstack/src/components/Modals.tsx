@@ -64,12 +64,12 @@ export function AuthModal({
         });
         setLoading(false);
         onClose();
-      } catch (err) {
+      } catch {
         setLoading(false);
         setStatusMsg(
-          err instanceof Error
-            ? err.message
-            : "Authentication failed. Check your email and password."
+          flow === "signIn"
+            ? "Invalid email or password. Please try again."
+            : "Unable to create account. Use a valid email and a password of at least 10 characters."
         );
       }
       return;
@@ -160,12 +160,10 @@ export function AuthModal({
                     setStatusMsg(null);
                     try {
                       await onGoogleSignIn();
-                    } catch (err) {
+                    } catch {
                       setLoading(false);
                       setStatusMsg(
-                        err instanceof Error
-                          ? err.message
-                          : "Google sign-in failed."
+                        "Unable to sign in with Google right now. Please try again."
                       );
                     }
                   }}
@@ -224,6 +222,7 @@ export function AuthModal({
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@university.edu"
@@ -236,10 +235,12 @@ export function AuthModal({
                 <input
                   type="password"
                   required
-                  minLength={8}
+                  minLength={10}
+                  maxLength={128}
+                  autoComplete={flow === "signIn" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
+                  placeholder="Minimum 10 characters"
                   className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>

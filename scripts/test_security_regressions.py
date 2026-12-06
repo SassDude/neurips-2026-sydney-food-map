@@ -244,6 +244,66 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertIn("function safePhotoSrc(", tpl)
         self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', tpl)
 
+    def test_sync_x_workflow_hardening(self):
+        import re
+        wf = (ROOT / "scripts" / "sync-x.workflow.yml").read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("persist-credentials: false", wf)
+        self.assertNotIn("git push", wf)
+        self.assertIn("peter-evans/create-pull-request@", wf)
+        self.assertNotRegex(
+            wf,
+            r"^\s+data/pending_review\.json\s*$",
+            "pending_review.json must not be staged automatically",
+        )
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 3)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
+    def test_daily_review_indexer_no_redirect_and_url_checks(self):
+        import http.server
+        import threading
+        import urllib.error
+
+        sys.path.insert(0, str(ROOT / "fullstack" / "scripts"))
+        import daily_review_indexer
+
+        self.assertEqual(
+            daily_review_indexer.validate_supabase_url("https://abc.supabase.co/"),
+            "https://abc.supabase.co",
+        )
+        with self.assertRaises(ValueError):
+            daily_review_indexer.validate_supabase_url("http://abc.supabase.co")
+        with self.assertRaises(ValueError):
+            daily_review_indexer.validate_supabase_url("https://user:pass@abc.supabase.co")
+
+        class RedirectHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:9/secret")
+                self.end_headers()
+
+            def log_message(self, format, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), RedirectHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_port}/test"
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                daily_review_indexer.NO_REDIRECT_OPENER.open(url, timeout=3)
+            self.assertEqual(ctx.exception.code, 302)
+            self.assertIn("blocked", str(ctx.exception).lower())
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
