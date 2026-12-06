@@ -391,6 +391,173 @@ export async function safeFetchPublicText(
   throw new SsrfBlockedError("Too many redirects.");
 }
 
+function requestRedirectHeadersOnly(
+  target: URL,
+  pinned: { address: string; family: number },
+  userAgent: string,
+  remainingMs: number
+): Promise<{ status: number; location?: string }> {
+  if (remainingMs <= 0) {
+    return Promise.reject(new Error("Upstream redirect resolution timed out."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const client = target.protocol === "https:" ? https : http;
+    const rawHost = target.hostname.replace(/^\[|\]$/g, "");
+    let settled = false;
+    let wallClockTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanup = () => {
+      if (wallClockTimer !== undefined) {
+        clearTimeout(wallClockTimer);
+        wallClockTimer = undefined;
+      }
+    };
+
+    const finishOk = (value: { status: number; location?: string }) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+    };
+
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    const req = client.request(
+      target,
+      {
+        method: "GET",
+        headers: {
+          "User-Agent": userAgent,
+          "Accept-Encoding": "identity"
+        },
+        lookup: (_hostname, opts, cb) => {
+          if (opts && (opts as { all?: boolean }).all) {
+            (cb as unknown as (err: null, addrs: Array<{ address: string; family: number }>) => void)(
+              null,
+              [{ address: pinned.address, family: pinned.family }]
+            );
+          } else {
+            cb(null, pinned.address, pinned.family);
+          }
+        },
+        servername:
+          target.protocol === "https:" && !net.isIP(rawHost) ? rawHost : undefined
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const rawLoc = res.headers.location;
+        const location = Array.isArray(rawLoc) ? rawLoc[0] : rawLoc;
+        res.on("error", () => {});
+        finishOk({ status, location });
+        res.destroy();
+        req.destroy();
+      }
+    );
+
+    wallClockTimer = setTimeout(() => {
+      req.destroy(new Error("Upstream redirect resolution timed out."));
+    }, remainingMs);
+    req.setTimeout(remainingMs, () => {
+      req.destroy(new Error("Upstream redirect resolution timed out."));
+    });
+    req.on("error", (err) => finishErr(err));
+    req.end();
+  });
+}
+
+function normalizeHostForAllowlist(url: URL): string {
+  return url.hostname
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "")
+    .toLowerCase();
+}
+
+export async function resolvePublicRedirectLocation(
+  rawUrl: string,
+  allowedHostCheck: (hostname: string) => boolean,
+  options: { maxHops?: number; timeoutMs?: number; userAgent?: string } = {},
+  resolveHost?: DnsResolver
+): Promise<string> {
+  const maxHops = options.maxHops ?? 3;
+  const timeoutMs = options.timeoutMs ?? 6000;
+  const userAgent = options.userAgent ?? "WheresGoodBot/1.0";
+  const deadline = Date.now() + timeoutMs;
+
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop <= maxHops; hop += 1) {
+    let parsedInitial: URL;
+    try {
+      parsedInitial = new URL(currentUrl);
+    } catch {
+      throw new SsrfBlockedError("Invalid destination URL.");
+    }
+    if (
+      (parsedInitial.protocol !== "http:" && parsedInitial.protocol !== "https:") ||
+      parsedInitial.username ||
+      parsedInitial.password
+    ) {
+      throw new SsrfBlockedError("Disallowed redirect URL scheme or credentials.");
+    }
+    const host = normalizeHostForAllowlist(parsedInitial);
+    if (!host || !allowedHostCheck(host)) {
+      throw new SsrfBlockedError("Redirect target host is not allowlisted.");
+    }
+
+    const remainingBeforeDns = deadline - Date.now();
+    if (remainingBeforeDns <= 0) {
+      throw new Error("Upstream redirect resolution timed out.");
+    }
+
+    const { url, resolved } = await validatePublicHttpTarget(
+      currentUrl,
+      resolveHost,
+      remainingBeforeDns
+    );
+
+    const remainingAfterDns = deadline - Date.now();
+    if (remainingAfterDns <= 0) {
+      throw new Error("Upstream redirect resolution timed out.");
+    }
+
+    const resp = await requestRedirectHeadersOnly(
+      url,
+      resolved,
+      userAgent,
+      remainingAfterDns
+    );
+
+    if (resp.status >= 300 && resp.status < 400 && resp.location) {
+      if (hop === maxHops) {
+        throw new SsrfBlockedError("Too many redirects.");
+      }
+      const nextParsed = new URL(resp.location, url);
+      if (
+        (nextParsed.protocol !== "http:" && nextParsed.protocol !== "https:") ||
+        nextParsed.username ||
+        nextParsed.password
+      ) {
+        throw new SsrfBlockedError("Disallowed redirect target URL.");
+      }
+      const nextHost = normalizeHostForAllowlist(nextParsed);
+      if (!nextHost || !allowedHostCheck(nextHost)) {
+        throw new SsrfBlockedError("Redirect escaped allowlisted host scope.");
+      }
+      currentUrl = nextParsed.toString();
+      continue;
+    }
+
+    return url.toString();
+  }
+
+  throw new SsrfBlockedError("Too many redirects.");
+}
+
 export async function readStreamTextBounded(
   resp: Response,
   maxBytes: number

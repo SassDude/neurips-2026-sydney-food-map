@@ -68,6 +68,7 @@ export function isSafeEmbedUrl(raw: string | undefined | null): boolean {
   try {
     const u = new URL(trimmed);
     if (u.protocol !== "https:" || u.username || u.password) return false;
+    if (u.search || u.hash) return false;
     const host = u.hostname.toLowerCase();
     if (host === "www.youtube-nocookie.com") {
       return /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname);
@@ -102,8 +103,39 @@ const YOUTUBE_SHORT_AND_VIDEO_HOSTS = new Set([
   "youtube.com",
   "www.youtube.com",
   "m.youtube.com",
+  "music.youtube.com",
   "youtu.be"
 ]);
+
+export function isAllowedTikTokRedirectHost(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "").toLowerCase();
+  return host === "tiktok.com" || host.endsWith(".tiktok.com");
+}
+
+export function isAllowedInstagramRedirectHost(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "").toLowerCase();
+  return (
+    host === "instagram.com" ||
+    host.endsWith(".instagram.com") ||
+    host === "instagr.am"
+  );
+}
+
+const GOOGLE_MAPS_REDIRECT_HOSTS = new Set([
+  "maps.app.goo.gl",
+  "goo.gl",
+  "google.com",
+  "www.google.com",
+  "maps.google.com",
+  "google.com.au",
+  "www.google.com.au",
+  "maps.google.com.au"
+]);
+
+export function isAllowedGoogleMapsRedirectHost(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "").toLowerCase();
+  return GOOGLE_MAPS_REDIRECT_HOSTS.has(host);
+}
 
 export function parseSocialUrl(raw: string): {
   platform: SocialPlatform;
@@ -129,7 +161,7 @@ export function parseSocialUrl(raw: string): {
     ) {
       return { platform: "instagram", parsed };
     }
-    if (YOUTUBE_SHORT_AND_VIDEO_HOSTS.has(host)) {
+    if (YOUTUBE_SHORT_AND_VIDEO_HOSTS.has(host) || host.endsWith(".youtube.com")) {
       return { platform: "youtube", parsed };
     }
     if (
@@ -157,9 +189,16 @@ export type SupportedSocialPost =
     }
   | {
       platform: "instagram";
+      isShortLink?: false;
       shortcode: string;
       sourceUrl: string;
       embedUrl: string;
+    }
+  | {
+      platform: "instagram";
+      isShortLink: true;
+      shareTargetUrl: string;
+      sourceUrl?: undefined;
     }
   | {
       platform: "youtube";
@@ -191,14 +230,16 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
     if (host === "youtu.be") {
       const m = pathname.match(/^\/([A-Za-z0-9_-]{11})\/?$/);
       videoId = m?.[1];
-    } else {
-      const shortsMatch = pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/);
-      if (shortsMatch) {
-        videoId = shortsMatch[1];
-        isShort = true;
+    } else if (YOUTUBE_SHORT_AND_VIDEO_HOSTS.has(host)) {
+      const pathMatch = pathname.match(
+        /^\/(shorts|embed|live)\/([A-Za-z0-9_-]{11})\/?$/
+      );
+      if (pathMatch) {
+        videoId = pathMatch[2];
+        isShort = pathMatch[1] === "shorts";
       } else if (pathname === "/watch" || pathname === "/watch/") {
-        const vParam = parsed.searchParams.get("v");
-        if (vParam && /^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+        const vParam = parsed.searchParams.get("v")?.trim() ?? "";
+        if (/^[A-Za-z0-9_-]{11}$/.test(vParam)) {
           videoId = vParam;
         }
       }
@@ -219,13 +260,25 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   }
 
   if (platform === "instagram") {
+    const shareMatch = pathname.match(
+      /^\/share\/(?:(?:reel|p)\/)?([A-Za-z0-9_-]{5,40})\/?$/
+    );
+    if (shareMatch) {
+      return {
+        platform: "instagram",
+        isShortLink: true,
+        shareTargetUrl: `https://www.instagram.com${pathname}`
+      };
+    }
+
     const m = pathname.match(
-      /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reel|p|tv)\/([A-Za-z0-9_-]{5,20})\/?$/
+      /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reels?|p|tv)\/([A-Za-z0-9_-]{5,20})\/?$/
     );
     if (!m) return null;
     const shortcode = m[1];
     return {
       platform: "instagram",
+      isShortLink: false,
       shortcode,
       sourceUrl: `https://www.instagram.com/reel/${shortcode}/`,
       embedUrl: `https://www.instagram.com/reel/${shortcode}/embed/`
@@ -247,7 +300,7 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
 
   // TikTok short links
   if (host === "vm.tiktok.com" || host === "vt.tiktok.com") {
-    const shortMatch = pathname.match(/^\/([A-Za-z0-9]{6,20})\/?$/);
+    const shortMatch = pathname.match(/^\/([A-Za-z0-9_-]{6,24})\/?$/);
     if (!shortMatch) return null;
     return {
       platform: "tiktok",
@@ -256,7 +309,7 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
     };
   }
   if (host === "tiktok.com" || host === "www.tiktok.com" || host === "m.tiktok.com") {
-    const shortTMatch = pathname.match(/^\/t\/([A-Za-z0-9]{6,20})\/?$/);
+    const shortTMatch = pathname.match(/^\/t\/([A-Za-z0-9_-]{6,24})\/?$/);
     if (shortTMatch) {
       return {
         platform: "tiktok",
@@ -265,7 +318,7 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
       };
     }
     const videoMatch = pathname.match(
-      /^\/(?:@([A-Za-z0-9._]{1,30})\/)?video\/(\d{10,24})\/?$/
+      /^\/(?:@([A-Za-z0-9._]{1,30})\/)?(?:video|photo)\/(\d{10,24})\/?$/
     );
     if (videoMatch) {
       const username = videoMatch[1];
@@ -285,6 +338,264 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   return null;
 }
 
+export interface ParsedSharedMapsUrl {
+  provider: "google_maps" | "apple_maps";
+  isShortLink: boolean;
+  canonicalUrl: string;
+  placeQuery?: string;
+  lat?: number;
+  lng?: number;
+}
+
+function parseLatLngPair(
+  rawLat: string | undefined | null,
+  rawLng: string | undefined | null
+): { lat: number; lng: number } | null {
+  if (!rawLat || !rawLng) return null;
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+  return { lat, lng };
+}
+
+function cleanMapsPlaceQuery(raw: string | undefined | null): string | undefined {
+  if (!raw) return undefined;
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = raw;
+  }
+  const cleaned = decoded
+    .replace(/\+/g, " ")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return undefined;
+  // Ignore raw coordinate strings such as "-33.8752, 151.1997"
+  if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(cleaned)) {
+    return undefined;
+  }
+  return cleaned.slice(0, 200);
+}
+
+export function parseSharedMapsUrl(raw: string): ParsedSharedMapsUrl | null {
+  if (!raw) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    parsed.username ||
+    parsed.password
+  ) {
+    return null;
+  }
+
+  const host = parsed.hostname.replace(/\.+$/, "").toLowerCase();
+  const pathname = parsed.pathname;
+
+  if (host === "maps.app.goo.gl") {
+    if (!/^\/[A-Za-z0-9_-]{4,40}\/?$/.test(pathname)) return null;
+    return {
+      provider: "google_maps",
+      isShortLink: true,
+      canonicalUrl: `https://maps.app.goo.gl${pathname}`
+    };
+  }
+
+  if (host === "goo.gl") {
+    if (!/^\/maps\/[A-Za-z0-9_-]{4,40}\/?$/.test(pathname)) return null;
+    return {
+      provider: "google_maps",
+      isShortLink: true,
+      canonicalUrl: `https://goo.gl${pathname}`
+    };
+  }
+
+  const isGoogleMapsHost =
+    host === "maps.google.com" ||
+    host === "maps.google.com.au" ||
+    ((host === "google.com" ||
+      host === "www.google.com" ||
+      host === "google.com.au" ||
+      host === "www.google.com.au") &&
+      (pathname === "/maps" || pathname.startsWith("/maps/")));
+
+  if (isGoogleMapsHost) {
+    let lat: number | undefined;
+    let lng: number | undefined;
+
+    const dataPinMatch = `${pathname}${parsed.search}`.match(
+      /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/
+    );
+    const atCoordMatch = pathname.match(
+      /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/
+    );
+    const llParam = parsed.searchParams.get("ll") || parsed.searchParams.get("center");
+    const llMatch = llParam?.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    const qCoordMatch = (
+      parsed.searchParams.get("q") || parsed.searchParams.get("query") || ""
+    ).match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+
+    const coords =
+      (dataPinMatch && parseLatLngPair(dataPinMatch[1], dataPinMatch[2])) ||
+      (atCoordMatch && parseLatLngPair(atCoordMatch[1], atCoordMatch[2])) ||
+      (llMatch && parseLatLngPair(llMatch[1], llMatch[2])) ||
+      (qCoordMatch && parseLatLngPair(qCoordMatch[1], qCoordMatch[2])) ||
+      null;
+
+    if (coords) {
+      lat = coords.lat;
+      lng = coords.lng;
+    }
+
+    const placePathMatch = pathname.match(/\/maps\/place\/([^/]+)/);
+    const placeQuery =
+      cleanMapsPlaceQuery(placePathMatch?.[1]) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("q")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("query")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("destination"));
+
+    return {
+      provider: "google_maps",
+      isShortLink: false,
+      canonicalUrl: parsed.toString().slice(0, 800),
+      ...(placeQuery ? { placeQuery } : {}),
+      ...(lat !== undefined && lng !== undefined ? { lat, lng } : {})
+    };
+  }
+
+  if (host === "maps.apple.com" || host === "beta.maps.apple.com") {
+    const placeQuery =
+      cleanMapsPlaceQuery(parsed.searchParams.get("q")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("name")) ||
+      cleanMapsPlaceQuery(parsed.searchParams.get("address"));
+    const llRaw =
+      parsed.searchParams.get("ll") ||
+      parsed.searchParams.get("coordinate") ||
+      parsed.searchParams.get("sll") ||
+      "";
+    const llMatch = llRaw.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    const coords = llMatch ? parseLatLngPair(llMatch[1], llMatch[2]) : null;
+    return {
+      provider: "apple_maps",
+      isShortLink: false,
+      canonicalUrl: parsed.toString().slice(0, 800),
+      ...(placeQuery ? { placeQuery } : {}),
+      ...(coords ? { lat: coords.lat, lng: coords.lng } : {})
+    };
+  }
+
+  return null;
+}
+
+const TIKTOK_HANDLE_RE = /^[A-Za-z0-9._]{1,30}$/;
+
+/** Extract a safe TikTok @handle only from provider-confirmed oEmbed metadata. */
+export function extractTikTokAuthorHandle(
+  rawAuthorUrl?: string,
+  rawAuthorUniqueId?: string
+): string | undefined {
+  if (typeof rawAuthorUrl === "string" && rawAuthorUrl.trim()) {
+    try {
+      const u = new URL(rawAuthorUrl.trim());
+      const host = u.hostname.toLowerCase();
+      if (
+        u.protocol === "https:" &&
+        !u.username &&
+        !u.password &&
+        (host === "tiktok.com" ||
+          host === "www.tiktok.com" ||
+          host === "m.tiktok.com")
+      ) {
+        const m = u.pathname.match(/^\/@([A-Za-z0-9._]{1,30})\/?$/);
+        if (m) return m[1];
+      }
+    } catch {
+      // Ignore malformed author URL and check author_unique_id fallback
+    }
+  }
+  if (typeof rawAuthorUniqueId === "string" && rawAuthorUniqueId.trim()) {
+    const cleaned = rawAuthorUniqueId.trim().replace(/^@+/, "");
+    if (TIKTOK_HANDLE_RE.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolve a TikTok source URL from provider-confirmed author identity or validated
+ * provider short link without fabricating `@tiktok` or trusting unverified path handles.
+ */
+export function resolveTikTokSourceUrl(args: {
+  videoId: string;
+  isShortLink: boolean;
+  oembedTargetUrl: string;
+  providerAuthorHandle?: string;
+}): string | undefined {
+  if (
+    typeof args.providerAuthorHandle === "string" &&
+    TIKTOK_HANDLE_RE.test(args.providerAuthorHandle)
+  ) {
+    return `https://www.tiktok.com/@${args.providerAuthorHandle}/video/${args.videoId}`;
+  }
+  if (args.isShortLink) {
+    return args.oembedTargetUrl;
+  }
+  return undefined;
+}
+
+export interface TikTokCollectionPost {
+  platform: "tiktok";
+  owner: string;
+  name: string;
+  collectionId: string;
+  sourceUrl: string;
+}
+
+export function parseTikTokCollectionUrl(raw: string): TikTokCollectionPost | null {
+  const social = parseSocialUrl(raw);
+  if (!social || social.platform !== "tiktok") return null;
+  const host = social.parsed.hostname.toLowerCase();
+  if (host !== "tiktok.com" && host !== "www.tiktok.com" && host !== "m.tiktok.com") {
+    return null;
+  }
+  const match = social.parsed.pathname.match(
+    /^\/@([A-Za-z0-9._]{1,30})\/collection\/([A-Za-z0-9._%-]+)-(\d{10,24})\/?$/
+  );
+  if (!match) return null;
+  const owner = match[1];
+  let decodedSlug = match[2];
+  try {
+    decodedSlug = decodeURIComponent(match[2]);
+  } catch {
+    decodedSlug = match[2];
+  }
+  const cleanSlug = decodedSlug.slice(0, 100);
+  const collectionId = match[3];
+  return {
+    platform: "tiktok",
+    owner,
+    name: cleanSlug.replace(/[-_]+/g, " ").trim() || "TikTok Collection",
+    collectionId,
+    sourceUrl: `https://www.tiktok.com/@${owner}/collection/${encodeURIComponent(cleanSlug)}-${collectionId}`
+  };
+}
+
 const X_CITATION_HOSTS = new Set([
   "x.com",
   "www.x.com",
@@ -292,12 +603,12 @@ const X_CITATION_HOSTS = new Set([
   "www.twitter.com"
 ]);
 
-export function isSafeXCitationUrl(
+export function toSafeXCitationUrl(
   handle: string | undefined | null,
   rawUrl: string | undefined | null
-): boolean {
+): string | null {
   const uname = (handle || "").trim().replace(/^@+/, "");
-  if (!uname || !rawUrl) return false;
+  if (!uname || !rawUrl) return null;
   try {
     const u = new URL(rawUrl.trim());
     if (
@@ -305,16 +616,24 @@ export function isSafeXCitationUrl(
       u.username ||
       u.password
     ) {
-      return false;
+      return null;
     }
-    if (!X_CITATION_HOSTS.has(u.hostname.toLowerCase())) return false;
+    if (!X_CITATION_HOSTS.has(u.hostname.toLowerCase())) return null;
     const m = u.pathname.match(
-      /^\/([A-Za-z0-9_]{1,15})(?:\/status\/\d{1,25})?\/?$/
+      /^\/([A-Za-z0-9_]{1,15})(?:\/status\/(\d{1,25}))?\/?$/
     );
-    return Boolean(m && m[1].toLowerCase() === uname.toLowerCase());
+    if (!m || m[1].toLowerCase() !== uname.toLowerCase()) return null;
+    return `https://x.com/${m[1]}${m[2] ? `/status/${m[2]}` : ""}`;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isSafeXCitationUrl(
+  handle: string | undefined | null,
+  rawUrl: string | undefined | null
+): boolean {
+  return toSafeXCitationUrl(handle, rawUrl) !== null;
 }
 
 /** Normalize a Convex backend URL without trailing slashes or query/hash parts. */
@@ -341,4 +660,211 @@ export function normalizeConvexUrl(
   } catch {
     return null;
   }
+}
+
+export function isSafeProviderUrl(
+  raw: string | undefined | null,
+  allowedHosts: readonly string[]
+): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 600) return false;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== "https:" || u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    return allowedHosts.some((allowed) => {
+      const h = allowed.toLowerCase();
+      return host === h || host.endsWith(`.${h}`);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizePhoneHref(
+  raw: string | undefined | null
+): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^\+?[0-9(][0-9\s().-]{5,24}$/.test(trimmed)) return null;
+  const cleaned = trimmed.replace(/[^0-9+]/g, "");
+  if (!/^\+?[0-9]{6,20}$/.test(cleaned)) return null;
+  return `tel:${cleaned}`;
+}
+
+export type DiningPlatform =
+  | "yelp"
+  | "zomato"
+  | "opentable"
+  | "sevenrooms"
+  | "resy"
+  | "nowbookit"
+  | "tripadvisor"
+  | "foursquare";
+
+export interface ParsedDiningPlatformUrl {
+  platform: DiningPlatform;
+  sourceUrl: string;
+  extractedNameHint?: string;
+  externalId?: string;
+}
+
+const DINING_PLATFORM_HOSTS: Array<{
+  platform: DiningPlatform;
+  hosts: readonly string[];
+}> = [
+  { platform: "yelp", hosts: ["yelp.com", "yelp.com.au"] },
+  { platform: "zomato", hosts: ["zomato.com"] },
+  { platform: "opentable", hosts: ["opentable.com", "opentable.com.au"] },
+  { platform: "sevenrooms", hosts: ["sevenrooms.com"] },
+  { platform: "resy", hosts: ["resy.com"] },
+  { platform: "nowbookit", hosts: ["nowbookit.com"] },
+  { platform: "tripadvisor", hosts: ["tripadvisor.com", "tripadvisor.com.au"] },
+  { platform: "foursquare", hosts: ["foursquare.com"] }
+];
+
+function slugToHint(slug: string): string | undefined {
+  const words = slug
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\b(?:sydney|nsw|australia|reservations|restaurant|review|reviews|g\d+|d\d+)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words.length >= 2 ? words.slice(0, 80) : undefined;
+}
+
+export function parseDiningPlatformUrl(
+  raw: string
+): ParsedDiningPlatformUrl | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    parsed.username ||
+    parsed.password
+  ) {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const matchedEntry = DINING_PLATFORM_HOSTS.find((entry) =>
+    entry.hosts.some((h) => host === h || host.endsWith(`.${h}`))
+  );
+  if (!matchedEntry) return null;
+
+  const { platform } = matchedEntry;
+  const pathname = parsed.pathname.replace(/\/+$/, "");
+  if (!pathname || pathname === "/") return null;
+
+  const canonicalUrl = `https://${host}${pathname}`;
+  const segs = pathname.split("/").filter(Boolean);
+
+  if (platform === "yelp") {
+    if (segs[0] === "biz" && segs[1] && /^[A-Za-z0-9_-]{2,120}$/.test(segs[1])) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: segs[1],
+        extractedNameHint: slugToHint(segs[1])
+      };
+    }
+    return null;
+  }
+
+  if (platform === "zomato") {
+    // e.g. /sydney/single-o-surry-hills or /city/restaurant-slug
+    if (segs.length >= 2 && !["restaurants", "search", "explore"].includes(segs[1].toLowerCase())) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        extractedNameHint: slugToHint(segs[1])
+      };
+    }
+    return null;
+  }
+
+  if (platform === "opentable") {
+    if (segs[0] === "r" && segs[1]) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: parsed.searchParams.get("restref") || undefined,
+        extractedNameHint: slugToHint(segs[1])
+      };
+    }
+    if (segs[0] === "restaurant" && segs[1] === "profile" && segs[2]) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: segs[2]
+      };
+    }
+    return null;
+  }
+
+  if (platform === "sevenrooms") {
+    if (segs[0] === "reservations" && segs[1]) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: segs[1],
+        extractedNameHint: slugToHint(segs[1])
+      };
+    }
+    return null;
+  }
+
+  if (platform === "resy") {
+    const venuesIdx = segs.indexOf("venues");
+    if (venuesIdx !== -1 && segs[venuesIdx + 1]) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: segs[venuesIdx + 1],
+        extractedNameHint: slugToHint(segs[venuesIdx + 1])
+      };
+    }
+    return null;
+  }
+
+  if (platform === "nowbookit") {
+    return {
+      platform,
+      sourceUrl: canonicalUrl,
+      extractedNameHint: segs[segs.length - 1] ? slugToHint(segs[segs.length - 1]) : undefined
+    };
+  }
+
+  if (platform === "tripadvisor") {
+    const m = pathname.match(/^\/Restaurant_Review-g\d+-d(\d+)-Reviews-([A-Za-z0-9_-]+)/i);
+    if (m) {
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: m[1],
+        extractedNameHint: slugToHint(m[2])
+      };
+    }
+    return null;
+  }
+
+  if (platform === "foursquare") {
+    if (segs[0] === "v" && segs.length >= 2) {
+      const idSeg = segs[segs.length - 1];
+      const nameSeg = segs.length >= 3 ? segs[1] : undefined;
+      return {
+        platform,
+        sourceUrl: canonicalUrl,
+        externalId: /^[A-Za-z0-9]{10,40}$/.test(idSeg) ? idSeg : undefined,
+        extractedNameHint: nameSeg ? slugToHint(nameSeg) : undefined
+      };
+    }
+    return null;
+  }
+
+  return null;
 }

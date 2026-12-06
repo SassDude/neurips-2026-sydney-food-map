@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
-import { loadAtlasData } from "@/lib/venues-data";
+import { CITY_CONFIGS, parseCitySlug, type CitySlug } from "@/lib/cities";
+import { loadAtlasData, loadMultiCityAtlasData } from "@/lib/venues-data";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
@@ -9,14 +10,11 @@ import {
 } from "@/lib/catalog-filters";
 import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { computeBench } from "@/lib/bench";
-import { getSydneyClock, getSydneyOpenStatus } from "@/lib/hours";
+import { getCityClock, getCityOpenStatus } from "@/lib/hours";
 import type { Venue } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const ICC_LAT = -33.8752;
-const ICC_LNG = 151.1997;
 
 function haversineKm(
   lat1: number,
@@ -40,13 +38,14 @@ function formatDist(km: number): string {
   return `${km.toFixed(1)}km`;
 }
 
-function formatSydneyClockLabel(): string {
-  const clk = getSydneyClock();
+function formatCityClockLabel(city: CitySlug): string {
+  const clk = getCityClock(city);
   const h24 = Math.floor(clk.hourFloat);
   const mins = Math.floor((clk.hourFloat - h24) * 60);
   const suffix = h24 >= 12 ? "PM" : "AM";
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h12}:${String(mins).padStart(2, "0")} ${suffix} SYD`;
+  const code = city === "melbourne" ? "MEL" : "SYD";
+  return `${h12}:${String(mins).padStart(2, "0")} ${suffix} ${code}`;
 }
 
 function cleanText(val: string | null, maxLen: number): string {
@@ -88,30 +87,51 @@ function truncate(text: string, max: number): string {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+  const city = parseCitySlug(searchParams.get("city"));
+  const cfg = CITY_CONFIGS[city];
+  const defaultLat = cfg.center.lat;
+  const defaultLng = cfg.center.lng;
 
-  const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
-  const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
+  const latParsed = clampCoord(
+    searchParams.get("lat"),
+    cfg.bounds.minLat - 0.1,
+    cfg.bounds.maxLat + 0.1,
+    defaultLat
+  );
+  const lngParsed = clampCoord(
+    searchParams.get("lng"),
+    cfg.bounds.minLng - 0.1,
+    cfg.bounds.maxLng + 0.1,
+    defaultLng
+  );
 
   // Only read Vercel edge IP geolocation headers when running on Vercel
   const ipLat = process.env.VERCEL
     ? clampCoord(
         req.headers.get("x-vercel-ip-latitude"),
-        -34.15,
-        -33.55,
-        ICC_LAT
+        cfg.bounds.minLat,
+        cfg.bounds.maxLat,
+        defaultLat
       )
-    : { value: ICC_LAT, isCustom: false };
+    : { value: defaultLat, isCustom: false };
   const ipLng = process.env.VERCEL
     ? clampCoord(
         req.headers.get("x-vercel-ip-longitude"),
-        150.85,
-        151.45,
-        ICC_LNG
+        cfg.bounds.minLng,
+        cfg.bounds.maxLng,
+        defaultLng
       )
-    : { value: ICC_LNG, isCustom: false };
+    : { value: defaultLng, isCustom: false };
 
-  const { venues } = loadAtlasData();
+  const { venues } = loadAtlasData(city);
+  const { allVenues } = loadMultiCityAtlasData();
   const dining = venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  );
+  const allDining = allVenues.filter(
     (v) =>
       v.tier !== "hq" &&
       v.tier !== "precinct" &&
@@ -146,6 +166,7 @@ export async function GET(req: NextRequest) {
         )
         .map((p, idx) => ({
           id: p.id,
+          city,
           canonical_name: p.name,
           name: p.name,
           rank: 9000 + idx,
@@ -157,8 +178,8 @@ export async function GET(req: NextRequest) {
           last_verified_label: "Custom List Spot",
           category: p.cuisine || "Custom Spot",
           cuisine: p.cuisine || "Modern Australian",
-          neighborhood: p.neighborhood || "Sydney",
-          address: p.address || "Sydney NSW",
+          neighborhood: p.neighborhood || cfg.name,
+          address: p.address || `${cfg.name} Australia`,
           lat: p.lat!,
           lng: p.lng!,
           dist_km: 0,
@@ -182,7 +203,21 @@ export async function GET(req: NextRequest) {
             apple_maps: "https://wheresgood.food",
             tiktok_search: "https://wheresgood.food",
             instagram_direct: "https://wheresgood.food",
-            google_reviews: "https://wheresgood.food"
+            google_reviews: "https://wheresgood.food",
+            opentable_search: "https://wheresgood.food",
+            yelp_search: "https://wheresgood.food",
+            zomato_search: "https://wheresgood.food",
+            tripadvisor_search: "https://wheresgood.food",
+            foursquare_search: "https://wheresgood.food",
+            resy_search: "https://wheresgood.food",
+            broadsheet_search: "https://wheresgood.food",
+            goodfood_search: "https://wheresgood.food",
+            timeout_search: "https://wheresgood.food",
+            concrete_playground_search: "https://wheresgood.food",
+            ubereats_search: "https://wheresgood.food",
+            doordash_search: "https://wheresgood.food",
+            uber_ride: "https://wheresgood.food",
+            osm_map: "https://wheresgood.food"
           }
         }))
     : [];
@@ -190,7 +225,7 @@ export async function GET(req: NextRequest) {
   const listMatchedVenues: Venue[] = matchedList
     ? [
         ...matchedList.venueIds
-          .map((id) => dining.find((v) => v.id === id))
+          .map((id) => allDining.find((v) => v.id === id))
           .filter((v): v is Venue => Boolean(v)),
         ...listCustomVenues
       ]
@@ -201,21 +236,21 @@ export async function GET(req: NextRequest) {
   // 2. Shared ?list=<id> centroid
   // 3. Explicit ?lat & ?lng (Share Near Me link)
   // 4. Explicit ?area=<neighborhood> centroid
-  // 5. Vercel IP geolocation if request is inside Sydney
-  // 6. Default ICC Sydney / Darling Harbour anchor
+  // 5. Vercel IP geolocation if request is inside active city bounds
+  // 6. Default city hub anchor
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
   const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
-  const hasSydneyIp =
+  const hasCityIp =
     !matchedVenue &&
     !matchedList &&
     !hasExplicitGps &&
     !areaParam &&
     ipLat.isCustom &&
     ipLng.isCustom;
-  const hasCustomGps = hasExplicitGps || hasSydneyIp;
+  const hasCustomGps = !matchedVenue && (hasExplicitGps || hasCityIp);
 
-  if (hasSydneyIp) {
+  if (hasCityIp) {
     anchorLat = ipLat.value;
     anchorLng = ipLng.value;
   }
@@ -256,9 +291,9 @@ export async function GET(req: NextRequest) {
     resolvedArea = matchedVenue.neighborhood;
   }
 
-  // Enrich with live Sydney open status, RestaurantBench, and distance from final anchor
+  // Enrich with live city open status, RestaurantBench, and distance from final anchor
   const enriched = dining.map((v) => {
-    const open = getSydneyOpenStatus(v);
+    const open = getCityOpenStatus(v);
     const bench = computeBench(v);
     const distKm = haversineKm(anchorLat, anchorLng, v.lat, v.lng);
     return { venue: v, open, bench, distKm };
@@ -274,7 +309,7 @@ export async function GET(req: NextRequest) {
   if (matchedList && listMatchedVenues.length > 0) {
     pool = listMatchedVenues.map((v) => ({
       venue: v,
-      open: getSydneyOpenStatus(v),
+      open: getCityOpenStatus(v),
       bench: computeBench(v),
       distKm: haversineKm(anchorLat, anchorLng, v.lat, v.lng)
     }));
@@ -331,17 +366,17 @@ export async function GET(req: NextRequest) {
   const topThree = ranked.slice(0, 3);
   const mapDots = ranked.slice(0, 12);
 
-  // Project real Sydney lat/lng onto the 470x215 radar map canvas
+  // Project real lat/lng onto the 470x215 radar map canvas
   const mapW = 470;
   const mapH = 215;
   const maxDist = Math.max(
     1.1,
     ...topThree.map((t) => t.distKm * 1.35)
   );
-  // 1 deg lat ~= 111km, 1 deg lng at -33.87 ~= 92km
+  const kmPerLng = 111.32 * Math.cos((anchorLat * Math.PI) / 180);
   const projectPoint = (lat: number, lng: number) => {
-    const dyKm = (lat - anchorLat) * 111;
-    const dxKm = (lng - anchorLng) * 92;
+    const dyKm = (lat - anchorLat) * 111.32;
+    const dxKm = (lng - anchorLng) * kmPerLng;
     const scaleX = (mapW * 0.4) / maxDist;
     const scaleY = (mapH * 0.39) / maxDist;
     const x = Math.max(28, Math.min(mapW - 28, mapW / 2 + dxKm * scaleX));
@@ -373,11 +408,12 @@ export async function GET(req: NextRequest) {
   }
 
   // Dynamic editorial copy (Style #2: tight local open-now radar look across all links)
-  const clockLabel = formatSydneyClockLabel();
+  const clockLabel = formatCityClockLabel(city);
   const isBarMode = Boolean(matchedCuisine?.isBarFilter);
   const brandLabel = isBarMode ? "wheresgood.bar" : "wheresgood.food";
 
-  const displayArea = resolvedArea || "ICC Sydney";
+  const hubAnchorLabel = city === "melbourne" ? "Flinders St CBD" : "ICC Sydney";
+  const displayArea = resolvedArea || hubAnchorLabel;
   let headline =
     openCountNow > 0
       ? `Open near ${truncate(displayArea, 18)} right now.`
@@ -409,14 +445,14 @@ export async function GET(req: NextRequest) {
   } else if (isBarMode) {
     headline =
       openCountNow > 0
-        ? "Sydney bars open right now."
-        : "Sydney's best bars & late-night dens.";
+        ? `${cfg.name} bars open right now.`
+        : `${cfg.name}'s best bars & late-night dens.`;
     subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
     radarLabel = resolvedArea
       ? `BARS · ${resolvedArea.toUpperCase()}`
-      : "BARS · SYDNEY CBD";
+      : `BARS · ${cfg.name.toUpperCase()} CBD`;
   } else if (creatorParam) {
-    headline = `${truncate(creatorParam, 22)}'s Sydney picks.`;
+    headline = `${truncate(creatorParam, 22)}'s ${cfg.name} picks.`;
     subline = `Curated creator radar · ${openCountNow} open right now · ${clockLabel}`;
     radarLabel = "CREATOR MAP";
   } else if (cuisineParam && cuisineParam.toLowerCase() !== "all") {
@@ -427,6 +463,10 @@ export async function GET(req: NextRequest) {
 
   const coordsText = `${Math.abs(anchorLat).toFixed(3)}° S  ${anchorLng.toFixed(3)}° E`;
   const dealCount = dining.filter((v: Venue) => Boolean(v.deal)).length;
+  const badgeText =
+    city === "melbourne" ? "MELBOURNE · LIVE ATLAS" : "SYDNEY · NEURIPS 26";
+  const dealPillText =
+    dealCount > 0 ? `${dealCount} Deals · 50% Off` : "Social & Local Picks";
 
   return new ImageResponse(
     (
@@ -573,7 +613,7 @@ export async function GET(req: NextRequest) {
                   textTransform: "uppercase"
                 }}
               >
-                SYDNEY · NEURIPS 26
+                {badgeText}
               </span>
             </div>
 
@@ -654,7 +694,7 @@ export async function GET(req: NextRequest) {
                 fontWeight: 700
               }}
             >
-              {dealCount} Deals · 50% Off
+              {dealPillText}
             </div>
           </div>
         </div>
@@ -1077,9 +1117,9 @@ export async function GET(req: NextRequest) {
       height: 630,
       headers: {
         // Never cache IP-personalized radar images in shared CDN caches
-        "Cache-Control": hasSydneyIp
+        "Cache-Control": hasCityIp
           ? "private, no-store"
-          : "public, s-maxage=300, stale-while-revalidate=600"
+          : "public, max-age=120, s-maxage=300, stale-while-revalidate=600"
       }
     }
   );

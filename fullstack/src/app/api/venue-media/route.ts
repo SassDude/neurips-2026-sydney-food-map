@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { CITY_CONFIGS, normalizeCitySlug, type CitySlug } from "@/lib/cities";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readStreamTextBounded } from "@/lib/ssrf";
 import { loadAtlasData } from "@/lib/venues-data";
 
@@ -27,8 +28,8 @@ function normalizeVenueLookup(raw: string): string {
   return raw.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-function matchAtlasVenue(venueIdParam: string, nameParam: string) {
-  const { venues } = loadAtlasData();
+function matchAtlasVenue(city: CitySlug, venueIdParam: string, nameParam: string) {
+  const { venues } = loadAtlasData(city);
   const cleanId = venueIdParam.trim();
   if (cleanId) {
     const byId = venues.find(
@@ -103,13 +104,17 @@ async function searchYouTubeHtml(query: string): Promise<string> {
 
 async function fetchYouTubeVideosForVenue(
   canonicalName: string,
-  neighborhood: string
+  neighborhood: string,
+  city: CitySlug
 ): Promise<AutoPulledVideo[]> {
   const deadline = Date.now() + 12_000;
-  const baseName = canonicalName.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-  const firstNeighborhood = neighborhood.split("/")[0].trim() || "Sydney";
-  const shortsQuery = `${baseName} ${firstNeighborhood} Sydney shorts`;
-  const reviewQuery = `${baseName} ${firstNeighborhood} Sydney food review`;
+  const cityName = CITY_CONFIGS[city].name;
+  const cleanName =
+    canonicalName.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim() ||
+    canonicalName;
+  const firstNeighborhood = neighborhood.split("/")[0].trim() || cityName;
+  const shortsQuery = `${cleanName} ${firstNeighborhood} ${cityName} shorts`;
+  const reviewQuery = `${cleanName} ${firstNeighborhood} ${cityName} food review`;
 
   const [shortsRes, reviewRes] = await Promise.allSettled([
     searchYouTubeHtml(shortsQuery),
@@ -144,17 +149,33 @@ async function fetchYouTubeVideosForVenue(
     "bar",
     "grill",
     "sydney",
+    "melbourne",
     "haymarket",
     "surry",
     "hills",
     "darling",
+    "fitzroy",
+    "collingwood",
+    "carlton",
+    "richmond",
+    "south",
+    "yarra",
+    "footscray",
+    "brunswick",
+    "cbd",
+    "north",
+    "prahran",
+    "windsor",
+    "kilda",
     "restaurant",
     "eatery",
     "cafe",
     "coffee",
-    "bakery"
+    "bakery",
+    "wine",
+    "deli"
   ]);
-  const rawTokens = baseName
+  const rawTokens = cleanName
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length >= 3);
@@ -218,7 +239,7 @@ async function fetchYouTubeVideosForVenue(
  */
 export async function GET(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`venue-media:${clientIp}`, 30, 60_000);
+  const rl = await checkRateLimitDistributed(`venue-media:${clientIp}`, 30, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { videos: [] },
@@ -227,7 +248,9 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  const city = normalizeCitySlug(searchParams.get("city"));
   const venue = matchAtlasVenue(
+    city,
     searchParams.get("venueId") || "",
     searchParams.get("name") || ""
   );
@@ -236,7 +259,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ videos: [] });
   }
 
-  const cached = mediaCache.get(venue.id);
+  const cacheKey = `${city}:${venue.id}`;
+  const cached = mediaCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAt) {
     return NextResponse.json(
       { videos: cached.videos },
@@ -249,12 +273,16 @@ export async function GET(request: Request) {
   }
 
   try {
-    let pending = inflightLookups.get(venue.id);
+    let pending = inflightLookups.get(cacheKey);
     if (!pending) {
-      pending = fetchYouTubeVideosForVenue(venue.name, venue.neighborhood).finally(() => {
-        inflightLookups.delete(venue.id);
+      pending = fetchYouTubeVideosForVenue(
+        venue.name,
+        venue.neighborhood,
+        city
+      ).finally(() => {
+        inflightLookups.delete(cacheKey);
       });
-      inflightLookups.set(venue.id, pending);
+      inflightLookups.set(cacheKey, pending);
     }
 
     const videos = await pending;
@@ -262,7 +290,7 @@ export async function GET(request: Request) {
       const oldest = mediaCache.keys().next().value;
       if (oldest) mediaCache.delete(oldest);
     }
-    mediaCache.set(venue.id, { videos, expiresAt: Date.now() + CACHE_TTL_MS });
+    mediaCache.set(cacheKey, { videos, expiresAt: Date.now() + CACHE_TTL_MS });
 
     return NextResponse.json(
       { videos },

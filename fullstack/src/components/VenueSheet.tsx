@@ -5,19 +5,34 @@ import type {
   TriedEntry,
   Venue,
   VenueInstagramReel,
+  VenueIntegrationsPayload,
+  VenueReviewSnippet,
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
+import { CITY_CONFIGS } from "@/lib/cities";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { computeBench } from "@/lib/bench";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 import {
   formatHourFloat,
-  getSydneyClock,
-  getSydneyOpenStatus,
+  getCityClock,
+  getCityOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
-import { isSafeEmbedUrl, isSafeHttpUrl, isSafeXCitationUrl } from "@/lib/url-safety";
+import {
+  buildOpenTableUrl,
+  buildResyUrl,
+  buildSevenRoomsBookingUrl
+} from "@/lib/integrations";
+import {
+  isSafeEmbedUrl,
+  isSafeHttpUrl,
+  isSafeProviderUrl,
+  parseSocialUrl,
+  sanitizePhoneHref,
+  toSafeXCitationUrl
+} from "@/lib/url-safety";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -52,6 +67,7 @@ interface VenueSheetProps {
       youtube?: VenueYouTubeVideo[];
     }
   ) => void;
+  onTrackIntegrationClick?: (provider: string, venue: Venue) => void;
   onHostMeetupAtVenue: (venue: Venue) => void;
 }
 
@@ -69,11 +85,15 @@ export function VenueSheet({
   onOpenCalendarSync,
   onFilterByCreator,
   onAttachMedia,
+  onTrackIntegrationClick,
   onHostMeetupAtVenue
 }: VenueSheetProps) {
   const [socialUrl, setSocialUrl] = useState("");
   const [embedding, setEmbedding] = useState(false);
   const [autoLoading, setAutoLoading] = useState(false);
+  const [liveIntegrations, setLiveIntegrations] =
+    useState<VenueIntegrationsPayload | null>(null);
+  const [integrationsLoading, setIntegrationsLoading] = useState(false);
   const [embedMessage, setEmbedMessage] = useState<string | null>(null);
   const [bookDateTime, setBookDateTime] = useState("2026-12-08T19:00");
   const [bookGuests, setBookGuests] = useState(2);
@@ -112,10 +132,11 @@ export function VenueSheet({
   useEffect(() => {
     if (!venue) return;
     if (venue.youtube_videos.length > 0 || venue.tier === "hq") return;
+    const venueCity = venue.city || "sydney";
     let cancelled = false;
     setAutoLoading(true);
     fetch(
-      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}`
+      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}&city=${encodeURIComponent(venueCity)}`
     )
       .then((r) => r.json())
       .then((d: { videos?: VenueYouTubeVideo[] }) => {
@@ -133,24 +154,86 @@ export function VenueSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [venue?.id]);
 
+  useEffect(() => {
+    if (!venue || venue.tier === "hq" || venue.tier === "precinct") {
+      setLiveIntegrations(null);
+      return;
+    }
+    let cancelled = false;
+    setLiveIntegrations(null);
+    setIntegrationsLoading(true);
+    fetch(
+      `/api/venue-integrations?venueId=${encodeURIComponent(venue.id)}&dateTime=${encodeURIComponent(bookDateTime)}&covers=${bookGuests}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: VenueIntegrationsPayload | null) => {
+        if (!cancelled && d && d.venueId === venue.id) {
+          setLiveIntegrations(d);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIntegrationsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [venue?.id, venue?.tier, bookDateTime, bookGuests]);
+
   if (!venue) return null;
 
+  const venueCity = venue.city || "sydney";
+  const cityCfg = CITY_CONFIGS[venueCity];
   const isClosedPerm = venue.business_status === "CLOSED_PERMANENTLY";
-  const openStatus = getSydneyOpenStatus(venue);
+  const openStatus = getCityOpenStatus(venue);
   const hoursMeta = getVenueHoursMeta(venue);
-  const sydneyClock = getSydneyClock();
+  const cityClock = getCityClock(venueCity);
   const bench = computeBench(venue);
   const slotMs = Date.parse(`${bookDateTime}:00+11:00`);
   const calCheck = Number.isFinite(slotMs)
     ? checkCalendarConflict(calendarEvents, slotMs, 90)
     : { free: true };
-  const directBookUrl =
+
+  const openTableBookingUrl = buildOpenTableUrl(venue, {
+    dateTimeLocal: bookDateTime,
+    covers: bookGuests
+  });
+  const resyBookingUrl = buildResyUrl(venue, {
+    dateTimeLocal: bookDateTime,
+    covers: bookGuests
+  });
+  const sevenRoomsBookingUrl = buildSevenRoomsBookingUrl(venue.booking_url, {
+    dateTimeLocal: bookDateTime,
+    covers: bookGuests
+  });
+  const hasDedicatedBooking = Boolean(
     isSafeHttpUrl(venue.booking_url) && venue.booking_url
-      ? venue.booking_url
-      : venue.urls.google_maps_exact;
+  );
+  const directBookUrl =
+    sevenRoomsBookingUrl ||
+    (hasDedicatedBooking ? venue.booking_url! : openTableBookingUrl);
   const directBookLabel = venue.booking_provider
     ? `Reserve on ${venue.booking_provider}`
-    : "Reserve / Check Availability";
+    : "Reserve on OpenTable AU";
+
+  const yelpInfo = liveIntegrations?.yelp || venue.integrations?.yelp;
+  const zomatoInfo = liveIntegrations?.zomato || venue.integrations?.zomato;
+  const fsqInfo = liveIntegrations?.foursquare || venue.integrations?.foursquare;
+  const taInfo = liveIntegrations?.tripadvisor || venue.integrations?.tripadvisor;
+  const otInfo = liveIntegrations?.opentable || venue.integrations?.opentable;
+  const osmInfo = liveIntegrations?.osm || venue.integrations?.osm;
+
+  const mergedReviews: VenueReviewSnippet[] = [...venue.featured_reviews];
+  for (const rev of liveIntegrations?.reviews || []) {
+    const dup = mergedReviews.some(
+      (existing) =>
+        existing.source === rev.source &&
+        existing.author.toLowerCase() === rev.author.toLowerCase() &&
+        existing.snippet.slice(0, 40).toLowerCase() ===
+          rev.snippet.slice(0, 40).toLowerCase()
+    );
+    if (!dup) mergedReviews.push(rev);
+  }
 
   const totalOnPlatformVideos =
     venue.youtube_videos.length +
@@ -215,7 +298,7 @@ export function VenueSheet({
       const resp = await fetch("/api/parse-social", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: socialUrl.trim(), note: venue.name })
+        body: JSON.stringify({ url: socialUrl.trim(), note: venue.name, city: venueCity })
       });
       const data = await resp.json();
       if (!resp.ok) {
@@ -224,7 +307,7 @@ export function VenueSheet({
         onAttachMedia(venue.id, {
           tiktok: {
             videoId: data.videoId,
-            url: data.sourceUrl,
+            url: data.sourceUrl || data.embedUrl,
             embedUrl: data.embedUrl,
             author: data.authorName || "TikTok Creator",
             caption: data.caption || `${venue.name} on TikTok`,
@@ -247,7 +330,7 @@ export function VenueSheet({
         });
         setSocialUrl("");
         setEmbedMessage("Instagram Reel embedded right on this venue card.");
-      } else if (data.platform === "youtube" && data.youtubeVideoId && data.embedUrl) {
+      } else if (data.youtubeVideoId && data.embedUrl) {
         onAttachMedia(venue.id, {
           youtube: [
             {
@@ -391,7 +474,7 @@ export function VenueSheet({
             </h2>
             <p className="mt-1 text-sm text-muted">
               {venue.address} ·{" "}
-              {venue.transit_label || `${venue.walk_min}m walk from ICC`}
+              {venue.transit_label || `${venue.walk_min}m walk from ${cityCfg.hubShort}`}
             </p>
           </div>
 
@@ -479,7 +562,7 @@ export function VenueSheet({
           <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                Busyness Scrubber ({sydneyClock.formattedTime})
+                Busyness Scrubber ({cityClock.formattedTime})
               </h3>
               <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-mono text-[10px] font-bold text-accent-ink tabular">
                 {scrubHour
@@ -496,7 +579,7 @@ export function VenueSheet({
               <div className="flex items-end gap-1 h-16 pt-2">
                 {hoursMeta.busy_bars.map((val, idx) => {
                   const hourNum = 6 + idx;
-                  const isNow = hourNum === sydneyClock.hourInt;
+                  const isNow = hourNum === cityClock.hourInt;
                   const isScrub = scrubHour?.hr === hourNum;
                   const hPct = Math.max(8, val);
                   return (
@@ -610,11 +693,67 @@ export function VenueSheet({
                 href={directBookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("booking", venue)}
                 className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover"
               >
                 {directBookLabel} ({bookGuests})
               </a>
             </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-line text-[11px]">
+              <span className="font-mono text-[10px] font-bold uppercase text-muted mr-1">
+                Book via:
+              </span>
+              <a
+                href={openTableBookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("opentable", venue)}
+                className="btn-press rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 font-semibold text-accent-ink hover:border-accent"
+              >
+                OpenTable ({bookGuests}p)
+              </a>
+              <a
+                href={resyBookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("resy", venue)}
+                className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
+              >
+                Resy
+              </a>
+              {hasDedicatedBooking && (
+                <a
+                  href={sevenRoomsBookingUrl || venue.booking_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("direct_booking", venue)}
+                  className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
+                >
+                  {venue.booking_provider || "Direct Booking"}
+                </a>
+              )}
+            </div>
+
+            {otInfo?.availableSlots && otInfo.availableSlots.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                  Live OpenTable slots:
+                </span>
+                {otInfo.availableSlots.map((slot) => (
+                  <a
+                    key={slot}
+                    href={openTableBookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => onTrackIntegrationClick?.("opentable_slot", venue)}
+                    className="rounded-lg border border-matcha-border bg-matcha-soft px-2 py-0.5 font-mono text-[10.5px] font-bold text-matcha-ink hover:bg-matcha hover:text-white"
+                  >
+                    {slot}
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Tried Passport Tracker */}
@@ -692,7 +831,7 @@ export function VenueSheet({
               rel="noopener noreferrer"
               className="btn-press flex items-center justify-center rounded-xl bg-ink px-3 py-3 text-xs font-semibold text-white hover:bg-ink-2"
             >
-              Exact Pin (Google Maps)
+              Open in Google Maps
             </a>
             <a
               href={venue.urls.directions_from_here}
@@ -718,8 +857,362 @@ export function VenueSheet({
               rel="noopener noreferrer"
               className="btn-press flex items-center justify-center rounded-xl border border-line bg-surface px-3 py-3 text-xs font-semibold text-ink hover:border-ink"
             >
-              TikTok #Tag Videos
+              TikTok Places
             </a>
+          </div>
+
+          {/* Cross-Platform Ratings, OpenStreetMap Live Info, Editorial Guides & Delivery/Ride */}
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                Cross-Platform Ratings, Delivery &amp; Local Guides
+              </h3>
+              <span className="font-mono text-[10px] font-semibold text-muted">
+                {integrationsLoading
+                  ? "Checking Yelp, Zomato, OpenTable & OSM..."
+                  : osmInfo
+                    ? "OpenStreetMap Data"
+                    : "Synced Deep-Links"}
+              </span>
+            </div>
+
+            {/* 5-Platform Rating & Discovery Tiles */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              <a
+                href={
+                  isSafeProviderUrl(yelpInfo?.url, ["yelp.com", "yelp.com.au"])
+                    ? yelpInfo!.url
+                    : venue.urls.yelp_search
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("yelp", venue)}
+                className="rounded-xl border border-line bg-subtle p-2.5 hover:border-ink transition"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-ink">Yelp AU</span>
+                  {yelpInfo?.rating && (
+                    <span className="rounded-full bg-honey-soft border border-honey-border px-1.5 py-0.5 text-[10px] font-bold text-honey-ink tabular">
+                      {yelpInfo.rating.toFixed(1)}★
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10.5px] text-muted truncate">
+                  {yelpInfo?.reviewCount
+                    ? `${yelpInfo.reviewCount.toLocaleString()} reviews${yelpInfo.price ? ` · ${yelpInfo.price}` : ""}`
+                    : "Reviews & photos →"}
+                </div>
+              </a>
+
+              <a
+                href={openTableBookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("opentable", venue)}
+                className="rounded-xl border border-accent/25 bg-accent-soft/60 p-2.5 hover:border-accent transition"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-accent-ink">OpenTable</span>
+                  {otInfo?.rating && (
+                    <span className="rounded-full bg-surface border border-accent/25 px-1.5 py-0.5 text-[10px] font-bold text-accent-ink tabular">
+                      {otInfo.rating.toFixed(1)}★
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10.5px] text-accent-ink/85 truncate">
+                  Book {bookGuests}p · {bookDateTime.slice(11, 16)} →
+                </div>
+              </a>
+
+              <a
+                href={
+                  isSafeProviderUrl(zomatoInfo?.url, ["zomato.com"])
+                    ? zomatoInfo!.url
+                    : venue.urls.zomato_search
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("zomato", venue)}
+                className="rounded-xl border border-line bg-subtle p-2.5 hover:border-ink transition"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-ink">Zomato</span>
+                  {zomatoInfo?.rating ? (
+                    <span className="rounded-full bg-matcha-soft border border-matcha-border px-1.5 py-0.5 text-[10px] font-bold text-matcha-ink tabular">
+                      {zomatoInfo.rating.toFixed(1)}★
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-surface border border-line px-1.5 py-0.5 text-[9px] font-semibold text-muted">
+                      Archive
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10.5px] text-muted truncate">
+                  {zomatoInfo?.rating
+                    ? `${zomatoInfo.reviewCount || "Rated"} votes`
+                    : "Exited AU · global/archive"}
+                </div>
+              </a>
+
+              <a
+                href={
+                  isSafeProviderUrl(fsqInfo?.url, ["foursquare.com"])
+                    ? fsqInfo!.url
+                    : venue.urls.foursquare_search
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("foursquare", venue)}
+                className="rounded-xl border border-line bg-subtle p-2.5 hover:border-ink transition"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-ink">Foursquare</span>
+                  {fsqInfo?.rating && (
+                    <span className="rounded-full bg-honey-soft border border-honey-border px-1.5 py-0.5 text-[10px] font-bold text-honey-ink tabular">
+                      {fsqInfo.rating.toFixed(1)}/{fsqInfo.maxRating || 10}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10.5px] text-muted truncate">
+                  {fsqInfo?.tastes?.length
+                    ? fsqInfo.tastes.slice(0, 2).join(", ")
+                    : "City Guide & tips →"}
+                </div>
+              </a>
+
+              <a
+                href={
+                  isSafeProviderUrl(taInfo?.url, [
+                    "tripadvisor.com",
+                    "tripadvisor.com.au"
+                  ])
+                    ? taInfo!.url
+                    : venue.urls.tripadvisor_search
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("tripadvisor", venue)}
+                className="rounded-xl border border-line bg-subtle p-2.5 hover:border-ink transition"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-ink">TripAdvisor</span>
+                  {taInfo?.rating && (
+                    <span className="rounded-full bg-matcha-soft border border-matcha-border px-1.5 py-0.5 text-[10px] font-bold text-matcha-ink tabular">
+                      {taInfo.rating.toFixed(1)}/5
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-[10.5px] text-muted truncate">
+                  {taInfo?.reviewCount
+                    ? `${taInfo.reviewCount.toLocaleString()} reviews`
+                    : "Traveler rankings →"}
+                </div>
+              </a>
+
+              <a
+                href={resyBookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onTrackIntegrationClick?.("resy", venue)}
+                className="rounded-xl border border-line bg-subtle p-2.5 hover:border-ink transition"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-bold text-ink">Resy</span>
+                  <span className="rounded-full bg-surface border border-line px-1.5 py-0.5 text-[9px] font-semibold text-muted">
+                    Tables
+                  </span>
+                </div>
+                <div className="mt-1 text-[10.5px] text-muted truncate">
+                  Check {bookGuests} seats →
+                </div>
+              </a>
+            </div>
+
+            {/* Live OpenStreetMap Overpass Amenity & Contact Bar */}
+            {osmInfo && (
+              <div className="rounded-xl border border-matcha-border bg-matcha-soft/50 px-3 py-2.5 space-y-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                    OpenStreetMap Tag Info
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isSafeHttpUrl(osmInfo.website) &&
+                      osmInfo.website!.startsWith("https://") && (() => {
+                        let hostLabel = "site";
+                        try {
+                          hostLabel = new URL(osmInfo.website!).hostname.replace(/^www\./, "");
+                        } catch {
+                          return null;
+                        }
+                        return (
+                          <a
+                            href={osmInfo.website}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => onTrackIntegrationClick?.("website", venue)}
+                            className="font-semibold text-ink underline hover:text-accent"
+                          >
+                            Website (OSM · {hostLabel})
+                          </a>
+                        );
+                      })()}
+                    {sanitizePhoneHref(osmInfo.phone) && (
+                      <a
+                        href={sanitizePhoneHref(osmInfo.phone)!}
+                        onClick={() => onTrackIntegrationClick?.("phone", venue)}
+                        className="font-semibold text-ink underline hover:text-accent"
+                      >
+                        {osmInfo.phone}
+                      </a>
+                    )}
+                    {isSafeProviderUrl(osmInfo.osmUrl, ["openstreetmap.org"]) && (
+                      <a
+                        href={osmInfo.osmUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-muted underline hover:text-ink"
+                      >
+                        OSM Map
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {osmInfo.openingHours && (
+                    <span className="rounded-full bg-surface border border-matcha-border px-2 py-0.5 text-[10px] font-medium text-ink">
+                      Hours: {osmInfo.openingHours}
+                    </span>
+                  )}
+                  {osmInfo.wheelchair && osmInfo.wheelchair !== "no" && (
+                    <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-medium text-ink">
+                      Wheelchair: {osmInfo.wheelchair}
+                    </span>
+                  )}
+                  {osmInfo.outdoorSeating === "yes" && (
+                    <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-medium text-ink">
+                      Outdoor seating
+                    </span>
+                  )}
+                  {osmInfo.takeaway && osmInfo.takeaway !== "no" && (
+                    <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-medium text-ink">
+                      Takeaway
+                    </span>
+                  )}
+                  {osmInfo.delivery && osmInfo.delivery !== "no" && (
+                    <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-medium text-ink">
+                      Delivery
+                    </span>
+                  )}
+                  {osmInfo.wifi && osmInfo.wifi !== "no" && (
+                    <span className="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-medium text-ink">
+                      Wi-Fi
+                    </span>
+                  )}
+                  {(osmInfo.dietary || []).map((d) => (
+                    <span
+                      key={d}
+                      className="rounded-full bg-surface border border-matcha-border px-2 py-0.5 text-[10px] font-semibold text-matcha-ink"
+                    >
+                      {d}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Sydney Editorial Guides + Delivery & Ride Deep-Links */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-mono text-[10px] font-bold uppercase text-muted mr-0.5">
+                  Guides:
+                </span>
+                <a
+                  href={venue.urls.broadsheet_search}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("broadsheet", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Broadsheet
+                </a>
+                <a
+                  href={venue.urls.goodfood_search}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("goodfood", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Good Food
+                </a>
+                <a
+                  href={venue.urls.timeout_search}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("timeout", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Time Out
+                </a>
+                <a
+                  href={venue.urls.concrete_playground_search}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("concrete_playground", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Concrete Playground
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-mono text-[10px] font-bold uppercase text-muted mr-0.5">
+                  Order / Ride:
+                </span>
+                <a
+                  href={venue.urls.ubereats_search}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("ubereats", venue)}
+                  className="rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-1 font-semibold text-matcha-ink hover:border-matcha"
+                >
+                  Uber Eats AU
+                </a>
+                <a
+                  href={venue.urls.doordash_search}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("doordash", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
+                >
+                  DoorDash AU
+                </a>
+                <a
+                  href={venue.urls.uber_ride}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("uber_ride", venue)}
+                  className="rounded-full border border-line bg-ink px-2.5 py-1 font-semibold text-white hover:bg-ink-2"
+                >
+                  Uber Ride Here
+                </a>
+                <a
+                  href={venue.urls.apple_maps}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Apple Maps
+                </a>
+                <a
+                  href={venue.urls.osm_map}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  OpenStreetMap
+                </a>
+              </div>
+            </div>
           </div>
 
           {/* 1-Tap Crowd Verification */}
@@ -784,12 +1277,14 @@ export function VenueSheet({
                     venue.deal?.url,
                     platform === "first_table"
                       ? referralOverrides.ft
-                      : referralOverrides.ec
+                      : referralOverrides.ec,
+                    venueCity
                   );
-                  return (
+                  const safeDealHref = isSafeHttpUrl(res.url) ? res.url : undefined;
+                  return safeDealHref ? (
                     <a
                       key={platform}
-                      href={res.url}
+                      href={safeDealHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`btn-press inline-flex items-center rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
@@ -801,12 +1296,12 @@ export function VenueSheet({
                       {platform === "first_table"
                         ? res.isReferralActive
                           ? `First Table · ${HOST_REFERRAL_LABEL}`
-                          : "Book on First Table Sydney"
+                          : `Book on First Table ${cityCfg.name}`
                         : res.isReferralActive
                           ? `EatClub · ${HOST_REFERRAL_LABEL}`
                           : "View Deal on EatClub"}
                     </a>
-                  );
+                  ) : null;
                 })}
                 <button
                   type="button"
@@ -898,22 +1393,44 @@ export function VenueSheet({
               <div className="space-y-3">
                 {venue.tiktok_videos
                   .filter((v) => isSafeEmbedUrl(v.embedUrl))
-                  .map((v) => (
-                    <div
-                      key={v.videoId}
-                      className="overflow-hidden rounded-xl border border-line bg-ink"
-                    >
-                      <iframe
-                        src={v.embedUrl}
-                        title={v.caption}
-                        loading="lazy"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-[500px]"
-                        allow="encrypted-media; picture-in-picture"
-                      />
-                    </div>
-                  ))}
+                  .map((v) => {
+                    const safePostUrl = isSafeHttpUrl(v.url) ? v.url : undefined;
+                    return (
+                      <div
+                        key={v.videoId}
+                        className="overflow-hidden rounded-xl border border-line bg-ink"
+                      >
+                        <iframe
+                          src={v.embedUrl}
+                          title={v.caption || `${venue.name} TikTok review`}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-presentation"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          className="w-full h-[500px]"
+                          allow="encrypted-media; picture-in-picture"
+                        />
+                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
+                          <span className="font-medium text-ink truncate">
+                            {v.caption || `${venue.name} on TikTok`}
+                          </span>
+                          {safePostUrl ? (
+                            <a
+                              href={safePostUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent font-semibold hover:underline shrink-0"
+                            >
+                              {v.author || "@tiktok"} ↗
+                            </a>
+                          ) : (
+                            <span className="text-muted shrink-0">
+                              {v.author || "@tiktok"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
 
@@ -921,21 +1438,43 @@ export function VenueSheet({
               <div className="space-y-3">
                 {venue.instagram_reels
                   .filter((r) => isSafeEmbedUrl(r.embedUrl))
-                  .map((r) => (
-                    <div
-                      key={r.shortcode}
-                      className="overflow-hidden rounded-xl border border-line bg-surface"
-                    >
-                      <iframe
-                        src={r.embedUrl}
-                        title={r.caption}
-                        loading="lazy"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-[480px]"
-                      />
-                    </div>
-                  ))}
+                  .map((r) => {
+                    const safeReelUrl = isSafeHttpUrl(r.url) ? r.url : undefined;
+                    return (
+                      <div
+                        key={r.shortcode}
+                        className="overflow-hidden rounded-xl border border-line bg-surface"
+                      >
+                        <iframe
+                          src={r.embedUrl}
+                          title={r.caption || `${venue.name} Instagram Reel`}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-presentation"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          className="w-full h-[480px]"
+                        />
+                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
+                          <span className="font-medium text-ink truncate">
+                            {r.caption || `${venue.name} Reel`}
+                          </span>
+                          {safeReelUrl ? (
+                            <a
+                              href={safeReelUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent font-semibold hover:underline shrink-0"
+                            >
+                              {r.author || "Instagram"} ↗
+                            </a>
+                          ) : (
+                            <span className="text-muted shrink-0">
+                              {r.author || "Instagram"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
 
@@ -993,15 +1532,15 @@ export function VenueSheet({
             )}
           </div>
 
-          {venue.featured_reviews.length > 0 && (
+          {mergedReviews.length > 0 && (
             <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
               <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                Best Verified Reviews
+                Best Verified Reviews ({mergedReviews.length})
               </h3>
               <div className="space-y-2.5">
-                {venue.featured_reviews.map((rev, i) => (
+                {mergedReviews.map((rev, i) => (
                   <blockquote
-                    key={`${rev.author}-${i}`}
+                    key={`${rev.source}-${rev.author}-${i}`}
                     className="rounded-xl bg-subtle border border-line p-3 text-xs leading-relaxed text-ink"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
@@ -1011,12 +1550,24 @@ export function VenueSheet({
                           · {rev.source.toUpperCase()}
                         </span>
                       </span>
-                      {rev.rating && (
-                        <span className="inline-flex items-center gap-0.5 font-bold text-honey-ink tabular">
-                          <StarIcon className="w-3 h-3 text-honey" />
-                          {rev.rating}.0
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {rev.rating && (
+                          <span className="inline-flex items-center gap-0.5 font-bold text-honey-ink tabular">
+                            <StarIcon className="w-3 h-3 text-honey" />
+                            {rev.rating.toFixed(1)}
+                          </span>
+                        )}
+                        {isSafeHttpUrl(rev.url) && (
+                          <a
+                            href={rev.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] font-semibold text-accent underline"
+                          >
+                            source
+                          </a>
+                        )}
+                      </div>
                     </div>
                     <p className="text-muted">&ldquo;{rev.snippet}&rdquo;</p>
                   </blockquote>
@@ -1025,43 +1576,106 @@ export function VenueSheet({
             </div>
           )}
 
-          {venue.handles.length > 0 && (
-            <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
-              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                Recommended By ({venue.handles.length})
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {venue.handles.map((h) => (
-                  <div
-                    key={h.handle}
-                    className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle pl-1.5 pr-3 py-1 text-xs"
-                  >
-                    <CreatorAvatar handle={h.handle} size="sm" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFilterByCreator(h.handle);
-                        onClose();
-                      }}
-                      className="font-semibold text-ink hover:text-accent"
+          {(() => {
+            const seenHandles = new Set<string>();
+            const recommenders: Array<{
+              handle: string;
+              platform: "x" | "tiktok" | "instagram";
+              url?: string;
+            }> = [];
+            for (const h of venue.handles) {
+              const key = h.handle.toLowerCase();
+              if (!seenHandles.has(key)) {
+                seenHandles.add(key);
+                const detectedPlatform = h.url ? parseSocialUrl(h.url)?.platform : undefined;
+                const plat: "x" | "tiktok" | "instagram" =
+                  detectedPlatform === "tiktok" ||
+                  detectedPlatform === "instagram" ||
+                  detectedPlatform === "x"
+                    ? detectedPlatform
+                    : "x";
+                const validUrl =
+                  plat === "x"
+                    ? (toSafeXCitationUrl(h.handle, h.url) ?? undefined)
+                    : detectedPlatform === plat && isSafeHttpUrl(h.url)
+                      ? h.url
+                      : undefined;
+                recommenders.push({ handle: h.handle, platform: plat, url: validUrl });
+              }
+            }
+            for (const c of venue.creators) {
+              const key = c.handle.toLowerCase();
+              if (!seenHandles.has(key)) {
+                seenHandles.add(key);
+                const validUrl =
+                  c.platform === "x"
+                    ? (toSafeXCitationUrl(c.handle, c.url) ?? undefined)
+                    : isSafeHttpUrl(c.url)
+                      ? c.url
+                      : undefined;
+                recommenders.push({
+                  handle: c.handle,
+                  platform: c.platform,
+                  url: validUrl
+                });
+              }
+            }
+            if (recommenders.length === 0) return null;
+            return (
+              <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+                <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                  Recommended By ({recommenders.length})
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {recommenders.map((h) => (
+                    <div
+                      key={h.handle}
+                      className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle pl-1.5 pr-3 py-1 text-xs"
                     >
-                      {h.handle}
-                    </button>
-                    {isSafeXCitationUrl(h.handle, h.url) && (
-                      <a
-                        href={h.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] text-accent underline"
+                      <CreatorAvatar
+                        handle={h.handle}
+                        platform={h.platform}
+                        size="sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onFilterByCreator(h.handle);
+                          onClose();
+                        }}
+                        className="font-semibold text-ink hover:text-accent"
                       >
-                        {h.url.includes("/status/") ? "post" : "profile"}
-                      </a>
-                    )}
-                  </div>
-                ))}
+                        {h.handle}
+                      </button>
+                      {(() => {
+                        const citationUrl =
+                          h.platform === "x"
+                            ? toSafeXCitationUrl(h.handle, h.url)
+                            : isSafeHttpUrl(h.url)
+                              ? h.url
+                              : undefined;
+                        if (!citationUrl) return null;
+                        return (
+                          <a
+                            href={citationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] text-accent underline"
+                          >
+                            {citationUrl.includes("/status/")
+                              ? "post"
+                              : h.platform === "tiktok"
+                                ? "tiktok"
+                                : "profile"}
+                          </a>
+                        );
+                      })()}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {!venue.deal && (
             <button
@@ -1069,29 +1683,35 @@ export function VenueSheet({
               onClick={() => onHostMeetupAtVenue(venue)}
               className="btn-press w-full rounded-xl border border-ink bg-surface py-3 text-xs font-semibold text-ink hover:bg-ink hover:text-white"
             >
-              Host a NeurIPS Table Meetup at {venue.name}
+              {venueCity === "melbourne"
+                ? `Host a Group Table Meetup at ${venue.name}`
+                : `Host a NeurIPS Table Meetup at ${venue.name}`}
             </button>
           )}
         </div>
 
         {/* Sticky Mobile Bottom Action Bar */}
         <div className="sm:hidden sticky bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-2">
-          <a
-            href={venue.urls.directions_from_here}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-press flex items-center justify-center rounded-xl bg-ink py-2.5 text-xs font-bold text-white"
-          >
-            Walk There
-          </a>
-          <a
-            href={venue.urls.instagram_direct}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-press flex items-center justify-center rounded-xl bg-accent-soft py-2.5 text-xs font-bold text-accent-ink border border-accent/25"
-          >
-            Instagram
-          </a>
+          {isSafeHttpUrl(venue.urls.directions_from_here) && (
+            <a
+              href={venue.urls.directions_from_here}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press flex items-center justify-center rounded-xl bg-ink py-2.5 text-xs font-bold text-white"
+            >
+              Walk There
+            </a>
+          )}
+          {isSafeHttpUrl(venue.urls.instagram_direct) && (
+            <a
+              href={venue.urls.instagram_direct}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press flex items-center justify-center rounded-xl bg-accent-soft py-2.5 text-xs font-bold text-accent-ink border border-accent/25"
+            >
+              Instagram
+            </a>
+          )}
           <button
             type="button"
             onClick={() => onToggleSave(venue.id)}

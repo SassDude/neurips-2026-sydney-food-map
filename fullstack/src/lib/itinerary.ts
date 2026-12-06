@@ -1,3 +1,4 @@
+import { checkCalendarConflict, type CalendarBusyEvent } from "./ics.ts";
 import {
   buildGoogleMapsRouteUrl,
   escapeCdata,
@@ -22,6 +23,42 @@ const DAY_PART_ORDER: Record<DayPart, number> = {
   late: 3
 };
 
+const DAY_PART_SLOTS: Record<
+  DayPart,
+  { hour: number; minute: number; durationMinutes: number; windowLabel: string }
+> = {
+  morning: {
+    hour: 8,
+    minute: 30,
+    durationMinutes: 90,
+    windowLabel: "8:30–10:00am"
+  },
+  midday: {
+    hour: 12,
+    minute: 0,
+    durationMinutes: 90,
+    windowLabel: "12:00–1:30pm"
+  },
+  evening: {
+    hour: 18,
+    minute: 30,
+    durationMinutes: 120,
+    windowLabel: "6:30–8:30pm"
+  },
+  late: {
+    hour: 21,
+    minute: 0,
+    durationMinutes: 90,
+    windowLabel: "9:00–10:30pm"
+  }
+};
+
+export interface StopCalendarFit {
+  status: "free" | "conflict";
+  windowLabel: string;
+  conflictTitle?: string;
+}
+
 export interface ItineraryStop {
   place: ExportablePlace;
   dayPart: DayPart;
@@ -29,15 +66,59 @@ export interface ItineraryStop {
   walkFromIccMin?: number;
   walkFromPrevKm?: number;
   hoursSummary?: string;
+  calendarFit?: StopCalendarFit;
 }
 
 export interface ItineraryDay {
   dayNumber: number;
   precinct: string;
   title: string;
+  dateLabel?: string;
   stops: ItineraryStop[];
   estimatedWalkKm: number;
   googleMapsRouteUrl: string | null;
+}
+
+function resolveStartAedtDateParts(
+  startDateIso: string | undefined,
+  calendarEvents: CalendarBusyEvent[] | undefined
+): { year: number; month: number; day: number } {
+  if (startDateIso) {
+    const m = startDateIso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      return {
+        year: Number(m[1]),
+        month: Number(m[2]),
+        day: Number(m[3])
+      };
+    }
+  }
+  if (calendarEvents && calendarEvents.length > 0) {
+    const earliestMs = calendarEvents.reduce(
+      (min, ev) => (ev.startMs < min ? ev.startMs : min),
+      calendarEvents[0].startMs
+    );
+    const aedt = new Date(earliestMs + 11 * 60 * 60 * 1000);
+    return {
+      year: aedt.getUTCFullYear(),
+      month: aedt.getUTCMonth() + 1,
+      day: aedt.getUTCDate()
+    };
+  }
+  return { year: 2026, month: 12, day: 6 };
+}
+
+function formatAedtDayLabel(
+  base: { year: number; month: number; day: number },
+  dayOffset: number
+): string {
+  const d = new Date(Date.UTC(base.year, base.month - 1, base.day + dayOffset));
+  return d.toLocaleDateString("en-AU", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric"
+  });
 }
 
 const ICC_SYDNEY = { lat: -33.8752, lng: 151.1997 };
@@ -281,7 +362,12 @@ export function buildDayByDayItinerary(
     string,
     { cuisine?: string; walk_min?: number; hours_summary?: string }
   >,
-  options?: { maxDays?: number; maxStopsPerDay?: number }
+  options?: {
+    maxDays?: number;
+    maxStopsPerDay?: number;
+    calendarEvents?: CalendarBusyEvent[];
+    startDateIso?: string;
+  }
 ): ItineraryDay[] {
   if (places.length === 0) return [];
 
@@ -353,14 +439,49 @@ export function buildDayByDayItinerary(
     chunks.splice(minIdx, 1);
   }
 
+  const calEvents = options?.calendarEvents ?? [];
+  const hasCal = calEvents.length > 0;
+  const startDateParts = resolveStartAedtDateParts(
+    options?.startDateIso,
+    calEvents
+  );
+
   return chunks.map((chunk, idx) => {
     const { ordered, estimatedWalkKm } = orderStopsWithinDay(chunk.stops);
-    const route = buildGoogleMapsRouteUrl(ordered.map((s) => s.place));
+    const stopsWithCal = hasCal
+      ? ordered.map((stop) => {
+          const slot = DAY_PART_SLOTS[stop.dayPart];
+          const slotStartMs = Date.UTC(
+            startDateParts.year,
+            startDateParts.month - 1,
+            startDateParts.day + idx,
+            slot.hour - 11,
+            slot.minute
+          );
+          const check = checkCalendarConflict(
+            calEvents,
+            slotStartMs,
+            slot.durationMinutes
+          );
+          const calendarFit: StopCalendarFit = check.free
+            ? { status: "free", windowLabel: slot.windowLabel }
+            : {
+                status: "conflict",
+                windowLabel: slot.windowLabel,
+                ...(check.conflictTitle ? { conflictTitle: check.conflictTitle } : {})
+              };
+          return { ...stop, calendarFit };
+        })
+      : ordered;
+    const route = buildGoogleMapsRouteUrl(stopsWithCal.map((s) => s.place));
     return {
       dayNumber: idx + 1,
       precinct: chunk.precinct,
       title: `Day ${idx + 1}: ${chunk.precinct}`,
-      stops: ordered,
+      ...(hasCal
+        ? { dateLabel: formatAedtDayLabel(startDateParts, idx) }
+        : {}),
+      stops: stopsWithCal,
       estimatedWalkKm,
       googleMapsRouteUrl: route.url
     };
@@ -373,14 +494,20 @@ export function buildItineraryMarkdown(
 ): string {
   const lines: string[] = [`# ${listTitle} — Sydney Day-by-Day Food Itinerary`, ""];
   for (const day of days) {
+    const dateSuffix = day.dateLabel ? ` · ${day.dateLabel}` : "";
     lines.push(
-      `## ${day.title} (${day.stops.length} spots · ~${day.estimatedWalkKm.toFixed(1)} km walk)`
+      `## ${day.title}${dateSuffix} (${day.stops.length} spots · ~${day.estimatedWalkKm.toFixed(1)} km walk)`
     );
     day.stops.forEach((s, i) => {
       const walkNote =
         s.walkFromIccMin !== undefined ? ` · ~${s.walkFromIccMin}m from ICC` : "";
+      const calNote = s.calendarFit
+        ? s.calendarFit.status === "free"
+          ? ` [Free ${s.calendarFit.windowLabel}]`
+          : ` [Busy: ${s.calendarFit.conflictTitle || s.calendarFit.windowLabel}]`
+        : "";
       lines.push(
-        `${i + 1}. [${DAY_PART_LABEL[s.dayPart]}] **${s.place.name}** (${s.place.neighborhood}${walkNote}) — ${s.place.address}`
+        `${i + 1}. [${DAY_PART_LABEL[s.dayPart]}] **${s.place.name}** (${s.place.neighborhood}${walkNote})${calNote} — ${s.place.address}`
       );
     });
     if (day.googleMapsRouteUrl) {

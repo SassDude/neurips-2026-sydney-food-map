@@ -1,6 +1,10 @@
 import { getSeedPublicList } from "./seed-lists";
 import { readStreamTextBounded } from "./ssrf";
-import type { ListAttachedVideo, ListCustomPlace } from "./types";
+import type {
+  ListAttachedVideo,
+  ListCollaborator,
+  ListCustomPlace
+} from "./types";
 import { normalizeConvexUrl } from "./url-safety";
 
 export interface SharedPublicListSummary {
@@ -12,6 +16,10 @@ export interface SharedPublicListSummary {
   venueIds: string[];
   customPlaces: ListCustomPlace[];
   attachedVideos: ListAttachedVideo[];
+  collaborative?: boolean;
+  collaborators?: ListCollaborator[];
+  lastEditedByHandle?: string;
+  lastEditedAtLabel?: string;
   exportCount: number;
   lastExportedAt?: number;
 }

@@ -13,21 +13,26 @@ import type {
 } from "@/lib/types";
 import { computeBench } from "@/lib/bench";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import { CuisineIcon, StarIcon } from "./CuisineIcon";
 import { ListBuilder } from "./ListBuilder";
 import { ListExportModal } from "./ListExportModal";
 import { WatchListModal } from "./WatchListModal";
 
 export function BenchView({
+  cityName = "Sydney",
   venues,
   triedMap,
   onOpenVenue,
-  onToggleTried
+  onToggleTried,
+  onHostTable
 }: {
+  cityName?: string;
   venues: Venue[];
   triedMap: Record<string, TriedEntry>;
   onOpenVenue: (v: Venue) => void;
   onToggleTried: (venueId: string) => void;
+  onHostTable?: (v: Venue) => void;
 }) {
   const [tierFilter, setTierFilter] = useState<string>("All");
   const [cuisineFilter, setCuisineFilter] = useState<string>("All");
@@ -66,7 +71,7 @@ export function BenchView({
               wheresgood.food Composite Index (0–100)
             </span>
             <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
-              Sydney RestaurantBench Leaderboard
+              {cityName} RestaurantBench Leaderboard
             </h2>
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -79,7 +84,7 @@ export function BenchView({
           </div>
         </div>
         <p className="text-xs text-muted leading-relaxed max-w-3xl">
-          Scores every open Sydney venue on 5 transparent telemetry signals:{" "}
+          Scores every open {cityName} venue on 5 transparent telemetry signals:{" "}
           <strong>Community Recs (30)</strong> +{" "}
           <strong>Google Rating × Volume (30)</strong> +{" "}
           <strong>Online Sentiment (20)</strong> +{" "}
@@ -230,6 +235,18 @@ export function BenchView({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {onHostTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onHostTable(v);
+                      }}
+                      className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Host
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -244,7 +261,7 @@ export function BenchView({
                   >
                     {isTried ? "✓ Tried" : "Mark Tried"}
                   </button>
-                  {v.booking_url && (
+                  {isSafeHttpUrl(v.booking_url) && v.booking_url && (
                     <a
                       href={v.booking_url}
                       target="_blank"
@@ -266,6 +283,7 @@ export function BenchView({
 }
 
 export function ListsView({
+  cityName = "Sydney",
   venues,
   savedIds,
   triedMap,
@@ -285,9 +303,19 @@ export function ListsView({
   onToggleTried,
   onOpenVenue,
   onOpenCustomPlace,
+  onHostTable,
   onViewListOnMap,
-  userDisplayName
+  userDisplayName,
+  calendarEvents = [],
+  onOpenCalendarSync,
+  onOpenCollabList,
+  pendingJoinInvite,
+  onAcceptJoinInvite,
+  onDismissJoinInvite,
+  externalEditList,
+  onConsumeExternalEdit
 }: {
+  cityName?: string;
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
@@ -303,6 +331,7 @@ export function ListsView({
     customPlaces: ListCustomPlace[];
     attachedVideos: ListAttachedVideo[];
     isPublic: boolean;
+    collaborative: boolean;
   }) => Promise<boolean> | boolean | void;
   onUpdateList?: (
     listId: string,
@@ -313,6 +342,7 @@ export function ListsView({
       customPlaces: ListCustomPlace[];
       attachedVideos: ListAttachedVideo[];
       isPublic: boolean;
+      collaborative: boolean;
     }
   ) => Promise<boolean> | boolean | void;
   onDeleteList?: (listId: string) => Promise<boolean> | boolean | void;
@@ -331,16 +361,33 @@ export function ListsView({
   onToggleTried?: (venueId: string) => void;
   onOpenVenue: (v: Venue) => void;
   onOpenCustomPlace?: (place: ListCustomPlace, authorName: string) => void;
+  onHostTable?: (v: Venue) => void;
   onViewListOnMap: (
     venueIds: string[],
     customPlaces?: ListCustomPlace[]
   ) => void;
   userDisplayName: string;
+  calendarEvents?: CalendarBusyEvent[];
+  onOpenCalendarSync?: () => void;
+  onOpenCollabList?: (list: UserListItem) => void;
+  pendingJoinInvite?: { listId: string; inviteCode: string } | null;
+  onAcceptJoinInvite?: () => Promise<void> | void;
+  onDismissJoinInvite?: () => void;
+  externalEditList?: UserListItem | null;
+  onConsumeExternalEdit?: () => void;
 }) {
   const [builderSession, setBuilderSession] = useState<{
     mode: "create" | "edit" | "fork";
     list?: UserListItem;
   } | null>(null);
+  const [joiningInvite, setJoiningInvite] = useState(false);
+
+  useEffect(() => {
+    if (externalEditList) {
+      setBuilderSession({ mode: "edit", list: externalEditList });
+      onConsumeExternalEdit?.();
+    }
+  }, [externalEditList, onConsumeExternalEdit]);
   const [exportTargetId, setExportTargetId] = useState<string | null>(null);
   const [exportModalTab, setExportModalTab] = useState<"export" | "itinerary">(
     "export"
@@ -471,7 +518,7 @@ export function ListsView({
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Check off every Sydney restaurant you visit and rate it 1–5 stars.
+            Check off every {cityName} restaurant you visit and rate it 1–5 stars.
           </p>
         </div>
 
@@ -557,6 +604,57 @@ export function ListsView({
           }}
           onClose={() => setBuilderSession(null)}
         />
+      )}
+
+      {pendingJoinInvite && (
+        <section
+          aria-label="Collaborative list invitation"
+          className="rounded-2xl border-2 border-matcha bg-matcha-soft/75 p-4 sm:p-5 shadow-card flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-matcha px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+              👥 Collaborative Invite
+            </div>
+            <h3 className="font-display text-base font-bold text-ink">
+              {sharedList
+                ? `You've been invited to co-edit "${sharedList.title}"`
+                : "You've been invited to co-edit a collaborative food list"}
+            </h3>
+            <p className="text-xs text-muted">
+              {sharedList
+                ? `Created by ${sharedList.authorHandle} · Join to add & curate spots together.`
+                : "Accept the invite to join as a co-editor and collaborate on spots together."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={joiningInvite}
+              onClick={async () => {
+                if (!onAcceptJoinInvite) return;
+                setJoiningInvite(true);
+                try {
+                  await onAcceptJoinInvite();
+                } finally {
+                  setJoiningInvite(false);
+                }
+              }}
+              className="btn-press rounded-xl bg-matcha px-4 py-2 text-xs font-bold text-white hover:bg-matcha/90 disabled:opacity-50"
+            >
+              {joiningInvite ? "Joining..." : "Join as Co-Editor"}
+            </button>
+            {onDismissJoinInvite && (
+              <button
+                type="button"
+                disabled={joiningInvite}
+                onClick={onDismissJoinInvite}
+                className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-muted hover:text-ink"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        </section>
       )}
 
       {sharedList && (
@@ -651,6 +749,57 @@ export function ListsView({
         </section>
       )}
 
+      {savedIds.size > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
+              Your Saved Places ({savedIds.size})
+            </h3>
+            <button
+              type="button"
+              onClick={() => onViewListOnMap(Array.from(savedIds))}
+              className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+            >
+              Show Saved on Map
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from(savedIds).map((id) => {
+              const v = venueMap.get(id);
+              if (!v) return null;
+              return (
+                <article
+                  key={v.id}
+                  onClick={() => onOpenVenue(v)}
+                  className="hover-lift rounded-2xl border border-line bg-surface p-3.5 shadow-card cursor-pointer flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-display text-sm font-bold text-ink truncate">
+                      {v.name}
+                    </div>
+                    <div className="text-[11px] text-muted truncate">
+                      {v.cuisine} · {v.neighborhood}
+                    </div>
+                  </div>
+                  {onHostTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onHostTable(v);
+                      }}
+                      className="btn-press shrink-0 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      Host
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {triedEntries.length > 0 && (
         <div className="space-y-3">
           <h3 className="font-display text-sm font-bold text-ink">
@@ -721,6 +870,8 @@ export function ListsView({
             const isOwned =
               Boolean(list.isOwner) ||
               (!list.id.startsWith("seed-") && list.id.startsWith("list-"));
+            const canEdit = Boolean(list.canEdit ?? isOwned);
+            const collabCount = list.collaborators?.length ?? 0;
             const isTrending = trendingIds.has(list.id);
             const attachedCount = list.attachedVideos?.length ?? 0;
             const atlasVideoCount = list.venueIds.reduce((acc, vid) => {
@@ -761,6 +912,11 @@ export function ListsView({
                       >
                         {list.isPublic ? "Public List" : "Private"}
                       </span>
+                      {list.collaborative && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 tabular">
+                          👥 Collab{collabCount > 0 ? ` (${collabCount + 1})` : ""}
+                        </span>
+                      )}
                       {isTrending && (
                         <span className="rounded-full bg-honey-soft text-honey-ink border border-honey-border px-2 py-0.5">
                           🔥 Trending
@@ -793,6 +949,15 @@ export function ListsView({
                       <span className="text-muted">
                         by {list.authorHandle} · {totalSpots} spots
                       </span>
+                      {list.lastEditedByHandle &&
+                        list.lastEditedByHandle !== list.authorHandle && (
+                          <span className="text-muted/85 lowercase font-medium">
+                            · edited by {list.lastEditedByHandle}
+                            {list.lastEditedAtLabel
+                              ? ` (${list.lastEditedAtLabel})`
+                              : ""}
+                          </span>
+                        )}
                     </div>
                     <h4 className="font-display text-base font-bold text-ink">
                       {list.title}
@@ -824,6 +989,7 @@ export function ListsView({
                         key={vid}
                         type="button"
                         onClick={() => onOpenVenue(v)}
+                        title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
                         className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
                       >
                         {v.name}
@@ -873,17 +1039,28 @@ export function ListsView({
                   >
                     Remix
                   </button>
+                  {(isOwned || list.isCollaborator) && onOpenCollabList && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCollabList(list)}
+                      className="btn-press rounded-xl border border-matcha-border bg-matcha-soft/70 px-2.5 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                    >
+                      Collaborate
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBuilderSession({ mode: "edit", list })
+                      }
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Edit
+                    </button>
+                  )}
                   {isOwned && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setBuilderSession({ mode: "edit", list })
-                        }
-                        className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
-                      >
-                        Edit
-                      </button>
                       {confirmDeleteId === list.id ? (
                         <button
                           type="button"
@@ -942,6 +1119,8 @@ export function ListsView({
         list={exportTarget}
         venues={venues}
         exportHistory={exportHistory}
+        calendarEvents={calendarEvents}
+        onOpenCalendarSync={onOpenCalendarSync}
         initialTab={exportModalTab}
         onClose={() => setExportTargetId(null)}
         onExportTracked={onTrackListExport}

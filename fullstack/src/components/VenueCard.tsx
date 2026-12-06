@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import type { Venue } from "@/lib/types";
-import { getSydneyOpenStatus } from "@/lib/hours";
+import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
@@ -14,6 +14,7 @@ interface VenueCardProps {
   index?: number;
   onToggleSave: (venueId: string) => void;
   onToggleTried?: (venueId: string) => void;
+  onHostTable?: (venue: Venue) => void;
   onOpen: (venue: Venue) => void;
   distanceLabel?: string;
 }
@@ -25,15 +26,20 @@ export function VenueCard({
   index = 0,
   onToggleSave,
   onToggleTried,
+  onHostTable,
   onOpen,
   distanceLabel
 }: VenueCardProps) {
   const [poppingSave, setPoppingSave] = useState(false);
   const [poppingTried, setPoppingTried] = useState(false);
   const isClosedPerm = venue.business_status === "CLOSED_PERMANENTLY";
-  const openStatus = getSydneyOpenStatus(venue);
+  const openStatus = getCityOpenStatus(venue);
   const bench = computeBench(venue);
   const uniqueHandles = venue.handles.slice(0, 3);
+  const videoCount =
+    venue.youtube_videos.length +
+    venue.tiktok_videos.length +
+    venue.instagram_reels.length;
 
   const photoBadge = isClosedPerm ? (
     <span className="rounded-full bg-closed-soft border border-closed-border px-2 py-0.5 text-[10px] font-bold text-closed-ink">
@@ -200,6 +206,11 @@ export function VenueCard({
               {venue.citations}x rec{venue.citations > 1 ? "s" : ""}
             </span>
           )}
+          {videoCount > 0 && (
+            <span className="rounded-md bg-accent-soft border border-accent/25 px-1.5 py-0.5 font-semibold text-accent-ink tabular">
+              {videoCount} video{videoCount > 1 ? "s" : ""}
+            </span>
+          )}
           {venue.google_rating && (
             <span className="inline-flex items-center gap-1 rounded-md bg-honey-soft border border-honey-border px-1.5 py-0.5 font-bold text-honey-ink tabular">
               <StarIcon className="w-3 h-3 text-honey" />
@@ -220,6 +231,18 @@ export function VenueCard({
               }`}
             >
               {tried ? "✓ Tried" : "+ Tried"}
+            </button>
+          )}
+          {onHostTable && !isClosedPerm && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onHostTable(venue);
+              }}
+              className="btn-press rounded-md px-2 py-0.5 font-semibold border bg-surface text-muted border-line hover:border-ink hover:text-ink"
+            >
+              + Host
             </button>
           )}
         </div>

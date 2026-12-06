@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import type { CalendarBusyEvent } from "@/lib/ics";
 import type {
   ListExportFormat,
   ListExportLogEntry,
@@ -49,6 +50,8 @@ export function ListExportModal({
   list,
   venues,
   exportHistory,
+  calendarEvents = [],
+  onOpenCalendarSync,
   initialTab = "export",
   onClose,
   onExportTracked
@@ -56,6 +59,8 @@ export function ListExportModal({
   list: UserListItem | null;
   venues: Venue[];
   exportHistory: ListExportLogEntry[];
+  calendarEvents?: CalendarBusyEvent[];
+  onOpenCalendarSync?: () => void;
   initialTab?: "export" | "itinerary";
   onClose: () => void;
   onExportTracked: (
@@ -118,9 +123,10 @@ export function ListExportModal({
     if (exportBundle.places.length === 0) return [];
     return buildDayByDayItinerary(exportBundle.places, venueMetaMap, {
       maxDays,
-      maxStopsPerDay: 5
+      maxStopsPerDay: 5,
+      calendarEvents
     });
-  }, [exportBundle.places, venueMetaMap, maxDays]);
+  }, [exportBundle.places, venueMetaMap, maxDays, calendarEvents]);
 
   const routeInfo = useMemo(
     () => buildGoogleMapsRouteUrl(exportBundle.places),
@@ -318,6 +324,40 @@ export function ListExportModal({
               </div>
             </div>
 
+            {calendarEvents.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-matcha-border bg-matcha-soft/60 px-3 py-2 text-[11px] text-matcha-ink">
+                <span>
+                  ✓ Matched against <strong>{calendarEvents.length}</strong> synced calendar event{calendarEvents.length === 1 ? "" : "s"}
+                </span>
+                {onOpenCalendarSync && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenCalendarSync();
+                    }}
+                    className="font-semibold underline hover:text-ink"
+                  >
+                    Update .ics
+                  </button>
+                )}
+              </div>
+            ) : onOpenCalendarSync ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/40 px-3 py-2 text-[11px] text-muted">
+                <span>See free vs busy dinner/lunch slots on each stop.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenCalendarSync();
+                  }}
+                  className="font-semibold text-accent underline"
+                >
+                  Sync .ics Calendar →
+                </button>
+              </div>
+            ) : null}
+
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
               {itineraryDays.map((day) => (
                 <div
@@ -328,6 +368,11 @@ export function ListExportModal({
                     <div>
                       <div className="text-xs font-bold text-ink">
                         {day.title}
+                        {day.dateLabel ? (
+                          <span className="ml-1.5 font-normal text-muted">
+                            · {day.dateLabel}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="text-[11px] text-muted">
                         {day.stops.length} stop{day.stops.length === 1 ? "" : "s"} · ~{day.estimatedWalkKm.toFixed(1)} km walk
@@ -356,7 +401,7 @@ export function ListExportModal({
                     {day.stops.map((stop, sIdx) => (
                       <span
                         key={stop.place.id}
-                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] text-ink"
+                        className="inline-flex flex-wrap items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] text-ink"
                       >
                         <span className="font-mono text-[9.5px] font-bold uppercase text-accent">
                           {DAY_PART_LABEL[stop.dayPart]}
@@ -364,6 +409,20 @@ export function ListExportModal({
                         <span className="font-semibold">
                           {sIdx + 1}. {stop.place.name}
                         </span>
+                        {stop.calendarFit && (
+                          <span
+                            title={stop.calendarFit.conflictTitle || stop.calendarFit.windowLabel}
+                            className={`rounded-full px-1.5 py-0.2 font-mono text-[9.5px] font-bold ${
+                              stop.calendarFit.status === "free"
+                                ? "bg-matcha-soft text-matcha-ink border border-matcha-border"
+                                : "bg-honey-soft text-honey-ink border border-honey-border"
+                            }`}
+                          >
+                            {stop.calendarFit.status === "free"
+                              ? `✓ Free ${stop.calendarFit.windowLabel}`
+                              : `⚠ Busy: ${(stop.calendarFit.conflictTitle || stop.calendarFit.windowLabel).slice(0, 22)}`}
+                          </span>
+                        )}
                       </span>
                     ))}
                   </div>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { PwaProvider } from "@/components/PwaManager";
 import "./globals.css";
 
 const caveat = Caveat({
@@ -33,33 +34,33 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://wheresgood.food"),
   title: {
-    default: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
+    default: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     template: "%s | wheresgood.food"
   },
   description:
-    "Find where's actually good in Sydney right now: 156 verified spots, RestaurantBench 0-100 ratings, live opening & busy hours, auto-pulled video reviews, Tried passport, upvotable lists, calendar sync, and 14 First Table & EatClub deals.",
+    "Find where's actually good in Sydney & Melbourne right now: verified restaurants, cafes & bars, RestaurantBench 0-100 ratings, live opening & busy hours, TikTok & YouTube video reviews, Tried passport, upvotable lists, and First Table & EatClub deals.",
   applicationName: "wheresgood.food",
   openGraph: {
     type: "website",
     url: "https://wheresgood.food",
     siteName: "wheresgood.food",
-    title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
+    title: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     description:
-      "156 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
+      "Verified Sydney & Melbourne restaurants, cafes & bars: RestaurantBench scores, live hours, TikTok & YouTube video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
     images: [
       {
         url: "/og-preview.png",
         width: 1200,
         height: 630,
-        alt: "wheresgood.food — Find where's actually good in Sydney (NeurIPS 2026 Live Food Atlas)"
+        alt: "wheresgood.food — Find where's actually good in Sydney & Melbourne (NeurIPS 2026 Live Food Atlas)"
       }
     ]
   },
   twitter: {
     card: "summary_large_image",
-    title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
+    title: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     description:
-      "156 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
+      "Verified Sydney & Melbourne spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
     images: ["/og-preview.png"]
   },
   appleWebApp: {
@@ -80,7 +81,9 @@ export default function RootLayout({
       className={`${caveat.variable} ${jakarta.variable} ${display.variable} ${mono.variable}`}
     >
       <body className="font-sans antialiased">
-        <ConvexClientProvider>{children}</ConvexClientProvider>
+        <ConvexClientProvider>
+          <PwaProvider>{children}</PwaProvider>
+        </ConvexClientProvider>
         <Analytics />
       </body>
     </html>

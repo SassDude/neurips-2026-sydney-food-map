@@ -24,6 +24,7 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,9 +38,10 @@ import build_site
 TWITTER_EPOCH_MS = 1288834974657
 DEFAULT_LOOKBACK_DAYS = 10
 
-VALID_X_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
-VALID_TWEET_ID_RE = re.compile(r"^\d{1,25}$")
+VALID_X_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$", re.ASCII)
+VALID_TWEET_ID_RE = re.compile(r"^[0-9]{1,20}$", re.ASCII)
 X_API_V2_PREFIX = "https://api.twitter.com/2/"
+MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024
 
 SATIRE_PATTERNS = [
     r"\bmcdonald'?s\b.*\bmacca'?s\b.*\bfine dining\b",
@@ -142,17 +144,21 @@ def normalize_handle(handle: str) -> str:
 
 
 def snowflake_to_utc(tid: str) -> datetime.datetime | None:
-    if not str(tid).isdigit():
+    s = str(tid or "")
+    if len(s) > 20 or not (s.isascii() and s.isdigit()):
         return None
-    val = int(tid)
+    val = int(s)
     if val < (1 << 22):
         return None
     ts_ms = (val >> 22) + TWITTER_EPOCH_MS
-    return datetime.datetime.fromtimestamp(ts_ms / 1000.0, tz=datetime.timezone.utc)
+    try:
+        return datetime.datetime.fromtimestamp(ts_ms / 1000.0, tz=datetime.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def extract_tweet_id_from_url(url: str) -> str | None:
-    m = re.search(r"/status/(\d+)", str(url or ""))
+    m = re.search(r"/status/([0-9]{1,20})(?:[/?#]|$)", str(url or ""), re.ASCII)
     return m.group(1) if m else None
 
 
@@ -163,15 +169,17 @@ def is_satire(text: str) -> bool:
 
 def _is_safe_external_http_url(raw: str, include_tco: bool = False) -> bool:
     """Allow only public http/https URLs without credentials, loopback, link-local, or X hosts."""
+    if not isinstance(raw, str) or any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        return False
     try:
         parsed = urllib.parse.urlparse(raw)
     except Exception:
         return False
     if parsed.scheme.lower() not in ("http", "https"):
         return False
-    if parsed.username or parsed.password:
+    if parsed.username or parsed.password or "@" in (parsed.netloc or "") or "\\" in (parsed.netloc or ""):
         return False
-    host = (parsed.hostname or "").lower().strip("[]")
+    host = (parsed.hostname or "").lower().strip("[]").rstrip(".")
     if not host or host in X_INTERNAL_HOSTS or host in LOCAL_BLOCKED_HOSTS:
         return False
     if host.endswith(".local") or host.endswith(".localhost") or host.endswith(".internal"):
@@ -180,17 +188,32 @@ def _is_safe_external_http_url(raw: str, include_tco: bool = False) -> bool:
         return False
     if host.startswith("127.") or host.startswith("169.254."):
         return False
+    raw_labels = host.split(".")
+    if any(lbl.startswith(("0x", "0X")) for lbl in raw_labels):
+        return False
+    if host.isascii() and raw_labels and all(lbl.isdigit() for lbl in raw_labels):
+        if len(raw_labels) != 4 or any(len(lbl) > 1 and lbl.startswith("0") for lbl in raw_labels):
+            return False
     try:
         addr = ipaddress.ip_address(host)
-        if (
-            addr.is_loopback
-            or addr.is_private
-            or addr.is_link_local
-            or addr.is_reserved
-            or addr.is_multicast
-            or addr.is_unspecified
-        ):
-            return False
+        mapped = getattr(addr, "ipv4_mapped", None)
+        sixtofour = getattr(addr, "sixtofour", None)
+        nat64 = (
+            ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+            if addr.version == 6 and addr in ipaddress.IPv6Network("64:ff9b::/96")
+            else None
+        )
+        for check_ip in (addr, mapped, sixtofour, nat64):
+            if check_ip is not None and (
+                not check_ip.is_global
+                or check_ip.is_loopback
+                or check_ip.is_private
+                or check_ip.is_link_local
+                or check_ip.is_reserved
+                or check_ip.is_multicast
+                or check_ip.is_unspecified
+            ):
+                return False
     except ValueError:
         pass
     return True
@@ -292,9 +315,13 @@ def _x_api_get(url: str, bearer_token: str) -> dict | None:
     )
     try:
         with NO_REDIRECT_OPENER.open(req, timeout=20) as r:
-            return json.loads(r.read().decode("utf-8"))
+            raw_bytes = r.read(MAX_API_RESPONSE_BYTES + 1)
+            if len(raw_bytes) > MAX_API_RESPONSE_BYTES:
+                print(f"X API response exceeded {MAX_API_RESPONSE_BYTES} byte limit for {url[:80]}")
+                return None
+            return json.loads(raw_bytes.decode("utf-8"))
     except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="ignore")[:300]
+        body = e.read(4096).decode("utf-8", errors="ignore")[:300]
         print(f"X API HTTP {e.code} for {url[:80]}: {body}")
         return None
     except Exception as e:
@@ -303,11 +330,18 @@ def _x_api_get(url: str, bearer_token: str) -> dict | None:
 
 
 def _parse_x_api_payload(payload: dict) -> list[dict]:
+    if not isinstance(payload, dict):
+        return []
     users = {}
-    for u in payload.get("includes", {}).get("users", []):
-        users[u["id"]] = u.get("username", "unknown")
+    includes = payload.get("includes") or {}
+    if isinstance(includes, dict):
+        for u in includes.get("users") or []:
+            if isinstance(u, dict) and "id" in u:
+                users[u["id"]] = u.get("username", "unknown")
     out = []
-    for t in payload.get("data", []):
+    for t in payload.get("data") or []:
+        if not isinstance(t, dict) or t.get("id") is None:
+            continue
         tid = str(t["id"])
         uname = users.get(t.get("author_id"), "unknown")
         identity = sanitize_x_identity(uname, tid)
@@ -366,9 +400,14 @@ def fetch_x_api_v2(
         if not payload:
             continue
         parsed = _parse_x_api_payload(payload)
-        numeric_ids = [int(p["id"]) for p in parsed if str(p["id"]).isdigit()]
+        numeric_ids = [
+            int(str(p["id"]).strip())
+            for p in parsed
+            if VALID_TWEET_ID_RE.fullmatch(str(p["id"]).strip())
+        ]
         if numeric_ids:
-            prev = int(updated_watermarks[query]) if str(updated_watermarks.get(query, "")).isdigit() else 0
+            prev_raw = str(updated_watermarks.get(query, "")).strip()
+            prev = int(prev_raw) if VALID_TWEET_ID_RE.fullmatch(prev_raw) else 0
             updated_watermarks[query] = str(max(prev, max(numeric_ids)))
         for p in parsed:
             tweets[p["id"]] = p
@@ -461,9 +500,36 @@ def load_watch_state(data_dir: pathlib.Path) -> dict:
     return {"conversations": {}, "classified_non_venue_tweets": {}}
 
 
+def _atomic_write_text(path: pathlib.Path, content: str) -> None:
+    """Write UTF-8 text via a temporary file in the same directory and os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=str(path.parent),
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = pathlib.Path(f.name)
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
 def save_watch_state(data_dir: pathlib.Path, watch_state: dict) -> None:
     watch_path = data_dir / "watch_conversations.json"
-    watch_path.write_text(json.dumps(watch_state, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(watch_path, json.dumps(watch_state, indent=2, ensure_ascii=False))
 
 
 def load_sync_state(data_dir: pathlib.Path) -> dict:
@@ -478,7 +544,7 @@ def load_sync_state(data_dir: pathlib.Path) -> dict:
 
 def save_sync_state(data_dir: pathlib.Path, state: dict) -> None:
     state_path = data_dir / "sync_state.json"
-    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(state_path, json.dumps(state, indent=2, ensure_ascii=False))
 
 
 def _normalize_post_bundle(item: dict) -> tuple[dict | None, list[dict]]:
@@ -496,6 +562,25 @@ def _normalize_post_bundle(item: dict) -> tuple[dict | None, list[dict]]:
     return root, replies
 
 
+MAX_QUEUED_TEXT_CHARS = 4000
+
+
+def _resolve_approved_venues(post_dict: dict, text: str, venues: list, venues_by_id: dict) -> list:
+    """Resolve venue matches from full text plus catalog-validated queued venue IDs on explicit approval."""
+    resolved = list(match_venues_in_text(text, venues))
+    seen_ids = {v.get("id") for v in resolved if v.get("id")}
+    raw_ids = post_dict.get("matched_venue_ids")
+    if isinstance(raw_ids, list):
+        for vid in raw_ids:
+            if not isinstance(vid, str) or vid in seen_ids:
+                continue
+            venue = venues_by_id.get(vid)
+            if venue and venue.get("tier") not in ("hq", "precinct"):
+                resolved.append(venue)
+                seen_ids.add(vid)
+    return resolved
+
+
 def sync_posts(
     posts: list,
     approve_direct: bool = False,
@@ -511,6 +596,7 @@ def sync_posts(
     master = json.loads(master_path.read_text(encoding="utf-8"))
     seen = set(str(x) for x in master.get("seen_tweet_ids", []))
     venues = master["venues"]
+    venues_by_id = {v["id"]: v for v in venues if isinstance(v.get("id"), str)}
 
     pending_path = target_dir / "pending_review.json"
     pending = json.loads(pending_path.read_text(encoding="utf-8")) if pending_path.exists() else []
@@ -569,11 +655,12 @@ def sync_posts(
                 continue
 
             matched = match_venues_in_text(text, venues)
-            expand_needed, reason = needs_conversation_expansion(root, matched)
 
             if approve_direct:
-                if matched:
-                    for v in matched:
+                approved_matched = _resolve_approved_venues(root, text, venues, venues_by_id)
+                expand_needed, reason = needs_conversation_expansion(root, approved_matched)
+                if approved_matched:
+                    for v in approved_matched:
                         if credit_venue_handle(v, handle, url):
                             new_mentions += 1
                             thread_credited = True
@@ -585,14 +672,14 @@ def sync_posts(
 
                 if expand_needed and not replies:
                     status = "pending_external_guide" if reason == "external_guide" else "pending_expansion"
-                    ext_urls = extract_external_urls(root, include_unexpanded_tco=(not matched))
+                    ext_urls = extract_external_urls(root, include_unexpanded_tco=(not approved_matched))
                     existing = conversations.get(tid) or {}
                     conversations[tid] = {
                         "id": tid,
                         "conversation_id": conv_id,
                         "handle": handle,
                         "url": url,
-                        "text": text[:400],
+                        "text": text[:MAX_QUEUED_TEXT_CHARS],
                         "reason": reason,
                         "external_urls": ext_urls or existing.get("external_urls") or [],
                         "status": existing.get("status") if existing.get("status") == "expanded" else status,
@@ -604,13 +691,13 @@ def sync_posts(
                     if conversations[tid]["status"] != "expanded":
                         watched_threads += 1
                     seen.add(tid)
-                elif not matched and not replies:
+                elif not approved_matched and not replies:
                     if tid not in pending_ids:
                         pending.append({
                             "id": tid,
                             "handle": handle,
                             "url": url,
-                            "text": text[:400],
+                            "text": text[:MAX_QUEUED_TEXT_CHARS],
                             "matched_venue_ids": [],
                             "status": "pending_review",
                             "discovered_utc": now_utc.isoformat(),
@@ -618,9 +705,10 @@ def sync_posts(
                         pending_ids.add(tid)
                         queued_for_review += 1
                         pending_changed = True
-                elif replies and not matched:
+                elif replies and not approved_matched:
                     seen.add(tid)
             else:
+                expand_needed, reason = needs_conversation_expansion(root, matched)
                 if expand_needed and not replies:
                     status = "pending_external_guide" if reason == "external_guide" else "pending_expansion"
                     ext_urls = extract_external_urls(root, include_unexpanded_tco=(not matched))
@@ -630,7 +718,7 @@ def sync_posts(
                         "conversation_id": conv_id,
                         "handle": handle,
                         "url": url,
-                        "text": text[:400],
+                        "text": text[:MAX_QUEUED_TEXT_CHARS],
                         "reason": reason,
                         "external_urls": ext_urls or existing.get("external_urls") or [],
                         "status": existing.get("status") if existing.get("status") == "expanded" else status,
@@ -647,7 +735,7 @@ def sync_posts(
                             "id": tid,
                             "handle": handle,
                             "url": url,
-                            "text": text[:400],
+                            "text": text[:MAX_QUEUED_TEXT_CHARS],
                             "matched_venue_ids": [v["id"] for v in matched],
                             "status": "pending_review",
                             "discovered_utc": now_utc.isoformat(),
@@ -684,12 +772,12 @@ def sync_posts(
                             watch_changed = True
                         continue
                     credit_handle = handle if rhandle.lower() == handle.lower() else rhandle
-                    rmatched = match_venues_in_text(rtext, venues)
-                    for v in rmatched:
+                    approved_rmatched = _resolve_approved_venues(r, rtext, venues, venues_by_id)
+                    for v in approved_rmatched:
                         if credit_venue_handle(v, credit_handle, rurl):
                             new_mentions += 1
                             reply_credited = True
-                    if not rmatched:
+                    if not approved_rmatched:
                         classified[rid] = {
                             "id": rid,
                             "handle": rhandle,
@@ -710,7 +798,7 @@ def sync_posts(
                     "conversation_id": conv_id,
                     "handle": handle,
                     "url": url,
-                    "text": (text or existing.get("text") or "")[:400],
+                    "text": (text or existing.get("text") or "")[:MAX_QUEUED_TEXT_CHARS],
                     "reason": existing.get("reason") or "comments_or_thread_teaser",
                     "external_urls": extract_external_urls(root) or existing.get("external_urls") or [],
                     "status": "expanded",
@@ -754,7 +842,7 @@ def sync_posts(
                             "conversation_id": conv_id,
                             "handle": rhandle,
                             "url": rurl,
-                            "text": rtext[:400],
+                            "text": rtext[:MAX_QUEUED_TEXT_CHARS],
                             "matched_venue_ids": [v["id"] for v in rmatched],
                             "status": "pending_review",
                             "discovered_utc": now_utc.isoformat(),
@@ -769,7 +857,7 @@ def sync_posts(
                     "conversation_id": conv_id,
                     "handle": handle,
                     "url": url,
-                    "text": (text or existing.get("text") or "")[:400],
+                    "text": (text or existing.get("text") or "")[:MAX_QUEUED_TEXT_CHARS],
                     "reason": existing.get("reason") or "comments_or_thread_teaser",
                     "external_urls": extract_external_urls(root) or existing.get("external_urls") or [],
                     "status": existing.get("status") if existing.get("status") == "expanded" else "pending_review_replies",
@@ -787,11 +875,11 @@ def sync_posts(
     master["last_synced_utc"] = now_iso
     master["last_synced_label"] = sydney_now.strftime("%b %d, %Y").replace(" 0", " ")
 
-    master_path.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(master_path, json.dumps(master, indent=2, ensure_ascii=False))
     if watch_changed or (target_dir / "watch_conversations.json").exists():
         save_watch_state(target_dir, watch_state)
     if pending_changed or pending_path.exists():
-        pending_path.write_text(json.dumps(pending, indent=2, ensure_ascii=False), encoding="utf-8")
+        _atomic_write_text(pending_path, json.dumps(pending, indent=2, ensure_ascii=False))
 
     return {
         "new_threads": new_threads,
@@ -808,6 +896,7 @@ def expand_watched_conversations(
     bearer_token: str,
     approve_direct: bool = False,
     data_dir: pathlib.Path | None = None,
+    max_conversations: int = 20,
 ) -> dict:
     """Fetch replies for non-expanded comment/thread entries in watch_conversations.json."""
     target_dir = data_dir or DATA_DIR
@@ -816,7 +905,7 @@ def expand_watched_conversations(
     to_expand = [
         c for c in conversations.values()
         if c.get("status") == "pending_expansion"
-    ]
+    ][: max(1, int(max_conversations))]
     if not to_expand:
         return {"checked": 0, "new_threads": 0, "new_mentions": 0}
 

@@ -6,6 +6,7 @@ import { CuisineIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
 interface CommandFilterBarProps {
+  cityName?: string;
   filters: FilterState;
   onChange: (next: FilterState) => void;
   cuisines: string[];
@@ -36,6 +37,7 @@ const DIET_LABELS: Record<string, string> = {
 };
 
 export function CommandFilterBar({
+  cityName = "Sydney",
   filters,
   onChange,
   cuisines,
@@ -415,7 +417,7 @@ export function CommandFilterBar({
               >
                 <div className="flex items-center justify-between mb-3">
                   <strong className="text-xs font-bold text-ink">
-                    Refine Sydney Atlas
+                    Refine {cityName} Atlas
                   </strong>
                   <button
                     type="button"
@@ -529,6 +531,7 @@ export function CommandFilterBar({
                       <option value="tiktok">TikTok</option>
                       <option value="instagram">Instagram</option>
                       <option value="deal">EatClub / First Table</option>
+                      <option value="bookable">Direct / OpenTable Booking</option>
                     </select>
                   </label>
 
@@ -672,7 +675,7 @@ export function CommandFilterBar({
             <div className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold text-ink">
-                Filter Sydney Spots
+                Filter {cityName} Spots
               </h3>
               <button
                 type="button"
@@ -772,6 +775,7 @@ export function CommandFilterBar({
                   <option value="tiktok">TikTok</option>
                   <option value="instagram">Instagram</option>
                   <option value="deal">EatClub / First Table</option>
+                  <option value="bookable">Direct / OpenTable Booking</option>
                 </select>
               </label>
             </div>
@@ -833,7 +837,7 @@ export function CommandFilterBar({
               onClick={() => setMobileDrawerOpen(false)}
               className="w-full rounded-2xl bg-ink py-3.5 text-sm font-bold text-white"
             >
-              Show {totalMatching} Sydney Spots
+              Show {totalMatching} {cityName} Spots
             </button>
           </div>
         </div>

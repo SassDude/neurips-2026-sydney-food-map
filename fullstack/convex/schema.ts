@@ -59,7 +59,12 @@ export default defineSchema({
       v.literal("x"),
       v.literal("tiktok"),
       v.literal("instagram"),
-      v.literal("user")
+      v.literal("user"),
+      v.literal("yelp"),
+      v.literal("zomato"),
+      v.literal("foursquare"),
+      v.literal("tripadvisor"),
+      v.literal("opentable")
     ),
     author: v.string(),
     rating: v.optional(v.number()),
@@ -68,6 +73,31 @@ export default defineSchema({
     publishedAt: v.string(),
     indexedAt: v.number()
   }).index("by_venueId", ["venueId"]),
+
+  // Multi-platform dining metadata synced daily (Yelp, Zomato, OpenTable, Foursquare, TripAdvisor, OSM)
+  venueIntegrations: defineTable({
+    venueId: v.string(),
+    provider: v.union(
+      v.literal("yelp"),
+      v.literal("zomato"),
+      v.literal("opentable"),
+      v.literal("foursquare"),
+      v.literal("tripadvisor"),
+      v.literal("osm")
+    ),
+    externalId: v.optional(v.string()),
+    rating: v.optional(v.number()),
+    maxRating: v.optional(v.number()),
+    reviewCount: v.optional(v.number()),
+    price: v.optional(v.string()),
+    url: v.string(),
+    isClosed: v.optional(v.boolean()),
+    statusNote: v.optional(v.string()),
+    metadataJson: v.optional(v.string()),
+    syncedAt: v.number()
+  })
+    .index("by_venueId", ["venueId"])
+    .index("by_venue_provider", ["venueId", "provider"]),
 
   // Cross-device Saved Places per authenticated user
   savedPlaces: defineTable({
@@ -104,6 +134,8 @@ export default defineSchema({
     externalUrl: v.optional(v.string()),
     sourceLabel: v.string(),
     isOfficialSideEvent: v.boolean(),
+    status: v.optional(v.union(v.literal("active"), v.literal("cancelled"))),
+    cancelledAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_startsAt", ["startsAtIso"])
@@ -114,6 +146,15 @@ export default defineSchema({
     meetupKey: v.string(),
     userId: v.id("users"),
     status: v.union(v.literal("going"), v.literal("interested")),
+    attendance: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("attended"),
+        v.literal("no_show"),
+        v.literal("excused")
+      )
+    ),
+    attendanceMarkedAt: v.optional(v.number()),
     updatedAt: v.number()
   })
     .index("by_meetupKey", ["meetupKey"])
@@ -121,10 +162,33 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_meetup_user", ["meetupKey", "userId"]),
 
+  // STRICTLY PRIVATE internal reliability ranking (never returned by public queries or shown to users)
+  userReliability: defineTable({
+    userId: v.id("users"),
+    score: v.number(),
+    attendedCount: v.number(),
+    noShowCount: v.number(),
+    lateCancelCount: v.number(),
+    earlyCancelCount: v.number(),
+    hostCancelCount: v.number(),
+    hostedCompletedCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_userId", ["userId"]),
+
   meetupCounts: defineTable({
     meetupKey: v.string(),
     goingCount: v.number(),
     interestedCount: v.number(),
+    backfillState: v.optional(
+      v.union(v.literal("backfilling"), v.literal("ready"))
+    ),
+    backfillCursor: v.optional(v.union(v.string(), v.null())),
+    backfillCutoffCreationTime: v.optional(v.number()),
+    backfillScannedUpTo: v.optional(v.number()),
+    backfillScannedLastId: v.optional(v.string()),
+    backfillRunId: v.optional(v.number()),
+    goingDelta: v.optional(v.number()),
+    interestedDelta: v.optional(v.number()),
     updatedAt: v.number()
   }).index("by_meetupKey", ["meetupKey"]),
 
@@ -158,11 +222,74 @@ export default defineSchema({
     dietary: v.string(),
     firstTableOptIn: v.boolean(),
     vibeNote: v.string(),
+    researchTrack: v.optional(v.string()),
+    savedVenueIds: v.optional(v.array(v.string())),
+    triedVenueIds: v.optional(v.array(v.string())),
+    socials: v.optional(
+      v.object({
+        affiliation: v.optional(v.string()),
+        researchTrack: v.optional(v.string()),
+        xHandle: v.optional(v.string()),
+        scholarUrl: v.optional(v.string()),
+        githubUrl: v.optional(v.string()),
+        linkedinUrl: v.optional(v.string()),
+        websiteUrl: v.optional(v.string())
+      })
+    ),
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_timeWindow", ["timeWindow"])
     .index("by_userId", ["userId"]),
+
+  // Extended attendee profile: socials, research scholar link & affiliation
+  userProfiles: defineTable({
+    userId: v.id("users"),
+    displayName: v.optional(v.string()),
+    affiliation: v.optional(v.string()),
+    researchTrack: v.optional(v.string()),
+    xHandle: v.optional(v.string()),
+    scholarUrl: v.optional(v.string()),
+    githubUrl: v.optional(v.string()),
+    linkedinUrl: v.optional(v.string()),
+    websiteUrl: v.optional(v.string()),
+    updatedAt: v.number()
+  }).index("by_userId", ["userId"]),
+
+  // Post-match dinner table lifecycle state (confirmations, reveal, captain, booking, chat)
+  tableMatches: defineTable({
+    matchKey: v.string(),
+    timeWindow: v.string(),
+    venueId: v.optional(v.string()),
+    captainHandle: v.optional(v.string()),
+    captainUserId: v.optional(v.id("users")),
+    bookingStatus: v.union(v.literal("unbooked"), v.literal("booked")),
+    bookingNote: v.optional(v.string()),
+    revealedEarly: v.boolean(),
+    confirmations: v.array(
+      v.object({
+        profileId: v.string(),
+        status: v.union(
+          v.literal("pending"),
+          v.literal("confirmed"),
+          v.literal("declined")
+        ),
+        updatedAt: v.number()
+      })
+    ),
+    messages: v.array(
+      v.object({
+        id: v.string(),
+        authorName: v.string(),
+        authorHandle: v.string(),
+        text: v.string(),
+        createdAt: v.number()
+      })
+    ),
+    updatedAt: v.number()
+  })
+    .index("by_matchKey", ["matchKey"])
+    .index("by_timeWindow", ["timeWindow"]),
 
   // Restaurant owner claims & NeurIPS loyalty coupons
   restaurantClaims: defineTable({
@@ -249,6 +376,11 @@ export default defineSchema({
       )
     ),
     isPublic: v.boolean(),
+    collaborative: v.optional(v.boolean()),
+    inviteCode: v.optional(v.string()),
+    lastEditedByName: v.optional(v.string()),
+    lastEditedByHandle: v.optional(v.string()),
+    lastEditedAt: v.optional(v.number()),
     upvoteCount: v.number(),
     exportCount: v.optional(v.number()),
     lastExportedAt: v.optional(v.number()),
@@ -257,6 +389,18 @@ export default defineSchema({
     .index("by_createdAt", ["createdAt"])
     .index("by_public", ["isPublic", "upvoteCount"])
     .index("by_userId", ["userId"]),
+
+  listCollaborators: defineTable({
+    listId: v.id("userLists"),
+    userId: v.id("users"),
+    displayName: v.string(),
+    handle: v.string(),
+    role: v.literal("editor"),
+    joinedAt: v.number()
+  })
+    .index("by_listId", ["listId"])
+    .index("by_userId", ["userId"])
+    .index("by_list_user", ["listId", "userId"]),
 
   listUpvotes: defineTable({
     listId: v.id("userLists"),
@@ -299,7 +443,7 @@ export default defineSchema({
     endMs: v.number()
   }).index("by_userId", ["userId"]),
 
-  // Daily auto-discovered trending food posts (Reddit r/FoodSydney, YouTube, social)
+  // Daily auto-discovered trending food posts (Reddit r/FoodSydney, YouTube, editorial press, social)
   trendingDiscoveries: defineTable({
     externalId: v.string(),
     city: v.string(),
@@ -307,7 +451,8 @@ export default defineSchema({
       v.literal("reddit"),
       v.literal("youtube"),
       v.literal("tiktok"),
-      v.literal("x")
+      v.literal("x"),
+      v.literal("editorial")
     ),
     title: v.string(),
     url: v.string(),
@@ -335,6 +480,14 @@ export default defineSchema({
   cityVoteCounts: defineTable({
     citySlug: v.string(),
     verifiedCount: v.number(),
+    backfillState: v.optional(
+      v.union(v.literal("backfilling"), v.literal("ready"))
+    ),
+    backfillCursor: v.optional(v.union(v.string(), v.null())),
+    backfillCutoffCreationTime: v.optional(v.number()),
+    backfillScannedLastVoterKey: v.optional(v.string()),
+    backfillRunId: v.optional(v.number()),
+    liveDelta: v.optional(v.number()),
     updatedAt: v.number()
   }).index("by_city", ["citySlug"]),
 
@@ -373,7 +526,8 @@ export default defineSchema({
       v.literal("referral_eatclub"),
       v.literal("booking_click"),
       v.literal("share_near_me"),
-      v.literal("venue_open")
+      v.literal("venue_open"),
+      v.literal("integration_click")
     ),
     targetId: v.string(),
     label: v.string(),
@@ -388,5 +542,14 @@ export default defineSchema({
     closedDetected: v.array(v.string()),
     message: v.string(),
     ranAt: v.number()
-  }).index("by_ranAt", ["ranAt"])
+  }).index("by_ranAt", ["ranAt"]),
+
+  // Sliding-window rate limiter for transactional auth emails (verify + reset)
+  authEmailRateLimits: defineTable({
+    bucketKey: v.string(),
+    timestamps: v.array(v.number()),
+    updatedAt: v.number()
+  })
+    .index("by_bucketKey", ["bucketKey"])
+    .index("by_updatedAt", ["updatedAt"])
 });

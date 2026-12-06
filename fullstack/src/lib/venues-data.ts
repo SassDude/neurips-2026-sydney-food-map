@@ -1,6 +1,10 @@
-import rawMasterJson from "../../data/venues_master.json";
-import thumbsJson from "../../data/thumbnails.json";
-import enrichedJson from "../../data/enriched_media_and_events.json";
+import rawSydneyMasterJson from "../../data/venues_master.json";
+import sydneyThumbsJson from "../../data/thumbnails.json";
+import sydneyEnrichedJson from "../../data/enriched_media_and_events.json";
+import rawMelbourneMasterJson from "../../data/melbourne_venues_master.json";
+import melbourneThumbsJson from "../../data/melbourne_thumbnails.json";
+import melbourneEnrichedJson from "../../data/melbourne_enriched_media.json";
+import { CITY_CONFIGS, type CitySlug } from "./cities";
 import type {
   BusinessStatus,
   MeetupItem,
@@ -14,17 +18,19 @@ import type {
   VenueYouTubeVideo
 } from "./types";
 import {
+  CITY_HUB_PLACE_QUERIES,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokDirectTagUrl
+  buildTikTokPlaceUrl
 } from "./referrals";
+import { buildAllVenuePlatformUrls } from "./integrations";
 
 interface RawVenue {
   id: string;
   canonical_name?: string;
   name: string;
-  rank?: number;
+  rank?: number | null;
   tier?: string;
   citations?: number;
   recent_30d_mentions?: number;
@@ -52,6 +58,8 @@ interface RawVenue {
   watch_out?: string;
   recent_review_summary?: string;
   tiktok_buzz?: string;
+  tiktok_place_url?: string;
+  tiktok_place_id?: string;
   instagram_handle?: string;
   sources?: string[];
   handles?: Array<{ handle: string; url: string }>;
@@ -66,6 +74,14 @@ interface RawVenue {
   tiktok_videos?: VenueTikTokVideo[];
   instagram_reels?: VenueInstagramReel[];
   featured_reviews?: VenueReviewSnippet[];
+  yelp_alias?: string;
+  opentable_rid?: string;
+  opentable_slug?: string;
+  resy_slug?: string;
+  zomato_url?: string;
+  tripadvisor_url?: string;
+  foursquare_id?: string;
+  integrations?: Venue["integrations"];
 }
 
 interface EnrichedMediaPayload {
@@ -73,6 +89,9 @@ interface EnrichedMediaPayload {
   venues?: Record<
     string,
     {
+      google_place_id?: string;
+      tiktok_place_url?: string;
+      tiktok_place_id?: string;
       instagram_handle?: string;
       business_status?: BusinessStatus;
       still_open_note?: string;
@@ -92,42 +111,45 @@ interface EnrichedMediaPayload {
       dietary_tags?: string[];
       booking_url?: string;
       booking_provider?: string;
+      yelp_alias?: string;
+      opentable_rid?: string;
+      opentable_slug?: string;
+      resy_slug?: string;
+      zomato_url?: string;
+      tripadvisor_url?: string;
+      foursquare_id?: string;
+      integrations?: Venue["integrations"];
     }
   >;
   real_neurips_events?: MeetupItem[];
+  real_events?: MeetupItem[];
 }
 
-const ICC_LAT = -33.8752;
-const ICC_LNG = 151.1997;
-
-let cachedBundle: {
+export interface CityAtlasBundle {
+  city: CitySlug;
   venues: Venue[];
   lastSyncedLabel: string;
   threadCount: number;
   realEvents: MeetupItem[];
-} | null = null;
+}
 
-export function loadAtlasData(): {
-  venues: Venue[];
-  lastSyncedLabel: string;
-  threadCount: number;
-  realEvents: MeetupItem[];
-} {
-  if (cachedBundle) return cachedBundle;
-
-  const rawMaster = rawMasterJson as unknown as {
+function hydrateCityAtlas(
+  city: CitySlug,
+  rawMasterUnknown: unknown,
+  thumbsUnknown: unknown,
+  enrichedUnknown: unknown
+): CityAtlasBundle {
+  const cfg = CITY_CONFIGS[city];
+  const rawMaster = rawMasterUnknown as {
     last_synced_label?: string;
     thread_count?: number;
     venues: RawVenue[];
   };
-
-  const thumbs = thumbsJson as unknown as Record<string, string>;
-
-  const enriched = enrichedJson as unknown as EnrichedMediaPayload;
-
+  const thumbs = thumbsUnknown as Record<string, string>;
+  const enriched = enrichedUnknown as EnrichedMediaPayload;
   const enrichedVenues = enriched.venues || {};
 
-  const venues: Venue[] = rawMaster.venues.map((v, idx) => {
+  const venues: Venue[] = (rawMaster.venues || []).map((v, idx) => {
     const extra = enrichedVenues[v.id] || {};
     const citations = v.citations ?? 0;
     const recent30d =
@@ -145,12 +167,13 @@ export function loadAtlasData(): {
     const businessStatus: BusinessStatus =
       extra.business_status || v.business_status || "OPERATIONAL";
 
-    const baseThumb = thumbs[v.id];
+    const ytVideos = extra.youtube_videos || [];
+    const baseThumb = thumbs[v.id] || ytVideos[0]?.thumbnailUrl;
     const extraPhotos: VenueFoodPhoto[] = [...(extra.photos || []), ...(v.photos || [])];
     if (baseThumb && !extraPhotos.some((p) => p.url === baseThumb)) {
       extraPhotos.unshift({
         url: baseThumb,
-        caption: `${v.name} (${v.neighborhood || "Sydney"})`,
+        caption: `${v.name} (${v.neighborhood || cfg.defaultNeighborhood})`,
         credit: "Verified venue photo"
       });
     }
@@ -185,9 +208,56 @@ export function loadAtlasData(): {
     const deal = v.deal ? { ...v.deal } : undefined;
     const rawBookingUrl = extra.booking_url || (v as unknown as { booking_url?: string }).booking_url;
     const rawBookingProvider = extra.booking_provider || (v as unknown as { booking_provider?: string }).booking_provider;
+    const placeId = extra.google_place_id || v.google_place_id;
+    const hubPlaceQuery = CITY_HUB_PLACE_QUERIES[city];
+    const googleMapsPlaceUrl = buildExactGoogleMapsUrl(
+      v.lat,
+      v.lng,
+      v.name,
+      placeId,
+      v.address,
+      v.neighborhood,
+      city
+    );
+    const yelpAlias = extra.yelp_alias || v.yelp_alias;
+    const opentableRid = extra.opentable_rid || v.opentable_rid;
+    const opentableSlug = extra.opentable_slug || v.opentable_slug;
+    const resySlug = extra.resy_slug || v.resy_slug;
+    const zomatoUrl = extra.zomato_url || v.zomato_url;
+    const tripadvisorUrl = extra.tripadvisor_url || v.tripadvisor_url;
+    const foursquareId = extra.foursquare_id || v.foursquare_id;
+    const integrations = extra.integrations || v.integrations;
+
+    if (
+      rawBookingProvider?.toLowerCase().includes("opentable") ||
+      opentableRid ||
+      integrations?.opentable
+    ) {
+      sourcesSet.add("opentable");
+    }
+    if (yelpAlias || integrations?.yelp?.rating) sourcesSet.add("yelp");
+    if (zomatoUrl || integrations?.zomato?.rating) sourcesSet.add("zomato");
+    if (foursquareId || integrations?.foursquare?.rating) sourcesSet.add("foursquare");
+    if (tripadvisorUrl || integrations?.tripadvisor?.rating) sourcesSet.add("tripadvisor");
+
+    const platformUrls = buildAllVenuePlatformUrls({
+      name: v.name,
+      neighborhood: v.neighborhood || cfg.defaultNeighborhood,
+      address: v.address || cfg.defaultAddress,
+      lat: v.lat,
+      lng: v.lng,
+      yelp_alias: yelpAlias,
+      opentable_rid: opentableRid,
+      opentable_slug: opentableSlug,
+      resy_slug: resySlug,
+      zomato_url: zomatoUrl,
+      tripadvisor_url: tripadvisorUrl,
+      foursquare_id: foursquareId
+    });
 
     return {
       id: v.id,
+      city,
       canonical_name: v.canonical_name || v.name,
       name: v.name,
       rank: v.rank ?? idx,
@@ -199,10 +269,11 @@ export function loadAtlasData(): {
       last_verified_label: extra.still_open_note || v.last_verified_label || "Open · Verified Dec 2026",
       category: v.category || "Dining",
       cuisine: v.cuisine || "Dining",
-      neighborhood: v.neighborhood || "Sydney",
-      address: v.address || "Sydney NSW",
+      neighborhood: v.neighborhood || cfg.defaultNeighborhood,
+      address: v.address || cfg.defaultAddress,
       lat: v.lat,
       lng: v.lng,
+      google_place_id: placeId,
       dist_km: v.dist_km ?? 0,
       walk_min: v.walk_min ?? 0,
       transit_label: v.transit_label || "",
@@ -227,6 +298,14 @@ export function loadAtlasData(): {
       dietary_tags: extra.dietary_tags || [],
       booking_url: rawBookingUrl,
       booking_provider: rawBookingProvider,
+      yelp_alias: yelpAlias,
+      opentable_rid: opentableRid,
+      opentable_slug: opentableSlug,
+      resy_slug: resySlug,
+      zomato_url: zomatoUrl,
+      tripadvisor_url: tripadvisorUrl,
+      foursquare_id: foursquareId,
+      integrations,
       sources: Array.from(sourcesSet),
       handles: v.handles || [],
       creators: v.creators || [],
@@ -235,77 +314,142 @@ export function loadAtlasData(): {
       photos: extraPhotos,
       tiktok_videos: tiktokVideos,
       instagram_reels: instagramReels,
-      youtube_videos: extra.youtube_videos || [],
+      youtube_videos: ytVideos,
       featured_reviews: reviews,
       urls: {
-        google_maps_exact: buildExactGoogleMapsUrl(
+        google_maps_exact: googleMapsPlaceUrl,
+        directions_from_here: buildDirectDirectionsUrl(
           v.lat,
           v.lng,
+          undefined,
+          undefined,
           v.name,
-          v.google_place_id
+          v.address,
+          v.neighborhood,
+          placeId,
+          undefined,
+          city
         ),
-        directions_from_here: buildDirectDirectionsUrl(v.lat, v.lng),
         directions_from_icc: buildDirectDirectionsUrl(
           v.lat,
           v.lng,
-          ICC_LAT,
-          ICC_LNG
+          cfg.center.lat,
+          cfg.center.lng,
+          v.name,
+          v.address,
+          v.neighborhood,
+          placeId,
+          hubPlaceQuery,
+          city
         ),
         apple_maps: `https://maps.apple.com/?daddr=${v.lat.toFixed(6)},${v.lng.toFixed(6)}&q=${encodeURIComponent(v.name)}`,
-        tiktok_search: buildTikTokDirectTagUrl(v.name),
-        instagram_direct: buildNativeInstagramUrl(v.name, igHandle),
-        google_reviews: buildExactGoogleMapsUrl(
-          v.lat,
-          v.lng,
+        tiktok_search: buildTikTokPlaceUrl(
           v.name,
-          v.google_place_id
-        )
+          v.neighborhood,
+          city,
+          extra.tiktok_place_url || v.tiktok_place_url,
+          extra.tiktok_place_id || v.tiktok_place_id
+        ),
+        instagram_direct: buildNativeInstagramUrl(v.name, igHandle, city),
+        google_reviews: googleMapsPlaceUrl,
+        ...platformUrls
       }
     };
   });
 
-  const realEvents: MeetupItem[] = enriched.real_neurips_events || [];
+  const realEvents: MeetupItem[] = (
+    enriched.real_neurips_events ||
+    enriched.real_events ||
+    []
+  ).map((ev) => ({ ...ev, city }));
 
-  cachedBundle = {
+  return {
+    city,
     venues,
     lastSyncedLabel: rawMaster.last_synced_label || "Dec 6, 2026",
     threadCount: rawMaster.thread_count || 39,
     realEvents
   };
-  return cachedBundle;
 }
 
-export function getInitialSnapshots(venues: Venue[]): SnapshotItem[] {
-  const featuredIds = [
-    "single-o",
-    "bistecca",
-    "ho-jiak-haymarket",
-    "sydney-fish-market",
-    "restaurant-hubert",
-    "gelato-messina"
-  ];
-  const items: SnapshotItem[] = [];
-  for (const id of featuredIds) {
+let cachedByCity: Record<CitySlug, CityAtlasBundle> | null = null;
+
+export function loadMultiCityAtlasData(): {
+  byCity: Record<CitySlug, CityAtlasBundle>;
+  allVenues: Venue[];
+} {
+  if (!cachedByCity) {
+    cachedByCity = {
+      sydney: hydrateCityAtlas(
+        "sydney",
+        rawSydneyMasterJson,
+        sydneyThumbsJson,
+        sydneyEnrichedJson
+      ),
+      melbourne: hydrateCityAtlas(
+        "melbourne",
+        rawMelbourneMasterJson,
+        melbourneThumbsJson,
+        melbourneEnrichedJson
+      )
+    };
+  }
+  return {
+    byCity: cachedByCity,
+    allVenues: [...cachedByCity.sydney.venues, ...cachedByCity.melbourne.venues]
+  };
+}
+
+export function loadAtlasData(city: CitySlug = "sydney"): CityAtlasBundle {
+  const { byCity } = loadMultiCityAtlasData();
+  return byCity[city] || byCity.sydney;
+}
+
+export function getInitialSnapshots(
+  venues: Venue[],
+  city: CitySlug = "sydney"
+): SnapshotItem[] {
+  const cfg = CITY_CONFIGS[city];
+  const picked: Venue[] = [];
+  for (const id of cfg.featuredSnapshotIds) {
     const v = venues.find((item) => item.id === id);
-    if (!v || !v.thumbnail) continue;
-    const firstHandle = v.handles[0]?.handle || "@sydneytable";
-    items.push({
+    if (v && (v.thumbnail || v.youtube_videos[0]?.thumbnailUrl)) {
+      picked.push(v);
+    }
+  }
+  if (picked.length < 6) {
+    for (const v of venues) {
+      if (picked.length >= 6) break;
+      if (v.tier === "hq" || v.tier === "precinct") continue;
+      if (picked.some((p) => p.id === v.id)) continue;
+      if (v.thumbnail || v.youtube_videos[0]?.thumbnailUrl) {
+        picked.push(v);
+      }
+    }
+  }
+
+  return picked.map((v) => {
+    const firstHandle =
+      v.handles[0]?.handle ||
+      v.creators[0]?.handle ||
+      (v.instagram_handle ? `@${v.instagram_handle}` : "@wheresgood");
+    const imageUrl = v.thumbnail || v.youtube_videos[0]?.thumbnailUrl || "";
+    return {
       id: `snap-${v.id}`,
+      city,
       authorName: firstHandle.replace(/^@/, ""),
       authorHandle: firstHandle,
       venueId: v.id,
       venueName: v.name,
       neighborhood: v.neighborhood,
-      imageUrl: v.thumbnail,
-      caption:
-        v.pros[0]
-          ? `Recommended for: ${v.pros[0]}. ${v.tips.slice(0, 110)}`
-          : v.tips.slice(0, 130),
+      imageUrl,
+      caption: v.pros[0]
+        ? `Recommended for: ${v.pros[0]}. ${v.tips.slice(0, 110)}`
+        : v.tips.slice(0, 130),
       vibeTag: v.hot_30d ? "Trending 30d" : v.cuisine,
       createdAtLabel: "Curated Dec 2026"
-    });
-  }
-  return items;
+    };
+  });
 }
 
 export function getInitialTableMatches(): TableMatchProfile[] {

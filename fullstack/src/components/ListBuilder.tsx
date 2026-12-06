@@ -89,6 +89,7 @@ export function ListBuilder({
     customPlaces: ListCustomPlace[];
     attachedVideos: ListAttachedVideo[];
     isPublic: boolean;
+    collaborative: boolean;
   }) => Promise<boolean | void> | boolean | void;
   onClose: () => void;
 }) {
@@ -103,7 +104,15 @@ export function ListBuilder({
   const [isPublic, setIsPublic] = useState(
     mode === "edit" && initialList ? initialList.isPublic : true
   );
+  const [collaborative, setCollaborative] = useState(
+    mode === "edit" && initialList ? Boolean(initialList.collaborative) : false
+  );
   const [sourceTab, setSourceTab] = useState<BuilderTab>("atlas");
+  const isNonOwnerCoEditor =
+    mode === "edit" &&
+    Boolean(initialList) &&
+    initialList?.isOwner === false &&
+    Boolean(initialList?.isCollaborator);
 
   const [pickedIds, setPickedIds] = useState<string[]>(() => {
     if (initialList) return [...initialList.venueIds];
@@ -122,6 +131,7 @@ export function ListBuilder({
         setTitle("");
         setDescription("");
         setIsPublic(true);
+        setCollaborative(false);
         setPickedIds(savedIds.size > 0 ? Array.from(savedIds).slice(0, 8) : []);
         setCustomPlaces([]);
         setAttachedVideos([]);
@@ -135,6 +145,7 @@ export function ListBuilder({
     );
     setDescription(initialList.description);
     setIsPublic(mode === "edit" ? initialList.isPublic : true);
+    setCollaborative(mode === "edit" ? Boolean(initialList.collaborative) : false);
     setPickedIds([...initialList.venueIds]);
     setCustomPlaces(initialList.customPlaces ? [...initialList.customPlaces] : []);
     setAttachedVideos(
@@ -915,7 +926,8 @@ export function ListBuilder({
         venueIds: pickedIds,
         customPlaces,
         attachedVideos,
-        isPublic
+        isPublic,
+        collaborative
       });
       if (res === false) return;
       setTitle("");
@@ -950,26 +962,48 @@ export function ListBuilder({
               : "Pick Atlas spots, add new places, or mass import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV."}
           </p>
         </div>
-        <div className="inline-flex rounded-full bg-subtle p-1 border border-line text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setIsPublic(true)}
-            className={`rounded-full px-3 py-1 transition ${
-              isPublic ? "bg-ink text-white" : "text-muted"
-            }`}
-          >
-            Public (Upvotable)
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsPublic(false)}
-            className={`rounded-full px-3 py-1 transition ${
-              !isPublic ? "bg-ink text-white" : "text-muted"
-            }`}
-          >
-            Private (Only You)
-          </button>
-        </div>
+        {isNonOwnerCoEditor && initialList ? (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700">
+            👥 Co-editing {initialList.authorHandle}&apos;s list
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full bg-subtle p-1 border border-line text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setIsPublic(true)}
+                className={`rounded-full px-3 py-1 transition ${
+                  isPublic ? "bg-ink text-white" : "text-muted"
+                }`}
+              >
+                Public (Upvotable)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPublic(false)}
+                className={`rounded-full px-3 py-1 transition ${
+                  !isPublic ? "bg-ink text-white" : "text-muted"
+                }`}
+              >
+                Private (Only You)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCollaborative((v) => !v)}
+              aria-pressed={collaborative}
+              className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
+                collaborative
+                  ? "bg-matcha text-white border-matcha"
+                  : "bg-subtle text-muted border-line hover:border-ink hover:text-ink"
+              }`}
+            >
+              {collaborative
+                ? "✓ Collaborative (Co-Editors)"
+                : "+ Collaborative (Co-Editors)"}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
