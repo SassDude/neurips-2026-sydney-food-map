@@ -25,6 +25,7 @@ import {
 import { getSydneyOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import type { CalendarBusyEvent } from "@/lib/ics";
+import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
@@ -1222,31 +1223,10 @@ export function SydneyTableApp({
                 setFilters((f) => ({ ...f, cuisine: "All" }));
                 setTab("timeline");
               }}
-              className="flex items-center gap-2 text-left min-h-[38px] shrink-0"
+              aria-label="wheresgood.food Home"
+              className="flex items-center text-left min-h-[38px] shrink-0"
             >
-              <span
-                aria-hidden="true"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-ink text-white flex items-center justify-center shrink-0"
-              >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="7.5" />
-                  <circle cx="12" cy="12" r="2.2" fill="#C8286B" stroke="none" />
-                  <path
-                    d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-              <span className="font-display text-[18px] sm:text-[21px] font-bold tracking-[-0.03em] leading-none text-ink">
-                wheresgood<span className="text-accent">.food</span>
-              </span>
+              <BrandLogo size="md" />
             </button>
             <button
               type="button"

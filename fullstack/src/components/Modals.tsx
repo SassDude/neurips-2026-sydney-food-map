@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
 
@@ -100,10 +101,8 @@ export function AuthModal({
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+            <BrandLogo size="sm" />
+            <h2 className="font-display text-lg font-bold text-ink mt-1">
               {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
             </h2>
           </div>
