@@ -602,11 +602,11 @@
     <Folder>
       <name>03 · Steak, Bistro &amp; Fine Dining</name>
       <Placemark>
-        <name>Bistecca</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> 3 Dalley St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.44 km)<br/><br/>Dalley St, CBD. Serves one cut: Tuscan-style T-bone. Extremely hard to get a table in December: book as early as possible.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864150,151.207800">Open Place in Google Maps</a>]]></description>
+        <name>The Gidley</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> Basement, 161 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 7m Uber / 18m walk (1.15 km)<br/><br/>161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869180,151.209850">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
-          <coordinates>151.2078,-33.86415,0</coordinates>
+          <coordinates>151.20985,-33.86918,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -618,11 +618,11 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>The Gidley</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> Basement, 161 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 7m Uber / 18m walk (1.15 km)<br/><br/>161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869180,151.209850">Open Place in Google Maps</a>]]></description>
+        <name>Bistecca</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> 3 Dalley St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.44 km)<br/><br/>Dalley St, CBD. Serves one cut: Tuscan-style T-bone. Extremely hard to get a table in December: book as early as possible.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864150,151.207800">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
-          <coordinates>151.20985,-33.86918,0</coordinates>
+          <coordinates>151.2078,-33.86415,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>

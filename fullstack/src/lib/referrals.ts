@@ -7,6 +7,7 @@
  *   to the venue's exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills).
  */
 
+import type { CitySlug } from "./cities";
 import { isSafeHttpUrl } from "./url-safety";
 
 export const DEFAULT_FIRST_TABLE_BASE = "https://www.firsttable.com.au/sydney";
@@ -29,7 +30,9 @@ export function isCustomReferralUrl(url: string | undefined): boolean {
     trimmed !== DEFAULT_FIRST_TABLE_BASE &&
     trimmed !== DEFAULT_EATCLUB_BASE &&
     !trimmed.endsWith("firsttable.com.au/sydney") &&
-    !trimmed.endsWith("eatclub.com.au/sydney")
+    !trimmed.endsWith("eatclub.com.au/sydney") &&
+    !trimmed.endsWith("firsttable.com.au/melbourne") &&
+    !trimmed.endsWith("eatclub.com.au/melbourne")
   );
 }
 
@@ -37,7 +40,8 @@ export function getDealReferralUrl(
   platform: "first_table" | "eatclub",
   venueName?: string,
   venueHubUrl?: string,
-  runtimeOverride?: string
+  runtimeOverride?: string,
+  city: CitySlug = "sydney"
 ): { url: string; isReferralActive: boolean } {
   const envUrl =
     platform === "first_table" ? ENV_FIRST_TABLE_REFERRAL : ENV_EATCLUB_REFERRAL;
@@ -52,13 +56,17 @@ export function getDealReferralUrl(
     return { url: candidate.trim(), isReferralActive: true };
   }
 
-  // Fallback to exact Sydney suburb hub when no custom host invite URL is set yet
+  // Fallback to exact city suburb hub when no custom host invite URL is set yet
   const safeHub = venueHubUrl && isSafeHttpUrl(venueHubUrl) ? venueHubUrl.trim() : "";
-  const fallback =
-    safeHub ||
-    (platform === "first_table"
-      ? DEFAULT_FIRST_TABLE_BASE
-      : DEFAULT_EATCLUB_BASE);
+  const cityFtBase =
+    city === "melbourne"
+      ? "https://www.firsttable.com.au/melbourne"
+      : DEFAULT_FIRST_TABLE_BASE;
+  const cityEcBase =
+    city === "melbourne"
+      ? "https://eatclub.com.au/melbourne"
+      : DEFAULT_EATCLUB_BASE;
+  const fallback = safeHub || (platform === "first_table" ? cityFtBase : cityEcBase);
   return { url: fallback, isReferralActive: false };
 }
 
@@ -89,22 +97,27 @@ export function buildDirectDirectionsUrl(
 
 export function buildNativeInstagramUrl(
   venueName: string,
-  instagramHandle?: string
+  instagramHandle?: string,
+  city: CitySlug = "sydney"
 ): string {
   if (instagramHandle) {
     const clean = instagramHandle.replace(/^@+/, "").trim();
-    if (clean) {
-      return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
+    if (/^[A-Za-z0-9._]{1,30}$/.test(clean)) {
+      return `https://www.instagram.com/${clean}/`;
     }
   }
   const slug = venueName
     .toLowerCase()
     .replace(/&/g, "and")
     .replace(/[^a-z0-9]/g, "");
-  return `https://www.instagram.com/explore/tags/${encodeURIComponent(slug || "sydneyfood")}/`;
+  const fallbackSlug = city === "melbourne" ? "melbournefood" : "sydneyfood";
+  return `https://www.instagram.com/explore/tags/${encodeURIComponent(slug || fallbackSlug)}/`;
 }
 
-export function buildTikTokDirectTagUrl(venueName: string): string {
+export function buildTikTokDirectTagUrl(
+  venueName: string,
+  city: CitySlug = "sydney"
+): string {
   // TikTok /tag/<slug> loads playable hashtag videos directly on mobile & desktop
   // (unlike /search?q= which drops the query into the generic home feed on mobile).
   const base = venueName
@@ -112,8 +125,9 @@ export function buildTikTokDirectTagUrl(venueName: string): string {
     .replace(/\(.*?\)/g, "")
     .replace(/&/g, "and")
     .replace(/[^a-z0-9]/g, "");
-  const tag = base.includes("sydney") ? base : `${base}sydney`;
-  return `https://www.tiktok.com/tag/${encodeURIComponent(tag || "sydneyfood")}`;
+  const suffix = city === "melbourne" ? "melbourne" : "sydney";
+  const tag = base.includes(suffix) ? base : `${base}${suffix}`;
+  return `https://www.tiktok.com/tag/${encodeURIComponent(tag || `${suffix}food`)}`;
 }
 
 export function getCreatorAvatarUrl(

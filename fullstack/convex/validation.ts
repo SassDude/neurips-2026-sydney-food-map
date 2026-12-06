@@ -334,11 +334,10 @@ export function validateEmail(raw: unknown): string {
 export function deriveIdentityFromUserRecord(
   user: { name?: unknown; email?: unknown } | null
 ): { displayName: string; handle: string } {
-  const email = typeof user?.email === "string" ? user.email.trim() : "";
   const rawName =
     typeof user?.name === "string" && user.name.trim()
       ? user.name.trim()
-      : email.split("@")[0] || "Member";
+      : "Member";
   const displayName = rawName.replace(/[\r\n\t]+/g, " ").trim().slice(0, 48) || "Member";
   const slug = displayName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24) || "member";
   return {

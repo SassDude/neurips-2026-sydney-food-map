@@ -1,0 +1,1672 @@
+import { z } from "zod";
+import { computeBench, type BenchResult } from "./bench";
+import { resolveCatalogCuisine } from "./catalog-filters";
+import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
+import {
+  buildDirectDirectionsUrl,
+  buildExactGoogleMapsUrl,
+  buildNativeInstagramUrl,
+  buildTikTokDirectTagUrl
+} from "./referrals";
+import type { CitySlug } from "./cities";
+import type {
+  BusinessStatus,
+  MeetupItem,
+  Venue,
+  VenueCreator,
+  VenueFoodPhoto,
+  VenueReviewSnippet
+} from "./types";
+import { isSafeHttpUrl } from "./url-safety";
+
+export const SITE_BASE_URL = "https://wheresgood.food";
+
+export interface OriginPoint {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+export const ICC_ORIGIN: OriginPoint = {
+  label: "ICC Sydney",
+  lat: -33.8752,
+  lng: 151.1997
+};
+
+export const SYDNEY_BOUNDS = {
+  minLat: -34.3,
+  maxLat: -33.4,
+  minLng: 150.5,
+  maxLng: 151.6
+} as const;
+
+export const SYDNEY_LANDMARKS: Record<string, OriginPoint> = {
+  icc: { label: "ICC Sydney", lat: -33.8752, lng: 151.1997 },
+  "icc-sydney": { label: "ICC Sydney", lat: -33.8752, lng: 151.1997 },
+  "darling-harbour": { label: "Darling Harbour", lat: -33.8732, lng: 151.2007 },
+  haymarket: { label: "Haymarket", lat: -33.8794, lng: 151.2038 },
+  chinatown: { label: "Chinatown / Haymarket", lat: -33.8789, lng: 151.2043 },
+  barangaroo: { label: "Barangaroo", lat: -33.8648, lng: 151.2016 },
+  cbd: { label: "Sydney CBD", lat: -33.8688, lng: 151.2093 },
+  "town-hall": { label: "Town Hall", lat: -33.8732, lng: 151.2069 },
+  wynyard: { label: "Wynyard", lat: -33.8655, lng: 151.2063 },
+  "circular-quay": { label: "Circular Quay", lat: -33.8613, lng: 151.2108 },
+  "the-rocks": { label: "The Rocks", lat: -33.8595, lng: 151.2082 },
+  central: { label: "Central Station", lat: -33.8832, lng: 151.2065 },
+  "surry-hills": { label: "Surry Hills", lat: -33.8824, lng: 151.2107 },
+  darlinghurst: { label: "Darlinghurst", lat: -33.8788, lng: 151.2152 },
+  "potts-point": { label: "Potts Point", lat: -33.8722, lng: 151.2241 },
+  chippendale: { label: "Chippendale", lat: -33.8857, lng: 151.2008 },
+  pyrmont: { label: "Pyrmont", lat: -33.8705, lng: 151.1937 },
+  newtown: { label: "Newtown", lat: -33.8968, lng: 151.1795 },
+  marrickville: { label: "Marrickville", lat: -33.9114, lng: 151.1558 },
+  bondi: { label: "Bondi", lat: -33.8915, lng: 151.2767 },
+  manly: { label: "Manly", lat: -33.7975, lng: 151.2869 }
+};
+
+export const VALID_DIETARY_TAGS = [
+  "vegetarian",
+  "gluten_free",
+  "halal_friendly",
+  "groups_6_plus",
+  "walk_in"
+] as const;
+
+export const VALID_PRICE_TIERS = ["$", "$$", "$$$", "$$$$"] as const;
+export const VALID_MOODS = [
+  "open_close",
+  "coffee",
+  "lunch",
+  "dinner",
+  "deal",
+  "bars"
+] as const;
+
+const PRICE_RANK: Record<string, number> = {
+  $: 1,
+  $$: 2,
+  $$$: 3,
+  $$$$: 4
+};
+
+const DIETARY_ALIASES: Record<string, string> = {
+  veg: "vegetarian",
+  veggie: "vegetarian",
+  vegetarian: "vegetarian",
+  gf: "gluten_free",
+  "gluten-free": "gluten_free",
+  "gluten free": "gluten_free",
+  gluten_free: "gluten_free",
+  halal: "halal_friendly",
+  "halal-friendly": "halal_friendly",
+  "halal friendly": "halal_friendly",
+  halal_friendly: "halal_friendly",
+  group: "groups_6_plus",
+  groups: "groups_6_plus",
+  "groups-6-plus": "groups_6_plus",
+  "groups 6+": "groups_6_plus",
+  "large-group": "groups_6_plus",
+  "large group": "groups_6_plus",
+  groups_6_plus: "groups_6_plus",
+  walkin: "walk_in",
+  "walk-in": "walk_in",
+  "walk in": "walk_in",
+  "no-booking": "walk_in",
+  "no booking": "walk_in",
+  walk_in: "walk_in"
+};
+
+export const CUISINE_ALIASES: Record<string, string> = {
+  bar: "Pubs & Wine Bars",
+  bars: "Pubs & Wine Bars",
+  pub: "Pubs & Wine Bars",
+  pubs: "Pubs & Wine Bars",
+  wine: "Pubs & Wine Bars",
+  "wine bar": "Pubs & Wine Bars",
+  "wine bars": "Pubs & Wine Bars",
+  cocktail: "Pubs & Wine Bars",
+  cocktails: "Pubs & Wine Bars",
+  coffee: "Coffee & Brunch",
+  cafe: "Coffee & Brunch",
+  cafes: "Coffee & Brunch",
+  brunch: "Coffee & Brunch",
+  bakery: "Bakery & Croissants",
+  pastry: "Bakery & Croissants",
+  pastries: "Bakery & Croissants",
+  croissant: "Bakery & Croissants",
+  croissants: "Bakery & Croissants",
+  steak: "Steakhouse & Grill",
+  steakhouse: "Steakhouse & Grill",
+  grill: "Steakhouse & Grill",
+  chinese: "Chinese & Cantonese",
+  cantonese: "Chinese & Cantonese",
+  "yum cha": "Chinese & Cantonese",
+  "dim sum": "Chinese & Cantonese",
+  dumpling: "Chinese & Cantonese",
+  dumplings: "Chinese & Cantonese",
+  seafood: "Seafood & Oysters",
+  oyster: "Seafood & Oysters",
+  oysters: "Seafood & Oysters",
+  fish: "Seafood & Oysters",
+  dessert: "Gelato & Desserts",
+  desserts: "Gelato & Desserts",
+  gelato: "Gelato & Desserts",
+  "ice cream": "Gelato & Desserts",
+  malaysian: "Malaysian & SE Asian",
+  thai: "Malaysian & SE Asian",
+  "se asian": "Malaysian & SE Asian",
+  "southeast asian": "Malaysian & SE Asian",
+  laksa: "Malaysian & SE Asian",
+  french: "French & Italian",
+  italian: "French & Italian",
+  pasta: "French & Italian",
+  pizza: "French & Italian",
+  burger: "Burgers & Casual",
+  burgers: "Burgers & Casual",
+  casual: "Burgers & Casual",
+  japanese: "Japanese",
+  ramen: "Japanese",
+  sushi: "Japanese",
+  izakaya: "Japanese",
+  korean: "Korean",
+  kbbq: "Korean",
+  vietnamese: "Vietnamese",
+  pho: "Vietnamese",
+  "banh mi": "Vietnamese"
+};
+
+export interface LiveVenueStatusRow {
+  venueId: string;
+  name: string;
+  address: string;
+  cuisine: string;
+  neighborhood: string;
+  googlePlaceId?: string;
+  businessStatus: BusinessStatus;
+  googleRating?: number;
+  googleReviews?: number;
+  sentimentScore?: number;
+  hot30d: boolean;
+  hoursSummary?: string;
+  lastVerifiedAt: number;
+}
+
+export interface LiveCommunityVenueRow {
+  id: string;
+  city?: CitySlug;
+  name: string;
+  neighborhood: string;
+  cuisine: string;
+  address: string;
+  lat: number;
+  lng: number;
+  price: string;
+  tips: string;
+  instagramHandle?: string;
+  sourceUrl?: string;
+  submittedByName: string;
+  createdAt: number;
+}
+
+export interface LiveMeetupsPayload {
+  meetups: MeetupItem[];
+  countsByKey?: Record<string, { going: number; interested: number }>;
+}
+
+const VenueQueryShape = {
+  q: z.string().trim().max(120).optional(),
+  cuisine: z.string().trim().max(60).optional(),
+  area: z.string().trim().max(60).optional(),
+  dietary: z.array(z.string().trim().max(32)).max(6).optional(),
+  price: z.array(z.enum(VALID_PRICE_TIERS)).max(4).optional(),
+  maxPrice: z.enum(VALID_PRICE_TIERS).optional(),
+  creator: z.string().trim().max(40).optional(),
+  openNow: z.boolean().optional(),
+  deals: z.boolean().optional(),
+  hot: z.boolean().optional(),
+  tier: z
+    .enum(["Must Visit", "Need to Try", "Strong Pick", "Local Gem"])
+    .optional(),
+  grade: z.enum(["S", "A", "B", "C"]).optional(),
+  minScore: z.number().min(0).max(100).optional(),
+  minRating: z.number().min(0).max(5).optional(),
+  minCitations: z.number().int().min(0).max(100).optional(),
+  near: z.string().trim().max(80).optional(),
+  lat: z.number().finite().optional(),
+  lng: z.number().finite().optional(),
+  maxDistanceKm: z.number().min(0.05).max(50).optional(),
+  maxWalkMin: z.number().int().min(1).max(240).optional(),
+  mood: z.enum(VALID_MOODS).optional(),
+  sort: z.enum(["bench", "distance", "rating", "citations"]).default("bench"),
+  limit: z.number().int().min(1).max(50).default(15),
+  offset: z.number().int().min(0).max(500).default(0),
+  includeClosed: z.boolean().default(false),
+  includeNonDining: z.boolean().default(false)
+};
+
+export const VenueQuerySchema = z.object(VenueQueryShape);
+export type VenueQueryParams = z.infer<typeof VenueQuerySchema>;
+export type VenueQueryInput = z.input<typeof VenueQuerySchema>;
+
+export const PickQuerySchema = z.object({
+  ...VenueQueryShape,
+  groupSize: z.number().int().min(1).max(30).optional(),
+  count: z.number().int().min(1).max(5).default(3)
+});
+export type PickQueryParams = z.infer<typeof PickQuerySchema>;
+export type PickQueryInput = z.input<typeof PickQuerySchema>;
+
+export const MeetupQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  date: z.string().trim().max(32).optional(),
+  area: z.string().trim().max(60).optional(),
+  officialOnly: z.boolean().optional(),
+  hasOpenSeats: z.boolean().optional(),
+  bookingMode: z
+    .enum([
+      "standard",
+      "host_first_table",
+      "host_eatclub",
+      "official_side_event"
+    ])
+    .optional(),
+  includePast: z.boolean().default(false),
+  limit: z.number().int().min(1).max(50).default(20)
+});
+export type MeetupQueryParams = z.infer<typeof MeetupQuerySchema>;
+export type MeetupQueryInput = z.input<typeof MeetupQuerySchema>;
+
+export interface CompactVenue {
+  id: string;
+  name: string;
+  cuisine: string;
+  neighborhood: string;
+  address: string;
+  price?: string;
+  businessStatus: BusinessStatus;
+  benchScore: number;
+  benchGrade: BenchResult["grade"];
+  benchTier: BenchResult["tier"];
+  googleRating?: number;
+  googleReviews?: number;
+  citations: number;
+  hot30d: boolean;
+  openNow: boolean;
+  openLabel: string;
+  hoursVerified: boolean;
+  quietWindow?: string;
+  distanceKm: number;
+  walkMin: number;
+  originLabel: string;
+  dietaryTags: string[];
+  deal?: {
+    badge: string;
+    platforms: Array<"eatclub" | "first_table">;
+    url?: string;
+  };
+  tips: string;
+  watchOut?: string;
+  bookingUrl?: string;
+  bookingProvider?: string;
+  url: string;
+  googleMapsUrl?: string;
+  directionsUrl?: string;
+}
+
+export interface VenueDetail extends CompactVenue {
+  benchBreakdown: BenchResult["breakdown"];
+  hoursSummary: string;
+  busyPeak: string;
+  sentimentScore?: number;
+  sentimentLabel?: string;
+  pros: string[];
+  recentReviewSummary?: string;
+  tiktokBuzz?: string;
+  instagramHandle?: string;
+  sources: string[];
+  creators: VenueCreator[];
+  featuredReviews: VenueReviewSnippet[];
+  appleMapsUrl?: string;
+  directionsFromIccUrl?: string;
+  instagramUrl?: string;
+  lastVerifiedLabel: string;
+  lat: number;
+  lng: number;
+}
+
+export interface PickedVenueItem extends CompactVenue {
+  pickScore: number;
+  reasons: string[];
+}
+
+export interface CompactMeetupItem {
+  id: string;
+  title: string;
+  venueId?: string;
+  venueName: string;
+  neighborhood: string;
+  startsAtIso: string;
+  dateGroup: string;
+  timeLabel: string;
+  hostName: string;
+  seatsTotal: number;
+  rsvpCount: number;
+  interestedCount: number;
+  seatsRemaining: number;
+  bookingMode: MeetupItem["bookingMode"];
+  dealNote?: string;
+  externalUrl?: string;
+  sourceLabel: string;
+  description: string;
+  isOfficialSideEvent: boolean;
+  url: string;
+}
+
+export function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function estimateWalkMin(distKm: number): number {
+  return Math.max(1, Math.round((distKm / 4.8) * 60));
+}
+
+function isWithinSydneyBounds(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= SYDNEY_BOUNDS.minLat &&
+    lat <= SYDNEY_BOUNDS.maxLat &&
+    lng >= SYDNEY_BOUNDS.minLng &&
+    lng <= SYDNEY_BOUNDS.maxLng
+  );
+}
+
+/**
+ * Truncate text safely without slicing in the middle of a UTF-16 surrogate pair.
+ */
+function truncateSafe(raw: string, maxUnits: number): string {
+  const clean = raw.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxUnits) return clean;
+  const budget = Math.max(1, maxUnits - 3);
+  let end = budget;
+  if (end > 0) {
+    const code = clean.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      end -= 1;
+    }
+  }
+  return `${clean.slice(0, end).trimEnd()}...`;
+}
+
+export function normalizeDietaryTag(raw: string): string {
+  const clean = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  if (DIETARY_ALIASES[clean]) return DIETARY_ALIASES[clean];
+  return clean.replace(/[\s-]+/g, "_");
+}
+
+export function parseNearOrigin(
+  venues: Venue[],
+  opts: { near?: string; lat?: number; lng?: number }
+):
+  | { ok: true; origin: OriginPoint; customOrigin: boolean }
+  | { ok: false; error: string } {
+  const hasLat = opts.lat !== undefined;
+  const hasLng = opts.lng !== undefined;
+  if (hasLat !== hasLng) {
+    return {
+      ok: false,
+      error: "Both lat and lng must be provided together."
+    };
+  }
+
+  if (hasLat && hasLng) {
+    const lat = opts.lat as number;
+    const lng = opts.lng as number;
+    if (!isWithinSydneyBounds(lat, lng)) {
+      return {
+        ok: false,
+        error: "Coordinates must be within the Greater Sydney area."
+      };
+    }
+    return {
+      ok: true,
+      origin: {
+        label: `${lat.toFixed(4)},${lng.toFixed(4)}`,
+        lat,
+        lng
+      },
+      customOrigin: true
+    };
+  }
+
+  const nearRaw = opts.near?.trim();
+  if (!nearRaw) {
+    return { ok: true, origin: ICC_ORIGIN, customOrigin: false };
+  }
+
+  const coordMatch = nearRaw.match(
+    /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
+  );
+  if (coordMatch) {
+    const lat = Number(coordMatch[1]);
+    const lng = Number(coordMatch[2]);
+    if (!isWithinSydneyBounds(lat, lng)) {
+      return {
+        ok: false,
+        error: "Coordinates must be within the Greater Sydney area."
+      };
+    }
+    return {
+      ok: true,
+      origin: {
+        label: `${lat.toFixed(4)},${lng.toFixed(4)}`,
+        lat,
+        lng
+      },
+      customOrigin: true
+    };
+  }
+
+  const slug = nearRaw
+    .toLowerCase()
+    .replace(/['"]/g, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-");
+  const landmark = SYDNEY_LANDMARKS[slug];
+  if (landmark) {
+    const isDefaultIcc = slug === "icc" || slug === "icc-sydney";
+    return {
+      ok: true,
+      origin: landmark,
+      customOrigin: !isDefaultIcc
+    };
+  }
+
+  const lower = nearRaw.toLowerCase();
+  const matchedVenue = venues.find(
+    (v) =>
+      v.id.toLowerCase() === lower ||
+      v.id.toLowerCase() === slug ||
+      v.name.toLowerCase() === lower ||
+      v.canonical_name.toLowerCase() === lower
+  );
+  if (matchedVenue) {
+    return {
+      ok: true,
+      origin: {
+        label: matchedVenue.name,
+        lat: matchedVenue.lat,
+        lng: matchedVenue.lng
+      },
+      customOrigin: true
+    };
+  }
+
+  return {
+    ok: false,
+    error: `Unknown origin "${nearRaw}". Use a Sydney landmark (icc, haymarket, cbd, barangaroo, surry-hills), a venue ID, or "lat,lng".`
+  };
+}
+
+/**
+ * Merge live Convex venue status overrides, approved community venues, and live meetups
+ * without mutating the cached static atlas objects.
+ */
+export function mergeLiveOverlay(
+  base: { venues: Venue[]; realEvents: MeetupItem[] },
+  overlay?: {
+    statuses?: LiveVenueStatusRow[];
+    communityVenues?: LiveCommunityVenueRow[];
+    liveMeetups?: LiveMeetupsPayload | null;
+  }
+): { venues: Venue[]; meetups: MeetupItem[] } {
+  const statusByVenueId = new Map<string, LiveVenueStatusRow>();
+  for (const row of overlay?.statuses ?? []) {
+    if (row && typeof row.venueId === "string") {
+      statusByVenueId.set(row.venueId, row);
+    }
+  }
+
+  const mergedVenues: Venue[] = base.venues.map((v) => {
+    const live = statusByVenueId.get(v.id);
+    if (!live) return v;
+
+    const patched: Venue = { ...v };
+    if (live.businessStatus && live.businessStatus !== "UNVERIFIED") {
+      patched.business_status = live.businessStatus;
+      if (live.businessStatus === "CLOSED_PERMANENTLY") {
+        patched.last_verified_label = "Closed permanently (Google Places)";
+      } else if (live.businessStatus === "CLOSED_TEMPORARILY") {
+        patched.last_verified_label = "Temporarily closed (Google Places)";
+      } else {
+        patched.last_verified_label = "Open · Live Google Places check";
+      }
+    }
+    if (typeof live.googleRating === "number") {
+      patched.google_rating = live.googleRating;
+    }
+    if (typeof live.googleReviews === "number") {
+      patched.google_reviews = live.googleReviews;
+    }
+    if (typeof live.sentimentScore === "number") {
+      patched.sentiment_score = live.sentimentScore;
+    }
+    if (typeof live.hoursSummary === "string" && live.hoursSummary.trim()) {
+      patched.hours_summary = live.hoursSummary;
+    }
+    return patched;
+  });
+
+  const existingIds = new Set(mergedVenues.map((v) => v.id));
+  const community = overlay?.communityVenues ?? [];
+  let extraRank = mergedVenues.length;
+  for (const c of community) {
+    if (!c || !c.id || existingIds.has(c.id)) continue;
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) continue;
+    existingIds.add(c.id);
+    extraRank += 1;
+
+    const distKm = Number(
+      haversineKm(ICC_ORIGIN.lat, ICC_ORIGIN.lng, c.lat, c.lng).toFixed(2)
+    );
+    const walkMin = Math.max(3, Math.round((distKm / 4.8) * 60));
+    const safeSource =
+      c.sourceUrl && isSafeHttpUrl(c.sourceUrl) ? c.sourceUrl : undefined;
+    const handleSlug =
+      c.submittedByName.toLowerCase().replace(/[^a-z0-9]/g, "") || "community";
+
+    mergedVenues.push({
+      id: c.id,
+      city: c.city === "melbourne" ? "melbourne" : "sydney",
+      canonical_name: c.name,
+      name: c.name,
+      rank: extraRank,
+      tier: "community",
+      citations: 1,
+      recent_30d_mentions: 1,
+      hot_30d: false,
+      business_status: "OPERATIONAL",
+      last_verified_label: "Community Added",
+      category: c.cuisine,
+      cuisine: c.cuisine,
+      neighborhood: c.neighborhood,
+      address: c.address,
+      lat: c.lat,
+      lng: c.lng,
+      dist_km: distKm,
+      walk_min: walkMin,
+      transit_label: `${walkMin}m walk from ICC`,
+      tips: c.tips,
+      price: c.price,
+      pros: [`Added by ${c.submittedByName}`],
+      dietary_tags: [],
+      instagram_handle: c.instagramHandle,
+      sources: ["community"],
+      handles: [
+        {
+          handle: `@${handleSlug}`,
+          url: safeSource || SITE_BASE_URL
+        }
+      ],
+      creators: [],
+      photos: [] as VenueFoodPhoto[],
+      tiktok_videos: [],
+      instagram_reels: [],
+      youtube_videos: [],
+      featured_reviews: [
+        {
+          source: "x",
+          author: c.submittedByName,
+          snippet: c.tips,
+          dateLabel: "Just added",
+          url: safeSource
+        }
+      ],
+      urls: {
+        google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
+        directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
+        directions_from_icc: buildDirectDirectionsUrl(
+          c.lat,
+          c.lng,
+          ICC_ORIGIN.lat,
+          ICC_ORIGIN.lng
+        ),
+        apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
+        tiktok_search: buildTikTokDirectTagUrl(c.name),
+        instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle),
+        google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
+      }
+    });
+  }
+
+  const countsByKey = overlay?.liveMeetups?.countsByKey;
+  const baseOfficial = base.realEvents.map((m) => {
+    const liveCounts = countsByKey?.[m.id];
+    if (!liveCounts) return { ...m };
+    return {
+      ...m,
+      rsvpCount: liveCounts.going,
+      interestedCount: liveCounts.interested
+    };
+  });
+  const communityMeetups = (overlay?.liveMeetups?.meetups ?? []).map((m) => ({
+    ...m
+  }));
+
+  return {
+    venues: mergedVenues,
+    meetups: [...communityMeetups, ...baseOfficial]
+  };
+}
+
+function parseBoolParam(raw: string | null): unknown {
+  if (raw === null) return undefined;
+  const clean = raw.trim().toLowerCase();
+  if (clean === "") return undefined;
+  if (clean === "true" || clean === "1" || clean === "yes") return true;
+  if (clean === "false" || clean === "0" || clean === "no") return false;
+  return raw;
+}
+
+function parseNumParam(raw: string | null): unknown {
+  if (raw === null) return undefined;
+  const clean = raw.trim();
+  if (clean === "") return undefined;
+  const n = Number(clean);
+  return Number.isFinite(n) ? n : raw;
+}
+
+function parseListParam(searchParams: URLSearchParams, key: string): string[] | undefined {
+  const all = searchParams.getAll(key);
+  if (all.length === 0) return undefined;
+  const items = all
+    .flatMap((v) => v.split(","))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return items.length > 0 ? items : undefined;
+}
+
+function extractBaseVenueParams(searchParams: URLSearchParams): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const strKeys = [
+    "q",
+    "cuisine",
+    "area",
+    "maxPrice",
+    "creator",
+    "tier",
+    "grade",
+    "near",
+    "mood",
+    "sort"
+  ] as const;
+  for (const key of strKeys) {
+    const val = searchParams.get(key);
+    if (val !== null && val.trim() !== "") out[key] = val;
+  }
+
+  const boolKeys = [
+    "openNow",
+    "deals",
+    "hot",
+    "includeClosed",
+    "includeNonDining"
+  ] as const;
+  for (const key of boolKeys) {
+    const parsed = parseBoolParam(searchParams.get(key));
+    if (parsed !== undefined) out[key] = parsed;
+  }
+
+  const numKeys = [
+    "minScore",
+    "minRating",
+    "minCitations",
+    "lat",
+    "lng",
+    "maxDistanceKm",
+    "maxWalkMin",
+    "limit",
+    "offset"
+  ] as const;
+  for (const key of numKeys) {
+    const parsed = parseNumParam(searchParams.get(key));
+    if (parsed !== undefined) out[key] = parsed;
+  }
+
+  const dietary = parseListParam(searchParams, "dietary");
+  if (dietary) out.dietary = dietary;
+
+  const price = parseListParam(searchParams, "price");
+  if (price) out.price = price;
+
+  return out;
+}
+
+export function parseVenueSearchParams(searchParams: URLSearchParams) {
+  return VenueQuerySchema.safeParse(extractBaseVenueParams(searchParams));
+}
+
+export function parsePickSearchParams(searchParams: URLSearchParams) {
+  const raw = extractBaseVenueParams(searchParams);
+  const groupSize = parseNumParam(searchParams.get("groupSize"));
+  if (groupSize !== undefined) raw.groupSize = groupSize;
+  const count = parseNumParam(searchParams.get("count"));
+  if (count !== undefined) raw.count = count;
+  return PickQuerySchema.safeParse(raw);
+}
+
+export function parseMeetupSearchParams(searchParams: URLSearchParams) {
+  const raw: Record<string, unknown> = {};
+  for (const key of ["q", "date", "area", "bookingMode"] as const) {
+    const val = searchParams.get(key);
+    if (val !== null && val.trim() !== "") raw[key] = val;
+  }
+  for (const key of ["officialOnly", "hasOpenSeats", "includePast"] as const) {
+    const val = parseBoolParam(searchParams.get(key));
+    if (val !== undefined) raw[key] = val;
+  }
+  const limit = parseNumParam(searchParams.get("limit"));
+  if (limit !== undefined) raw.limit = limit;
+  return MeetupQuerySchema.safeParse(raw);
+}
+
+function computeDistanceFromOrigin(
+  venue: Venue,
+  origin: OriginPoint,
+  customOrigin: boolean
+): { distanceKm: number; walkMin: number } {
+  if (!customOrigin && venue.dist_km > 0) {
+    const distanceKm = Number(venue.dist_km.toFixed(2));
+    const walkMin =
+      venue.walk_min > 0 ? venue.walk_min : estimateWalkMin(distanceKm);
+    return { distanceKm, walkMin };
+  }
+  const rawKm = haversineKm(origin.lat, origin.lng, venue.lat, venue.lng);
+  const distanceKm = Number(rawKm.toFixed(2));
+  const walkMin = estimateWalkMin(distanceKm);
+  return { distanceKm, walkMin };
+}
+
+export function toCompactVenue(
+  venue: Venue,
+  origin: OriginPoint,
+  customOrigin: boolean,
+  now: Date = new Date()
+): CompactVenue {
+  const bench = computeBench(venue);
+  const openStatus = getSydneyOpenStatus(venue, now);
+  const hoursMeta = getVenueHoursMeta(venue);
+  const { distanceKm, walkMin } = computeDistanceFromOrigin(
+    venue,
+    origin,
+    customOrigin
+  );
+
+  const safeGoogleMapsUrl = isSafeHttpUrl(venue.urls.google_maps_exact)
+    ? venue.urls.google_maps_exact
+    : undefined;
+  const rawDirections = customOrigin
+    ? buildDirectDirectionsUrl(venue.lat, venue.lng, origin.lat, origin.lng)
+    : venue.urls.directions_from_icc;
+  const safeDirectionsUrl = isSafeHttpUrl(rawDirections)
+    ? rawDirections
+    : undefined;
+  const safeBookingUrl =
+    venue.booking_url && isSafeHttpUrl(venue.booking_url)
+      ? venue.booking_url
+      : undefined;
+
+  const deal = venue.deal
+    ? {
+        badge: venue.deal.badge,
+        platforms: venue.deal.platforms,
+        ...(isSafeHttpUrl(venue.deal.url) ? { url: venue.deal.url } : {})
+      }
+    : undefined;
+
+  const compact: CompactVenue = {
+    id: venue.id,
+    name: venue.name,
+    cuisine: venue.cuisine,
+    neighborhood: venue.neighborhood,
+    address: venue.address,
+    ...(venue.price ? { price: venue.price } : {}),
+    businessStatus: venue.business_status,
+    benchScore: bench.score,
+    benchGrade: bench.grade,
+    benchTier: bench.tier,
+    ...(typeof venue.google_rating === "number"
+      ? { googleRating: venue.google_rating }
+      : {}),
+    ...(typeof venue.google_reviews === "number"
+      ? { googleReviews: venue.google_reviews }
+      : {}),
+    citations: venue.citations,
+    hot30d: venue.hot_30d,
+    openNow: openStatus.isOpenNow,
+    openLabel: openStatus.label,
+    hoursVerified: Boolean(venue.hours_verified),
+    ...(hoursMeta.quiet_window ? { quietWindow: hoursMeta.quiet_window } : {}),
+    distanceKm,
+    walkMin,
+    originLabel: origin.label,
+    dietaryTags: [...venue.dietary_tags],
+    ...(deal ? { deal } : {}),
+    tips: truncateSafe(venue.tips || "", 240),
+    ...(venue.watch_out ? { watchOut: truncateSafe(venue.watch_out, 180) } : {}),
+    ...(safeBookingUrl ? { bookingUrl: safeBookingUrl } : {}),
+    ...(safeBookingUrl && venue.booking_provider
+      ? { bookingProvider: venue.booking_provider }
+      : {}),
+    url: `${SITE_BASE_URL}/?venue=${encodeURIComponent(venue.id)}`,
+    ...(safeGoogleMapsUrl ? { googleMapsUrl: safeGoogleMapsUrl } : {}),
+    ...(safeDirectionsUrl ? { directionsUrl: safeDirectionsUrl } : {})
+  };
+
+  return compact;
+}
+
+export function toVenueDetail(
+  venue: Venue,
+  now: Date = new Date()
+): VenueDetail {
+  const bench = computeBench(venue);
+  const hoursMeta = getVenueHoursMeta(venue);
+  const baseCompact = toCompactVenue(venue, ICC_ORIGIN, false, now);
+
+  const safeCreators: VenueCreator[] = venue.creators
+    .filter((c) => isSafeHttpUrl(c.url))
+    .map((c) => ({ ...c }));
+
+  const safeReviews: VenueReviewSnippet[] = venue.featured_reviews
+    .slice(0, 6)
+    .map((r) => ({
+      ...r,
+      url: r.url && isSafeHttpUrl(r.url) ? r.url : undefined
+    }));
+
+  const safeApple = isSafeHttpUrl(venue.urls.apple_maps)
+    ? venue.urls.apple_maps
+    : undefined;
+  const safeIccDir = isSafeHttpUrl(venue.urls.directions_from_icc)
+    ? venue.urls.directions_from_icc
+    : undefined;
+  const safeIg = isSafeHttpUrl(venue.urls.instagram_direct)
+    ? venue.urls.instagram_direct
+    : undefined;
+
+  return {
+    ...baseCompact,
+    tips: venue.tips || "",
+    benchBreakdown: bench.breakdown,
+    hoursSummary: hoursMeta.summary,
+    busyPeak: hoursMeta.busy_peak,
+    ...(typeof venue.sentiment_score === "number"
+      ? { sentimentScore: venue.sentiment_score }
+      : {}),
+    ...(venue.sentiment_label
+      ? { sentimentLabel: venue.sentiment_label }
+      : {}),
+    pros: [...venue.pros],
+    ...(venue.recent_review_summary
+      ? { recentReviewSummary: venue.recent_review_summary }
+      : {}),
+    ...(venue.tiktok_buzz ? { tiktokBuzz: venue.tiktok_buzz } : {}),
+    ...(venue.instagram_handle
+      ? { instagramHandle: venue.instagram_handle }
+      : {}),
+    sources: [...venue.sources],
+    creators: safeCreators,
+    featuredReviews: safeReviews,
+    ...(safeApple ? { appleMapsUrl: safeApple } : {}),
+    ...(safeIccDir ? { directionsFromIccUrl: safeIccDir } : {}),
+    ...(safeIg ? { instagramUrl: safeIg } : {}),
+    lastVerifiedLabel: venue.last_verified_label,
+    lat: venue.lat,
+    lng: venue.lng
+  };
+}
+
+function matchesMood(
+  venue: Venue,
+  mood: NonNullable<VenueQueryParams["mood"]>,
+  now: Date
+): boolean {
+  if (mood === "open_close") {
+    return getSydneyOpenStatus(venue, now).isOpenNow && venue.walk_min <= 18;
+  }
+  if (mood === "coffee") {
+    return ["Coffee & Brunch", "Bakery & Croissants"].includes(venue.cuisine);
+  }
+  if (mood === "lunch") {
+    return (
+      venue.walk_min <= 18 &&
+      ![
+        "Coffee & Brunch",
+        "Bakery & Croissants",
+        "Gelato & Desserts"
+      ].includes(venue.cuisine)
+    );
+  }
+  if (mood === "dinner") {
+    return [
+      "Steakhouse & Grill",
+      "French & Italian",
+      "Chinese & Cantonese",
+      "Korean",
+      "Japanese"
+    ].includes(venue.cuisine);
+  }
+  if (mood === "deal") {
+    return Boolean(venue.deal);
+  }
+  if (mood === "bars") {
+    return (
+      venue.cuisine === "Pubs & Wine Bars" ||
+      venue.cuisine.toLowerCase().includes("bar")
+    );
+  }
+  return true;
+}
+
+function matchesCuisineFilter(
+  venues: Venue[],
+  venue: Venue,
+  rawCuisine: string
+): boolean {
+  const clean = rawCuisine.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!clean || clean === "all") return true;
+
+  const aliased = CUISINE_ALIASES[clean];
+  if (aliased) {
+    if (venue.cuisine.toLowerCase() === aliased.toLowerCase()) return true;
+  }
+
+  const catalogMatch = resolveCatalogCuisine(venues, rawCuisine);
+  if (catalogMatch) {
+    if (catalogMatch.isBarFilter) {
+      return (
+        venue.cuisine.toLowerCase().includes("bar") ||
+        venue.category.toLowerCase().includes("bar")
+      );
+    }
+    if (
+      venue.cuisine.toLowerCase() === catalogMatch.label.toLowerCase() ||
+      venue.category.toLowerCase() === catalogMatch.label.toLowerCase()
+    ) {
+      return true;
+    }
+  }
+
+  return (
+    venue.cuisine.toLowerCase().includes(clean) ||
+    venue.category.toLowerCase().includes(clean)
+  );
+}
+
+export interface VenueQueryResult {
+  meta: {
+    sydneyTime: string;
+    sydneyDay: string;
+    origin: OriginPoint;
+    total: number;
+    returned: number;
+    offset: number;
+    limit: number;
+  };
+  venues: CompactVenue[];
+}
+
+export function queryVenues(
+  venues: Venue[],
+  input: VenueQueryInput = {},
+  now: Date = new Date()
+): { ok: true; data: VenueQueryResult } | { ok: false; error: string } {
+  const parsed = VenueQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const params = parsed.data;
+
+  const originRes = parseNearOrigin(venues, {
+    near: params.near,
+    lat: params.lat,
+    lng: params.lng
+  });
+  if (!originRes.ok) {
+    return { ok: false, error: originRes.error };
+  }
+  const { origin, customOrigin } = originRes;
+
+  const normDietary = (params.dietary ?? [])
+    .map(normalizeDietaryTag)
+    .filter(Boolean);
+  const maxPriceRank = params.maxPrice ? PRICE_RANK[params.maxPrice] : undefined;
+  const allowedPrices =
+    params.price && params.price.length > 0 ? new Set(params.price) : null;
+  const cleanCreator = params.creator
+    ? params.creator.trim().replace(/^@+/, "").toLowerCase()
+    : undefined;
+  const cleanArea = params.area?.trim().toLowerCase();
+  const qTokens = params.q
+    ? params.q
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+    : [];
+
+  interface ScoredCandidate {
+    venue: Venue;
+    compact: CompactVenue;
+  }
+
+  const matches: ScoredCandidate[] = [];
+
+  for (const v of venues) {
+    if (!params.includeNonDining && (v.tier === "hq" || v.tier === "precinct")) {
+      continue;
+    }
+    if (!params.includeClosed && v.business_status === "CLOSED_PERMANENTLY") {
+      continue;
+    }
+
+    if (params.cuisine && !matchesCuisineFilter(venues, v, params.cuisine)) {
+      continue;
+    }
+
+    if (cleanArea) {
+      const areaHay = `${v.neighborhood} ${v.address}`.toLowerCase();
+      if (!areaHay.includes(cleanArea)) continue;
+    }
+
+    if (normDietary.length > 0) {
+      const hasAll = normDietary.every((tag) => v.dietary_tags.includes(tag));
+      if (!hasAll) continue;
+    }
+
+    if (allowedPrices && (!v.price || !allowedPrices.has(v.price as "$" | "$$" | "$$$" | "$$$$"))) {
+      continue;
+    }
+
+    if (maxPriceRank !== undefined) {
+      const rank = v.price ? PRICE_RANK[v.price] : undefined;
+      if (rank === undefined || rank > maxPriceRank) continue;
+    }
+
+    if (cleanCreator) {
+      const hitHandle = v.handles.some(
+        (h) => h.handle.replace(/^@+/, "").toLowerCase() === cleanCreator
+      );
+      const hitCreator = v.creators.some(
+        (c) => c.handle.replace(/^@+/, "").toLowerCase() === cleanCreator
+      );
+      if (!hitHandle && !hitCreator) continue;
+    }
+
+    if (params.deals && !v.deal) continue;
+    if (params.hot && !v.hot_30d) continue;
+    if (params.minRating !== undefined && (v.google_rating ?? 0) < params.minRating) {
+      continue;
+    }
+    if (params.minCitations !== undefined && v.citations < params.minCitations) {
+      continue;
+    }
+    if (params.mood && !matchesMood(v, params.mood, now)) {
+      continue;
+    }
+
+    if (qTokens.length > 0) {
+      const hay = [
+        v.name,
+        v.canonical_name,
+        v.cuisine,
+        v.category,
+        v.neighborhood,
+        v.address,
+        v.tips,
+        v.pros.join(" "),
+        v.watch_out || "",
+        v.recent_review_summary || "",
+        v.tiktok_buzz || "",
+        v.dietary_tags.join(" "),
+        v.handles.map((h) => h.handle).join(" ")
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!qTokens.every((tok) => hay.includes(tok))) {
+        continue;
+      }
+    }
+
+    const compact = toCompactVenue(v, origin, customOrigin, now);
+
+    if (params.openNow && !compact.openNow) continue;
+    if (params.tier && compact.benchTier !== params.tier) continue;
+    if (params.grade && compact.benchGrade !== params.grade) continue;
+    if (params.minScore !== undefined && compact.benchScore < params.minScore) {
+      continue;
+    }
+    if (
+      params.maxDistanceKm !== undefined &&
+      compact.distanceKm > params.maxDistanceKm
+    ) {
+      continue;
+    }
+    if (params.maxWalkMin !== undefined && compact.walkMin > params.maxWalkMin) {
+      continue;
+    }
+
+    matches.push({ venue: v, compact });
+  }
+
+  matches.sort((a, b) => {
+    const ca = a.compact;
+    const cb = b.compact;
+    if (params.sort === "distance") {
+      if (ca.distanceKm !== cb.distanceKm) return ca.distanceKm - cb.distanceKm;
+    } else if (params.sort === "rating") {
+      const ra = ca.googleRating ?? 0;
+      const rb = cb.googleRating ?? 0;
+      if (rb !== ra) return rb - ra;
+    } else if (params.sort === "citations") {
+      if (cb.citations !== ca.citations) return cb.citations - ca.citations;
+    } else {
+      if (cb.benchScore !== ca.benchScore) return cb.benchScore - ca.benchScore;
+    }
+
+    if (cb.benchScore !== ca.benchScore) return cb.benchScore - ca.benchScore;
+    if (ca.distanceKm !== cb.distanceKm) return ca.distanceKm - cb.distanceKm;
+    return ca.id.localeCompare(cb.id);
+  });
+
+  const sliced = matches
+    .slice(params.offset, params.offset + params.limit)
+    .map((m) => m.compact);
+  const clock = getSydneyClock(now);
+
+  return {
+    ok: true,
+    data: {
+      meta: {
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName,
+        origin,
+        total: matches.length,
+        returned: sliced.length,
+        offset: params.offset,
+        limit: params.limit
+      },
+      venues: sliced
+    }
+  };
+}
+
+export interface VenueSuggestion {
+  id: string;
+  name: string;
+  neighborhood: string;
+  cuisine: string;
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const prev = new Array<number>(n + 1);
+  const curr = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j += 1) prev[j] = j;
+  for (let i = 1; i <= m; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= n; j += 1) prev[j] = curr[j];
+  }
+  return prev[n];
+}
+
+export function getVenueDetail(
+  venues: Venue[],
+  idOrQuery: string,
+  now: Date = new Date()
+):
+  | {
+      found: true;
+      meta: { sydneyTime: string; sydneyDay: string };
+      venue: VenueDetail;
+    }
+  | { found: false; suggestions: VenueSuggestion[] } {
+  const clean = idOrQuery.trim();
+  const lower = clean.toLowerCase();
+  const slug = lower.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  const exactId = venues.find((v) => v.id === clean || v.id.toLowerCase() === lower);
+  const matched =
+    exactId ||
+    venues.find(
+      (v) =>
+        v.id.toLowerCase() === slug ||
+        v.name.toLowerCase() === lower ||
+        v.canonical_name.toLowerCase() === lower
+    );
+
+  if (matched) {
+    const clock = getSydneyClock(now);
+    return {
+      found: true,
+      meta: {
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName
+      },
+      venue: toVenueDetail(matched, now)
+    };
+  }
+
+  const tokens = lower.split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+  const scored: Array<{ v: Venue; score: number }> = [];
+  for (const v of venues) {
+    if (v.tier === "hq" || v.tier === "precinct") continue;
+    const idLow = v.id.toLowerCase();
+    const nameLow = v.name.toLowerCase();
+    const hay = `${idLow} ${nameLow} ${v.canonical_name.toLowerCase()} ${v.neighborhood.toLowerCase()} ${v.cuisine.toLowerCase()}`;
+    let score = 0;
+    if (idLow.includes(lower) || nameLow.includes(lower)) score += 10;
+    for (const tok of tokens) {
+      if (nameLow.includes(tok) || idLow.includes(tok)) score += 4;
+      else if (hay.includes(tok)) score += 1;
+    }
+    if (lower.length >= 3 && lower.length <= 60) {
+      const dist = Math.min(
+        levenshteinDistance(lower, nameLow),
+        levenshteinDistance(slug || lower, idLow)
+      );
+      const maxDist = Math.max(
+        2,
+        Math.floor(Math.min(lower.length, Math.max(nameLow.length, idLow.length)) * 0.4)
+      );
+      if (dist <= maxDist) {
+        score += (maxDist - dist + 1) * 3;
+      }
+    }
+    if (score > 0) scored.push({ v, score });
+  }
+  scored.sort((a, b) => b.score - a.score || b.v.citations - a.v.citations);
+
+  return {
+    found: false,
+    suggestions: scored.slice(0, 5).map(({ v }) => ({
+      id: v.id,
+      name: v.name,
+      neighborhood: v.neighborhood,
+      cuisine: v.cuisine
+    }))
+  };
+}
+
+export interface PickVenuesResult {
+  meta: {
+    sydneyTime: string;
+    sydneyDay: string;
+    origin: OriginPoint;
+    mood?: PickQueryParams["mood"];
+    groupSize?: number;
+    candidatePool: number;
+    returned: number;
+  };
+  picks: PickedVenueItem[];
+}
+
+export function pickVenues(
+  venues: Venue[],
+  input: PickQueryInput = {},
+  now: Date = new Date()
+): { ok: true; data: PickVenuesResult } | { ok: false; error: string } {
+  const parsed = PickQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const { groupSize, count, ...venueParams } = parsed.data;
+
+  const queryRes = queryVenues(
+    venues,
+    {
+      ...venueParams,
+      limit: 50,
+      offset: 0
+    },
+    now
+  );
+  if (!queryRes.ok) {
+    return queryRes;
+  }
+
+  const candidates = queryRes.data.venues;
+  const scored: PickedVenueItem[] = candidates.map((c) => {
+    let pickScore = c.benchScore;
+    const reasons: string[] = [
+      `Bench ${c.benchScore}/100 (${c.benchGrade} · ${c.benchTier})`
+    ];
+
+    if (c.openNow) {
+      pickScore += 15;
+      reasons.push(c.openLabel);
+    }
+
+    if (c.walkMin <= 10) {
+      pickScore += 12;
+      reasons.push(`${c.walkMin} min walk from ${c.originLabel}`);
+    } else if (c.walkMin <= 18) {
+      pickScore += 8;
+      reasons.push(`${c.walkMin} min walk from ${c.originLabel}`);
+    } else if (c.walkMin <= 30) {
+      pickScore += 4;
+    }
+
+    if (groupSize !== undefined && groupSize >= 6) {
+      if (c.dietaryTags.includes("groups_6_plus")) {
+        pickScore += 8;
+        reasons.push(`Group-friendly (6+)`);
+      } else {
+        pickScore -= 4;
+      }
+    }
+
+    if (c.deal) {
+      pickScore += 4;
+      reasons.push(`Deal: ${c.deal.badge}`);
+    }
+
+    if (c.citations >= 3) {
+      reasons.push(`${c.citations} community citations`);
+    }
+
+    return {
+      ...c,
+      pickScore: Math.round(pickScore),
+      reasons: reasons.slice(0, 4)
+    };
+  });
+
+  scored.sort(
+    (a, b) =>
+      b.pickScore - a.pickScore ||
+      b.benchScore - a.benchScore ||
+      a.distanceKm - b.distanceKm ||
+      a.id.localeCompare(b.id)
+  );
+
+  const picks = scored.slice(0, count);
+  return {
+    ok: true,
+    data: {
+      meta: {
+        sydneyTime: queryRes.data.meta.sydneyTime,
+        sydneyDay: queryRes.data.meta.sydneyDay,
+        origin: queryRes.data.meta.origin,
+        ...(parsed.data.mood ? { mood: parsed.data.mood } : {}),
+        ...(groupSize !== undefined ? { groupSize } : {}),
+        candidatePool: candidates.length,
+        returned: picks.length
+      },
+      picks
+    }
+  };
+}
+
+function formatSydneyYmd(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Australia/Sydney",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+export interface MeetupQueryResult {
+  meta: {
+    sydneyTime: string;
+    sydneyDay: string;
+    sydneyDate: string;
+    totalMatched: number;
+    returned: number;
+    includePast: boolean;
+    hint?: string;
+  };
+  meetups: CompactMeetupItem[];
+}
+
+export function queryMeetups(
+  meetups: MeetupItem[],
+  input: MeetupQueryInput = {},
+  now: Date = new Date()
+): { ok: true; data: MeetupQueryResult } | { ok: false; error: string } {
+  const parsed = MeetupQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const params = parsed.data;
+  const clock = getSydneyClock(now);
+  const todayYmd = formatSydneyYmd(now);
+  const tomorrowYmd = formatSydneyYmd(new Date(now.getTime() + 86_400_000));
+  const cutoffMs = now.getTime() - 3 * 3_600_000;
+
+  let targetYmd: string | null = null;
+  const cleanDate = params.date?.trim().toLowerCase();
+  if (cleanDate === "today") targetYmd = todayYmd;
+  else if (cleanDate === "tomorrow") targetYmd = tomorrowYmd;
+  else if (cleanDate && /^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    targetYmd = cleanDate;
+  }
+
+  const cleanArea = params.area?.trim().toLowerCase();
+  const qTokens = params.q
+    ? params.q
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+    : [];
+
+  const matchesFacetOnly = (m: MeetupItem): boolean => {
+    if (params.officialOnly && !m.isOfficialSideEvent) return false;
+    if (params.bookingMode && m.bookingMode !== params.bookingMode) return false;
+    if (params.hasOpenSeats && m.seatsTotal - m.rsvpCount <= 0) return false;
+
+    if (cleanArea) {
+      const areaHay = `${m.neighborhood} ${m.venueName}`.toLowerCase();
+      if (!areaHay.includes(cleanArea)) return false;
+    }
+
+    if (cleanDate) {
+      if (targetYmd) {
+        const ms = Date.parse(m.startsAtIso);
+        if (!Number.isFinite(ms)) return false;
+        if (formatSydneyYmd(new Date(ms)) !== targetYmd) return false;
+      } else {
+        const dateHay = `${m.dateGroup} ${m.startsAtIso}`.toLowerCase();
+        if (!dateHay.includes(cleanDate)) return false;
+      }
+    }
+
+    if (qTokens.length > 0) {
+      const hay = [
+        m.title,
+        m.venueName,
+        m.neighborhood,
+        m.hostName,
+        m.description,
+        m.sourceLabel,
+        m.dateGroup
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!qTokens.every((tok) => hay.includes(tok))) return false;
+    }
+
+    return true;
+  };
+
+  let matchingIgnoringTime = 0;
+  const filtered: MeetupItem[] = [];
+
+  for (const m of meetups) {
+    if (!matchesFacetOnly(m)) continue;
+    matchingIgnoringTime += 1;
+
+    if (!params.includePast) {
+      const ms = Date.parse(m.startsAtIso);
+      if (Number.isFinite(ms) && ms < cutoffMs) {
+        continue;
+      }
+    }
+    filtered.push(m);
+  }
+
+  filtered.sort((a, b) => a.startsAtIso.localeCompare(b.startsAtIso));
+
+  const compactMeetups: CompactMeetupItem[] = filtered
+    .slice(0, params.limit)
+    .map((m) => {
+      const safeExternal =
+        m.externalUrl && isSafeHttpUrl(m.externalUrl)
+          ? m.externalUrl
+          : undefined;
+      return {
+        id: m.id,
+        title: m.title,
+        ...(m.venueId ? { venueId: m.venueId } : {}),
+        venueName: m.venueName,
+        neighborhood: m.neighborhood,
+        startsAtIso: m.startsAtIso,
+        dateGroup: m.dateGroup,
+        timeLabel: m.timeLabel,
+        hostName: m.hostName,
+        seatsTotal: m.seatsTotal,
+        rsvpCount: m.rsvpCount,
+        interestedCount: m.interestedCount,
+        seatsRemaining: Math.max(0, m.seatsTotal - m.rsvpCount),
+        bookingMode: m.bookingMode,
+        ...(m.dealNote ? { dealNote: m.dealNote } : {}),
+        ...(safeExternal ? { externalUrl: safeExternal } : {}),
+        sourceLabel: m.sourceLabel,
+        description: truncateSafe(m.description || "", 260),
+        isOfficialSideEvent: m.isOfficialSideEvent,
+        url: `${SITE_BASE_URL}/?tab=social`
+      };
+    });
+
+  const hint =
+    !params.includePast && filtered.length === 0 && matchingIgnoringTime > 0
+      ? "All matching meetups are in the past; pass includePast=true to include archived NeurIPS 2026 schedule entries."
+      : undefined;
+
+  return {
+    ok: true,
+    data: {
+      meta: {
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName,
+        sydneyDate: todayYmd,
+        totalMatched: filtered.length,
+        returned: compactMeetups.length,
+        includePast: params.includePast,
+        ...(hint ? { hint } : {})
+      },
+      meetups: compactMeetups
+    }
+  };
+}
+
+export function getAtlasMeta(
+  venues: Venue[],
+  meetups: MeetupItem[],
+  lastSyncedLabel: string,
+  liveOverlay: boolean,
+  now: Date = new Date()
+) {
+  const clock = getSydneyClock(now);
+  const dining = venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  );
+
+  const openNowCount = dining.filter(
+    (v) => getSydneyOpenStatus(v, now).isOpenNow
+  ).length;
+  const dealsCount = dining.filter((v) => Boolean(v.deal)).length;
+
+  const cuisines = Array.from(new Set(dining.map((v) => v.cuisine))).sort();
+  const neighborhoods = Array.from(
+    new Set(dining.map((v) => v.neighborhood))
+  ).sort();
+  const dietaryTags = Array.from(
+    new Set(dining.flatMap((v) => v.dietary_tags))
+  ).sort();
+
+  const landmarks = Object.entries(SYDNEY_LANDMARKS).map(([key, pt]) => ({
+    key,
+    label: pt.label
+  }));
+
+  return {
+    name: "wheresgood.food Sydney",
+    city: "Sydney, Australia",
+    conference: "NeurIPS 2026 (ICC Sydney)",
+    sydneyTime: clock.formattedTime,
+    sydneyDay: clock.dayName,
+    lastSyncedLabel,
+    liveOverlay,
+    counts: {
+      totalDiningVenues: dining.length,
+      openNowCount,
+      dealsCount,
+      meetupsCount: meetups.length
+    },
+    facets: {
+      cuisines,
+      neighborhoods,
+      dietaryTags,
+      priceTiers: [...VALID_PRICE_TIERS],
+      moods: [...VALID_MOODS],
+      landmarks
+    },
+    endpoints: {
+      site: SITE_BASE_URL,
+      apiBase: `${SITE_BASE_URL}/api/v1`,
+      mcpEndpoint: `${SITE_BASE_URL}/api/mcp`,
+      llmsTxt: `${SITE_BASE_URL}/llms.txt`,
+      skillMd: `${SITE_BASE_URL}/skill.md`
+    }
+  };
+}

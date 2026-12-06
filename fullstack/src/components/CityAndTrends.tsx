@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { Venue } from "@/lib/types";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import { FlameIcon } from "./CuisineIcon";
 
 export interface TrendingDiscoveryItem {
@@ -77,22 +79,33 @@ function formatRelativeTime(ts: number): string {
 }
 
 export function FreshSydneyFeed({
+  city = "sydney",
   trends,
   cronRuns,
   venues,
   onOpenVenue
 }: {
+  city?: CitySlug;
   trends: TrendingDiscoveryItem[];
   cronRuns: CronRunSummary[];
   venues: Venue[];
   onOpenVenue: (v: Venue) => void;
 }) {
-  const latestTrendRun = cronRuns.find(
-    (r) => r.jobName === "daily-sydney-trend-discovery"
-  );
-  const latestAuditRun = cronRuns.find(
-    (r) => r.jobName === "daily-google-places-open-audit"
-  );
+  const cfg = CITY_CONFIGS[city];
+  const trendJobName =
+    city === "melbourne"
+      ? "daily-melbourne-trend-discovery"
+      : "daily-sydney-trend-discovery";
+  const auditJobName =
+    city === "melbourne"
+      ? "daily-melbourne-places-open-audit"
+      : "daily-google-places-open-audit";
+  const latestTrendRun =
+    cronRuns.find((r) => r.jobName === trendJobName) ||
+    cronRuns.find((r) => r.jobName === "daily-sydney-trend-discovery");
+  const latestAuditRun =
+    cronRuns.find((r) => r.jobName === auditJobName) ||
+    cronRuns.find((r) => r.jobName === "daily-google-places-open-audit");
 
   const venueById = new Map(venues.map((v) => [v.id, v]));
 
@@ -109,7 +122,7 @@ export function FreshSydneyFeed({
             Daily Auto-Discovery
           </span>
           <h2 className="font-display text-base sm:text-lg font-bold text-ink">
-            Fresh Sydney Food Buzz
+            Fresh {cfg.name} Food Buzz
           </h2>
         </div>
 
@@ -157,14 +170,20 @@ export function FreshSydneyFeed({
                       </span>
                     )}
                   </div>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-xs sm:text-sm font-bold text-ink hover:text-accent leading-snug line-clamp-2"
-                  >
-                    {item.title}
-                  </a>
+                  {isSafeHttpUrl(item.url) ? (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-xs sm:text-sm font-bold text-ink hover:text-accent leading-snug line-clamp-2"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <span className="block text-xs sm:text-sm font-bold text-ink leading-snug line-clamp-2">
+                      {item.title}
+                    </span>
+                  )}
                   <p className="text-[11px] text-muted line-clamp-2 leading-relaxed">
                     {item.snippet}
                   </p>
@@ -181,17 +200,19 @@ export function FreshSydneyFeed({
                     </button>
                   ) : (
                     <span className="text-[10px] font-medium text-muted">
-                      Live daily index · Sydney
+                      Live daily index · {cfg.name}
                     </span>
                   )}
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] font-semibold text-ink underline hover:text-accent"
-                  >
-                    Read thread
-                  </a>
+                  {isSafeHttpUrl(item.url) && (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-semibold text-ink underline hover:text-accent"
+                    >
+                      Read thread
+                    </a>
+                  )}
                 </div>
               </article>
             );
@@ -199,20 +220,26 @@ export function FreshSydneyFeed({
         </div>
       ) : (
         <p className="text-xs text-muted">
-          Daily Sydney food trend sync runs automatically every morning at 5:15 AM AEDT.
+          Daily {cfg.name} food trend sync runs automatically every morning at 5:15 AM AEDT.
         </p>
       )}
     </section>
   );
 }
 
+export const FreshCityFeed = FreshSydneyFeed;
+
 export function CitySwitcherModal({
   open,
+  activeCity = "sydney",
+  onSwitchCity,
   onClose,
   cityVotes,
   onVoteCity
 }: {
   open: boolean;
+  activeCity?: CitySlug;
+  onSwitchCity?: (city: CitySlug) => void;
   onClose: () => void;
   cityVotes: CityVoteSummary;
   onVoteCity: (args: {
@@ -221,7 +248,7 @@ export function CitySwitcherModal({
     socialUrl?: string;
   }) => Promise<void>;
 }) {
-  const [selectedCity, setSelectedCity] = useState<string>("melbourne");
+  const [selectedCity, setSelectedCity] = useState<string>("tokyo");
   const [spot, setSpot] = useState("");
   const [socialUrl, setSocialUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -267,7 +294,7 @@ export function CitySwitcherModal({
               City Editions &amp; Multi-City Rollout
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Sydney is live with 156 verified pins. Vote on which city launches next or drop a spot lead.
+              Sydney &amp; Melbourne are live now. Vote on which city launches next or drop a spot lead.
             </p>
           </div>
           <button
@@ -279,28 +306,50 @@ export function CitySwitcherModal({
           </button>
         </div>
 
-        {/* Live City */}
-        <div className="rounded-xl border-2 border-accent bg-surface p-3.5 flex items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-ink">
-                Sydney · NeurIPS 2026
-              </span>
-              <span className="rounded-full bg-matcha-soft border border-matcha-border text-matcha-ink px-2 py-0.5 text-[10px] font-bold">
-                LIVE NOW
-              </span>
-            </div>
-            <p className="text-[11px] text-muted mt-0.5">
-              156 verified spots · RestaurantBench · Daily trend discovery · 14 deals
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            Viewing
-          </button>
+        {/* Live Cities */}
+        <div className="space-y-2">
+          {(["sydney", "melbourne"] as CitySlug[]).map((slug) => {
+            const c = CITY_CONFIGS[slug];
+            const isViewing = activeCity === slug;
+            return (
+              <div
+                key={slug}
+                className={`rounded-xl border-2 p-3.5 flex items-center justify-between gap-3 bg-surface ${
+                  isViewing ? "border-accent" : "border-line"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-ink">
+                      {c.badgeLabel}
+                    </span>
+                    <span className="rounded-full bg-matcha-soft border border-matcha-border text-matcha-ink px-2 py-0.5 text-[10px] font-bold">
+                      LIVE NOW
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted mt-0.5">
+                    {slug === "melbourne"
+                      ? "191 verified pins · Fitzroy, CBD & Collingwood · TikTok & YouTube embeds"
+                      : "156 verified pins · RestaurantBench · Daily trend discovery · 14 deals"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isViewing) onSwitchCity?.(slug);
+                    onClose();
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    isViewing
+                      ? "bg-ink text-white"
+                      : "border border-ink text-ink hover:bg-ink hover:text-white"
+                  }`}
+                >
+                  {isViewing ? "Viewing" : `Switch to ${c.name}`}
+                </button>
+              </div>
+            );
+          })}
         </div>
 
         {/* Upcoming Cities */}
@@ -309,7 +358,7 @@ export function CitySwitcherModal({
             Vote for Next City Edition
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {EXPANSION_CITIES.map((c) => {
+            {EXPANSION_CITIES.filter((c) => c.slug !== "melbourne").map((c) => {
               const votes = cityVotes.counts[c.slug] || 0;
               const isPending = Boolean(cityVotes.pendingCities?.includes(c.slug));
               const active = selectedCity === c.slug;

@@ -412,6 +412,7 @@ class TestSyncFromX(unittest.TestCase):
         )
 
     def test_claimable_venue_ids_includes_all_physical_venues(self):
+        import re
         master = json.loads((ROOT_DIR / "data" / "venues_master.json").read_text(encoding="utf-8"))
         phys_ids = {v["id"] for v in master["venues"] if v["tier"] in ("top10", "multi", "single")}
         val_txt = (ROOT_DIR / "fullstack" / "convex" / "validation.ts").read_text(encoding="utf-8")
@@ -419,7 +420,77 @@ class TestSyncFromX(unittest.TestCase):
         self.assertIsNotNone(m, "CLAIMABLE_VENUE_IDS set missing in fullstack/convex/validation.ts")
         claimable = set(re.findall(r'"([^"]+)"', m.group(1)))
         missing = sorted(phys_ids - claimable)
+        extra = sorted(claimable - phys_ids)
         self.assertEqual(missing, [], f"Physical venues missing from CLAIMABLE_VENUE_IDS: {missing}")
+        self.assertEqual(extra, [], f"Unexpected non-physical/stale IDs in CLAIMABLE_VENUE_IDS: {extra}")
+
+    def test_run10_sync_hardening_guards(self):
+        # 1. Over-4300-digit input to snowflake_to_utc must return None safely without ValueError
+        self.assertIsNone(sync_from_x.snowflake_to_utc("9" * 5000))
+        self.assertIsNone(sync_from_x.snowflake_to_utc("1" * 21))
+
+        # 2. extract_tweet_id_from_url rejects Unicode digits and >20-digit IDs
+        self.assertIsNone(sync_from_x.extract_tweet_id_from_url("https://x.com/u/status/\u0661\u0662\u0663"))
+        self.assertIsNone(sync_from_x.extract_tweet_id_from_url(f"https://x.com/u/status/{'1' * 21}"))
+        self.assertEqual(
+            sync_from_x.extract_tweet_id_from_url("https://x.com/odyzhou/status/2127230300552090024?s=20"),
+            "2127230300552090024",
+        )
+
+        # 3. _is_safe_external_http_url blocks empty '@', non-canonical/shorthand IPv4, and CGNAT
+        for bad in (
+            "https://@example.com/",
+            "http://2130706433/",
+            "http://0x7f000001/",
+            "http://0177.0.0.1/",
+            "http://10.1/",
+            "http://100.64.0.1/",
+            "http://[64:ff9b::127.0.0.1]/",
+        ):
+            self.assertFalse(sync_from_x._is_safe_external_http_url(bad), f"Expected blocked URL: {bad}")
+        self.assertTrue(sync_from_x._is_safe_external_http_url("https://www.sevenrooms.com/reservations/barcopains"))
+
+        # 4. _parse_x_api_payload handles non-dict payloads, malformed tweet items, and explicit nulls
+        self.assertEqual(sync_from_x._parse_x_api_payload([]), [])
+        null_inc = sync_from_x._parse_x_api_payload(
+            {
+                "includes": None,
+                "data": [None, {"author_id": "1"}, {"id": "2127230300552090024", "author_id": "missing", "entities": None}],
+            }
+        )
+        self.assertEqual(len(null_inc), 1)
+        self.assertEqual(null_inc[0]["handle"], "@unknown")
+        parsed = sync_from_x._parse_x_api_payload(
+            {
+                "includes": {"users": [{"id": "u1", "username": "odyzhou"}]},
+                "data": [{"id": "2127230300552090024", "author_id": "u1", "entities": None, "public_metrics": None, "referenced_tweets": None}],
+            }
+        )
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["handle"], "@odyzhou")
+
+        # 5. _x_api_get rejects oversized (>2 MiB) 2xx payloads cleanly
+        class BigHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b"{" + b" " * (sync_from_x.MAX_API_RESPONSE_BYTES + 128) + b"}"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), BigHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with mock.patch.object(sync_from_x, "_is_valid_x_api_url", return_value=True):
+                res = sync_from_x._x_api_get(f"http://127.0.0.1:{srv.server_port}/2/tweets", "tok")
+            self.assertIsNone(res)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

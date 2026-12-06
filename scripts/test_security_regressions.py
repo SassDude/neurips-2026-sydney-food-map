@@ -344,24 +344,52 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_sync_x_workflow_hardening(self):
         import re
-        wf = (ROOT / "scripts" / "sync-x.workflow.yml").read_text(encoding="utf-8")
-        self.assertIn("permissions: {}", wf)
-        self.assertIn("persist-credentials: false", wf)
-        self.assertNotIn("git push", wf)
-        self.assertIn("peter-evans/create-pull-request@", wf)
-        self.assertNotRegex(
-            wf,
-            r"^\s+data/pending_review\.json\s*$",
-            "pending_review.json must not be staged automatically",
+        tpl_path = ROOT / "scripts" / "sync-x.workflow.yml"
+        active_path = ROOT / ".github" / "workflows" / "sync-x.yml"
+        self.assertTrue(tpl_path.exists(), "sync-x.workflow.yml template is missing")
+        self.assertTrue(active_path.exists(), ".github/workflows/sync-x.yml must be enabled")
+        self.assertEqual(
+            active_path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            tpl_path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            ".github/workflows/sync-x.yml must match scripts/sync-x.workflow.yml",
         )
-        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
-        self.assertGreaterEqual(len(uses_lines), 3)
-        for line in uses_lines:
-            self.assertRegex(
-                line,
-                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
-                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+        for path in (tpl_path, active_path):
+            wf = path.read_text(encoding="utf-8")
+            self.assertIn("permissions: {}", wf)
+            self.assertIn("persist-credentials: false", wf)
+            self.assertIn("sync_from_x.py --audit --strict", wf)
+            self.assertNotIn("git push", wf)
+            self.assertIn("peter-evans/create-pull-request@", wf)
+            self.assertNotRegex(
+                wf,
+                r"^\s+data/pending_review\.json\s*$",
+                "pending_review.json must not be staged automatically",
             )
+            uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+            self.assertGreaterEqual(len(uses_lines), 3)
+            for line in uses_lines:
+                self.assertRegex(
+                    line,
+                    r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                    f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+                )
+
+    def test_build_site_inline_json_and_url_hardening(self):
+        payload = {"note": "</script><!--evil-->\u2028\u2029"}
+        rendered = build_site.safe_inline_json(payload)
+        self.assertNotIn("</", rendered)
+        self.assertNotIn("<!--", rendered)
+        self.assertNotIn("\u2028", rendered)
+        self.assertNotIn("\u2029", rendered)
+        self.assertIsNone(build_site.safe_http_url("javascript:alert(1)"))
+        self.assertIsNone(build_site.safe_http_url("https://user:pass@example.com/"))
+        self.assertIsNone(build_site.safe_http_url("https://@example.com/"))
+        self.assertIsNone(build_site.safe_http_url("https://example.com\\evil"))
+        self.assertIsNone(build_site.safe_http_url("https://example.com/\x00bad"))
+        self.assertEqual(
+            build_site.safe_http_url("https://www.sevenrooms.com/reservations/barcopains"),
+            "https://www.sevenrooms.com/reservations/barcopains",
+        )
 
     def test_daily_review_indexer_no_redirect_and_url_checks(self):
         import http.server
@@ -420,6 +448,132 @@ class SecurityRegressionTests(unittest.TestCase):
                 r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
                 f"GitHub Action must be pinned to 40-char commit SHA: {line}",
             )
+
+    def test_sanitize_embed_videos_rejects_query_hash_and_bad_hosts(self):
+        tt = build_site.sanitize_embed_videos(
+            [
+                {"embedUrl": "https://www.tiktok.com/embed/v2/7456123456789012345", "author": "@p0stman.pat", "url": "https://www.tiktok.com/@p0stman.pat/video/7456123456789012345"},
+                {"embedUrl": "https://evil.example/embed/v2/7456123456789012345"},
+                {"embedUrl": "javascript:alert(1)"},
+                {"embedUrl": "https://www.tiktok.com/embed/v2/notdigits"},
+            ],
+            "tiktok",
+        )
+        self.assertEqual(len(tt), 1)
+        self.assertEqual(tt[0]["videoId"], "7456123456789012345")
+        self.assertEqual(tt[0]["embedUrl"], "https://www.tiktok.com/embed/v2/7456123456789012345")
+
+        ig = build_site.sanitize_embed_videos(
+            [
+                {"embedUrl": "https://www.instagram.com/reel/C5YyXcuxKHM/embed/", "author": "@melb"},
+                {"embedUrl": "https://evil.example/reel/C5YyXcuxKHM/embed/"},
+                {"embedUrl": "https://www.instagram.com/p/C5YyXcuxKHM/"},
+            ],
+            "instagram",
+        )
+        self.assertEqual(len(ig), 1)
+        self.assertEqual(ig[0]["shortcode"], "C5YyXcuxKHM")
+
+    def test_multicity_build_outputs_and_melbourne_csv_neutralization(self):
+        melb_csv = ROOT / "melbourne_food_atlas.csv"
+        self.assertTrue(melb_csv.exists(), "melbourne_food_atlas.csv must be generated")
+        with melb_csv.open("r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.reader(f))
+        self.assertGreater(len(rows), 100)
+        for row in rows[1:]:
+            for idx, cell in enumerate(row):
+                if cell:
+                    self.assertNotIn(
+                        cell[0],
+                        ("=", "+", "@", "\t", "\r", "\n"),
+                        f"Unsafe leading char in CSV col {idx}: {cell!r}",
+                    )
+                    if cell[0] == "-" and idx not in (7, 8):
+                        self.fail(f"Unneutralized leading '-' in non-coord CSV col {idx}: {cell!r}")
+
+        index_html = ROOT / "index.html"
+        content = index_html.read_text(encoding="utf-8")
+        self.assertIn("MEL//26", content)
+        self.assertIn("u.search || u.hash", content)
+        self.assertNotIn("__MELBOURNE_VENUES_JSON__", content)
+        self.assertNotIn("__VENUES_JSON__", content)
+
+    def test_sync_social_workflow_two_job_and_hash_pinned_ytdlp(self):
+        wf_path = ROOT / ".github" / "workflows" / "sync-social.yml"
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("extract-and-build:", wf)
+        self.assertIn("open-pr:", wf)
+        self.assertIn("needs: extract-and-build", wf)
+        self.assertIn("persist-credentials: false", wf)
+        self.assertIn(
+            "--require-hashes --only-binary :all: --no-deps -r scripts/requirements-sync.txt",
+            wf,
+        )
+        req = (ROOT / "scripts" / "requirements-sync.txt").read_text(encoding="utf-8")
+        self.assertIn("yt-dlp==", req)
+        self.assertIn("--hash=sha256:", req)
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 6)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
+    def test_sync_from_social_url_scheme_subprocess_separator_and_cycle_guard(self):
+        from unittest import mock
+
+        import sync_from_social
+
+        self.assertEqual(sync_from_social.detect_platform("-o://www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("http://www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("https://user:pass@www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("https://www.tiktok.com/@u/collection/c-1"), "tiktok")
+        self.assertIsNone(sync_from_social.parse_tiktok_collection_url("-://www.tiktok.com/@u/collection/c-1"))
+
+        seen_cmds = []
+
+        def fake_run(cmd, **kwargs):
+            seen_cmds.append(cmd)
+            return mock.Mock(returncode=0, stdout='{"entries": []}')
+
+        with (
+            mock.patch.object(sync_from_social.shutil, "which", side_effect=lambda name: "/usr/bin/yt-dlp" if name == "yt-dlp" else None),
+            mock.patch.object(sync_from_social.subprocess, "run", side_effect=fake_run),
+        ):
+            self.assertEqual(
+                sync_from_social.fetch_public_tiktok_collection("-o://www.tiktok.com/@u/collection/c-1"),
+                [],
+            )
+            self.assertEqual(len(seen_cmds), 0)
+            sync_from_social.fetch_public_tiktok_collection("https://www.tiktok.com/@u/collection/c-1")
+            self.assertEqual(len(seen_cmds), 1)
+            self.assertIn("--", seen_cmds[0])
+            sep_idx = seen_cmds[0].index("--")
+            self.assertEqual(seen_cmds[0][sep_idx + 1], "https://www.tiktok.com/@u/collection/c-1")
+
+        # Cyclic collection entries must terminate after the first expansion via seen_collections
+        col_url = "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        calls = 0
+
+        def cyclic_fetch(url):
+            nonlocal calls
+            calls += 1
+            return [{"url": col_url, "note": "", "handle": "@p0stman.pat", "video_id": ""}]
+
+        import tempfile
+        dummy_datasets = {"sydney": {"master": [], "enriched": {"venues": {}}}, "melbourne": {"master": [], "enriched": {"venues": {}}}}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with (
+                mock.patch.object(sync_from_social, "DATA_DIR", pathlib.Path(tmpdir)),
+                mock.patch.object(sync_from_social, "load_city_datasets", return_value=dummy_datasets),
+                mock.patch.object(sync_from_social, "fetch_public_tiktok_collection", side_effect=cyclic_fetch),
+            ):
+                summary = sync_from_social.ingest_items([{"url": col_url, "city": "melbourne"}], dry_run=True)
+                self.assertEqual(calls, 1)
+                self.assertEqual(len(summary["collections_expanded"]), 1)
 
 
 if __name__ == "__main__":

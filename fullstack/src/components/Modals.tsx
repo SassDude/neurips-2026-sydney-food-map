@@ -1,11 +1,76 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
+
+function useModalViewportLock(open: boolean): { top: number; height: number } | null {
+  const [vpBounds, setVpBounds] = useState<{ top: number; height: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!open || typeof window === "undefined") {
+      setVpBounds(null);
+      return;
+    }
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    const vp = window.visualViewport;
+    const syncViewport = () => {
+      if (!vp) {
+        setVpBounds(null);
+        return;
+      }
+      const keyboardOpen = vp.height < window.innerHeight - 80;
+      const viewportShifted = vp.offsetTop > 0;
+      if (!keyboardOpen && !viewportShifted) {
+        setVpBounds((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const nextTop = Math.max(0, Math.round(vp.offsetTop));
+      const nextHeight = Math.max(200, Math.round(vp.height));
+      setVpBounds((prev) =>
+        prev && prev.top === nextTop && prev.height === nextHeight
+          ? prev
+          : { top: nextTop, height: nextHeight }
+      );
+    };
+
+    syncViewport();
+    if (vp) {
+      vp.addEventListener("resize", syncViewport);
+      vp.addEventListener("scroll", syncViewport);
+    }
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      if (vp) {
+        vp.removeEventListener("resize", syncViewport);
+        vp.removeEventListener("scroll", syncViewport);
+      }
+    };
+  }, [open]);
+
+  return vpBounds;
+}
+
+function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  window.setTimeout(() => {
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, 120);
+}
 
 export function AuthModal({
   open,
@@ -32,20 +97,32 @@ export function AuthModal({
   const [newPassword, setNewPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [code, setCode] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
   const openEpochRef = useRef(0);
+  const pointerDownOnBackdropRef = useRef(false);
+  const vpBounds = useModalViewportLock(open);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !loading) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, loading, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setLoading(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [open]);
 
   useEffect(() => {
     if (!open || resendCooldown <= 0) return;
@@ -68,6 +145,7 @@ export function AuthModal({
     setResendCooldown(0);
     setMode("signUp");
     setLoading(false);
+    setShowPassword(false);
   }, [open]);
 
   if (!open) return null;
@@ -82,6 +160,7 @@ export function AuthModal({
     setInfoMsg(nextInfo);
     setCode("");
     setNewPassword("");
+    setShowPassword(false);
   };
 
   const handleResend = async (targetFlow: "email-verification" | "reset") => {
@@ -110,8 +189,60 @@ export function AuthModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail) return;
+
+    if (
+      mode === "signUp" ||
+      mode === "signIn" ||
+      mode === "forgot-password" ||
+      !cloudReady
+    ) {
+      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        setStatusMsg("Please enter a valid email address.");
+        return;
+      }
+    } else if (!trimmedEmail) {
+      return;
+    }
+
+    if (cloudReady && mode === "signUp") {
+      if (
+        password.trim().length === 0 ||
+        password.length < 10 ||
+        password.length > 128
+      ) {
+        setStatusMsg("Password must be between 10 and 128 characters.");
+        return;
+      }
+    }
+    if (cloudReady && mode === "signIn" && !password) {
+      setStatusMsg("Please enter your password.");
+      return;
+    }
+    if (cloudReady && mode === "verify-email") {
+      const cleanedCode = code.replace(/\s+/g, "");
+      if (!/^\d{8}$/.test(cleanedCode)) {
+        setStatusMsg("Please enter the 8-digit code from your email.");
+        return;
+      }
+    }
+    if (cloudReady && mode === "reset-verification") {
+      const cleanedCode = code.replace(/\s+/g, "");
+      if (!/^\d{8}$/.test(cleanedCode)) {
+        setStatusMsg("Please enter the 8-digit reset code from your email.");
+        return;
+      }
+      if (
+        newPassword.trim().length === 0 ||
+        newPassword.length < 10 ||
+        newPassword.length > 128
+      ) {
+        setStatusMsg("Password must be between 10 and 128 characters.");
+        return;
+      }
+    }
+
     const reqEpoch = openEpochRef.current;
     setLoading(true);
     setStatusMsg(null);
@@ -213,6 +344,7 @@ export function AuthModal({
         setDisplayName("");
         setStatusMsg(null);
         setLoading(false);
+        setShowPassword(false);
         onClose();
       } catch (err) {
         if (openEpochRef.current !== reqEpoch) return;
@@ -234,6 +366,7 @@ export function AuthModal({
     setDisplayName("");
     setStatusMsg(null);
     setLoading(false);
+    setShowPassword(false);
     onClose();
   };
 
@@ -247,19 +380,33 @@ export function AuthModal({
           ? "Enter 8-Digit Reset Code"
           : "Sign In & Sync Live via Convex";
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[3px]"
-      onClick={onClose}
+      style={
+        vpBounds
+          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
+          : undefined
+      }
+      className={`fixed ${vpBounds ? "" : "inset-0 "}z-50 flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
+      onPointerDown={(e) => {
+        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget && !loading) {
+          onClose();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Account sign in"
     >
       <div
-        className="anim-arc-in w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
+        className="anim-modal-fade my-auto w-full max-w-md rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <BrandLogo size="sm" />
             <h2 className="font-display text-lg font-bold text-ink mt-1">
@@ -268,9 +415,10 @@ export function AuthModal({
           </div>
           <button
             type="button"
+            disabled={loading}
             onClick={onClose}
             aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
+            className="h-8 w-8 shrink-0 rounded-full border border-line text-ink hover:bg-subtle disabled:opacity-50"
           >
             ×
           </button>
@@ -333,7 +481,7 @@ export function AuthModal({
                         );
                       }
                     }}
-                    className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition"
+                    className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition disabled:opacity-50"
                   >
                     <span>Continue with Google</span>
                   </button>
@@ -344,250 +492,337 @@ export function AuthModal({
                   </div>
                 </>
               )}
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} noValidate className="space-y-3">
               {cloudReady && (mode === "signUp" || mode === "signIn") && (
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => switchMode("signUp")}
-                  className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
-                    mode === "signUp"
-                      ? "bg-ink text-white"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  Create Account
-                </button>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => switchMode("signIn")}
-                  className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
-                    mode === "signIn"
-                      ? "bg-ink text-white"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  Sign In
-                </button>
-              </div>
-            )}
-
-            {infoMsg && (
-              <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-medium text-matcha-ink">
-                {infoMsg}
-              </div>
-            )}
-
-            {(mode === "signUp" || !cloudReady) && (
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">Display Name</span>
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="e.g. Pat / NeurIPS Researcher"
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-                />
-              </label>
-            )}
-            {(mode === "signUp" ||
-              mode === "signIn" ||
-              mode === "forgot-password" ||
-              !cloudReady) && (
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">Email Address</span>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@university.edu"
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-                />
-              </label>
-            )}
-
-            {cloudReady && (mode === "signUp" || mode === "signIn") && (
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">Password</span>
-                <input
-                  type="password"
-                  required
-                  minLength={10}
-                  maxLength={128}
-                  autoComplete={mode === "signIn" ? "current-password" : "new-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 10 characters"
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-                />
-              </label>
-            )}
-
-            {cloudReady &&
-              (mode === "verify-email" || mode === "reset-verification") && (
-                <>
-                  <div className="rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-muted">
-                    Email:{" "}
-                    <span className="font-semibold text-ink">
-                      {email.trim().toLowerCase()}
-                    </span>
-                  </div>
-                  <label className="block space-y-1 text-xs">
-                    <span className="font-semibold text-ink">
-                      8-Digit Code
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={12}
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      placeholder="12345678"
-                      className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-sm font-mono tracking-widest text-ink"
-                    />
-                  </label>
-                </>
-              )}
-
-            {cloudReady && mode === "reset-verification" && (
-              <label className="block space-y-1 text-xs">
-                <span className="font-semibold text-ink">New Password</span>
-                <input
-                  type="password"
-                  required
-                  minLength={10}
-                  maxLength={128}
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 10 characters"
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-                />
-              </label>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
-            >
-              {loading
-                ? "Connecting..."
-                : !cloudReady
-                  ? "Continue with Local Profile"
-                  : mode === "signUp"
-                    ? "Create Convex Account"
-                    : mode === "signIn"
-                      ? "Sign In with Convex"
-                      : mode === "verify-email"
-                        ? "Verify & Sign In"
-                        : mode === "forgot-password"
-                          ? "Send 8-Digit Reset Code"
-                          : "Reset Password & Sign In"}
-            </button>
-
-            {cloudReady && mode === "signIn" && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => switchMode("forgot-password")}
-                  className="text-xs font-semibold text-accent hover:underline disabled:opacity-50"
-                >
-                  Forgot password?
-                </button>
-              </div>
-            )}
-
-            {cloudReady &&
-              (mode === "verify-email" || mode === "reset-verification") && (
-                <div className="flex items-center justify-between text-xs">
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                   <button
                     type="button"
-                    disabled={loading || resendCooldown > 0}
-                    onClick={() =>
-                      handleResend(
-                        mode === "verify-email"
-                          ? "email-verification"
-                          : "reset"
-                      )
-                    }
-                    className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
+                    disabled={loading}
+                    onClick={() => switchMode("signUp")}
+                    className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
+                      mode === "signUp"
+                        ? "bg-ink text-white"
+                        : "text-muted hover:text-ink"
+                    }`}
                   >
-                    {resendCooldown > 0
-                      ? `Resend code (${resendCooldown}s)`
-                      : "Resend code"}
+                    Create Account
                   </button>
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() =>
-                      switchMode(mode === "verify-email" ? "signUp" : "signIn")
-                    }
-                    className="font-semibold text-muted hover:text-ink disabled:opacity-50"
+                    onClick={() => switchMode("signIn")}
+                    className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
+                      mode === "signIn"
+                        ? "bg-ink text-white"
+                        : "text-muted hover:text-ink"
+                    }`}
                   >
-                    {mode === "verify-email"
-                      ? "Use a different email"
-                      : "Back to Sign In"}
+                    Sign In
                   </button>
                 </div>
               )}
 
-            {cloudReady && mode === "forgot-password" && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => switchMode("signIn")}
-                  className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
+              {infoMsg && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-medium text-matcha-ink"
                 >
-                  Back to Sign In
-                </button>
-              </div>
-            )}
+                  {infoMsg}
+                </div>
+              )}
 
-            {statusMsg && (
-              <p className="text-xs font-semibold text-accent-ink">{statusMsg}</p>
-            )}
+              {(mode === "signUp" || !cloudReady) && (
+                <div className="space-y-1 text-xs">
+                  <label htmlFor="auth-display-name" className="block font-semibold text-ink">
+                    Display Name
+                  </label>
+                  <input
+                    id="auth-display-name"
+                    name="displayName"
+                    type="text"
+                    maxLength={80}
+                    disabled={loading}
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    onFocus={handleFieldFocus}
+                    placeholder="e.g. Pat / NeurIPS Researcher"
+                    className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
+                  />
+                </div>
+              )}
+              {(mode === "signUp" ||
+                mode === "signIn" ||
+                mode === "forgot-password" ||
+                !cloudReady) && (
+                <div className="space-y-1 text-xs">
+                  <label htmlFor="auth-email" className="block font-semibold text-ink">
+                    Email Address
+                  </label>
+                  <input
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    disabled={loading}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    onFocus={handleFieldFocus}
+                    placeholder="you@university.edu"
+                    className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
+                  />
+                </div>
+              )}
+
+              {cloudReady && (mode === "signUp" || mode === "signIn") && (
+                <div className="space-y-1 text-xs">
+                  <label htmlFor="auth-password" className="block font-semibold text-ink">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={10}
+                      maxLength={128}
+                      autoComplete={
+                        mode === "signIn" ? "current-password" : "new-password"
+                      }
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      disabled={loading}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onFocus={handleFieldFocus}
+                      placeholder="Minimum 10 characters"
+                      className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 pr-16 text-base sm:text-sm text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink disabled:opacity-50"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                  {mode === "signUp" && (
+                    <p className="text-[11px] text-muted">
+                      Use at least 10 characters.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {cloudReady &&
+                (mode === "verify-email" || mode === "reset-verification") && (
+                  <>
+                    <div className="rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-muted">
+                      Email:{" "}
+                      <span className="font-semibold text-ink">
+                        {email.trim().toLowerCase()}
+                      </span>
+                    </div>
+                    <div className="space-y-1 text-xs">
+                      <label htmlFor="auth-otp-code" className="block font-semibold text-ink">
+                        8-Digit Code
+                      </label>
+                      <input
+                        id="auth-otp-code"
+                        name="code"
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        disabled={loading}
+                        maxLength={12}
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        onFocus={handleFieldFocus}
+                        placeholder="12345678"
+                        className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base font-mono tracking-widest text-ink"
+                      />
+                    </div>
+                  </>
+                )}
+
+              {cloudReady && mode === "reset-verification" && (
+                <div className="space-y-1 text-xs">
+                  <label htmlFor="auth-new-password" className="block font-semibold text-ink">
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="auth-new-password"
+                      name="newPassword"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={10}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      disabled={loading}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      onFocus={handleFieldFocus}
+                      placeholder="Minimum 10 characters"
+                      className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 pr-16 text-base sm:text-sm text-ink"
+                    />
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink disabled:opacity-50"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted">
+                    Use at least 10 characters.
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+              >
+                {loading
+                  ? "Connecting..."
+                  : !cloudReady
+                    ? "Continue with Local Profile"
+                    : mode === "signUp"
+                      ? "Create Convex Account"
+                      : mode === "signIn"
+                        ? "Sign In with Convex"
+                        : mode === "verify-email"
+                          ? "Verify & Sign In"
+                          : mode === "forgot-password"
+                            ? "Send 8-Digit Reset Code"
+                            : "Reset Password & Sign In"}
+              </button>
+
+              {cloudReady && mode === "signIn" && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => switchMode("forgot-password")}
+                    className="text-xs font-semibold text-accent hover:underline disabled:opacity-50"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+
+              {cloudReady &&
+                (mode === "verify-email" || mode === "reset-verification") && (
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      disabled={loading || resendCooldown > 0}
+                      onClick={() =>
+                        handleResend(
+                          mode === "verify-email"
+                            ? "email-verification"
+                            : "reset"
+                        )
+                      }
+                      className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
+                    >
+                      {resendCooldown > 0
+                        ? `Resend code (${resendCooldown}s)`
+                        : "Resend code"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() =>
+                        switchMode(mode === "verify-email" ? "signUp" : "signIn")
+                      }
+                      className="font-semibold text-muted hover:text-ink disabled:opacity-50"
+                    >
+                      {mode === "verify-email"
+                        ? "Use a different email"
+                        : "Back to Sign In"}
+                    </button>
+                  </div>
+                )}
+
+              {cloudReady && mode === "forgot-password" && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => switchMode("signIn")}
+                    className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
+                  >
+                    Back to Sign In
+                  </button>
+                </div>
+              )}
+
+              {statusMsg && (
+                <p role="alert" className="text-xs font-semibold text-accent-ink">
+                  {statusMsg}
+                </p>
+              )}
             </form>
           </div>
         )}
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modalNode, document.body)
+    : modalNode;
 }
 
 export function SocialImportModal({
   open,
+  city = "sydney",
   onClose,
   onMatchedVenueSave
 }: {
   open: boolean;
+  city?: CitySlug;
   onClose: () => void;
   onMatchedVenueSave: (
     venueId: string,
     embed?: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
   ) => void;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
+  const vpBounds = useModalViewportLock(open);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !loading) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, loading, onClose]);
 
   useEffect(() => {
     if (open) return;
@@ -601,18 +836,26 @@ export function SocialImportModal({
 
   const handleParse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) return;
+    if (loading || !url.trim()) return;
     setLoading(true);
     setResultMsg(null);
     try {
       const resp = await fetch("/api/parse-social", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), note: note.trim() || undefined })
+        body: JSON.stringify({
+          url: url.trim(),
+          note: note.trim() || undefined,
+          city
+        })
       });
       const data = await resp.json();
       if (!resp.ok) {
         setResultMsg(data.error || "Unable to parse link.");
+      } else if (data.isCollection) {
+        setResultMsg(
+          `Detected TikTok collection "${data.collectionName || "Saved List"}" (@${data.collectionOwner || "creator"}). TikTok collection pages require login in the browser — run python scripts/sync_from_social.py --collection "${data.sourceUrl}" locally or upload your TikTok/Instagram GDPR JSON export.`
+        );
       } else if (data.matchedVenueId) {
         const embed: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel } = {};
         if (data.videoId && data.embedUrl) {
@@ -643,11 +886,11 @@ export function SocialImportModal({
         setNote("");
       } else if (data.geocodedCandidate) {
         setResultMsg(
-          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside Sydney.`
+          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside ${CITY_CONFIGS[(data.geocodedCandidate.city as CitySlug) || city].name}.`
         );
       } else {
         setResultMsg(
-          "Link parsed! Add the Sydney restaurant name in the hint box so we can pin it automatically."
+          `Link parsed! Add the ${cfg.name} restaurant name in the hint box so we can pin it automatically.`
         );
       }
     } catch {
@@ -657,19 +900,33 @@ export function SocialImportModal({
     }
   };
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[3px]"
-      onClick={onClose}
+      style={
+        vpBounds
+          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
+          : undefined
+      }
+      className={`fixed ${vpBounds ? "" : "inset-0 "}z-50 flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
+      onPointerDown={(e) => {
+        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget && !loading) {
+          onClose();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Sync TikTok or Instagram Save"
     >
       <div
-        className="anim-arc-in w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
+        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
               Rodeo / Corner Style Import
@@ -680,42 +937,60 @@ export function SocialImportModal({
           </div>
           <button
             type="button"
+            disabled={loading}
             onClick={onClose}
             aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
+            className="h-8 w-8 shrink-0 rounded-full border border-line text-ink hover:bg-subtle disabled:opacity-50"
           >
             ×
           </button>
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          Paste any TikTok video or Instagram Reel URL here. Our server resolves metadata, matches or geocodes the Sydney venue, saves it, and embeds the video directly on the card.
+          Paste any TikTok video or Instagram Reel URL here. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it, and embeds the video directly on the card.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">TikTok / Instagram / X URL</span>
+          <div className="space-y-1 text-xs">
+            <label htmlFor="social-import-url" className="block font-semibold text-ink">
+              TikTok / Instagram / X URL
+            </label>
             <input
+              id="social-import-url"
+              name="url"
               type="url"
               required
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              disabled={loading}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
+              onFocus={handleFieldFocus}
               placeholder="https://www.tiktok.com/@creator/video/... or https://www.instagram.com/reel/..."
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
             />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">
+          </div>
+          <div className="space-y-1 text-xs">
+            <label htmlFor="social-import-note" className="block font-semibold text-ink">
               Venue Name Hint (optional if in caption)
-            </span>
+            </label>
             <input
+              id="social-import-note"
+              name="note"
               type="text"
+              disabled={loading}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Single O, Bistecca, Ho Jiak Haymarket"
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              onFocus={handleFieldFocus}
+              placeholder={
+                city === "melbourne"
+                  ? "e.g. Lune, Pellegrino 2000, Cumulus Inc."
+                  : "e.g. Single O, Bistecca, Ho Jiak Haymarket"
+              }
+              className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
             />
-          </label>
+          </div>
           <button
             type="submit"
             disabled={loading}
@@ -742,4 +1017,8 @@ export function SocialImportModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modalNode, document.body)
+    : modalNode;
 }

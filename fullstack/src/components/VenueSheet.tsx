@@ -8,16 +8,22 @@ import type {
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
+import { CITY_CONFIGS } from "@/lib/cities";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { computeBench } from "@/lib/bench";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 import {
   formatHourFloat,
-  getSydneyClock,
-  getSydneyOpenStatus,
+  getCityClock,
+  getCityOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
-import { isSafeEmbedUrl, isSafeHttpUrl, toSafeXCitationUrl } from "@/lib/url-safety";
+import {
+  isSafeEmbedUrl,
+  isSafeHttpUrl,
+  parseSocialUrl,
+  toSafeXCitationUrl
+} from "@/lib/url-safety";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -112,10 +118,11 @@ export function VenueSheet({
   useEffect(() => {
     if (!venue) return;
     if (venue.youtube_videos.length > 0 || venue.tier === "hq") return;
+    const venueCity = venue.city || "sydney";
     let cancelled = false;
     setAutoLoading(true);
     fetch(
-      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}`
+      `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}&city=${encodeURIComponent(venueCity)}`
     )
       .then((r) => r.json())
       .then((d: { videos?: VenueYouTubeVideo[] }) => {
@@ -135,10 +142,12 @@ export function VenueSheet({
 
   if (!venue) return null;
 
+  const venueCity = venue.city || "sydney";
+  const cityCfg = CITY_CONFIGS[venueCity];
   const isClosedPerm = venue.business_status === "CLOSED_PERMANENTLY";
-  const openStatus = getSydneyOpenStatus(venue);
+  const openStatus = getCityOpenStatus(venue);
   const hoursMeta = getVenueHoursMeta(venue);
-  const sydneyClock = getSydneyClock();
+  const cityClock = getCityClock(venueCity);
   const bench = computeBench(venue);
   const slotMs = Date.parse(`${bookDateTime}:00+11:00`);
   const calCheck = Number.isFinite(slotMs)
@@ -215,7 +224,7 @@ export function VenueSheet({
       const resp = await fetch("/api/parse-social", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: socialUrl.trim(), note: venue.name })
+        body: JSON.stringify({ url: socialUrl.trim(), note: venue.name, city: venueCity })
       });
       const data = await resp.json();
       if (!resp.ok) {
@@ -369,7 +378,7 @@ export function VenueSheet({
             </h2>
             <p className="mt-1 text-sm text-muted">
               {venue.address} ·{" "}
-              {venue.transit_label || `${venue.walk_min}m walk from ICC`}
+              {venue.transit_label || `${venue.walk_min}m walk from ${cityCfg.hubShort}`}
             </p>
           </div>
 
@@ -457,7 +466,7 @@ export function VenueSheet({
           <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                Busyness Scrubber ({sydneyClock.formattedTime})
+                Busyness Scrubber ({cityClock.formattedTime})
               </h3>
               <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-mono text-[10px] font-bold text-accent-ink tabular">
                 {scrubHour
@@ -474,7 +483,7 @@ export function VenueSheet({
               <div className="flex items-end gap-1 h-16 pt-2">
                 {hoursMeta.busy_bars.map((val, idx) => {
                   const hourNum = 6 + idx;
-                  const isNow = hourNum === sydneyClock.hourInt;
+                  const isNow = hourNum === cityClock.hourInt;
                   const isScrub = scrubHour?.hr === hourNum;
                   const hPct = Math.max(8, val);
                   return (
@@ -762,12 +771,14 @@ export function VenueSheet({
                     venue.deal?.url,
                     platform === "first_table"
                       ? referralOverrides.ft
-                      : referralOverrides.ec
+                      : referralOverrides.ec,
+                    venueCity
                   );
-                  return (
+                  const safeDealHref = isSafeHttpUrl(res.url) ? res.url : undefined;
+                  return safeDealHref ? (
                     <a
                       key={platform}
-                      href={res.url}
+                      href={safeDealHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`btn-press inline-flex items-center rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
@@ -779,12 +790,12 @@ export function VenueSheet({
                       {platform === "first_table"
                         ? res.isReferralActive
                           ? `First Table · ${HOST_REFERRAL_LABEL}`
-                          : "Book on First Table Sydney"
+                          : `Book on First Table ${cityCfg.name}`
                         : res.isReferralActive
                           ? `EatClub · ${HOST_REFERRAL_LABEL}`
                           : "View Deal on EatClub"}
                     </a>
-                  );
+                  ) : null;
                 })}
                 <button
                   type="button"
@@ -850,22 +861,44 @@ export function VenueSheet({
               <div className="space-y-3">
                 {venue.tiktok_videos
                   .filter((v) => isSafeEmbedUrl(v.embedUrl))
-                  .map((v) => (
-                    <div
-                      key={v.videoId}
-                      className="overflow-hidden rounded-xl border border-line bg-ink"
-                    >
-                      <iframe
-                        src={v.embedUrl}
-                        title={v.caption}
-                        loading="lazy"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-[500px]"
-                        allow="encrypted-media; picture-in-picture"
-                      />
-                    </div>
-                  ))}
+                  .map((v) => {
+                    const safePostUrl = isSafeHttpUrl(v.url) ? v.url : undefined;
+                    return (
+                      <div
+                        key={v.videoId}
+                        className="overflow-hidden rounded-xl border border-line bg-ink"
+                      >
+                        <iframe
+                          src={v.embedUrl}
+                          title={v.caption || `${venue.name} TikTok review`}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-presentation"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          className="w-full h-[500px]"
+                          allow="encrypted-media; picture-in-picture"
+                        />
+                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
+                          <span className="font-medium text-ink truncate">
+                            {v.caption || `${venue.name} on TikTok`}
+                          </span>
+                          {safePostUrl ? (
+                            <a
+                              href={safePostUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent font-semibold hover:underline shrink-0"
+                            >
+                              {v.author || "@tiktok"} ↗
+                            </a>
+                          ) : (
+                            <span className="text-muted shrink-0">
+                              {v.author || "@tiktok"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
 
@@ -873,21 +906,43 @@ export function VenueSheet({
               <div className="space-y-3">
                 {venue.instagram_reels
                   .filter((r) => isSafeEmbedUrl(r.embedUrl))
-                  .map((r) => (
-                    <div
-                      key={r.shortcode}
-                      className="overflow-hidden rounded-xl border border-line bg-surface"
-                    >
-                      <iframe
-                        src={r.embedUrl}
-                        title={r.caption}
-                        loading="lazy"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-[480px]"
-                      />
-                    </div>
-                  ))}
+                  .map((r) => {
+                    const safeReelUrl = isSafeHttpUrl(r.url) ? r.url : undefined;
+                    return (
+                      <div
+                        key={r.shortcode}
+                        className="overflow-hidden rounded-xl border border-line bg-surface"
+                      >
+                        <iframe
+                          src={r.embedUrl}
+                          title={r.caption || `${venue.name} Instagram Reel`}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-presentation"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          className="w-full h-[480px]"
+                        />
+                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px] border-t border-line">
+                          <span className="font-medium text-ink truncate">
+                            {r.caption || `${venue.name} Reel`}
+                          </span>
+                          {safeReelUrl ? (
+                            <a
+                              href={safeReelUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent font-semibold hover:underline shrink-0"
+                            >
+                              {r.author || "Instagram"} ↗
+                            </a>
+                          ) : (
+                            <span className="text-muted shrink-0">
+                              {r.author || "Instagram"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
 
@@ -977,47 +1032,101 @@ export function VenueSheet({
             </div>
           )}
 
-          {venue.handles.length > 0 && (
-            <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
-              <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
-                Recommended By ({venue.handles.length})
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {venue.handles.map((h) => (
-                  <div
-                    key={h.handle}
-                    className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle pl-1.5 pr-3 py-1 text-xs"
-                  >
-                    <CreatorAvatar handle={h.handle} size="sm" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFilterByCreator(h.handle);
-                        onClose();
-                      }}
-                      className="font-semibold text-ink hover:text-accent"
+          {(() => {
+            const seenHandles = new Set<string>();
+            const recommenders: Array<{
+              handle: string;
+              platform: "x" | "tiktok" | "instagram";
+              url?: string;
+            }> = [];
+            for (const h of venue.handles) {
+              const key = h.handle.toLowerCase();
+              if (!seenHandles.has(key)) {
+                seenHandles.add(key);
+                const detectedPlatform = h.url ? parseSocialUrl(h.url)?.platform : undefined;
+                const plat: "x" | "tiktok" | "instagram" = detectedPlatform ?? "x";
+                const validUrl =
+                  plat === "x"
+                    ? (toSafeXCitationUrl(h.handle, h.url) ?? undefined)
+                    : detectedPlatform === plat && isSafeHttpUrl(h.url)
+                      ? h.url
+                      : undefined;
+                recommenders.push({ handle: h.handle, platform: plat, url: validUrl });
+              }
+            }
+            for (const c of venue.creators) {
+              const key = c.handle.toLowerCase();
+              if (!seenHandles.has(key)) {
+                seenHandles.add(key);
+                const validUrl =
+                  c.platform === "x"
+                    ? (toSafeXCitationUrl(c.handle, c.url) ?? undefined)
+                    : isSafeHttpUrl(c.url)
+                      ? c.url
+                      : undefined;
+                recommenders.push({
+                  handle: c.handle,
+                  platform: c.platform,
+                  url: validUrl
+                });
+              }
+            }
+            if (recommenders.length === 0) return null;
+            return (
+              <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+                <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                  Recommended By ({recommenders.length})
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {recommenders.map((h) => (
+                    <div
+                      key={h.handle}
+                      className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle pl-1.5 pr-3 py-1 text-xs"
                     >
-                      {h.handle}
-                    </button>
-                    {(() => {
-                      const citationUrl = toSafeXCitationUrl(h.handle, h.url);
-                      if (!citationUrl) return null;
-                      return (
-                        <a
-                          href={citationUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] text-accent underline"
-                        >
-                          {citationUrl.includes("/status/") ? "post" : "profile"}
-                        </a>
-                      );
-                    })()}
-                  </div>
-                ))}
+                      <CreatorAvatar
+                        handle={h.handle}
+                        platform={h.platform}
+                        size="sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onFilterByCreator(h.handle);
+                          onClose();
+                        }}
+                        className="font-semibold text-ink hover:text-accent"
+                      >
+                        {h.handle}
+                      </button>
+                      {(() => {
+                        const citationUrl =
+                          h.platform === "x"
+                            ? toSafeXCitationUrl(h.handle, h.url)
+                            : isSafeHttpUrl(h.url)
+                              ? h.url
+                              : undefined;
+                        if (!citationUrl) return null;
+                        return (
+                          <a
+                            href={citationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] text-accent underline"
+                          >
+                            {citationUrl.includes("/status/")
+                              ? "post"
+                              : h.platform === "tiktok"
+                                ? "tiktok"
+                                : "profile"}
+                          </a>
+                        );
+                      })()}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {!venue.deal && (
             <button
@@ -1025,29 +1134,35 @@ export function VenueSheet({
               onClick={() => onHostMeetupAtVenue(venue)}
               className="btn-press w-full rounded-xl border border-ink bg-surface py-3 text-xs font-semibold text-ink hover:bg-ink hover:text-white"
             >
-              Host a NeurIPS Table Meetup at {venue.name}
+              {venueCity === "melbourne"
+                ? `Host a Group Table Meetup at ${venue.name}`
+                : `Host a NeurIPS Table Meetup at ${venue.name}`}
             </button>
           )}
         </div>
 
         {/* Sticky Mobile Bottom Action Bar */}
         <div className="sm:hidden sticky bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-2">
-          <a
-            href={venue.urls.directions_from_here}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-press flex items-center justify-center rounded-xl bg-ink py-2.5 text-xs font-bold text-white"
-          >
-            Walk There
-          </a>
-          <a
-            href={venue.urls.instagram_direct}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-press flex items-center justify-center rounded-xl bg-accent-soft py-2.5 text-xs font-bold text-accent-ink border border-accent/25"
-          >
-            Instagram
-          </a>
+          {isSafeHttpUrl(venue.urls.directions_from_here) && (
+            <a
+              href={venue.urls.directions_from_here}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press flex items-center justify-center rounded-xl bg-ink py-2.5 text-xs font-bold text-white"
+            >
+              Walk There
+            </a>
+          )}
+          {isSafeHttpUrl(venue.urls.instagram_direct) && (
+            <a
+              href={venue.urls.instagram_direct}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press flex items-center justify-center rounded-xl bg-accent-soft py-2.5 text-xs font-bold text-accent-ink border border-accent/25"
+            >
+              Instagram
+            </a>
+          )}
           <button
             type="button"
             onClick={() => onToggleSave(venue.id)}

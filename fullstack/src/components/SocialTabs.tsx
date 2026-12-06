@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { track } from "@vercel/analytics";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { SnapshotItem, TableMatchProfile, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
-import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
+import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { CuisineIcon } from "./CuisineIcon";
 
@@ -40,14 +41,17 @@ const DROP_WINDOWS = [
 ];
 
 export function CuratorsView({
+  city = "sydney",
   venues,
   onSelectCreator,
   onShareCreator
 }: {
+  city?: CitySlug;
   venues: Venue[];
   onSelectCreator: (handle: string) => void;
   onShareCreator?: (handle: string) => void;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
   const byCreator = new Map<
@@ -62,9 +66,15 @@ export function CuratorsView({
 
   venues.forEach((v) => {
     v.handles.forEach((h) => {
+      const plat: "x" | "tiktok" | "instagram" =
+        h.url?.includes("tiktok.com")
+          ? "tiktok"
+          : h.url?.includes("instagram.com")
+            ? "instagram"
+            : "x";
       const existing = byCreator.get(h.handle) || {
         handle: h.handle,
-        platform: "x" as const,
+        platform: plat,
         venues: [],
         topCuisine: v.cuisine
       };
@@ -72,6 +82,18 @@ export function CuratorsView({
         existing.venues.push(v);
       }
       byCreator.set(h.handle, existing);
+    });
+    v.creators.forEach((c) => {
+      const existing = byCreator.get(c.handle) || {
+        handle: c.handle,
+        platform: c.platform,
+        venues: [],
+        topCuisine: v.cuisine
+      };
+      if (!existing.venues.some((x) => x.id === v.id)) {
+        existing.venues.push(v);
+      }
+      byCreator.set(c.handle, existing);
     });
   });
 
@@ -104,7 +126,7 @@ export function CuratorsView({
           Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
         <h2 className="font-display mt-1 text-xl font-bold text-ink">
-          Top NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
+          Top {city === "sydney" ? "NeurIPS & " : ""}{cfg.name} Food Recommenders ({sorted.length})
         </h2>
         <p className="mt-1 text-xs text-muted">
           Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
@@ -182,23 +204,35 @@ export function CuratorsView({
 }
 
 export function SnapshotsView({
+  city = "sydney",
   snapshots,
   venues,
   onAddSnapshot,
   onOpenVenue,
   userDisplayName
 }: {
+  city?: CitySlug;
   snapshots: SnapshotItem[];
   venues: Venue[];
   onAddSnapshot: (s: SnapshotItem) => Promise<boolean> | boolean | void;
   onOpenVenue: (venueId: string) => void;
   userDisplayName: string;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [showDrop, setShowDrop] = useState(false);
-  const [venueId, setVenueId] = useState("single-o");
+  const [venueId, setVenueId] = useState(
+    venues.find((v) => v.tier !== "hq" && v.tier !== "precinct")?.id || "single-o"
+  );
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [photoError, setPhotoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const first = venues.find((v) => v.tier !== "hq" && v.tier !== "precinct");
+    if (first && !venues.some((v) => v.id === venueId)) {
+      setVenueId(first.id);
+    }
+  }, [city, venues, venueId]);
 
   const venueThumbById = new Map(venues.map((v) => [v.id, v.thumbnail || ""]));
 
@@ -217,11 +251,11 @@ export function SnapshotsView({
     if (!resolvedImageUrl) return;
     const item: SnapshotItem = {
       id: `snap-${Date.now()}`,
-      authorName: userDisplayName || "Sydney Diner",
+      authorName: userDisplayName || `${cfg.name} Diner`,
       authorHandle: `@${(userDisplayName || "diner").toLowerCase().replace(/[^a-z0-9]/g, "")}`,
       venueId,
-      venueName: v?.name || "Sydney Spot",
-      neighborhood: v?.neighborhood || "Sydney",
+      venueName: v?.name || `${cfg.name} Spot`,
+      neighborhood: v?.neighborhood || cfg.name,
       imageUrl: resolvedImageUrl,
       caption: caption.trim(),
       vibeTag: "IRL Drop",
@@ -244,10 +278,10 @@ export function SnapshotsView({
             IRL Table Archive
           </span>
           <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
-            Sydney Food &amp; Table Snapshots
+            {cfg.name} Food &amp; Table Snapshots
           </h2>
           <p className="mt-1 text-xs text-muted max-w-xl">
-            Candid food photos dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card and walking route.
+            Candid food photos dropped by diners across {cfg.name}. Tap any snapshot to open the venue card and walking route.
           </p>
         </div>
         <button
@@ -375,29 +409,38 @@ export function SnapshotsView({
 }
 
 export function TableMatchView({
+  city = "sydney",
   matches,
   cuisines,
   onJoinMatch,
   userDisplayName
 }: {
+  city?: CitySlug;
   matches: TableMatchProfile[];
   cuisines: string[];
   onJoinMatch: (m: TableMatchProfile) => Promise<boolean> | boolean | void;
   userDisplayName: string;
 }) {
-  const [area, setArea] = useState(SYDNEY_AREAS[0]);
+  const cfg = CITY_CONFIGS[city];
+  const [area, setArea] = useState(cfg.areas[0]);
   const [lookingFor, setLookingFor] = useState(LOOKING_FOR_OPTIONS[0]);
   const [selectedCuisines, setSelectedCuisines] = useState<string[]>([
     "Coffee & Brunch",
     "Malaysian & SE Asian"
   ]);
-  const [timeWindow, setTimeWindow] = useState(DROP_WINDOWS[3]);
+  const [timeWindow, setTimeWindow] = useState(cfg.dropWindows[3] || cfg.dropWindows[0]);
   const [groupSize, setGroupSize] = useState(4);
   const [budgetTier, setBudgetTier] = useState<"$" | "$$" | "$$$">("$$");
   const [dietary, setDietary] = useState("No restrictions");
   const [firstTableOptIn, setFirstTableOptIn] = useState(true);
   const [vibeNote, setVibeNote] = useState("");
   const [joinedNotice, setJoinedNotice] = useState(false);
+
+  useEffect(() => {
+    const nextCfg = CITY_CONFIGS[city];
+    setArea(nextCfg.areas[0]);
+    setTimeWindow(nextCfg.dropWindows[3] || nextCfg.dropWindows[0]);
+  }, [city]);
 
   const toggleCuisine = (c: string) => {
     setSelectedCuisines((prev) =>
@@ -433,8 +476,8 @@ export function TableMatchView({
       firstTableOptIn,
       vibeNote:
         vibeNote.trim() ||
-        "In Sydney for NeurIPS week and down for great food.",
-      neuripsTrack: "NeurIPS Week Drop"
+        `Visiting ${cfg.name} and down for great food.`,
+      neuripsTrack: city === "melbourne" ? "Melbourne Table Drop" : "NeurIPS Week Drop"
     };
     const ok = await onJoinMatch(item);
     if (ok === false) {
@@ -472,7 +515,7 @@ export function TableMatchView({
                 onChange={(e) => setArea(e.target.value)}
                 className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-medium"
               >
-                {SYDNEY_AREAS.map((a) => (
+                {cfg.areas.map((a) => (
                   <option key={a} value={a}>
                     {a}
                   </option>
@@ -532,7 +575,7 @@ export function TableMatchView({
                 onChange={(e) => setTimeWindow(e.target.value)}
                 className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               >
-                {DROP_WINDOWS.map((w) => (
+                {cfg.dropWindows.map((w) => (
                   <option key={w} value={w}>
                     {w}
                   </option>
@@ -601,7 +644,7 @@ export function TableMatchView({
               type="text"
               value={vibeNote}
               onChange={(e) => setVibeNote(e.target.value)}
-              placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)"
+              placeholder={`Short intro (e.g. foodie visiting ${cfg.name}, down for dumplings & coffee)`}
               className="flex-1 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs text-ink"
             />
             <button
@@ -614,7 +657,7 @@ export function TableMatchView({
 
           {joinedNotice && (
             <p className="text-xs font-semibold text-accent-ink">
-              Added to the NeurIPS Week Drop pool! Live updates sync across phones automatically via Convex.
+              Added to the Drop pool! Live updates sync across phones automatically via Convex.
             </p>
           )}
         </form>
@@ -626,7 +669,7 @@ export function TableMatchView({
         </h3>
         {matches.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line-strong bg-surface/70 p-8 text-center text-xs text-muted">
-            Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group.
+            Zero fake profiles are seeded here. Join a Drop above to open the first {cfg.name} table group.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -677,6 +720,7 @@ export function TableMatchView({
 }
 
 export function DealsView({
+  city = "sydney",
   venues,
   referralOverrides = { ft: "", ec: "" },
   onSaveReferrals,
@@ -684,6 +728,7 @@ export function DealsView({
   onHostAtVenue,
   onSubmitClaim
 }: {
+  city?: CitySlug;
   venues: Venue[];
   referralOverrides?: { ft: string; ec: string };
   onSaveReferrals?: (next: { ft: string; ec: string }) => void;
@@ -697,6 +742,7 @@ export function DealsView({
     couponCode: string;
   }) => Promise<boolean>;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const dealVenues = venues.filter((v) => Boolean(v.deal));
   const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -714,14 +760,18 @@ export function DealsView({
     "first_table",
     undefined,
     undefined,
-    referralOverrides.ft
+    referralOverrides.ft,
+    city
   );
   const ecHeader = getDealReferralUrl(
     "eatclub",
     undefined,
     undefined,
-    referralOverrides.ec
+    referralOverrides.ec,
+    city
   );
+  const safeFtHeaderUrl = isSafeHttpUrl(ftHeader.url) ? ftHeader.url : cfg.firstTableBase;
+  const safeEcHeaderUrl = isSafeHttpUrl(ecHeader.url) ? ecHeader.url : cfg.eatClubBase;
 
   const handleSaveRefs = (e: React.FormEvent) => {
     e.preventDefault();
@@ -762,7 +812,7 @@ export function DealsView({
       <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-matcha">
-            {dealVenues.length} Verified Sydney EatClub &amp; First Table Partners
+            {dealVenues.length} Verified {cfg.name} EatClub &amp; First Table Partners
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
@@ -777,11 +827,11 @@ export function DealsView({
           </span>
         </div>
         <h2 className="font-display text-xl font-bold text-ink">
-          50% Off First Table &amp; Up to 40% Off EatClub in Sydney
+          50% Off First Table &amp; Up to 40% Off EatClub in {cfg.name}
         </h2>
         <p className="text-xs text-muted max-w-2xl leading-relaxed">
           {ftHeader.isReferralActive && ecHeader.isReferralActive
-            ? "Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across Sydney."
+            ? `Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across ${cfg.name}.`
             : "Paste your First Table or EatClub invite URL below so every booking credits your account."}
         </p>
 
@@ -815,7 +865,7 @@ export function DealsView({
 
         <div className="pt-1 flex flex-wrap gap-2">
           <a
-            href={ftHeader.url}
+            href={safeFtHeaderUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track("referral_first_table", { source: "deals_header" })}
@@ -823,10 +873,10 @@ export function DealsView({
           >
             {ftHeader.isReferralActive
               ? `First Table · ${HOST_REFERRAL_LABEL}`
-              : "Browse First Table Sydney"}
+              : `Browse First Table ${cfg.name}`}
           </a>
           <a
-            href={ecHeader.url}
+            href={safeEcHeaderUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track("referral_eatclub", { source: "deals_header" })}
@@ -834,7 +884,7 @@ export function DealsView({
           >
             {ecHeader.isReferralActive
               ? `EatClub · ${HOST_REFERRAL_LABEL}`
-              : "Browse EatClub Sydney"}
+              : `Browse EatClub ${cfg.name}`}
           </a>
         </div>
       </div>
@@ -856,7 +906,7 @@ export function DealsView({
                 {v.name}
               </h3>
               <p className="text-xs text-muted">
-                {v.cuisine} · {v.neighborhood} · {v.walk_min}m from ICC
+                {v.cuisine} · {v.neighborhood} · {v.walk_min}m from {cfg.hubShort}
               </p>
               <p className="mt-2 text-xs text-ink leading-relaxed">
                 {v.deal?.detail}
@@ -870,12 +920,18 @@ export function DealsView({
                   v.deal?.url,
                   p === "first_table"
                     ? referralOverrides.ft
-                    : referralOverrides.ec
+                    : referralOverrides.ec,
+                  city
                 );
+                const safeUrl = isSafeHttpUrl(res.url)
+                  ? res.url
+                  : p === "first_table"
+                    ? cfg.firstTableBase
+                    : cfg.eatClubBase;
                 return (
                   <a
                     key={p}
-                    href={res.url}
+                    href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold ${
@@ -912,7 +968,7 @@ export function DealsView({
       >
         <div>
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-            For Sydney Venues
+            For {cfg.name} Venues
           </span>
           <h3 className="font-display mt-1 text-lg font-bold text-ink">
             Claim Your Restaurant &amp; Offer a NeurIPS Loyalty Coupon
