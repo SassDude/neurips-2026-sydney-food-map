@@ -59,7 +59,12 @@ export default defineSchema({
       v.literal("x"),
       v.literal("tiktok"),
       v.literal("instagram"),
-      v.literal("user")
+      v.literal("user"),
+      v.literal("yelp"),
+      v.literal("zomato"),
+      v.literal("foursquare"),
+      v.literal("tripadvisor"),
+      v.literal("opentable")
     ),
     author: v.string(),
     rating: v.optional(v.number()),
@@ -68,6 +73,31 @@ export default defineSchema({
     publishedAt: v.string(),
     indexedAt: v.number()
   }).index("by_venueId", ["venueId"]),
+
+  // Multi-platform dining metadata synced daily (Yelp, Zomato, OpenTable, Foursquare, TripAdvisor, OSM)
+  venueIntegrations: defineTable({
+    venueId: v.string(),
+    provider: v.union(
+      v.literal("yelp"),
+      v.literal("zomato"),
+      v.literal("opentable"),
+      v.literal("foursquare"),
+      v.literal("tripadvisor"),
+      v.literal("osm")
+    ),
+    externalId: v.optional(v.string()),
+    rating: v.optional(v.number()),
+    maxRating: v.optional(v.number()),
+    reviewCount: v.optional(v.number()),
+    price: v.optional(v.string()),
+    url: v.string(),
+    isClosed: v.optional(v.boolean()),
+    statusNote: v.optional(v.string()),
+    metadataJson: v.optional(v.string()),
+    syncedAt: v.number()
+  })
+    .index("by_venueId", ["venueId"])
+    .index("by_venue_provider", ["venueId", "provider"]),
 
   // Cross-device Saved Places per authenticated user
   savedPlaces: defineTable({
@@ -238,7 +268,7 @@ export default defineSchema({
     endMs: v.number()
   }).index("by_userId", ["userId"]),
 
-  // Daily auto-discovered trending food posts (Reddit r/FoodSydney, YouTube, social)
+  // Daily auto-discovered trending food posts (Reddit r/FoodSydney, YouTube, editorial press, social)
   trendingDiscoveries: defineTable({
     externalId: v.string(),
     city: v.string(),
@@ -246,7 +276,8 @@ export default defineSchema({
       v.literal("reddit"),
       v.literal("youtube"),
       v.literal("tiktok"),
-      v.literal("x")
+      v.literal("x"),
+      v.literal("editorial")
     ),
     title: v.string(),
     url: v.string(),
@@ -320,7 +351,8 @@ export default defineSchema({
       v.literal("referral_eatclub"),
       v.literal("booking_click"),
       v.literal("share_near_me"),
-      v.literal("venue_open")
+      v.literal("venue_open"),
+      v.literal("integration_click")
     ),
     targetId: v.string(),
     label: v.string(),

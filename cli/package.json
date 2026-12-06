@@ -8,7 +8,7 @@
     "node": ">=20.0.0"
   },
   "bin": {
-    "wheresgood": "./bin/wheresgood.mjs"
+    "wheresgood": "bin/wheresgood.mjs"
   },
   "files": [
     "bin/",
@@ -28,7 +28,7 @@
   "homepage": "https://wheresgood.food",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sassdude/neurips-2026-sydney-food-map.git",
+    "url": "git+https://github.com/sassdude/neurips-2026-sydney-food-map.git",
     "directory": "cli"
   },
   "scripts": {

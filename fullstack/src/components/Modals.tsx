@@ -947,13 +947,13 @@ export function SocialImportModal({
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          Paste any TikTok video or Instagram Reel URL here. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it, and embeds the video directly on the card.
+          Paste any TikTok, Instagram Reel, X post, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL here. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it, and embeds video when supported.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
           <div className="space-y-1 text-xs">
             <label htmlFor="social-import-url" className="block font-semibold text-ink">
-              TikTok / Instagram / X URL
+              Social or Dining Platform URL (TikTok, IG, X, Yelp, OpenTable, Zomato, Resy, TripAdvisor)
             </label>
             <input
               id="social-import-url"
@@ -967,7 +967,7 @@ export function SocialImportModal({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               onFocus={handleFieldFocus}
-              placeholder="https://www.tiktok.com/@creator/video/... or https://www.instagram.com/reel/..."
+              placeholder="https://www.tiktok.com/@creator/video/... or yelp.com.au/biz/... or opentable.com.au/r/..."
               className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
             />
           </div>

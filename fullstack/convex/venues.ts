@@ -93,7 +93,19 @@ export const applyRefreshBatch = internalMutation({
       }
 
       if (item.businessStatus === "OPERATIONAL" && item.reviews.length > 0) {
+        const existingReviews = await ctx.db
+          .query("venueReviews")
+          .withIndex("by_venueId", (q) => q.eq("venueId", item.venueId))
+          .take(50);
+        const seenKeys = new Set(
+          existingReviews.map(
+            (r) => `${r.source}|${r.author.toLowerCase()}|${r.snippet.slice(0, 60).toLowerCase()}`
+          )
+        );
         for (const rev of item.reviews) {
+          const dedupKey = `google|${rev.author.toLowerCase()}|${rev.snippet.slice(0, 60).toLowerCase()}`;
+          if (seenKeys.has(dedupKey)) continue;
+          seenKeys.add(dedupKey);
           await ctx.db.insert("venueReviews", {
             venueId: item.venueId,
             source: "google",
@@ -108,6 +120,153 @@ export const applyRefreshBatch = internalMutation({
       }
     }
     return args.updates.length;
+  }
+});
+
+export const listVenueIntegrations = query({
+  args: {},
+  handler: async (ctx) => {
+    const [integrationRows, reviewRows] = await Promise.all([
+      ctx.db.query("venueIntegrations").take(400),
+      ctx.db.query("venueReviews").take(400)
+    ]);
+    return {
+      integrations: integrationRows.map((row) => ({
+        venueId: row.venueId,
+        provider: row.provider,
+        externalId: row.externalId,
+        rating: row.rating,
+        maxRating: row.maxRating,
+        reviewCount: row.reviewCount,
+        price: row.price,
+        url: row.url,
+        isClosed: row.isClosed,
+        statusNote: row.statusNote,
+        metadataJson: row.metadataJson,
+        syncedAt: row.syncedAt
+      })),
+      reviews: reviewRows.map((r) => ({
+        venueId: r.venueId,
+        source: r.source,
+        author: r.author,
+        rating: r.rating,
+        snippet: r.snippet,
+        sourceUrl: r.sourceUrl,
+        publishedAt: r.publishedAt
+      }))
+    };
+  }
+});
+
+export const upsertVenueIntegrationsBatch = internalMutation({
+  args: {
+    items: v.array(
+      v.object({
+        venueId: v.string(),
+        provider: v.union(
+          v.literal("yelp"),
+          v.literal("zomato"),
+          v.literal("opentable"),
+          v.literal("foursquare"),
+          v.literal("tripadvisor"),
+          v.literal("osm")
+        ),
+        externalId: v.optional(v.string()),
+        rating: v.optional(v.number()),
+        maxRating: v.optional(v.number()),
+        reviewCount: v.optional(v.number()),
+        price: v.optional(v.string()),
+        url: v.string(),
+        isClosed: v.optional(v.boolean()),
+        statusNote: v.optional(v.string()),
+        metadataJson: v.optional(v.string())
+      })
+    ),
+    reviews: v.array(
+      v.object({
+        venueId: v.string(),
+        source: v.union(
+          v.literal("yelp"),
+          v.literal("zomato"),
+          v.literal("foursquare"),
+          v.literal("tripadvisor"),
+          v.literal("opentable")
+        ),
+        author: v.string(),
+        rating: v.optional(v.number()),
+        snippet: v.string(),
+        sourceUrl: v.optional(v.string()),
+        publishedAt: v.string()
+      })
+    )
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    let upserted = 0;
+
+    for (const item of args.items) {
+      const existing = await ctx.db
+        .query("venueIntegrations")
+        .withIndex("by_venue_provider", (q) =>
+          q.eq("venueId", item.venueId).eq("provider", item.provider)
+        )
+        .unique();
+
+      if (existing) {
+        await ctx.db.patch(existing._id, {
+          externalId: item.externalId,
+          rating: item.rating,
+          maxRating: item.maxRating,
+          reviewCount: item.reviewCount,
+          price: item.price,
+          url: item.url,
+          isClosed: item.isClosed,
+          statusNote: item.statusNote,
+          metadataJson: item.metadataJson,
+          syncedAt: now
+        });
+      } else {
+        await ctx.db.insert("venueIntegrations", {
+          ...item,
+          syncedAt: now
+        });
+      }
+      upserted += 1;
+    }
+
+    const seenByVenue = new Map<string, Set<string>>();
+    for (const rev of args.reviews) {
+      let seen = seenByVenue.get(rev.venueId);
+      if (!seen) {
+        const existingRevs = await ctx.db
+          .query("venueReviews")
+          .withIndex("by_venueId", (q) => q.eq("venueId", rev.venueId))
+          .take(60);
+        seen = new Set(
+          existingRevs.map(
+            (r) =>
+              `${r.source}|${r.author.toLowerCase()}|${r.snippet.slice(0, 60).toLowerCase()}`
+          )
+        );
+        seenByVenue.set(rev.venueId, seen);
+      }
+      const key = `${rev.source}|${rev.author.toLowerCase()}|${rev.snippet.slice(0, 60).toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      await ctx.db.insert("venueReviews", {
+        venueId: rev.venueId,
+        source: rev.source,
+        author: rev.author,
+        rating: rev.rating,
+        snippet: rev.snippet,
+        sourceUrl: rev.sourceUrl,
+        publishedAt: rev.publishedAt,
+        indexedAt: now
+      });
+    }
+
+    return upserted;
   }
 });
 
@@ -137,7 +296,8 @@ export const upsertTrendingDiscoveries = internalMutation({
           v.literal("reddit"),
           v.literal("youtube"),
           v.literal("tiktok"),
-          v.literal("x")
+          v.literal("x"),
+          v.literal("editorial")
         ),
         title: v.string(),
         url: v.string(),
@@ -855,7 +1015,8 @@ export const recordClickEvent = internalMutation({
       v.literal("referral_eatclub"),
       v.literal("booking_click"),
       v.literal("share_near_me"),
-      v.literal("venue_open")
+      v.literal("venue_open"),
+      v.literal("integration_click")
     ),
     targetId: v.string(),
     label: v.string()
@@ -889,7 +1050,8 @@ export const getAnalyticsSummary = internalQuery({
       "referral_eatclub",
       "booking_click",
       "share_near_me",
-      "venue_open"
+      "venue_open",
+      "integration_click"
     ] as const;
     const totals: Record<string, number> = {};
     for (const t of types) {

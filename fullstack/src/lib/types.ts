@@ -51,14 +51,89 @@ export interface VenueFoodPhoto {
   credit: string;
 }
 
+export type IntegrationProviderId =
+  | "yelp"
+  | "zomato"
+  | "opentable"
+  | "foursquare"
+  | "tripadvisor"
+  | "osm"
+  | "google";
+
+export interface PlatformRatingSummary {
+  provider: "yelp" | "zomato" | "foursquare" | "tripadvisor" | "opentable";
+  rating?: number;
+  maxRating?: number;
+  reviewCount?: number;
+  price?: string;
+  url: string;
+  status: "live" | "cached" | "deep_link" | "unavailable_in_region";
+  statusNote?: string;
+  isClosed?: boolean;
+  categories?: string[];
+  transactions?: string[];
+  tastes?: string[];
+  availableSlots?: string[];
+  lastFetchedAt?: string;
+}
+
+export interface OsmVenueAttributes {
+  osmId?: string;
+  osmUrl?: string;
+  openingHours?: string;
+  website?: string;
+  phone?: string;
+  wheelchair?: string;
+  outdoorSeating?: string;
+  takeaway?: string;
+  delivery?: string;
+  reservation?: string;
+  wifi?: string;
+  dietary?: string[];
+  cuisine?: string;
+  wikipediaUrl?: string;
+  lastFetchedAt?: string;
+}
+
 export interface VenueReviewSnippet {
-  source: "google" | "x" | "tiktok" | "instagram" | "user";
+  source:
+    | "google"
+    | "x"
+    | "tiktok"
+    | "instagram"
+    | "user"
+    | "yelp"
+    | "zomato"
+    | "foursquare"
+    | "tripadvisor"
+    | "opentable";
   author: string;
   handle?: string;
   rating?: number;
   snippet: string;
   dateLabel: string;
   url?: string;
+}
+
+export interface VenueIntegrationsPayload {
+  venueId: string;
+  yelp?: PlatformRatingSummary;
+  zomato?: PlatformRatingSummary;
+  opentable?: PlatformRatingSummary & { rid?: string; slug?: string };
+  foursquare?: PlatformRatingSummary;
+  tripadvisor?: PlatformRatingSummary;
+  osm?: OsmVenueAttributes;
+  reviews: VenueReviewSnippet[];
+  configuredProviders: {
+    yelp: boolean;
+    zomato: boolean;
+    opentable: boolean;
+    foursquare: boolean;
+    tripadvisor: boolean;
+    googlePlaces: boolean;
+    osm: boolean;
+  };
+  fetchedAt: string;
 }
 
 export interface Venue {
@@ -79,6 +154,7 @@ export interface Venue {
   address: string;
   lat: number;
   lng: number;
+  google_place_id?: string;
   dist_km: number;
   walk_min: number;
   transit_label: string;
@@ -103,6 +179,14 @@ export interface Venue {
   dietary_tags: string[];
   booking_url?: string;
   booking_provider?: string;
+  yelp_alias?: string;
+  opentable_rid?: string;
+  opentable_slug?: string;
+  resy_slug?: string;
+  zomato_url?: string;
+  tripadvisor_url?: string;
+  foursquare_id?: string;
+  integrations?: Partial<VenueIntegrationsPayload>;
   sources: string[];
   handles: Array<{ handle: string; url: string }>;
   creators: VenueCreator[];
@@ -121,6 +205,20 @@ export interface Venue {
     tiktok_search: string;
     instagram_direct: string;
     google_reviews: string;
+    opentable_search: string;
+    yelp_search: string;
+    zomato_search: string;
+    tripadvisor_search: string;
+    foursquare_search: string;
+    resy_search: string;
+    broadsheet_search: string;
+    goodfood_search: string;
+    timeout_search: string;
+    concrete_playground_search: string;
+    ubereats_search: string;
+    doordash_search: string;
+    uber_ride: string;
+    osm_map: string;
   };
 }
 

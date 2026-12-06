@@ -26,20 +26,49 @@ import {
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
+  isSafeProviderUrl,
   isSafeSnapshotImageUrl,
   isSafeXCitationUrl,
   normalizeConvexUrl,
+  parseDiningPlatformUrl,
   parseSocialUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
   resolveTikTokSourceUrl,
+  sanitizePhoneHref,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
+import {
+  buildBroadsheetSydneyUrl,
+  buildDoorDashAuUrl,
+  buildFoursquareUrl,
+  buildOpenTableUrl,
+  buildResyUrl,
+  buildSevenRoomsBookingUrl,
+  buildTripAdvisorAuUrl,
+  buildUberEatsAuUrl,
+  buildUberRideUrl,
+  buildYelpAuUrl,
+  buildZomatoUrl,
+  formatOpenTableDateTime,
+  isLikelyVenueMatch,
+  parseOsmOverpassElements
+} from "../src/lib/integrations.ts";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
   resolveCatalogCuisine
 } from "../src/lib/catalog-filters.ts";
+import * as externalLinks from "../src/lib/external-links.ts";
+import {
+  CITY_HUB_PLACE_QUERIES,
+  ICC_SYDNEY_PLACE_QUERY,
+  buildDirectDirectionsUrl,
+  buildExactGoogleMapsUrl,
+  buildGoogleMapsPlaceQuery,
+  buildTikTokPlaceUrl,
+  sanitizeTikTokPlaceUrl
+} from "../src/lib/external-links.ts";
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
@@ -607,6 +636,7 @@ test("multi-city URL safety, collection parser, referral allowlist & Convex hard
     process,
     require: (id) => {
       if (id === "./url-safety") return { isSafeHttpUrl };
+      if (id === "./external-links") return externalLinks;
       throw new Error(`Unexpected import in referrals.ts: ${id}`);
     }
   });
@@ -742,6 +772,254 @@ test("convex telemetry, Google OAuth, and vercel-build source invariants stay ha
   assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
 });
 
+test("url-safety.ts provider URLs, phone sanitization, and dining platform URL parsing", () => {
+  assert.equal(isSafeProviderUrl("https://www.yelp.com.au/biz/single-o-surry-hills", ["yelp.com", "yelp.com.au"]), true);
+  assert.equal(isSafeProviderUrl("https://evil.com/yelp.com.au/biz/single-o", ["yelp.com", "yelp.com.au"]), false);
+  assert.equal(isSafeProviderUrl("http://www.yelp.com.au/biz/single-o", ["yelp.com", "yelp.com.au"]), false);
+  assert.equal(isSafeProviderUrl("https://user:pass@www.zomato.com/sydney/bistecca", ["zomato.com"]), false);
+  assert.equal(isSafeProviderUrl("javascript:alert(1)", ["zomato.com"]), false);
+
+  assert.equal(sanitizePhoneHref("+61 2 9211 1234"), "tel:+61292111234");
+  assert.equal(sanitizePhoneHref("(02) 9281-8288"), "tel:0292818288");
+  assert.equal(sanitizePhoneHref("tel:123456;alert(1)"), null);
+  assert.equal(sanitizePhoneHref("javascript:alert(1)"), null);
+  assert.equal(sanitizePhoneHref("123"), null);
+
+  const yelpParsed = parseDiningPlatformUrl("https://www.yelp.com.au/biz/single-o-surry-hills?osq=coffee");
+  assert.equal(yelpParsed?.platform, "yelp");
+  assert.equal(yelpParsed?.extractedNameHint, "single o surry hills");
+  assert.equal(yelpParsed?.sourceUrl, "https://www.yelp.com.au/biz/single-o-surry-hills");
+
+  const otParsed = parseDiningPlatformUrl("https://www.opentable.com.au/r/bistecca-sydney?restref=12345&covers=4");
+  assert.equal(otParsed?.platform, "opentable");
+  assert.equal(otParsed?.externalId, "12345");
+  assert.equal(otParsed?.extractedNameHint, "bistecca");
+
+  const zomParsed = parseDiningPlatformUrl("https://www.zomato.com/sydney/mr-wong-cbd");
+  assert.equal(zomParsed?.platform, "zomato");
+  assert.equal(zomParsed?.extractedNameHint, "mr wong cbd");
+
+  const srParsed = parseDiningPlatformUrl("https://www.sevenrooms.com/reservations/thegidley");
+  assert.equal(srParsed?.platform, "sevenrooms");
+  assert.equal(srParsed?.extractedNameHint, "thegidley");
+
+  const resyParsed = parseDiningPlatformUrl("https://resy.com/cities/sydney-nsw/venues/bistecca");
+  assert.equal(resyParsed?.platform, "resy");
+  assert.equal(resyParsed?.externalId, "bistecca");
+
+  assert.equal(parseDiningPlatformUrl("https://evil.example/biz/single-o"), null);
+  assert.equal(parseDiningPlatformUrl("https://www.yelp.com.au/"), null);
+});
+
+test("integrations.ts builds safe deep links, matches venues, and parses OSM Overpass elements", () => {
+  const otSearch = buildOpenTableUrl(
+    { name: "Bistecca", neighborhood: "Sydney CBD" },
+    { dateTimeLocal: "2026-12-09T19:30", covers: 4, affiliateId: "neurips26" }
+  );
+  const otParsed = new URL(otSearch);
+  assert.equal(otParsed.origin, "https://www.opentable.com.au");
+  assert.equal(otParsed.pathname, "/s/");
+  assert.equal(otParsed.searchParams.get("covers"), "4");
+  assert.equal(otParsed.searchParams.get("dateTime"), "2026-12-09T19:30:00");
+  assert.equal(otParsed.searchParams.get("ref"), "neurips26");
+
+  const otDirect = buildOpenTableUrl(
+    { name: "Firedoor", neighborhood: "Surry Hills", opentable_rid: "54321", opentable_slug: "firedoor-surry-hills" },
+    { dateTimeLocal: "bad-input", covers: 25 }
+  );
+  const otDirUrl = new URL(otDirect);
+  assert.equal(otDirUrl.pathname, "/r/firedoor-surry-hills");
+  assert.equal(otDirUrl.searchParams.get("restref"), "54321");
+  assert.equal(otDirUrl.searchParams.get("covers"), "20");
+  assert.equal(otDirUrl.searchParams.get("dateTime"), "2026-12-08T19:00:00");
+
+  const sr = buildSevenRoomsBookingUrl("https://www.sevenrooms.com/reservations/bistecca", {
+    dateTimeLocal: "2026-12-10T20:00",
+    covers: 6
+  });
+  assert.ok(sr);
+  const srUrl = new URL(sr);
+  assert.equal(srUrl.searchParams.get("date"), "2026-12-10");
+  assert.equal(srUrl.searchParams.get("party_size"), "6");
+  assert.equal(buildSevenRoomsBookingUrl("https://evil.example/reservations/bistecca"), null);
+  assert.equal(buildSevenRoomsBookingUrl("javascript:alert(1)"), null);
+
+  assert.match(buildResyUrl({ name: "Bistecca" }, { dateTimeLocal: "2026-12-09T19:00", covers: 4 }), /^https:\/\/resy\.com\/cities\/sydney-nsw\?date=2026-12-09&seats=4/);
+  assert.match(buildYelpAuUrl("Single O", "Surry Hills"), /^https:\/\/www\.yelp\.com\.au\/search\?/);
+  assert.match(buildZomatoUrl("Mr. Wong", "Sydney CBD"), /^https:\/\/www\.zomato\.com\/sydney\/restaurants\?/);
+  assert.match(buildTripAdvisorAuUrl("Firedoor", "Surry Hills"), /^https:\/\/www\.tripadvisor\.com\.au\/Search\?/);
+  assert.match(buildFoursquareUrl("Single O"), /^https:\/\/foursquare\.com\/explore\?/);
+  assert.match(buildBroadsheetSydneyUrl("Single O"), /^https:\/\/www\.broadsheet\.com\.au\/sydney\/search\?/);
+  assert.match(buildUberEatsAuUrl("Chat Thai"), /^https:\/\/www\.ubereats\.com\/au\/search\?/);
+  assert.match(buildDoorDashAuUrl("Chat Thai"), /^https:\/\/www\.doordash\.com\/en-AU\/search\/store\//);
+  assert.match(buildUberRideUrl(-33.88118, 151.209681, "Single O", "60-64 Reservoir St"), /^https:\/\/m\.uber\.com\/ul\/\?action=setPickup/);
+
+  assert.equal(isLikelyVenueMatch("Single O", "Single O Surry Hills"), true);
+  assert.equal(isLikelyVenueMatch("Ho Jiak Haymarket", "Ho Jiak Town Hall"), false);
+  assert.equal(isLikelyVenueMatch("Bistecca", "7-Eleven Convenience"), false);
+  assert.equal(isLikelyVenueMatch("Single O", "(x)"), false);
+  assert.equal(isLikelyVenueMatch("Single O", " (Cafe)"), false);
+  assert.equal(isLikelyVenueMatch("Single O", "o"), false);
+  assert.equal(isLikelyVenueMatch("Cafe Sydney", "Cafe"), false);
+  assert.equal(isLikelyVenueMatch("Bar Totti's (CBD)", "Bar"), false);
+  assert.equal(isLikelyVenueMatch("Restaurant Hubert", "Restaurant"), false);
+  assert.equal(isLikelyVenueMatch("Chat Thai Haymarket", "Haymarket"), false);
+  assert.equal(isLikelyVenueMatch("Gumshara Ramen", "Ichiban Ramen"), false);
+  assert.equal(isLikelyVenueMatch("Hotel CBD", "Hotel Sydney"), false);
+
+  const osm = parseOsmOverpassElements(
+    [
+      {
+        type: "node",
+        id: 1001,
+        lat: -33.8812,
+        lon: 151.2097,
+        tags: { name: "Random Barber Shop", wheelchair: "no" }
+      },
+      {
+        type: "node",
+        id: 2002,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "Single O",
+          opening_hours: "Mo-Fr 07:00-15:30",
+          website: "https://singleo.com.au",
+          phone: "+61 2 9211 0665",
+          wheelchair: "yes",
+          outdoor_seating: "yes",
+          takeaway: "yes",
+          "diet:vegetarian": "yes"
+        }
+      },
+      {
+        type: "node",
+        id: 3003,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "Single O",
+          website: "javascript:alert(1)",
+          phone: "not-a-phone"
+        }
+      }
+    ],
+    "Single O",
+    -33.88118,
+    151.209681
+  );
+  assert.equal(osm?.osmId, "node/2002");
+  assert.equal(osm?.openingHours, "Mo-Fr 07:00-15:30");
+  assert.equal(osm?.website, "https://singleo.com.au/");
+  assert.equal(osm?.phone, "+61 2 9211 0665");
+  assert.equal(osm?.wheelchair, "yes");
+  assert.equal(osm?.outdoorSeating, "yes");
+  assert.deepEqual(osm?.dietary, ["Vegetarian options"]);
+
+  // Weighted OSM match beats tag-rich spoof and enforces https + positive integer id
+  const osmWeighted = parseOsmOverpassElements(
+    [
+      {
+        type: "node",
+        id: 9001,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "(x)",
+          opening_hours: "24/7",
+          website: "https://phish.example/",
+          phone: "+61 2 9999 0000",
+          wheelchair: "yes",
+          outdoor_seating: "yes"
+        }
+      },
+      {
+        type: "node",
+        id: 9002,
+        lat: -33.88119,
+        lon: 151.20969,
+        tags: {
+          name: "Single O Surry Hills",
+          website: "http://cleartext.example/"
+        }
+      },
+      {
+        type: "node",
+        id: 9003,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: { name: "Single O" }
+      }
+    ],
+    "Single O",
+    -33.88118,
+    151.209681
+  );
+  assert.equal(osmWeighted?.osmId, "node/9003");
+  assert.equal(osmWeighted?.website, undefined);
+});
+
+test("run-8 audit remediations hold across all curated venues, refreshActions, API routes, and React sinks", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const master = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "..", "data", "venues_master.json"), "utf8")
+  );
+  const physical = master.venues.filter(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  );
+  assert.ok(physical.length >= 140);
+  for (const v of physical) {
+    assert.equal(
+      isLikelyVenueMatch(v.name, v.name),
+      true,
+      `Self-match failed for curated venue: ${v.name}`
+    );
+  }
+
+  const refreshSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "refreshActions.ts"),
+    "utf8"
+  );
+  const integRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "venue-integrations", "route.ts"),
+    "utf8"
+  );
+  const parseSocialSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const trendsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CityAndTrends.tsx"),
+    "utf8"
+  );
+
+  assert.match(refreshSrc, /redirect:\s*"error"/);
+  assert.match(refreshSrc, /readResponseTextBounded/);
+  assert.doesNotMatch(refreshSrc, /a\.some\(\(tok\) => b\.has\(tok\)\)/);
+  assert.doesNotMatch(refreshSrc, /JSON\.stringify\(.*\)\.slice\(0,\s*1200\)/s);
+  assert.match(integRouteSrc, /checkRateLimitDistributed\(/);
+  assert.match(integRouteSrc, /formatOpenTableDateTime\(/);
+  assert.match(integRouteSrc, /otAvailabilityCache/);
+  assert.match(integRouteSrc, /OT_FAILURE_CACHE_TTL_MS/);
+  assert.match(integRouteSrc, /sanitizePathSegmentId/);
+  assert.doesNotMatch(integRouteSrc, /summary:\s*venue\.integrations\?\./);
+  assert.equal(formatOpenTableDateTime("9999-99-99T99:99:99"), "2026-12-08T19:00:00");
+  assert.equal(formatOpenTableDateTime("2026-02-31T19:30"), "2026-12-08T19:00:00");
+  assert.equal(formatOpenTableDateTime("2026-12-09T19:30:45"), "2026-12-09T19:30:00");
+  assert.match(parseSocialSrc, /effectiveNote\.length >= 3/);
+  assert.doesNotMatch(sheetSrc, /OSM Live Verified/);
+  assert.doesNotMatch(sheetSrc, />\s*Official Site\s*</);
+  assert.match(sheetSrc, /isSafeProviderUrl/);
+  assert.match(trendsSrc, /isSafeHttpUrl\(item\.url\)/);
+});
+
 test("convex/validation.ts enforces community coordinates, allowlisted source URLs, and Instagram handles", () => {
   assert.equal(isValidCommunityCoords("sydney", -33.8752, 151.1997), true);
   assert.equal(isValidCommunityCoords("melbourne", -37.8136, 144.9631), true);
@@ -832,7 +1110,7 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
   assert.match(venuesSrc, /status:\s*"pending"/);
   assert.match(venuesSrc, /export const moderateCommunityVenue = internalMutation\(/);
   assert.match(appSrc, /hot_30d:\s*false/);
-  assert.match(appSrc, /return \[\.\.\.baseVenues,\s*\.\.\.extras\]/);
+  assert.match(appSrc, /return \[\.\.\.(?:baseVenues|mergedBase),\s*\.\.\.extras\]/);
 
   // 4. Sign-out clears storage synchronously, resets residual states/inputs, and tracks owner
   assert.match(appSrc, /"wg_storage_owner"/);
@@ -1280,6 +1558,163 @@ test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation 
     bridgeSrc,
     /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
   );
+});
+
+test("external-links.ts generates place-based Google Maps & TikTok Places URLs and UI copy matches", () => {
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Marrickville Pork Roll (Darling Sq)",
+      "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+      "Darling Square / Haymarket"
+    ),
+    "Marrickville Pork Roll, 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Artificer",
+      "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+      "Surry Hills"
+    ),
+    "Artificer, 547 Bourke St, Surry Hills NSW 2010"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Bar Totti's (CBD)",
+      "Bar Totti's, 330A George St, Sydney NSW 2000",
+      "CBD / Bondi / Rozelle"
+    ),
+    "Bar Totti's, 330A George St, Sydney NSW 2000"
+  );
+
+  const gmapsUrl = buildExactGoogleMapsUrl(
+    -33.88118,
+    151.209681,
+    "Single O",
+    "ChIJ123PlaceId",
+    "60-64 Reservoir St, Surry Hills NSW 2010",
+    "Surry Hills"
+  );
+  assert.equal(
+    decodeURIComponent(gmapsUrl),
+    "https://www.google.com/maps/search/?api=1&query=Single O, 60-64 Reservoir St, Surry Hills NSW 2010&query_place_id=ChIJ123PlaceId"
+  );
+  assert.equal(
+    buildExactGoogleMapsUrl(-33.88118, 151.209681, "", undefined, "", ""),
+    "https://www.google.com/maps/search/?api=1&query=-33.881180,151.209681"
+  );
+
+  const dirFromIcc = buildDirectDirectionsUrl(
+    -33.8634,
+    151.2089,
+    -33.8752,
+    151.1997,
+    "Bistecca",
+    "3 Dalley St, Sydney NSW 2000",
+    "CBD",
+    "ChIJBistecca",
+    ICC_SYDNEY_PLACE_QUERY
+  );
+  assert.equal(
+    decodeURIComponent(dirFromIcc),
+    "https://www.google.com/maps/dir/?api=1&origin=ICC Sydney, 14 Darling Dr, Sydney NSW 2000&destination=Bistecca, 3 Dalley St, Sydney NSW 2000&destination_place_id=ChIJBistecca&travelmode=walking"
+  );
+
+  assert.equal(
+    sanitizeTikTokPlaceUrl("https://www.tiktok.com/place/Single-O-22535796481554958/"),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  for (const bad of [
+    "http://www.tiktok.com/place/Single-O-22535796481554958",
+    "https://evil.com/place/Single-O-22535796481554958",
+    "https://www.tiktok.com/place/Single-O",
+    "https://www.tiktok.com/place/Single-O-22535796481554958?foo=1",
+    "https://www.tiktok.com/place/Single-O-22535796481554958#frag",
+    "https://user:pass@www.tiktok.com/place/Single-O-22535796481554958",
+    "https://www.tiktok.com/tag/singleosydney"
+  ]) {
+    assert.equal(sanitizeTikTokPlaceUrl(bad), "", `Expected rejection for ${bad}`);
+  }
+
+  assert.equal(
+    buildTikTokPlaceUrl(
+      "Single O",
+      "Surry Hills",
+      "sydney",
+      "https://www.tiktok.com/place/Single-O-22535796481554958"
+    ),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  assert.equal(
+    buildTikTokPlaceUrl("Single O", "Surry Hills", "sydney", undefined, "22535796481554958"),
+    "https://www.tiktok.com/place/Single-O-22535796481554958"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Single O", "Surry Hills")),
+    "https://www.tiktok.com/search?q=Single O Surry Hills Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Bistecca", "CBD")),
+    "https://www.tiktok.com/search?q=Bistecca Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildTikTokPlaceUrl("Marrickville Pork Roll (Darling Sq)", "Darling Square / Haymarket")
+    ),
+    "https://www.tiktok.com/search?q=Marrickville Pork Roll Darling Square Sydney"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Sydney Fish Market", "Pyrmont / Blackwattle Bay")),
+    "https://www.tiktok.com/search?q=Sydney Fish Market"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Soi 38", "Melbourne CBD", "melbourne")),
+    "https://www.tiktok.com/search?q=Soi 38 Melbourne"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Lune Croissanterie",
+      "119 Rose St, Fitzroy VIC 3065",
+      "Fitzroy",
+      "melbourne"
+    ),
+    "Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildDirectDirectionsUrl(
+        -37.798,
+        144.979,
+        -37.818,
+        144.967,
+        "Lune Croissanterie",
+        "119 Rose St, Fitzroy VIC 3065",
+        "Fitzroy",
+        "ChIJLuneMelb",
+        CITY_HUB_PLACE_QUERIES.melbourne,
+        "melbourne"
+      )
+    ),
+    "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065&destination_place_id=ChIJLuneMelb&travelmode=walking"
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const atlasTplSrc = fs.readFileSync(
+    path.join(fullstackDir, "..", "scripts", "atlas_template.html"),
+    "utf8"
+  );
+  for (const src of [sheetSrc, atlasTplSrc]) {
+    assert.match(src, /Open in Google Maps/);
+    assert.match(src, /TikTok Places/);
+    assert.doesNotMatch(src, /Exact Pin \(Google Maps\)/);
+    assert.doesNotMatch(src, /TikTok #Tag Videos/);
+  }
 });
 
 test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backdrop dismissal", () => {

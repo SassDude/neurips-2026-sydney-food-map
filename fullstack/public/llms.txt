@@ -10,6 +10,10 @@
 - **NeurIPS 2026 food meetups & official side events** with live seat counts and RSVP availability.
 
 ## Agent Skill Guide
+- **Install into Claude Code / Codex / Cursor / OpenCode (no npm publish needed):**
+  ```bash
+  npx skills add SassDude/neurips-2026-sydney-food-map --skill wheresgood-food
+  ```
 - [Full Agent Skill (`SKILL.md`)](https://wheresgood.food/skill.md)
 
 ## Remote MCP Server (Stateless Streamable HTTP, Read-Only)

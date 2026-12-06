@@ -449,6 +449,417 @@ class SecurityRegressionTests(unittest.TestCase):
                 f"GitHub Action must be pinned to 40-char commit SHA: {line}",
             )
 
+    def test_place_based_google_maps_and_tiktok_place_links(self):
+        import re
+        import urllib.parse
+
+        # Google Maps place query helpers clean parenthetical qualifiers & avoid duplicate names
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Marrickville Pork Roll (Darling Sq)",
+                "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+                "Darling Square / Haymarket",
+            ),
+            "Marrickville Pork Roll, 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Artificer",
+                "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+                "Surry Hills",
+            ),
+            "Artificer, 547 Bourke St, Surry Hills NSW 2010",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Bar Totti's (CBD)",
+                "Bar Totti's, 330A George St, Sydney NSW 2000",
+                "CBD / Bondi / Rozelle",
+            ),
+            "Bar Totti's, 330A George St, Sydney NSW 2000",
+        )
+
+        # Google Maps URLs use place queries (and place_id when provided), falling back to coords only if empty
+        gmaps_url = build_site.build_google_maps_place_url(
+            "Single O",
+            "60-64 Reservoir St, Surry Hills NSW 2010",
+            "Surry Hills",
+            -33.88118,
+            151.209681,
+            place_id="ChIJ123PlaceId",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(gmaps_url),
+            "https://www.google.com/maps/search/?api=1&query=Single O, 60-64 Reservoir St, Surry Hills NSW 2010&query_place_id=ChIJ123PlaceId",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_url("", "", "", -33.88118, 151.209681),
+            "https://www.google.com/maps/search/?api=1&query=-33.881180,151.209681",
+        )
+
+        dir_icc = build_site.build_google_maps_directions_url(
+            "Bistecca",
+            "3 Dalley St, Sydney NSW 2000",
+            "CBD",
+            -33.8634,
+            151.2089,
+            origin_query=build_site.ICC_SYDNEY_PLACE_QUERY,
+            place_id="ChIJBistecca",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(dir_icc),
+            "https://www.google.com/maps/dir/?api=1&origin=ICC Sydney, 14 Darling Dr, Sydney NSW 2000&destination=Bistecca, 3 Dalley St, Sydney NSW 2000&destination_place_id=ChIJBistecca&travelmode=walking",
+        )
+
+        # TikTok tagged-place URL validation and fallback discovery
+        self.assertEqual(
+            build_site.safe_tiktok_place_url("https://www.tiktok.com/place/Single-O-22535796481554958/"),
+            "https://www.tiktok.com/place/Single-O-22535796481554958",
+        )
+        for bad_url in (
+            "http://www.tiktok.com/place/Single-O-22535796481554958",
+            "https://evil.com/place/Single-O-22535796481554958",
+            "https://www.tiktok.com/place/Single-O",
+            "https://www.tiktok.com/place/Single-O-22535796481554958?foo=1",
+            "https://www.tiktok.com/place/Single-O-22535796481554958#frag",
+            "https://user:pass@www.tiktok.com/place/Single-O-22535796481554958",
+            "https://www.tiktok.com/tag/singleosydney",
+        ):
+            self.assertEqual(build_site.safe_tiktok_place_url(bad_url), "", f"Expected rejection for {bad_url}")
+
+        self.assertEqual(
+            build_site.build_tiktok_place_url(
+                "Single O",
+                "Surry Hills",
+                tiktok_place_url="https://www.tiktok.com/place/Single-O-22535796481554958",
+            ),
+            "https://www.tiktok.com/place/Single-O-22535796481554958",
+        )
+        self.assertEqual(
+            build_site.build_tiktok_place_url(
+                "Single O",
+                "Surry Hills",
+                tiktok_place_id="22535796481554958",
+            ),
+            "https://www.tiktok.com/place/Single-O-22535796481554958",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(build_site.build_tiktok_place_url("Single O", "Surry Hills")),
+            "https://www.tiktok.com/search?q=Single O Surry Hills Sydney",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(build_site.build_tiktok_place_url("Bistecca", "CBD")),
+            "https://www.tiktok.com/search?q=Bistecca Sydney",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url(
+                    "Marrickville Pork Roll (Darling Sq)", "Darling Square / Haymarket"
+                )
+            ),
+            "https://www.tiktok.com/search?q=Marrickville Pork Roll Darling Square Sydney",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Sydney Fish Market", "Pyrmont / Blackwattle Bay")
+            ),
+            "https://www.tiktok.com/search?q=Sydney Fish Market",
+        )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Soi 38",
+                "38 McIlwraith Pl, Melbourne VIC 3000",
+                "Melbourne CBD",
+                "melbourne",
+            ),
+            "Soi 38, 38 McIlwraith Pl, Melbourne VIC 3000",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_google_maps_directions_url(
+                    "Soi 38",
+                    "38 McIlwraith Pl, Melbourne VIC 3000",
+                    "Melbourne CBD",
+                    -37.813,
+                    144.971,
+                    origin_query=build_site.CITY_HUB_PLACE_QUERIES["melbourne"],
+                    place_id="ChIJSoi38Melb",
+                    city="melbourne",
+                )
+            ),
+            "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Soi 38, 38 McIlwraith Pl, Melbourne VIC 3000&destination_place_id=ChIJSoi38Melb&travelmode=walking",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Soi 38", "Melbourne CBD", "melbourne")
+            ),
+            "https://www.tiktok.com/search?q=Soi 38 Melbourne",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Flinders St Station", "Melbourne CBD", "melbourne")
+            ),
+            "https://www.tiktok.com/search?q=Flinders St Station Melbourne",
+        )
+
+        # Ensure all built artifacts & templates contain zero coordinate Google Maps links or /tag/ TikTok links
+        tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        self.assertIn("Open in Google Maps", tpl)
+        self.assertIn("TikTok Places", tpl)
+        self.assertNotIn("Exact Pin (Google Maps)", tpl)
+        self.assertNotIn("TikTok #Tag Videos", tpl)
+
+        coord_re = re.compile(
+            r"maps/(?:search|dir)/\?api=1&(?:[^\"'\s]*&)?(?:query|destination|origin)=-?\d+\.\d+,-?\d+\.\d+"
+        )
+        tag_re = re.compile(r"tiktok\.com/tag/")
+        bad_tt_route_re = re.compile(r"tiktok\.com/search/places?(?:\?|/|$)")
+        artifacts = [
+            ROOT / "data" / "venues_master.json",
+            ROOT / "fullstack" / "data" / "venues_master.json",
+            ROOT / "data" / "melbourne_venues_master.json",
+            ROOT / "fullstack" / "data" / "melbourne_venues_master.json",
+            ROOT / "data" / "enriched_media_and_events.json",
+            ROOT / "fullstack" / "data" / "enriched_media_and_events.json",
+            ROOT / "data" / "melbourne_enriched_media.json",
+            ROOT / "fullstack" / "data" / "melbourne_enriched_media.json",
+            ROOT / "index.html",
+            ROOT / "neurips_2026_sydney_food.csv",
+            ROOT / "neurips_2026_sydney_food.geojson",
+            ROOT / "neurips_2026_sydney_food_google_mymaps.kml",
+            ROOT / "neurips_2026_sydney_food_top10.kml",
+            ROOT / "melbourne_food_atlas.csv",
+            ROOT / "melbourne_food_atlas.geojson",
+            ROOT / "melbourne_food_atlas_google_mymaps.kml",
+            ROOT / "melbourne_food_atlas_top10.kml",
+        ]
+        for art in artifacts:
+            text = art.read_text(encoding="utf-8")
+            self.assertEqual(coord_re.findall(text), [], f"Coordinate Google Maps URL found in {art}")
+            self.assertEqual(tag_re.findall(text), [], f"TikTok /tag/ URL found in {art}")
+            self.assertEqual(bad_tt_route_re.findall(text), [], f"Invalid TikTok /search/place URL found in {art}")
+
+        import backfill_place_ids
+
+        for master_path in (
+            ROOT / "data" / "venues_master.json",
+            ROOT / "data" / "melbourne_venues_master.json",
+        ):
+            master = json.loads(master_path.read_text(encoding="utf-8"))
+            seen_place_ids: set[str] = set()
+            for venue in master["venues"]:
+                pid = venue.get("google_place_id")
+                if venue.get("tier") != "precinct":
+                    self.assertTrue(
+                        backfill_place_ids.is_valid_place_id(pid),
+                        f"Missing or invalid google_place_id for {venue['id']} in {master_path.name}: {pid!r}",
+                    )
+                if pid:
+                    self.assertNotIn(
+                        pid,
+                        seen_place_ids,
+                        f"Duplicate google_place_id {pid!r} on {venue['id']} in {master_path.name}",
+                    )
+                    seen_place_ids.add(pid)
+                    encoded_pid = urllib.parse.quote(pid, safe="")
+                    self.assertIn(f"query_place_id={encoded_pid}", venue["urls"]["google_maps"])
+                    self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_here"])
+                    self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_icc"])
+
+    def test_backfill_place_ids_free_sku_validation_and_no_redirect(self):
+        import http.server
+        import threading
+        import urllib.error
+        import urllib.request
+
+        import backfill_place_ids
+
+        self.assertEqual(backfill_place_ids.FIELD_MASK, "places.id")
+        self.assertTrue(backfill_place_ids.is_valid_place_id("ChIJl6zJc8muEmsR00-33N8P_U4"))
+        self.assertFalse(backfill_place_ids.is_valid_place_id(""))
+        self.assertFalse(backfill_place_ids.is_valid_place_id("short"))
+        self.assertFalse(backfill_place_ids.is_valid_place_id("ChIJ bad space"))
+        self.assertFalse(backfill_place_ids.is_valid_place_id("ChIJ<script>12345"))
+
+        class RedirectHandler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:9/leak")
+                self.end_headers()
+
+            def log_message(self, format, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), RedirectHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{srv.server_port}/v1/places:searchText",
+                data=b"{}",
+                method="POST",
+                headers={"X-Goog-Api-Key": "dummy"},
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                backfill_place_ids.NO_REDIRECT_OPENER.open(req, timeout=3)
+            self.assertEqual(ctx.exception.code, 302)
+            self.assertIn("blocked", str(ctx.exception).lower())
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_multi_platform_integrations_and_safe_links(self):
+        tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        built_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl, built_html):
+            for label in ("Yelp AU", "OpenTable", "Zomato", "Foursquare", "TripAdvisor", "Resy", "Uber Eats", "DoorDash", "Uber Ride", "Broadsheet"):
+                self.assertIn(label, doc)
+
+        urls = build_site.build_platform_urls({
+            "name": "Single O",
+            "neighborhood": "Surry Hills",
+            "address": "60-64 Reservoir St, Surry Hills NSW 2010",
+            "lat": -33.88118,
+            "lng": 151.209681,
+        })
+        self.assertTrue(urls["opentable_search"].startswith("https://www.opentable.com.au/s/?"))
+        self.assertTrue(urls["yelp_search"].startswith("https://www.yelp.com.au/search?"))
+        self.assertTrue(urls["zomato_search"].startswith("https://www.zomato.com/sydney/restaurants?"))
+        self.assertTrue(urls["tripadvisor_search"].startswith("https://www.tripadvisor.com.au/Search?"))
+        self.assertTrue(urls["foursquare_search"].startswith("https://foursquare.com/explore?"))
+        self.assertTrue(urls["resy_search"].startswith("https://resy.com/cities/sydney-nsw?"))
+        self.assertTrue(urls["ubereats_search"].startswith("https://www.ubereats.com/au/search?"))
+        self.assertTrue(urls["doordash_search"].startswith("https://www.doordash.com/en-AU/search/store/"))
+        self.assertTrue(urls["uber_ride"].startswith("https://m.uber.com/ul/?action=setPickup"))
+        self.assertTrue(urls["osm_map"].startswith("https://www.openstreetmap.org/?mlat="))
+        self.assertEqual(build_site.safe_https_provider_url("https://evil.example/zomato.com/x", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("javascript:alert(1)", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("https://www.zomato.com/sydney/bistecca", ("zomato.com",)), "https://www.zomato.com/sydney/bistecca")
+
+        # Slashes in venue names (e.g. Paramount Coffee Project / Paramount House) must encode as %2F in DoorDash path
+        slash_urls = build_site.build_platform_urls({
+            "name": "Paramount Coffee Project / Paramount House",
+            "neighborhood": "Surry Hills",
+            "address": "80 Commonwealth St, Surry Hills NSW",
+            "lat": -33.879463,
+            "lng": 151.211107,
+        })
+        self.assertNotIn("/store/Paramount Coffee Project /", slash_urls["doordash_search"])
+        self.assertIn("%2F", slash_urls["doordash_search"])
+
+    def test_python_indexer_run8_hardening(self):
+        sys.path.insert(0, str(ROOT / "fullstack" / "scripts"))
+        import daily_review_indexer
+
+        # Spoof rejections and real matches
+        for spoof in ("(x)", " (Cafe)", "o", "Cafe", "Bar", "Haymarket", "Ichiban Ramen", "Hotel Sydney"):
+            target = "Hotel CBD" if spoof == "Hotel Sydney" else ("Gumshara Ramen" if spoof == "Ichiban Ramen" else "Single O")
+            self.assertFalse(
+                daily_review_indexer.is_likely_venue_match(target, spoof),
+                f"Spoof matched unexpectedly: {target} vs {spoof}",
+            )
+        self.assertTrue(daily_review_indexer.is_likely_venue_match("Single O", "Single O Surry Hills"))
+        self.assertFalse(daily_review_indexer.is_likely_venue_match("Ho Jiak Haymarket", "Ho Jiak Town Hall"))
+
+        # Self-match check across all curated venues
+        master = json.loads((ROOT / "data" / "venues_master.json").read_text(encoding="utf-8"))
+        for v in master["venues"]:
+            if v.get("tier") in ("hq", "precinct"):
+                continue
+            self.assertTrue(
+                daily_review_indexer.is_likely_venue_match(v["name"], v["name"]),
+                f"Self-match failed for {v['name']}",
+            )
+
+        # OSM scorer rejects invalid ids, http/javascript urls, and spoofed nodes
+        parsed_osm = daily_review_indexer.parse_osm_elements(
+            [
+                {"type": "node", "id": True, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "Single O", "website": "https://evil.com"}},
+                {"type": "node", "id": 1001, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "(x)", "opening_hours": "24/7", "website": "https://phish.example/", "phone": "+61 2 9999 0000"}},
+                {"type": "node", "id": 2002, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "Single O", "website": "http://cleartext.example/", "phone": "javascript:alert(1)"}},
+            ],
+            "Single O",
+            -33.88118,
+            151.209681,
+        )
+        self.assertIsNotNone(parsed_osm)
+        self.assertEqual(parsed_osm["osmId"], "node/2002")
+        self.assertIsNone(parsed_osm["website"])
+        self.assertIsNone(parsed_osm["phone"])
+
+        # SSRF env checks and ID traversal sanitization
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://localhost./api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://100.64.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://[::1]/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1?x=1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertIsNone(daily_review_indexer.sanitize_path_segment_id(".."))
+        self.assertIsNone(daily_review_indexer.sanitize_path_segment_id("a/b"))
+        self.assertEqual(daily_review_indexer.sanitize_path_segment_id("abc_123-xyz"), "abc_123-xyz")
+
+        # Malformed URLs, backslash authority confusion, obfuscated IPv4, and control chars must be rejected
+        self.assertIsNone(daily_review_indexer.validate_https_url("https://[bad"))
+        self.assertIsNone(daily_review_indexer.validate_https_url("https://evil.com\nfoo"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",), "fallback"),
+            "fallback",
+        )
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",), "fallback"),
+            "fallback",
+        )
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://2130706433/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f000001/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0177.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://127.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base(r"https://evil.com\@api.example.com/v1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertIsNone(daily_review_indexer.clean_phone_number("+61 2\n9999 0000"))
+        malformed_osm = daily_review_indexer.parse_osm_elements(
+            [
+                {"type": "node", "id": 3003, "center": "bad-center", "tags": {"name": "Single O", "website": "https://[bad"}}
+            ],
+            "Single O",
+            -33.88118,
+            151.209681,
+        )
+        self.assertIsNotNone(malformed_osm)
+        self.assertEqual(malformed_osm["osmId"], "node/3003")
+        self.assertIsNone(malformed_osm["website"])
+
+        # build_site.sanitize_integrations drops unpinned provider hosts & bad OSM URLs cleanly
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",)),
+            "",
+        )
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",)),
+            "",
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"yelp": {"url": "https://evil.example/fake"}}),
+            {},
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"osm": {"osmUrl": "https://evil.com/n/1", "website": "https://[bad"}}),
+            {},
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"osm": {"website": "https://evil.com\nfoo"}}),
+            {},
+        )
+        kept = build_site.sanitize_integrations({
+            "yelp": {"url": "https://www.yelp.com.au/biz/single-o"},
+            "osm": {"osmUrl": "https://www.openstreetmap.org/node/2002", "website": "https://singleo.com.au/"},
+        })
+        self.assertEqual(kept["yelp"]["url"], "https://www.yelp.com.au/biz/single-o")
+        self.assertEqual(kept["osm"]["website"], "https://singleo.com.au/")
+
     def test_sanitize_embed_videos_rejects_query_hash_and_bad_hosts(self):
         tt = build_site.sanitize_embed_videos(
             [

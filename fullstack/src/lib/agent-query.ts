@@ -2,11 +2,13 @@ import { z } from "zod";
 import { computeBench, type BenchResult } from "./bench";
 import { resolveCatalogCuisine } from "./catalog-filters";
 import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
+import { buildAllVenuePlatformUrls } from "./integrations";
 import {
+  CITY_HUB_PLACE_QUERIES,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokDirectTagUrl
+  buildTikTokPlaceUrl
 } from "./referrals";
 import type { CitySlug } from "./cities";
 import type {
@@ -636,18 +638,66 @@ export function mergeLiveOverlay(
         }
       ],
       urls: {
-        google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
-        directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
+        ...buildAllVenuePlatformUrls({
+          name: c.name,
+          neighborhood: c.neighborhood,
+          address: c.address,
+          lat: c.lat,
+          lng: c.lng
+        }),
+        google_maps_exact: buildExactGoogleMapsUrl(
+          c.lat,
+          c.lng,
+          c.name,
+          undefined,
+          c.address,
+          c.neighborhood,
+          c.city === "melbourne" ? "melbourne" : "sydney"
+        ),
+        directions_from_here: buildDirectDirectionsUrl(
+          c.lat,
+          c.lng,
+          undefined,
+          undefined,
+          c.name,
+          c.address,
+          c.neighborhood,
+          undefined,
+          undefined,
+          c.city === "melbourne" ? "melbourne" : "sydney"
+        ),
         directions_from_icc: buildDirectDirectionsUrl(
           c.lat,
           c.lng,
           ICC_ORIGIN.lat,
-          ICC_ORIGIN.lng
+          ICC_ORIGIN.lng,
+          c.name,
+          c.address,
+          c.neighborhood,
+          undefined,
+          CITY_HUB_PLACE_QUERIES[c.city === "melbourne" ? "melbourne" : "sydney"],
+          c.city === "melbourne" ? "melbourne" : "sydney"
         ),
         apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
-        tiktok_search: buildTikTokDirectTagUrl(c.name),
-        instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle),
-        google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
+        tiktok_search: buildTikTokPlaceUrl(
+          c.name,
+          c.neighborhood,
+          c.city === "melbourne" ? "melbourne" : "sydney"
+        ),
+        instagram_direct: buildNativeInstagramUrl(
+          c.name,
+          c.instagramHandle,
+          c.city === "melbourne" ? "melbourne" : "sydney"
+        ),
+        google_reviews: buildExactGoogleMapsUrl(
+          c.lat,
+          c.lng,
+          c.name,
+          undefined,
+          c.address,
+          c.neighborhood,
+          c.city === "melbourne" ? "melbourne" : "sydney"
+        )
       }
     });
   }
@@ -819,7 +869,18 @@ export function toCompactVenue(
     ? venue.urls.google_maps_exact
     : undefined;
   const rawDirections = customOrigin
-    ? buildDirectDirectionsUrl(venue.lat, venue.lng, origin.lat, origin.lng)
+    ? buildDirectDirectionsUrl(
+        venue.lat,
+        venue.lng,
+        origin.lat,
+        origin.lng,
+        venue.name,
+        venue.address,
+        venue.neighborhood,
+        venue.google_place_id,
+        undefined,
+        venue.city
+      )
     : venue.urls.directions_from_icc;
   const safeDirectionsUrl = isSafeHttpUrl(rawDirections)
     ? rawDirections
