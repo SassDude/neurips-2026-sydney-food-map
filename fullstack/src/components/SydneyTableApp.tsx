@@ -4273,6 +4273,46 @@ export function SydneyTableApp({
 
         {tab === "timeline" && (
           <div className="space-y-5">
+            {(() => {
+              const openTables = meetups.filter(
+                (m) =>
+                  !m.isOfficialSideEvent &&
+                  m.seatsTotal - m.rsvpCount > 0
+              );
+              if (openTables.length === 0) return null;
+              const totalOpenSeats = openTables.reduce(
+                (sum, m) => sum + Math.max(0, m.seatsTotal - m.rsvpCount),
+                0
+              );
+              const next = openTables[0];
+              return (
+                <div className="rounded-2xl border border-matcha-border bg-matcha-soft/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-card">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-matcha-ink">
+                    <span className="inline-flex h-2 w-2 rounded-full bg-matcha shrink-0" />
+                    <strong className="font-bold">
+                      {openTables.length} live group table
+                      {openTables.length === 1 ? "" : "s"} open ({totalOpenSeats}{" "}
+                      seat{totalOpenSeats === 1 ? "" : "s"} left)
+                    </strong>
+                    <span className="text-muted">·</span>
+                    <span className="text-ink font-medium">
+                      Next: {next.venueName} ({next.dateGroup} · {next.timeLabel})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHighlightedMeetupId(next.id);
+                      setSocialSub("meetups");
+                      setTab("social");
+                    }}
+                    className="btn-press rounded-full bg-ink px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
+                  >
+                    Join a Table
+                  </button>
+                </div>
+              );
+            })()}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
               <div className="lg:col-span-5 rounded-2xl border border-line bg-surface/85 backdrop-blur-md p-4 sm:p-5 shadow-card flex flex-col justify-between gap-3.5">
                 <div className="space-y-2">
