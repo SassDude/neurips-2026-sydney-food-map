@@ -1255,7 +1255,13 @@ export function SydneyTableApp({
   const syncIndicator = useCallback(() => {
     const el = navBtnRefs.current[tab];
     if (!el) return;
-    setIndicatorStyle({ left: el.offsetLeft, width: el.offsetWidth });
+    const nextLeft = el.offsetLeft;
+    const nextWidth = el.offsetWidth;
+    setIndicatorStyle((prev) =>
+      prev.left === nextLeft && prev.width === nextWidth
+        ? prev
+        : { left: nextLeft, width: nextWidth }
+    );
   }, [tab]);
 
   useEffect(() => {
@@ -1350,7 +1356,10 @@ export function SydneyTableApp({
   }, [cmdQuery, cmdOpen]);
 
   useEffect(() => {
+    const anyModalOpen =
+      authOpen || importOpen || calendarOpen || submitSpotOpen || cityModalOpen;
     const onKey = (e: KeyboardEvent) => {
+      if (anyModalOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdQuery("");
@@ -1370,7 +1379,7 @@ export function SydneyTableApp({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cmdOpen]);
+  }, [cmdOpen, authOpen, importOpen, calendarOpen, submitSpotOpen, cityModalOpen]);
 
   const getDistanceLabel = (v: Venue) => {
     const km = haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng);
