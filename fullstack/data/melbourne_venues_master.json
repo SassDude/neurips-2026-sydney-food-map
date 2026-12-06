@@ -1,8 +1,8 @@
 {
   "title": "wheresgood.food Melbourne Food Atlas",
   "city": "melbourne",
-  "last_synced_utc": "2026-12-06T10:00:00Z",
-  "last_synced_label": "Dec 6, 2026",
+  "last_synced_utc": "2026-12-06T22:29:57Z",
+  "last_synced_label": "Dec 7, 2026",
   "thread_count": 48,
   "origin": {
     "name": "Flinders St Station / Melbourne CBD",
@@ -422,6 +422,10 @@
         {
           "handle": "@p0stman.pat",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@jasyan_",
+          "url": "https://www.tiktok.com/@jasyan_/video/7297049092021062919"
         }
       ],
       "creators": [
@@ -429,6 +433,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@jasyan_",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@jasyan_/video/7297049092021062919"
         }
       ],
       "sources": [
@@ -639,6 +648,10 @@
         {
           "handle": "@p0stman.pat",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@twilltastes",
+          "url": "https://www.tiktok.com/@twilltastes/video/7434721514773040401"
         }
       ],
       "creators": [
@@ -646,6 +659,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@twilltastes",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@twilltastes/video/7434721514773040401"
         }
       ],
       "sources": [
@@ -3995,6 +4013,10 @@
         {
           "handle": "@melbfoodieee",
           "url": "https://www.tiktok.com/@melbfoodieee/video/7454074482680974610"
+        },
+        {
+          "handle": "@streettastemelbourne",
+          "url": "https://www.tiktok.com/@streettastemelbourne/video/7489754412412357906"
         }
       ],
       "creators": [
@@ -4007,6 +4029,11 @@
           "handle": "@melbfoodieee",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@melbfoodieee/video/7454074482680974610"
+        },
+        {
+          "handle": "@streettastemelbourne",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@streettastemelbourne/video/7489754412412357906"
         }
       ],
       "match_terms": [
@@ -4325,6 +4352,10 @@
         {
           "handle": "@quinnieliman",
           "url": "https://www.tiktok.com/@quinnieliman/video/7414408227275787527"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7060682045940305154"
         }
       ],
       "creators": [
@@ -4337,6 +4368,11 @@
           "handle": "@quinnieliman",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@quinnieliman/video/7414408227275787527"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7060682045940305154"
         }
       ],
       "match_terms": [
@@ -4751,6 +4787,10 @@
         {
           "handle": "@eatswithclaire",
           "url": "https://www.tiktok.com/@eatswithclaire/video/7609609540807544072"
+        },
+        {
+          "handle": "@eat.withlexi",
+          "url": "https://www.tiktok.com/@eat.withlexi/video/7563909242281905426"
         }
       ],
       "creators": [
@@ -4763,6 +4803,11 @@
           "handle": "@eatswithclaire",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@eatswithclaire/video/7609609540807544072"
+        },
+        {
+          "handle": "@eat.withlexi",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@eat.withlexi/video/7563909242281905426"
         }
       ],
       "match_terms": [
@@ -7062,6 +7107,10 @@
         {
           "handle": "@explorewithjake",
           "url": "https://www.tiktok.com/@explorewithjake/video/7594750721174686994"
+        },
+        {
+          "handle": "@miachamberlinn",
+          "url": "https://www.tiktok.com/@miachamberlinn/video/7674510523043450120"
         }
       ],
       "creators": [
@@ -7074,6 +7123,11 @@
           "handle": "@explorewithjake",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@explorewithjake/video/7594750721174686994"
+        },
+        {
+          "handle": "@miachamberlinn",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@miachamberlinn/video/7674510523043450120"
         }
       ],
       "match_terms": [
@@ -7998,6 +8052,14 @@
         {
           "handle": "@pvillya",
           "url": "https://www.tiktok.com/@pvillya/video/7585444129195461909"
+        },
+        {
+          "handle": "@girlaboutmelb",
+          "url": "https://www.tiktok.com/@girlaboutmelb/video/7631469517784222996"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7579097701011197195"
         }
       ],
       "creators": [
@@ -8010,6 +8072,16 @@
           "handle": "@pvillya",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@pvillya/video/7585444129195461909"
+        },
+        {
+          "handle": "@girlaboutmelb",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@girlaboutmelb/video/7631469517784222996"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7579097701011197195"
         }
       ],
       "match_terms": [
@@ -9887,6 +9959,10 @@
         {
           "handle": "@melbpigout",
           "url": "https://www.tiktok.com/@melbpigout/video/7651201912242752788"
+        },
+        {
+          "handle": "@banginsangas",
+          "url": "https://www.tiktok.com/@banginsangas/video/7604804921510087957"
         }
       ],
       "creators": [
@@ -9899,6 +9975,11 @@
           "handle": "@melbpigout",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@melbpigout/video/7651201912242752788"
+        },
+        {
+          "handle": "@banginsangas",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@banginsangas/video/7604804921510087957"
         }
       ],
       "match_terms": [
@@ -10656,6 +10737,10 @@
         {
           "handle": "@kimmyyliew",
           "url": "https://www.tiktok.com/@kimmyyliew/video/7599930850918026503"
+        },
+        {
+          "handle": "@bl4ckjon",
+          "url": "https://www.tiktok.com/@bl4ckjon/video/7658965775172062486"
         }
       ],
       "creators": [
@@ -10668,6 +10753,11 @@
           "handle": "@kimmyyliew",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@kimmyyliew/video/7599930850918026503"
+        },
+        {
+          "handle": "@bl4ckjon",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@bl4ckjon/video/7658965775172062486"
         }
       ],
       "match_terms": [
@@ -12193,6 +12283,10 @@
         {
           "handle": "@karam.eats",
           "url": "https://www.tiktok.com/@karam.eats/video/7670122389044235527"
+        },
+        {
+          "handle": "@tungthitsizzlingsteak",
+          "url": "https://www.tiktok.com/@tungthitsizzlingsteak/video/7638922660541418760"
         }
       ],
       "creators": [
@@ -12205,6 +12299,11 @@
           "handle": "@karam.eats",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@karam.eats/video/7670122389044235527"
+        },
+        {
+          "handle": "@tungthitsizzlingsteak",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@tungthitsizzlingsteak/video/7638922660541418760"
         }
       ],
       "match_terms": [

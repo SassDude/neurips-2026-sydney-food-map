@@ -1,6 +1,6 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-06T16:35:33Z",
+  "last_synced_utc": "2026-12-06T22:29:57Z",
   "last_synced_label": "Dec 7, 2026",
   "thread_count": 55,
   "seen_tweet_ids": [
@@ -2663,10 +2663,21 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@p0stman.pat/collection/Sydney-7418730709810744082"
+        },
+        {
+          "handle": "@hollyfolkardsmith",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@hollyfolkardsmith/video/7675979576580787478"
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJJ_iexRyvEmsRDszlhtBpDUQ"
+      "google_place_id": "ChIJJ_iexRyvEmsRDszlhtBpDUQ",
+      "hot_30d": true
     },
     {
       "id": "lune-croissanterie",
@@ -5771,10 +5782,21 @@
           "handle": "@rene3zhang",
           "platform": "x",
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@p0stman.pat/collection/Sydney-7418730709810744082"
+        },
+        {
+          "handle": "@breakfastshirts",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@breakfastshirts/video/7417997355699457298"
         }
       ],
       "sources": [
-        "x"
+        "x",
+        "tiktok"
       ],
       "match_terms": [
         "Stitch Coffee"
@@ -5788,7 +5810,8 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Stitch%20Coffee%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJ81mBlAqvEmsReFXdToAwS5w"
+      "google_place_id": "ChIJ81mBlAqvEmsReFXdToAwS5w",
+      "hot_30d": true
     },
     {
       "id": "sushi-hub",
