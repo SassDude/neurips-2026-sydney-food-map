@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type {
   TriedEntry,
   UserListItem,
@@ -1657,17 +1658,65 @@ export function CalendarSyncModal({
   const [icsUrl, setIcsUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
+  const [vpBounds, setVpBounds] = useState<{ top: number; height: number } | null>(
+    null
+  );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || typeof window === "undefined") {
+      setVpBounds(null);
+      return;
+    }
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    const vp = window.visualViewport;
+    const syncViewport = () => {
+      if (!vp) {
+        setVpBounds(null);
+        return;
+      }
+      const keyboardOpen = vp.height < window.innerHeight - 80;
+      const viewportShifted = vp.offsetTop > 0;
+      if (!keyboardOpen && !viewportShifted) {
+        setVpBounds((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const nextTop = Math.max(0, Math.round(vp.offsetTop));
+      const nextHeight = Math.max(200, Math.round(vp.height));
+      setVpBounds((prev) =>
+        prev && prev.top === nextTop && prev.height === nextHeight
+          ? prev
+          : { top: nextTop, height: nextHeight }
+      );
+    };
+
+    syncViewport();
+    if (vp) {
+      vp.addEventListener("resize", syncViewport);
+      vp.addEventListener("scroll", syncViewport);
+    }
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      if (vp) {
+        vp.removeEventListener("resize", syncViewport);
+        vp.removeEventListener("scroll", syncViewport);
+      }
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1722,19 +1771,33 @@ export function CalendarSyncModal({
     );
   };
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/45 p-0 sm:p-4 backdrop-blur-[3px]"
-      onClick={onClose}
+      style={
+        vpBounds
+          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
+          : undefined
+      }
+      className={`fixed ${vpBounds ? "" : "inset-0 "}z-[70] flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
+      onPointerDown={(e) => {
+        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Sync Calendar"
     >
       <div
-        className="anim-arc-in w-full sm:max-w-lg max-h-[88%] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
+        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
               Smart Availability Check
@@ -1747,7 +1810,7 @@ export function CalendarSyncModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
+            className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink hover:bg-subtle active:scale-95"
           >
             ×
           </button>
@@ -1767,12 +1830,12 @@ export function CalendarSyncModal({
               value={icsUrl}
               onChange={(e) => setIcsUrl(e.target.value)}
               placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-              className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+              className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
             />
             <button
               type="submit"
               disabled={loading}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white"
+              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white shrink-0"
             >
               {loading ? "..." : "Sync"}
             </button>
@@ -1840,7 +1903,19 @@ export function CalendarSyncModal({
             ))}
           </div>
         )}
+
+        <div className="pt-1 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-press rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+          >
+            Done
+          </button>
+        </div>
       </div>
     </div>
   );
+
+  return createPortal(modalNode, document.body);
 }
