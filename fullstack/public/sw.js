@@ -58,3 +58,77 @@ self.addEventListener("fetch", (event) => {
     )
   );
 });
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let payload = {
+    title: "wheresgood.food",
+    body: "You have a group table update.",
+    url: "/?tab=meetups",
+    tag: "wheresgood-table"
+  };
+  try {
+    const parsed = event.data.json();
+    if (parsed && typeof parsed === "object") {
+      payload = {
+        title:
+          typeof parsed.title === "string" && parsed.title.trim()
+            ? parsed.title.slice(0, 100)
+            : payload.title,
+        body:
+          typeof parsed.body === "string" && parsed.body.trim()
+            ? parsed.body.slice(0, 240)
+            : payload.body,
+        url:
+          typeof parsed.url === "string" && parsed.url.startsWith("/")
+            ? parsed.url
+            : payload.url,
+        tag:
+          typeof parsed.tag === "string" && parsed.tag.trim()
+            ? parsed.tag.slice(0, 64)
+            : payload.tag
+      };
+    }
+  } catch {
+    // Fall back to default payload
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/apple-icon.png",
+      badge: "/icon.svg",
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawUrl =
+    event.notification &&
+    event.notification.data &&
+    typeof event.notification.data.url === "string"
+      ? event.notification.data.url
+      : "/?tab=meetups";
+  const safePath = rawUrl.startsWith("/") ? rawUrl : "/?tab=meetups";
+  const targetUrl = new URL(safePath, self.location.origin).toString();
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+            if ("navigate" in client) {
+              client.navigate(targetUrl).catch(() => {});
+            }
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(targetUrl);
+      })
+  );
+});

@@ -1583,6 +1583,91 @@ export function SydneyTableApp({
     setTab("social");
   }, []);
 
+  const handleTogglePushAlerts = useCallback(async () => {
+    if (!convex?.isLive) {
+      pushToast("Live sync is required for lock-screen table alerts");
+      return;
+    }
+    if (!convex.user) {
+      setAuthOpen(true);
+      pushToast("Sign in to turn on lock-screen table alerts");
+      return;
+    }
+    if (!convex.vapidPublicKey) {
+      pushToast("Push alerts are still finishing setup");
+      return;
+    }
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+      pushToast(
+        isIos
+          ? "On iPhone, tap Share -> Add to Home Screen first to enable lock-screen alerts."
+          : "This browser does not support Web Push notifications."
+      );
+      return;
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (convex.pushEnabled && existing) {
+        const ep = existing.endpoint;
+        await existing.unsubscribe();
+        await convex.onRemovePushSubscription(ep);
+        pushToast("Turned off lock-screen table alerts");
+        return;
+      }
+
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+      if (perm !== "granted") {
+        pushToast("Notifications were blocked in browser settings");
+        return;
+      }
+
+      const padding = "=".repeat((4 - (convex.vapidPublicKey.length % 4)) % 4);
+      const b64 = (convex.vapidPublicKey + padding)
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const raw = atob(b64);
+      const appServerKey = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) {
+        appServerKey[i] = raw.charCodeAt(i);
+      }
+
+      const sub =
+        existing ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey
+        }));
+      const json = sub.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+        throw new Error("Browser returned an incomplete push subscription.");
+      }
+      await convex.onSavePushSubscription({
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        userAgent: navigator.userAgent?.slice(0, 160)
+      });
+      pushToast("Lock-screen table alerts enabled!");
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : "Could not enable lock-screen alerts"
+      );
+    }
+  }, [convex, pushToast]);
+
   const getDistanceLabel = (v: Venue) => {
     const km = haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng);
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
@@ -2519,6 +2604,9 @@ export function SydneyTableApp({
                   }
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
+                pushAvailable={Boolean(convex?.isLive && convex.vapidPublicKey)}
+                pushEnabled={Boolean(convex?.pushEnabled)}
+                onTogglePushAlerts={handleTogglePushAlerts}
                 defaultVenue={hostTargetVenue}
                 defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}

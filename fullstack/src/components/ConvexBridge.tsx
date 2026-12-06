@@ -207,6 +207,15 @@ export interface ConvexRuntimeBridge {
     displayName?: string;
     socials: SocialLinks;
   }) => Promise<void>;
+  vapidPublicKey: string | null;
+  pushEnabled: boolean;
+  onSavePushSubscription: (sub: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    userAgent?: string;
+  }) => Promise<void>;
+  onRemovePushSubscription: (endpoint?: string) => Promise<void>;
   onSignOut: () => Promise<boolean>;
 }
 
@@ -301,9 +310,33 @@ function VenueIntegrationsProbe({
   return null;
 }
 
+function PushConfigProbe({
+  onVapidChange,
+  onStatusChange
+}: {
+  onVapidChange: (key: string | null) => void;
+  onStatusChange: (enabled: boolean) => void;
+}) {
+  const vapid = useQuery(api.push.vapidPublicKey);
+  const status = useQuery(api.push.myPushStatus);
+  useEffect(() => {
+    if (vapid !== undefined) {
+      onVapidChange(vapid.configured ? vapid.publicKey : null);
+    }
+  }, [vapid, onVapidChange]);
+  useEffect(() => {
+    if (status !== undefined) {
+      onStatusChange(Boolean(status.enabled));
+    }
+  }, [status, onStatusChange]);
+  return null;
+}
+
 function ConvexConnectedShell(props: ShellProps) {
   const { signIn, signOut } = useAuthActions();
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
   const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
@@ -356,6 +389,8 @@ function ConvexConnectedShell(props: ShellProps) {
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
+  const savePushSubMut = useMutation(api.push.saveSubscription);
+  const removePushSubMut = useMutation(api.push.removeSubscription);
 
   const liveTableMatchStates: Record<string, TableMatchState> = {};
   if (Array.isArray(liveMatchStatesRaw)) {
@@ -638,6 +673,14 @@ function ConvexConnectedShell(props: ShellProps) {
         socials
       });
     },
+    vapidPublicKey,
+    pushEnabled,
+    onSavePushSubscription: async (sub) => {
+      await savePushSubMut(sub);
+    },
+    onRemovePushSubscription: async (endpoint) => {
+      await removePushSubMut({ endpoint });
+    },
     onSignOut: async () => {
       let revokedServer = false;
       try {
@@ -677,6 +720,12 @@ function ConvexConnectedShell(props: ShellProps) {
       </QueryErrorBoundary>
       <QueryErrorBoundary label="venues:listVenueIntegrations">
         <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="push:config">
+        <PushConfigProbe
+          onVapidChange={setVapidPublicKey}
+          onStatusChange={setPushEnabled}
+        />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>

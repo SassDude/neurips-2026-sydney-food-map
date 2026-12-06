@@ -23,6 +23,7 @@
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,6 +34,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.0.12",
     "@types/react-dom": "^19.0.4",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^5.2.0",
     "autoprefixer": "^10.4.21",
     "jsdom": "^27.0.1",
