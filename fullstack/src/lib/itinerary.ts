@@ -121,7 +121,28 @@ function formatAedtDayLabel(
   });
 }
 
-const ICC_SYDNEY = { lat: -33.8752, lng: 151.1997 };
+const CITY_HUBS: Record<
+  "sydney" | "melbourne",
+  {
+    name: string;
+    shortHub: string;
+    center: { lat: number; lng: number };
+    defaultTitle: string;
+  }
+> = {
+  sydney: {
+    name: "Sydney",
+    shortHub: "ICC",
+    center: { lat: -33.8752, lng: 151.1997 },
+    defaultTitle: "Sydney Food List"
+  },
+  melbourne: {
+    name: "Melbourne",
+    shortHub: "CBD",
+    center: { lat: -37.8183, lng: 144.9671 },
+    defaultTitle: "Melbourne Food List"
+  }
+};
 
 interface PrecinctDef {
   name: string;
@@ -130,7 +151,7 @@ interface PrecinctDef {
   keywords: string[];
 }
 
-const PRECINCTS: PrecinctDef[] = [
+const SYDNEY_PRECINCTS: PrecinctDef[] = [
   {
     name: "Haymarket & Darling Square",
     order: 0,
@@ -217,6 +238,138 @@ const PRECINCTS: PrecinctDef[] = [
   }
 ];
 
+const MELBOURNE_PRECINCTS: PrecinctDef[] = [
+  {
+    name: "Melbourne CBD & Flinders Lane",
+    order: 0,
+    center: { lat: -37.815, lng: 144.966 },
+    keywords: [
+      "melbourne cbd",
+      "flinders",
+      "degraves",
+      "bourke",
+      "collins",
+      "hardware lane",
+      "laneway",
+      "southbank",
+      "docklands",
+      "cbd"
+    ]
+  },
+  {
+    name: "Fitzroy & Collingwood",
+    order: 1,
+    center: { lat: -37.801, lng: 144.982 },
+    keywords: [
+      "fitzroy",
+      "collingwood",
+      "gertrude",
+      "smith st",
+      "brunswick st",
+      "rose st",
+      "johnston"
+    ]
+  },
+  {
+    name: "Carlton & Parkville",
+    order: 2,
+    center: { lat: -37.8, lng: 144.967 },
+    keywords: [
+      "carlton",
+      "lygon",
+      "parkville",
+      "north melbourne",
+      "queen victoria market"
+    ]
+  },
+  {
+    name: "Richmond & Little Saigon",
+    order: 3,
+    center: { lat: -37.812, lng: 145.002 },
+    keywords: [
+      "richmond",
+      "victoria st",
+      "little saigon",
+      "cremorne",
+      "abbotsford",
+      "burnley",
+      "hawthorn",
+      "kew"
+    ]
+  },
+  {
+    name: "South Yarra, Prahran & South Melbourne",
+    order: 4,
+    center: { lat: -37.844, lng: 144.991 },
+    keywords: [
+      "south yarra",
+      "prahran",
+      "south melbourne",
+      "windsor",
+      "chapel st",
+      "st kilda",
+      "albert park",
+      "middle park",
+      "port melbourne"
+    ]
+  },
+  {
+    name: "Footscray & Inner West",
+    order: 5,
+    center: { lat: -37.8, lng: 144.9 },
+    keywords: [
+      "footscray",
+      "yarraville",
+      "seddon",
+      "west melbourne",
+      "kensington",
+      "maribyrnong"
+    ]
+  }
+];
+
+export function resolveItineraryCityFromPlaces(
+  places: ExportablePlace[],
+  explicitCity?: "sydney" | "melbourne"
+): "sydney" | "melbourne" {
+  if (explicitCity === "melbourne" || explicitCity === "sydney") {
+    return explicitCity;
+  }
+  let melbVotes = 0;
+  let sydVotes = 0;
+  for (const p of places) {
+    const coords = getValidCoords(p);
+    if (coords) {
+      if (
+        coords.lat < -36 &&
+        coords.lat > -39 &&
+        coords.lng > 144 &&
+        coords.lng < 146.5
+      ) {
+        melbVotes += 2;
+      } else if (
+        coords.lat < -32.5 &&
+        coords.lat > -35 &&
+        coords.lng > 150 &&
+        coords.lng < 152.5
+      ) {
+        sydVotes += 2;
+      }
+    }
+    const hay = `${p.neighborhood} ${p.address}`.toLowerCase();
+    if (
+      /(melbourne|fitzroy|collingwood|carlton|richmond|south yarra|prahran|footscray|vic\b)/.test(
+        hay
+      )
+    ) {
+      melbVotes += 1;
+    } else if (/(sydney|haymarket|surry hills|newtown|barangaroo|nsw\b)/.test(hay)) {
+      sydVotes += 1;
+    }
+  }
+  return melbVotes > sydVotes ? "melbourne" : "sydney";
+}
+
 function getValidCoords(
   place: ExportablePlace
 ): { lat: number; lng: number } | null {
@@ -252,21 +405,27 @@ function haversineKm(
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function classifyPrecinct(place: ExportablePlace): PrecinctDef {
+function classifyPrecinct(
+  place: ExportablePlace,
+  city: "sydney" | "melbourne"
+): PrecinctDef {
+  const precincts =
+    city === "melbourne" ? MELBOURNE_PRECINCTS : SYDNEY_PRECINCTS;
+  const hubCenter = CITY_HUBS[city].center;
   const hay = `${place.neighborhood} ${place.address}`.toLowerCase();
-  for (const p of PRECINCTS) {
+  for (const p of precincts) {
     if (p.keywords.some((kw) => hay.includes(kw))) {
       return p;
     }
   }
   const coords = getValidCoords(place);
   if (coords) {
-    const iccDist = haversineKm(ICC_SYDNEY, coords);
-    if (iccDist <= 1.2) return PRECINCTS[0];
-    if (iccDist <= 2.3) return PRECINCTS[1];
-    let best = PRECINCTS[2];
+    const hubDist = haversineKm(hubCenter, coords);
+    if (hubDist <= 1.2) return precincts[0];
+    if (hubDist <= 2.3) return precincts[city === "melbourne" ? 1 : 1];
+    let best = precincts[2] || precincts[0];
     let bestDist = Infinity;
-    for (const p of PRECINCTS) {
+    for (const p of precincts) {
       const d = haversineKm(p.center, coords);
       if (d < bestDist) {
         bestDist = d;
@@ -275,7 +434,7 @@ function classifyPrecinct(place: ExportablePlace): PrecinctDef {
     }
     return best;
   }
-  return PRECINCTS[1];
+  return city === "melbourne" ? precincts[0] : precincts[1];
 }
 
 export function inferDayPart(categoryOrCuisine: string | undefined): DayPart {
@@ -363,6 +522,7 @@ export function buildDayByDayItinerary(
     { cuisine?: string; walk_min?: number; hours_summary?: string }
   >,
   options?: {
+    city?: "sydney" | "melbourne";
     maxDays?: number;
     maxStopsPerDay?: number;
     calendarEvents?: CalendarBusyEvent[];
@@ -371,20 +531,22 @@ export function buildDayByDayItinerary(
 ): ItineraryDay[] {
   if (places.length === 0) return [];
 
+  const city = resolveItineraryCityFromPlaces(places, options?.city);
+  const hubCenter = CITY_HUBS[city].center;
   const maxDays = Math.min(6, Math.max(1, options?.maxDays ?? 4));
   const maxStopsPerDay = Math.min(10, Math.max(2, options?.maxStopsPerDay ?? 5));
 
   const byPrecinct = new Map<string, { def: PrecinctDef; stops: ItineraryStop[] }>();
 
   for (const place of places) {
-    const def = classifyPrecinct(place);
+    const def = classifyPrecinct(place, city);
     const meta = venueMetaMap?.get(place.id);
     const coords = getValidCoords(place);
     const walkFromIccMin =
       typeof meta?.walk_min === "number"
         ? meta.walk_min
         : coords
-          ? Math.max(2, Math.round((haversineKm(ICC_SYDNEY, coords) / 4.8) * 60))
+          ? Math.max(2, Math.round((haversineKm(hubCenter, coords) / 4.8) * 60))
           : undefined;
     const dayPart = inferDayPart(meta?.cuisine || place.category);
     const stop: ItineraryStop = {
@@ -488,11 +650,36 @@ export function buildDayByDayItinerary(
   });
 }
 
+function inferCityFromDays(
+  days: ItineraryDay[],
+  explicitCity?: "sydney" | "melbourne"
+): "sydney" | "melbourne" {
+  if (explicitCity === "melbourne" || explicitCity === "sydney") {
+    return explicitCity;
+  }
+  const allPlaces = days.flatMap((d) => d.stops.map((s) => s.place));
+  if (allPlaces.length > 0) {
+    return resolveItineraryCityFromPlaces(allPlaces);
+  }
+  const melbNameHit = days.some((d) =>
+    /(melbourne|fitzroy|collingwood|carlton|richmond|south yarra|footscray)/i.test(
+      d.precinct
+    )
+  );
+  return melbNameHit ? "melbourne" : "sydney";
+}
+
 export function buildItineraryMarkdown(
   listTitle: string,
-  days: ItineraryDay[]
+  days: ItineraryDay[],
+  city?: "sydney" | "melbourne"
 ): string {
-  const lines: string[] = [`# ${listTitle} — Sydney Day-by-Day Food Itinerary`, ""];
+  const resolvedCity = inferCityFromDays(days, city);
+  const hubInfo = CITY_HUBS[resolvedCity];
+  const lines: string[] = [
+    `# ${listTitle} — ${hubInfo.name} Day-by-Day Food Itinerary`,
+    ""
+  ];
   for (const day of days) {
     const dateSuffix = day.dateLabel ? ` · ${day.dateLabel}` : "";
     lines.push(
@@ -500,7 +687,9 @@ export function buildItineraryMarkdown(
     );
     day.stops.forEach((s, i) => {
       const walkNote =
-        s.walkFromIccMin !== undefined ? ` · ~${s.walkFromIccMin}m from ICC` : "";
+        s.walkFromIccMin !== undefined
+          ? ` · ~${s.walkFromIccMin}m from ${hubInfo.shortHub}`
+          : "";
       const calNote = s.calendarFit
         ? s.calendarFit.status === "free"
           ? ` [Free ${s.calendarFit.windowLabel}]`
@@ -521,9 +710,12 @@ export function buildItineraryMarkdown(
 export function buildItineraryKml(
   listTitle: string,
   authorHandle: string,
-  days: ItineraryDay[]
+  days: ItineraryDay[],
+  city?: "sydney" | "melbourne"
 ): string {
-  const docName = escapeXml(`${listTitle.trim() || "Sydney Food List"} — Day-by-Day`);
+  const resolvedCity = inferCityFromDays(days, city);
+  const hubInfo = CITY_HUBS[resolvedCity];
+  const docName = escapeXml(`${listTitle.trim() || hubInfo.defaultTitle} — Day-by-Day`);
   const docDesc = escapeXml(
     `Day-by-day proximity itinerary by ${authorHandle || "@wheresgood"} on wheresgood.food`
   );

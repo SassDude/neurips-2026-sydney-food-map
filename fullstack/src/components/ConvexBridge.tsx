@@ -22,6 +22,7 @@ import type {
   SeatRsvpStatus,
   SnapshotItem,
   SocialLinks,
+  SpotVoteChoice,
   TableMatchProfile,
   TableMatchState,
   TriedEntry,
@@ -209,6 +210,7 @@ export interface ConvexRuntimeBridge {
     remove?: boolean;
   }) => Promise<void>;
   onCreateList: (list: {
+    city?: CitySlug;
     title: string;
     description: string;
     authorName: string;
@@ -221,6 +223,7 @@ export interface ConvexRuntimeBridge {
   }) => Promise<void>;
   onUpdateList: (list: {
     listId: string;
+    city?: CitySlug;
     title: string;
     description: string;
     venueIds: string[];
@@ -253,6 +256,12 @@ export interface ConvexRuntimeBridge {
     customPlace?: ListCustomPlace;
     attachedVideo?: ListAttachedVideo;
   }) => Promise<{ added: boolean; spotCount: number }>;
+  onVoteListSpot: (args: {
+    listId: string;
+    spotKey: string;
+    vote: SpotVoteChoice | null;
+    note?: string;
+  }) => Promise<{ removed?: boolean; saved?: boolean; vote?: SpotVoteChoice }>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
   onUpdateMeetup: (args: {
@@ -844,6 +853,7 @@ function ConvexConnectedShell(props: ShellProps) {
   const joinCollabListMut = useMutation(api.social.joinCollaborativeList);
   const removeListCollabMut = useMutation(api.social.removeListCollaborator);
   const addSpotToListMut = useMutation(api.social.addSpotToCollaborativeList);
+  const voteListSpotMut = useMutation(api.social.voteListSpot);
   const toggleVenueInListMut = useMutation(api.social.toggleVenueInList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
@@ -1138,6 +1148,14 @@ function ConvexConnectedShell(props: ShellProps) {
         ...(venueId ? { venueId } : {}),
         ...(customPlace ? { customPlace } : {}),
         ...(attachedVideo ? { attachedVideo } : {})
+      });
+    },
+    onVoteListSpot: async ({ listId, spotKey, vote, note }) => {
+      return await voteListSpotMut({
+        listId: listId as Id<"userLists">,
+        spotKey,
+        vote,
+        ...(note ? { note } : {})
       });
     },
     onUpvoteList: async (listId) => {

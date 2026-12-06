@@ -723,7 +723,7 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     getSnapshot,
     { now }
   );
-  assert.equal(listRes.body.result.tools.length, 5);
+  assert.equal(listRes.body.result.tools.length, 8);
   for (const t of listRes.body.result.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.annotations.destructiveHint, false);
@@ -845,7 +845,7 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     getSnapshot,
     { now }
   );
-  assert.equal(resList.body.result.resources.length, 2);
+  assert.equal(resList.body.result.resources.length, 3);
 
   const resMeta = await mcpServer.handleMcpPayload(
     {
@@ -920,6 +920,9 @@ test("static security & parity invariants hold across /api/v1/*, /api/mcp, and S
     path.join(fullstackDir, "src", "app", "api", "v1", "venues", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "venues", "[id]", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "pick", "route.ts"),
+    path.join(fullstackDir, "src", "app", "api", "v1", "lists", "route.ts"),
+    path.join(fullstackDir, "src", "app", "api", "v1", "lists", "[id]", "route.ts"),
+    path.join(fullstackDir, "src", "app", "api", "v1", "itinerary", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "meetups", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "meta", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "mcp", "route.ts")
@@ -977,10 +980,189 @@ test("static security & parity invariants hold across /api/v1/*, /api/mcp, and S
     .filter((l) => l.includes("uses:"));
   assert.ok(usesLines.length >= 2);
   for (const line of usesLines) {
-    assert.match(
-      line,
-      /uses:\s+[^\s]+@[0-9a-f]{40}\b/,
-      `publish-cli.yml action must be pinned to 40-char commit SHA: ${line}`
-    );
+  assert.match(line, /uses:\s+[^\s]+@[0-9a-f]{40}\b/, `publish-cli.yml action must be pinned to 40-char commit SHA: ${line}`);
   }
+});
+
+test("Stage 2 public lists, multi-city itineraries & MCP/REST helpers exclude private lists & secrets", async () => {
+  const sampleVenues = [
+    makeVenue({
+      id: "bistecca",
+      name: "Bistecca",
+      neighborhood: "Sydney CBD",
+      lat: -33.86415,
+      lng: 151.2078,
+      walk_min: 15
+    }),
+    makeVenue({
+      id: "edition-roasters",
+      name: "Edition Roasters",
+      cuisine: "Coffee & Brunch",
+      neighborhood: "Haymarket",
+      lat: -33.8781,
+      lng: 151.2026,
+      walk_min: 6
+    }),
+    makeVenue({
+      id: "lune-fitzroy",
+      name: "Lune Croissanterie",
+      city: "melbourne",
+      cuisine: "Bakery & Croissants",
+      neighborhood: "Fitzroy",
+      lat: -37.79808,
+      lng: 144.97932,
+      walk_min: 18
+    }),
+    makeVenue({
+      id: "soi-38",
+      name: "Soi 38",
+      city: "melbourne",
+      cuisine: "Malaysian & SE Asian",
+      neighborhood: "Melbourne CBD",
+      lat: -37.81302,
+      lng: 144.97223,
+      walk_min: 9
+    })
+  ];
+
+  const fixtureLists = [
+    {
+      id: "seed-icc-walk",
+      city: "sydney",
+      title: "ICC Coffee & Fast Lunch",
+      description: "Near convention centre",
+      authorName: "wheresgood.food Sydney",
+      authorHandle: "@wheresgood",
+      venueIds: ["edition-roasters", "bistecca"],
+      isPublic: true,
+      upvotes: 14
+    },
+    {
+      id: "seed-melb-laneways",
+      city: "melbourne",
+      title: "Melbourne Laneway Crawl",
+      description: "Lune + Soi 38",
+      authorName: "wheresgood.food Melbourne",
+      authorHandle: "@wheresgood",
+      venueIds: ["lune-fitzroy", "soi-38"],
+      isPublic: true,
+      collaborative: true,
+      collaboratorCount: 3,
+      upvotes: 18,
+      userId: "should-never-leak",
+      inviteCode: "secret-invite-hex"
+    },
+    {
+      id: "private-list-99",
+      city: "sydney",
+      title: "Secret Private Notes",
+      description: "Never expose me",
+      authorName: "Private User",
+      authorHandle: "@private",
+      venueIds: ["bistecca"],
+      isPublic: false,
+      upvotes: 99,
+      inviteCode: "private-secret"
+    }
+  ];
+
+  // Query public lists (private filtered out, secrets stripped)
+  const melbRes = agentQuery.queryPublicLists(fixtureLists, { city: "melbourne" });
+  assert.equal(melbRes.ok, true);
+  assert.equal(melbRes.data.lists.length, 1);
+  assert.equal(melbRes.data.lists[0].id, "seed-melb-laneways");
+  assert.equal(melbRes.data.lists[0].userId, undefined);
+  assert.equal(melbRes.data.lists[0].inviteCode, undefined);
+
+  const allRes = agentQuery.queryPublicLists(fixtureLists, { city: "all" });
+  assert.equal(allRes.ok, true);
+  assert.equal(
+    allRes.data.lists.some((l) => l.id === "private-list-99"),
+    false,
+    "Private lists must never be returned"
+  );
+
+  // Public list detail rejects private list
+  const privDetail = agentQuery.getPublicListDetail(fixtureLists, sampleVenues, "private-list-99");
+  assert.equal(privDetail.found, false);
+
+  const melbDetail = agentQuery.getPublicListDetail(fixtureLists, sampleVenues, "seed-melb-laneways");
+  assert.equal(melbDetail.found, true);
+  assert.equal(melbDetail.list.city, "melbourne");
+  assert.equal(melbDetail.list.venues.length, 2);
+  assert.ok(melbDetail.list.itineraryPreview.length >= 1);
+
+  // Itinerary planner (public list + ad-hoc venues + rejects private list)
+  const melbPlan = agentQuery.planItineraryForAgent(fixtureLists, sampleVenues, {
+    list: "seed-melb-laneways",
+    days: 2
+  });
+  assert.equal(melbPlan.ok, true);
+  assert.equal(melbPlan.data.meta.city, "melbourne");
+  assert.match(melbPlan.data.markdown, /Melbourne CBD/);
+  assert.doesNotMatch(melbPlan.data.markdown, /ICC Sydney/);
+
+  const privPlan = agentQuery.planItineraryForAgent(fixtureLists, sampleVenues, {
+    list: "private-list-99"
+  });
+  assert.equal(privPlan.ok, false);
+  assert.equal(privPlan.status, 404);
+
+  const customPlan = agentQuery.planItineraryForAgent(fixtureLists, sampleVenues, {
+    venues: ["edition-roasters", "bistecca"],
+    days: 1,
+    maxStops: 3
+  });
+  assert.equal(customPlan.ok, true);
+  assert.equal(customPlan.data.meta.city, "sydney");
+
+  // MCP tools & lists resource
+  const snap = async () => ({
+    venues: sampleVenues.slice(0, 2),
+    melbourneVenues: sampleVenues.slice(2),
+    meetups: [],
+    publicLists: fixtureLists,
+    lastSyncedLabel: "Dec 2026",
+    liveOverlay: false
+  });
+  const mcpLists = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 101,
+      method: "tools/call",
+      params: { name: "list_public_lists", arguments: { city: "melbourne" } }
+    },
+    snap
+  );
+  const parsedLists = JSON.parse(mcpLists.body.result.content[0].text);
+  assert.equal(parsedLists.lists.length, 1);
+  assert.equal(parsedLists.lists[0].id, "seed-melb-laneways");
+
+  const mcpPlan = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 102,
+      method: "tools/call",
+      params: {
+        name: "plan_itinerary",
+        arguments: { list: "seed-melb-laneways", days: 2 }
+      }
+    },
+    snap
+  );
+  const parsedPlan = JSON.parse(mcpPlan.body.result.content[0].text);
+  assert.equal(parsedPlan.meta.city, "melbourne");
+  assert.ok(parsedPlan.days.length >= 1);
+
+  const mcpListResource = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 103,
+      method: "resources/read",
+      params: { uri: "wheresgood://sydney/lists" }
+    },
+    snap
+  );
+  const parsedRes = JSON.parse(mcpListResource.body.result.contents[0].text);
+  assert.equal(parsedRes.lists.length, 2);
 });

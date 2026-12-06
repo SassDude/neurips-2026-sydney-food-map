@@ -26,6 +26,17 @@ export const SAMPLE_IMPORT_CSV = [
   'Bistecca,Sydney CBD,Steakhouse & Grill,"3 Dalley St, Sydney NSW 2000",-33.86415,151.2078,"Tuscan-style Florentine T-bone; book early",'
 ].join("\n");
 
+export const SAMPLE_IMPORT_CSV_BY_CITY: Record<"sydney" | "melbourne", string> = {
+  sydney: SAMPLE_IMPORT_CSV,
+  melbourne: [
+    "Name,Neighborhood,Cuisine,Address,Latitude,Longitude,Note,URL",
+    'Lune Croissanterie,Fitzroy,Bakery & Croissants,"119 Rose St, Fitzroy VIC 3065",-37.79808,144.97932,"Twice-baked almond croissant & lab queue",https://www.instagram.com/lunecroissant/',
+    'Soi 38,Melbourne CBD,Malaysian & SE Asian,"38 McIlwraith Pl, Melbourne VIC 3000",-37.81302,144.97223,"Boat noodles by day; wok-hei moo ping by night",',
+    'Tipo 00,Melbourne CBD,French & Italian,"361 Little Bourke St, Melbourne VIC 3000",-37.81349,144.96191,"Tagliolini al nero & squid ink pasta bar",',
+    'Pellegrini\'s Espresso Bar,Melbourne CBD,Coffee & Brunch,"66 Bourke St, Melbourne VIC 3000",-37.81203,144.97082,"Classic Melbourne espresso counter & watermelon granita",'
+  ].join("\n")
+};
+
 export type ImportSourcePlatform =
   | "manual"
   | "csv"

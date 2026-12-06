@@ -1,11 +1,11 @@
 ---
 name: wheresgood-food
-description: Find open-now restaurants, cafes, bars, First Table/EatClub deals, and NeurIPS 2026 food meetups around ICC Sydney using wheresgood.food via HTTP API, Remote MCP, or CLI.
+description: Find open-now restaurants, cafes, bars, First Table/EatClub deals, public dining lists, day-by-day itineraries, and NeurIPS 2026 food meetups across Sydney and Melbourne using wheresgood.food via HTTP API, Remote MCP, or CLI.
 ---
 
-# wheresgood-food — Sydney Dining & NeurIPS 2026 Skill
+# wheresgood-food — Sydney & Melbourne Dining, Lists & NeurIPS 2026 Skill
 
-Use this skill whenever the user asks where to eat, grab coffee, find a bar, book a group dinner, snag a First Table / EatClub dining deal, or join a NeurIPS 2026 food meetup in Sydney.
+Use this skill whenever the user asks where to eat, grab coffee, find a bar, book a group dinner, snag a First Table / EatClub dining deal, browse curated food lists, build a multi-day food itinerary, or join a NeurIPS 2026 food meetup in Sydney (or Melbourne).
 
 All endpoints are **read-only, zero-auth, and CORS-enabled** (`https://wheresgood.food`).
 
@@ -17,7 +17,8 @@ All endpoints are **read-only, zero-auth, and CORS-enabled** (`https://wheresgoo
    ```
 2. **Remote MCP (Streamable HTTP)** — for MCP clients without shell access:
    - URL: `https://wheresgood.food/api/mcp`
-   - Tools: `search_venues`, `get_venue`, `pick_spot`, `list_meetups`, `get_atlas_meta`
+   - Tools: `search_venues`, `get_venue`, `pick_spot`, `list_meetups`, `get_atlas_meta`, `list_public_lists`, `get_public_list`, `plan_itinerary`
+   - Resources: `wheresgood://sydney/meta`, `wheresgood://sydney/guide`, `wheresgood://sydney/lists`
 3. **CLI (`npx wheresgood` / local repo `node cli/bin/wheresgood.mjs`)** — optional terminal wrapper (auto-outputs compact JSON when non-TTY):
    ```bash
    npx wheresgood open --near icc --max-walk 15
@@ -76,7 +77,22 @@ npx wheresgood venue bistecca
 npx wheresgood venue single-o
 ```
 
-### 5. Find NeurIPS 2026 food meetups & side events
+### 5. Browse public lists & build a day-by-day itinerary (Sydney + Melbourne)
+```bash
+curl -s "https://wheresgood.food/api/v1/lists?city=melbourne"
+curl -s "https://wheresgood.food/api/v1/lists/seed-melb-laneways"
+curl -s "https://wheresgood.food/api/v1/itinerary?list=seed-icc-walk&days=2"
+curl -s "https://wheresgood.food/api/v1/itinerary?venues=lune-fitzroy,patricia-coffee,soi-38&city=melbourne&days=1"
+```
+CLI equivalent:
+```bash
+npx wheresgood lists --city melbourne
+npx wheresgood list seed-melb-laneways
+npx wheresgood itinerary --list seed-icc-walk --days 2
+npx wheresgood itinerary --venues lune-fitzroy,patricia-coffee,soi-38 --city melbourne --days 1
+```
+
+### 6. Find NeurIPS 2026 food meetups & side events
 ```bash
 curl -s "https://wheresgood.food/api/v1/meetups?date=today&hasOpenSeats=true"
 curl -s "https://wheresgood.food/api/v1/meetups?area=darling-harbour&officialOnly=true&includePast=true"
@@ -87,7 +103,7 @@ npx wheresgood meetups --date today --open-seats
 npx wheresgood meetups --area darling-harbour --official --include-past
 ```
 
-### 6. Discover all valid cuisines, suburbs, and landmarks
+### 7. Discover all valid cuisines, suburbs, and landmarks
 ```bash
 curl -s "https://wheresgood.food/api/v1/meta"
 ```
@@ -99,5 +115,5 @@ Valid `near` landmarks include: `icc`, `darling-harbour`, `haymarket`, `chinatow
 
 - Always verify `openNow` and `openLabel` before recommending a place for *right now*.
 - Surface practical details from the API response: walk time (`walkMin` from `originLabel`), `benchScore` / `benchTier`, `price`, `quietWindow`, `watchOut`, and any `deal.badge`.
-- Always include the venue's **wheresgood.food** link (`url`, e.g. `https://wheresgood.food/?venue=bistecca`) and either `bookingUrl` or `googleMapsUrl` so the user can open it in one tap.
+- Always include the venue's **wheresgood.food** link (`url`, e.g. `https://wheresgood.food/?venue=bistecca` or `?list=seed-icc-walk`) and either `bookingUrl` or `googleMapsUrl` so the user can open it in one tap.
 - If using the CLI in a pipe/agent shell (non-TTY), `wheresgood` outputs compact JSON automatically; pass `--text` for human-readable output or `--json` to force JSON in interactive terminals.

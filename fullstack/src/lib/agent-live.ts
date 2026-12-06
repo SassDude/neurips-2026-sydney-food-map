@@ -5,8 +5,10 @@ import {
   mergeLiveOverlay,
   type LiveCommunityVenueRow,
   type LiveMeetupsPayload,
-  type LiveVenueStatusRow
+  type LiveVenueStatusRow,
+  type PublicListInput
 } from "./agent-query";
+import { SEED_PUBLIC_LISTS } from "./seed-lists";
 import type { MeetupItem, Venue } from "./types";
 import { normalizeConvexUrl } from "./url-safety";
 import { loadAtlasData } from "./venues-data";
@@ -21,7 +23,9 @@ export const AGENT_CORS_HEADERS: Record<string, string> = {
 
 export interface LiveAtlasSnapshot {
   venues: Venue[];
+  melbourneVenues: Venue[];
   meetups: MeetupItem[];
+  publicLists: PublicListInput[];
   lastSyncedLabel: string;
   liveOverlay: boolean;
 }
@@ -48,8 +52,23 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+function mergePublicLists(liveLists: PublicListInput[] | undefined): PublicListInput[] {
+  const seen = new Set<string>();
+  const merged: PublicListInput[] = [];
+  for (const item of [...(liveLists ?? []), ...SEED_PUBLIC_LISTS]) {
+    if (!item || item.isPublic !== true || !item.id || seen.has(item.id)) {
+      continue;
+    }
+    seen.add(item.id);
+    merged.push(item);
+  }
+  return merged;
+}
+
 async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
-  const base = loadAtlasData();
+  const base = loadAtlasData("sydney");
+  const melbBase = loadAtlasData("melbourne");
+  const fallbackLists = mergePublicLists(undefined);
   const convexUrl = normalizeConvexUrl(
     process.env.NEXT_PUBLIC_CONVEX_URL,
     process.env.NODE_ENV !== "production"
@@ -58,7 +77,9 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
   if (!convexUrl) {
     return {
       venues: base.venues,
+      melbourneVenues: melbBase.venues,
       meetups: base.realEvents,
+      publicLists: fallbackLists,
       lastSyncedLabel: base.lastSyncedLabel,
       liveOverlay: false
     };
@@ -70,7 +91,9 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
       Promise.allSettled([
         client.query(api.venues.listLiveStatuses, {}),
         client.query(api.venues.listCommunityVenues, { city: "sydney" }),
-        client.query(api.meetups.listLive, {})
+        client.query(api.meetups.listLive, {}),
+        client.query(api.social.listPublicLists, { limit: 80 }),
+        client.query(api.venues.listCommunityVenues, { city: "melbourne" })
       ]),
       CONVEX_QUERY_TIMEOUT_MS
     );
@@ -78,16 +101,21 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
     const statusesRes = results[0];
     const communityRes = results[1];
     const meetupsRes = results[2];
+    const publicListsRes = results[3];
+    const melbCommunityRes = results[4];
 
     const anySucceeded =
       statusesRes.status === "fulfilled" ||
       communityRes.status === "fulfilled" ||
-      meetupsRes.status === "fulfilled";
+      meetupsRes.status === "fulfilled" ||
+      publicListsRes.status === "fulfilled";
 
     if (!anySucceeded) {
       return {
         venues: base.venues,
+        melbourneVenues: melbBase.venues,
         meetups: base.realEvents,
+        publicLists: fallbackLists,
         lastSyncedLabel: base.lastSyncedLabel,
         liveOverlay: false
       };
@@ -108,16 +136,35 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
           : undefined
     });
 
+    const melbMerged = mergeLiveOverlay(melbBase, {
+      statuses:
+        statusesRes.status === "fulfilled"
+          ? (statusesRes.value as LiveVenueStatusRow[])
+          : undefined,
+      communityVenues:
+        melbCommunityRes.status === "fulfilled"
+          ? (melbCommunityRes.value as LiveCommunityVenueRow[])
+          : undefined
+    });
+
     return {
       venues: merged.venues,
+      melbourneVenues: melbMerged.venues,
       meetups: merged.meetups,
+      publicLists: mergePublicLists(
+        publicListsRes.status === "fulfilled"
+          ? (publicListsRes.value as PublicListInput[])
+          : undefined
+      ),
       lastSyncedLabel: base.lastSyncedLabel,
       liveOverlay: true
     };
   } catch {
     return {
       venues: base.venues,
+      melbourneVenues: melbBase.venues,
       meetups: base.realEvents,
+      publicLists: fallbackLists,
       lastSyncedLabel: base.lastSyncedLabel,
       liveOverlay: false
     };

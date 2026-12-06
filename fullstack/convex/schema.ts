@@ -450,6 +450,7 @@ export default defineSchema({
   // User-created custom lists (Public or Private) + Upvoting
   userLists: defineTable({
     userId: v.optional(v.id("users")),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
     authorName: v.string(),
     authorHandle: v.string(),
     title: v.string(),
@@ -525,6 +526,24 @@ export default defineSchema({
     .index("by_listId", ["listId"])
     .index("by_userId", ["userId"])
     .index("by_list_user", ["listId", "userId"]),
+
+  listSpotVotes: defineTable({
+    listId: v.id("userLists"),
+    spotKey: v.string(),
+    userId: v.id("users"),
+    displayName: v.string(),
+    handle: v.string(),
+    vote: v.union(
+      v.literal("must_go"),
+      v.literal("maybe"),
+      v.literal("pass")
+    ),
+    note: v.optional(v.string()),
+    updatedAt: v.number()
+  })
+    .index("by_list", ["listId"])
+    .index("by_list_spot_user", ["listId", "spotKey", "userId"])
+    .index("by_user", ["userId"]),
 
   listUpvotes: defineTable({
     listId: v.id("userLists"),

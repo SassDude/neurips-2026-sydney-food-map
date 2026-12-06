@@ -1,5 +1,8 @@
+import type { CitySlug } from "./cities.ts";
+
 export interface SeedPublicList {
   id: string;
+  city: CitySlug;
   title: string;
   description: string;
   authorName: string;
@@ -17,6 +20,7 @@ export interface SeedPublicList {
 export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
   {
     id: "seed-icc-walk",
+    city: "sydney",
     title: "Skip Darling Harbour Tourist Traps (<15m walk from ICC)",
     description:
       "Fast specialty coffee, pork rolls, Penang laksa, and KBBQ right beside the convention centre.",
@@ -35,6 +39,7 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
   },
   {
     id: "seed-steak-jazz",
+    city: "sydney",
     title: "Sydney Basement Steakhouses & Late-Night Jazz",
     description:
       "Book-ahead icons for lab dinners and post-poster drinks in the CBD.",
@@ -49,6 +54,44 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     ],
     isPublic: true,
     upvotes: 11,
+    createdAtLabel: "Dec 2026"
+  },
+  {
+    id: "seed-melb-laneways",
+    city: "melbourne",
+    title: "Melbourne CBD Laneway Icons (Coffee, Boat Noodles & Wine)",
+    description:
+      "Standing espresso at Patricia, Bakemono pastries, Soi 38 boat noodles, Embla, and Degraves St gelato.",
+    authorName: "wheresgood.food Melbourne",
+    authorHandle: "@wheresgood",
+    venueIds: [
+      "patricia-coffee",
+      "bakemono-bakers",
+      "soi-38",
+      "embla-melbourne",
+      "pidapipo-degraves"
+    ],
+    isPublic: true,
+    upvotes: 16,
+    createdAtLabel: "Dec 2026"
+  },
+  {
+    id: "seed-melb-fitzroy-crawl",
+    city: "melbourne",
+    title: "Fitzroy & Collingwood Morning-to-Midnight Crawl",
+    description:
+      "Lune Rose St croissants, Proud Mary filter flights, Dua Bakehouse shiopan, Marion Wine Bar & Caretaker's Cottage.",
+    authorName: "wheresgood.food Melbourne",
+    authorHandle: "@wheresgood",
+    venueIds: [
+      "lune-fitzroy",
+      "proud-mary",
+      "dua-bakehouse",
+      "marion-wine-bar",
+      "bar-liberty"
+    ],
+    isPublic: true,
+    upvotes: 12,
     createdAtLabel: "Dec 2026"
   }
 ];

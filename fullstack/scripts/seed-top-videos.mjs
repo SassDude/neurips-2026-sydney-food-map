@@ -1,187 +1,171 @@
 /**
- * Seeds oEmbed-verified YouTube review/Shorts videos for Top 35 + iconic Sydney venues
- * into both fullstack/data/enriched_media_and_events.json and data/enriched_media_and_events.json.
- * Optional: pass --tiktok <file.json> to verify and merge user-provided TikTok video URLs.
+ * Seeds & audits oEmbed-verified YouTube review/Shorts videos for Sydney & Melbourne venues
+ * into both fullstack/data/<enriched>.json and data/<enriched>.json.
+ * Flags:
+ *   --city sydney|melbourne|all   (default: sydney)
+ *   --audit-only                  Prune off-topic videos offline & sync root/fullstack JSON parity
+ *   --batch-size <N>              Max venues to fetch Shorts for per city (1..25, default: 10)
+ *   --tiktok <file.json>          Verify and merge user-provided TikTok video URLs (Sydney)
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  isRelevantVenueVideoTitle,
+  normalizeMediaMatchText,
+  stripParentheticalVenueName
+} from "../src/lib/media-relevance.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FULLSTACK_DIR = path.resolve(__dirname, "..");
 const ROOT_DIR = path.resolve(FULLSTACK_DIR, "..");
 
-const MASTER_PATH = path.join(FULLSTACK_DIR, "data", "venues_master.json");
-const ENRICHED_FS_PATH = path.join(
-  FULLSTACK_DIR,
-  "data",
-  "enriched_media_and_events.json"
-);
-const ENRICHED_ROOT_PATH = path.join(
-  ROOT_DIR,
-  "data",
-  "enriched_media_and_events.json"
-);
-
-const PRIORITY_ICONIC_SEARCH_IDS = [
-  "auvers-haymarket",
-  "black-star-pastry",
-  "pellegrino-2000",
-  "lune-croissanterie",
-  "el-jannah",
-  "saint-peter",
-  "gumshara-ramen",
-  "fratelli-fresh-darling-harbour"
-];
-
-const EXTRA_ICONIC_IDS = [
-  ...PRIORITY_ICONIC_SEARCH_IDS,
-  "edition-roasters",
-  "marrickville-pork-roll-darling-sq",
-  "ho-jiak-haymarket",
-  "bornga",
-  "bistecca",
-  "the-gidley",
-  "restaurant-hubert",
-  "mr-wong",
-  "ramblin-rascal-tavern",
-  "chat-thai-haymarket",
-  "bar-totti-s-cbd",
-  "bills-surry-hills"
-];
-
-const VERIFIED_OEMBED_CANDIDATES = {
-  "skittle-lane": ["dfwBpBqMKBw", "BzM76dEC4WY"],
-  "bourke-street-bakery": ["Vb6cA0EZc5U"],
-  jibbi: ["4TEMy-wLAdg", "WEHBtGwPzIs"],
-  "diggy-doos": ["vOg3YCL4LZM"],
-  artificer: ["iAypa55lvFE"],
-  "pho-gia-hoi": ["wyMJKS4qFHc"],
-  "yo-chi": ["fhqSptU9FW4"],
-  "homm-dessert-homme": ["e_Zxi3wIHLs"],
-  "leible-coffee": ["iWWJ55wAjEo"],
-  "bar-totti-s-cbd": ["wvEW09H8eVQ"],
-  "beta-coffee": ["y95FGkeK11I", "boagBdFx7ZU"]
+const CITY_SEED_CONFIGS = {
+  sydney: {
+    cityName: "Sydney",
+    masterPath: path.join(FULLSTACK_DIR, "data", "venues_master.json"),
+    enrichedFsPath: path.join(
+      FULLSTACK_DIR,
+      "data",
+      "enriched_media_and_events.json"
+    ),
+    enrichedRootPath: path.join(ROOT_DIR, "data", "enriched_media_and_events.json"),
+    priorityIconicIds: [
+      "auvers-haymarket",
+      "black-star-pastry",
+      "pellegrino-2000",
+      "lune-croissanterie",
+      "el-jannah",
+      "saint-peter",
+      "gumshara-ramen",
+      "fratelli-fresh-darling-harbour",
+      "edition-roasters",
+      "marrickville-pork-roll-darling-sq",
+      "ho-jiak-haymarket",
+      "bornga",
+      "bistecca",
+      "the-gidley",
+      "restaurant-hubert",
+      "mr-wong",
+      "ramblin-rascal-tavern",
+      "chat-thai-haymarket",
+      "bar-totti-s-cbd",
+      "bills-surry-hills"
+    ],
+    shortsPriorityIds: [
+      "bistecca",
+      "the-gidley",
+      "restaurant-hubert",
+      "mr-wong",
+      "ho-jiak-haymarket",
+      "edition-roasters",
+      "marrickville-pork-roll-darling-sq",
+      "bornga",
+      "single-o",
+      "sydney-fish-market",
+      "firedoor",
+      "gelato-messina",
+      "black-star-pastry",
+      "gumshara-ramen",
+      "bar-totti-s-cbd",
+      "lune-croissanterie"
+    ],
+    verifiedOembedCandidates: {
+      "skittle-lane": ["dfwBpBqMKBw", "BzM76dEC4WY"],
+      "bourke-street-bakery": ["Vb6cA0EZc5U"],
+      jibbi: ["4TEMy-wLAdg", "WEHBtGwPzIs"],
+      "diggy-doos": ["vOg3YCL4LZM"],
+      artificer: ["iAypa55lvFE"],
+      "pho-gia-hoi": ["wyMJKS4qFHc"],
+      "yo-chi": ["fhqSptU9FW4"],
+      "homm-dessert-homme": ["e_Zxi3wIHLs"],
+      "leible-coffee": ["iWWJ55wAjEo"],
+      "bar-totti-s-cbd": ["wvEW09H8eVQ"],
+      "beta-coffee": ["y95FGkeK11I", "boagBdFx7ZU"]
+    }
+  },
+  melbourne: {
+    cityName: "Melbourne",
+    masterPath: path.join(FULLSTACK_DIR, "data", "melbourne_venues_master.json"),
+    enrichedFsPath: path.join(
+      FULLSTACK_DIR,
+      "data",
+      "melbourne_enriched_media.json"
+    ),
+    enrichedRootPath: path.join(ROOT_DIR, "data", "melbourne_enriched_media.json"),
+    priorityIconicIds: [
+      "lune-fitzroy",
+      "patricia-coffee",
+      "bakemono-bakers",
+      "soi-38",
+      "embla-melbourne",
+      "pidapipo-degraves",
+      "proud-mary",
+      "dua-bakehouse",
+      "marion-wine-bar",
+      "bar-liberty",
+      "caretakers-cottage",
+      "hectors-deli",
+      "moon-cruller",
+      "shandong-mama",
+      "mr-ramen-san",
+      "cutler-and-co"
+    ],
+    shortsPriorityIds: [
+      "lune-fitzroy",
+      "patricia-coffee",
+      "bakemono-bakers",
+      "soi-38",
+      "embla-melbourne",
+      "pidapipo-degraves",
+      "proud-mary",
+      "dua-bakehouse",
+      "marion-wine-bar",
+      "bar-liberty",
+      "caretakers-cottage",
+      "hectors-deli",
+      "moon-cruller",
+      "shandong-mama",
+      "mr-ramen-san",
+      "cutler-and-co"
+    ],
+    verifiedOembedCandidates: {}
+  }
 };
 
-const STOP_WORDS = new Set([
-  "the",
-  "and",
-  "for",
-  "bar",
-  "grill",
-  "sydney",
-  "haymarket",
-  "surry",
-  "hills",
-  "darling",
-  "square",
-  "cbd",
-  "restaurant",
-  "eatery",
-  "cafe",
-  "coffee",
-  "bakery",
-  "hotel",
-  "roasters",
-  "house",
-  "shop",
-  "kitchen",
-  "dining"
-]);
-
-function normalizeText(raw) {
-  return String(raw || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/['’`]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+function parseArgs(argv) {
+  const getFlag = (name) => {
+    const idx = argv.indexOf(name);
+    return idx !== -1 && argv[idx + 1] ? argv[idx + 1] : undefined;
+  };
+  const rawCity = (getFlag("--city") || "sydney").toLowerCase();
+  const cities =
+    rawCity === "all"
+      ? ["sydney", "melbourne"]
+      : rawCity === "melbourne" || rawCity === "melb"
+        ? ["melbourne"]
+        : ["sydney"];
+  const rawBatch = getFlag("--batch-size");
+  const parsedBatch = rawBatch ? Number.parseInt(rawBatch, 10) : 10;
+  return {
+    cities,
+    auditOnly: argv.includes("--audit-only"),
+    tiktokFile: getFlag("--tiktok"),
+    shortsBatchSize: Number.isFinite(parsedBatch)
+      ? Math.min(25, Math.max(1, parsedBatch))
+      : 10
+  };
 }
 
-function stripParenthetical(name) {
-  return String(name || "")
-    .replace(/\s*\([^)]*\)\s*/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function titleMatchesVenue(videoTitle, venueName, neighborhood) {
-  const normTitle = normalizeText(videoTitle);
-  const baseName = stripParenthetical(venueName);
-  const normBase = normalizeText(baseName);
-  if (!normTitle || !normBase) return false;
-
-  const baseTokens = normBase.split(" ").filter((t) => t.length >= 2);
-  const distinctive = baseTokens.filter(
-    (t) => t.length >= 3 && !STOP_WORDS.has(t)
-  );
-  const hoodTokens = normalizeText(neighborhood)
-    .split(" ")
-    .filter((t) => t.length >= 4 && !STOP_WORDS.has(t));
-
-  const hasContextWord =
-    normTitle.includes("sydney") ||
-    normTitle.includes("australia") ||
-    normTitle.includes("coffee") ||
-    normTitle.includes("cafe") ||
-    normTitle.includes("bakery") ||
-    normTitle.includes("food") ||
-    normTitle.includes("eat") ||
-    normTitle.includes("restaurant") ||
-    normTitle.includes("pastry") ||
-    normTitle.includes("gelato") ||
-    normTitle.includes("ramen") ||
-    normTitle.includes("banh mi") ||
-    normTitle.includes("pho") ||
-    hoodTokens.some((h) => normTitle.includes(h));
-
-  // If venue is a single short/ambiguous word (e.g. "Haven", "Algorithm", "Jibbi"), require Sydney/food context too
-  if (distinctive.length <= 1 && normBase.length <= 10) {
-    const word = distinctive[0] || normBase;
-    const wordRe = new RegExp(`(?:^|\\s)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|\\s)`);
-    return wordRe.test(normTitle) && hasContextWord;
-  }
-
-  if (normTitle.includes(normBase)) {
-    return hasContextWord || normBase.length >= 10;
-  }
-
-  if (distinctive.length >= 2) {
-    return (
-      distinctive.every((t) => normTitle.includes(t)) &&
-      (hasContextWord || distinctive.length >= 2)
-    );
-  }
-
-  return false;
-}
-
-const SHORTS_PRIORITY_IDS = [
-  "bistecca",
-  "the-gidley",
-  "restaurant-hubert",
-  "mr-wong",
-  "ho-jiak-haymarket",
-  "edition-roasters",
-  "marrickville-pork-roll-darling-sq",
-  "bornga",
-  "single-o",
-  "sydney-fish-market",
-  "firedoor",
-  "gelato-messina",
-  "black-star-pastry",
-  "gumshara-ramen",
-  "bar-totti-s-cbd",
-  "lune-croissanterie"
-];
-
-async function verifyYouTubeIdsViaOembed(ids, venue, { isShort = false } = {}) {
+async function verifyYouTubeIdsViaOembed(
+  ids,
+  venue,
+  cityName,
+  { isShort = false } = {}
+) {
   const verified = [];
   const seenTitles = new Set();
+  const venueLabel = venue.canonical_name || venue.name;
 
   for (const vid of ids) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) continue;
@@ -196,9 +180,11 @@ async function verifyYouTubeIdsViaOembed(ids, venue, { isShort = false } = {}) {
       if (!oResp.ok) continue;
       const meta = await oResp.json();
       const title = String(meta.title || "").trim();
-      if (!titleMatchesVenue(title, venue.name, venue.neighborhood)) continue;
+      if (!isRelevantVenueVideoTitle(title, venueLabel, venue.neighborhood, cityName)) {
+        continue;
+      }
 
-      const normTitle = normalizeText(title);
+      const normTitle = normalizeMediaMatchText(title);
       if (!normTitle || seenTitles.has(normTitle)) continue;
       seenTitles.add(normTitle);
 
@@ -276,12 +262,12 @@ async function fetchYouTubeSearchHtml(query) {
   return { html: await searchResp.text(), transportError: false };
 }
 
-async function fetchVerifiedYouTubeForVenue(venue) {
-  const baseName = stripParenthetical(venue.name);
-  const firstNeighborhood = String(venue.neighborhood || "Sydney")
+async function fetchVerifiedYouTubeForVenue(venue, cityName) {
+  const baseName = stripParentheticalVenueName(venue.name);
+  const firstNeighborhood = String(venue.neighborhood || cityName)
     .split("/")[0]
     .trim();
-  const query = `${baseName} ${firstNeighborhood} Sydney food review`;
+  const query = `${baseName} ${firstNeighborhood} ${cityName} food review`;
 
   let html = "";
   try {
@@ -294,25 +280,32 @@ async function fetchVerifiedYouTubeForVenue(venue) {
   }
 
   const { standardIds, shortIds } = extractYouTubeCandidatesFromHtml(html);
-  const stdVideos = await verifyYouTubeIdsViaOembed(standardIds.slice(0, 6), venue);
+  const stdVideos = await verifyYouTubeIdsViaOembed(
+    standardIds.slice(0, 6),
+    venue,
+    cityName
+  );
   if (stdVideos.length >= 2) {
     return { videos: stdVideos, transportError: false };
   }
-  const shortVideos = await verifyYouTubeIdsViaOembed(shortIds.slice(0, 4), venue, {
-    isShort: true
-  });
+  const shortVideos = await verifyYouTubeIdsViaOembed(
+    shortIds.slice(0, 4),
+    venue,
+    cityName,
+    { isShort: true }
+  );
   return {
     videos: [...shortVideos, ...stdVideos].slice(0, 2),
     transportError: false
   };
 }
 
-async function fetchVerifiedYouTubeShortsForVenue(venue) {
-  const baseName = stripParenthetical(venue.name);
-  const firstNeighborhood = String(venue.neighborhood || "Sydney")
+async function fetchVerifiedYouTubeShortsForVenue(venue, cityName) {
+  const baseName = stripParentheticalVenueName(venue.name);
+  const firstNeighborhood = String(venue.neighborhood || cityName)
     .split("/")[0]
     .trim();
-  const query = `${baseName} ${firstNeighborhood} Sydney shorts`;
+  const query = `${baseName} ${firstNeighborhood} ${cityName} shorts`;
 
   let html = "";
   try {
@@ -325,9 +318,12 @@ async function fetchVerifiedYouTubeShortsForVenue(venue) {
   }
 
   const { shortIds } = extractYouTubeCandidatesFromHtml(html);
-  const videos = await verifyYouTubeIdsViaOembed(shortIds.slice(0, 6), venue, {
-    isShort: true
-  });
+  const videos = await verifyYouTubeIdsViaOembed(
+    shortIds.slice(0, 6),
+    venue,
+    cityName,
+    { isShort: true }
+  );
   return { videos, transportError: false };
 }
 
@@ -375,16 +371,20 @@ async function ingestTikTokFile(filePath, enriched) {
   console.log(`[seed-top-videos] Verified & added ${added} TikTok videos.`);
 }
 
-async function main() {
-  const master = JSON.parse(fs.readFileSync(MASTER_PATH, "utf8"));
-  const enriched = JSON.parse(fs.readFileSync(ENRICHED_FS_PATH, "utf8"));
+async function runCitySeed(cityKey, options) {
+  const cfg = CITY_SEED_CONFIGS[cityKey];
+  const master = JSON.parse(fs.readFileSync(cfg.masterPath, "utf8"));
+  const rawFs = fs.readFileSync(cfg.enrichedFsPath, "utf8");
+  const rawRoot = fs.existsSync(cfg.enrichedRootPath)
+    ? fs.readFileSync(cfg.enrichedRootPath, "utf8")
+    : "";
+  const enriched = JSON.parse(rawFs);
   if (!enriched.venues || typeof enriched.venues !== "object") {
     enriched.venues = {};
   }
 
-  const ttIdx = process.argv.indexOf("--tiktok");
-  if (ttIdx !== -1 && process.argv[ttIdx + 1]) {
-    await ingestTikTokFile(process.argv[ttIdx + 1], enriched);
+  if (cityKey === "sydney" && options.tiktokFile && !options.auditOnly) {
+    await ingestTikTokFile(options.tiktokFile, enriched);
   }
 
   const dining = master.venues.filter(
@@ -392,187 +392,226 @@ async function main() {
   );
   const diningById = new Map(dining.map((v) => [v.id, v]));
 
-  let seededVenues = 0;
-  let totalVideosAdded = 0;
+  let prunedCount = 0;
+  let normalizedCount = 0;
 
-  // Normalize any existing YouTube Shorts metadata in place
-  for (const entry of Object.values(enriched.venues)) {
+  // Normalize Shorts URLs & prune any off-topic YouTube entries via shared media-relevance filter
+  for (const [venueId, entry] of Object.entries(enriched.venues)) {
     if (!Array.isArray(entry?.youtube_videos)) continue;
-    entry.youtube_videos = entry.youtube_videos.map((v) => {
-      if (!v?.videoId) return v;
+    const venue = diningById.get(venueId);
+    const filtered = [];
+    for (const v of entry.youtube_videos) {
+      if (!v?.videoId) continue;
+      if (
+        venue &&
+        !isRelevantVenueVideoTitle(
+          String(v.title || ""),
+          venue.canonical_name || venue.name,
+          venue.neighborhood,
+          cfg.cityName
+        )
+      ) {
+        prunedCount += 1;
+        console.log(
+          `[audit-prune:${cityKey}] ${venueId}: removed off-topic video ${v.videoId} ("${String(v.title || "").slice(0, 64)}")`
+        );
+        continue;
+      }
       const isShort = Boolean(
         v.isShort ||
           (typeof v.url === "string" && v.url.includes("/shorts/")) ||
           /#shorts?\b/i.test(String(v.title || ""))
       );
-      if (!isShort) return v;
-      return {
-        ...v,
-        url: `https://www.youtube.com/shorts/${v.videoId}`,
-        isShort: true
-      };
-    });
-  }
-
-  // Pass 1: Verify curated/discovered YouTube IDs via official YouTube oEmbed
-  for (const [venueId, candidateIds] of Object.entries(VERIFIED_OEMBED_CANDIDATES)) {
-    const venue = diningById.get(venueId);
-    if (!venue) continue;
-    const entry = enriched.venues[venue.id] || {};
-    const existingYt = Array.isArray(entry.youtube_videos)
-      ? entry.youtube_videos
-      : [];
-    if (existingYt.length > 0) continue;
-
-    const videos = await verifyYouTubeIdsViaOembed(candidateIds, venue);
-    if (videos.length > 0) {
-      enriched.venues[venue.id] = {
-        ...entry,
-        youtube_videos: videos
-      };
-      seededVenues += 1;
-      totalVideosAdded += videos.length;
-      console.log(
-        `[oembed+] ${venue.id} (${venue.name}): +${videos.length} verified -> ${videos
-          .map((x) => `${x.videoId} (${x.title.slice(0, 48)})`)
-          .join(" | ")}`
-      );
-    }
-  }
-
-  // Pass 2: Prioritize iconic missing venues (max 10 live searches, circuit breaker at 3 consecutive errors)
-  const targetMap = new Map();
-  for (const extraId of EXTRA_ICONIC_IDS) {
-    const found = diningById.get(extraId);
-    if (found) targetMap.set(found.id, found);
-  }
-  for (const v of dining.slice(0, 50)) {
-    targetMap.set(v.id, v);
-  }
-
-  const searchTargets = Array.from(targetMap.values())
-    .filter((v) => {
-      const existingYt = enriched.venues[v.id]?.youtube_videos;
-      return !Array.isArray(existingYt) || existingYt.length === 0;
-    })
-    .slice(0, 10);
-
-  let consecutiveErrors = 0;
-  for (const v of searchTargets) {
-    const { videos, transportError } = await fetchVerifiedYouTubeForVenue(v);
-    if (transportError) {
-      consecutiveErrors += 1;
-      if (consecutiveErrors >= 3) {
-        console.warn(
-          "[seed-top-videos] Circuit breaker tripped after 3 consecutive search transport errors; keeping all verified results."
-        );
-        break;
+      if (isShort && (v.url !== `https://www.youtube.com/shorts/${v.videoId}` || v.isShort !== true)) {
+        normalizedCount += 1;
+        filtered.push({
+          ...v,
+          url: `https://www.youtube.com/shorts/${v.videoId}`,
+          isShort: true
+        });
+      } else {
+        filtered.push(v);
       }
-    } else {
-      consecutiveErrors = 0;
     }
-
-    if (videos.length > 0) {
-      const entry = enriched.venues[v.id] || {};
-      enriched.venues[v.id] = {
-        ...entry,
-        youtube_videos: videos
-      };
-      seededVenues += 1;
-      totalVideosAdded += videos.length;
-      console.log(
-        `[search+] ${v.id} (${v.name}): +${videos.length} verified -> ${videos
-          .map((x) => `${x.videoId} (${x.title.slice(0, 48)})`)
-          .join(" | ")}`
-      );
-    } else {
-      console.log(`[-] ${v.id} (${v.name}): no strict oEmbed match found`);
-    }
-    await new Promise((r) => setTimeout(r, 350));
+    entry.youtube_videos = filtered;
   }
 
-  // Pass 3: Grab verified YouTube Shorts for iconic + remaining Atlas venues missing Shorts
-  const batchIdx = process.argv.indexOf("--batch-size");
-  const parsedBatch =
-    batchIdx !== -1 && process.argv[batchIdx + 1]
-      ? Number.parseInt(process.argv[batchIdx + 1], 10)
-      : 10;
-  const shortsBatchSize = Number.isFinite(parsedBatch)
-    ? Math.min(25, Math.max(1, parsedBatch))
-    : 10;
-
-  const shortsOrderedIds = [];
-  const seenShortCandidateIds = new Set();
-  for (const id of [...SHORTS_PRIORITY_IDS, ...dining.map((d) => d.id)]) {
-    if (!seenShortCandidateIds.has(id)) {
-      seenShortCandidateIds.add(id);
-      shortsOrderedIds.push(id);
-    }
-  }
-
-  const shortsTargets = shortsOrderedIds
-    .map((id) => diningById.get(id))
-    .filter((v) => {
-      if (!v) return false;
-      const existingYt = enriched.venues[v.id]?.youtube_videos;
-      return !Array.isArray(existingYt) || !existingYt.some((x) => x.isShort);
-    })
-    .slice(0, shortsBatchSize);
-
-  let consecutiveShortsErrors = 0;
+  let seededVenues = 0;
+  let totalVideosAdded = 0;
   let seededShortsVenues = 0;
-  for (const v of shortsTargets) {
-    const { videos, transportError } = await fetchVerifiedYouTubeShortsForVenue(v);
-    if (transportError) {
-      consecutiveShortsErrors += 1;
-      if (consecutiveShortsErrors >= 3) {
-        console.warn(
-          "[seed-top-videos] Shorts circuit breaker tripped after 3 consecutive search errors; keeping all verified results."
-        );
-        break;
-      }
-    } else {
-      consecutiveShortsErrors = 0;
-    }
 
-    if (videos.length > 0) {
-      const entry = enriched.venues[v.id] || {};
-      const existing = Array.isArray(entry.youtube_videos)
+  if (!options.auditOnly) {
+    // Pass 1: Verify curated/discovered YouTube IDs via official YouTube oEmbed
+    for (const [venueId, candidateIds] of Object.entries(
+      cfg.verifiedOembedCandidates
+    )) {
+      const venue = diningById.get(venueId);
+      if (!venue) continue;
+      const entry = enriched.venues[venue.id] || {};
+      const existingYt = Array.isArray(entry.youtube_videos)
         ? entry.youtube_videos
         : [];
-      const seenIds = new Set();
-      const seenTitles = new Set();
-      const merged = [];
-      for (const item of [...videos, ...existing]) {
-        const normTitle = normalizeText(item.title);
-        if (seenIds.has(item.videoId) || (normTitle && seenTitles.has(normTitle))) {
-          continue;
-        }
-        seenIds.add(item.videoId);
-        if (normTitle) seenTitles.add(normTitle);
-        merged.push(item);
-        if (merged.length >= 3) break;
-      }
-      enriched.venues[v.id] = {
-        ...entry,
-        youtube_videos: merged
-      };
-      seededShortsVenues += 1;
-      totalVideosAdded += videos.length;
-      console.log(
-        `[shorts+] ${v.id} (${v.name}): +${videos.length} Short(s) -> ${videos
-          .map((x) => `${x.videoId} (${x.title.slice(0, 48)})`)
-          .join(" | ")}`
+      if (existingYt.length > 0) continue;
+
+      const videos = await verifyYouTubeIdsViaOembed(
+        candidateIds,
+        venue,
+        cfg.cityName
       );
-    } else {
-      console.log(`[-shorts] ${v.id} (${v.name}): no strict Shorts oEmbed match found`);
+      if (videos.length > 0) {
+        enriched.venues[venue.id] = {
+          ...entry,
+          youtube_videos: videos
+        };
+        seededVenues += 1;
+        totalVideosAdded += videos.length;
+        console.log(
+          `[oembed+:${cityKey}] ${venue.id} (${venue.name}): +${videos.length} verified -> ${videos
+            .map((x) => `${x.videoId} (${x.title.slice(0, 48)})`)
+            .join(" | ")}`
+        );
+      }
     }
-    await new Promise((r) => setTimeout(r, 350));
+
+    // Pass 2: Prioritize iconic missing venues (max 10 live searches, circuit breaker at 3 consecutive errors)
+    const targetMap = new Map();
+    for (const extraId of cfg.priorityIconicIds) {
+      const found = diningById.get(extraId);
+      if (found) targetMap.set(found.id, found);
+    }
+    for (const v of dining.slice(0, 50)) {
+      targetMap.set(v.id, v);
+    }
+
+    const searchTargets = Array.from(targetMap.values())
+      .filter((v) => {
+        const existingYt = enriched.venues[v.id]?.youtube_videos;
+        return !Array.isArray(existingYt) || existingYt.length === 0;
+      })
+      .slice(0, 10);
+
+    let consecutiveErrors = 0;
+    for (const v of searchTargets) {
+      const { videos, transportError } = await fetchVerifiedYouTubeForVenue(
+        v,
+        cfg.cityName
+      );
+      if (transportError) {
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 3) {
+          console.warn(
+            `[seed-top-videos:${cityKey}] Circuit breaker tripped after 3 consecutive search transport errors; keeping all verified results.`
+          );
+          break;
+        }
+      } else {
+        consecutiveErrors = 0;
+      }
+
+      if (videos.length > 0) {
+        const entry = enriched.venues[v.id] || {};
+        enriched.venues[v.id] = {
+          ...entry,
+          youtube_videos: videos
+        };
+        seededVenues += 1;
+        totalVideosAdded += videos.length;
+        console.log(
+          `[search+:${cityKey}] ${v.id} (${v.name}): +${videos.length} verified -> ${videos
+            .map((x) => `${x.videoId} (${x.title.slice(0, 48)})`)
+            .join(" | ")}`
+        );
+      } else {
+        console.log(`[-:${cityKey}] ${v.id} (${v.name}): no strict oEmbed match found`);
+      }
+      await new Promise((r) => setTimeout(r, 350));
+    }
+
+    // Pass 3: Grab verified YouTube Shorts for iconic + remaining Atlas venues missing Shorts
+    const shortsOrderedIds = [];
+    const seenShortCandidateIds = new Set();
+    for (const id of [...cfg.shortsPriorityIds, ...dining.map((d) => d.id)]) {
+      if (!seenShortCandidateIds.has(id)) {
+        seenShortCandidateIds.add(id);
+        shortsOrderedIds.push(id);
+      }
+    }
+
+    const shortsTargets = shortsOrderedIds
+      .map((id) => diningById.get(id))
+      .filter((v) => {
+        if (!v) return false;
+        const existingYt = enriched.venues[v.id]?.youtube_videos;
+        return !Array.isArray(existingYt) || !existingYt.some((x) => x.isShort);
+      })
+      .slice(0, options.shortsBatchSize);
+
+    let consecutiveShortsErrors = 0;
+    for (const v of shortsTargets) {
+      const { videos, transportError } = await fetchVerifiedYouTubeShortsForVenue(
+        v,
+        cfg.cityName
+      );
+      if (transportError) {
+        consecutiveShortsErrors += 1;
+        if (consecutiveShortsErrors >= 3) {
+          console.warn(
+            `[seed-top-videos:${cityKey}] Shorts circuit breaker tripped after 3 consecutive search errors; keeping all verified results.`
+          );
+          break;
+        }
+      } else {
+        consecutiveShortsErrors = 0;
+      }
+
+      if (videos.length > 0) {
+        const entry = enriched.venues[v.id] || {};
+        const existing = Array.isArray(entry.youtube_videos)
+          ? entry.youtube_videos
+          : [];
+        const seenIds = new Set();
+        const seenTitles = new Set();
+        const merged = [];
+        for (const item of [...videos, ...existing]) {
+          const normTitle = normalizeMediaMatchText(item.title);
+          if (seenIds.has(item.videoId) || (normTitle && seenTitles.has(normTitle))) {
+            continue;
+          }
+          seenIds.add(item.videoId);
+          if (normTitle) seenTitles.add(normTitle);
+          merged.push(item);
+          if (merged.length >= 3) break;
+        }
+        enriched.venues[v.id] = {
+          ...entry,
+          youtube_videos: merged
+        };
+        seededShortsVenues += 1;
+        totalVideosAdded += videos.length;
+        console.log(
+          `[shorts+:${cityKey}] ${v.id} (${v.name}): +${videos.length} Short(s) -> ${videos
+            .map((x) => `${x.videoId} (${x.title.slice(0, 48)})`)
+            .join(" | ")}`
+        );
+      } else {
+        console.log(
+          `[-shorts:${cityKey}] ${v.id} (${v.name}): no strict Shorts oEmbed match found`
+        );
+      }
+      await new Promise((r) => setTimeout(r, 350));
+    }
   }
 
   const outJson = `${JSON.stringify(enriched, null, 2)}\n`;
-  fs.writeFileSync(ENRICHED_FS_PATH, outJson, "utf8");
-  fs.writeFileSync(ENRICHED_ROOT_PATH, outJson, "utf8");
+  const dirty =
+    prunedCount > 0 ||
+    normalizedCount > 0 ||
+    totalVideosAdded > 0 ||
+    rawFs !== rawRoot;
+  if (dirty) {
+    fs.writeFileSync(cfg.enrichedFsPath, outJson, "utf8");
+    fs.writeFileSync(cfg.enrichedRootPath, outJson, "utf8");
+  }
 
   const withYtCount = Object.values(enriched.venues).filter(
     (v) => Array.isArray(v?.youtube_videos) && v.youtube_videos.length > 0
@@ -583,8 +622,15 @@ async function main() {
       v.youtube_videos.some((x) => x.isShort === true)
   ).length;
   console.log(
-    `\nDone. Newly seeded ${seededVenues} venues (+${seededShortsVenues} Shorts-seeded, +${totalVideosAdded} videos). Total venues with YouTube videos: ${withYtCount} (${withShortsCount} with YouTube Shorts).`
+    `[${cityKey}] Audit pruned ${prunedCount}, normalized ${normalizedCount}, seeded ${seededVenues} (+${seededShortsVenues} Shorts-seeded, +${totalVideosAdded} videos). Total YouTube venues: ${withYtCount} (${withShortsCount} with Shorts). Parity synced: ${dirty ? "updated" : "clean"}.`
   );
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  for (const cityKey of options.cities) {
+    await runCitySeed(cityKey, options);
+  }
 }
 
 main().catch((err) => {

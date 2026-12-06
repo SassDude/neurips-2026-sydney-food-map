@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import type { UserListItem, Venue } from "@/lib/types";
+import type { SpotVoteChoice, UserListItem, Venue } from "@/lib/types";
 
 export function ListCollabModal({
   open,
@@ -13,6 +13,10 @@ export function ListCollabModal({
   onManageCollab,
   onRemoveCollaborator,
   onAddSpotToList,
+  onVoteSpot,
+  onHostTableFromList,
+  pushEnabled,
+  onEnablePushAlerts,
   onOpenFullEditor,
   onToast
 }: {
@@ -34,16 +38,29 @@ export function ListCollabModal({
     listId: string;
     venueId: string;
   }) => Promise<boolean | void>;
+  onVoteSpot?: (args: {
+    listId: string;
+    spotKey: string;
+    vote: SpotVoteChoice | null;
+    note?: string;
+  }) => Promise<void>;
+  onHostTableFromList?: (list: UserListItem, preferredVenue?: Venue) => void;
+  pushEnabled?: boolean;
+  onEnablePushAlerts?: () => Promise<void> | void;
   onOpenFullEditor?: (list: UserListItem) => void;
   onToast: (msg: string) => void;
 }) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [spotQuery, setSpotQuery] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setSpotQuery("");
       setBusyAction(null);
+      setNoteDrafts({});
+      setEditingNoteKey(null);
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -52,6 +69,53 @@ export function ListCollabModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  const venueById = useMemo(() => {
+    const map = new Map<string, Venue>();
+    for (const v of venues) map.set(v.id, v);
+    return map;
+  }, [venues]);
+
+  const rankedSpots = useMemo(() => {
+    if (!list) return [];
+    const items: Array<{
+      key: string;
+      name: string;
+      sub: string;
+      venue?: Venue;
+      order: number;
+    }> = [];
+    list.venueIds.forEach((vid, idx) => {
+      const v = venueById.get(vid);
+      items.push({
+        key: vid,
+        name: v?.name ?? vid,
+        sub: v ? `${v.cuisine} · ${v.neighborhood}` : "Atlas spot",
+        venue: v,
+        order: idx
+      });
+    });
+    const baseOffset = list.venueIds.length;
+    (list.customPlaces ?? []).forEach((cp, idx) => {
+      items.push({
+        key: cp.id,
+        name: cp.name,
+        sub: cp.neighborhood ? `${cp.neighborhood} · Custom pin` : "Custom pin",
+        venue: undefined,
+        order: baseOffset + idx
+      });
+    });
+    return items.sort((a, b) => {
+      const sa = list.spotVotes?.[a.key]?.score ?? 0;
+      const sb = list.spotVotes?.[b.key]?.score ?? 0;
+      if (sb !== sa) return sb - sa;
+      return a.order - b.order;
+    });
+  }, [list, venueById]);
+
+  const topAtlasVenue = useMemo(() => {
+    return rankedSpots.find((s) => Boolean(s.venue))?.venue;
+  }, [rankedSpots]);
 
   const availableSpots = useMemo(() => {
     if (!list) return [];
@@ -142,6 +206,34 @@ export function ListCollabModal({
                   }`
                 : ""}
             </p>
+            {(onHostTableFromList || onEnablePushAlerts || pushEnabled) && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                {onHostTableFromList && topAtlasVenue && (
+                  <button
+                    type="button"
+                    onClick={() => onHostTableFromList(list, topAtlasVenue)}
+                    className="rounded-xl bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-emerald-400 transition"
+                  >
+                    Host Table at {topAtlasVenue.name}
+                  </button>
+                )}
+                {pushEnabled ? (
+                  <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200">
+                    Push alerts active
+                  </span>
+                ) : (
+                  onEnablePushAlerts && (
+                    <button
+                      type="button"
+                      onClick={() => void onEnablePushAlerts()}
+                      className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-[10.5px] font-semibold text-white/80 hover:bg-white/10"
+                    >
+                      Enable co-edit push alerts
+                    </button>
+                  )
+                )}
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -222,6 +314,189 @@ export function ListCollabModal({
                 </p>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Group Spot Votes & Consensus */}
+        {rankedSpots.length > 0 && (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-white">
+                  Group Voting &amp; Consensus ({rankedSpots.length})
+                </div>
+                <p className="text-[11px] text-white/60">
+                  Vote Must-Go (+3), Maybe (+1), or Pass (-2) to bubble up the group&apos;s top pick.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+              {rankedSpots.map((spot, idx) => {
+                const summary = list.spotVotes?.[spot.key];
+                const myVote = summary?.myVote;
+                const draft =
+                  noteDrafts[spot.key] ?? summary?.myNote ?? "";
+                const showNoteInput = editingNoteKey === spot.key;
+                const isTopConsensus = idx === 0 && (summary?.score ?? 0) > 0;
+
+                const submitVote = async (
+                  choice: SpotVoteChoice | null,
+                  explicitNote?: string
+                ) => {
+                  if (!onVoteSpot) return;
+                  if (!isSignedIn && !list.id.startsWith("list-")) {
+                    onRequireAuth();
+                    return;
+                  }
+                  setBusyAction(`vote:${spot.key}`);
+                  try {
+                    const noteVal =
+                      explicitNote !== undefined ? explicitNote : draft.trim();
+                    await onVoteSpot({
+                      listId: list.id,
+                      spotKey: spot.key,
+                      vote: choice,
+                      ...(noteVal ? { note: noteVal } : {})
+                    });
+                    if (choice === null) setEditingNoteKey(null);
+                  } finally {
+                    setBusyAction(null);
+                  }
+                };
+
+                return (
+                  <div
+                    key={spot.key}
+                    className={`rounded-xl border p-3 space-y-2 ${
+                      isTopConsensus
+                        ? "border-emerald-400/40 bg-emerald-500/[0.07]"
+                        : "border-white/10 bg-black/40"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-white truncate">
+                            {spot.name}
+                          </span>
+                          {isTopConsensus && (
+                            <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-emerald-200">
+                              #1 Top Pick
+                            </span>
+                          )}
+                          {summary && (
+                            <span className="font-mono text-[10px] text-white/65">
+                              {summary.score >= 0 ? `+${summary.score}` : summary.score} pts ·{" "}
+                              {summary.mustGo} must · {summary.maybe} maybe · {summary.pass} pass
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10.5px] text-white/50 truncate">
+                          {spot.sub}
+                        </div>
+                      </div>
+                      {onHostTableFromList && spot.venue && (
+                        <button
+                          type="button"
+                          onClick={() => onHostTableFromList(list, spot.venue)}
+                          className="shrink-0 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 text-[10.5px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                        >
+                          Host Here
+                        </button>
+                      )}
+                    </div>
+
+                    {canEdit && onVoteSpot && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            ["must_go", "Must-Go", "bg-emerald-500 text-black border-emerald-400"],
+                            ["maybe", "Maybe", "bg-amber-400 text-black border-amber-300"],
+                            ["pass", "Pass", "bg-rose-500 text-white border-rose-400"]
+                          ] as const
+                        ).map(([choice, label, activeCls]) => {
+                          const active = myVote === choice;
+                          return (
+                            <button
+                              key={choice}
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={() =>
+                                void submitVote(active ? null : choice)
+                              }
+                              className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition disabled:opacity-50 ${
+                                active
+                                  ? activeCls
+                                  : "border-white/15 bg-white/5 text-white/75 hover:bg-white/10"
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingNoteKey((cur) =>
+                              cur === spot.key ? null : spot.key
+                            )
+                          }
+                          className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[10.5px] font-semibold text-white/65 hover:text-white"
+                        >
+                          {summary?.myNote || showNoteInput ? "Edit note" : "+ 1-line note"}
+                        </button>
+                      </div>
+                    )}
+
+                    {showNoteInput && canEdit && onVoteSpot && (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={draft}
+                          onChange={(e) =>
+                            setNoteDrafts((prev) => ({
+                              ...prev,
+                              [spot.key]: e.target.value
+                            }))
+                          }
+                          placeholder="Why this spot? (e.g. Great for 6 people)"
+                          className="flex-1 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-[11px] text-white placeholder:text-white/35"
+                        />
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={async () => {
+                            await submitVote(myVote ?? "must_go", draft.trim());
+                            setEditingNoteKey(null);
+                          }}
+                          className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-black hover:bg-white/90 disabled:opacity-50"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    )}
+
+                    {summary && (summary.notes?.length ?? 0) > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {(summary.notes ?? []).slice(0, 3).map((n, nIdx) => (
+                          <span
+                            key={`${n.handle}-${nIdx}`}
+                            className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] text-white/75"
+                          >
+                            <span className="font-semibold text-white/90">
+                              {n.handle}
+                            </span>
+                            : {n.note}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
