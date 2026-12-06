@@ -55,6 +55,28 @@ type SocialSubId = "meetups" | "match" | "curators" | "snapshots";
 type ExploreViewId = "time" | "az";
 type RouletteMood = "open_close" | "coffee" | "lunch" | "dinner" | "deal";
 
+const WG_STORAGE_KEYS = [
+  "wg_saved",
+  "wg_tried",
+  "wg_lists",
+  "wg_votes",
+  "wg_calendar",
+  "wg_refs",
+  "wg_rsvps",
+  "wg_user",
+  "wg_verifications_v1",
+  "wg_ux_pulse_v1"
+] as const;
+
+function safeReadStorageJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 interface ToastItem {
   id: number;
   message: string;
@@ -437,30 +459,66 @@ export function SydneyTableApp({
       if (params.get("share_url") || params.get("share_text")) {
         setImportOpen(true);
       }
-      const rawSaved = localStorage.getItem("wg_saved");
-      if (rawSaved) setLocalSavedIds(new Set(JSON.parse(rawSaved) as string[]));
-      const rawTried = localStorage.getItem("wg_tried");
-      if (rawTried) setLocalTried(JSON.parse(rawTried));
-      const rawLists = localStorage.getItem("wg_lists");
-      if (rawLists) setLocalLists(JSON.parse(rawLists));
-      const rawVotes = localStorage.getItem("wg_votes");
-      if (rawVotes) setLocalUpvotedIds(new Set(JSON.parse(rawVotes)));
-      const rawCal = localStorage.getItem("wg_calendar");
-      if (rawCal) setCalendarEvents(JSON.parse(rawCal));
-      const rawRefs = localStorage.getItem("wg_refs");
-      if (rawRefs) setReferralOverrides(JSON.parse(rawRefs));
-      const rawRsvp = localStorage.getItem("wg_rsvps");
-      if (rawRsvp) setLocalRsvpState(JSON.parse(rawRsvp));
-      const rawUser = localStorage.getItem("wg_user");
-      if (rawUser) setLocalUser(JSON.parse(rawUser));
-      const rawVerif = localStorage.getItem("wg_verifications_v1");
-      if (rawVerif) setVerifications(JSON.parse(rawVerif));
-      const rawPulse = localStorage.getItem("wg_ux_pulse_v1");
-      if (rawPulse) setUxPulse(JSON.parse(rawPulse));
+      const rawSaved = safeReadStorageJson<string[]>("wg_saved");
+      if (Array.isArray(rawSaved)) setLocalSavedIds(new Set(rawSaved));
+      const rawTried = safeReadStorageJson<Record<string, TriedEntry>>("wg_tried");
+      if (rawTried && typeof rawTried === "object") setLocalTried(rawTried);
+      const rawLists = safeReadStorageJson<UserListItem[]>("wg_lists");
+      if (Array.isArray(rawLists)) setLocalLists(rawLists);
+      const rawVotes = safeReadStorageJson<string[]>("wg_votes");
+      if (Array.isArray(rawVotes)) setLocalUpvotedIds(new Set(rawVotes));
+      const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
+      if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
+      const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
+      if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
+      const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>("wg_rsvps");
+      if (rawRsvp && typeof rawRsvp === "object") setLocalRsvpState(rawRsvp);
+      const rawUser = safeReadStorageJson<UserProfile>("wg_user");
+      if (rawUser && typeof rawUser === "object") setLocalUser(rawUser);
+      const rawVerif = safeReadStorageJson<
+        Record<string, { status: "ok" | "flag"; at: string }>
+      >("wg_verifications_v1");
+      if (rawVerif && typeof rawVerif === "object") setVerifications(rawVerif);
+      const rawPulse = safeReadStorageJson<{ rating: number; note: string }>(
+        "wg_ux_pulse_v1"
+      );
+      if (rawPulse && typeof rawPulse === "object") setUxPulse(rawPulse);
     } catch {
-      // Ignore storage errors
+      // Ignore storage/URL parsing errors
     }
   }, []);
+
+  const clearSessionStorageAndState = useCallback(() => {
+    try {
+      for (const k of WG_STORAGE_KEYS) {
+        localStorage.removeItem(k);
+      }
+    } catch {
+      // Ignore storage cleanup errors
+    }
+    setLocalUser(null);
+    setLocalSavedIds(new Set());
+    setLocalTried({});
+    setLocalLists([]);
+    setLocalUpvotedIds(new Set());
+    setCalendarEvents([]);
+    setReferralOverrides({ ft: "", ec: "" });
+    setLocalRsvpState({});
+    setVerifications({});
+    setUxPulse({ rating: 0, note: "" });
+  }, []);
+
+  const prevConvexUserIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const curId = convex?.user?.id ?? null;
+    if (
+      prevConvexUserIdRef.current !== null &&
+      prevConvexUserIdRef.current !== curId
+    ) {
+      clearSessionStorageAndState();
+    }
+    prevConvexUserIdRef.current = curId;
+  }, [convex?.user?.id, clearSessionStorageAndState]);
 
   const persistSaved = (next: Set<string>) => {
     setLocalSavedIds(next);
@@ -2362,12 +2420,7 @@ export function SydneyTableApp({
         }}
         onSignOut={async () => {
           const revoked = convex?.isLive ? await convex.onSignOut() : true;
-          setLocalUser(null);
-          try {
-            localStorage.removeItem("wg_user");
-          } catch {
-            // Ignore
-          }
+          clearSessionStorageAndState();
           pushToast(
             revoked
               ? "Signed out"

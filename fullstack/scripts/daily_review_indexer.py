@@ -25,6 +25,7 @@ import datetime as dt
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -42,6 +43,76 @@ PLACES_FIELD_MASK = ",".join([
     "places.reviews",
     "places.photos",
 ])
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024  # 5 MB cap
+ALLOWED_BUSINESS_STATUSES = {"OPERATIONAL", "CLOSED_TEMPORARILY", "CLOSED_PERMANENTLY"}
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject all 3xx redirects so API keys and service-role secrets never leak."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            code,
+            f"HTTP redirect blocked ({code})",
+            headers,
+            fp,
+        )
+
+
+NO_REDIRECT_OPENER = urllib.request.build_opener(NoRedirectHandler())
+
+
+def atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> None:
+    """Write text atomically via a temporary file in the same directory + os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding=encoding,
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = f.name
+            f.write(content)
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def read_bounded(resp, max_bytes: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"HTTP response exceeded {max_bytes} byte limit")
+    return data
+
+
+def validate_supabase_url(raw_url: str) -> str:
+    parsed = urllib.parse.urlparse(raw_url.strip())
+    if parsed.scheme != "https":
+        raise ValueError("SUPABASE_URL must use https://")
+    if not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ValueError("SUPABASE_URL must include a valid hostname and no embedded credentials")
+    if any(ch.isspace() for ch in parsed.hostname):
+        raise ValueError("SUPABASE_URL hostname contains invalid whitespace")
+    return raw_url.strip().rstrip("/")
+
+
+def validate_https_url(raw: Any) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    parsed = urllib.parse.urlparse(raw.strip())
+    if parsed.scheme != "https" or not parsed.hostname:
+        return None
+    return raw.strip()
 
 
 def fetch_google_place(venue_name: str, address: str, api_key: str) -> dict[str, Any] | None:
@@ -61,12 +132,13 @@ def fetch_google_place(venue_name: str, address: str, api_key: str) -> dict[str,
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with NO_REDIRECT_OPENER.open(req, timeout=15) as resp:
+            data = json.loads(read_bounded(resp, MAX_RESPONSE_BYTES).decode("utf-8"))
             places = data.get("places") or []
             return places[0] if places else None
     except urllib.error.HTTPError as exc:
-        print(f"[warn] Places API HTTP {exc.code} for {venue_name}: {exc.read().decode('utf-8', 'ignore')[:160]}", file=sys.stderr)
+        body = exc.read(1024).decode("utf-8", "ignore")[:160]
+        print(f"[warn] Places API HTTP {exc.code} for {venue_name}: {body}", file=sys.stderr)
         return None
     except Exception as exc:
         print(f"[warn] Places API error for {venue_name}: {exc}", file=sys.stderr)
@@ -95,7 +167,8 @@ def compute_sentiment(rating: float | None, reviews: list[dict[str, Any]]) -> tu
 def supabase_upsert(supabase_url: str, service_key: str, table: str, rows: list[dict[str, Any]], on_conflict: str | None = None) -> None:
     if not rows:
         return
-    url = f"{supabase_url.rstrip('/')}/rest/v1/{table}"
+    base_url = validate_supabase_url(supabase_url)
+    url = f"{base_url}/rest/v1/{urllib.parse.quote(table, safe='')}"
     if on_conflict:
         url += f"?on_conflict={urllib.parse.quote(on_conflict)}"
     req = urllib.request.Request(
@@ -109,17 +182,22 @@ def supabase_upsert(supabase_url: str, service_key: str, table: str, rows: list[
             "Prefer": "resolution=merge-duplicates,return=minimal",
         },
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with NO_REDIRECT_OPENER.open(req, timeout=20) as resp:
+        read_bounded(resp, MAX_RESPONSE_BYTES)
         if resp.status not in (200, 201, 204):
             raise RuntimeError(f"Supabase upsert to {table} returned {resp.status}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Daily Google Reviews & Open-Status Indexer")
-    parser.add_argument("--master", default="../site-repo/data/venues_master.json", help="Path to venues_master.json")
+    parser.add_argument("--master", default="../data/venues_master.json", help="Path to venues_master.json")
     parser.add_argument("--limit", type=int, default=40, help="Max venues to refresh per run")
     parser.add_argument("--dry-run", action="store_true", help="Print plan without writing")
     args = parser.parse_args()
+
+    if args.limit <= 0:
+        print("[error] --limit must be greater than 0", file=sys.stderr)
+        return 2
 
     master_path = Path(args.master).resolve()
     if not master_path.exists():
@@ -131,8 +209,15 @@ def main() -> int:
     target_venues = venues[: args.limit]
 
     api_key = os.environ.get("GOOGLE_PLACES_API_KEY", "").strip()
-    supabase_url = os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or os.environ.get("SUPABASE_URL", "")
-    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    supabase_url = (os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or os.environ.get("SUPABASE_URL", "")).strip()
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+    if supabase_url and service_key:
+        try:
+            supabase_url = validate_supabase_url(supabase_url)
+        except ValueError as exc:
+            print(f"[error] Invalid SUPABASE_URL: {exc}", file=sys.stderr)
+            return 2
 
     now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
     refreshed = 0
@@ -155,11 +240,13 @@ def main() -> int:
         if not place:
             continue
 
-        status = place.get("businessStatus", "OPERATIONAL")
+        raw_status = place.get("businessStatus")
+        status = raw_status if raw_status in ALLOWED_BUSINESS_STATUSES else "OPERATIONAL"
         rating = place.get("rating")
         count = place.get("userRatingCount")
         reviews = place.get("reviews") or []
         score, label = compute_sentiment(rating, reviews)
+        safe_maps_uri = validate_https_url(place.get("googleMapsUri"))
 
         venue["google_place_id"] = place.get("id")
         venue["business_status"] = status
@@ -194,7 +281,7 @@ def main() -> int:
                     "author_name": author,
                     "rating": int(rev.get("rating", 5)),
                     "snippet": txt[:320],
-                    "source_url": place.get("googleMapsUri"),
+                    "source_url": safe_maps_uri,
                     "published_at": rev.get("publishTime") or now_iso,
                 })
 
@@ -222,7 +309,7 @@ def main() -> int:
 
     if not args.dry_run:
         data["last_synced_utc"] = now_iso
-        master_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        atomic_write_text(master_path, json.dumps(data, indent=2, ensure_ascii=False))
         if supabase_url and service_key:
             supabase_upsert(supabase_url, service_key, "venues", venue_updates, on_conflict="id")
             if review_rows:

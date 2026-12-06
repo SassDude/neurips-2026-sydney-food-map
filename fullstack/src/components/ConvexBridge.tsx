@@ -322,6 +322,67 @@ function ConvexConnectedShell(props: {
   return <SydneyTableApp {...props} convex={bridge} />;
 }
 
+interface ConvexErrorBoundaryProps {
+  fallbackProps: {
+    initialVenues: Venue[];
+    initialMeetups: MeetupItem[];
+    initialSnapshots: SnapshotItem[];
+    initialMatches: TableMatchProfile[];
+    lastSyncedLabel: string;
+  };
+  children: React.ReactNode;
+}
+
+interface ConvexErrorBoundaryState {
+  hasError: boolean;
+  bannerDismissed: boolean;
+}
+
+class ConvexErrorBoundary extends React.Component<
+  ConvexErrorBoundaryProps,
+  ConvexErrorBoundaryState
+> {
+  constructor(props: ConvexErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, bannerDismissed: false };
+  }
+
+  static getDerivedStateFromError(): Partial<ConvexErrorBoundaryState> {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error): void {
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[wheresgood.food] Convex live sync fallback:", error.message);
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <>
+          {!this.state.bannerDismissed && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-3">
+              <span>
+                Live cloud sync hit an interruption — showing cached offline Sydney Food Atlas mode.
+              </span>
+              <button
+                type="button"
+                onClick={() => this.setState({ bannerDismissed: true })}
+                className="font-semibold underline shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <SydneyTableApp {...this.props.fallbackProps} />
+        </>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function SydneyTableShell(props: {
   initialVenues: Venue[];
   initialMeetups: MeetupItem[];
@@ -330,7 +391,11 @@ export function SydneyTableShell(props: {
   lastSyncedLabel: string;
 }) {
   if (isConvexConfigured()) {
-    return <ConvexConnectedShell {...props} />;
+    return (
+      <ConvexErrorBoundary fallbackProps={props}>
+        <ConvexConnectedShell {...props} />
+      </ConvexErrorBoundary>
+    );
   }
   return <SydneyTableApp {...props} />;
 }

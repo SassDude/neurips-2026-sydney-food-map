@@ -1,6 +1,7 @@
 import { convexAuth } from "@convex-dev/auth/server";
 import { Password } from "@convex-dev/auth/providers/Password";
 import Google from "@auth/core/providers/google";
+import { ConvexError } from "convex/values";
 import { cleanBoundedText, validateEmail } from "./validation";
 
 // Password auth works immediately with zero third-party email/OAuth keys.
@@ -18,6 +19,18 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
             : fallbackName;
         const name = cleanBoundedText(rawName, 80, "Display name", 1);
         return { email, name };
+      },
+      validatePasswordRequirements(password: string) {
+        if (
+          typeof password !== "string" ||
+          password.trim().length === 0 ||
+          password.length < 10 ||
+          password.length > 128
+        ) {
+          throw new ConvexError(
+            "Password must be between 10 and 128 characters."
+          );
+        }
       }
     }),
     Google
