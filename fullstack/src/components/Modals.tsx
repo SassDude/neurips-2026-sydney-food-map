@@ -45,6 +45,15 @@ export function AuthModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (open) return;
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setStatusMsg(null);
+    setLoading(false);
+  }, [open]);
+
   if (!open) return null;
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
@@ -63,6 +72,10 @@ export function AuthModal({
           displayName: displayName.trim() || undefined,
           flow
         });
+        setEmail("");
+        setPassword("");
+        setDisplayName("");
+        setStatusMsg(null);
         setLoading(false);
         onClose();
       } catch {
@@ -83,6 +96,10 @@ export function AuthModal({
       displayName: fallbackName,
       handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
     });
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setStatusMsg(null);
     setLoading(false);
     onClose();
   };
@@ -293,6 +310,14 @@ export function SocialImportModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (open) return;
+    setUrl("");
+    setNote("");
+    setResultMsg(null);
+    setLoading(false);
+  }, [open]);
 
   if (!open) return null;
 
