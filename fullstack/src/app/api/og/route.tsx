@@ -65,9 +65,18 @@ function clampCoord(
   return { value: n, isCustom: true };
 }
 
+function formatCompactOpenLabel(raw: string): string {
+  return raw
+    .replace(/^Open now\s*·\s*until\s*/i, "Open til ")
+    .replace(/^Open now\s*·\s*/i, "")
+    .replace(/^Closed\s*·\s*/i, "")
+    .replace(/:00\s*(AM|PM)/gi, (_, ap: string) => ap.toLowerCase())
+    .replace(/\s+(AM|PM)/gi, (_, ap: string) => ap.toLowerCase());
+}
+
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
-  return `${text.slice(0, max - 1).trimEnd()}…`;
+  return `${text.slice(0, max - 1).trimEnd()}...`;
 }
 
 export async function GET(req: NextRequest) {
@@ -151,8 +160,19 @@ export async function GET(req: NextRequest) {
       if (b.venue.id === focused.venue.id) return 1;
     }
     if (a.open.isOpenNow !== b.open.isOpenNow) return a.open.isOpenNow ? -1 : 1;
-    const scoreA = a.bench.score - a.distKm * (hasCustomGps || areaParam ? 14 : 6);
-    const scoreB = b.bench.score - b.distKm * (hasCustomGps || areaParam ? 14 : 6);
+    const areaBonusA =
+      areaParam &&
+      a.venue.neighborhood.toLowerCase().includes(areaParam.toLowerCase())
+        ? 18
+        : 0;
+    const areaBonusB =
+      areaParam &&
+      b.venue.neighborhood.toLowerCase().includes(areaParam.toLowerCase())
+        ? 18
+        : 0;
+    const distWeight = hasCustomGps || areaParam ? 28 : 8;
+    const scoreA = a.bench.score + areaBonusA - a.distKm * distWeight;
+    const scoreB = b.bench.score + areaBonusB - b.distKm * distWeight;
     return scoreB - scoreA;
   });
 
@@ -172,10 +192,33 @@ export async function GET(req: NextRequest) {
     const dxKm = (lng - anchorLng) * 92;
     const scaleX = (mapW * 0.4) / maxDist;
     const scaleY = (mapH * 0.39) / maxDist;
-    const x = Math.max(24, Math.min(mapW - 24, mapW / 2 + dxKm * scaleX));
-    const y = Math.max(22, Math.min(mapH - 22, mapH / 2 - dyKm * scaleY));
+    const x = Math.max(28, Math.min(mapW - 28, mapW / 2 + dxKm * scaleX));
+    const y = Math.max(26, Math.min(mapH - 26, mapH / 2 - dyKm * scaleY));
     return { x, y };
   };
+
+  // De-overlap Top 3 pin coordinates so adjacent spots (e.g. Haymarket neighbours) never hide each other
+  const topThreePts = topThree.map((item) =>
+    projectPoint(item.venue.lat, item.venue.lng)
+  );
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < topThreePts.length; i++) {
+      for (let j = i + 1; j < topThreePts.length; j++) {
+        const dx = topThreePts[j].x - topThreePts[i].x;
+        const dy = topThreePts[j].y - topThreePts[i].y;
+        const dist = Math.hypot(dx, dy);
+        const minGap = 32;
+        if (dist < minGap) {
+          const angle = dist > 0.1 ? Math.atan2(dy, dx) : (j * 2.1);
+          const push = (minGap - dist) / 2 + 2;
+          topThreePts[i].x = Math.max(28, Math.min(mapW - 28, topThreePts[i].x - Math.cos(angle) * push));
+          topThreePts[i].y = Math.max(26, Math.min(mapH - 26, topThreePts[i].y - Math.sin(angle) * push));
+          topThreePts[j].x = Math.max(28, Math.min(mapW - 28, topThreePts[j].x + Math.cos(angle) * push));
+          topThreePts[j].y = Math.max(26, Math.min(mapH - 26, topThreePts[j].y + Math.sin(angle) * push));
+        }
+      }
+    }
+  }
 
   // Dynamic editorial copy
   const clockLabel = formatSydneyClockLabel();
@@ -593,8 +636,8 @@ export async function GET(req: NextRequest) {
                 />
 
                 {/* Top 3 dashed radar vectors + subtle halos */}
-                {topThree.map((item) => {
-                  const pt = projectPoint(item.venue.lat, item.venue.lng);
+                {topThree.map((item, idx) => {
+                  const pt = topThreePts[idx];
                   return (
                     <g key={item.venue.id}>
                       <line
@@ -619,10 +662,11 @@ export async function GET(req: NextRequest) {
                 })}
               </svg>
 
-              {/* Satori-crisp numbered pin badges positioned exactly over projected SVG coords */}
-              {topThree.map((item, idx) => {
-                const pt = projectPoint(item.venue.lat, item.venue.lng);
-                return (
+              {/* Satori-crisp numbered pin badges positioned over de-overlapped coords (draw #1 last on top) */}
+              {[...topThree]
+                .map((item, idx) => ({ item, idx, pt: topThreePts[idx] }))
+                .reverse()
+                .map(({ item, idx, pt }) => (
                   <div
                     key={`pin-${item.venue.id}`}
                     style={{
@@ -632,7 +676,7 @@ export async function GET(req: NextRequest) {
                       width: "26px",
                       height: "26px",
                       borderRadius: "999px",
-                      backgroundColor: "#E14B68",
+                      backgroundColor: idx === 0 ? "#E14B68" : "#B83550",
                       border: "2.5px solid #FAF7F2",
                       color: "#FFFFFF",
                       fontSize: "13px",
@@ -644,8 +688,7 @@ export async function GET(req: NextRequest) {
                   >
                     {idx + 1}
                   </div>
-                );
-              })}
+                ))}
 
               {/* Radar header pills */}
               <div
@@ -671,8 +714,11 @@ export async function GET(req: NextRequest) {
                 >
                   {truncate(radarLabel, 24)}
                 </span>
-                <span
+                <div
                   style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
                     fontSize: "11px",
                     fontWeight: 700,
                     color: "#38BDF8",
@@ -683,8 +729,17 @@ export async function GET(req: NextRequest) {
                     fontFamily: "monospace"
                   }}
                 >
-                  {hasCustomGps ? "● YOU" : "● ANCHOR"}
-                </span>
+                  <div
+                    style={{
+                      width: "7px",
+                      height: "7px",
+                      borderRadius: "999px",
+                      backgroundColor: "#38BDF8",
+                      display: "flex"
+                    }}
+                  />
+                  <span>{hasCustomGps ? "YOU" : "ANCHOR"}</span>
+                </div>
               </div>
 
               {/* Radar bottom distance scale */}
@@ -807,7 +862,7 @@ export async function GET(req: NextRequest) {
                         />
                         <span>
                           {truncate(item.venue.neighborhood, 16)} ·{" "}
-                          {truncate(item.open.label, 20)}
+                          {truncate(formatCompactOpenLabel(item.open.label), 24)}
                         </span>
                       </div>
                     </div>
