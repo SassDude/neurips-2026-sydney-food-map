@@ -6,6 +6,7 @@ import {
   ItineraryQuerySchema,
   ListQuerySchema,
   MeetupQuerySchema,
+  MELBOURNE_LANDMARKS,
   pickVenues,
   PickQuerySchema,
   planItineraryForAgent,
@@ -66,14 +67,17 @@ interface JsonRpcSuccessResponse {
 type JsonRpcResponse = JsonRpcErrorResponse | JsonRpcSuccessResponse;
 
 const GetVenueArgsSchema = z.object({
-  id: z.string().trim().min(1).max(120)
+  id: z.string().trim().min(1).max(120),
+  city: z.enum(["sydney", "melbourne"]).optional()
 });
 
 const GetListArgsSchema = z.object({
   id: z.string().trim().min(1).max(120)
 });
 
-const MetaArgsSchema = z.object({});
+const MetaArgsSchema = z.object({
+  city: z.enum(["sydney", "melbourne"]).optional()
+});
 
 const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,
@@ -83,6 +87,11 @@ const READ_ONLY_ANNOTATIONS = {
 } as const;
 
 const VENUE_FILTER_JSON_PROPERTIES = {
+  city: {
+    type: "string",
+    enum: ["sydney", "melbourne"],
+    description: "Target city dataset ('sydney' default or 'melbourne')."
+  },
   q: {
     type: "string",
     description: "Free-text search across name, cuisine, neighborhood, tips, pros, and creators."
@@ -93,7 +102,7 @@ const VENUE_FILTER_JSON_PROPERTIES = {
   },
   area: {
     type: "string",
-    description: "Sydney suburb/precinct substring (e.g. 'Haymarket', 'CBD', 'Surry Hills', 'Barangaroo')."
+    description: "Suburb/precinct substring (e.g. Sydney: 'Haymarket', 'Surry Hills', 'Barangaroo'; Melbourne: 'Fitzroy', 'Carlton', 'Flinders Lane')."
   },
   dietary: {
     type: "array",
@@ -116,7 +125,7 @@ const VENUE_FILTER_JSON_PROPERTIES = {
   },
   openNow: {
     type: "boolean",
-    description: "If true, only return spots currently open in Australia/Sydney time."
+    description: "If true, only return spots currently open in local city time (Australia/Sydney or Australia/Melbourne)."
   },
   deals: {
     type: "boolean",
@@ -150,15 +159,15 @@ const VENUE_FILTER_JSON_PROPERTIES = {
   },
   near: {
     type: "string",
-    description: `Origin landmark slug (${Object.keys(SYDNEY_LANDMARKS).slice(0, 10).join(", ")}, etc.), venue ID, or 'lat,lng'. Defaults to ICC Sydney.`
+    description: `Origin landmark slug (Sydney: ${Object.keys(SYDNEY_LANDMARKS).slice(0, 6).join(", ")}; Melbourne: ${Object.keys(MELBOURNE_LANDMARKS).slice(0, 6).join(", ")}), venue ID, or 'lat,lng'. Defaults to ICC Sydney (or Melbourne CBD when city='melbourne').`
   },
   lat: {
     type: "number",
-    description: "Custom origin latitude in Greater Sydney (must pair with lng)."
+    description: "Custom origin latitude in Greater Sydney or Greater Melbourne (must pair with lng)."
   },
   lng: {
     type: "number",
-    description: "Custom origin longitude in Greater Sydney (must pair with lat)."
+    description: "Custom origin longitude in Greater Sydney or Greater Melbourne (must pair with lat)."
   },
   maxDistanceKm: {
     type: "number",
@@ -200,7 +209,7 @@ export const MCP_TOOLS = [
   {
     name: "search_venues",
     description:
-      "Search and filter 180+ Sydney restaurants, cafes, and bars around ICC Sydney with live Australia/Sydney open-now status, RestaurantBench scores, walk times, and First Table/EatClub deals.",
+      "Search and filter Sydney & Melbourne restaurants, cafes, and bars around ICC Sydney or Melbourne CBD with live local open-now status, RestaurantBench scores, walk times, and First Table/EatClub deals.",
     inputSchema: {
       type: "object",
       properties: VENUE_FILTER_JSON_PROPERTIES
@@ -210,13 +219,18 @@ export const MCP_TOOLS = [
   {
     name: "get_venue",
     description:
-      "Get complete details for a single Sydney venue by ID (e.g. 'bistecca', 'single-o') or exact name, including full hours, busy peak, pros, watch-outs, reviews, and booking/map links.",
+      "Get complete details for a single Sydney or Melbourne venue by ID (e.g. 'bistecca', 'single-o', 'lune-fitzroy') or exact name, including full hours, busy peak, pros, watch-outs, reviews, and booking/map links.",
     inputSchema: {
       type: "object",
       properties: {
         id: {
           type: "string",
           description: "Venue ID (e.g. 'bistecca', 'single-o') or exact venue name."
+        },
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne"],
+          description: "Optional city scope ('sydney' or 'melbourne'). Searches Sydney first and falls back to Melbourne when omitted."
         }
       },
       required: ["id"]
@@ -226,7 +240,7 @@ export const MCP_TOOLS = [
   {
     name: "pick_spot",
     description:
-      "Pick 1-5 top recommended Sydney spots tailored to a mood (open_close, coffee, lunch, dinner, deal, bars), group size, and optional area/dietary/walk constraints with reasons.",
+      "Pick 1-5 top recommended Sydney or Melbourne spots tailored to a mood (open_close, coffee, lunch, dinner, deal, bars), group size, and optional area/dietary/walk constraints with reasons.",
     inputSchema: {
       type: "object",
       properties: {
@@ -295,10 +309,16 @@ export const MCP_TOOLS = [
   {
     name: "get_atlas_meta",
     description:
-      "Get live Sydney open-now counts plus valid cuisines, neighborhoods, dietary tags, price tiers, moods, and Sydney landmarks.",
+      "Get live Sydney or Melbourne open-now counts plus valid cuisines, neighborhoods, dietary tags, price tiers, moods, and landmarks.",
     inputSchema: {
       type: "object",
-      properties: {}
+      properties: {
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne"],
+          description: "Target city ('sydney' default or 'melbourne')."
+        }
+      }
     },
     annotations: READ_ONLY_ANNOTATIONS
   },
@@ -403,6 +423,13 @@ export const MCP_RESOURCES = [
     mimeType: "application/json"
   },
   {
+    uri: "wheresgood://melbourne/meta",
+    name: "Melbourne Atlas Metadata",
+    description:
+      "Live Melbourne venue counts, Melbourne clock, and supported cuisines, neighborhoods, dietary tags, moods, and landmarks.",
+    mimeType: "application/json"
+  },
+  {
     uri: "wheresgood://sydney/guide",
     name: "Agent Usage Guide",
     description:
@@ -419,18 +446,21 @@ export const MCP_RESOURCES = [
 ] as const;
 
 function buildGuideMarkdown(): string {
-  const landmarkKeys = Object.keys(SYDNEY_LANDMARKS).join(", ");
+  const sydneyLandmarks = Object.keys(SYDNEY_LANDMARKS).join(", ");
+  const melbourneLandmarks = Object.keys(MELBOURNE_LANDMARKS).join(", ");
   return [
     "# wheresgood.food MCP Guide (Sydney + Melbourne)",
     "",
     "- **Center points**: ICC Sydney (`-33.8752, 151.1997`) & Melbourne CBD (`-37.8136, 144.9631`).",
-    "- **Live hours**: Evaluated in `Australia/Sydney` time (check `openNow` and `openLabel`).",
+    "- **Live hours**: Evaluated in local city time (`Australia/Sydney` / `Australia/Melbourne`; check `openNow` and `openLabel`).",
     "- **RestaurantBench (0-100)**: Grades `S` (>=82, Must Visit), `A` (>=70, Need to Try), `B` (>=58, Strong Pick), `C` (Local Gem).",
-    `- **Landmarks for \`near\`**: ${landmarkKeys}`,
+    `- **Sydney landmarks for \`near\`**: ${sydneyLandmarks}`,
+    `- **Melbourne landmarks for \`near\`**: ${melbourneLandmarks}`,
     `- **Dietary tags**: ${VALID_DIETARY_TAGS.join(", ")}`,
     `- **Mood presets**: ${VALID_MOODS.join(", ")}`,
+    "- **Multi-city search**: Pass `city: 'melbourne'` to `search_venues`, `pick_spot`, `get_venue`, or `get_atlas_meta` (or read `wheresgood://melbourne/meta`).",
     "- **Public Lists & Itineraries**: Call `list_public_lists`, `get_public_list`, or `plan_itinerary` (read `wheresgood://sydney/lists` for curated trails).",
-    "- **Always share links**: Include `url` (`https://wheresgood.food/?venue=<id>` or `?list=<id>`) plus `bookingUrl` or `googleMapsUrl`."
+    "- **Always share links**: Include `url` (`https://wheresgood.food/?venue=<id>`, `/melbourne?venue=<id>`, or `?list=<id>`) plus `bookingUrl` or `googleMapsUrl`."
   ].join("\n");
 }
 
@@ -559,7 +589,7 @@ async function handleSingleRpcItem(
           version: "1.0.0"
         },
         instructions:
-          "Read-only Sydney dining, bar, deal, and NeurIPS 2026 meetup guide around ICC Sydney. Use search_venues or pick_spot with openNow=true for live Australia/Sydney availability, and always share the returned wheresgood.food URL and map/booking link."
+          "Read-only Sydney & Melbourne dining, bar, deal, public list, itinerary, and NeurIPS 2026 meetup guide. Pass city='melbourne' for Melbourne CBD/Fitzroy/South Yarra/Carlton (default 'sydney'), use openNow=true for live local availability, and always share the returned wheresgood.food URL and map/booking link."
       })
     };
   }
@@ -607,7 +637,11 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
-      const res = queryVenues(snapshot.venues, parsed.data, now);
+      const pool =
+        parsed.data.city === "melbourne"
+          ? snapshot.melbourneVenues ?? []
+          : snapshot.venues;
+      const res = queryVenues(pool, parsed.data, now);
       if (!res.ok) {
         return {
           response: makeRpcSuccess(
@@ -646,7 +680,25 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
-      const detail = getVenueDetail(snapshot.venues, parsed.data.id, now);
+      const melbPool = snapshot.melbourneVenues ?? [];
+      let detail =
+        parsed.data.city === "melbourne"
+          ? getVenueDetail(melbPool, parsed.data.id, now)
+          : getVenueDetail(snapshot.venues, parsed.data.id, now);
+      if (!detail.found && !parsed.data.city && melbPool.length > 0) {
+        const melbDetail = getVenueDetail(melbPool, parsed.data.id, now);
+        if (melbDetail.found) {
+          detail = melbDetail;
+        } else {
+          detail = {
+            found: false,
+            suggestions: [...detail.suggestions, ...melbDetail.suggestions].slice(
+              0,
+              5
+            )
+          };
+        }
+      }
       if (!detail.found) {
         return {
           response: makeRpcSuccess(
@@ -689,7 +741,11 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
-      const res = pickVenues(snapshot.venues, parsed.data, now);
+      const pool =
+        parsed.data.city === "melbourne"
+          ? snapshot.melbourneVenues ?? []
+          : snapshot.venues;
+      const res = pickVenues(pool, parsed.data, now);
       if (!res.ok) {
         return {
           response: makeRpcSuccess(
@@ -764,13 +820,21 @@ async function handleSingleRpcItem(
       }
       const snapshot = await getSnapshot();
       const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const targetCity = parsed.data.city ?? "sydney";
+      const pool =
+        targetCity === "melbourne"
+          ? snapshot.melbourneVenues ?? []
+          : snapshot.venues;
       const meta = getAtlasMeta(
-        snapshot.venues,
+        pool,
         snapshot.meetups,
         snapshot.lastSyncedLabel,
         snapshot.liveOverlay,
         now,
-        { publicListsCount: lists.filter((l) => l.isPublic === true).length }
+        {
+          city: targetCity,
+          publicListsCount: lists.filter((l) => l.isPublic === true).length
+        }
       );
       return {
         response: makeRpcSuccess(id, makeToolResult(meta, headerVersion))
@@ -925,16 +989,24 @@ async function handleSingleRpcItem(
     }
 
     const uri = params.uri.trim();
-    if (uri === "wheresgood://sydney/meta") {
+    if (uri === "wheresgood://sydney/meta" || uri === "wheresgood://melbourne/meta") {
       const snapshot = await getSnapshot();
       const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const targetCity = uri === "wheresgood://melbourne/meta" ? "melbourne" : "sydney";
+      const pool =
+        targetCity === "melbourne"
+          ? snapshot.melbourneVenues ?? []
+          : snapshot.venues;
       const meta = getAtlasMeta(
-        snapshot.venues,
+        pool,
         snapshot.meetups,
         snapshot.lastSyncedLabel,
         snapshot.liveOverlay,
         now,
-        { publicListsCount: lists.filter((l) => l.isPublic === true).length }
+        {
+          city: targetCity,
+          publicListsCount: lists.filter((l) => l.isPublic === true).length
+        }
       );
       return {
         response: makeRpcSuccess(id, {

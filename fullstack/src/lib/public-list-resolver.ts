@@ -4,7 +4,8 @@ import { readStreamTextBounded } from "./ssrf";
 import type {
   ListAttachedVideo,
   ListCollaborator,
-  ListCustomPlace
+  ListCustomPlace,
+  SpotVoteSummary
 } from "./types";
 import { normalizeConvexUrl } from "./url-safety";
 
@@ -20,6 +21,7 @@ export interface SharedPublicListSummary {
   attachedVideos: ListAttachedVideo[];
   collaborative?: boolean;
   collaborators?: ListCollaborator[];
+  spotVotes?: Record<string, SpotVoteSummary>;
   lastEditedByHandle?: string;
   lastEditedAtLabel?: string;
   exportCount: number;

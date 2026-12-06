@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
 import type {
   ListCustomPlace,
+  SpotVoteChoice,
   TriedEntry,
   UserListItem,
   Venue,
@@ -60,7 +61,9 @@ export function WatchListModal({
   onOpenCustomPlace,
   onExportList,
   onShareList,
-  onAttachVenueYoutube
+  onAttachVenueYoutube,
+  onVoteSpot,
+  onHostTableFromList
 }: {
   list: UserListItem | null;
   venues: Venue[];
@@ -74,9 +77,19 @@ export function WatchListModal({
   onExportList: (list: UserListItem) => void;
   onShareList?: (list: UserListItem) => void;
   onAttachVenueYoutube?: (venueId: string, videos: VenueYouTubeVideo[]) => void;
+  onVoteSpot?: (args: {
+    listId: string;
+    spotKey: string;
+    vote: SpotVoteChoice | null;
+    note?: string;
+  }) => Promise<void> | void;
+  onHostTableFromList?: (list: UserListItem, preferredVenue?: Venue) => void;
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [votingChoice, setVotingChoice] = useState<
+    SpotVoteChoice | "clear" | null
+  >(null);
   const fetchedIdsRef = useRef<Set<string>>(new Set());
   const trackedOpenRef = useRef<string | null>(null);
   const trackedPlaysRef = useRef<Set<string>>(new Set());
@@ -108,10 +121,13 @@ export function WatchListModal({
         vid.platform === "youtube" &&
         (vid.url.includes("/shorts/") || /#shorts?\b/i.test(vid.caption || ""));
 
+      const defaultCityLabel =
+        list.city === "melbourne" ? "Melbourne" : "Sydney";
+
       out.push({
         slideKey: `att-${key}`,
         placeName: matchedVenue?.name || vid.placeName,
-        neighborhood: matchedVenue?.neighborhood || "Sydney",
+        neighborhood: matchedVenue?.neighborhood || defaultCityLabel,
         venue: matchedVenue,
         platform: vid.platform,
         ...(attIsShort ? { isShort: true } : {}),
@@ -246,7 +262,8 @@ export function WatchListModal({
       out.push({
         slideKey: `custom-${cp.id}`,
         placeName: cp.name,
-        neighborhood: cp.neighborhood || "Sydney",
+        neighborhood:
+          cp.neighborhood || (list.city === "melbourne" ? "Melbourne" : "Sydney"),
         customPlace: cp,
         platform: "card",
         sourceUrl: isSafeHttpUrl(cp.sourceUrl) ? cp.sourceUrl : undefined,
@@ -385,6 +402,31 @@ export function WatchListModal({
   };
 
   const activeVenueId = activeSlide?.venue?.id;
+  const activeSpotKey = activeSlide?.venue?.id ?? activeSlide?.customPlace?.id;
+  const isOwner =
+    Boolean(list.isOwner) ||
+    (!list.id.startsWith("seed-") && list.id.startsWith("list-"));
+  const canVote = Boolean(onVoteSpot && activeSpotKey && (list.canEdit ?? isOwner));
+  const activeVote = activeSpotKey ? list.spotVotes?.[activeSpotKey] : undefined;
+  const myVote = activeVote?.myVote;
+  const hasVotes = Boolean(
+    activeVote &&
+      (activeVote.mustGo > 0 || activeVote.maybe > 0 || activeVote.pass > 0)
+  );
+  const handleCastVote = async (choice: SpotVoteChoice) => {
+    if (!onVoteSpot || !activeSpotKey || votingChoice !== null) return;
+    const clearing = myVote === choice;
+    setVotingChoice(clearing ? "clear" : choice);
+    try {
+      await onVoteSpot({
+        listId: list.id,
+        spotKey: activeSpotKey,
+        vote: clearing ? null : choice
+      });
+    } finally {
+      setVotingChoice(null);
+    }
+  };
   const isSavedActive = Boolean(activeVenueId && savedIds?.has(activeVenueId));
   const isTriedActive = Boolean(activeVenueId && triedMap?.[activeVenueId]);
   const activeDirectionsUrl = activeSlide?.venue
@@ -398,7 +440,7 @@ export function WatchListModal({
               activeSlide.customPlace.name,
               activeSlide.customPlace.address ||
                 activeSlide.customPlace.neighborhood ||
-                "Sydney"
+                (list.city === "melbourne" ? "Melbourne" : "Sydney")
             ]
               .filter(Boolean)
               .join(" ")
@@ -661,6 +703,56 @@ export function WatchListModal({
               </div>
             </div>
 
+            {/* In-Feed Group Consensus & Voting */}
+            {(canVote || hasVotes) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/60 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="font-mono text-[10px] font-bold uppercase text-muted">
+                    Group Consensus
+                  </span>
+                  {hasVotes && activeVote ? (
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                      {activeVote.score >= 0
+                        ? `+${activeVote.score}`
+                        : activeVote.score}{" "}
+                      pts · {activeVote.mustGo} Must-Go
+                    </span>
+                  ) : (
+                    <span className="text-muted">No votes on this stop yet</span>
+                  )}
+                </div>
+                {canVote && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: "must_go", label: "Must-Go", activeClass: "border-emerald-600 bg-emerald-600 text-white" },
+                        { id: "maybe", label: "Maybe", activeClass: "border-amber-500 bg-amber-500 text-ink" },
+                        { id: "pass", label: "Pass", activeClass: "border-rose-600 bg-rose-600 text-white" }
+                      ] as const
+                    ).map((opt) => {
+                      const isActive = myVote === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={isActive}
+                          disabled={votingChoice !== null}
+                          onClick={() => handleCastVote(opt.id)}
+                          className={`btn-press rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                            isActive
+                              ? opt.activeClass
+                              : "border-line bg-surface text-ink hover:border-ink"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -692,6 +784,19 @@ export function WatchListModal({
                 >
                   Inspect Spot
                 </button>
+                {onHostTableFromList && activeSlide.venue && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosenVenue = activeSlide.venue;
+                      onClose();
+                      onHostTableFromList(list, chosenVenue);
+                    }}
+                    className="btn-press rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                  >
+                    Host Here
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

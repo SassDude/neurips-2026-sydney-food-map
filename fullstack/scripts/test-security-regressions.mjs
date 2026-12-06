@@ -6611,4 +6611,33 @@ test("Stage 2 collab voting validators, Melbourne itinerary parity, media releva
     const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
     assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
   }
+
+  // 6. WatchListModal voting/host wiring, OG shared-list city/consensus cards, & API v1 rate-limit/city checks
+  const watchSrc = fs.readFileSync(
+    path.join(fullstackDir, "src/components/WatchListModal.tsx"),
+    "utf8"
+  );
+  assert.match(watchSrc, /\bonVoteSpot\b/);
+  assert.match(watchSrc, /\bonHostTableFromList\b/);
+  assert.match(watchSrc, /Host Here/);
+
+  const ogSrc = fs.readFileSync(
+    path.join(fullstackDir, "src/app/api/og/route.tsx"),
+    "utf8"
+  );
+  assert.match(ogSrc, /matchedList\?\.city/);
+  assert.match(ogSrc, /COLLAB GROUP LIST/);
+  assert.doesNotMatch(ogSrc, /inviteCode|userId/);
+
+  for (const routeRel of [
+    "src/app/api/v1/venues/route.ts",
+    "src/app/api/v1/venues/[id]/route.ts",
+    "src/app/api/v1/pick/route.ts",
+    "src/app/api/v1/meta/route.ts"
+  ]) {
+    const rSrc = fs.readFileSync(path.join(fullstackDir, routeRel), "utf8");
+    assert.match(rSrc, /checkRateLimit\(/, `${routeRel} must rate-limit`);
+    assert.match(rSrc, /status:\s*429\b/, `${routeRel} must return 429 on limit`);
+    assert.match(rSrc, /melbourne/, `${routeRel} must support melbourne city routing`);
+  }
 });

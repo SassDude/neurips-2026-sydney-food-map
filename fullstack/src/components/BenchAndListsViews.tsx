@@ -8,6 +8,7 @@ import type {
   ListCustomPlace,
   ListExportFormat,
   ListExportLogEntry,
+  SpotVoteChoice,
   TriedEntry,
   UserListItem,
   Venue,
@@ -361,6 +362,7 @@ export function ListsView({
   calendarEvents = [],
   onOpenCalendarSync,
   onOpenCollabList,
+  onVoteListSpot,
   pendingJoinInvite,
   onAcceptJoinInvite,
   onDismissJoinInvite,
@@ -456,6 +458,12 @@ export function ListsView({
   calendarEvents?: CalendarBusyEvent[];
   onOpenCalendarSync?: () => void;
   onOpenCollabList?: (list: UserListItem) => void;
+  onVoteListSpot?: (args: {
+    listId: string;
+    spotKey: string;
+    vote: SpotVoteChoice | null;
+    note?: string;
+  }) => Promise<void> | void;
   pendingJoinInvite?: { listId: string; inviteCode: string } | null;
   onAcceptJoinInvite?: () => Promise<void> | void;
   onDismissJoinInvite?: () => void;
@@ -2124,6 +2132,8 @@ export function ListsView({
         onExportList={(l) => openExportModal(l.id, "export")}
         onShareList={onShareList}
         onAttachVenueYoutube={onAttachVenueYoutube}
+        onVoteSpot={onVoteListSpot}
+        onHostTableFromList={onHostTableFromList}
       />
     </div>
   );

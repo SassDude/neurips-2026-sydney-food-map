@@ -1,7 +1,7 @@
 {
   "name": "wheresgood",
-  "version": "0.1.0",
-  "description": "Zero-dependency CLI for wheresgood.food — live open-now Sydney restaurants, cafes, bars, deals, and NeurIPS 2026 meetups around ICC Sydney.",
+  "version": "0.2.0",
+  "description": "Zero-dependency CLI for wheresgood.food — live open-now Sydney & Melbourne restaurants, cafes, bars, deals, collaborative lists, itineraries, and NeurIPS 2026 meetups.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -18,6 +18,7 @@
   ],
   "keywords": [
     "sydney",
+    "melbourne",
     "food",
     "restaurants",
     "neurips",

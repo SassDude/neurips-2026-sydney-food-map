@@ -5221,6 +5221,7 @@ export function SydneyTableApp({
             calendarEvents={calendarEvents}
             onOpenCalendarSync={() => setCalendarOpen(true)}
             onOpenCollabList={(list) => setCollabModalListId(list.id)}
+            onVoteListSpot={handleVoteListSpot}
             pendingJoinInvite={pendingJoinInvite}
             onAcceptJoinInvite={handleAcceptJoinInvite}
             onDismissJoinInvite={() => setPendingJoinInvite(null)}

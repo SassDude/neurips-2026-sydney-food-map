@@ -47,6 +47,7 @@ test("cli: help, version, and skill commands work offline with exit code 0", asy
 
   const verIo = makeIo(failFetch, { isTTY: true });
   assert.equal(await runCli(["--version"], verIo), 0);
+  assert.equal(CLI_VERSION, "0.2.0");
   assert.equal(verIo.getOut().trim(), `wheresgood v${CLI_VERSION}`);
 
   const skillIo = makeIo(failFetch, { isTTY: false });
@@ -426,4 +427,118 @@ test("cli: Stage 2 lists, list detail & itinerary commands forward flags and str
   assert.equal(itinUrl.searchParams.get("days"), "2");
   assert.equal(itinUrl.searchParams.get("maxStops"), "4");
   assert.equal(JSON.parse(itinIo.getOut()).meta.daysCount, 1);
+});
+
+test("cli: Stage 3 --city melbourne forwarding on open, pick, venue, meta & localized text formatters", async () => {
+  const requested = [];
+  const mockFetch = async (url) => {
+    requested.push(url);
+    const u = new URL(url);
+    if (u.pathname === "/api/v1/venues") {
+      return jsonResponse({
+        meta: {
+          city: "melbourne",
+          localTime: "9:15 AM Melbourne",
+          origin: { label: "Melbourne CBD (Flinders St)", lat: -37.8136, lng: 144.9631 },
+          returned: 1,
+          total: 1
+        },
+        venues: [
+          {
+            id: "patricia-coffee",
+            city: "melbourne",
+            name: "Patricia Coffee Brewers",
+            cuisine: "Coffee & Brunch",
+            neighborhood: "Melbourne CBD",
+            benchScore: 90,
+            benchGrade: "S",
+            walkMin: 4,
+            distanceKm: 0.3,
+            openNow: true,
+            openLabel: "Open now · until 4 PM",
+            url: "https://wheresgood.food/melbourne?venue=patricia-coffee"
+          }
+        ]
+      });
+    }
+    if (u.pathname === "/api/v1/pick") {
+      return jsonResponse({
+        meta: {
+          city: "melbourne",
+          localTime: "9:15 AM Melbourne",
+          origin: { label: "Fitzroy", lat: -37.7985, lng: 144.9787 },
+          mood: "coffee",
+          candidatePool: 12,
+          returned: 1
+        },
+        picks: [
+          {
+            id: "lune-fitzroy",
+            name: "Lune Croissanterie",
+            cuisine: "Bakery & Croissants",
+            neighborhood: "Fitzroy",
+            reasons: ["Bench 91/100"],
+            url: "https://wheresgood.food/melbourne?venue=lune-fitzroy"
+          }
+        ]
+      });
+    }
+    if (u.pathname === "/api/v1/venues/lune-fitzroy") {
+      return jsonResponse({
+        meta: { city: "melbourne", localTime: "9:15 AM Melbourne", localDay: "Monday" },
+        venue: {
+          id: "lune-fitzroy",
+          city: "melbourne",
+          name: "Lune Croissanterie",
+          cuisine: "Bakery & Croissants",
+          neighborhood: "Fitzroy",
+          address: "119 Rose St, Fitzroy VIC",
+          walkMin: 22,
+          distanceKm: 2.1,
+          originLabel: "Melbourne CBD (Flinders St)",
+          openLabel: "Open now",
+          hoursSummary: "Mon–Sun 7:30 AM – 3 PM",
+          benchScore: 91,
+          benchGrade: "S",
+          benchTier: "Must Visit",
+          citations: 6,
+          url: "https://wheresgood.food/melbourne?venue=lune-fitzroy"
+        }
+      });
+    }
+    if (u.pathname === "/api/v1/meta") {
+      return jsonResponse({
+        name: "wheresgood.food Melbourne",
+        citySlug: "melbourne",
+        localTime: "9:15 AM Melbourne",
+        localDay: "Monday",
+        lastSyncedLabel: "Dec 2026",
+        counts: { totalDiningVenues: 180, openNowCount: 64, dealsCount: 12, meetupsCount: 0 },
+        facets: { cuisines: ["Coffee & Brunch"], dietaryTags: [], moods: ["coffee"], landmarks: [{ key: "fitzroy" }] },
+        endpoints: { apiBase: "https://wheresgood.food/api/v1", mcpEndpoint: "https://wheresgood.food/api/mcp" }
+      });
+    }
+    return jsonResponse({ error: "unexpected" }, 500);
+  };
+
+  const openIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["open", "--city", "melbourne", "--near", "flinders", "--text"], openIo), 0);
+  assert.equal(new URL(requested[0]).searchParams.get("city"), "melbourne");
+  assert.match(openIo.getOut(), /9:15 AM Melbourne · 1\/1 spots · origin: Melbourne CBD/);
+
+  const pickIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["pick", "--city", "melbourne", "--mood", "coffee", "--text"], pickIo), 0);
+  assert.equal(new URL(requested[1]).searchParams.get("city"), "melbourne");
+  assert.match(pickIo.getOut(), /Lune Croissanterie \(lune-fitzroy\)/);
+
+  const venueIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["venue", "lune-fitzroy", "--city", "melbourne", "--text"], venueIo), 0);
+  assert.equal(new URL(requested[2]).searchParams.get("city"), "melbourne");
+  assert.match(venueIo.getOut(), /from Melbourne CBD \(Flinders St\)/);
+  assert.doesNotMatch(venueIo.getOut(), /ICC Sydney/);
+
+  const metaIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["meta", "--city", "melbourne", "--text"], metaIo), 0);
+  assert.equal(new URL(requested[3]).searchParams.get("city"), "melbourne");
+  assert.match(metaIo.getOut(), /wheresgood\.food Melbourne · 9:15 AM Melbourne \(Monday\)/);
 });

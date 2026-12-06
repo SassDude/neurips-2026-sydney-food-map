@@ -845,7 +845,7 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     getSnapshot,
     { now }
   );
-  assert.equal(resList.body.result.resources.length, 3);
+  assert.equal(resList.body.result.resources.length, 4);
 
   const resMeta = await mcpServer.handleMcpPayload(
     {
@@ -1165,4 +1165,190 @@ test("Stage 2 public lists, multi-city itineraries & MCP/REST helpers exclude pr
   );
   const parsedRes = JSON.parse(mcpListResource.body.result.contents[0].text);
   assert.equal(parsedRes.lists.length, 2);
+});
+
+test("Stage 3 Melbourne parity across agent-query and MCP tools/resources", async () => {
+  const melbVenues = [
+    makeVenue({
+      id: "lune-fitzroy",
+      name: "Lune Croissanterie",
+      city: "melbourne",
+      cuisine: "Bakery & Croissants",
+      neighborhood: "Fitzroy",
+      lat: -37.79808,
+      lng: 144.97932,
+      walk_min: 22,
+      dist_km: 2.1,
+      google_rating: 4.7,
+      google_reviews: 4200,
+      citations: 5
+    }),
+    makeVenue({
+      id: "patricia-coffee",
+      name: "Patricia Coffee Brewers",
+      city: "melbourne",
+      cuisine: "Coffee & Brunch",
+      neighborhood: "Melbourne CBD",
+      lat: -37.8133,
+      lng: 144.9598,
+      walk_min: 4,
+      dist_km: 0.3,
+      google_rating: 4.8,
+      google_reviews: 2100,
+      citations: 6,
+      hours: {
+        monday: [7, 16],
+        tuesday: [7, 16],
+        wednesday: [7, 16],
+        thursday: [7, 16],
+        friday: [7, 16],
+        saturday: null,
+        sunday: null
+      }
+    })
+  ];
+  const sydneyVenues = [
+    makeVenue({
+      id: "bistecca",
+      name: "Bistecca",
+      city: "sydney",
+      neighborhood: "Sydney CBD",
+      lat: -33.86415,
+      lng: 151.2078
+    })
+  ];
+
+  // Melbourne landmark origin & bounds checks
+  const fitzroyOrigin = agentQuery.parseNearOrigin(
+    melbVenues,
+    { near: "fitzroy" },
+    "melbourne"
+  );
+  assert.equal(fitzroyOrigin.ok, true);
+  assert.equal(fitzroyOrigin.origin.label, "Fitzroy");
+
+  const sydneyCoordsInMelb = agentQuery.parseNearOrigin(
+    melbVenues,
+    { lat: -33.8752, lng: 151.1997 },
+    "melbourne"
+  );
+  assert.equal(sydneyCoordsInMelb.ok, false);
+
+  const monMorningMelb = new Date("2026-12-07T09:00:00+11:00");
+  const melbQuery = agentQuery.queryVenues(
+    melbVenues,
+    { city: "melbourne", near: "flinders", sort: "distance" },
+    monMorningMelb
+  );
+  assert.equal(melbQuery.ok, true);
+  assert.equal(melbQuery.data.meta.city, "melbourne");
+  assert.ok(melbQuery.data.meta.localTime);
+  assert.equal(melbQuery.data.venues[0].id, "patricia-coffee");
+  assert.equal(melbQuery.data.venues[0].city, "melbourne");
+  assert.match(melbQuery.data.venues[0].url, /\/melbourne\?venue=patricia-coffee$/);
+
+  const melbPick = agentQuery.pickVenues(
+    melbVenues,
+    { city: "melbourne", mood: "coffee" },
+    monMorningMelb
+  );
+  assert.equal(melbPick.ok, true);
+  assert.equal(melbPick.data.meta.city, "melbourne");
+  assert.equal(melbPick.data.picks[0].id, "patricia-coffee");
+
+  const melbDetail = agentQuery.getVenueDetail(melbVenues, "lune-fitzroy", monMorningMelb);
+  assert.equal(melbDetail.found, true);
+  assert.equal(melbDetail.meta.city, "melbourne");
+  assert.equal(melbDetail.venue.city, "melbourne");
+
+  const melbMeta = agentQuery.getAtlasMeta(
+    melbVenues,
+    [],
+    "Dec 2026",
+    false,
+    monMorningMelb,
+    { city: "melbourne", publicListsCount: 2 }
+  );
+  assert.equal(melbMeta.citySlug, "melbourne");
+  assert.equal(melbMeta.city, "Melbourne, Australia");
+  assert.ok(melbMeta.facets.landmarks.some((l) => l.key === "fitzroy"));
+  assert.ok(melbMeta.facets.landmarks.some((l) => l.key === "flinders"));
+
+  // MCP Melbourne queries + wheresgood://melbourne/meta resource + fallback get_venue
+  const multiCitySnap = async () => ({
+    venues: sydneyVenues,
+    melbourneVenues: melbVenues,
+    meetups: [],
+    publicLists: [],
+    lastSyncedLabel: "Dec 2026",
+    liveOverlay: false
+  });
+
+  const mcpMelbSearch = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 201,
+      method: "tools/call",
+      params: { name: "search_venues", arguments: { city: "melbourne", near: "fitzroy", sort: "distance" } }
+    },
+    multiCitySnap,
+    { now: monMorningMelb }
+  );
+  const parsedSearch = JSON.parse(mcpMelbSearch.body.result.content[0].text);
+  assert.equal(parsedSearch.meta.city, "melbourne");
+  assert.equal(parsedSearch.venues[0].id, "lune-fitzroy");
+
+  const mcpMelbPick = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 202,
+      method: "tools/call",
+      params: { name: "pick_spot", arguments: { city: "melbourne", mood: "coffee" } }
+    },
+    multiCitySnap,
+    { now: monMorningMelb }
+  );
+  const parsedPick = JSON.parse(mcpMelbPick.body.result.content[0].text);
+  assert.equal(parsedPick.meta.city, "melbourne");
+  assert.equal(parsedPick.picks[0].id, "patricia-coffee");
+
+  const mcpFallbackGet = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 203,
+      method: "tools/call",
+      params: { name: "get_venue", arguments: { id: "lune-fitzroy" } }
+    },
+    multiCitySnap,
+    { now: monMorningMelb }
+  );
+  const parsedFallback = JSON.parse(mcpFallbackGet.body.result.content[0].text);
+  assert.equal(parsedFallback.venue.id, "lune-fitzroy");
+  assert.equal(parsedFallback.meta.city, "melbourne");
+
+  const mcpMelbMetaTool = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 204,
+      method: "tools/call",
+      params: { name: "get_atlas_meta", arguments: { city: "melbourne" } }
+    },
+    multiCitySnap,
+    { now: monMorningMelb }
+  );
+  assert.equal(JSON.parse(mcpMelbMetaTool.body.result.content[0].text).citySlug, "melbourne");
+
+  const mcpMelbMetaRes = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 205,
+      method: "resources/read",
+      params: { uri: "wheresgood://melbourne/meta" }
+    },
+    multiCitySnap,
+    { now: monMorningMelb }
+  );
+  const parsedMelbMeta = JSON.parse(mcpMelbMetaRes.body.result.contents[0].text);
+  assert.equal(parsedMelbMeta.citySlug, "melbourne");
+  assert.ok(parsedMelbMeta.facets.landmarks.some((l) => l.key === "degraves"));
 });
