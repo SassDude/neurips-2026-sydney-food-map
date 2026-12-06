@@ -326,14 +326,75 @@ export interface ShellProps {
   lastSyncedLabel: string;
 }
 
-class QueryErrorBoundary extends React.Component<
-  { label: string; children: React.ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
+export const DEFAULT_PROBE_RETRY_DELAYS_MS = [5_000, 15_000, 45_000] as const;
+export const DEFAULT_PROBE_HEALTHY_RESET_MS = 30_000;
 
-  static getDerivedStateFromError(): { hasError: boolean } {
+export interface QueryErrorBoundaryProps {
+  label: string;
+  onErrorReset?: () => void;
+  retryDelaysMs?: readonly number[];
+  healthyResetMs?: number;
+  children: React.ReactNode;
+}
+
+interface QueryErrorBoundaryState {
+  hasError: boolean;
+  retryAttempt: number;
+  mountKey: number;
+}
+
+export class QueryErrorBoundary extends React.Component<
+  QueryErrorBoundaryProps,
+  QueryErrorBoundaryState
+> {
+  state: QueryErrorBoundaryState = {
+    hasError: false,
+    retryAttempt: 0,
+    mountKey: 0
+  };
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private healthyTimer: ReturnType<typeof setTimeout> | null = null;
+  private onlineHandler: (() => void) | null = null;
+
+  static getDerivedStateFromError(): Partial<QueryErrorBoundaryState> {
     return { hasError: true };
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
+  private clearHealthyTimer(): void {
+    if (this.healthyTimer !== null) {
+      clearTimeout(this.healthyTimer);
+      this.healthyTimer = null;
+    }
+  }
+
+  private detachOnlineListener(): void {
+    if (typeof window !== "undefined" && this.onlineHandler !== null) {
+      window.removeEventListener("online", this.onlineHandler);
+      this.onlineHandler = null;
+    }
+  }
+
+  private ensureOnlineListener(): void {
+    if (typeof window !== "undefined" && this.onlineHandler === null) {
+      this.onlineHandler = () => {
+        if (!this.state.hasError) return;
+        this.clearRetryTimer();
+        this.detachOnlineListener();
+        this.setState((prev) => ({
+          hasError: false,
+          retryAttempt: 0,
+          mountKey: prev.mountKey + 1
+        }));
+      };
+      window.addEventListener("online", this.onlineHandler);
+    }
   }
 
   componentDidCatch(error: Error): void {
@@ -343,11 +404,62 @@ class QueryErrorBoundary extends React.Component<
         error?.message || error
       );
     }
+    this.props.onErrorReset?.();
+    const delays = this.props.retryDelaysMs ?? DEFAULT_PROBE_RETRY_DELAYS_MS;
+    this.clearRetryTimer();
+    this.clearHealthyTimer();
+    this.ensureOnlineListener();
+    const attempt = this.state.retryAttempt;
+    if (attempt < delays.length) {
+      const delayMs = delays[attempt];
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        this.detachOnlineListener();
+        this.setState((prev) => ({
+          hasError: false,
+          retryAttempt: prev.retryAttempt + 1,
+          mountKey: prev.mountKey + 1
+        }));
+      }, delayMs);
+    }
+  }
+
+  componentDidUpdate(
+    _prevProps: QueryErrorBoundaryProps,
+    prevState: QueryErrorBoundaryState
+  ): void {
+    if (
+      prevState.hasError &&
+      !this.state.hasError &&
+      this.state.retryAttempt > 0
+    ) {
+      this.clearHealthyTimer();
+      const resetMs =
+        this.props.healthyResetMs ?? DEFAULT_PROBE_HEALTHY_RESET_MS;
+      this.healthyTimer = setTimeout(() => {
+        this.healthyTimer = null;
+        this.setState((prev) =>
+          prev.hasError || prev.retryAttempt === 0
+            ? null
+            : { retryAttempt: 0 }
+        );
+      }, resetMs);
+    }
+  }
+
+  componentWillUnmount(): void {
+    this.clearRetryTimer();
+    this.clearHealthyTimer();
+    this.detachOnlineListener();
   }
 
   render() {
     if (this.state.hasError) return null;
-    return this.props.children;
+    return (
+      <React.Fragment key={this.state.mountKey}>
+        {this.props.children}
+      </React.Fragment>
+    );
   }
 }
 
@@ -482,16 +594,25 @@ function VenueReviewsProbe({
 }
 
 function VenueIntentsProbe({
+  authenticated,
   onChange
 }: {
+  authenticated: boolean;
   onChange: (items: VenueIntentItem[]) => void;
 }) {
-  const data = useQuery(api.social.listMyIntents);
+  const data = useQuery(
+    api.social.listMyIntents,
+    authenticated ? {} : "skip"
+  );
   useEffect(() => {
+    if (!authenticated) {
+      onChange([]);
+      return;
+    }
     if (data !== undefined) {
       onChange(data as VenueIntentItem[]);
     }
-  }, [data, onChange]);
+  }, [authenticated, data, onChange]);
   return null;
 }
 
@@ -637,6 +758,41 @@ function ConvexConnectedShell(props: ShellProps) {
 
   const handleSelectActiveVenue = useCallback((venueId: string | null) => {
     setActiveVenueId(venueId);
+  }, []);
+
+  const resetAuthProviders = useCallback(() => {
+    setGoogleAuthEnabled(false);
+  }, []);
+  const resetSydneyCommunityVenues = useCallback(() => {
+    setLiveSydneyCommunityVenues([]);
+  }, []);
+  const resetMelbourneCommunityVenues = useCallback(() => {
+    setLiveMelbourneCommunityVenues([]);
+  }, []);
+  const resetLiveVenueStatuses = useCallback(() => {
+    setLiveVenueStatuses([]);
+  }, []);
+  const resetLiveVenueIntegrations = useCallback(() => {
+    setLiveVenueIntegrations({ integrations: [], reviews: [] });
+  }, []);
+  const resetLiveVenueMedia = useCallback(() => {
+    setLiveVenueMedia([]);
+  }, []);
+  const resetPushConfig = useCallback(() => {
+    setVapidPublicKey(null);
+    setPushEnabled(false);
+  }, []);
+  const resetLiveReviewStats = useCallback(() => {
+    setLiveReviewStats({});
+  }, []);
+  const resetLiveVenueReviews = useCallback(() => {
+    setLiveVenueReviews({ venueId: null, items: [] });
+  }, []);
+  const resetLiveIntents = useCallback(() => {
+    setLiveIntents([]);
+  }, []);
+  const resetLiveWaitByVenue = useCallback(() => {
+    setLiveWaitByVenue({});
   }, []);
 
   useEffect(() => {
@@ -809,7 +965,7 @@ function ConvexConnectedShell(props: ShellProps) {
     liveVenueMedia,
     liveReviewStats,
     liveVenueReviews,
-    liveIntents,
+    liveIntents: effectiveAuthenticated ? liveIntents : [],
     liveWaitByVenue,
     onSelectActiveVenue: handleSelectActiveVenue,
     onReportVenueWait: async (venueId, waitTier) => {
@@ -1266,25 +1422,40 @@ function ConvexConnectedShell(props: ShellProps) {
 
   return (
     <>
-      <QueryErrorBoundary label="social:authProviders">
+      <QueryErrorBoundary
+        label="social:authProviders"
+        onErrorReset={resetAuthProviders}
+      >
         <AuthProvidersProbe onChange={setGoogleAuthEnabled} />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="venues:listCommunityVenues:sydney">
+      <QueryErrorBoundary
+        label="venues:listCommunityVenues:sydney"
+        onErrorReset={resetSydneyCommunityVenues}
+      >
         <CommunityVenuesProbe
           city="sydney"
           onChange={setLiveSydneyCommunityVenues}
         />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="venues:listCommunityVenues:melbourne">
+      <QueryErrorBoundary
+        label="venues:listCommunityVenues:melbourne"
+        onErrorReset={resetMelbourneCommunityVenues}
+      >
         <CommunityVenuesProbe
           city="melbourne"
           onChange={setLiveMelbourneCommunityVenues}
         />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="venues:listLiveStatuses">
+      <QueryErrorBoundary
+        label="venues:listLiveStatuses"
+        onErrorReset={resetLiveVenueStatuses}
+      >
         <VenueStatusesProbe onChange={setLiveVenueStatuses} />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="venues:listVenueIntegrations">
+      <QueryErrorBoundary
+        label="venues:listVenueIntegrations"
+        onErrorReset={resetLiveVenueIntegrations}
+      >
         <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
       </QueryErrorBoundary>
       <QueryErrorBoundary label="social:listExportStats">
@@ -1301,29 +1472,47 @@ function ConvexConnectedShell(props: ShellProps) {
           onResolved={handleSharedListResolved}
         />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="social:listAllVenueMedia">
+      <QueryErrorBoundary
+        label="social:listAllVenueMedia"
+        onErrorReset={resetLiveVenueMedia}
+      >
         <VenueMediaProbe onChange={setLiveVenueMedia} />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="push:config">
+      <QueryErrorBoundary label="push:config" onErrorReset={resetPushConfig}>
         <PushConfigProbe
           authenticated={effectiveAuthenticated}
           onVapidChange={setVapidPublicKey}
           onStatusChange={setPushEnabled}
         />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="social:listVenueReviewStats">
+      <QueryErrorBoundary
+        label="social:listVenueReviewStats"
+        onErrorReset={resetLiveReviewStats}
+      >
         <VenueReviewStatsProbe onChange={setLiveReviewStats} />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="social:listVenueReviews">
+      <QueryErrorBoundary
+        label="social:listVenueReviews"
+        onErrorReset={resetLiveVenueReviews}
+      >
         <VenueReviewsProbe
           venueId={activeVenueId}
           onChange={setLiveVenueReviews}
         />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="social:listMyIntents">
-        <VenueIntentsProbe onChange={setLiveIntents} />
+      <QueryErrorBoundary
+        label="social:listMyIntents"
+        onErrorReset={resetLiveIntents}
+      >
+        <VenueIntentsProbe
+          authenticated={effectiveAuthenticated}
+          onChange={setLiveIntents}
+        />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="social:listLiveVenueWaits">
+      <QueryErrorBoundary
+        label="social:listLiveVenueWaits"
+        onErrorReset={resetLiveWaitByVenue}
+      >
         <VenueWaitReportsProbe onChange={setLiveWaitByVenue} />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />

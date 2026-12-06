@@ -210,6 +210,11 @@ import {
   inspectStoredConvexAuthTokens,
   performConvexSignOut
 } from "../src/lib/convex-signout.ts";
+import {
+  evaluateStorageOwnership,
+  planStorageOwnershipTransition,
+  writeAccountScopedStorage
+} from "../src/lib/storage-ownership.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -827,6 +832,31 @@ test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe
 
 test("convex/validation.ts mapGoogleOAuthProfile preserves email_verified and strips unsafe avatars", () => {
   assert.throws(() => mapGoogleOAuthProfile({ email: "a@uni.edu" }), /subject/i);
+  assert.throws(
+    () =>
+      mapGoogleOAuthProfile({
+        id: "legacy-only",
+        email: "a@uni.edu",
+        email_verified: true
+      }),
+    /subject/i
+  );
+  assert.throws(
+    () =>
+      mapGoogleOAuthProfile({
+        sub: "   ",
+        id: "legacy-only",
+        email: "a@uni.edu",
+        email_verified: true
+      }),
+    /subject/i
+  );
+
+  const verifiedNoEmail = mapGoogleOAuthProfile({
+    sub: "sub-no-email",
+    email_verified: true
+  });
+  assert.equal(verifiedNoEmail.emailVerified, false);
 
   const unverifiedFalse = mapGoogleOAuthProfile({
     sub: "sub-1",
@@ -3690,6 +3720,134 @@ test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signU
   );
   assert.equal(patched.length, 1);
 
+  // Returning OAuth subject with changed unverified email (or omitted emailVerified)
+  // must explicitly clear stale emailVerificationTime so the unverified email never inherits it.
+  const docsById = new Map([
+    [
+      "u_google",
+      { _id: "u_google", email: "old@uni.edu", emailVerificationTime: 12345 }
+    ],
+    [
+      "u_cred",
+      { _id: "u_cred", email: "cred-old@uni.edu", emailVerificationTime: 22222 }
+    ]
+  ]);
+  const scopedCtx = {
+    db: {
+      get: async (id) => docsById.get(id) ?? null,
+      patch: async (id, value) => {
+        patched.push({ id, value });
+      },
+      insert: async (table, value) => {
+        inserted.push({ table, value });
+        return `user-${inserted.length}`;
+      }
+    }
+  };
+
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: "u_google",
+    type: "oauth",
+    profile: {
+      email: "unverified-new@uni.edu",
+      emailVerified: false
+    }
+  });
+  const unverifiedPatch = patched[patched.length - 1].value;
+  assert.equal(unverifiedPatch.email, "unverified-new@uni.edu");
+  assert.equal("emailVerificationTime" in unverifiedPatch, true);
+  assert.equal(unverifiedPatch.emailVerificationTime, undefined);
+
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: "u_google",
+    type: "oauth",
+    profile: {
+      email: "omitted-flag@uni.edu"
+    }
+  });
+  const omittedFlagPatch = patched[patched.length - 1].value;
+  assert.equal(omittedFlagPatch.email, "omitted-flag@uni.edu");
+  assert.equal("emailVerificationTime" in omittedFlagPatch, true);
+  assert.equal(omittedFlagPatch.emailVerificationTime, undefined);
+
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: "u_google",
+    type: "oauth",
+    profile: {
+      email: "verified-new@uni.edu",
+      emailVerified: true
+    }
+  });
+  const verifiedOAuthPatch = patched[patched.length - 1].value;
+  assert.equal(verifiedOAuthPatch.email, "verified-new@uni.edu");
+  assert.equal(typeof verifiedOAuthPatch.emailVerificationTime, "number");
+
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: "u_cred",
+    type: "credentials",
+    profile: {
+      email: "cred-new@uni.edu",
+      emailVerified: true
+    }
+  });
+  const credChangePatch = patched[patched.length - 1].value;
+  assert.equal(credChangePatch.email, "cred-new@uni.edu");
+  assert.equal("emailVerificationTime" in credChangePatch, true);
+  assert.equal(credChangePatch.emailVerificationTime, undefined);
+
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: null,
+    type: "oauth",
+    profile: {
+      id: "sub-new",
+      email: "new@uni.edu",
+      name: "Member",
+      phone: undefined,
+      image: undefined,
+      emailVerified: true
+    }
+  });
+  const insertedRow = inserted[inserted.length - 1];
+  assert.equal(insertedRow.table, "users");
+  assert.equal(
+    Object.entries(insertedRow.value).every(([, v]) => v !== undefined),
+    true
+  );
+  assert.equal("phone" in insertedRow.value, false);
+  assert.equal("image" in insertedRow.value, false);
+  assert.equal("id" in insertedRow.value, false);
+
+  // Explicit undefined optional contact fields on existing OAuth user updates
+  // must be stripped rather than deleting stored phone/email while keeping verification timestamps.
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: "u_google",
+    type: "oauth",
+    profile: {
+      email: "same@uni.edu",
+      emailVerified: true,
+      phone: undefined
+    }
+  });
+  const keepPhonePatch = patched[patched.length - 1].value;
+  assert.equal("phone" in keepPhonePatch, false);
+  assert.equal("phoneVerificationTime" in keepPhonePatch, false);
+
+  await createOrUpdateIsolatedUser(scopedCtx, {
+    existingUserId: "u_google",
+    type: "oauth",
+    profile: {
+      email: undefined,
+      phone: "+61400000000",
+      phoneVerified: false
+    }
+  });
+  const unverifiedPhonePatch = patched[patched.length - 1].value;
+  assert.equal("email" in unverifiedPhonePatch, false);
+  assert.equal("emailVerificationTime" in unverifiedPhonePatch, false);
+  assert.equal(unverifiedPhonePatch.phone, "+61400000000");
+  assert.equal("phoneVerificationTime" in unverifiedPhonePatch, true);
+  assert.equal(unverifiedPhonePatch.phoneVerificationTime, undefined);
+
   const fullstackDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     ".."
@@ -5965,4 +6123,269 @@ test("multi-platform TikTok player/v1, IG /p/ posts, venue-media LRU/no-store, a
 
   assert.match(appSrc, /WG_STORAGE_KEYS\s*=\s*\[[\s\S]*"wg_venue_media_v1"/);
   assert.match(appSrc, /persistUserStorage\("wg_venue_media_v1"/);
+});
+
+test("storage-ownership.ts, SydneyTableApp.tsx, and ConvexBridge.tsx isolate offline/unauthenticated storage and reset failed probes", () => {
+  // Offline fallback mode must purge previously authenticated user storage
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: "user_A",
+      isLive: false,
+      authResolved: false,
+      userId: null
+    }),
+    "purge"
+  );
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: "local",
+      isLive: false,
+      authResolved: false,
+      userId: null
+    }),
+    "restore"
+  );
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: null,
+      isLive: false,
+      authResolved: false,
+      userId: null
+    }),
+    "restore"
+  );
+
+  // Live unresolved auth must defer storage hydration
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: "user_A",
+      isLive: true,
+      authResolved: false,
+      userId: null
+    }),
+    "defer"
+  );
+
+  // Live signed-out (resolved) must purge authenticated user storage and allow local/null
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: "user_A",
+      isLive: true,
+      authResolved: true,
+      userId: null
+    }),
+    "purge"
+  );
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: "local",
+      isLive: true,
+      authResolved: true,
+      userId: null
+    }),
+    "restore"
+  );
+
+  // Live signed-in must restore ONLY exact matching userId and purge mismatched/null/local
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: "user_A",
+      isLive: true,
+      authResolved: true,
+      userId: "user_A"
+    }),
+    "restore"
+  );
+  for (const mismatchOwner of ["local", "user_B", null]) {
+    assert.equal(
+      evaluateStorageOwnership({
+        owner: mismatchOwner,
+        isLive: true,
+        authResolved: true,
+        userId: "user_A"
+      }),
+      "purge"
+    );
+  }
+
+  const storageMap = new Map([
+    ["wg_storage_owner", "user_A"],
+    ["wg_calendar", "[{\"title\":\"Private\"}]"]
+  ]);
+  const fakeStorage = {
+    getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+    setItem: (k, v) => {
+      storageMap.set(k, String(v));
+    },
+    removeItem: (k) => {
+      storageMap.delete(k);
+    }
+  };
+  const keys = ["wg_saved", "wg_calendar", "wg_storage_owner"];
+
+  // Write during unresolved auth must NOT overwrite wg_storage_owner to "local"
+  const deferredWrite = writeAccountScopedStorage({
+    storage: fakeStorage,
+    keys,
+    key: "wg_saved",
+    value: ["bistecca"],
+    isLive: true,
+    authResolved: false,
+    userId: null
+  });
+  assert.deepEqual(deferredWrite, { written: false, purged: false });
+  assert.equal(fakeStorage.getItem("wg_storage_owner"), "user_A");
+  assert.equal(
+    evaluateStorageOwnership({
+      owner: fakeStorage.getItem("wg_storage_owner"),
+      isLive: true,
+      authResolved: true,
+      userId: null
+    }),
+    "purge"
+  );
+
+  // Offline fallback write by local session must purge user_A's keys before writing "local"
+  const offlineWrite = writeAccountScopedStorage({
+    storage: fakeStorage,
+    keys,
+    key: "wg_saved",
+    value: ["single-o"],
+    isLive: false,
+    authResolved: false,
+    userId: null
+  });
+  assert.deepEqual(offlineWrite, { written: true, purged: true });
+  assert.equal(fakeStorage.getItem("wg_calendar"), null);
+  assert.equal(fakeStorage.getItem("wg_saved"), JSON.stringify(["single-o"]));
+  assert.equal(fakeStorage.getItem("wg_storage_owner"), "local");
+
+  // Transient unresolved live auth (user_A -> null/unresolved -> user_A) must NEVER erase user_A's storage
+  const transientDefer = planStorageOwnershipTransition({
+    owner: "user_A",
+    hasAnyStoredKey: true,
+    isLive: true,
+    authResolved: false,
+    curUserId: null,
+    prevResolvedUserId: "user_A",
+    hydratedOwner: "user_A"
+  });
+  assert.deepEqual(transientDefer, {
+    action: "defer",
+    clearExisting: false,
+    stampOwner: null,
+    nextPrevUserId: "user_A",
+    nextHydratedOwner: "user_A"
+  });
+
+  const reResolvedUserA = planStorageOwnershipTransition({
+    owner: "user_A",
+    hasAnyStoredKey: true,
+    isLive: true,
+    authResolved: true,
+    curUserId: "user_A",
+    prevResolvedUserId: transientDefer.nextPrevUserId,
+    hydratedOwner: transientDefer.nextHydratedOwner
+  });
+  assert.deepEqual(reResolvedUserA, {
+    action: "noop",
+    clearExisting: false,
+    stampOwner: "user_A",
+    nextPrevUserId: "user_A",
+    nextHydratedOwner: "user_A"
+  });
+
+  // Resolving signed out AFTER transient defer MUST purge user_A's storage
+  const resolvedSignedOut = planStorageOwnershipTransition({
+    owner: "user_A",
+    hasAnyStoredKey: true,
+    isLive: true,
+    authResolved: true,
+    curUserId: null,
+    prevResolvedUserId: transientDefer.nextPrevUserId,
+    hydratedOwner: transientDefer.nextHydratedOwner
+  });
+  assert.deepEqual(resolvedSignedOut, {
+    action: "noop",
+    clearExisting: true,
+    stampOwner: null,
+    nextPrevUserId: null,
+    nextHydratedOwner: "local"
+  });
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+
+  assert.match(appSrc, /planStorageOwnershipTransition\(/);
+  assert.match(appSrc, /writeAccountScopedStorage\(/);
+  assert.match(
+    appSrc,
+    /onMatchedVenueSave=[\s\S]*?if\s*\(convex\?\.isLive\s*&&\s*!convex\.authResolved\)/
+  );
+  const restoreFnMatch = appSrc.match(
+    /const restoreAccountScopedStorage = useCallback\([\s\S]*?\[datasetsByCity\]\s*\);/
+  );
+  assert.ok(restoreFnMatch, "restoreAccountScopedStorage must exist");
+  for (const k of [
+    "wg_intents",
+    "wg_visit_prompts",
+    "wg_review_alerts",
+    "wg_disliked",
+    "wg_taste_prefs",
+    "wg_wait_reports",
+    "wg_calendar",
+    "wg_venue_media_v1"
+  ]) {
+    assert.ok(
+      restoreFnMatch[0].includes(`"${k}"`),
+      `${k} must be restored inside restoreAccountScopedStorage`
+    );
+  }
+  const mountDeepLinkMatch = appSrc.match(
+    /\/\/ Hydrate URL deep-links[\s\S]*?\n\s*\}, \[\]\);/
+  );
+  assert.ok(mountDeepLinkMatch, "URL deep-link mount useEffect must exist");
+  assert.doesNotMatch(
+    mountDeepLinkMatch[0],
+    /safeReadStorageJson\(|readLocalImportedMedia\(|"wg_calendar"|"wg_venue_media_v1"|"wg_intents"|"wg_visit_prompts"|"wg_review_alerts"|"wg_disliked"|"wg_taste_prefs"|"wg_wait_reports"/
+  );
+  assert.doesNotMatch(appSrc, /localStorage\.setItem\("wg_tried"/);
+
+  for (const probeLabel of [
+    "social:authProviders",
+    "venues:listCommunityVenues:sydney",
+    "venues:listCommunityVenues:melbourne",
+    "venues:listLiveStatuses",
+    "venues:listVenueIntegrations",
+    "social:listAllVenueMedia",
+    "push:config",
+    "social:listVenueReviewStats",
+    "social:listVenueReviews",
+    "social:listMyIntents",
+    "social:listLiveVenueWaits"
+  ]) {
+    const escaped = probeLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(
+      bridgeSrc,
+      new RegExp(`<QueryErrorBoundary\\s+label="${escaped}"[\\s\\S]*?onErrorReset=\\{`)
+    );
+  }
+  assert.match(
+    bridgeSrc,
+    /api\.social\.listMyIntents,\s*\n\s*authenticated \? \{\} : "skip"/
+  );
+  assert.match(
+    bridgeSrc,
+    /<VenueIntentsProbe\s*\n\s*authenticated=\{effectiveAuthenticated\}/
+  );
 });
