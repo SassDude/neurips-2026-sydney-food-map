@@ -37,9 +37,10 @@ import build_site
 TWITTER_EPOCH_MS = 1288834974657
 DEFAULT_LOOKBACK_DAYS = 10
 
-VALID_X_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
-VALID_TWEET_ID_RE = re.compile(r"^\d{1,25}$")
+VALID_X_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$", re.ASCII)
+VALID_TWEET_ID_RE = re.compile(r"^[0-9]{1,20}$", re.ASCII)
 X_API_V2_PREFIX = "https://api.twitter.com/2/"
+MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024
 
 SATIRE_PATTERNS = [
     r"\bmcdonald'?s\b.*\bmacca'?s\b.*\bfine dining\b",
@@ -142,13 +143,17 @@ def normalize_handle(handle: str) -> str:
 
 
 def snowflake_to_utc(tid: str) -> datetime.datetime | None:
-    if not str(tid).isdigit():
+    s = str(tid or "")
+    if not (s.isascii() and s.isdigit()):
         return None
-    val = int(tid)
+    val = int(s)
     if val < (1 << 22):
         return None
     ts_ms = (val >> 22) + TWITTER_EPOCH_MS
-    return datetime.datetime.fromtimestamp(ts_ms / 1000.0, tz=datetime.timezone.utc)
+    try:
+        return datetime.datetime.fromtimestamp(ts_ms / 1000.0, tz=datetime.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def extract_tweet_id_from_url(url: str) -> str | None:
@@ -163,15 +168,17 @@ def is_satire(text: str) -> bool:
 
 def _is_safe_external_http_url(raw: str, include_tco: bool = False) -> bool:
     """Allow only public http/https URLs without credentials, loopback, link-local, or X hosts."""
+    if not isinstance(raw, str) or any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        return False
     try:
         parsed = urllib.parse.urlparse(raw)
     except Exception:
         return False
     if parsed.scheme.lower() not in ("http", "https"):
         return False
-    if parsed.username or parsed.password:
+    if parsed.username or parsed.password or "\\" in (parsed.netloc or ""):
         return False
-    host = (parsed.hostname or "").lower().strip("[]")
+    host = (parsed.hostname or "").lower().strip("[]").rstrip(".")
     if not host or host in X_INTERNAL_HOSTS or host in LOCAL_BLOCKED_HOSTS:
         return False
     if host.endswith(".local") or host.endswith(".localhost") or host.endswith(".internal"):
@@ -182,15 +189,17 @@ def _is_safe_external_http_url(raw: str, include_tco: bool = False) -> bool:
         return False
     try:
         addr = ipaddress.ip_address(host)
-        if (
-            addr.is_loopback
-            or addr.is_private
-            or addr.is_link_local
-            or addr.is_reserved
-            or addr.is_multicast
-            or addr.is_unspecified
-        ):
-            return False
+        mapped = getattr(addr, "ipv4_mapped", None)
+        for check_ip in (addr, mapped):
+            if check_ip is not None and (
+                check_ip.is_loopback
+                or check_ip.is_private
+                or check_ip.is_link_local
+                or check_ip.is_reserved
+                or check_ip.is_multicast
+                or check_ip.is_unspecified
+            ):
+                return False
     except ValueError:
         pass
     return True
@@ -292,7 +301,11 @@ def _x_api_get(url: str, bearer_token: str) -> dict | None:
     )
     try:
         with NO_REDIRECT_OPENER.open(req, timeout=20) as r:
-            return json.loads(r.read().decode("utf-8"))
+            raw_bytes = r.read(MAX_API_RESPONSE_BYTES + 1)
+            if len(raw_bytes) > MAX_API_RESPONSE_BYTES:
+                print(f"X API response exceeded {MAX_API_RESPONSE_BYTES} byte limit for {url[:80]}")
+                return None
+            return json.loads(raw_bytes.decode("utf-8"))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="ignore")[:300]
         print(f"X API HTTP {e.code} for {url[:80]}: {body}")
@@ -304,10 +317,13 @@ def _x_api_get(url: str, bearer_token: str) -> dict | None:
 
 def _parse_x_api_payload(payload: dict) -> list[dict]:
     users = {}
-    for u in payload.get("includes", {}).get("users", []):
-        users[u["id"]] = u.get("username", "unknown")
+    includes = payload.get("includes") or {}
+    if isinstance(includes, dict):
+        for u in includes.get("users") or []:
+            if isinstance(u, dict) and "id" in u:
+                users[u["id"]] = u.get("username", "unknown")
     out = []
-    for t in payload.get("data", []):
+    for t in payload.get("data") or []:
         tid = str(t["id"])
         uname = users.get(t.get("author_id"), "unknown")
         identity = sanitize_x_identity(uname, tid)

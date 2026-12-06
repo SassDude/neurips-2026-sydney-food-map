@@ -12,7 +12,12 @@ import {
   validatePublicHttpTarget
 } from "../src/lib/ssrf.ts";
 import { IcsBudgetError, MAX_PARSED_EVENTS, parseIcsText } from "../src/lib/ics.ts";
-import { checkRateLimit, getClientIp } from "../src/lib/rate-limit.ts";
+import {
+  checkRateLimit,
+  checkRateLimitDistributed,
+  getClientIp,
+  resetRateLimitBucketsForTests
+} from "../src/lib/rate-limit.ts";
 import {
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
@@ -21,7 +26,8 @@ import {
   isSafeXCitationUrl,
   normalizeConvexUrl,
   parseSocialUrl,
-  parseSupportedSocialPost
+  parseSupportedSocialPost,
+  toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
 import {
   resolveCatalogArea,
@@ -40,19 +46,33 @@ import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
+  createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
+  escapeHtmlBasic,
+  generateNumericOtp,
   isValidCommunityCoords,
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
   mapGoogleOAuthProfile,
+  normalizeOtpCode,
+  resolveResendFromAddress,
   sanitizeCommunitySourceUrl,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
   validateSeatsTotal,
   validateSnapshotImageUrl,
   validateStartsAtIso,
-  validateVenueIds
+  validateVenueIds,
+  wrapUniformResetAuthorize
 } from "../convex/validation.ts";
+import { formatAuthError } from "../src/lib/auth-errors.ts";
+import { formatCommunityVenueError } from "../src/lib/convex-errors.ts";
+import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
+import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
+import {
+  configDefaults,
+  materializeProvider
+} from "../node_modules/@convex-dev/auth/dist/server/provider_utils.js";
 
 test("ssrf.ts blocks private, loopback, metadata, NAT64, and IPv4-mapped IPv6 addresses", async () => {
   const blockedIps = [
@@ -133,7 +153,9 @@ test("ssrf.ts blocks private, loopback, metadata, NAT64, and IPv4-mapped IPv6 ad
   );
 });
 
-test("rate-limit.ts gates proxy headers by environment and enforces sliding-window LRU", () => {
+test("rate-limit.ts gates proxy headers by environment and enforces sliding-window LRU + KV fixed-window pipeline", async () => {
+  resetRateLimitBucketsForTests();
+
   const vercelReq = new Request("https://wheresgood.food/api/parse-ics", {
     headers: {
       "x-forwarded-for": "1.2.3.4",
@@ -161,18 +183,65 @@ test("rate-limit.ts gates proxy headers by environment and enforces sliding-wind
   assert.equal(checkRateLimit(key, 2, 1000, 1101).allowed, true);
 
   // Verify LRU eviction refreshes recently accessed keys
+  resetRateLimitBucketsForTests();
   const base = Date.now();
   const kA = `lru-a-${base}`;
   const kB = `lru-b-${base}`;
   const kC = `lru-c-${base}`;
   assert.equal(checkRateLimit(kA, 2, 1000, 10, 2).allowed, true);
+  // Saturate kB (2/2) so eviction is distinguishable from retaining its hits
   assert.equal(checkRateLimit(kB, 2, 1000, 20, 2).allowed, true);
-  // Touch kA again so kB becomes least recently used
+  assert.equal(checkRateLimit(kB, 2, 1000, 25, 2).allowed, true);
+  // Touch kA again (2/2) so kB becomes least recently used
   assert.equal(checkRateLimit(kA, 2, 1000, 30, 2).allowed, true);
-  // Adding kC with maxKeys=2 evicts kB, while kA retains its 2/2 count and rejects next hit
+  // Adding kC with maxKeys=2 evicts kB while kA stays blocked
   assert.equal(checkRateLimit(kC, 2, 1000, 40, 2).allowed, true);
   assert.equal(checkRateLimit(kA, 2, 1000, 50, 2).allowed, false);
+  // Since kB was evicted, its prior 2/2 count is gone and its next hit is allowed
   assert.equal(checkRateLimit(kB, 2, 1000, 60, 2).allowed, true);
+
+  // Verify distributed KV / Upstash pipeline limiting and fallback behavior
+  let seenUrl = "";
+  let seenAuth = "";
+  let seenBody = "";
+  const kvOk = await checkRateLimitDistributed("parse-ics:1.2.3.4", 2, 60_000, {
+    now: 65_000,
+    kvUrl: "https://kv.example.test/",
+    kvToken: "tok-123",
+    fetchImpl: async (url, init) => {
+      seenUrl = String(url);
+      seenAuth = new Headers(init?.headers).get("Authorization") || "";
+      seenBody = String(init?.body || "");
+      return new Response(JSON.stringify([{ result: 3 }, { result: 1 }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+  });
+  assert.equal(seenUrl, "https://kv.example.test/pipeline");
+  assert.equal(seenAuth, "Bearer tok-123");
+  assert.equal(seenBody.includes("wg:rl:parse-ics:1.2.3.4:1"), true);
+  assert.equal(kvOk.allowed, false);
+  assert.equal(kvOk.retryAfterSec, 55);
+
+  // Non-200 or network error falls back cleanly to local in-memory limiter
+  resetRateLimitBucketsForTests();
+  const fallback1 = await checkRateLimitDistributed("kv-fallback:9.9.9.9", 1, 60_000, {
+    now: 1000,
+    kvUrl: "https://kv.example.test",
+    kvToken: "tok-123",
+    fetchImpl: async () => new Response("err", { status: 500 })
+  });
+  const fallback2 = await checkRateLimitDistributed("kv-fallback:9.9.9.9", 1, 60_000, {
+    now: 1001,
+    kvUrl: "https://kv.example.test",
+    kvToken: "tok-123",
+    fetchImpl: async () => {
+      throw new Error("network down");
+    }
+  });
+  assert.equal(fallback1.allowed, true);
+  assert.equal(fallback2.allowed, false);
 });
 
 test("ssrf.ts readStreamTextBounded rejects oversized streamed responses", async () => {
@@ -253,6 +322,19 @@ test("url-safety.ts rejects script URIs, spoofed social hosts, and unapproved sn
   assert.equal(isSafeXCitationUrl("@alice", "https://x.com/bob/status/12345"), false);
   assert.equal(isSafeXCitationUrl("@alice", "https://evil.example/alice/status/12345"), false);
   assert.equal(isSafeXCitationUrl("@alice", "https://x.com/alice/likes"), false);
+
+  assert.equal(
+    toSafeXCitationUrl("@alice", "http://twitter.com/Alice/status/12345?s=20#frag"),
+    "https://x.com/Alice/status/12345"
+  );
+  assert.equal(
+    toSafeXCitationUrl("@alice", "https://x.com/alice?x=/status/12345"),
+    "https://x.com/alice"
+  );
+  assert.equal(
+    toSafeXCitationUrl("@alice", "https://user:pass@x.com/alice/status/12345"),
+    null
+  );
 });
 
 test("catalog-filters.ts rejects unknown creators and substring matches", () => {
@@ -337,12 +419,113 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     Object.values(STATIC_MEETUP_CAPACITIES).every((cap) => cap === 120),
     true
   );
-  assert.equal(CLAIMABLE_VENUE_IDS.size, 145);
+  assert.equal(CLAIMABLE_VENUE_IDS.size, 218);
   assert.equal(CLAIMABLE_VENUE_IDS.has("single-o"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("banh-mi-district"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
+  assert.equal(CLAIMABLE_VENUE_IDS.has("leible-coffee"), true);
+  assert.equal(CLAIMABLE_VENUE_IDS.has("babas-place"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
+
+  const otp = generateNumericOtp(8);
+  assert.match(otp, /^\d{8}$/);
+  assert.throws(() => generateNumericOtp(4), /between 6 and 12/i);
+  assert.equal(normalizeOtpCode(" 1234 5678 "), "12345678");
+  assert.throws(() => normalizeOtpCode("1234abcd"), /8-digit/i);
+  assert.equal(
+    resolveResendFromAddress("  wheresgood.food  "),
+    "wheresgood.food <auth@wheresgood.food>"
+  );
+  assert.equal(
+    resolveResendFromAddress("evil.example>\r\nBcc: victim@example.com"),
+    "wheresgood.food <auth@wheresgood.food>"
+  );
+  assert.equal(
+    escapeHtmlBasic(`<script>"test" & 'ok'</script>`),
+    "&lt;script&gt;&quot;test&quot; &amp; &#39;ok&#39;&lt;/script&gt;"
+  );
+});
+
+test("convex/auth.ts wrapUniformResetAuthorize survives materializeProvider and enforces uniform reset handling", async () => {
+  const verifyProvider = Email({
+    id: "resend-otp-verify",
+    sendVerificationRequest: async () => {}
+  });
+  const resetProvider = Email({
+    id: "resend-otp-reset",
+    sendVerificationRequest: async () => {}
+  });
+  const basePassword = Password({
+    profile(params) {
+      const email = validateEmail(params.email);
+      params.email = email;
+      return { email };
+    },
+    verify: verifyProvider,
+    reset: resetProvider
+  });
+
+  const preCheckedResetCtx = new WeakSet();
+  const preCheckedVerifyCtx = new WeakSet();
+  let rlCalls = 0;
+  let blockNext = false;
+
+  const wrapped = wrapUniformResetAuthorize(basePassword, {
+    consumeRateLimit: async () => {
+      rlCalls += 1;
+      if (blockNext) {
+        return { allowed: false, retryAfterSec: 29 };
+      }
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    preCheckedResetCtx,
+    preCheckedVerifyCtx,
+    unknownEmailPaddingMs: 0
+  });
+
+  const materialized = materializeProvider(wrapped);
+  assert.equal(materialized.id, "password");
+  assert.equal(materialized.authorize, wrapped.authorize);
+  assert.equal(materialized.options.authorize, wrapped.authorize);
+
+  const defaults = configDefaults({ providers: [wrapped] });
+  assert.deepEqual(
+    defaults.extraProviders.map((p) => p.id),
+    ["resend-otp-reset", "resend-otp-verify"]
+  );
+
+  // Non-reset flows delegate to the real Password authorize (NOT the () => null placeholder)
+  await assert.rejects(
+    () => materialized.authorize({ flow: "signIn", email: "Alice@Example.com" }, {}),
+    /Missing `password` param/i
+  );
+
+  // Unknown-email reset consumes rate-limit BEFORE retrieveAccount and returns null instead of InvalidAccountId
+  let storeCalls = 0;
+  const fakeCtx = {
+    runMutation: async () => {
+      storeCalls += 1;
+      return "InvalidAccountId";
+    }
+  };
+  const unknownResetRes = await materialized.authorize(
+    { flow: "reset", email: "Nobody@Example.com" },
+    fakeCtx
+  );
+  assert.equal(unknownResetRes, null);
+  assert.equal(rlCalls, 1);
+  assert.equal(storeCalls, 1);
+  assert.equal(preCheckedResetCtx.has(fakeCtx), false);
+
+  // Cooldown/rate-limit rejects before retrieveAccount is even invoked
+  blockNext = true;
+  await assert.rejects(
+    () => materialized.authorize({ flow: "reset", email: "Nobody@Example.com" }, fakeCtx),
+    /Please wait 29s/i
+  );
+  assert.equal(rlCalls, 2);
+  assert.equal(storeCalls, 1);
 });
 
 test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
@@ -575,6 +758,256 @@ test("vercel-build.mjs fails fast on Vercel production without CONVEX_DEPLOY_KEY
       /Refusing Vercel production build without CONVEX_DEPLOY_KEY/
     );
   }
+});
+
+test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signUp from verified OAuth users", async () => {
+  const patched = [];
+  const inserted = [];
+  const fakeCtx = {
+    db: {
+      patch: async (id, value) => {
+        patched.push({ id, value });
+      },
+      insert: async (table, value) => {
+        inserted.push({ table, value });
+        return `user-${inserted.length}`;
+      }
+    }
+  };
+
+  // Unverified credentials signUp must always insert a new user without emailVerificationTime
+  // and must never patch or link into an existing verified Google user by email.
+  const credUserId = await createOrUpdateIsolatedUser(fakeCtx, {
+    existingUserId: null,
+    type: "credentials",
+    profile: {
+      id: "spoof-id",
+      email: "victim@google.com",
+      name: "Attacker",
+      emailVerified: true,
+      phoneVerified: true
+    }
+  });
+  assert.equal(credUserId, "user-1");
+  assert.equal(patched.length, 0);
+  assert.deepEqual(inserted[0], {
+    table: "users",
+    value: { email: "victim@google.com", name: "Attacker" }
+  });
+
+  // New OAuth user sets emailVerificationTime when verified and isolates from existing password users.
+  const oauthUserId = await createOrUpdateIsolatedUser(fakeCtx, {
+    existingUserId: null,
+    type: "oauth",
+    profile: {
+      email: "victim@google.com",
+      name: "Real Victim",
+      emailVerified: true
+    }
+  });
+  assert.equal(oauthUserId, "user-2");
+  assert.equal(inserted[1].value.email, "victim@google.com");
+  assert.equal(typeof inserted[1].value.emailVerificationTime, "number");
+
+  // OTP verification updates ONLY the password account's own existingUserId.
+  const verifiedId = await createOrUpdateIsolatedUser(fakeCtx, {
+    existingUserId: "u_pw",
+    type: "verification",
+    profile: {
+      email: "member@uni.edu",
+      emailVerified: true
+    }
+  });
+  assert.equal(verifiedId, "u_pw");
+  assert.equal(patched.length, 1);
+  assert.equal(patched[0].id, "u_pw");
+  assert.equal(patched[0].value.email, "member@uni.edu");
+  assert.equal(patched[0].value.name, undefined);
+  assert.equal(typeof patched[0].value.emailVerificationTime, "number");
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const authSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "auth.ts"),
+    "utf8"
+  );
+  assert.match(authSrc, /createOrUpdateUser\s*\(/);
+  assert.match(authSrc, /createOrUpdateIsolatedUser\s*\(/);
+});
+
+test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumeration bypasses", async () => {
+  const seenParams = [];
+  const fakeProvider = {
+    authorize: async (params, ctx) => {
+      seenParams.push({ ...params });
+      if (params.flow === "reset" && "code" in params && params.code !== undefined) {
+        throw new Error("Should have stripped code on reset flow");
+      }
+      if (ctx.unknownAccount) {
+        throw new Error("InvalidAccountId");
+      }
+      return null;
+    },
+    options: {}
+  };
+  fakeProvider.options.authorize = fakeProvider.authorize;
+
+  const preCheckedResetCtx = new WeakSet();
+  const preCheckedVerifyCtx = new WeakSet();
+  const wrapped = wrapUniformResetAuthorize(fakeProvider, {
+    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    preCheckedResetCtx,
+    preCheckedVerifyCtx,
+    unknownEmailPaddingMs: 0
+  });
+
+  // 1. flow: "reset" with injected params.code strips code and hides InvalidAccountId
+  const resetRes = await wrapped.authorize(
+    { flow: "reset", email: "Nobody@Example.com", code: "00000000" },
+    { unknownAccount: true }
+  );
+  assert.equal(resetRes, null);
+  assert.equal("code" in seenParams[0], false);
+
+  // 2. flow: "email-verification" with undefined/null/empty/whitespace code treats as resend
+  for (const blank of [undefined, null, "", "   "]) {
+    const idxBefore = seenParams.length;
+    const res = await wrapped.authorize(
+      { flow: "email-verification", email: "Nobody@Example.com", code: blank },
+      { unknownAccount: true }
+    );
+    assert.equal(res, null);
+    assert.equal("code" in seenParams[idxBefore], false);
+  }
+
+  // 3. Code verification flows normalize InvalidAccountId into "Could not verify code"
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000" },
+        { unknownAccount: true }
+      ),
+    /^Error: Could not verify code$/
+  );
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "email-verification", email: "Nobody@Example.com", code: "00000000" },
+        { unknownAccount: true }
+      ),
+    /^Error: Could not verify code$/
+  );
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678 },
+        { unknownAccount: false }
+      ),
+    /^Error: Could not verify code$/
+  );
+});
+
+test("convex/auth.ts and authHelpers.ts isolate recipient throttling from global send quota", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const helpersSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "authHelpers.ts"),
+    "utf8"
+  );
+  const authSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "auth.ts"),
+    "utf8"
+  );
+  assert.match(helpersSrc, /v\.literal\("recipient"\)[\s\S]*v\.literal\("global"\)[\s\S]*v\.literal\("both"\)/);
+  assert.match(authSrc, /scope:\s*"recipient"/);
+  assert.match(authSrc, /preCheckedSet\.has\(ctx\)[\s\S]*scope:\s*"global"/);
+  assert.match(authSrc, /global cap reached; suppressing uniform send/);
+  assert.match(authSrc, /scope:\s*"both"/);
+});
+
+test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId enumeration across modes", () => {
+  assert.equal(
+    formatAuthError({ data: "Password must be between 10 and 128 characters." }, "signUp"),
+    "Password must be between 10 and 128 characters."
+  );
+  assert.equal(
+    formatAuthError(
+      new Error(
+        '[CONVEX A(auth:signIn)] [Request ID: req123] Server Error\nUncaught ConvexError: "Password must be between 10 and 128 characters." Called by client\n    at handler (convex/auth.ts:175:13)'
+      ),
+      "reset-verification"
+    ),
+    "Password must be between 10 and 128 characters."
+  );
+
+  const invalidAccErr = new Error("Uncaught Error: InvalidAccountId Called by client");
+  assert.match(formatAuthError(invalidAccErr, "verify-email"), /verification code is invalid or expired/i);
+  assert.match(formatAuthError(invalidAccErr, "reset-verification"), /reset code is invalid or expired/i);
+  assert.match(formatAuthError(invalidAccErr, "forgot-password"), /Unable to send a reset code right now/i);
+  assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
+  assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
+});
+
+test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation messages and production logging guard", () => {
+  assert.equal(
+    formatCommunityVenueError({
+      data: "Rate limit reached. You can submit up to 3 spots per hour.",
+      message:
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req1] Server Error\nUncaught ConvexError: "Rate limit reached. You can submit up to 3 spots per hour." Called by client'
+    }),
+    "Rate limit reached. You can submit up to 3 spots per hour."
+  );
+
+  assert.equal(
+    formatCommunityVenueError(
+      new Error(
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req2] Server Error\nUncaught ConvexError: "Coordinates must be valid and within sydney." Called by client\n    at handler (convex/venues.ts:482:13)'
+      )
+    ),
+    "Coordinates must be valid and within sydney."
+  );
+
+  assert.match(
+    formatCommunityVenueError(
+      new Error("[CONVEX M(venues:submitCommunityVenue)] [Request ID: req3] Server Error")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+  assert.match(
+    formatCommunityVenueError(
+      new Error("Could not find public function for 'venues:submitCommunityVenue'")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+
+  const submitMatch = venuesSrc.match(
+    /export const submitCommunityVenue = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(submitMatch, "submitCommunityVenue definition must exist");
+  assert.match(venuesSrc, /import\s*\{\s*ConvexError,\s*v\s*\}\s*from\s*"convex\/values"/);
+  assert.match(submitMatch[1], /throw new ConvexError\(/);
+  assert.doesNotMatch(submitMatch[1], /throw new Error\(/);
+  assert.match(
+    bridgeSrc,
+    /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
+  );
 });
 
 test("external-links.ts generates place-based Google Maps & TikTok Places URLs and UI copy matches", () => {

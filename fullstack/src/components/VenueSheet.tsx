@@ -17,7 +17,7 @@ import {
   getSydneyOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
-import { isSafeEmbedUrl, isSafeHttpUrl, isSafeXCitationUrl } from "@/lib/url-safety";
+import { isSafeEmbedUrl, isSafeHttpUrl, toSafeXCitationUrl } from "@/lib/url-safety";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -999,16 +999,20 @@ export function VenueSheet({
                     >
                       {h.handle}
                     </button>
-                    {isSafeXCitationUrl(h.handle, h.url) && (
-                      <a
-                        href={h.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] text-accent underline"
-                      >
-                        {h.url.includes("/status/") ? "post" : "profile"}
-                      </a>
-                    )}
+                    {(() => {
+                      const citationUrl = toSafeXCitationUrl(h.handle, h.url);
+                      if (!citationUrl) return null;
+                      return (
+                        <a
+                          href={citationUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] text-accent underline"
+                        >
+                          {citationUrl.includes("/status/") ? "post" : "profile"}
+                        </a>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>

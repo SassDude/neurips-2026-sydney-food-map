@@ -165,7 +165,80 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "city-extra",
   "pancakes-on-the-rocks",
   "harrys-cafe-de-wheels",
-  "ooshman-waterloo"
+  "ooshman-waterloo",
+  "adelaides-kitchen",
+  "ap-place-cbd",
+  "axil-coffee-surry-hills",
+  "babas-place",
+  "bar-conte",
+  "batch-brewing-darling-square",
+  "bessies-and-almas",
+  "beta-coffee",
+  "cairo-takeaway",
+  "cantina-ok",
+  "city-oltra",
+  "clam-bar",
+  "deluca-coffee",
+  "diggy-doos",
+  "double-tap-coffee",
+  "dumpling-and-noodle-house",
+  "erciyes-surry-hills",
+  "fabbrica-pasta-shop",
+  "funkis-koket",
+  "gogyo-surry-hills",
+  "good-ways-deli",
+  "grandfathers-cbd",
+  "gumption",
+  "gyokuu-fish-market",
+  "kaska-darlinghurst",
+  "kiddo-coffee",
+  "leible-coffee",
+  "lmassif-cave",
+  "lord-wolseley-hotel",
+  "mamak-haymarket",
+  "mecca-coffee",
+  "medan-ciak",
+  "mishys-surry-hills",
+  "my-flower-man",
+  "nichi-getsu-do",
+  "ona-coffee-marrickville",
+  "one-another-newtown",
+  "only-coffee-project",
+  "opera-bar",
+  "outta-coffee",
+  "overflow-room",
+  "pablo-and-rustys",
+  "paradiso-potts-point",
+  "parami-cbd",
+  "pieno-surry-hills",
+  "pina-potts-point",
+  "pj-obriens",
+  "porkfat-haymarket",
+  "primary-coffee",
+  "ragazzi-wine-pasta",
+  "sakura-house",
+  "sample-coffee",
+  "september-cafe",
+  "sit-marrickville",
+  "sonoma-bakery",
+  "soulmate-coffee",
+  "south-dowling-sandwiches",
+  "stitch-coffee",
+  "superfreak",
+  "the-caterpillar-club",
+  "the-clock-hotel",
+  "the-cricketers-arms",
+  "the-dolphin-hotel",
+  "the-duke-of-clarence",
+  "the-glenmore",
+  "the-hero-of-waterloo",
+  "the-lord-nelson",
+  "the-old-fitz",
+  "tios-cerveceria",
+  "tobys-estate-chippendale",
+  "vin-cenzos",
+  "wine-bar-at-the-international",
+  "yok-yor-thai-food-factory"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [
@@ -405,6 +478,200 @@ export function validateVenueIds(ids: string[], maxCount = 100): string[] {
   return clean;
 }
 
+const RESEND_DOMAIN_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+
+export function generateNumericOtp(length = 8): string {
+  if (!Number.isInteger(length) || length < 6 || length > 12) {
+    throw new Error("OTP length must be between 6 and 12 digits.");
+  }
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== "function") {
+    throw new Error("Secure random generator is unavailable.");
+  }
+  const maxUnbiased = Math.floor(0x100000000 / 10) * 10;
+  const buf = new Uint32Array(length);
+  let digits = "";
+  while (digits.length < length) {
+    cryptoObj.getRandomValues(buf);
+    for (let i = 0; i < buf.length && digits.length < length; i += 1) {
+      if (buf[i] < maxUnbiased) {
+        digits += String(buf[i] % 10);
+      }
+    }
+  }
+  return digits;
+}
+
+export function resolveResendFromAddress(rawDomain?: string | null): string {
+  const cleaned = String(rawDomain ?? "").trim().toLowerCase();
+  const domain =
+    cleaned && cleaned.length <= 253 && RESEND_DOMAIN_RE.test(cleaned)
+      ? cleaned
+      : "wheresgood.food";
+  return `wheresgood.food <auth@${domain}>`;
+}
+
+export function escapeHtmlBasic(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function normalizeOtpCode(raw: unknown): string {
+  const cleaned = String(raw ?? "").replace(/\s+/g, "");
+  if (!/^\d{8}$/.test(cleaned)) {
+    throw new Error("Please enter the 8-digit code from your email.");
+  }
+  return cleaned;
+}
+
+export interface PasswordAuthorizeProviderLike<TAuthorize> {
+  authorize: TAuthorize;
+  options?: { authorize?: TAuthorize } & Record<string, unknown>;
+}
+
+/**
+ * Wrap a `@convex-dev/auth` Credentials/Password provider while ensuring the
+ * wrapped `authorize` handler survives `providerDefaults` (`merge(provider, provider.options)`)
+ * and delegates to the inner `options.authorize` implementation rather than the
+ * outer `async () => null` placeholder.
+ */
+export function wrapPasswordAuthorize<
+  TAuthorize extends (...args: never[]) => unknown,
+  TProvider extends PasswordAuthorizeProviderLike<TAuthorize>
+>(
+  baseProvider: TProvider,
+  wrap: (realAuthorize: TAuthorize) => TAuthorize
+): TProvider {
+  const realAuthorize =
+    baseProvider.options && typeof baseProvider.options.authorize === "function"
+      ? baseProvider.options.authorize
+      : baseProvider.authorize;
+  const wrappedAuthorize = wrap(realAuthorize);
+  if (baseProvider.options && typeof baseProvider.options === "object") {
+    return {
+      ...baseProvider,
+      authorize: wrappedAuthorize,
+      options: {
+        ...baseProvider.options,
+        authorize: wrappedAuthorize
+      }
+    };
+  }
+  return {
+    ...baseProvider,
+    authorize: wrappedAuthorize
+  };
+}
+
+/**
+ * Enforce per-recipient rate limiting and uniform unknown-account error handling
+ * before delegating `reset` / resend `email-verification` flows to Password `authorize`.
+ */
+export function wrapUniformResetAuthorize<
+  TProvider extends {
+    authorize: (params: Record<string, any>, ctx: any) => Promise<any>;
+    options?: Record<string, any>;
+  }
+>(
+  baseProvider: TProvider,
+  deps: {
+    consumeRateLimit: (
+      email: string,
+      purpose: "verify" | "reset",
+      ctx: Parameters<TProvider["authorize"]>[1]
+    ) => Promise<{ allowed: boolean; retryAfterSec: number }>;
+    preCheckedResetCtx: WeakSet<object>;
+    preCheckedVerifyCtx: WeakSet<object>;
+    unknownEmailPaddingMs?: number;
+  }
+): TProvider {
+  const paddingMs = deps.unknownEmailPaddingMs ?? 250;
+  const padRemaining = async (startedAt: number) => {
+    const remainingMs = paddingMs - (Date.now() - startedAt);
+    if (remainingMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, remainingMs));
+    }
+  };
+  type AuthorizeFn = TProvider["authorize"];
+  type Ctx = Parameters<AuthorizeFn>[1];
+  return wrapPasswordAuthorize<AuthorizeFn, TProvider>(
+    baseProvider,
+    (realAuthorize) => {
+      return (async (
+        params: Record<string, any>,
+        ctx: Ctx
+      ) => {
+        const flow = params.flow;
+        const isResetRequest = flow === "reset";
+        const isBlankCode =
+          params.code === undefined ||
+          params.code === null ||
+          (typeof params.code === "string" && params.code.trim().length === 0);
+        const isVerifyResend = flow === "email-verification" && isBlankCode;
+        const isCodeVerification =
+          flow === "reset-verification" ||
+          (flow === "email-verification" && !isBlankCode);
+
+        if (isCodeVerification) {
+          if (typeof params.code !== "string" || params.code.trim().length === 0) {
+            throw new Error("Could not verify code");
+          }
+          const startedAt = Date.now();
+          try {
+            return await realAuthorize(params, ctx);
+          } catch (err) {
+            if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            throw err;
+          }
+        }
+
+        if (!isResetRequest && !isVerifyResend) {
+          return await realAuthorize(params, ctx);
+        }
+
+        // Prevent injected `code` on `reset` or blank `code` on `email-verification`
+        // from routing signInViaProvider() into code verification instead of send.
+        delete params.code;
+
+        const email = validateEmail(params.email);
+        params.email = email;
+        const purpose = isResetRequest ? "reset" : "verify";
+        const rl = await deps.consumeRateLimit(email, purpose, ctx);
+        if (!rl.allowed) {
+          throw new Error(
+            `Please wait ${rl.retryAfterSec}s before requesting another code.`
+          );
+        }
+
+        const startedAt = Date.now();
+        const preCheckedSet = isResetRequest
+          ? deps.preCheckedResetCtx
+          : deps.preCheckedVerifyCtx;
+        preCheckedSet.add(ctx);
+        try {
+          return await realAuthorize(params, ctx);
+        } catch (err) {
+          if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
+            await padRemaining(startedAt);
+            return null;
+          }
+          throw err;
+        } finally {
+          preCheckedSet.delete(ctx);
+        }
+      }) as AuthorizeFn;
+    }
+  );
+}
+
 /** Validate and normalize a Google OIDC profile while preserving email_verified. */
 export function mapGoogleOAuthProfile(profile: {
   sub?: unknown;
@@ -543,4 +810,56 @@ export function cleanInstagramHandle(
     throw new Error("Instagram handle contains invalid characters.");
   }
   return stripped;
+}
+
+/**
+ * Custom Convex Auth `createOrUpdateUser` callback helper that strictly isolates
+ * accounts across providers (matching `allowDangerousEmailAccountLinking: false`)
+ * so unverified credentials sign-ups can never link to or overwrite an existing
+ * verified OAuth user's profile or attach unverified credentials to that userId.
+ */
+export async function createOrUpdateIsolatedUser<TUserId extends string>(
+  ctx: {
+    db: {
+      patch: (id: TUserId, value: Record<string, unknown>) => Promise<void>;
+      insert: (
+        table: "users",
+        value: Record<string, unknown>
+      ) => Promise<string>;
+    };
+  },
+  args: {
+    existingUserId: TUserId | null;
+    type: "oauth" | "credentials" | "email" | "phone" | "verification";
+    profile: Record<string, unknown> & {
+      email?: string;
+      phone?: string;
+      emailVerified?: boolean;
+      phoneVerified?: boolean;
+    };
+  }
+): Promise<TUserId> {
+  const {
+    emailVerified: rawEmailVerified,
+    phoneVerified: rawPhoneVerified,
+    ...restProfile
+  } = args.profile;
+  const emailVerified =
+    args.type !== "credentials" && rawEmailVerified === true;
+  const phoneVerified =
+    args.type !== "credentials" && rawPhoneVerified === true;
+
+  const userData: Record<string, unknown> = {
+    ...restProfile,
+    ...(emailVerified ? { emailVerificationTime: Date.now() } : {}),
+    ...(phoneVerified ? { phoneVerificationTime: Date.now() } : {})
+  };
+  delete userData.id;
+
+  if (args.existingUserId !== null) {
+    await ctx.db.patch(args.existingUserId, userData);
+    return args.existingUserId;
+  }
+
+  return (await ctx.db.insert("users", userData)) as TUserId;
 }
