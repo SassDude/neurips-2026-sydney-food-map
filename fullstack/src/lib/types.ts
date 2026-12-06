@@ -483,10 +483,92 @@ export interface UserProfile {
   socials?: SocialLinks;
 }
 
+export type WouldReturnChoice = "yes" | "maybe" | "no";
+
+export type WaitTier = "no_wait" | "wait_15" | "wait_30_plus";
+
+export interface VisitLogEntry {
+  visitedAt: number;
+  visitedAtLabel: string;
+  rating: number;
+  note?: string;
+  companions?: string[];
+  dishes?: string[];
+  waitTier?: WaitTier;
+  gpsVerified?: boolean;
+}
+
+export interface LiveWaitSummary {
+  venueId: string;
+  dominantTier: WaitTier;
+  label: string;
+  reportCount: number;
+  latestAt: number;
+}
+
+export type VisitSource =
+  | "manual"
+  | "gps_checkin"
+  | "gps_radar"
+  | "converted_intent";
+
+export type VenueIntentType =
+  | "saved"
+  | "directions"
+  | "booking"
+  | "deal"
+  | "roulette";
+
+export interface VenueIntentItem {
+  id: string;
+  venueId: string;
+  intentType: VenueIntentType;
+  createdAt: number;
+  createdAtLabel: string;
+}
+
+export interface VenueReviewStats {
+  count: number;
+  avgRating: number;
+  positiveCount: number; // rating >= 4
+  negativeCount: number; // rating <= 2
+  photoCount: number;
+  commentCount: number;
+}
+
+export interface UserVenueReview {
+  id: string;
+  venueId: string;
+  authorName: string;
+  authorHandle: string;
+  rating: number;
+  comment: string;
+  photoUrl?: string;
+  wouldReturn?: WouldReturnChoice;
+  dishes?: string[];
+  triedAt: number;
+  triedAtLabel: string;
+  isMine: boolean;
+  isLocal?: boolean;
+}
+
 export interface TriedEntry {
   venueId: string;
   rating: number; // 1-5
   note: string;
+  photoUrl?: string;
+  wouldReturn?: WouldReturnChoice;
+  companions?: string[];
+  dishes?: string[];
+  visitCount?: number;
+  visitHistory?: VisitLogEntry[];
+  lastWaitTier?: WaitTier;
+  visitSource?: VisitSource;
+  gpsVerified?: boolean;
+  distanceMeters?: number;
+  convertedFromIntent?: VenueIntentType;
+  switchedFromVenueId?: string;
+  triedAt?: number;
   triedAtLabel: string;
 }
 
@@ -501,6 +583,7 @@ export interface UserListItem {
   isPublic: boolean;
   upvotes: number;
   upvotedByMe?: boolean;
+  isOwner?: boolean;
   createdAtLabel: string;
 }
 

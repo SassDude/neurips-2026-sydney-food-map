@@ -1159,6 +1159,157 @@ export function cleanInstagramHandle(
   return stripped;
 }
 
+export const MAX_REVIEW_PHOTO_BYTES = 2_500_000;
+
+export const ALLOWED_REVIEW_PHOTO_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+]);
+
+export function validateReviewVenueId(raw: string): string {
+  const cleaned = cleanBoundedText(raw, 80, "venueId", 1);
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}_-]{0,79}$/u.test(cleaned)) {
+    throw new Error("Invalid venueId format.");
+  }
+  return cleaned;
+}
+
+export function validateReviewRating(raw: number): number {
+  if (!Number.isInteger(raw) || raw < 1 || raw > 5) {
+    throw new Error("Rating must be a whole number between 1 and 5.");
+  }
+  return raw;
+}
+
+export function validateReviewPhotoMetadata(
+  meta: { contentType?: string | null; size?: number | null } | null
+): void {
+  if (!meta) {
+    throw new Error("Uploaded photo could not be found in storage.");
+  }
+  const contentType = (meta.contentType || "").trim().toLowerCase();
+  if (!ALLOWED_REVIEW_PHOTO_MIME_TYPES.has(contentType)) {
+    throw new Error("Review photos must be JPEG, PNG, or WebP images.");
+  }
+  if (
+    typeof meta.size !== "number" ||
+    !Number.isFinite(meta.size) ||
+    meta.size <= 0 ||
+    meta.size > MAX_REVIEW_PHOTO_BYTES
+  ) {
+    throw new Error("Review photo must be non-empty and under 2.5 MB.");
+  }
+}
+
+export function validateCompanions(raw: string[] | undefined): string[] {
+  if (!raw || raw.length === 0) return [];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of raw) {
+    const collapsed = String(item ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!collapsed) continue;
+    const bounded = cleanBoundedText(collapsed, 48, "Companion name", 1);
+    const key = bounded.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(bounded);
+    if (clean.length >= 12) break;
+  }
+  return clean;
+}
+
+export function validateDistanceMeters(
+  raw: number | undefined
+): number | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0 || raw > 50_000) {
+    throw new Error("Distance must be between 0 and 50,000 meters.");
+  }
+  return Math.round(raw);
+}
+
+export function validateDishes(raw: string[] | undefined): string[] {
+  if (!raw || raw.length === 0) return [];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of raw) {
+    const collapsed = String(item ?? "")
+      .replace(/[\r\n\t<>]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!collapsed) continue;
+    const bounded = cleanBoundedText(collapsed, 40, "Dish name", 1);
+    const key = bounded.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(bounded);
+    if (clean.length >= 8) break;
+  }
+  return clean;
+}
+
+export function validateWaitTier(
+  raw: string | undefined
+): "no_wait" | "wait_15" | "wait_30_plus" | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === "no_wait" || raw === "wait_15" || raw === "wait_30_plus") {
+    return raw;
+  }
+  throw new Error("Wait tier must be no_wait, wait_15, or wait_30_plus.");
+}
+
+const PUSH_KEY_B64U_RE = /^[A-Za-z0-9_-]{12,256}=*$/;
+
+export function validatePushSubscription(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): { endpoint: string; p256dh: string; auth: string } {
+  const rawEndpoint = String(input?.endpoint ?? "").trim();
+  if (!rawEndpoint || rawEndpoint.length > 512) {
+    throw new Error("Invalid push subscription endpoint length.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawEndpoint);
+  } catch {
+    throw new Error("Invalid push subscription endpoint URL.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Push endpoint must use HTTPS without credentials.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.startsWith("[") ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+    host.includes(":")
+  ) {
+    throw new Error("Push endpoint host must be a public HTTPS hostname.");
+  }
+
+  const p256dh = String(input?.p256dh ?? "").trim();
+  const auth = String(input?.auth ?? "").trim();
+  if (p256dh.length < 20 || !PUSH_KEY_B64U_RE.test(p256dh)) {
+    throw new Error("Invalid push subscription p256dh key.");
+  }
+  if (!PUSH_KEY_B64U_RE.test(auth)) {
+    throw new Error("Invalid push subscription auth key.");
+  }
+  return {
+    endpoint: parsed.toString(),
+    p256dh,
+    auth
+  };
+}
+
 export const NEURIPS_RESEARCH_TRACKS = [
   "Any / Open",
   "RL & Agents",
