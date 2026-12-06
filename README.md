@@ -21,3 +21,28 @@ This repo includes `scripts/sync_from_x.py` and a ready-to-enable GitHub Actions
 
 - **Automated cloud mode (X API v2):** Copy `scripts/sync-x.workflow.yml` to `.github/workflows/sync-x.yml` in the GitHub UI and add `X_BEARER_TOKEN` under **Settings -> Secrets and variables -> Actions**. The workflow automatically fetches new NeurIPS Sydney food posts, deduplicates against `seen_tweet_ids`, updates venue citations, rebuilds `index.html` + `.kml` + `.csv` + `.geojson`, and redeploys GitHub Pages.
 - **Manual/Local ingest mode:** Run `python scripts/sync_from_x.py --ingest new_posts.json` locally and push.
+
+## AI Agent Integration (CLI, HTTP API & Remote MCP)
+
+All agent interfaces are **read-only, zero-auth, and CORS-enabled** (`https://wheresgood.food`):
+
+- **CLI (zero dependencies, auto-JSON when non-TTY):**
+  ```bash
+  npx wheresgood open --near icc --cuisine ramen --max-walk 15
+  # Or directly from this repo:
+  node cli/bin/wheresgood.mjs pick --mood dinner --group 6 --count 3
+  ```
+- **Remote MCP (Stateless Streamable HTTP):**
+  ```json
+  {
+    "mcpServers": {
+      "wheresgood": {
+        "type": "http",
+        "url": "https://wheresgood.food/api/mcp"
+      }
+    }
+  }
+  ```
+- **Direct HTTP API & Discovery Docs:**
+  - Endpoints: `/api/v1/venues`, `/api/v1/venues/{id}`, `/api/v1/pick`, `/api/v1/meetups`, `/api/v1/meta`
+  - Discovery: [`https://wheresgood.food/llms.txt`](https://wheresgood.food/llms.txt) · [`https://wheresgood.food/skill.md`](https://wheresgood.food/skill.md)
