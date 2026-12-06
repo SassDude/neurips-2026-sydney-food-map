@@ -9,7 +9,7 @@ import { FlameIcon } from "./CuisineIcon";
 export interface TrendingDiscoveryItem {
   id: string;
   city: string;
-  source: "reddit" | "youtube" | "tiktok" | "x";
+  source: "reddit" | "youtube" | "tiktok" | "x" | "editorial";
   title: string;
   url: string;
   author: string;
@@ -105,10 +105,13 @@ export function FreshSydneyFeed({
   const latestAuditRun =
     cronRuns.find((r) => r.jobName === auditJobName) ||
     cronRuns.find((r) => r.jobName === "daily-google-places-open-audit");
+  const latestMultiRun = cronRuns.find(
+    (r) => r.jobName === "daily-multi-platform-sync"
+  );
 
   const venueById = new Map(venues.map((v) => [v.id, v]));
 
-  if (trends.length === 0 && !latestTrendRun && !latestAuditRun) {
+  if (trends.length === 0 && !latestTrendRun && !latestAuditRun && !latestMultiRun) {
     return null;
   }
 
@@ -144,6 +147,11 @@ export function FreshSydneyFeed({
               {latestAuditRun.status === "ok"
                 ? `Verified ${latestAuditRun.refreshedCount} spots`
                 : "Daily 5:00 AM AEDT"}
+            </span>
+          )}
+          {latestMultiRun && latestMultiRun.status === "ok" && (
+            <span className="rounded-full bg-matcha-soft border border-matcha-border text-matcha-ink px-2.5 py-0.5 font-medium">
+              Platforms synced: {latestMultiRun.refreshedCount} records
             </span>
           )}
         </div>

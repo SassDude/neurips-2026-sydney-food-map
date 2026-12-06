@@ -1085,6 +1085,7 @@
                     <option value="tiktok">TikTok</option>
                     <option value="instagram">Instagram</option>
                     <option value="deal">EatClub / First Table</option>
+                    <option value="bookable">Direct / OpenTable Booking</option>
                   </select>
                 </label>
                 <label class="pop-field">
@@ -1566,7 +1567,7 @@
         <select id="mfRecs" class="pop-select"><option value="0">Any recs</option><option value="2">2+ recs</option><option value="3">3+ recs</option><option value="5">5+ recs</option></select>
         <select id="mfDist" class="pop-select"><option value="">Any distance</option><option value="0.8">Within 800m</option><option value="1.5">Within 1.5 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select>
         <select id="mfDietary" class="pop-select"><option value="all">Any dietary / group</option><option value="vegetarian">Vegetarian</option><option value="halal_friendly">Halal-friendly</option><option value="gluten_free">Gluten-free</option><option value="walk_in">Walk-in friendly</option><option value="groups_6_plus">Groups 6+</option></select>
-        <select id="mfSource" class="pop-select"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="deal">EatClub / First Table</option></select>
+        <select id="mfSource" class="pop-select"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="deal">EatClub / First Table</option><option value="bookable">Direct / OpenTable Booking</option></select>
       </div>
       <select id="mfCreator" class="pop-select"></select>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -2079,6 +2080,7 @@
         if (state.benchTier !== 'all' && computeBench(v).tier !== state.benchTier) return false;
         if (state.source !== 'all') {
           if (state.source === 'deal') { if (!v.deal) return false; }
+          else if (state.source === 'bookable') { if (!v.booking_url && !v.opentable_rid && !(v.sources || []).includes('opentable')) return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
         }
         if (state.creator !== 'all' && !(v.handles || []).some(h => h.handle === state.creator)) return false;
@@ -2529,7 +2531,17 @@
             </div>
             <div class="action-2">
               <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
-              <a href="${esc(safeHttpUrl(v.booking_url || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
+              <select id="sheetBookGuests" class="search-input" aria-label="Number of guests">
+                <option value="1">1 guest (Solo)</option>
+                <option value="2" selected>2 guests</option>
+                <option value="4">4 guests</option>
+                <option value="6">6 guests (Group)</option>
+              </select>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <a id="sheetPrimaryBookLink" href="${esc(safeHttpUrl(v.booking_url || v.urls.opentable_search || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-rect" style="flex:1 1 180px;">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve on OpenTable AU'}</a>
+              <a id="sheetOpenTableLink" href="${esc(safeHttpUrl(v.urls.opentable_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">OpenTable</a>
+              <a id="sheetResyLink" href="${esc(safeHttpUrl(v.urls.resy_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">Resy</a>
             </div>
             <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
           </div>
@@ -2539,6 +2551,45 @@
             <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">Walk from Here</a>
             <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
             <a href="${esc(safeHttpUrl(v.urls.tiktok_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">TikTok Places</a>
+          </div>
+
+          <!-- Cross-Platform Dining Apps, Reviews, Delivery & Ride -->
+          <div class="panel" style="--s-i:5;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Reviews, Guides, Delivery &amp; Ride</span>
+              <span style="font-size:10px;color:var(--muted);">Yelp · OpenTable · Zomato · Foursquare · TripAdvisor</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;font-size:11.5px;">
+              <a href="${esc(safeHttpUrl((v.integrations?.yelp?.url) || v.urls.yelp_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">Yelp AU ${v.integrations?.yelp?.rating ? '· ' + Number(v.integrations.yelp.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">${v.integrations?.yelp?.reviewCount ? Number(v.integrations.yelp.reviewCount) + ' reviews' : 'Reviews & photos →'}</div>
+              </a>
+              <a id="sheetOpenTableTile" href="${esc(safeHttpUrl(v.urls.opentable_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid rgba(200,40,107,.28);border-radius:10px;padding:7px 9px;background:var(--accent-soft);text-decoration:none;color:var(--accent-ink);">
+                <div style="font-weight:700;">OpenTable ${v.integrations?.opentable?.rating ? '· ' + Number(v.integrations.opentable.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;opacity:.85;">Live AU booking →</div>
+              </a>
+              <a href="${esc(safeHttpUrl((v.integrations?.zomato?.url) || v.urls.zomato_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">Zomato ${v.integrations?.zomato?.rating ? '· ' + Number(v.integrations.zomato.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">${v.integrations?.zomato?.rating ? 'Archived score' : 'Exited AU · archive'}</div>
+              </a>
+              <a href="${esc(safeHttpUrl((v.integrations?.foursquare?.url) || v.urls.foursquare_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">Foursquare ${v.integrations?.foursquare?.rating ? '· ' + Number(v.integrations.foursquare.rating).toFixed(1) : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">City Guide &amp; tips →</div>
+              </a>
+              <a href="${esc(safeHttpUrl((v.integrations?.tripadvisor?.url) || v.urls.tripadvisor_search) || '#')}" target="_blank" rel="noopener noreferrer" style="border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                <div style="font-weight:700;">TripAdvisor ${v.integrations?.tripadvisor?.rating ? '· ' + Number(v.integrations.tripadvisor.rating).toFixed(1) + '★' : ''}</div>
+                <div style="font-size:10px;color:var(--muted);">Traveler reviews →</div>
+              </a>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:11px;">
+              <a href="${esc(safeHttpUrl(v.urls.broadsheet_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Broadsheet</a>
+              <a href="${esc(safeHttpUrl(v.urls.goodfood_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Good Food</a>
+              <a href="${esc(safeHttpUrl(v.urls.timeout_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Time Out</a>
+              <a href="${esc(safeHttpUrl(v.urls.ubereats_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-deal" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Eats</a>
+              <a href="${esc(safeHttpUrl(v.urls.doordash_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">DoorDash</a>
+              <a href="${esc(safeHttpUrl(v.urls.uber_ride) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Ride</a>
+              <a href="${esc(safeHttpUrl(v.urls.osm_map) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">OpenStreetMap</a>
+            </div>
           </div>
 
           <!-- 1-Tap Crowd Verification (@cynnystudio UX testing mindset) -->
@@ -2677,15 +2728,48 @@
       attachDrag(document.getElementById('sheetHeadDrag'));
 
       const updateBookCal = () => {
+        const dtVal = (document.getElementById('sheetBookTime')?.value || '2026-12-08T19:00').trim();
+        const guestsVal = Math.max(1, Math.min(20, Number(document.getElementById('sheetBookGuests')?.value || 2)));
+        const dtParam = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dtVal) ? `${dtVal}:00` : '2026-12-08T19:00:00';
+        const datePart = dtParam.slice(0, 10);
+
+        if (v.urls?.opentable_search) {
+          try {
+            const otU = new URL(v.urls.opentable_search);
+            otU.searchParams.set('covers', String(guestsVal));
+            otU.searchParams.set('dateTime', dtParam);
+            const otHref = safeHttpUrl(otU.toString()) || '#';
+            const otLink = document.getElementById('sheetOpenTableLink');
+            const otTile = document.getElementById('sheetOpenTableTile');
+            if (otLink) otLink.href = otHref;
+            if (otTile) otTile.href = otHref;
+            if (!v.booking_url) {
+              const pri = document.getElementById('sheetPrimaryBookLink');
+              if (pri) pri.href = otHref;
+            }
+          } catch {}
+        }
+        if (v.urls?.resy_search) {
+          try {
+            const resyU = new URL(v.urls.resy_search);
+            resyU.searchParams.set('date', datePart);
+            resyU.searchParams.set('seats', String(guestsVal));
+            const resyLink = document.getElementById('sheetResyLink');
+            if (resyLink) resyLink.href = safeHttpUrl(resyU.toString()) || '#';
+          } catch {}
+        }
+
         const el = document.getElementById('sheetCalBadge');
         if (!el) return;
         if (!state.calEvents.length) { el.innerHTML = '<button type="button" id="sheetSyncCalLink" style="border:0;background:none;color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer;padding:0;font-size:11px;">Sync .ics calendar to check if you are free</button>'; document.getElementById('sheetSyncCalLink').onclick = () => document.getElementById('calModal').classList.add('open'); return; }
-        const ms = Date.parse(document.getElementById('sheetBookTime').value + ':00+11:00');
+        const ms = Date.parse(dtVal + ':00+11:00');
         const chk = checkCalFree(ms, 90);
         el.innerHTML = chk.free ? '<span class="badge badge-matcha-soft">Calendar Free at this time</span>' : `<span class="badge badge-rush">Busy: ${esc(chk.title)}</span>`;
       };
       updateBookCal();
       document.getElementById('sheetBookTime').onchange = updateBookCal;
+      const guestsSel = document.getElementById('sheetBookGuests');
+      if (guestsSel) guestsSel.onchange = updateBookCal;
       document.getElementById('sheetCloseBtn').onclick = closeVenueSheet;
       document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
       document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v); };

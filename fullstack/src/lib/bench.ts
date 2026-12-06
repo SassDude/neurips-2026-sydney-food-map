@@ -32,12 +32,28 @@ export function computeBench(venue: Venue): BenchResult {
   const cites = venue.citations || 0;
   const consensus = Math.min(30, cites >= 5 ? 30 : cites === 4 ? 27 : cites === 3 ? 24 : cites === 2 ? 19 : cites === 1 ? 12 : 8);
 
-  // 2. Google Rating x Review Volume Bayesian score (0-30 pts)
+  // 2. Google / External Platform Rating x Review Volume Bayesian score (0-30 pts)
   let google = 16;
-  if (venue.google_rating) {
-    const ratingNorm = Math.max(0, Math.min(1, (venue.google_rating - 3.2) / 1.7));
-    const count = venue.google_reviews || 250;
-    const volBoost = Math.min(1, Math.log10(Math.max(10, count)) / 3.8);
+  const fallbackYelp = venue.integrations?.yelp?.rating;
+  const fallbackTa = venue.integrations?.tripadvisor?.rating;
+  const fallbackFsq =
+    typeof venue.integrations?.foursquare?.rating === "number"
+      ? venue.integrations.foursquare.maxRating === 10
+        ? venue.integrations.foursquare.rating / 2
+        : venue.integrations.foursquare.rating
+      : undefined;
+  const effectiveRating =
+    venue.google_rating ?? fallbackYelp ?? fallbackTa ?? fallbackFsq;
+  const effectiveReviews =
+    venue.google_reviews ??
+    venue.integrations?.yelp?.reviewCount ??
+    venue.integrations?.tripadvisor?.reviewCount ??
+    venue.integrations?.foursquare?.reviewCount ??
+    250;
+
+  if (effectiveRating) {
+    const ratingNorm = Math.max(0, Math.min(1, (effectiveRating - 3.2) / 1.7));
+    const volBoost = Math.min(1, Math.log10(Math.max(10, effectiveReviews)) / 3.8);
     google = Math.round((ratingNorm * 0.72 + volBoost * 0.28) * 30);
   }
 

@@ -29,6 +29,7 @@ import {
   buildNativeInstagramUrl,
   buildTikTokPlaceUrl
 } from "@/lib/referrals";
+import { buildAllVenuePlatformUrls } from "@/lib/integrations";
 import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import type { CalendarBusyEvent } from "@/lib/ics";
@@ -167,9 +168,128 @@ export function SydneyTableApp({
       };
     });
 
+    const liveStatuses = convex?.liveVenueStatuses ?? [];
+    const liveInteg = convex?.liveVenueIntegrations;
+
+    const statusById = new Map(liveStatuses.map((s) => [s.venueId, s]));
+    const integByVenue = new Map<string, Venue["integrations"]>();
+    if (liveInteg?.integrations) {
+      for (const row of liveInteg.integrations) {
+        const cur = { ...(integByVenue.get(row.venueId) || {}) };
+        if (row.provider === "osm") {
+          let parsedMeta: Record<string, unknown> = {};
+          if (row.metadataJson) {
+            try {
+              const rawMeta: unknown = JSON.parse(row.metadataJson);
+              if (
+                rawMeta &&
+                typeof rawMeta === "object" &&
+                !Array.isArray(rawMeta)
+              ) {
+                parsedMeta = rawMeta as Record<string, unknown>;
+              }
+            } catch {
+              parsedMeta = {};
+            }
+          }
+          cur.osm = {
+            osmId: row.externalId,
+            osmUrl: row.url,
+            openingHours:
+              typeof parsedMeta.openingHours === "string"
+                ? parsedMeta.openingHours
+                : undefined,
+            website:
+              typeof parsedMeta.website === "string" ? parsedMeta.website : undefined,
+            phone: typeof parsedMeta.phone === "string" ? parsedMeta.phone : undefined,
+            wheelchair:
+              typeof parsedMeta.wheelchair === "string"
+                ? parsedMeta.wheelchair
+                : undefined,
+            outdoorSeating:
+              typeof parsedMeta.outdoorSeating === "string"
+                ? parsedMeta.outdoorSeating
+                : undefined,
+            takeaway:
+              typeof parsedMeta.takeaway === "string"
+                ? parsedMeta.takeaway
+                : undefined,
+            delivery:
+              typeof parsedMeta.delivery === "string"
+                ? parsedMeta.delivery
+                : undefined,
+            wifi: typeof parsedMeta.wifi === "string" ? parsedMeta.wifi : undefined
+          };
+        } else {
+          cur[row.provider] = {
+            provider: row.provider,
+            rating: row.rating,
+            maxRating: row.maxRating,
+            reviewCount: row.reviewCount,
+            price: row.price,
+            url: row.url,
+            status: "cached",
+            statusNote: row.statusNote,
+            isClosed: row.isClosed
+          };
+        }
+        integByVenue.set(row.venueId, cur);
+      }
+    }
+
+    const reviewsByVenue = new Map<string, Venue["featured_reviews"]>();
+    if (liveInteg?.reviews) {
+      for (const r of liveInteg.reviews) {
+        const arr = reviewsByVenue.get(r.venueId) || [];
+        arr.push({
+          source: r.source,
+          author: r.author,
+          rating: r.rating,
+          snippet: r.snippet,
+          dateLabel: r.publishedAt ? r.publishedAt.slice(0, 10) : "Synced",
+          url: r.sourceUrl
+        });
+        reviewsByVenue.set(r.venueId, arr);
+      }
+    }
+
+    const mergedBase = seeded.map((v) => {
+      const liveSt = statusById.get(v.id);
+      const liveIn = integByVenue.get(v.id);
+      const extraRevs = reviewsByVenue.get(v.id);
+      if (!liveSt && !liveIn && !extraRevs) return v;
+
+      const mergedReviews = extraRevs
+        ? [
+            ...v.featured_reviews,
+            ...extraRevs.filter(
+              (er) =>
+                !v.featured_reviews.some(
+                  (fr) =>
+                    fr.source === er.source &&
+                    fr.author.toLowerCase() === er.author.toLowerCase() &&
+                    fr.snippet.slice(0, 40).toLowerCase() ===
+                      er.snippet.slice(0, 40).toLowerCase()
+                )
+            )
+          ]
+        : v.featured_reviews;
+
+      return {
+        ...v,
+        business_status: liveSt?.businessStatus || v.business_status,
+        google_rating: liveSt?.googleRating ?? v.google_rating,
+        google_reviews: liveSt?.googleReviews ?? v.google_reviews,
+        sentiment_score: liveSt?.sentimentScore ?? v.sentiment_score,
+        hours_summary: liveSt?.hoursSummary || v.hours_summary,
+        integrations: liveIn ? { ...v.integrations, ...liveIn } : v.integrations,
+        featured_reviews: mergedReviews
+      };
+    });
+
     const community = convex?.liveCommunityVenuesByCity?.[activeCity] ?? [];
-    if (community.length === 0) return seeded;
-    const existingIds = new Set(seeded.map((v) => v.id));
+    if (community.length === 0) return mergedBase;
+    const existingIds = new Set(mergedBase.map((v) => v.id));
     const extras: Venue[] = community
       .filter((c) => !existingIds.has(c.id))
       .map((c, i) => {
@@ -182,7 +302,7 @@ export function SydneyTableApp({
           city: activeCity,
           canonical_name: c.name,
           name: c.name,
-          rank: seeded.length + i + 1,
+          rank: mergedBase.length + i + 1,
           tier: "community",
           citations: 1,
           recent_30d_mentions: 1,
@@ -225,6 +345,13 @@ export function SydneyTableApp({
             }
           ],
           urls: {
+            ...buildAllVenuePlatformUrls({
+              name: c.name,
+              neighborhood: c.neighborhood,
+              address: c.address,
+              lat: c.lat,
+              lng: c.lng
+            }),
             google_maps_exact: buildExactGoogleMapsUrl(
               c.lat,
               c.lng,
@@ -277,13 +404,14 @@ export function SydneyTableApp({
           }
         };
       });
-    const baseVenues = seeded;
-    return [...baseVenues, ...extras];
+    return [...mergedBase, ...extras];
   }, [
     activeCity,
     cfg,
     cityBundle.venues,
     convex?.liveCommunityVenuesByCity,
+    convex?.liveVenueStatuses,
+    convex?.liveVenueIntegrations,
     mediaOverrides
   ]);
   const [sessionResetKey, setSessionResetKey] = useState(0);
@@ -883,6 +1011,14 @@ export function SydneyTableApp({
       if (filters.source !== "all") {
         if (filters.source === "deal") {
           if (!v.deal) return false;
+        } else if (filters.source === "bookable") {
+          if (
+            !v.booking_url &&
+            !v.opentable_rid &&
+            !v.sources.includes("opentable")
+          ) {
+            return false;
+          }
         } else if (!v.sources.includes(filters.source)) {
           return false;
         }
@@ -2539,6 +2675,17 @@ export function SydneyTableApp({
           setTab("timeline");
         }}
         onAttachMedia={attachMediaToVenue}
+        onTrackIntegrationClick={(provider, venueTarget) => {
+          try {
+            track("integration_click", {
+              provider,
+              venueId: venueTarget.id,
+              venueName: venueTarget.name
+            });
+          } catch {
+            // Ignore analytics errors
+          }
+        }}
         onHostMeetupAtVenue={(v) => {
           setSelectedVenueId(null);
           setHostTargetVenue(v);

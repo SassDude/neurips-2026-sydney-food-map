@@ -610,6 +610,158 @@ class SecurityRegressionTests(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_multi_platform_integrations_and_safe_links(self):
+        tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        built_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl, built_html):
+            for label in ("Yelp AU", "OpenTable", "Zomato", "Foursquare", "TripAdvisor", "Resy", "Uber Eats", "DoorDash", "Uber Ride", "Broadsheet"):
+                self.assertIn(label, doc)
+
+        urls = build_site.build_platform_urls({
+            "name": "Single O",
+            "neighborhood": "Surry Hills",
+            "address": "60-64 Reservoir St, Surry Hills NSW 2010",
+            "lat": -33.88118,
+            "lng": 151.209681,
+        })
+        self.assertTrue(urls["opentable_search"].startswith("https://www.opentable.com.au/s/?"))
+        self.assertTrue(urls["yelp_search"].startswith("https://www.yelp.com.au/search?"))
+        self.assertTrue(urls["zomato_search"].startswith("https://www.zomato.com/sydney/restaurants?"))
+        self.assertTrue(urls["tripadvisor_search"].startswith("https://www.tripadvisor.com.au/Search?"))
+        self.assertTrue(urls["foursquare_search"].startswith("https://foursquare.com/explore?"))
+        self.assertTrue(urls["resy_search"].startswith("https://resy.com/cities/sydney-nsw?"))
+        self.assertTrue(urls["ubereats_search"].startswith("https://www.ubereats.com/au/search?"))
+        self.assertTrue(urls["doordash_search"].startswith("https://www.doordash.com/en-AU/search/store/"))
+        self.assertTrue(urls["uber_ride"].startswith("https://m.uber.com/ul/?action=setPickup"))
+        self.assertTrue(urls["osm_map"].startswith("https://www.openstreetmap.org/?mlat="))
+        self.assertEqual(build_site.safe_https_provider_url("https://evil.example/zomato.com/x", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("javascript:alert(1)", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("https://www.zomato.com/sydney/bistecca", ("zomato.com",)), "https://www.zomato.com/sydney/bistecca")
+
+        # Slashes in venue names (e.g. Paramount Coffee Project / Paramount House) must encode as %2F in DoorDash path
+        slash_urls = build_site.build_platform_urls({
+            "name": "Paramount Coffee Project / Paramount House",
+            "neighborhood": "Surry Hills",
+            "address": "80 Commonwealth St, Surry Hills NSW",
+            "lat": -33.879463,
+            "lng": 151.211107,
+        })
+        self.assertNotIn("/store/Paramount Coffee Project /", slash_urls["doordash_search"])
+        self.assertIn("%2F", slash_urls["doordash_search"])
+
+    def test_python_indexer_run8_hardening(self):
+        sys.path.insert(0, str(ROOT / "fullstack" / "scripts"))
+        import daily_review_indexer
+
+        # Spoof rejections and real matches
+        for spoof in ("(x)", " (Cafe)", "o", "Cafe", "Bar", "Haymarket", "Ichiban Ramen", "Hotel Sydney"):
+            target = "Hotel CBD" if spoof == "Hotel Sydney" else ("Gumshara Ramen" if spoof == "Ichiban Ramen" else "Single O")
+            self.assertFalse(
+                daily_review_indexer.is_likely_venue_match(target, spoof),
+                f"Spoof matched unexpectedly: {target} vs {spoof}",
+            )
+        self.assertTrue(daily_review_indexer.is_likely_venue_match("Single O", "Single O Surry Hills"))
+        self.assertFalse(daily_review_indexer.is_likely_venue_match("Ho Jiak Haymarket", "Ho Jiak Town Hall"))
+
+        # Self-match check across all curated venues
+        master = json.loads((ROOT / "data" / "venues_master.json").read_text(encoding="utf-8"))
+        for v in master["venues"]:
+            if v.get("tier") in ("hq", "precinct"):
+                continue
+            self.assertTrue(
+                daily_review_indexer.is_likely_venue_match(v["name"], v["name"]),
+                f"Self-match failed for {v['name']}",
+            )
+
+        # OSM scorer rejects invalid ids, http/javascript urls, and spoofed nodes
+        parsed_osm = daily_review_indexer.parse_osm_elements(
+            [
+                {"type": "node", "id": True, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "Single O", "website": "https://evil.com"}},
+                {"type": "node", "id": 1001, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "(x)", "opening_hours": "24/7", "website": "https://phish.example/", "phone": "+61 2 9999 0000"}},
+                {"type": "node", "id": 2002, "lat": -33.88118, "lon": 151.209681, "tags": {"name": "Single O", "website": "http://cleartext.example/", "phone": "javascript:alert(1)"}},
+            ],
+            "Single O",
+            -33.88118,
+            151.209681,
+        )
+        self.assertIsNotNone(parsed_osm)
+        self.assertEqual(parsed_osm["osmId"], "node/2002")
+        self.assertIsNone(parsed_osm["website"])
+        self.assertIsNone(parsed_osm["phone"])
+
+        # SSRF env checks and ID traversal sanitization
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://localhost./api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://100.64.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://[::1]/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1?x=1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertIsNone(daily_review_indexer.sanitize_path_segment_id(".."))
+        self.assertIsNone(daily_review_indexer.sanitize_path_segment_id("a/b"))
+        self.assertEqual(daily_review_indexer.sanitize_path_segment_id("abc_123-xyz"), "abc_123-xyz")
+
+        # Malformed URLs, backslash authority confusion, obfuscated IPv4, and control chars must be rejected
+        self.assertIsNone(daily_review_indexer.validate_https_url("https://[bad"))
+        self.assertIsNone(daily_review_indexer.validate_https_url("https://evil.com\nfoo"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",), "fallback"),
+            "fallback",
+        )
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",), "fallback"),
+            "fallback",
+        )
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://2130706433/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f000001/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0177.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://127.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base(r"https://evil.com\@api.example.com/v1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertIsNone(daily_review_indexer.clean_phone_number("+61 2\n9999 0000"))
+        malformed_osm = daily_review_indexer.parse_osm_elements(
+            [
+                {"type": "node", "id": 3003, "center": "bad-center", "tags": {"name": "Single O", "website": "https://[bad"}}
+            ],
+            "Single O",
+            -33.88118,
+            151.209681,
+        )
+        self.assertIsNotNone(malformed_osm)
+        self.assertEqual(malformed_osm["osmId"], "node/3003")
+        self.assertIsNone(malformed_osm["website"])
+
+        # build_site.sanitize_integrations drops unpinned provider hosts & bad OSM URLs cleanly
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",)),
+            "",
+        )
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",)),
+            "",
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"yelp": {"url": "https://evil.example/fake"}}),
+            {},
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"osm": {"osmUrl": "https://evil.com/n/1", "website": "https://[bad"}}),
+            {},
+        )
+        self.assertEqual(
+            build_site.sanitize_integrations({"osm": {"website": "https://evil.com\nfoo"}}),
+            {},
+        )
+        kept = build_site.sanitize_integrations({
+            "yelp": {"url": "https://www.yelp.com.au/biz/single-o"},
+            "osm": {"osmUrl": "https://www.openstreetmap.org/node/2002", "website": "https://singleo.com.au/"},
+        })
+        self.assertEqual(kept["yelp"]["url"], "https://www.yelp.com.au/biz/single-o")
+        self.assertEqual(kept["osm"]["website"], "https://singleo.com.au/")
+
     def test_sanitize_embed_videos_rejects_query_hash_and_bad_hosts(self):
         tt = build_site.sanitize_embed_videos(
             [
