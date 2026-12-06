@@ -4,6 +4,7 @@ import { readStreamTextBounded, validatePublicHttpTarget } from "@/lib/ssrf";
 import { isSafeProviderUrl } from "@/lib/url-safety";
 import {
   buildOpenTableUrl,
+  formatOpenTableDateTime,
   isLikelyVenueMatch,
   parseOsmOverpassElements,
   type OverpassElementLike
@@ -20,7 +21,10 @@ import type {
 export const runtime = "nodejs";
 
 const CACHE_TTL_MS = 6 * 60 * 60_000;
+const OT_CACHE_TTL_MS = 5 * 60_000;
+const OT_FAILURE_CACHE_TTL_MS = 60_000;
 const MAX_CACHE_ENTRIES = 160;
+const MAX_OT_CACHE_ENTRIES = 200;
 const MAX_JSON_BYTES = 256_000;
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
@@ -38,8 +42,68 @@ interface CachedStaticIntegrations {
   expiresAt: number;
 }
 
+type OpenTableSummaryResult = PlatformRatingSummary & {
+  rid?: string;
+  slug?: string;
+};
+
 const integrationCache = new Map<string, CachedStaticIntegrations>();
 const inflightStaticLookups = new Map<string, Promise<CachedStaticIntegrations>>();
+const otAvailabilityCache = new Map<
+  string,
+  { value: OpenTableSummaryResult; expiresAt: number }
+>();
+const inflightOtAvailability = new Map<
+  string,
+  Promise<OpenTableSummaryResult>
+>();
+
+function sanitizePathSegmentId(
+  raw: string | undefined | null,
+  pattern: RegExp = /^[A-Za-z0-9_-]{1,128}$/
+): string | null {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s || s === "." || s === ".." || !pattern.test(s)) return null;
+  return s;
+}
+
+function sanitizeOsmFallback(
+  osm: OsmVenueAttributes | undefined
+): OsmVenueAttributes | undefined {
+  if (!osm) return undefined;
+  let safeWebsite: string | undefined;
+  if (typeof osm.website === "string" && osm.website.trim().length <= 500) {
+    try {
+      const u = new URL(osm.website.trim());
+      if (u.protocol === "https:" && !u.username && !u.password) {
+        safeWebsite = u.toString();
+      }
+    } catch {
+      safeWebsite = undefined;
+    }
+  }
+  return {
+    ...osm,
+    osmUrl: isSafeProviderUrl(osm.osmUrl, ["openstreetmap.org"])
+      ? osm.osmUrl
+      : undefined,
+    website: safeWebsite
+  };
+}
+
+function sanitizeSummaryFallback(
+  summary: PlatformRatingSummary | undefined,
+  allowedHosts: readonly string[],
+  fallbackUrl: string
+): PlatformRatingSummary | undefined {
+  if (!summary) return undefined;
+  return {
+    ...summary,
+    url: isSafeProviderUrl(summary.url, allowedHosts)
+      ? summary.url
+      : fallbackUrl
+  };
+}
 
 function normalizeLookup(raw: string): string {
   return raw.trim().replace(/\s+/g, " ").toLowerCase();
@@ -114,10 +178,15 @@ async function fetchYelpForVenue(venue: Venue): Promise<{
   summary?: PlatformRatingSummary;
   reviews: VenueReviewSnippet[];
 }> {
+  const fallbackSummary = sanitizeSummaryFallback(
+    venue.integrations?.yelp,
+    ["yelp.com", "yelp.com.au"],
+    venue.urls.yelp_search
+  );
   const apiKey = process.env.YELP_API_KEY?.trim();
   if (!apiKey) {
     return {
-      summary: venue.integrations?.yelp,
+      summary: fallbackSummary,
       reviews: []
     };
   }
@@ -151,8 +220,9 @@ async function fetchYelpForVenue(venue: Venue): Promise<{
     const match = (searchData?.businesses || []).find(
       (b) => b.name && isLikelyVenueMatch(cleanName, b.name)
     );
-    if (!match || !match.id) {
-      return { summary: venue.integrations?.yelp, reviews: [] };
+    const yelpId = sanitizePathSegmentId(match?.id);
+    if (!match || !yelpId) {
+      return { summary: fallbackSummary, reviews: [] };
     }
 
     const safeUrl = isSafeProviderUrl(match.url, ["yelp.com", "yelp.com.au"])
@@ -170,7 +240,7 @@ async function fetchYelpForVenue(venue: Venue): Promise<{
           user?: { name?: string };
         }>;
       }>(
-        `https://api.yelp.com/v3/businesses/${encodeURIComponent(match.id)}/reviews?limit=3&sort_by=yelp_sort`,
+        `https://api.yelp.com/v3/businesses/${encodeURIComponent(yelpId)}/reviews?limit=3&sort_by=yelp_sort`,
         {
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -220,7 +290,7 @@ async function fetchYelpForVenue(venue: Venue): Promise<{
       reviews
     };
   } catch {
-    return { summary: venue.integrations?.yelp, reviews: [] };
+    return { summary: fallbackSummary, reviews: [] };
   }
 }
 
@@ -228,9 +298,14 @@ async function fetchFoursquareForVenue(venue: Venue): Promise<{
   summary?: PlatformRatingSummary;
   reviews: VenueReviewSnippet[];
 }> {
+  const fallbackSummary = sanitizeSummaryFallback(
+    venue.integrations?.foursquare,
+    ["foursquare.com"],
+    venue.urls.foursquare_search
+  );
   const apiKey = process.env.FSQ_API_KEY?.trim();
   if (!apiKey) {
-    return { summary: venue.integrations?.foursquare, reviews: [] };
+    return { summary: fallbackSummary, reviews: [] };
   }
 
   try {
@@ -262,9 +337,9 @@ async function fetchFoursquareForVenue(venue: Venue): Promise<{
     const match = (data?.results || []).find(
       (p) => p.name && isLikelyVenueMatch(cleanName, p.name)
     );
-    const fsqId = match?.fsq_place_id || match?.fsq_id;
+    const fsqId = sanitizePathSegmentId(match?.fsq_place_id || match?.fsq_id);
     if (!match || !fsqId) {
-      return { summary: venue.integrations?.foursquare, reviews: [] };
+      return { summary: fallbackSummary, reviews: [] };
     }
 
     const reviews: VenueReviewSnippet[] = [];
@@ -322,7 +397,7 @@ async function fetchFoursquareForVenue(venue: Venue): Promise<{
       reviews
     };
   } catch {
-    return { summary: venue.integrations?.foursquare, reviews: [] };
+    return { summary: fallbackSummary, reviews: [] };
   }
 }
 
@@ -330,9 +405,14 @@ async function fetchTripAdvisorForVenue(venue: Venue): Promise<{
   summary?: PlatformRatingSummary;
   reviews: VenueReviewSnippet[];
 }> {
+  const fallbackSummary = sanitizeSummaryFallback(
+    venue.integrations?.tripadvisor,
+    ["tripadvisor.com", "tripadvisor.com.au"],
+    venue.urls.tripadvisor_search
+  );
   const apiKey = process.env.TRIPADVISOR_API_KEY?.trim();
   if (!apiKey) {
-    return { summary: venue.integrations?.tripadvisor, reviews: [] };
+    return { summary: fallbackSummary, reviews: [] };
   }
 
   const baseRaw =
@@ -342,7 +422,7 @@ async function fetchTripAdvisorForVenue(venue: Venue): Promise<{
   try {
     const validated = await validatePublicHttpTarget(baseRaw);
     if (validated.url.protocol !== "https:") {
-      return { summary: venue.integrations?.tripadvisor, reviews: [] };
+      return { summary: fallbackSummary, reviews: [] };
     }
     const base = validated.url.toString().replace(/\/+$/, "");
     const cleanName = venue.name.split("(")[0].trim();
@@ -357,8 +437,9 @@ async function fetchTripAdvisorForVenue(venue: Venue): Promise<{
     const match = (searchData?.data || []).find(
       (loc) => loc.name && isLikelyVenueMatch(cleanName, loc.name) && loc.location_id
     );
-    if (!match?.location_id) {
-      return { summary: venue.integrations?.tripadvisor, reviews: [] };
+    const taLocId = sanitizePathSegmentId(match?.location_id, /^\d{1,16}$/);
+    if (!match || !taLocId) {
+      return { summary: fallbackSummary, reviews: [] };
     }
 
     const details = await fetchJsonBounded<{
@@ -367,7 +448,7 @@ async function fetchTripAdvisorForVenue(venue: Venue): Promise<{
       price_level?: string;
       web_url?: string;
     }>(
-      `${base}/location/${encodeURIComponent(match.location_id)}/details?key=${encodeURIComponent(apiKey)}&language=en&currency=AUD`,
+      `${base}/location/${encodeURIComponent(taLocId)}/details?key=${encodeURIComponent(apiKey)}&language=en&currency=AUD`,
       { headers: { Accept: "application/json" } },
       5000
     );
@@ -391,7 +472,7 @@ async function fetchTripAdvisorForVenue(venue: Venue): Promise<{
           user?: { username?: string };
         }>;
       }>(
-        `${base}/location/${encodeURIComponent(match.location_id)}/reviews?key=${encodeURIComponent(apiKey)}&language=en`,
+        `${base}/location/${encodeURIComponent(taLocId)}/reviews?key=${encodeURIComponent(apiKey)}&language=en`,
         { headers: { Accept: "application/json" } },
         5000
       );
@@ -432,7 +513,7 @@ async function fetchTripAdvisorForVenue(venue: Venue): Promise<{
       reviews
     };
   } catch {
-    return { summary: venue.integrations?.tripadvisor, reviews: [] };
+    return { summary: fallbackSummary, reviews: [] };
   }
 }
 
@@ -535,66 +616,111 @@ async function fetchOpenTableSummary(
   venue: Venue,
   dateTimeLocal: string | undefined,
   covers: number
-): Promise<PlatformRatingSummary & { rid?: string; slug?: string }> {
-  const url = buildOpenTableUrl(venue, { dateTimeLocal, covers });
+): Promise<OpenTableSummaryResult> {
+  const normalizedDt = formatOpenTableDateTime(dateTimeLocal);
+  const url = buildOpenTableUrl(venue, { dateTimeLocal: normalizedDt, covers });
+  const safeRid = sanitizePathSegmentId(venue.opentable_rid, /^\d{1,12}$/);
   const apiBase = process.env.OPENTABLE_API_BASE?.trim();
   const apiKey = process.env.OPENTABLE_API_KEY?.trim();
 
-  if (apiBase && apiKey && venue.opentable_rid) {
-    try {
-      const validated = await validatePublicHttpTarget(apiBase);
-      if (validated.url.protocol === "https:") {
-        const base = validated.url.toString().replace(/\/+$/, "");
-        const dt = encodeURIComponent(dateTimeLocal || "2026-12-08T19:00");
-        const slotResp = await fetchJsonBounded<{
-          availability?: Array<{ dateTime?: string; time?: string }>;
-          slots?: string[];
-          rating?: number;
-          reviewCount?: number;
-        }>(
-          `${base}/restaurants/${encodeURIComponent(venue.opentable_rid)}/availability?party_size=${covers}&date_time=${dt}`,
-          {
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              Accept: "application/json"
-            }
-          },
-          5000
-        );
-        if (slotResp) {
-          const slots = (
-            slotResp.slots ||
-            (slotResp.availability || [])
-              .map((a) => a.time || a.dateTime || "")
-              .filter(Boolean)
-          ).slice(0, 6);
-          return {
-            provider: "opentable",
-            rid: venue.opentable_rid,
-            slug: venue.opentable_slug,
-            rating:
-              typeof slotResp.rating === "number"
-                ? slotResp.rating
-                : venue.integrations?.opentable?.rating,
-            maxRating: 5,
-            reviewCount:
-              typeof slotResp.reviewCount === "number"
-                ? slotResp.reviewCount
-                : venue.integrations?.opentable?.reviewCount,
-            url,
-            status: "live",
-            statusNote:
-              slots.length > 0
-                ? `${slots.length} live slots for ${covers} guests`
-                : `OpenTable live check (${covers} guests)`,
-            availableSlots: slots,
-            lastFetchedAt: new Date().toISOString()
-          };
-        }
-      }
-    } catch {
-      // Fallback to deep-link below
+  if (apiBase && apiKey && safeRid) {
+    const cacheKey = `${venue.id}:${covers}:${normalizedDt}`;
+    const cached = otAvailabilityCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.value;
     }
+
+    let pending = inflightOtAvailability.get(cacheKey);
+    if (!pending) {
+      pending = (async (): Promise<OpenTableSummaryResult> => {
+        try {
+          const validated = await validatePublicHttpTarget(apiBase);
+          if (validated.url.protocol === "https:") {
+            const base = validated.url.toString().replace(/\/+$/, "");
+            const slotResp = await fetchJsonBounded<{
+              availability?: Array<{ dateTime?: string; time?: string }>;
+              slots?: string[];
+              rating?: number;
+              reviewCount?: number;
+            }>(
+              `${base}/restaurants/${encodeURIComponent(safeRid)}/availability?party_size=${covers}&date_time=${encodeURIComponent(normalizedDt)}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${apiKey}`,
+                  Accept: "application/json"
+                }
+              },
+              5000
+            );
+            if (slotResp) {
+              const slots = (
+                slotResp.slots ||
+                (slotResp.availability || [])
+                  .map((a) => a.time || a.dateTime || "")
+                  .filter(Boolean)
+              ).slice(0, 6);
+              const liveResult: OpenTableSummaryResult = {
+                provider: "opentable",
+                rid: safeRid,
+                slug: venue.opentable_slug,
+                rating:
+                  typeof slotResp.rating === "number"
+                    ? slotResp.rating
+                    : venue.integrations?.opentable?.rating,
+                maxRating: 5,
+                reviewCount:
+                  typeof slotResp.reviewCount === "number"
+                    ? slotResp.reviewCount
+                    : venue.integrations?.opentable?.reviewCount,
+                url,
+                status: "live",
+                statusNote:
+                  slots.length > 0
+                    ? `${slots.length} live slots for ${covers} guests`
+                    : `OpenTable live check (${covers} guests)`,
+                availableSlots: slots,
+                lastFetchedAt: new Date().toISOString()
+              };
+              if (otAvailabilityCache.size >= MAX_OT_CACHE_ENTRIES) {
+                const oldest = otAvailabilityCache.keys().next().value;
+                if (oldest) otAvailabilityCache.delete(oldest);
+              }
+              otAvailabilityCache.set(cacheKey, {
+                value: liveResult,
+                expiresAt: Date.now() + OT_CACHE_TTL_MS
+              });
+              return liveResult;
+            }
+          }
+        } catch {
+          // Fallback to deep-link below
+        }
+        const fallbackResult: OpenTableSummaryResult = {
+          provider: "opentable",
+          rid: safeRid,
+          slug: venue.opentable_slug,
+          rating: venue.integrations?.opentable?.rating,
+          maxRating: 5,
+          reviewCount: venue.integrations?.opentable?.reviewCount,
+          url,
+          status: venue.integrations?.opentable ? "cached" : "deep_link",
+          statusNote: `Direct RID ${safeRid} · ${covers} guests`
+        };
+        if (otAvailabilityCache.size >= MAX_OT_CACHE_ENTRIES) {
+          const oldest = otAvailabilityCache.keys().next().value;
+          if (oldest) otAvailabilityCache.delete(oldest);
+        }
+        otAvailabilityCache.set(cacheKey, {
+          value: fallbackResult,
+          expiresAt: Date.now() + OT_FAILURE_CACHE_TTL_MS
+        });
+        return fallbackResult;
+      })().finally(() => {
+        inflightOtAvailability.delete(cacheKey);
+      });
+      inflightOtAvailability.set(cacheKey, pending);
+    }
+    return pending;
   }
 
   return {
@@ -633,11 +759,54 @@ async function resolveStaticIntegrations(
         ]);
 
       const reviews: VenueReviewSnippet[] = [];
-      const yelp = yelpRes.status === "fulfilled" ? yelpRes.value : { summary: venue.integrations?.yelp, reviews: [] };
-      const fsq = fsqRes.status === "fulfilled" ? fsqRes.value : { summary: venue.integrations?.foursquare, reviews: [] };
-      const ta = taRes.status === "fulfilled" ? taRes.value : { summary: venue.integrations?.tripadvisor, reviews: [] };
-      const zom = zomatoRes.status === "fulfilled" ? zomatoRes.value : { summary: venue.integrations?.zomato, reviews: [] };
-      const osm = osmRes.status === "fulfilled" ? osmRes.value : venue.integrations?.osm;
+      const yelp =
+        yelpRes.status === "fulfilled"
+          ? yelpRes.value
+          : {
+              summary: sanitizeSummaryFallback(
+                venue.integrations?.yelp,
+                ["yelp.com", "yelp.com.au"],
+                venue.urls.yelp_search
+              ),
+              reviews: []
+            };
+      const fsq =
+        fsqRes.status === "fulfilled"
+          ? fsqRes.value
+          : {
+              summary: sanitizeSummaryFallback(
+                venue.integrations?.foursquare,
+                ["foursquare.com"],
+                venue.urls.foursquare_search
+              ),
+              reviews: []
+            };
+      const ta =
+        taRes.status === "fulfilled"
+          ? taRes.value
+          : {
+              summary: sanitizeSummaryFallback(
+                venue.integrations?.tripadvisor,
+                ["tripadvisor.com", "tripadvisor.com.au"],
+                venue.urls.tripadvisor_search
+              ),
+              reviews: []
+            };
+      const zom =
+        zomatoRes.status === "fulfilled"
+          ? zomatoRes.value
+          : {
+              summary: sanitizeSummaryFallback(
+                venue.integrations?.zomato,
+                ["zomato.com"],
+                venue.urls.zomato_search
+              ),
+              reviews: []
+            };
+      const osm =
+        osmRes.status === "fulfilled" && osmRes.value
+          ? osmRes.value
+          : sanitizeOsmFallback(venue.integrations?.osm);
 
       reviews.push(...yelp.reviews, ...ta.reviews, ...fsq.reviews, ...zom.reviews);
 
@@ -702,7 +871,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Venue not found." }, { status: 404 });
   }
 
-  const dateTimeParam = searchParams.get("dateTime") || undefined;
+  const dateTimeParam = formatOpenTableDateTime(
+    searchParams.get("dateTime") || undefined
+  );
   const coversRaw = Number(searchParams.get("covers") || "2");
   const covers = Number.isFinite(coversRaw)
     ? Math.max(1, Math.min(20, Math.round(coversRaw)))

@@ -185,7 +185,14 @@ export function SydneyTableApp({
           let parsedMeta: Record<string, unknown> = {};
           if (row.metadataJson) {
             try {
-              parsedMeta = JSON.parse(row.metadataJson) as Record<string, unknown>;
+              const rawMeta: unknown = JSON.parse(row.metadataJson);
+              if (
+                rawMeta &&
+                typeof rawMeta === "object" &&
+                !Array.isArray(rawMeta)
+              ) {
+                parsedMeta = rawMeta as Record<string, unknown>;
+              }
             } catch {
               parsedMeta = {};
             }

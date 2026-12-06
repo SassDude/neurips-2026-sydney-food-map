@@ -24,6 +24,103 @@ function safeUtf8Slice(raw: string, maxChars: number): string {
   return Buffer.from(sliced, "utf8").toString("utf8");
 }
 
+const MAX_UPSTREAM_BODY_BYTES = 256 * 1024;
+
+async function readResponseTextBounded(
+  resp: Response,
+  maxBytes = MAX_UPSTREAM_BODY_BYTES
+): Promise<string> {
+  if (!resp.body) {
+    const fallback = await resp.text();
+    if (Buffer.byteLength(fallback, "utf8") > maxBytes) {
+      throw new Error("Upstream response exceeded size limit");
+    }
+    return fallback;
+  }
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error("Upstream response exceeded size limit");
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
+}
+
+async function fetchTextBounded(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 9000,
+  maxBytes = MAX_UPSTREAM_BODY_BYTES
+): Promise<string | null> {
+  const resp = await fetch(url, {
+    ...init,
+    redirect: "error",
+    signal: init.signal ?? AbortSignal.timeout(timeoutMs)
+  });
+  if (!resp.ok) return null;
+  return await readResponseTextBounded(resp, maxBytes);
+}
+
+async function fetchJsonBounded<T>(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 9000,
+  maxBytes = MAX_UPSTREAM_BODY_BYTES
+): Promise<T | null> {
+  const text = await fetchTextBounded(url, init, timeoutMs, maxBytes);
+  if (text === null) return null;
+  return JSON.parse(text) as T;
+}
+
+function safeHttpsExternalUrl(
+  raw: string | undefined | null,
+  maxLen = 500
+): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > maxLen) return undefined;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    return u.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function safeIsoDate(raw: string | undefined, fallbackIso: string): string {
+  if (!raw) return fallbackIso;
+  const ts = Date.parse(raw);
+  return Number.isFinite(ts) ? new Date(ts).toISOString() : fallbackIso;
+}
+
+function sanitizePathSegmentId(
+  raw: string | undefined | null,
+  pattern: RegExp = /^[A-Za-z0-9_-]{1,128}$/
+): string | null {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s || s === "." || s === ".." || !pattern.test(s)) return null;
+  return s;
+}
+
+function cleanPhoneNumber(raw: string | undefined | null): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!/^\+?[0-9(][0-9 ().\-]{5,24}$/.test(trimmed)) return undefined;
+  const digits = trimmed.replace(/[^0-9]/g, "");
+  if (digits.length < 6 || digits.length > 20) return undefined;
+  return trimmed;
+}
+
 export const refreshOpenStatusAndReviews = internalAction({
   args: {},
   handler: async (ctx) => {
@@ -44,27 +141,7 @@ export const refreshOpenStatusAndReviews = internalAction({
 
     try {
       for (const spot of DAILY_AUDIT_BATCH) {
-        const resp = await fetch(
-          "https://places.googleapis.com/v1/places:searchText",
-          {
-            method: "POST",
-            signal: AbortSignal.timeout(10000),
-            headers: {
-              "Content-Type": "application/json",
-              "X-Goog-Api-Key": apiKey,
-              "X-Goog-FieldMask":
-                "places.id,places.businessStatus,places.rating,places.userRatingCount,places.regularOpeningHours,places.googleMapsUri,places.reviews"
-            },
-            body: JSON.stringify({
-              textQuery: `${spot.name}, ${spot.address}`,
-              languageCode: "en",
-              maxResultCount: 1
-            })
-          }
-        );
-
-        if (!resp.ok) continue;
-        const json = (await resp.json()) as {
+        const json = await fetchJsonBounded<{
           places?: Array<{
             id?: string;
             businessStatus?: string;
@@ -79,7 +156,26 @@ export const refreshOpenStatusAndReviews = internalAction({
               authorAttribution?: { displayName?: string };
             }>;
           }>;
-        };
+        }>(
+          "https://places.googleapis.com/v1/places:searchText",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Goog-Api-Key": apiKey,
+              "X-Goog-FieldMask":
+                "places.id,places.businessStatus,places.rating,places.userRatingCount,places.regularOpeningHours,places.googleMapsUri,places.reviews"
+            },
+            body: JSON.stringify({
+              textQuery: `${spot.name}, ${spot.address}`,
+              languageCode: "en",
+              maxResultCount: 1
+            })
+          },
+          10000
+        );
+
+        if (!json) continue;
         const place = json.places?.[0];
         if (!place) continue;
 
@@ -272,58 +368,67 @@ export const discoverDailySydneyTrends = internalAction({
 
     // 1. Live Reddit r/FoodSydney JSON
     try {
-      const resp = await fetch(
+      const json = await fetchJsonBounded<{
+        data?: {
+          children?: Array<{
+            data?: {
+              id?: string;
+              title?: string;
+              permalink?: string;
+              author?: string;
+              score?: number;
+              selftext?: string;
+              created_utc?: number;
+              stickied?: boolean;
+            };
+          }>;
+        };
+      }>(
         "https://www.reddit.com/r/FoodSydney/hot.json?limit=18&raw_json=1",
         {
-          headers: { "User-Agent": ua, Accept: "application/json" },
-          signal: AbortSignal.timeout(10000)
-        }
+          headers: { "User-Agent": ua, Accept: "application/json" }
+        },
+        10000
       );
-      if (resp.ok) {
-        const json = (await resp.json()) as {
-          data?: {
-            children?: Array<{
-              data?: {
-                id?: string;
-                title?: string;
-                permalink?: string;
-                author?: string;
-                score?: number;
-                selftext?: string;
-                created_utc?: number;
-                stickied?: boolean;
-              };
-            }>;
-          };
-        };
+      if (json) {
         const posts = (json.data?.children || [])
           .map((c) => c.data)
           .filter(
             (p): p is NonNullable<typeof p> =>
-              Boolean(p && p.id && p.title && p.permalink && !p.stickied)
+              Boolean(
+                p &&
+                  p.id &&
+                  p.title &&
+                  p.permalink &&
+                  p.permalink.startsWith("/") &&
+                  !p.stickied
+              )
           )
           .slice(0, 10);
 
         for (const p of posts) {
-          const title = (p.title || "").trim().slice(0, 180);
-          const snippet = (p.selftext || "")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 220);
+          const title = safeUtf8Slice((p.title || "").trim(), 180);
+          const snippet = safeUtf8Slice(
+            (p.selftext || "").replace(/\s+/g, " ").trim(),
+            220
+          );
+          const url = safeHttpsExternalUrl(`https://www.reddit.com${p.permalink}`);
+          if (!title || !url) continue;
           discovered.push({
             externalId: `reddit:${p.id}`,
             city: "sydney",
             source: "reddit",
             title,
-            url: `https://www.reddit.com${p.permalink}`,
-            author: p.author ? `u/${p.author} · r/FoodSydney` : "r/FoodSydney",
+            url,
+            author: p.author ? `u/${safeUtf8Slice(p.author, 50)} · r/FoodSydney` : "r/FoodSydney",
             score: typeof p.score === "number" ? p.score : 0,
             snippet:
               snippet || "Trending community discussion on r/FoodSydney.",
             matchedVenueId: matchSydneyVenue(`${title} ${snippet}`),
-            publishedAt: p.created_utc
-              ? new Date(p.created_utc * 1000).toISOString()
-              : new Date().toISOString()
+            publishedAt:
+              typeof p.created_utc === "number" && Number.isFinite(p.created_utc)
+                ? new Date(p.created_utc * 1000).toISOString()
+                : new Date().toISOString()
           });
         }
         sourceNotes.push(`r/FoodSydney JSON (${posts.length})`);
@@ -335,26 +440,29 @@ export const discoverDailySydneyTrends = internalAction({
     // 2. Live Reddit r/FoodSydney Atom RSS fallback (works if JSON endpoint throttles cloud IPs)
     if (discovered.length === 0) {
       try {
-        const resp = await fetch(
+        const xml = await fetchTextBounded(
           "https://www.reddit.com/r/FoodSydney/hot/.rss",
           {
-            headers: { "User-Agent": ua, Accept: "application/atom+xml" },
-            signal: AbortSignal.timeout(10000)
-          }
+            headers: { "User-Agent": ua, Accept: "application/atom+xml" }
+          },
+          10000
         );
-        if (resp.ok) {
-          const xml = await resp.text();
+        if (xml) {
           const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
-          let rank = 1;
+          const nowFallback = new Date().toISOString();
           for (const entry of entries.slice(0, 10)) {
             const idMatch = entry.match(/<id>(.*?)<\/id>/);
             const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
             const linkMatch = entry.match(/<link[^>]+href="([^"]+)"/);
             const authorMatch = entry.match(/<author>[\s\S]*?<name>(.*?)<\/name>/);
             const updatedMatch = entry.match(/<updated>(.*?)<\/updated>/);
-            const title = titleMatch ? decodeXmlEntities(titleMatch[1]).slice(0, 180) : "";
-            const url = linkMatch ? linkMatch[1] : "";
-            if (!title || !/^https:\/\//i.test(url)) continue;
+            const title = titleMatch
+              ? safeUtf8Slice(decodeXmlEntities(titleMatch[1]), 180)
+              : "";
+            const url = linkMatch
+              ? safeHttpsExternalUrl(decodeXmlEntities(linkMatch[1]))
+              : undefined;
+            if (!title || !url) continue;
             discovered.push({
               externalId: `reddit-rss:${(idMatch?.[1] || url).slice(-32)}`,
               city: "sydney",
@@ -362,14 +470,13 @@ export const discoverDailySydneyTrends = internalAction({
               title,
               url,
               author: authorMatch
-                ? `${decodeXmlEntities(authorMatch[1])} · r/FoodSydney`
+                ? `${safeUtf8Slice(decodeXmlEntities(authorMatch[1]), 60)} · r/FoodSydney`
                 : "r/FoodSydney",
               score: 0,
               snippet: "Live hot thread from r/FoodSydney community feed.",
               matchedVenueId: matchSydneyVenue(title),
-              publishedAt: updatedMatch?.[1] || new Date().toISOString()
+              publishedAt: safeIsoDate(updatedMatch?.[1], nowFallback)
             });
-            rank += 1;
           }
           sourceNotes.push(`r/FoodSydney RSS (${discovered.length})`);
         }
@@ -381,13 +488,14 @@ export const discoverDailySydneyTrends = internalAction({
     // 3. Live Google News Sydney Restaurants & Dining RSS (real Sydney food openings/reviews)
     if (discovered.length < 10) {
       try {
-        const resp = await fetch(
+        const xml = await fetchTextBounded(
           "https://news.google.com/rss/search?q=Sydney+restaurant+OR+cafe+OR+bar+opening+review&hl=en-AU&gl=AU&ceid=AU:en",
-          { headers: { "User-Agent": ua }, signal: AbortSignal.timeout(10000) }
+          { headers: { "User-Agent": ua } },
+          10000
         );
-        if (resp.ok) {
-          const xml = await resp.text();
+        if (xml) {
           const items = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+          const nowFallback = new Date().toISOString();
           let added = 0;
           for (const item of items.slice(0, 10)) {
             if (discovered.length >= 14) break;
@@ -397,10 +505,16 @@ export const discoverDailySydneyTrends = internalAction({
             const pubMatch = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
             const guidMatch = item.match(/<guid[^>]*>([\s\S]*?)<\/guid>/);
 
-            const title = titleMatch ? decodeXmlEntities(titleMatch[1]).slice(0, 180) : "";
-            const url = linkMatch ? decodeXmlEntities(linkMatch[1]) : "";
-            const pubSource = sourceMatch ? decodeXmlEntities(sourceMatch[1]) : "Sydney Dining Press";
-            if (!title || !/^https:\/\//i.test(url)) continue;
+            const title = titleMatch
+              ? safeUtf8Slice(decodeXmlEntities(titleMatch[1]), 180)
+              : "";
+            const url = linkMatch
+              ? safeHttpsExternalUrl(decodeXmlEntities(linkMatch[1]))
+              : undefined;
+            const pubSource = sourceMatch
+              ? safeUtf8Slice(decodeXmlEntities(sourceMatch[1]), 60)
+              : "Sydney Dining Press";
+            if (!title || !url) continue;
 
             discovered.push({
               externalId: `syd-news:${(guidMatch?.[1] || url).slice(-36)}`,
@@ -412,9 +526,7 @@ export const discoverDailySydneyTrends = internalAction({
               score: 0,
               snippet: `Recent Sydney food & hospitality coverage via ${pubSource}.`,
               matchedVenueId: matchSydneyVenue(title),
-              publishedAt: pubMatch?.[1]
-                ? new Date(pubMatch[1]).toISOString()
-                : new Date().toISOString()
+              publishedAt: safeIsoDate(pubMatch?.[1], nowFallback)
             });
             added += 1;
           }
@@ -427,13 +539,14 @@ export const discoverDailySydneyTrends = internalAction({
 
     // 4. Sydney Editorial Food Guides RSS (Broadsheet, Good Food, Concrete Playground, Time Out)
     try {
-      const edResp = await fetch(
+      const xml = await fetchTextBounded(
         "https://news.google.com/rss/search?q=(site:broadsheet.com.au+OR+site:goodfood.com.au+OR+site:concreteplayground.com+OR+site:timeout.com)+Sydney+restaurant+OR+cafe+OR+bar&hl=en-AU&gl=AU&ceid=AU:en",
-        { headers: { "User-Agent": ua }, signal: AbortSignal.timeout(10000) }
+        { headers: { "User-Agent": ua } },
+        10000
       );
-      if (edResp.ok) {
-        const xml = await edResp.text();
+      if (xml) {
         const items = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+        const nowFallback = new Date().toISOString();
         let edAdded = 0;
         for (const item of items.slice(0, 8)) {
           if (discovered.length >= 18) break;
@@ -443,10 +556,16 @@ export const discoverDailySydneyTrends = internalAction({
           const pubMatch = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
           const guidMatch = item.match(/<guid[^>]*>([\s\S]*?)<\/guid>/);
 
-          const title = titleMatch ? decodeXmlEntities(titleMatch[1]).slice(0, 180) : "";
-          const url = linkMatch ? decodeXmlEntities(linkMatch[1]) : "";
-          const pubSource = sourceMatch ? decodeXmlEntities(sourceMatch[1]) : "Sydney Editorial Guide";
-          if (!title || !/^https:\/\//i.test(url)) continue;
+          const title = titleMatch
+            ? safeUtf8Slice(decodeXmlEntities(titleMatch[1]), 180)
+            : "";
+          const url = linkMatch
+            ? safeHttpsExternalUrl(decodeXmlEntities(linkMatch[1]))
+            : undefined;
+          const pubSource = sourceMatch
+            ? safeUtf8Slice(decodeXmlEntities(sourceMatch[1]), 60)
+            : "Sydney Editorial Guide";
+          if (!title || !url) continue;
 
           discovered.push({
             externalId: `syd-editorial:${(guidMatch?.[1] || url).slice(-36)}`,
@@ -458,9 +577,7 @@ export const discoverDailySydneyTrends = internalAction({
             score: 0,
             snippet: `Sydney guide coverage on ${pubSource}.`,
             matchedVenueId: matchSydneyVenue(title),
-            publishedAt: pubMatch?.[1]
-              ? new Date(pubMatch[1]).toISOString()
-              : new Date().toISOString()
+            publishedAt: safeIsoDate(pubMatch?.[1], nowFallback)
           });
           edAdded += 1;
         }
@@ -489,38 +606,147 @@ export const discoverDailySydneyTrends = internalAction({
   }
 });
 
+function isPrivateOrSpecialIpLiteral(hostRaw: string): boolean {
+  const h = hostRaw.replace(/^\[|\]$/g, "").toLowerCase();
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) {
+    const parts = h.split(".").map(Number);
+    if (parts.some((p) => p < 0 || p > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (h.includes(":")) {
+    if (h === "::" || h === "::1") return true;
+    if (
+      h.startsWith("::ffff:") ||
+      h.startsWith("fc") ||
+      h.startsWith("fd") ||
+      h.startsWith("fe8") ||
+      h.startsWith("fe9") ||
+      h.startsWith("fea") ||
+      h.startsWith("feb") ||
+      h.startsWith("ff") ||
+      h.startsWith("64:ff9b:") ||
+      h.startsWith("2002:") ||
+      h.startsWith("2001::") ||
+      h.startsWith("2001:db8:")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isSafeEnvHttpsEndpoint(raw: string | undefined): string | null {
   if (!raw || !raw.trim()) return null;
   try {
     const u = new URL(raw.trim());
-    if (u.protocol !== "https:" || u.username || u.password) return null;
-    const h = u.hostname.toLowerCase();
+    if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash) {
+      return null;
+    }
+    const h = u.hostname.replace(/\.+$/, "").toLowerCase();
     if (
       !h ||
       h === "localhost" ||
       h.endsWith(".localhost") ||
       h.endsWith(".local") ||
       h.endsWith(".internal") ||
-      /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)
+      h.endsWith(".arpa") ||
+      isPrivateOrSpecialIpLiteral(h)
     ) {
       return null;
     }
-    return u.toString().replace(/\/+$/, "");
+    return `${u.origin}${u.pathname}`.replace(/\/+$/, "");
   } catch {
     return null;
   }
 }
 
-function venueMatchOverlap(targetName: string, candidateName: string): boolean {
-  const clean = (s: string) =>
+const CRON_STOPWORDS = new Set([
+  "the", "and", "of", "at", "in", "on", "by", "sydney", "nsw", "australia",
+  "restaurant", "bar", "cafe", "coffee", "kitchen", "bistro", "dining",
+  "eatery", "grill", "house", "hotel", "pub", "lounge", "shop", "store", "cbd"
+]);
+const CRON_SUBURB_TOKENS = new Set([
+  "haymarket", "surry", "hills", "barangaroo", "darling", "harbour",
+  "square", "quarter", "potts", "point", "newtown", "pyrmont", "circular",
+  "quay", "bondi", "waterloo", "marrickville", "alexandria", "world",
+  "paddington", "chippendale", "chatswood", "manly", "town", "hall", "rocks",
+  "cbd", "sydney"
+]);
+const CRON_BRANCH_QUALIFIERS = [
+  "haymarket", "town hall", "surry hills", "darling square", "darling harbour",
+  "darling quarter", "barangaroo", "potts point", "newtown", "pyrmont",
+  "circular quay", "bondi", "waterloo", "marrickville", "alexandria",
+  "world square", "paddington", "chippendale", "chatswood", "manly", "the rocks"
+];
+
+function scoreCronVenueNameMatch(targetName: string, candidateName: string): number {
+  const norm = (s: string) =>
     s
       .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((t) => t.length >= 3 && !["the", "sydney", "nsw", "bar", "cafe", "restaurant"].includes(t));
-  const a = clean(targetName);
-  const b = new Set(clean(candidateName));
-  if (a.length === 0 || b.size === 0) return false;
-  return a.some((tok) => b.has(tok));
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/['’]s\b/g, "")
+      .replace(/&/g, " and ")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const cleanA = norm(targetName.split("(")[0]);
+  const cleanB = norm(candidateName.split("(")[0]);
+  if (cleanA.length < 3 || cleanB.length < 3) return 0;
+
+  const targetQuals = CRON_BRANCH_QUALIFIERS.filter((q) => cleanA.includes(q));
+  const candQuals = CRON_BRANCH_QUALIFIERS.filter((q) => cleanB.includes(q));
+  if (targetQuals.length > 0 && candQuals.length > 0 && !targetQuals.some((q) => candQuals.includes(q))) {
+    return 0;
+  }
+  if (cleanA === cleanB) return 240;
+
+  const rawA = cleanA.split(" ").filter((t) => t.length >= 2);
+  const rawB = cleanB.split(" ").filter((t) => t.length >= 2);
+  if (rawA.length === 0 || rawB.length === 0) return 0;
+
+  const meaningfulA = rawA.filter((t) => !CRON_STOPWORDS.has(t));
+  const meaningfulB = rawB.filter((t) => !CRON_STOPWORDS.has(t));
+  if (meaningfulB.length === 0) {
+    const rawBSet = new Set(rawB);
+    return meaningfulA.length === 0 && rawA.every((t) => rawBSet.has(t)) ? 140 : 0;
+  }
+
+  const brandA = meaningfulA.filter((t) => !CRON_SUBURB_TOKENS.has(t));
+  const requiredA = brandA.length > 0 ? brandA : rawA;
+  const meaningfulBSet = new Set(meaningfulB);
+  const overlap = requiredA.filter((t) => meaningfulBSet.has(t)).length;
+  if (overlap === 0) return 0;
+
+  if (requiredA.length === 1) {
+    if (requiredA[0].length < 4 && rawA.some((t) => !new Set(rawB).has(t))) return 0;
+    const unionSize = new Set([...meaningfulA, ...meaningfulB]).size || 1;
+    return Math.round(120 + (overlap / unionSize) * 80);
+  }
+  const ratio = overlap / requiredA.length;
+  if (ratio < 0.6) return 0;
+  const unionSize = new Set([...meaningfulA, ...meaningfulB]).size || 1;
+  const jaccard = meaningfulA.filter((t) => meaningfulBSet.has(t)).length / unionSize;
+  return Math.round(120 + ratio * 60 + jaccard * 50);
+}
+
+function venueMatchOverlap(targetName: string, candidateName: string): boolean {
+  return scoreCronVenueNameMatch(targetName, candidateName) > 0;
+}
+
+function approxCronMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const dLat = (lat2 - lat1) * 111_320;
+  const dLng = (lng2 - lng1) * 92_400;
+  return Math.hypot(dLat, dLng);
 }
 
 export const refreshMultiPlatformIntegrations = internalAction({
@@ -564,43 +790,96 @@ export const refreshMultiPlatformIntegrations = internalAction({
     for (const spot of DAILY_AUDIT_BATCH) {
       // 1. OpenStreetMap Overpass (Zero-Key Live Verification)
       try {
-        const query = `[out:json][timeout:5];(node["name"](around:80,${spot.lat},${spot.lng});way["name"](around:80,${spot.lat},${spot.lng}););out center tags 8;`;
-        const osmResp = await fetch("https://overpass-api.de/api/interpreter", {
-          method: "POST",
-          signal: AbortSignal.timeout(7000),
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "wheresgood-food-atlas/1.0 (+https://wheresgood.food)"
+        const query = `[out:json][timeout:5];(node["name"](around:80,${spot.lat},${spot.lng});way["name"](around:80,${spot.lat},${spot.lng}););out center tags 10;`;
+        const osmJson = await fetchJsonBounded<{
+          elements?: Array<{
+            type?: string;
+            id?: number;
+            lat?: number;
+            lon?: number;
+            center?: { lat?: number; lon?: number };
+            tags?: Record<string, string>;
+          }>;
+        }>(
+          "https://overpass-api.de/api/interpreter",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+              "User-Agent": "wheresgood-food-atlas/1.0 (+https://wheresgood.food)"
+            },
+            body: `data=${encodeURIComponent(query)}`
           },
-          body: `data=${encodeURIComponent(query)}`
-        });
-        if (osmResp.ok) {
-          const osmJson = (await osmResp.json()) as {
-            elements?: Array<{ type?: string; id?: number; tags?: Record<string, string> }>;
-          };
-          const match = (osmJson.elements || []).find(
-            (el) => el.tags?.name && venueMatchOverlap(spot.name, el.tags.name)
-          );
-          if (match && match.tags) {
-            const t = match.tags;
-            const osmType = match.type === "way" ? "way" : "node";
-            const osmId = `${osmType}/${match.id}`;
+          7000
+        );
+        if (osmJson) {
+          let bestOsm: {
+            el: NonNullable<typeof osmJson.elements>[number];
+            score: number;
+          } | null = null;
+          for (const el of osmJson.elements || []) {
+            const tags = el.tags;
+            if (!tags?.name) continue;
+            if (
+              typeof el.id !== "number" ||
+              !Number.isSafeInteger(el.id) ||
+              el.id <= 0
+            ) {
+              continue;
+            }
+            const nameScore = scoreCronVenueNameMatch(spot.name, tags.name);
+            if (nameScore <= 0) continue;
+            const eLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
+            const eLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
+            const dist =
+              typeof eLat === "number" && typeof eLng === "number"
+                ? approxCronMeters(spot.lat, spot.lng, eLat, eLng)
+                : 50;
+            let richness = 0;
+            if (tags.opening_hours) richness += 8;
+            if (tags.website || tags["contact:website"]) richness += 6;
+            if (tags.phone || tags["contact:phone"]) richness += 4;
+            if (tags.wheelchair) richness += 3;
+            if (tags.outdoor_seating) richness += 3;
+            const score =
+              nameScore + (100 - Math.min(90, dist)) + Math.min(30, richness);
+            if (!bestOsm || score > bestOsm.score) {
+              bestOsm = { el, score };
+            }
+          }
+          if (bestOsm && bestOsm.el.tags) {
+            const t = bestOsm.el.tags;
+            const osmType = bestOsm.el.type === "way" ? "way" : "node";
+            const osmId = `${osmType}/${bestOsm.el.id}`;
+            const safeSite = safeHttpsExternalUrl(
+              t.website || t["contact:website"],
+              300
+            );
+            const safePhone = cleanPhoneNumber(t.phone || t["contact:phone"]);
+            const metaPayload = {
+              openingHours: t.opening_hours
+                ? safeUtf8Slice(t.opening_hours, 140)
+                : undefined,
+              website: safeSite,
+              phone: safePhone,
+              wheelchair: t.wheelchair ? safeUtf8Slice(t.wheelchair, 32) : undefined,
+              outdoorSeating: t.outdoor_seating
+                ? safeUtf8Slice(t.outdoor_seating, 32)
+                : undefined,
+              takeaway: t.takeaway ? safeUtf8Slice(t.takeaway, 32) : undefined,
+              delivery: t.delivery ? safeUtf8Slice(t.delivery, 32) : undefined,
+              wifi:
+                t.internet_access || t.wifi
+                  ? safeUtf8Slice(t.internet_access || t.wifi || "", 32)
+                  : undefined
+            };
             items.push({
               venueId: spot.venueId,
               provider: "osm",
               externalId: osmId,
               url: `https://www.openstreetmap.org/${osmId}`,
-              statusNote: t.opening_hours ? "OSM verified hours" : "OSM verified pin",
-              metadataJson: JSON.stringify({
-                openingHours: t.opening_hours,
-                website: t.website || t["contact:website"],
-                phone: t.phone || t["contact:phone"],
-                wheelchair: t.wheelchair,
-                outdoorSeating: t.outdoor_seating,
-                takeaway: t.takeaway,
-                delivery: t.delivery,
-                wifi: t.internet_access || t.wifi
-              }).slice(0, 1200)
+              statusNote: t.opening_hours ? "OSM hours tag" : "OSM pin",
+              metadataJson: JSON.stringify(metaPayload)
             });
           }
         }
@@ -611,37 +890,39 @@ export const refreshMultiPlatformIntegrations = internalAction({
       // 2. Yelp Fusion API v3 (when YELP_API_KEY is configured)
       if (yelpKey) {
         try {
-          const yResp = await fetch(
+          const yJson = await fetchJsonBounded<{
+            businesses?: Array<{
+              id?: string;
+              name?: string;
+              rating?: number;
+              review_count?: number;
+              price?: string;
+              url?: string;
+              is_closed?: boolean;
+            }>;
+          }>(
             `https://api.yelp.com/v3/businesses/search?term=${encodeURIComponent(spot.name)}&latitude=${spot.lat}&longitude=${spot.lng}&radius=400&limit=3`,
             {
-              headers: { Authorization: `Bearer ${yelpKey}`, Accept: "application/json" },
-              signal: AbortSignal.timeout(7000)
-            }
+              headers: { Authorization: `Bearer ${yelpKey}`, Accept: "application/json" }
+            },
+            7000
           );
-          if (yResp.ok) {
-            const yJson = (await yResp.json()) as {
-              businesses?: Array<{
-                id?: string;
-                name?: string;
-                rating?: number;
-                review_count?: number;
-                price?: string;
-                url?: string;
-                is_closed?: boolean;
-              }>;
-            };
+          if (yJson) {
             const biz = (yJson.businesses || []).find(
               (b) => b.name && venueMatchOverlap(spot.name, b.name)
             );
-            if (biz && biz.id) {
+            const yelpId = sanitizePathSegmentId(biz?.id);
+            if (biz && yelpId) {
+              const parsedYelpUrl = safeHttpsExternalUrl(biz.url);
               const safeYelpUrl =
-                biz.url && /^https:\/\/(?:www\.)?yelp\.com(?:\.au)?\//i.test(biz.url)
-                  ? biz.url
+                parsedYelpUrl &&
+                /^https:\/\/(?:www\.)?yelp\.com(?:\.au)?\//i.test(parsedYelpUrl)
+                  ? parsedYelpUrl
                   : `https://www.yelp.com.au/search?find_desc=${encodeURIComponent(spot.name)}&find_loc=Sydney+NSW`;
               items.push({
                 venueId: spot.venueId,
                 provider: "yelp",
-                externalId: biz.id,
+                externalId: yelpId,
                 rating: biz.rating,
                 maxRating: 5,
                 reviewCount: biz.review_count,
@@ -651,32 +932,34 @@ export const refreshMultiPlatformIntegrations = internalAction({
                 statusNote: "Live Yelp Fusion"
               });
 
-              const rResp = await fetch(
-                `https://api.yelp.com/v3/businesses/${encodeURIComponent(biz.id)}/reviews?limit=2&sort_by=yelp_sort`,
+              const rJson = await fetchJsonBounded<{
+                reviews?: Array<{
+                  rating?: number;
+                  text?: string;
+                  time_created?: string;
+                  user?: { name?: string };
+                }>;
+              }>(
+                `https://api.yelp.com/v3/businesses/${encodeURIComponent(yelpId)}/reviews?limit=2&sort_by=yelp_sort`,
                 {
-                  headers: { Authorization: `Bearer ${yelpKey}`, Accept: "application/json" },
-                  signal: AbortSignal.timeout(5000)
-                }
+                  headers: { Authorization: `Bearer ${yelpKey}`, Accept: "application/json" }
+                },
+                5000
               );
-              if (rResp.ok) {
-                const rJson = (await rResp.json()) as {
-                  reviews?: Array<{
-                    rating?: number;
-                    text?: string;
-                    time_created?: string;
-                    user?: { name?: string };
-                  }>;
-                };
+              if (rJson) {
                 for (const rev of rJson.reviews || []) {
                   if (!rev.text) continue;
                   reviews.push({
                     venueId: spot.venueId,
                     source: "yelp",
-                    author: (rev.user?.name || "Yelp Diner").slice(0, 80),
-                    rating: rev.rating,
-                    snippet: rev.text.replace(/\s+/g, " ").trim().slice(0, 280),
+                    author: safeUtf8Slice(rev.user?.name || "Yelp Diner", 80),
+                    rating:
+                      typeof rev.rating === "number" && Number.isFinite(rev.rating)
+                        ? rev.rating
+                        : undefined,
+                    snippet: safeUtf8Slice(rev.text.replace(/\s+/g, " ").trim(), 280),
                     sourceUrl: safeYelpUrl,
-                    publishedAt: rev.time_created || nowIso
+                    publishedAt: safeIsoDate(rev.time_created, nowIso)
                   });
                 }
               }
@@ -695,25 +978,25 @@ export const refreshMultiPlatformIntegrations = internalAction({
             "X-Places-Api-Version": "2025-06-17",
             Accept: "application/json"
           };
-          const fResp = await fetch(
+          const fJson = await fetchJsonBounded<{
+            results?: Array<{
+              fsq_place_id?: string;
+              fsq_id?: string;
+              name?: string;
+              rating?: number;
+              price?: number;
+              stats?: { total_ratings?: number };
+            }>;
+          }>(
             `https://places-api.foursquare.com/places/search?query=${encodeURIComponent(spot.name)}&ll=${spot.lat},${spot.lng}&radius=400&limit=3`,
-            { headers, signal: AbortSignal.timeout(7000) }
+            { headers },
+            7000
           );
-          if (fResp.ok) {
-            const fJson = (await fResp.json()) as {
-              results?: Array<{
-                fsq_place_id?: string;
-                fsq_id?: string;
-                name?: string;
-                rating?: number;
-                price?: number;
-                stats?: { total_ratings?: number };
-              }>;
-            };
+          if (fJson) {
             const match = (fJson.results || []).find(
               (p) => p.name && venueMatchOverlap(spot.name, p.name)
             );
-            const fsqId = match?.fsq_place_id || match?.fsq_id;
+            const fsqId = sanitizePathSegmentId(match?.fsq_place_id || match?.fsq_id);
             if (match && fsqId) {
               items.push({
                 venueId: spot.venueId,
@@ -739,40 +1022,43 @@ export const refreshMultiPlatformIntegrations = internalAction({
       // 4. TripAdvisor Content / Terra API (when TRIPADVISOR_API_KEY is configured)
       if (taKey) {
         try {
-          const tResp = await fetch(
+          const tJson = await fetchJsonBounded<{
+            data?: Array<{ location_id?: string; name?: string }>;
+          }>(
             `${taBase}/location/search?key=${encodeURIComponent(taKey)}&searchQuery=${encodeURIComponent(spot.name)}&latLong=${spot.lat},${spot.lng}&category=restaurants&language=en`,
-            { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(7000) }
+            { headers: { Accept: "application/json" } },
+            7000
           );
-          if (tResp.ok) {
-            const tJson = (await tResp.json()) as {
-              data?: Array<{ location_id?: string; name?: string }>;
-            };
+          if (tJson) {
             const loc = (tJson.data || []).find(
               (d) => d.name && venueMatchOverlap(spot.name, d.name) && d.location_id
             );
-            if (loc?.location_id) {
-              const dResp = await fetch(
-                `${taBase}/location/${encodeURIComponent(loc.location_id)}/details?key=${encodeURIComponent(taKey)}&language=en`,
-                { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(5000) }
+            const taLocId = sanitizePathSegmentId(loc?.location_id, /^\d{1,16}$/);
+            if (loc && taLocId) {
+              const det = await fetchJsonBounded<{
+                rating?: string | number;
+                num_reviews?: string | number;
+                web_url?: string;
+              }>(
+                `${taBase}/location/${encodeURIComponent(taLocId)}/details?key=${encodeURIComponent(taKey)}&language=en`,
+                { headers: { Accept: "application/json" } },
+                5000
               );
-              if (dResp.ok) {
-                const det = (await dResp.json()) as {
-                  rating?: string | number;
-                  num_reviews?: string | number;
-                  web_url?: string;
-                };
+              if (det) {
                 const rNum = Number(det.rating);
                 const cNum = Number(det.num_reviews);
+                const parsedTaUrl = safeHttpsExternalUrl(det.web_url);
                 items.push({
                   venueId: spot.venueId,
                   provider: "tripadvisor",
-                  externalId: loc.location_id,
+                  externalId: taLocId,
                   rating: Number.isFinite(rNum) ? rNum : undefined,
                   maxRating: 5,
                   reviewCount: Number.isFinite(cNum) ? cNum : undefined,
                   url:
-                    det.web_url && /^https:\/\/(?:www\.)?tripadvisor\.com(?:\.au)?\//i.test(det.web_url)
-                      ? det.web_url
+                    parsedTaUrl &&
+                    /^https:\/\/(?:www\.)?tripadvisor\.com(?:\.au)?\//i.test(parsedTaUrl)
+                      ? parsedTaUrl
                       : `https://www.tripadvisor.com.au/Search?q=${encodeURIComponent(spot.name + " Sydney")}`,
                   statusNote: "Live TripAdvisor"
                 });
@@ -787,34 +1073,34 @@ export const refreshMultiPlatformIntegrations = internalAction({
       // 5. Zomato Partner Bridge (when ZOMATO_API_URL + ZOMATO_API_KEY are configured)
       if (zomatoUrl && zomatoKey) {
         try {
-          const zResp = await fetch(
+          const zJson = await fetchJsonBounded<{
+            restaurants?: Array<{
+              restaurant?: {
+                id?: string;
+                name?: string;
+                url?: string;
+                user_rating?: { aggregate_rating?: string | number; votes?: string | number };
+              };
+            }>;
+          }>(
             `${zomatoUrl}/search?q=${encodeURIComponent(spot.name)}&lat=${spot.lat}&lon=${spot.lng}&count=2`,
             {
               headers: {
                 "user-key": zomatoKey,
                 Authorization: `Bearer ${zomatoKey}`,
                 Accept: "application/json"
-              },
-              signal: AbortSignal.timeout(7000)
-            }
+              }
+            },
+            7000
           );
-          if (zResp.ok) {
-            const zJson = (await zResp.json()) as {
-              restaurants?: Array<{
-                restaurant?: {
-                  id?: string;
-                  name?: string;
-                  url?: string;
-                  user_rating?: { aggregate_rating?: string | number; votes?: string | number };
-                };
-              }>;
-            };
+          if (zJson) {
             const r = (zJson.restaurants || [])
               .map((x) => x.restaurant)
               .find((x) => x?.name && venueMatchOverlap(spot.name, x.name));
             if (r) {
               const rating = Number(r.user_rating?.aggregate_rating);
               const votes = Number(r.user_rating?.votes);
+              const parsedZomUrl = safeHttpsExternalUrl(r.url);
               items.push({
                 venueId: spot.venueId,
                 provider: "zomato",
@@ -823,8 +1109,8 @@ export const refreshMultiPlatformIntegrations = internalAction({
                 maxRating: 5,
                 reviewCount: Number.isFinite(votes) ? votes : undefined,
                 url:
-                  r.url && /^https:\/\/(?:www\.)?zomato\.com\//i.test(r.url)
-                    ? r.url
+                  parsedZomUrl && /^https:\/\/(?:www\.)?zomato\.com\//i.test(parsedZomUrl)
+                    ? parsedZomUrl
                     : `https://www.zomato.com/sydney/restaurants?q=${encodeURIComponent(spot.name)}`,
                 statusNote: "Live Zomato Partner"
               });

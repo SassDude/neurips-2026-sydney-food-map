@@ -5,9 +5,45 @@
 
 import type { OsmVenueAttributes, Venue } from "./types";
 
+const SUBURB_TOKENS = new Set([
+  "haymarket",
+  "surry",
+  "hills",
+  "barangaroo",
+  "darling",
+  "harbour",
+  "square",
+  "quarter",
+  "potts",
+  "point",
+  "newtown",
+  "pyrmont",
+  "circular",
+  "quay",
+  "bondi",
+  "waterloo",
+  "marrickville",
+  "alexandria",
+  "world",
+  "paddington",
+  "chippendale",
+  "chatswood",
+  "manly",
+  "town",
+  "hall",
+  "rocks",
+  "cbd",
+  "sydney"
+]);
+
 const STOPWORDS = new Set([
   "the",
   "and",
+  "of",
+  "at",
+  "in",
+  "on",
+  "by",
   "sydney",
   "nsw",
   "australia",
@@ -21,15 +57,11 @@ const STOPWORDS = new Set([
   "eatery",
   "grill",
   "house",
-  "haymarket",
-  "surry",
-  "hills",
-  "barangaroo",
-  "darling",
-  "harbour",
-  "square",
-  "potts",
-  "point",
+  "hotel",
+  "pub",
+  "lounge",
+  "shop",
+  "store",
   "cbd"
 ]);
 
@@ -57,11 +89,7 @@ function isSafeExternalHttpUrl(rawUrl: string | undefined | null): string | unde
   if (!trimmed || trimmed.length > 500) return undefined;
   try {
     const u = new URL(trimmed);
-    if (
-      (u.protocol !== "https:" && u.protocol !== "http:") ||
-      u.username ||
-      u.password
-    ) {
+    if (u.protocol !== "https:" || u.username || u.password) {
       return undefined;
     }
     return u.toString();
@@ -73,21 +101,28 @@ function isSafeExternalHttpUrl(rawUrl: string | undefined | null): string | unde
 function cleanPhoneNumber(raw: string | undefined | null): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!/^\+?[0-9(][0-9\s().-]{5,24}$/.test(trimmed)) return undefined;
+  if (!/^\+?[0-9(][0-9 ().\-]{5,24}$/.test(trimmed)) return undefined;
   const digits = trimmed.replace(/[^0-9]/g, "");
   if (digits.length < 6 || digits.length > 20) return undefined;
   return trimmed;
 }
 
-export function normalizeVenueTokens(raw: string): string[] {
-  const cleaned = raw
+function normalizeVenueText(raw: string): string {
+  return raw
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’]s\b/g, "")
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
-  const all = cleaned.split(/\s+/).filter((t) => t.length >= 2);
+}
+
+export function normalizeVenueTokens(raw: string): string[] {
+  const cleaned = normalizeVenueText(raw);
+  if (!cleaned) return [];
+  const all = cleaned.split(" ").filter((t) => t.length >= 2);
   const meaningful = all.filter((t) => !STOPWORDS.has(t));
   return meaningful.length > 0 ? meaningful : all;
 }
@@ -116,52 +151,110 @@ const BRANCH_QUALIFIERS = [
   "the rocks"
 ];
 
-export function isLikelyVenueMatch(
+export function scoreVenueNameMatch(
   targetName: string,
   candidateName: string
-): boolean {
-  const a = targetName.toLowerCase().trim();
-  const b = candidateName.toLowerCase().trim();
-  if (!a || !b) return false;
+): number {
+  const cleanA = normalizeVenueText(targetName.split("(")[0]);
+  const cleanB = normalizeVenueText(candidateName.split("(")[0]);
+  if (cleanA.length < 3 || cleanB.length < 3) return 0;
 
-  const baseA = a.split("(")[0].trim();
-  const baseB = b.split("(")[0].trim();
-
-  const targetQuals = BRANCH_QUALIFIERS.filter((q) => baseA.includes(q));
-  const candQuals = BRANCH_QUALIFIERS.filter((q) => baseB.includes(q));
+  const targetQuals = BRANCH_QUALIFIERS.filter((q) => cleanA.includes(q));
+  const candQuals = BRANCH_QUALIFIERS.filter((q) => cleanB.includes(q));
   if (
     targetQuals.length > 0 &&
     candQuals.length > 0 &&
     !targetQuals.some((q) => candQuals.includes(q))
   ) {
-    return false;
+    return 0;
   }
 
-  if (baseA.length >= 4 && (baseB.includes(baseA) || baseA.includes(baseB))) {
-    return true;
+  if (cleanA === cleanB) {
+    return 240;
   }
 
-  const tokensA = normalizeVenueTokens(baseA);
-  const tokensB = new Set(normalizeVenueTokens(baseB));
-  if (tokensA.length === 0 || tokensB.size === 0) return false;
+  const rawA = cleanA.split(" ").filter((t) => t.length >= 2);
+  const rawB = cleanB.split(" ").filter((t) => t.length >= 2);
+  if (rawA.length === 0 || rawB.length === 0) return 0;
+
+  const meaningfulA = rawA.filter((t) => !STOPWORDS.has(t));
+  const meaningfulB = rawB.filter((t) => !STOPWORDS.has(t));
+  if (meaningfulB.length === 0) {
+    // Allow generic-word-only targets (e.g. "Cafe Sydney") only when every raw token overlaps.
+    const rawBSet = new Set(rawB);
+    return meaningfulA.length === 0 && rawA.every((t) => rawBSet.has(t)) ? 140 : 0;
+  }
+
+  const brandA = meaningfulA.filter((t) => !SUBURB_TOKENS.has(t));
+  const requiredA = brandA.length > 0 ? brandA : rawA;
+  const meaningfulBSet = new Set(meaningfulB);
 
   let overlap = 0;
-  for (const tok of tokensA) {
-    if (tokensB.has(tok)) overlap += 1;
+  for (const tok of requiredA) {
+    if (meaningfulBSet.has(tok)) overlap += 1;
   }
-  if (tokensA.length === 1) {
-    return overlap === 1;
+  if (overlap === 0) return 0;
+
+  if (requiredA.length === 1) {
+    const matchedSingle = requiredA[0];
+    if (matchedSingle.length < 4 && rawA.some((t) => !new Set(rawB).has(t))) {
+      return 0;
+    }
+    const unionSize = new Set([...meaningfulA, ...meaningfulB]).size || 1;
+    const jaccard = overlap / unionSize;
+    return Math.round(120 + jaccard * 80);
   }
-  return overlap / tokensA.length >= 0.5;
+
+  const ratio = overlap / requiredA.length;
+  if (ratio < 0.6) {
+    return 0;
+  }
+
+  const unionSize = new Set([...meaningfulA, ...meaningfulB]).size || 1;
+  const jaccard =
+    meaningfulA.filter((t) => meaningfulBSet.has(t)).length / unionSize;
+  return Math.round(120 + ratio * 60 + jaccard * 50);
+}
+
+export function isLikelyVenueMatch(
+  targetName: string,
+  candidateName: string
+): boolean {
+  return scoreVenueNameMatch(targetName, candidateName) > 0;
 }
 
 export function formatOpenTableDateTime(dateTimeLocal?: string): string {
   const raw = (dateTimeLocal || "").trim();
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) {
-    return `${raw}:00`;
-  }
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw)) {
-    return raw;
+  const m = raw.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+  );
+  if (m) {
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    const hour = Number(m[4]);
+    const minute = Number(m[5]);
+    if (
+      year >= 2025 &&
+      year <= 2030 &&
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= 31 &&
+      hour >= 0 &&
+      hour <= 23 &&
+      minute >= 0 &&
+      minute <= 59
+    ) {
+      const check = new Date(Date.UTC(year, month - 1, day));
+      if (
+        check.getUTCFullYear() === year &&
+        check.getUTCMonth() === month - 1 &&
+        check.getUTCDate() === day
+      ) {
+        return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00`;
+      }
+    }
   }
   return "2026-12-08T19:00:00";
 }
@@ -407,7 +500,15 @@ export function parseOsmOverpassElements(
   for (const el of elements) {
     const tags = el.tags;
     if (!tags || !tags.name) continue;
-    if (!isLikelyVenueMatch(targetName, tags.name)) continue;
+    if (
+      typeof el.id !== "number" ||
+      !Number.isSafeInteger(el.id) ||
+      el.id <= 0
+    ) {
+      continue;
+    }
+    const nameScore = scoreVenueNameMatch(targetName, tags.name);
+    if (nameScore <= 0) continue;
 
     const eLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
     const eLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
@@ -417,13 +518,13 @@ export function parseOsmOverpassElements(
         : 50;
 
     let richness = 0;
-    if (tags.opening_hours) richness += 20;
-    if (tags.website || tags["contact:website"]) richness += 15;
-    if (tags.phone || tags["contact:phone"]) richness += 10;
-    if (tags.wheelchair) richness += 8;
-    if (tags.outdoor_seating) richness += 8;
+    if (tags.opening_hours) richness += 8;
+    if (tags.website || tags["contact:website"]) richness += 6;
+    if (tags.phone || tags["contact:phone"]) richness += 4;
+    if (tags.wheelchair) richness += 3;
+    if (tags.outdoor_seating) richness += 3;
 
-    const score = 100 - Math.min(90, dist) + richness;
+    const score = nameScore + (100 - Math.min(90, dist)) + Math.min(30, richness);
     if (!best || score > best.score) {
       best = { el, score };
     }
@@ -434,7 +535,10 @@ export function parseOsmOverpassElements(
   const tags = el.tags || {};
   const osmType =
     el.type === "way" || el.type === "relation" ? el.type : "node";
-  const osmId = typeof el.id === "number" ? `${osmType}/${el.id}` : undefined;
+  const osmId =
+    typeof el.id === "number" && Number.isSafeInteger(el.id) && el.id > 0
+      ? `${osmType}/${el.id}`
+      : undefined;
 
   const dietary: string[] = [];
   if (tags["diet:vegetarian"] && tags["diet:vegetarian"] !== "no") {

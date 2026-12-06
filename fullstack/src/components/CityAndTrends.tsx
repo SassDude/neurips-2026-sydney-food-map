@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import type { Venue } from "@/lib/types";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import { FlameIcon } from "./CuisineIcon";
 
 export interface TrendingDiscoveryItem {
@@ -164,14 +165,20 @@ export function FreshSydneyFeed({
                       </span>
                     )}
                   </div>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-xs sm:text-sm font-bold text-ink hover:text-accent leading-snug line-clamp-2"
-                  >
-                    {item.title}
-                  </a>
+                  {isSafeHttpUrl(item.url) ? (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-xs sm:text-sm font-bold text-ink hover:text-accent leading-snug line-clamp-2"
+                    >
+                      {item.title}
+                    </a>
+                  ) : (
+                    <span className="block text-xs sm:text-sm font-bold text-ink leading-snug line-clamp-2">
+                      {item.title}
+                    </span>
+                  )}
                   <p className="text-[11px] text-muted line-clamp-2 leading-relaxed">
                     {item.snippet}
                   </p>
@@ -191,14 +198,16 @@ export function FreshSydneyFeed({
                       Live daily index · Sydney
                     </span>
                   )}
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] font-semibold text-ink underline hover:text-accent"
-                  >
-                    Read thread
-                  </a>
+                  {isSafeHttpUrl(item.url) && (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-semibold text-ink underline hover:text-accent"
+                    >
+                      Read thread
+                    </a>
+                  )}
                 </div>
               </article>
             );

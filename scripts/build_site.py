@@ -10,6 +10,7 @@ import math
 import pathlib
 import re
 import urllib.parse
+from typing import Any
 from xml.sax.saxutils import escape as xml_escape
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -78,8 +79,11 @@ def safe_https_provider_url(raw_url: str | None, allowed_hosts: tuple[str, ...])
     """Return canonical HTTPS URL only when host matches an allowlisted domain."""
     if not raw_url:
         return ""
+    trimmed = str(raw_url).strip()
+    if len(trimmed) > 600 or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed):
+        return ""
     try:
-        parsed = urllib.parse.urlparse(str(raw_url).strip())
+        parsed = urllib.parse.urlparse(trimmed)
         host = (parsed.hostname or "").lower()
         if (
             parsed.scheme == "https"
@@ -91,6 +95,54 @@ def safe_https_provider_url(raw_url: str | None, allowed_hosts: tuple[str, ...])
     except Exception:
         pass
     return ""
+
+
+def _safe_osm_https_url(raw_url: Any) -> str | None:
+    """Return canonical HTTPS URL without credentials or control chars, or None."""
+    if not isinstance(raw_url, str):
+        return None
+    trimmed = raw_url.strip()
+    if not trimmed or len(trimmed) > 500 or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed):
+        return None
+    try:
+        p = urllib.parse.urlparse(trimmed)
+    except ValueError:
+        return None
+    if p.scheme == "https" and p.hostname and p.username is None and p.password is None:
+        return p.geturl()
+    return None
+
+
+def sanitize_integrations(raw_integ: Any) -> dict[str, Any]:
+    """Sanitize integrations dict so unsafe or unpinned URLs never survive into built HTML."""
+    if not isinstance(raw_integ, dict):
+        return {}
+    provider_hosts = {
+        "yelp": ("yelp.com", "yelp.com.au"),
+        "zomato": ("zomato.com",),
+        "foursquare": ("foursquare.com",),
+        "tripadvisor": ("tripadvisor.com", "tripadvisor.com.au"),
+        "opentable": ("opentable.com.au", "opentable.com"),
+    }
+    clean_integ: dict[str, Any] = {}
+    for pname, pval in raw_integ.items():
+        if not isinstance(pval, dict):
+            continue
+        if pname == "osm":
+            osm_entry = dict(pval)
+            osm_url = safe_https_provider_url(pval.get("osmUrl"), ("openstreetmap.org",))
+            osm_entry["osmUrl"] = osm_url or None
+            osm_entry["website"] = _safe_osm_https_url(pval.get("website"))
+            cleaned_osm = {k: v2 for k, v2 in osm_entry.items() if v2 is not None}
+            if cleaned_osm:
+                clean_integ["osm"] = cleaned_osm
+        elif pname in provider_hosts:
+            entry = dict(pval)
+            safe_u = safe_https_provider_url(pval.get("url"), provider_hosts[pname])
+            if safe_u:
+                entry["url"] = safe_u
+                clean_integ[pname] = entry
+    return clean_integ
 
 
 def build_platform_urls(item: dict) -> dict[str, str]:
@@ -163,7 +215,7 @@ def build_platform_urls(item: dict) -> dict[str, str]:
         "timeout_search": f"https://www.timeout.com/sydney/search?q={urllib.parse.quote(clean_name)}",
         "concrete_playground_search": f"https://concreteplayground.com/sydney/search?q={urllib.parse.quote(clean_name)}",
         "ubereats_search": f"https://www.ubereats.com/au/search?q={urllib.parse.quote(clean_name)}",
-        "doordash_search": f"https://www.doordash.com/en-AU/search/store/{urllib.parse.quote(clean_name)}/",
+        "doordash_search": f"https://www.doordash.com/en-AU/search/store/{urllib.parse.quote(clean_name, safe='')}/",
         "uber_ride": (
             f"https://m.uber.com/ul/?action=setPickup&pickup=my_location"
             f"&dropoff[latitude]={lat_s}&dropoff[longitude]={lng_s}"
@@ -575,11 +627,15 @@ def build():
             "zomato_url",
             "tripadvisor_url",
             "foursquare_id",
-            "integrations",
         ):
             val = extra.get(key) if extra.get(key) is not None else item.get(key)
             if val is not None:
                 item[key] = val
+        raw_integ = extra.get("integrations") if extra.get("integrations") is not None else item.get("integrations")
+        item.pop("integrations", None)
+        clean_integ = sanitize_integrations(raw_integ)
+        if clean_integ:
+            item["integrations"] = clean_integ
         item["photo_b64"] = thumbs.get(v["id"])
 
         # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok /tag/ video feed
@@ -593,11 +649,12 @@ def build():
         urls["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
         urls["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
         urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(item['name'])}"
-        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag)}"
+        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag, safe='')}"
+        clean_ig_handle = re.sub(r"[^A-Za-z0-9._]", "", str(ig_handle or "").lstrip("@"))
         urls["instagram_direct"] = (
-            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
-            if ig_handle
-            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+            f"https://www.instagram.com/{urllib.parse.quote(clean_ig_handle, safe='')}/"
+            if clean_ig_handle and clean_ig_handle not in (".", "..")
+            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug, safe='')}/"
         )
         urls.update(build_platform_urls(item))
         item["urls"] = urls

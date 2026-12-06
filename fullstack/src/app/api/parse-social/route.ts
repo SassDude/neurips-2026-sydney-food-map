@@ -218,8 +218,9 @@ export async function POST(request: Request) {
         v.instagram_handle &&
         haystack.includes(v.instagram_handle.replace(/^@/, "").toLowerCase());
       const hintHit =
-        effectiveNote && isLikelyVenueMatch(v.name, effectiveNote);
-      return nameHit || Boolean(igHit) || Boolean(hintHit);
+        Boolean(effectiveNote && effectiveNote.length >= 3) &&
+        isLikelyVenueMatch(v.name, effectiveNote!);
+      return nameHit || Boolean(igHit) || hintHit;
     });
 
     if (matched) {
@@ -265,7 +266,7 @@ export async function POST(request: Request) {
             ) {
               const p = feat.properties || {};
               cachedGeo = {
-                name: String(p.name || note).slice(0, 120),
+                name: String(p.name || effectiveNote || "Discovered Spot").slice(0, 120),
                 address: [p.street, p.suburb || p.city || "Sydney NSW"]
                   .filter(Boolean)
                   .join(", ")

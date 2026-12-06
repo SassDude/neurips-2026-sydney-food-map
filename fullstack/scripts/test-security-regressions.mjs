@@ -37,6 +37,7 @@ import {
   buildUberRideUrl,
   buildYelpAuUrl,
   buildZomatoUrl,
+  formatOpenTableDateTime,
   isLikelyVenueMatch,
   parseOsmOverpassElements
 } from "../src/lib/integrations.ts";
@@ -540,6 +541,15 @@ test("integrations.ts builds safe deep links, matches venues, and parses OSM Ove
   assert.equal(isLikelyVenueMatch("Single O", "Single O Surry Hills"), true);
   assert.equal(isLikelyVenueMatch("Ho Jiak Haymarket", "Ho Jiak Town Hall"), false);
   assert.equal(isLikelyVenueMatch("Bistecca", "7-Eleven Convenience"), false);
+  assert.equal(isLikelyVenueMatch("Single O", "(x)"), false);
+  assert.equal(isLikelyVenueMatch("Single O", " (Cafe)"), false);
+  assert.equal(isLikelyVenueMatch("Single O", "o"), false);
+  assert.equal(isLikelyVenueMatch("Cafe Sydney", "Cafe"), false);
+  assert.equal(isLikelyVenueMatch("Bar Totti's (CBD)", "Bar"), false);
+  assert.equal(isLikelyVenueMatch("Restaurant Hubert", "Restaurant"), false);
+  assert.equal(isLikelyVenueMatch("Chat Thai Haymarket", "Haymarket"), false);
+  assert.equal(isLikelyVenueMatch("Gumshara Ramen", "Ichiban Ramen"), false);
+  assert.equal(isLikelyVenueMatch("Hotel CBD", "Hotel Sydney"), false);
 
   const osm = parseOsmOverpassElements(
     [
@@ -589,4 +599,106 @@ test("integrations.ts builds safe deep links, matches venues, and parses OSM Ove
   assert.equal(osm?.wheelchair, "yes");
   assert.equal(osm?.outdoorSeating, "yes");
   assert.deepEqual(osm?.dietary, ["Vegetarian options"]);
+
+  // Weighted OSM match beats tag-rich spoof and enforces https + positive integer id
+  const osmWeighted = parseOsmOverpassElements(
+    [
+      {
+        type: "node",
+        id: 9001,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "(x)",
+          opening_hours: "24/7",
+          website: "https://phish.example/",
+          phone: "+61 2 9999 0000",
+          wheelchair: "yes",
+          outdoor_seating: "yes"
+        }
+      },
+      {
+        type: "node",
+        id: 9002,
+        lat: -33.88119,
+        lon: 151.20969,
+        tags: {
+          name: "Single O Surry Hills",
+          website: "http://cleartext.example/"
+        }
+      },
+      {
+        type: "node",
+        id: 9003,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: { name: "Single O" }
+      }
+    ],
+    "Single O",
+    -33.88118,
+    151.209681
+  );
+  assert.equal(osmWeighted?.osmId, "node/9003");
+  assert.equal(osmWeighted?.website, undefined);
+});
+
+test("run-8 audit remediations hold across all 145 venues, refreshActions, API routes, and React sinks", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const master = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "..", "data", "venues_master.json"), "utf8")
+  );
+  const physical = master.venues.filter(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  );
+  assert.ok(physical.length >= 140);
+  for (const v of physical) {
+    assert.equal(
+      isLikelyVenueMatch(v.name, v.name),
+      true,
+      `Self-match failed for curated venue: ${v.name}`
+    );
+  }
+
+  const refreshSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "refreshActions.ts"),
+    "utf8"
+  );
+  const integRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "venue-integrations", "route.ts"),
+    "utf8"
+  );
+  const parseSocialSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const trendsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CityAndTrends.tsx"),
+    "utf8"
+  );
+
+  assert.match(refreshSrc, /redirect:\s*"error"/);
+  assert.match(refreshSrc, /readResponseTextBounded/);
+  assert.doesNotMatch(refreshSrc, /a\.some\(\(tok\) => b\.has\(tok\)\)/);
+  assert.doesNotMatch(refreshSrc, /JSON\.stringify\(.*\)\.slice\(0,\s*1200\)/s);
+  assert.match(integRouteSrc, /formatOpenTableDateTime\(/);
+  assert.match(integRouteSrc, /otAvailabilityCache/);
+  assert.match(integRouteSrc, /OT_FAILURE_CACHE_TTL_MS/);
+  assert.match(integRouteSrc, /sanitizePathSegmentId/);
+  assert.doesNotMatch(integRouteSrc, /summary:\s*venue\.integrations\?\./);
+  assert.equal(formatOpenTableDateTime("9999-99-99T99:99:99"), "2026-12-08T19:00:00");
+  assert.equal(formatOpenTableDateTime("2026-02-31T19:30"), "2026-12-08T19:00:00");
+  assert.equal(formatOpenTableDateTime("2026-12-09T19:30:45"), "2026-12-09T19:30:00");
+  assert.match(parseSocialSrc, /effectiveNote\.length >= 3/);
+  assert.doesNotMatch(sheetSrc, /OSM Live Verified/);
+  assert.doesNotMatch(sheetSrc, />\s*Official Site\s*</);
+  assert.match(sheetSrc, /isSafeProviderUrl/);
+  assert.match(trendsSrc, /isSafeHttpUrl\(item\.url\)/);
 });

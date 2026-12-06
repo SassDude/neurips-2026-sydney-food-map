@@ -27,6 +27,7 @@ import {
 import {
   isSafeEmbedUrl,
   isSafeHttpUrl,
+  isSafeProviderUrl,
   isSafeXCitationUrl,
   sanitizePhoneHref
 } from "@/lib/url-safety";
@@ -843,7 +844,7 @@ export function VenueSheet({
                 {integrationsLoading
                   ? "Checking Yelp, Zomato, OpenTable & OSM..."
                   : osmInfo
-                    ? "OSM Live Verified"
+                    ? "OpenStreetMap Data"
                     : "Synced Deep-Links"}
               </span>
             </div>
@@ -851,7 +852,11 @@ export function VenueSheet({
             {/* 5-Platform Rating & Discovery Tiles */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
               <a
-                href={isSafeHttpUrl(yelpInfo?.url) ? yelpInfo!.url : venue.urls.yelp_search}
+                href={
+                  isSafeProviderUrl(yelpInfo?.url, ["yelp.com", "yelp.com.au"])
+                    ? yelpInfo!.url
+                    : venue.urls.yelp_search
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onTrackIntegrationClick?.("yelp", venue)}
@@ -893,7 +898,11 @@ export function VenueSheet({
               </a>
 
               <a
-                href={isSafeHttpUrl(zomatoInfo?.url) ? zomatoInfo!.url : venue.urls.zomato_search}
+                href={
+                  isSafeProviderUrl(zomatoInfo?.url, ["zomato.com"])
+                    ? zomatoInfo!.url
+                    : venue.urls.zomato_search
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onTrackIntegrationClick?.("zomato", venue)}
@@ -919,7 +928,11 @@ export function VenueSheet({
               </a>
 
               <a
-                href={isSafeHttpUrl(fsqInfo?.url) ? fsqInfo!.url : venue.urls.foursquare_search}
+                href={
+                  isSafeProviderUrl(fsqInfo?.url, ["foursquare.com"])
+                    ? fsqInfo!.url
+                    : venue.urls.foursquare_search
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onTrackIntegrationClick?.("foursquare", venue)}
@@ -941,7 +954,14 @@ export function VenueSheet({
               </a>
 
               <a
-                href={isSafeHttpUrl(taInfo?.url) ? taInfo!.url : venue.urls.tripadvisor_search}
+                href={
+                  isSafeProviderUrl(taInfo?.url, [
+                    "tripadvisor.com",
+                    "tripadvisor.com.au"
+                  ])
+                    ? taInfo!.url
+                    : venue.urls.tripadvisor_search
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onTrackIntegrationClick?.("tripadvisor", venue)}
@@ -986,20 +1006,29 @@ export function VenueSheet({
               <div className="rounded-xl border border-matcha-border bg-matcha-soft/50 px-3 py-2.5 space-y-1.5 text-[11px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink">
-                    OpenStreetMap Live Amenities
+                    OpenStreetMap Tag Info
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
-                    {isSafeHttpUrl(osmInfo.website) && (
-                      <a
-                        href={osmInfo.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => onTrackIntegrationClick?.("website", venue)}
-                        className="font-semibold text-ink underline hover:text-accent"
-                      >
-                        Official Site
-                      </a>
-                    )}
+                    {isSafeHttpUrl(osmInfo.website) &&
+                      osmInfo.website!.startsWith("https://") && (() => {
+                        let hostLabel = "site";
+                        try {
+                          hostLabel = new URL(osmInfo.website!).hostname.replace(/^www\./, "");
+                        } catch {
+                          return null;
+                        }
+                        return (
+                          <a
+                            href={osmInfo.website}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => onTrackIntegrationClick?.("website", venue)}
+                            className="font-semibold text-ink underline hover:text-accent"
+                          >
+                            Website (OSM · {hostLabel})
+                          </a>
+                        );
+                      })()}
                     {sanitizePhoneHref(osmInfo.phone) && (
                       <a
                         href={sanitizePhoneHref(osmInfo.phone)!}
@@ -1009,7 +1038,7 @@ export function VenueSheet({
                         {osmInfo.phone}
                       </a>
                     )}
-                    {isSafeHttpUrl(osmInfo.osmUrl) && (
+                    {isSafeProviderUrl(osmInfo.osmUrl, ["openstreetmap.org"]) && (
                       <a
                         href={osmInfo.osmUrl}
                         target="_blank"
