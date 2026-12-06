@@ -8,6 +8,7 @@ import {
   buildNativeInstagramUrl,
   buildTikTokDirectTagUrl
 } from "./referrals";
+import type { CitySlug } from "./cities";
 import type {
   BusinessStatus,
   MeetupItem,
@@ -192,6 +193,7 @@ export interface LiveVenueStatusRow {
 
 export interface LiveCommunityVenueRow {
   id: string;
+  city?: CitySlug;
   name: string;
   neighborhood: string;
   cuisine: string;
@@ -588,6 +590,7 @@ export function mergeLiveOverlay(
 
     mergedVenues.push({
       id: c.id,
+      city: c.city === "melbourne" ? "melbourne" : "sydney",
       canonical_name: c.name,
       name: c.name,
       rank: extraRank,
