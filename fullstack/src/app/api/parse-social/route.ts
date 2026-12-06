@@ -2,11 +2,20 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CITY_CONFIGS, normalizeCitySlug, type CitySlug } from "@/lib/cities";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
-import { readRequestTextBounded, readStreamTextBounded } from "@/lib/ssrf";
+import {
+  readRequestTextBounded,
+  readStreamTextBounded,
+  resolvePublicRedirectLocation
+} from "@/lib/ssrf";
 import {
   extractTikTokAuthorHandle,
+  isAllowedGoogleMapsRedirectHost,
+  isAllowedInstagramRedirectHost,
+  isAllowedTikTokRedirectHost,
   isAllowedTikTokThumbnailUrl,
+  isSafeHttpUrl,
   parseDiningPlatformUrl,
+  parseSharedMapsUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
   resolveTikTokSourceUrl,
@@ -14,21 +23,32 @@ import {
   type SocialPlatform
 } from "@/lib/url-safety";
 import { isLikelyVenueMatch } from "@/lib/integrations";
+import { matchVenuesFromShare } from "@/lib/venue-match";
 import { loadMultiCityAtlasData } from "@/lib/venues-data";
 
 export const runtime = "nodejs";
 
-const BodySchema = z.object({
-  url: z.string().trim().min(8).max(600),
-  note: z.string().max(400).optional(),
-  city: z.enum(["sydney", "melbourne"]).optional()
-});
+const BodySchema = z
+  .object({
+    url: z.string().trim().max(800).optional(),
+    note: z.string().trim().max(500).optional(),
+    title: z.string().trim().max(200).optional(),
+    city: z.enum(["sydney", "melbourne"]).optional()
+  })
+  .refine(
+    (d) =>
+      (d.url?.length ?? 0) >= 2 ||
+      (d.note?.length ?? 0) >= 2 ||
+      (d.title?.length ?? 0) >= 2,
+    { message: "Please provide a valid URL or venue name." }
+  );
 
-interface ParsedSocialResult {
-  platform: SocialPlatform | DiningPlatform;
+export interface ParsedSocialResult {
+  platform: SocialPlatform | DiningPlatform | "maps" | "web" | "place";
   sourceUrl?: string;
   videoId?: string;
   reelShortcode?: string;
+  youtubeVideoId?: string;
   isCollection?: boolean;
   collectionOwner?: string;
   collectionName?: string;
@@ -36,11 +56,19 @@ interface ParsedSocialResult {
   authorName?: string;
   caption?: string;
   thumbnailUrl?: string;
+  placeQuery?: string;
   matchedVenueId?: string;
   matchedVenueName?: string;
   matchedVenueCity?: CitySlug;
+  suggestedVenues?: Array<{
+    id: string;
+    name: string;
+    neighborhood: string;
+    cuisine: string;
+    city?: CitySlug;
+  }>;
   geocodedCandidate?: {
-    city: CitySlug;
+    city?: CitySlug;
     name: string;
     address: string;
     lat: number;
@@ -68,6 +96,24 @@ const tiktokCache = new Map<
   }>
 >();
 
+const youtubeCache = new Map<
+  string,
+  CacheEntry<{
+    caption?: string;
+    authorName?: string;
+  }>
+>();
+
+const xCache = new Map<
+  string,
+  CacheEntry<{
+    caption?: string;
+    authorName?: string;
+  }>
+>();
+
+const redirectCache = new Map<string, CacheEntry<string>>();
+
 const photonCache = new Map<
   string,
   CacheEntry<ParsedSocialResult["geocodedCandidate"] | null>
@@ -89,6 +135,76 @@ function getBoundedCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | u
     return undefined;
   }
   return entry.value;
+}
+
+function stripTagBlock(html: string, tagName: string): string {
+  const lower = html.toLowerCase();
+  const openToken = `<${tagName}`;
+  const closeToken = `</${tagName}`;
+  let out = "";
+  let cursor = 0;
+
+  while (cursor < html.length) {
+    const start = lower.indexOf(openToken, cursor);
+    if (start === -1) {
+      out += html.slice(cursor);
+      break;
+    }
+    const nextChar = lower[start + openToken.length];
+    if (
+      nextChar !== undefined &&
+      nextChar !== ">" &&
+      nextChar !== "/" &&
+      !/\s/.test(nextChar)
+    ) {
+      out += html.slice(cursor, start + openToken.length);
+      cursor = start + openToken.length;
+      continue;
+    }
+    out += html.slice(cursor, start);
+    const closeStart = lower.indexOf(closeToken, start + openToken.length);
+    if (closeStart === -1) {
+      out += " ";
+      break;
+    }
+    const closeEnd = lower.indexOf(">", closeStart + closeToken.length);
+    if (closeEnd === -1) {
+      out += " ";
+      break;
+    }
+    out += " ";
+    cursor = closeEnd + 1;
+  }
+
+  return out;
+}
+
+function stripHtmlToPlainText(rawHtml: string | undefined): string | undefined {
+  if (!rawHtml) return undefined;
+  const withoutBlocks = stripTagBlock(stripTagBlock(rawHtml, "script"), "style");
+  const withoutTags = withoutBlocks.replace(/<[^<>]+>/g, " ");
+  const decoded = withoutTags
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&#(\d+);/g, (_m, dec) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code >= 32 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : " ";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code >= 32 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+  return decoded ? decoded.slice(0, 300) : undefined;
 }
 
 const MELBOURNE_HINT_TERMS = [
@@ -145,55 +261,88 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid TikTok, Instagram, X, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL."
+            "Please paste a valid TikTok, Instagram, X, YouTube, Maps, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare link, or enter a venue name."
         },
         { status: 400 }
       );
     }
 
+    const rawUrlInput = parsed.data.url?.trim() || "";
+    const note = parsed.data.note?.trim() || "";
+    const title = parsed.data.title?.trim() || "";
     const preferredCity = normalizeCitySlug(parsed.data.city);
-    const note = parsed.data.note?.trim();
 
-    const collection = parseTikTokCollectionUrl(parsed.data.url);
-    if (collection) {
-      return NextResponse.json({
-        platform: "tiktok",
-        sourceUrl: collection.sourceUrl,
-        isCollection: true,
-        collectionOwner: collection.owner,
-        collectionName: collection.name,
-        authorName: `@${collection.owner}`,
-        caption:
-          note ||
-          `TikTok collection "${collection.name}" by @${collection.owner} (use scripts/sync_from_social.py --collection to batch import venues).`
-      } satisfies ParsedSocialResult);
-    }
-
-    const post = parseSupportedSocialPost(parsed.data.url);
-    const diningPost = post ? null : parseDiningPlatformUrl(parsed.data.url);
-    if (!post && !diningPost) {
+    if (rawUrlInput && !isSafeHttpUrl(rawUrlInput)) {
       return NextResponse.json(
-        {
-          error:
-            "Please paste a valid https:// post or venue URL from TikTok, Instagram, X, Yelp, OpenTable, Zomato, SevenRooms, Resy, TripAdvisor, or Foursquare."
-        },
+        { error: "Please provide a valid http(s) URL without credentials." },
         { status: 400 }
       );
     }
 
-    const effectiveNote = note || diningPost?.extractedNameHint;
+    if (rawUrlInput) {
+      const collection = parseTikTokCollectionUrl(rawUrlInput);
+      if (collection) {
+        return NextResponse.json({
+          platform: "tiktok",
+          sourceUrl: collection.sourceUrl,
+          isCollection: true,
+          collectionOwner: collection.owner,
+          collectionName: collection.name,
+          authorName: `@${collection.owner}`,
+          caption:
+            note ||
+            `TikTok collection "${collection.name}" by @${collection.owner} (use scripts/sync_from_social.py --collection to batch import venues).`
+        } satisfies ParsedSocialResult);
+      }
+    }
+
+    const post = rawUrlInput ? parseSupportedSocialPost(rawUrlInput) : null;
+    const mapsInitial = !post && rawUrlInput ? parseSharedMapsUrl(rawUrlInput) : null;
+    const diningPost =
+      !post && !mapsInitial && rawUrlInput ? parseDiningPlatformUrl(rawUrlInput) : null;
+    const effectiveNote = (note || diningPost?.extractedNameHint || "").trim();
+    const fallbackHint = [title, effectiveNote].filter(Boolean).join(" · ").slice(0, 300);
+
     const result: ParsedSocialResult = {
-      platform: post ? post.platform : diningPost!.platform
+      platform: rawUrlInput ? "web" : "place",
+      sourceUrl: rawUrlInput || undefined
     };
 
-    if (post && post.platform === "tiktok") {
-      const cacheKey = post.oembedTargetUrl;
+    let mapsLat: number | undefined;
+    let mapsLng: number | undefined;
+
+    if (post?.platform === "tiktok") {
+      result.platform = "tiktok";
+      let resolvedPost = post;
+      if (post.isShortLink) {
+        let resolvedUrl = getBoundedCache(redirectCache, post.oembedTargetUrl);
+        if (!resolvedUrl) {
+          try {
+            resolvedUrl = await resolvePublicRedirectLocation(
+              post.oembedTargetUrl,
+              isAllowedTikTokRedirectHost,
+              { maxHops: 3, timeoutMs: 5000 }
+            );
+            setBoundedCache(redirectCache, post.oembedTargetUrl, resolvedUrl);
+          } catch {
+            // Non-fatal short-link redirect resolution failure
+          }
+        }
+        if (resolvedUrl) {
+          const reparsed = parseSupportedSocialPost(resolvedUrl);
+          if (reparsed && reparsed.platform === "tiktok" && !reparsed.isShortLink) {
+            resolvedPost = reparsed;
+          }
+        }
+      }
+
+      const cacheKey = resolvedPost.oembedTargetUrl;
       let ttMeta = getBoundedCache(tiktokCache, cacheKey);
 
       if (!ttMeta) {
         try {
           const oembedResp = await fetch(
-            `https://www.tiktok.com/oembed?url=${encodeURIComponent(post.oembedTargetUrl)}`,
+            `https://www.tiktok.com/oembed?url=${encodeURIComponent(resolvedPost.oembedTargetUrl)}`,
             {
               headers: { "User-Agent": "SydneyTableBot/1.0" },
               signal: AbortSignal.timeout(8000)
@@ -234,7 +383,7 @@ export async function POST(request: Request) {
                 oembed.author_unique_id
               ),
               thumbnailUrl: validThumb,
-              videoId: validProductId || post.videoId
+              videoId: validProductId || resolvedPost.videoId
             };
             setBoundedCache(tiktokCache, cacheKey, ttMeta);
           }
@@ -243,72 +392,256 @@ export async function POST(request: Request) {
         }
       }
 
-      const vid = ttMeta?.videoId || post.videoId;
-      if (!vid || !/^\d{10,24}$/.test(vid)) {
+      const vid = ttMeta?.videoId || resolvedPost.videoId;
+      if (vid && /^\d{10,24}$/.test(vid)) {
+        result.videoId = vid;
+        result.sourceUrl = resolveTikTokSourceUrl({
+          videoId: vid,
+          isShortLink: resolvedPost.isShortLink,
+          oembedTargetUrl: resolvedPost.oembedTargetUrl,
+          providerAuthorHandle: ttMeta?.authorHandle
+        });
+        result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
+      } else if (!resolvedPost.isShortLink) {
         return NextResponse.json(
           { error: "Could not resolve a valid TikTok video post ID from that URL." },
           { status: 400 }
         );
+      } else {
+        result.sourceUrl = resolvedPost.oembedTargetUrl;
       }
-      result.videoId = vid;
-      result.sourceUrl = resolveTikTokSourceUrl({
-        videoId: vid,
-        isShortLink: post.isShortLink,
-        oembedTargetUrl: post.oembedTargetUrl,
-        providerAuthorHandle: ttMeta?.authorHandle
-      });
-      result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
-      result.caption = ttMeta?.caption || note || "";
+      result.caption = ttMeta?.caption || fallbackHint;
       result.authorName = ttMeta?.authorName;
       result.thumbnailUrl = ttMeta?.thumbnailUrl;
-    } else if (post && post.platform === "instagram") {
-      result.reelShortcode = post.shortcode;
+    } else if (post?.platform === "instagram") {
+      result.platform = "instagram";
+      if (post.isShortLink) {
+        let resolvedUrl = getBoundedCache(redirectCache, post.shareTargetUrl);
+        if (!resolvedUrl) {
+          try {
+            resolvedUrl = await resolvePublicRedirectLocation(
+              post.shareTargetUrl,
+              isAllowedInstagramRedirectHost,
+              { maxHops: 3, timeoutMs: 4500 }
+            );
+            setBoundedCache(redirectCache, post.shareTargetUrl, resolvedUrl);
+          } catch {
+            // Non-fatal Instagram redirect wall
+          }
+        }
+        const reparsed = resolvedUrl ? parseSupportedSocialPost(resolvedUrl) : null;
+        if (reparsed && reparsed.platform === "instagram" && !reparsed.isShortLink) {
+          result.reelShortcode = reparsed.shortcode;
+          result.sourceUrl = reparsed.sourceUrl;
+          result.embedUrl = reparsed.embedUrl;
+        } else {
+          result.sourceUrl = post.shareTargetUrl;
+        }
+      } else {
+        result.reelShortcode = post.shortcode;
+        result.sourceUrl = post.sourceUrl;
+        result.embedUrl = post.embedUrl;
+      }
+      result.caption = fallbackHint;
+    } else if (post?.platform === "youtube") {
+      result.platform = "youtube";
+      result.youtubeVideoId = post.videoId;
       result.sourceUrl = post.sourceUrl;
       result.embedUrl = post.embedUrl;
-      result.caption = note || "";
-    } else if (post) {
+      result.thumbnailUrl = post.thumbnailUrl;
+
+      let ytMeta = getBoundedCache(youtubeCache, post.sourceUrl);
+      if (!ytMeta) {
+        try {
+          const ytResp = await fetch(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(post.sourceUrl)}&format=json`,
+            {
+              headers: { "User-Agent": "SydneyTableBot/1.0" },
+              signal: AbortSignal.timeout(5000)
+            }
+          );
+          if (ytResp.ok) {
+            const ytText = await readStreamTextBounded(
+              ytResp,
+              MAX_UPSTREAM_JSON_BYTES
+            );
+            const ytJson = JSON.parse(ytText) as {
+              title?: string;
+              author_name?: string;
+            };
+            ytMeta = {
+              caption:
+                typeof ytJson.title === "string"
+                  ? ytJson.title.slice(0, 300)
+                  : undefined,
+              authorName:
+                typeof ytJson.author_name === "string"
+                  ? ytJson.author_name.slice(0, 80)
+                  : undefined
+            };
+            setBoundedCache(youtubeCache, post.sourceUrl, ytMeta);
+          }
+        } catch {
+          // Non-fatal YouTube oEmbed lookup
+        }
+      }
+      result.caption = ytMeta?.caption || fallbackHint;
+      result.authorName = ytMeta?.authorName;
+    } else if (post?.platform === "x") {
+      result.platform = "x";
       result.sourceUrl = post.sourceUrl;
-      result.caption = note || "";
+      let xMeta = getBoundedCache(xCache, post.sourceUrl);
+      if (!xMeta) {
+        try {
+          const xResp = await fetch(
+            `https://publish.twitter.com/oembed?url=${encodeURIComponent(post.sourceUrl)}&omit_script=true`,
+            {
+              headers: { "User-Agent": "SydneyTableBot/1.0" },
+              signal: AbortSignal.timeout(4000)
+            }
+          );
+          if (xResp.ok) {
+            const xText = await readStreamTextBounded(
+              xResp,
+              MAX_UPSTREAM_JSON_BYTES
+            );
+            const xJson = JSON.parse(xText) as {
+              html?: string;
+              author_name?: string;
+            };
+            xMeta = {
+              caption: stripHtmlToPlainText(xJson.html),
+              authorName:
+                typeof xJson.author_name === "string"
+                  ? xJson.author_name.slice(0, 80)
+                  : undefined
+            };
+            setBoundedCache(xCache, post.sourceUrl, xMeta);
+          }
+        } catch {
+          // Non-fatal X oEmbed lookup
+        }
+      }
+      result.caption = xMeta?.caption || fallbackHint;
+      result.authorName = xMeta?.authorName || `@${post.handle}`;
+    } else if (mapsInitial) {
+      let finalMaps = mapsInitial;
+      if (mapsInitial.isShortLink) {
+        let resolvedUrl = getBoundedCache(redirectCache, mapsInitial.canonicalUrl);
+        if (!resolvedUrl) {
+          try {
+            resolvedUrl = await resolvePublicRedirectLocation(
+              mapsInitial.canonicalUrl,
+              isAllowedGoogleMapsRedirectHost,
+              { maxHops: 3, timeoutMs: 5000 }
+            );
+            setBoundedCache(redirectCache, mapsInitial.canonicalUrl, resolvedUrl);
+          } catch {
+            // Non-fatal Maps short link expansion failure
+          }
+        }
+        if (resolvedUrl) {
+          const reparsed = parseSharedMapsUrl(resolvedUrl);
+          if (reparsed) {
+            finalMaps = reparsed;
+          }
+        }
+      }
+      result.platform = "maps";
+      result.sourceUrl = finalMaps.canonicalUrl;
+      result.placeQuery = finalMaps.placeQuery || title || note || undefined;
+      result.caption = finalMaps.placeQuery || fallbackHint;
+      mapsLat = finalMaps.lat;
+      mapsLng = finalMaps.lng;
     } else if (diningPost) {
+      result.platform = diningPost.platform;
       result.sourceUrl = diningPost.sourceUrl;
-      result.caption = effectiveNote || "";
+      result.placeQuery = diningPost.extractedNameHint || title || note || undefined;
+      result.caption = diningPost.extractedNameHint || fallbackHint;
+    } else if (rawUrlInput) {
+      result.platform = "web";
+      result.sourceUrl = new URL(rawUrlInput).toString().slice(0, 800);
+      result.caption = fallbackHint;
+      result.placeQuery = title || note || undefined;
+    } else {
+      result.platform = "place";
+      result.sourceUrl = "";
+      result.caption = fallbackHint;
+      result.placeQuery = title || note || undefined;
     }
 
-    const haystack = `${result.caption || ""} ${effectiveNote || ""} ${result.sourceUrl || ""}`.toLowerCase();
+    const combinedMatchText = [result.caption, result.placeQuery, title, effectiveNote]
+      .filter(Boolean)
+      .join(" ");
+    const coordsCity: CitySlug | null =
+      mapsLat !== undefined && mapsLng !== undefined
+        ? inCityBounds("melbourne", mapsLat, mapsLng)
+          ? "melbourne"
+          : inCityBounds("sydney", mapsLat, mapsLng)
+            ? "sydney"
+            : null
+        : null;
     const inferredCity = parsed.data.city
       ? preferredCity
-      : resolveTargetCity(preferredCity, haystack);
+      : coordsCity ||
+        resolveTargetCity(preferredCity, `${combinedMatchText} ${result.sourceUrl || ""}`);
+
     const { allVenues } = loadMultiCityAtlasData();
     const orderedVenues = [
       ...allVenues.filter((v) => v.city === inferredCity),
       ...allVenues.filter((v) => v.city !== inferredCity)
     ];
-    const matched = orderedVenues.find((v) => {
-      if (v.tier === "hq" || v.tier === "precinct") return false;
-      const nameHit = haystack.includes(v.name.toLowerCase());
-      const igHit =
-        v.instagram_handle &&
-        haystack.includes(v.instagram_handle.replace(/^@/, "").toLowerCase());
-      const hintHit =
-        Boolean(effectiveNote && effectiveNote.length >= 3) &&
-        isLikelyVenueMatch(v.name, effectiveNote!);
-      return nameHit || Boolean(igHit) || hintHit;
+    const matchOutcome = matchVenuesFromShare({
+      venues: orderedVenues,
+      text: combinedMatchText,
+      url: result.sourceUrl || rawUrlInput,
+      lat: mapsLat,
+      lng: mapsLng
     });
 
-    if (matched) {
-      result.matchedVenueId = matched.id;
-      result.matchedVenueName = matched.name;
-      result.matchedVenueCity = matched.city;
-    } else if (effectiveNote && effectiveNote.length >= 3) {
+    if (matchOutcome.matchedVenue) {
+      const fullVenue = orderedVenues.find((v) => v.id === matchOutcome.matchedVenue!.id);
+      result.matchedVenueId = matchOutcome.matchedVenue.id;
+      result.matchedVenueName = matchOutcome.matchedVenue.name;
+      result.matchedVenueCity = fullVenue?.city || inferredCity;
+    } else if (effectiveNote.length >= 3) {
+      const tokenMatched = orderedVenues.find(
+        (v) =>
+          v.tier !== "hq" &&
+          v.tier !== "precinct" &&
+          v.business_status !== "CLOSED_PERMANENTLY" &&
+          isLikelyVenueMatch(v.name, effectiveNote)
+      );
+      if (tokenMatched) {
+        result.matchedVenueId = tokenMatched.id;
+        result.matchedVenueName = tokenMatched.name;
+        result.matchedVenueCity = tokenMatched.city;
+      }
+    }
+    if (matchOutcome.suggestions.length > 0) {
+      result.suggestedVenues = matchOutcome.suggestions.map((s) => {
+        const fullVenue = orderedVenues.find((v) => v.id === s.id);
+        return {
+          id: s.id,
+          name: s.name,
+          neighborhood: s.neighborhood,
+          cuisine: s.cuisine,
+          ...(fullVenue ? { city: fullVenue.city } : {})
+        };
+      });
+    }
+
+    const geoQuery = (result.placeQuery || title || effectiveNote || "").trim();
+    if (!result.matchedVenueId && geoQuery.length >= 3) {
       const cfg = CITY_CONFIGS[inferredCity];
-      const geoKey = `${inferredCity}:${effectiveNote.toLowerCase()}`;
+      const geoKey = `${inferredCity}:${geoQuery.toLowerCase()}`;
       let cachedGeo = getBoundedCache(photonCache, geoKey);
       if (cachedGeo === undefined) {
         cachedGeo = null;
         try {
           const arcgisParams = new URLSearchParams({
             f: "json",
-            singleLine: `${effectiveNote} ${cfg.name} Australia`,
+            singleLine: `${geoQuery} ${cfg.name} Australia`,
             category: "Food,Nightlife Spot",
             countryCode: "AUS",
             location: `${cfg.center.lng},${cfg.center.lat}`,
@@ -342,7 +675,7 @@ export async function POST(request: Request) {
               const attrs = cand?.attributes || {};
               cachedGeo = {
                 city: inferredCity,
-                name: String(attrs.PlaceName || effectiveNote || "Discovered Spot").slice(0, 120),
+                name: String(attrs.PlaceName || geoQuery).slice(0, 120),
                 address: String(attrs.Place_addr || attrs.Match_addr || cand?.address || cfg.defaultAddress).slice(0, 160),
                 lat,
                 lng
@@ -355,7 +688,7 @@ export async function POST(request: Request) {
 
         if (!cachedGeo) {
           try {
-            const q = `${effectiveNote} ${cfg.name} Australia`;
+            const q = `${geoQuery} ${cfg.name} Australia`;
             const geoResp = await fetch(
               `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${cfg.center.lat}&lon=${cfg.center.lng}&limit=1`,
               { signal: AbortSignal.timeout(5000) }
@@ -385,7 +718,7 @@ export async function POST(request: Request) {
                 const p = feat.properties || {};
                 cachedGeo = {
                   city: inferredCity,
-                  name: String(p.name || effectiveNote || "Discovered Spot").slice(0, 120),
+                  name: String(p.name || geoQuery).slice(0, 120),
                   address: [p.street, p.suburb || p.city || cfg.defaultAddress]
                     .filter(Boolean)
                     .join(", ")
@@ -401,8 +734,21 @@ export async function POST(request: Request) {
         }
         setBoundedCache(photonCache, geoKey, cachedGeo);
       }
+
       if (cachedGeo) {
         result.geocodedCandidate = cachedGeo;
+      } else if (
+        mapsLat !== undefined &&
+        mapsLng !== undefined &&
+        inCityBounds(inferredCity, mapsLat, mapsLng)
+      ) {
+        result.geocodedCandidate = {
+          city: inferredCity,
+          name: geoQuery.slice(0, 120),
+          address: cfg.defaultAddress,
+          lat: mapsLat,
+          lng: mapsLng
+        };
       }
     }
 

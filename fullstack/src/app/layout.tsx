@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { PwaProvider } from "@/components/PwaManager";
 import "./globals.css";
 
 const caveat = Caveat({
@@ -80,7 +81,9 @@ export default function RootLayout({
       className={`${caveat.variable} ${jakarta.variable} ${display.variable} ${mono.variable}`}
     >
       <body className="font-sans antialiased">
-        <ConvexClientProvider>{children}</ConvexClientProvider>
+        <ConvexClientProvider>
+          <PwaProvider>{children}</PwaProvider>
+        </ConvexClientProvider>
         <Analytics />
       </body>
     </html>

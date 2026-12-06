@@ -21,13 +21,25 @@ const CUISINE_OPTIONS = [
   "Modern Australian"
 ];
 
+export interface SubmitSpotPrefill {
+  city?: CitySlug;
+  name?: string;
+  neighborhood?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  tips?: string;
+  sourceUrl?: string;
+}
+
 export function SubmitSpotModal({
   open,
   activeCity = "sydney",
   onClose,
   user,
   onOpenAuth,
-  onSubmitSpot
+  onSubmitSpot,
+  prefill
 }: {
   open: boolean;
   activeCity?: CitySlug;
@@ -47,6 +59,7 @@ export function SubmitSpotModal({
     instagramHandle?: string;
     sourceUrl?: string;
   }) => Promise<void>;
+  prefill?: SubmitSpotPrefill | null;
 }) {
   const [selectedCity, setSelectedCity] = useState<CitySlug>(activeCity);
   const cfg = CITY_CONFIGS[selectedCity];
@@ -69,14 +82,50 @@ export function SubmitSpotModal({
   const pointerDownOnBackdropRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    setSelectedCity(activeCity);
-    setLat(CITY_CONFIGS[activeCity].center.lat);
-    setLng(CITY_CONFIGS[activeCity].center.lng);
-    setNeighborhood(activeCity === "melbourne" ? "Fitzroy" : "Surry Hills");
+    if (!open) {
+      setSelectedCity(activeCity);
+      setName("");
+      setNeighborhood(activeCity === "melbourne" ? "Fitzroy" : "Surry Hills");
+      setCuisine("Coffee & Brunch");
+      setAddress("");
+      setLat(CITY_CONFIGS[activeCity].center.lat);
+      setLng(CITY_CONFIGS[activeCity].center.lng);
+      setGeocoded(false);
+      setPrice("$$");
+      setTips("");
+      setIg("");
+      setSourceUrl("");
+      setBusy(false);
+      setGeoBusy(false);
+      setMsg(null);
+      return;
+    }
+
+    const targetCity = prefill?.city || activeCity;
+    setSelectedCity(targetCity);
+    setLat(CITY_CONFIGS[targetCity].center.lat);
+    setLng(CITY_CONFIGS[targetCity].center.lng);
+    setNeighborhood(targetCity === "melbourne" ? "Fitzroy" : "Surry Hills");
     setGeocoded(false);
     setMsg(null);
-  }, [open, activeCity]);
+
+    if (!prefill) return;
+    if (prefill.name) setName(prefill.name);
+    if (prefill.neighborhood) setNeighborhood(prefill.neighborhood);
+    if (prefill.address) setAddress(prefill.address);
+    if (prefill.tips) setTips(prefill.tips);
+    if (prefill.sourceUrl) setSourceUrl(prefill.sourceUrl);
+    if (
+      typeof prefill.lat === "number" &&
+      typeof prefill.lng === "number" &&
+      Number.isFinite(prefill.lat) &&
+      Number.isFinite(prefill.lng)
+    ) {
+      setLat(prefill.lat);
+      setLng(prefill.lng);
+      setGeocoded(true);
+    }
+  }, [open, activeCity, prefill]);
 
   const handleCitySelect = (next: CitySlug) => {
     setSelectedCity(next);

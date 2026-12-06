@@ -11,6 +11,7 @@ import { normalizeCitySlug, parseCitySlug } from "../src/lib/cities.ts";
 import {
   isPrivateOrReservedIp,
   readStreamTextBounded,
+  resolvePublicRedirectLocation,
   SsrfBlockedError,
   validatePublicHttpTarget
 } from "../src/lib/ssrf.ts";
@@ -21,8 +22,13 @@ import {
   getClientIp,
   resetRateLimitBucketsForTests
 } from "../src/lib/rate-limit.ts";
+import { extractSharePayload } from "../src/lib/share-intent.ts";
+import { matchVenuesFromShare } from "../src/lib/venue-match.ts";
 import {
   extractTikTokAuthorHandle,
+  isAllowedGoogleMapsRedirectHost,
+  isAllowedInstagramRedirectHost,
+  isAllowedTikTokRedirectHost,
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
@@ -31,6 +37,7 @@ import {
   isSafeXCitationUrl,
   normalizeConvexUrl,
   parseDiningPlatformUrl,
+  parseSharedMapsUrl,
   parseSocialUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
@@ -1128,6 +1135,306 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
   assert.match(appSrc, /<AuthModal\s+key=\{sessionResetKey\}/);
   assert.match(appSrc, /<CalendarSyncModal\s+key=\{sessionResetKey\}/);
   assert.match(modalsSrc, /if \(open\) return;\s*setEmail\(""\);\s*setPassword\(""\)/);
+});
+
+test("share-intent.ts extracts URLs from text, strips punctuation/boilerplate, and rejects unsafe schemes", () => {
+  const tt = extractSharePayload({
+    share_url: "",
+    share_text:
+      "Check out this video on TikTok! Bistecca Sydney https://vm.tiktok.com/ZM6abc123/)"
+  });
+  assert.equal(tt.rawUrl, "https://vm.tiktok.com/ZM6abc123/");
+  assert.equal(tt.hintText, "Bistecca Sydney");
+  assert.equal(tt.hasPayload, true);
+
+  const ig = extractSharePayload({
+    url: "",
+    text: "Single O Surry Hills (https://www.instagram.com/reel/C5YyXcuxKHM/),"
+  });
+  assert.equal(ig.rawUrl, "https://www.instagram.com/reel/C5YyXcuxKHM/");
+  assert.equal(ig.hintText, "Single O Surry Hills");
+
+  const maps = extractSharePayload({
+    text: "Ho Jiak Haymarket · Shared via Google Maps https://maps.app.goo.gl/xyz123!"
+  });
+  assert.equal(maps.rawUrl, "https://maps.app.goo.gl/xyz123");
+  assert.equal(maps.hintText, "Ho Jiak Haymarket");
+
+  const textOnly = extractSharePayload({
+    title: "Bar Totti's",
+    text: ""
+  });
+  assert.equal(textOnly.rawUrl, "");
+  assert.equal(textOnly.hintText, "Bar Totti's");
+  assert.equal(textOnly.hasPayload, true);
+
+  const jsScheme = extractSharePayload({
+    share_url: "javascript:alert(1)"
+  });
+  assert.equal(jsScheme.rawUrl, "");
+  assert.equal(jsScheme.hasPayload, false);
+
+  const credUrl = extractSharePayload({
+    share_url: "https://user:pass@evil.example/reel/abc",
+    text: "https://user:pass@evil.example/foo"
+  });
+  assert.equal(credUrl.rawUrl, "");
+});
+
+test("url-safety.ts supports Reels, TikTok photo/short, YouTube, and Maps links while blocking spoofs", () => {
+  const igPlural = parseSupportedSocialPost(
+    "https://www.instagram.com/foodie/reels/C5YyXcuxKHM/?igsh=123"
+  );
+  assert.equal(igPlural?.platform, "instagram");
+  assert.equal(igPlural?.sourceUrl, "https://www.instagram.com/reel/C5YyXcuxKHM/");
+
+  const igShare = parseSupportedSocialPost(
+    "https://www.instagram.com/share/reel/BAL123_abc/"
+  );
+  assert.equal(igShare?.platform, "instagram");
+  assert.equal(igShare?.isShortLink, true);
+  assert.equal(
+    igShare?.platform === "instagram" && igShare.isShortLink ? igShare.shareTargetUrl : "",
+    "https://www.instagram.com/share/reel/BAL123_abc/"
+  );
+
+  const ttPhoto = parseSupportedSocialPost(
+    "https://www.tiktok.com/@sydney/photo/7456123456789012345"
+  );
+  assert.equal(ttPhoto?.platform, "tiktok");
+  assert.equal(
+    ttPhoto?.sourceUrl,
+    "https://www.tiktok.com/@sydney/video/7456123456789012345"
+  );
+
+  const ttShort = parseSupportedSocialPost("https://vm.tiktok.com/ZM_abc123/");
+  assert.equal(ttShort?.platform, "tiktok");
+  assert.equal(ttShort?.platform === "tiktok" ? ttShort.isShortLink : false, true);
+
+  const ytShort = parseSupportedSocialPost(
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ?si=abc"
+  );
+  assert.equal(ytShort?.platform, "youtube");
+  assert.equal(
+    ytShort?.platform === "youtube" ? ytShort.embedUrl : "",
+    "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"
+  );
+  assert.equal(
+    parseSupportedSocialPost("https://youtu.be/dQw4w9WgXcQ")?.platform,
+    "youtube"
+  );
+  assert.equal(
+    parseSupportedSocialPost("https://www.youtube.com/watch?v=dQw4w9WgXcQ")?.platform,
+    "youtube"
+  );
+  assert.equal(
+    parseSupportedSocialPost("https://www.youtube.com/shorts/too_short"),
+    null
+  );
+
+  const gMapsFull = parseSharedMapsUrl(
+    "https://www.google.com/maps/place/Single+O+Surry+Hills/@-33.8812,151.2091,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d-33.88125!4d151.20915"
+  );
+  assert.equal(gMapsFull?.provider, "google_maps");
+  assert.equal(gMapsFull?.isShortLink, false);
+  assert.equal(gMapsFull?.placeQuery, "Single O Surry Hills");
+  assert.equal(gMapsFull?.lat, -33.88125);
+  assert.equal(gMapsFull?.lng, 151.20915);
+
+  const gMapsShort = parseSharedMapsUrl("https://maps.app.goo.gl/AbCd1234");
+  assert.equal(gMapsShort?.provider, "google_maps");
+  assert.equal(gMapsShort?.isShortLink, true);
+
+  const appleMaps = parseSharedMapsUrl(
+    "https://maps.apple.com/?q=Bistecca&ll=-33.8648,151.2072"
+  );
+  assert.equal(appleMaps?.provider, "apple_maps");
+  assert.equal(appleMaps?.placeQuery, "Bistecca");
+  assert.equal(appleMaps?.lat, -33.8648);
+
+  assert.equal(parseSharedMapsUrl("https://evil.com/maps.app.goo.gl/AbCd1234"), null);
+  assert.equal(parseSharedMapsUrl("javascript:alert(1)"), null);
+  assert.equal(
+    parseSharedMapsUrl("https://user:pass@maps.apple.com/?q=Test"),
+    null
+  );
+
+  assert.equal(isAllowedTikTokRedirectHost("vm.tiktok.com"), true);
+  assert.equal(isAllowedTikTokRedirectHost("evil-tiktok.com"), false);
+  assert.equal(isAllowedInstagramRedirectHost("instagr.am"), true);
+  assert.equal(isAllowedInstagramRedirectHost("instagram.com.evil.com"), false);
+  assert.equal(isAllowedGoogleMapsRedirectHost("maps.app.goo.gl"), true);
+  assert.equal(isAllowedGoogleMapsRedirectHost("google.com.evil.com"), false);
+});
+
+test("venue-match.ts normalizes diacritics, parentheticals, handles, hashtags, and proximity while excluding closed/HQ", () => {
+  const sample = [
+    {
+      id: "icc-sydney",
+      name: "ICC Sydney",
+      neighborhood: "Darling Harbour",
+      cuisine: "Conference HQ",
+      tier: "hq",
+      business_status: "OPERATIONAL",
+      lat: -33.8752,
+      lng: 151.1997
+    },
+    {
+      id: "closed-spot",
+      name: "Porteño Old",
+      neighborhood: "Surry Hills",
+      cuisine: "Steakhouse",
+      tier: "single",
+      business_status: "CLOSED_PERMANENTLY",
+      lat: -33.884,
+      lng: 151.21
+    },
+    {
+      id: "porteno",
+      name: "Porteño",
+      neighborhood: "Surry Hills",
+      cuisine: "Steakhouse & Grill",
+      tier: "multi",
+      business_status: "OPERATIONAL",
+      instagram_handle: "portenosydney",
+      lat: -33.886,
+      lng: 151.211
+    },
+    {
+      id: "bar-tottis",
+      name: "Bar Totti's (CBD)",
+      neighborhood: "Sydney CBD",
+      cuisine: "French & Italian",
+      tier: "top10",
+      business_status: "OPERATIONAL",
+      instagram_handle: "bartottis",
+      lat: -33.8667,
+      lng: 151.2073
+    },
+    {
+      id: "ho-jiak-haymarket",
+      name: "Ho Jiak Haymarket",
+      neighborhood: "Haymarket",
+      cuisine: "Malaysian & SE Asian",
+      tier: "top10",
+      business_status: "OPERATIONAL",
+      instagram_handle: "hojiak.haymarket",
+      lat: -33.8789,
+      lng: 151.204
+    }
+  ];
+
+  const byDiacritic = matchVenuesFromShare({
+    venues: sample,
+    text: "Steak dinner at Porteno tonight"
+  });
+  assert.equal(byDiacritic.matchedVenue?.id, "porteno");
+
+  const byParens = matchVenuesFromShare({
+    venues: sample,
+    text: "Best antipasti bread at Bar Totti's!"
+  });
+  assert.equal(byParens.matchedVenue?.id, "bar-tottis");
+
+  const byHandle = matchVenuesFromShare({
+    venues: sample,
+    text: "Craving laksa @hojiak.haymarket"
+  });
+  assert.equal(byHandle.matchedVenue?.id, "ho-jiak-haymarket");
+
+  const byHashtag = matchVenuesFromShare({
+    venues: sample,
+    text: "Incredible laksa #hojiakhaymarket #sydneyfood"
+  });
+  assert.equal(byHashtag.matchedVenue?.id, "ho-jiak-haymarket");
+
+  const byCoords = matchVenuesFromShare({
+    venues: sample,
+    text: "Unnamed pin",
+    lat: -33.86675,
+    lng: 151.20732
+  });
+  assert.equal(byCoords.matchedVenue?.id, "bar-tottis");
+
+  const hqIgnored = matchVenuesFromShare({
+    venues: sample,
+    text: "ICC Sydney"
+  });
+  assert.equal(hqIgnored.matchedVenue, undefined);
+
+  const partialSuggestion = matchVenuesFromShare({
+    venues: sample,
+    text: "Somewhere in Haymarket"
+  });
+  assert.equal(partialSuggestion.matchedVenue, undefined);
+  assert.equal(partialSuggestion.suggestions[0]?.id, "ho-jiak-haymarket");
+});
+
+test("ssrf.ts resolvePublicRedirectLocation enforces allowlist and blocks private/metadata IPs", async () => {
+  await assert.rejects(
+    () =>
+      resolvePublicRedirectLocation(
+        "https://evil.example/short",
+        isAllowedTikTokRedirectHost
+      ),
+    SsrfBlockedError
+  );
+
+  await assert.rejects(
+    () =>
+      resolvePublicRedirectLocation(
+        "https://vm.tiktok.com/ZM6abc/",
+        isAllowedTikTokRedirectHost,
+        { maxHops: 2 },
+        async () => [{ address: "169.254.169.254", family: 4 }]
+      ),
+    SsrfBlockedError
+  );
+});
+
+test("PWA service worker, manifest share_target, headers, and sign-out cleanup stay intact", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const swSrc = fs.readFileSync(path.join(fullstackDir, "public", "sw.js"), "utf8");
+  const manifestSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "manifest.ts"),
+    "utf8"
+  );
+  const nextCfgSrc = fs.readFileSync(
+    path.join(fullstackDir, "next.config.ts"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const parseRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+
+  assert.match(swSrc, /addEventListener\("install"/);
+  assert.match(swSrc, /addEventListener\("activate"/);
+  assert.match(swSrc, /addEventListener\("fetch"/);
+  assert.match(swSrc, /startsWith\("\/api\/"\)/);
+  assert.doesNotMatch(swSrc, /caches\.open/);
+
+  assert.match(manifestSrc, /id:\s*"\/"/);
+  assert.match(manifestSrc, /scope:\s*"\/"/);
+  assert.match(manifestSrc, /purpose:\s*"maskable"/);
+  assert.match(manifestSrc, /share_target:\s*\{[\s\S]*?action:\s*"\/share"/);
+
+  assert.match(nextCfgSrc, /source:\s*"\/sw\.js"/);
+  assert.match(nextCfgSrc, /Service-Worker-Allowed/);
+  assert.match(nextCfgSrc, /no-cache,\s*no-store,\s*must-revalidate/);
+
+  assert.match(appSrc, /"wg_imported_media"/);
+  assert.match(appSrc, /window\.history\.replaceState/);
+
+  assert.match(parseRouteSrc, /resolvePublicRedirectLocation/);
+  assert.match(parseRouteSrc, /stripHtmlToPlainText/);
 });
 
 test("vercel-build.mjs fails fast on Vercel production without CONVEX_DEPLOY_KEY", () => {
@@ -2292,4 +2599,96 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
   const arcInMatch = cssSrc.match(/@keyframes arcIn\s*\{[\s\S]*?\n\}/);
   assert.ok(arcInMatch, "@keyframes arcIn must exist");
   assert.match(arcInMatch[0], /to\s*\{[\s\S]*?transform:\s*none;/);
+});
+
+test("GET share parameter flows require explicit user confirmation before mutating Convex or localStorage", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  // /share mount useEffect parses read-only preview (autoCommit: false); form submit uses autoCommit: true
+  assert.match(shareClientSrc, /initialPayload\.rawTitle,\s*\{\s*autoCommit:\s*false\s*\}/);
+  assert.match(shareClientSrc, /runParse\(urlInput,\s*noteInput,\s*undefined,\s*\{\s*autoCommit:\s*true\s*\}/);
+  assert.match(shareClientSrc, /setMatchedPreview\(\{\s*venue:\s*matchedVenue,\s*embed,\s*meta\s*\}\)/);
+  assert.match(shareClientSrc, /Matched Spot — Tap to Save/);
+
+  // SocialImportModal GET initialPayload runs with autoCommit=false, removes 3500ms offlineFallback bypass, and requires explicit button click
+  assert.match(modalsSrc, /initialPayload\.rawTitle,\s*false/);
+  assert.match(modalsSrc, /await runParse\(url,\s*note,\s*undefined,\s*true\)/);
+  assert.doesNotMatch(modalsSrc, /offlineFallback/);
+  assert.match(modalsSrc, /Confirm & Save Spot/);
+
+  // SydneyTableApp rejects saves when signed-in user's savedLoaded hasn't finished hydrating
+  assert.match(appSrc, /if\s*\(!convex\.savedLoaded\)\s*\{\s*throw new Error\(/);
+});
+
+test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner and reset full state on sign-out", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  const blocksSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareImportBlocks.tsx"),
+    "utf8"
+  );
+  const submitModalSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SubmitSpotModal.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  // ShareImportBlocks refuses cross-owner wg_imported_media reads/merges
+  assert.match(blocksSrc, /expectedOwnerId\s*!==\s*undefined[\s\S]*wg_storage_owner/);
+  assert.match(blocksSrc, /if\s*\(!storedOwner\s*\|\|\s*storedOwner\s*===\s*ownerId\)[\s\S]*removeItem\(IMPORTED_MEDIA_STORAGE_KEY\)/);
+
+  // ShareReceiverClient validates wg_storage_owner, tracks prevConvexUserIdRef, clears all form/parsed/modal state, and keys modals
+  assert.match(shareClientSrc, /prevConvexUserIdRef/);
+  assert.match(shareClientSrc, /setParsedData\(null\)/);
+  assert.match(shareClientSrc, /setMatchedPreview\(null\)/);
+  assert.match(shareClientSrc, /setUrlInput\(""\)/);
+  assert.match(shareClientSrc, /setNoteInput\(""\)/);
+  assert.match(shareClientSrc, /setTitleInput\(""\)/);
+  assert.match(shareClientSrc, /setSubmitSpotPrefill\(null\)/);
+  assert.match(shareClientSrc, /clearShareSessionAndStorage\(\)/);
+  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+
+  // SydneyTableApp keys SubmitSpotModal and SubmitSpotModal clears internal state when closed
+  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(submitModalSrc, /if\s*\(!open\)\s*\{[\s\S]*?setName\(""\)/);
+});
+
+test("parse-social/route.ts strips script and style blocks in linear time without non-greedy dot-all regex", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const routeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  assert.match(routeSrc, /function stripTagBlock\(/);
+  assert.match(routeSrc, /stripTagBlock\(stripTagBlock\(rawHtml,\s*"script"\),\s*"style"\)/);
+  assert.doesNotMatch(routeSrc, /<script\[\\s\\S\]\*\?/);
+  assert.doesNotMatch(routeSrc, /<style\[\\s\\S\]\*\?/);
 });
