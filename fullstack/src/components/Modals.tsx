@@ -1088,13 +1088,13 @@ export function SocialImportModal({
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          Paste any TikTok, Instagram Reel, YouTube Short, X post, or Google/Apple Maps link. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it to your profile, and embeds the video directly on its card.
+          Paste any TikTok, Instagram Reel, YouTube Short, X post, Google/Apple Maps link, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it to your profile, and embeds video when supported.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
           <div className="space-y-1 text-xs">
             <label htmlFor="social-import-url" className="block font-semibold text-ink">
-              Social or Maps URL (optional if entering place name)
+              Social, Dining, or Maps URL (optional if entering place name)
             </label>
             <div className="flex gap-1.5">
               <input
@@ -1108,7 +1108,7 @@ export function SocialImportModal({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onFocus={handleFieldFocus}
-                placeholder="https://www.tiktok.com/... or https://maps.app.goo.gl/..."
+                placeholder="https://www.tiktok.com/... or maps.app.goo.gl/... or yelp.com.au/biz/..."
                 className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
               />
               <button
@@ -1123,6 +1123,7 @@ export function SocialImportModal({
           </div>
           <div className="space-y-1 text-xs">
             <label htmlFor="social-import-note" className="block font-semibold text-ink">
+              Place name hint (or backup search)
             </label>
             <input
               id="social-import-note"

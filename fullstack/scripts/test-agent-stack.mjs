@@ -947,5 +947,40 @@ test("static security & parity invariants hold across /api/v1/*, /api/mcp, and S
     "utf8"
   );
   const cliSkill = fs.readFileSync(path.join(repoRoot, "cli", "SKILL.md"), "utf8");
+  const repoSkill = fs.readFileSync(
+    path.join(repoRoot, "skills", "wheresgood-food", "SKILL.md"),
+    "utf8"
+  );
+  assert.match(repoSkill, /^---\r?\nname: wheresgood-food\r?\n/);
   assert.equal(cliSkill, publicSkill, "cli/SKILL.md and fullstack/public/skill.md must stay identical");
+  assert.equal(
+    repoSkill,
+    publicSkill,
+    "skills/wheresgood-food/SKILL.md and fullstack/public/skill.md must stay identical"
+  );
+
+  const publishWorkflowPath = path.join(
+    repoRoot,
+    ".github",
+    "workflows",
+    "publish-cli.yml"
+  );
+  assert.equal(fs.existsSync(publishWorkflowPath), true, "publish-cli.yml must exist");
+  const publishWf = fs.readFileSync(publishWorkflowPath, "utf8");
+  assert.match(publishWf, /^permissions:\s*\{\}/m);
+  assert.match(publishWf, /id-token:\s*write/);
+  assert.match(publishWf, /persist-credentials:\s*false/);
+  assert.match(publishWf, /--provenance/);
+  const usesLines = publishWf
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.includes("uses:"));
+  assert.ok(usesLines.length >= 2);
+  for (const line of usesLines) {
+    assert.match(
+      line,
+      /uses:\s+[^\s]+@[0-9a-f]{40}\b/,
+      `publish-cli.yml action must be pinned to 40-char commit SHA: ${line}`
+    );
+  }
 });

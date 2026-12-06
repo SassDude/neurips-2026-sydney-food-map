@@ -8,11 +8,20 @@ import type {
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
+import type { DiningPlatform } from "@/lib/url-safety";
 import { usePwaInstall } from "./PwaManager";
 import type { SubmitSpotPrefill } from "./SubmitSpotModal";
 
 export interface ParsedSocialApiResponse {
-  platform: "tiktok" | "instagram" | "x" | "youtube" | "maps" | "web" | "place";
+  platform:
+    | "tiktok"
+    | "instagram"
+    | "x"
+    | "youtube"
+    | DiningPlatform
+    | "maps"
+    | "web"
+    | "place";
   sourceUrl: string;
   videoId?: string;
   reelShortcode?: string;
@@ -225,6 +234,22 @@ export function formatPlatformBadge(
       return "X Post";
     case "maps":
       return "Maps Pin";
+    case "yelp":
+      return "Yelp";
+    case "zomato":
+      return "Zomato";
+    case "opentable":
+      return "OpenTable";
+    case "sevenrooms":
+      return "SevenRooms";
+    case "resy":
+      return "Resy";
+    case "nowbookit":
+      return "NowBookIt";
+    case "tripadvisor":
+      return "TripAdvisor";
+    case "foursquare":
+      return "Foursquare";
     case "web":
       return "Web Link";
     default:

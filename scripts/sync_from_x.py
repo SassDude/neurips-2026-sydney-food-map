@@ -24,6 +24,7 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -144,7 +145,7 @@ def normalize_handle(handle: str) -> str:
 
 def snowflake_to_utc(tid: str) -> datetime.datetime | None:
     s = str(tid or "")
-    if not (s.isascii() and s.isdigit()):
+    if len(s) > 20 or not (s.isascii() and s.isdigit()):
         return None
     val = int(s)
     if val < (1 << 22):
@@ -157,7 +158,7 @@ def snowflake_to_utc(tid: str) -> datetime.datetime | None:
 
 
 def extract_tweet_id_from_url(url: str) -> str | None:
-    m = re.search(r"/status/(\d+)", str(url or ""))
+    m = re.search(r"/status/([0-9]{1,20})(?:[/?#]|$)", str(url or ""), re.ASCII)
     return m.group(1) if m else None
 
 
@@ -176,7 +177,7 @@ def _is_safe_external_http_url(raw: str, include_tco: bool = False) -> bool:
         return False
     if parsed.scheme.lower() not in ("http", "https"):
         return False
-    if parsed.username or parsed.password or "\\" in (parsed.netloc or ""):
+    if parsed.username or parsed.password or "@" in (parsed.netloc or "") or "\\" in (parsed.netloc or ""):
         return False
     host = (parsed.hostname or "").lower().strip("[]").rstrip(".")
     if not host or host in X_INTERNAL_HOSTS or host in LOCAL_BLOCKED_HOSTS:
@@ -187,12 +188,25 @@ def _is_safe_external_http_url(raw: str, include_tco: bool = False) -> bool:
         return False
     if host.startswith("127.") or host.startswith("169.254."):
         return False
+    raw_labels = host.split(".")
+    if any(lbl.startswith(("0x", "0X")) for lbl in raw_labels):
+        return False
+    if host.isascii() and raw_labels and all(lbl.isdigit() for lbl in raw_labels):
+        if len(raw_labels) != 4 or any(len(lbl) > 1 and lbl.startswith("0") for lbl in raw_labels):
+            return False
     try:
         addr = ipaddress.ip_address(host)
         mapped = getattr(addr, "ipv4_mapped", None)
-        for check_ip in (addr, mapped):
+        sixtofour = getattr(addr, "sixtofour", None)
+        nat64 = (
+            ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+            if addr.version == 6 and addr in ipaddress.IPv6Network("64:ff9b::/96")
+            else None
+        )
+        for check_ip in (addr, mapped, sixtofour, nat64):
             if check_ip is not None and (
-                check_ip.is_loopback
+                not check_ip.is_global
+                or check_ip.is_loopback
                 or check_ip.is_private
                 or check_ip.is_link_local
                 or check_ip.is_reserved
@@ -307,7 +321,7 @@ def _x_api_get(url: str, bearer_token: str) -> dict | None:
                 return None
             return json.loads(raw_bytes.decode("utf-8"))
     except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="ignore")[:300]
+        body = e.read(4096).decode("utf-8", errors="ignore")[:300]
         print(f"X API HTTP {e.code} for {url[:80]}: {body}")
         return None
     except Exception as e:
@@ -316,6 +330,8 @@ def _x_api_get(url: str, bearer_token: str) -> dict | None:
 
 
 def _parse_x_api_payload(payload: dict) -> list[dict]:
+    if not isinstance(payload, dict):
+        return []
     users = {}
     includes = payload.get("includes") or {}
     if isinstance(includes, dict):
@@ -324,6 +340,8 @@ def _parse_x_api_payload(payload: dict) -> list[dict]:
                 users[u["id"]] = u.get("username", "unknown")
     out = []
     for t in payload.get("data") or []:
+        if not isinstance(t, dict) or t.get("id") is None:
+            continue
         tid = str(t["id"])
         uname = users.get(t.get("author_id"), "unknown")
         identity = sanitize_x_identity(uname, tid)
@@ -382,9 +400,14 @@ def fetch_x_api_v2(
         if not payload:
             continue
         parsed = _parse_x_api_payload(payload)
-        numeric_ids = [int(p["id"]) for p in parsed if str(p["id"]).isdigit()]
+        numeric_ids = [
+            int(str(p["id"]).strip())
+            for p in parsed
+            if VALID_TWEET_ID_RE.fullmatch(str(p["id"]).strip())
+        ]
         if numeric_ids:
-            prev = int(updated_watermarks[query]) if str(updated_watermarks.get(query, "")).isdigit() else 0
+            prev_raw = str(updated_watermarks.get(query, "")).strip()
+            prev = int(prev_raw) if VALID_TWEET_ID_RE.fullmatch(prev_raw) else 0
             updated_watermarks[query] = str(max(prev, max(numeric_ids)))
         for p in parsed:
             tweets[p["id"]] = p
@@ -477,9 +500,36 @@ def load_watch_state(data_dir: pathlib.Path) -> dict:
     return {"conversations": {}, "classified_non_venue_tweets": {}}
 
 
+def _atomic_write_text(path: pathlib.Path, content: str) -> None:
+    """Write UTF-8 text via a temporary file in the same directory and os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=str(path.parent),
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = pathlib.Path(f.name)
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
 def save_watch_state(data_dir: pathlib.Path, watch_state: dict) -> None:
     watch_path = data_dir / "watch_conversations.json"
-    watch_path.write_text(json.dumps(watch_state, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(watch_path, json.dumps(watch_state, indent=2, ensure_ascii=False))
 
 
 def load_sync_state(data_dir: pathlib.Path) -> dict:
@@ -494,7 +544,7 @@ def load_sync_state(data_dir: pathlib.Path) -> dict:
 
 def save_sync_state(data_dir: pathlib.Path, state: dict) -> None:
     state_path = data_dir / "sync_state.json"
-    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(state_path, json.dumps(state, indent=2, ensure_ascii=False))
 
 
 def _normalize_post_bundle(item: dict) -> tuple[dict | None, list[dict]]:
@@ -803,11 +853,11 @@ def sync_posts(
     master["last_synced_utc"] = now_iso
     master["last_synced_label"] = sydney_now.strftime("%b %d, %Y").replace(" 0", " ")
 
-    master_path.write_text(json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_text(master_path, json.dumps(master, indent=2, ensure_ascii=False))
     if watch_changed or (target_dir / "watch_conversations.json").exists():
         save_watch_state(target_dir, watch_state)
     if pending_changed or pending_path.exists():
-        pending_path.write_text(json.dumps(pending, indent=2, ensure_ascii=False), encoding="utf-8")
+        _atomic_write_text(pending_path, json.dumps(pending, indent=2, ensure_ascii=False))
 
     return {
         "new_threads": new_threads,
@@ -824,6 +874,7 @@ def expand_watched_conversations(
     bearer_token: str,
     approve_direct: bool = False,
     data_dir: pathlib.Path | None = None,
+    max_conversations: int = 20,
 ) -> dict:
     """Fetch replies for non-expanded comment/thread entries in watch_conversations.json."""
     target_dir = data_dir or DATA_DIR
@@ -832,7 +883,7 @@ def expand_watched_conversations(
     to_expand = [
         c for c in conversations.values()
         if c.get("status") == "pending_expansion"
-    ]
+    ][: max(1, int(max_conversations))]
     if not to_expand:
         return {"checked": 0, "new_threads": 0, "new_mentions": 0}
 

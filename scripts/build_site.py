@@ -11,6 +11,7 @@ import pathlib
 import re
 import shutil
 import urllib.parse
+from typing import Any
 from xml.sax.saxutils import escape as xml_escape
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -34,8 +35,8 @@ SOCIAL_HOST_ALLOWLIST = {
 }
 TIKTOK_EMBED_RE = re.compile(r"^https://www\.tiktok\.com/embed/v2/(\d{10,24})$")
 IG_EMBED_RE = re.compile(r"^https://www\.instagram\.com/reel/([A-Za-z0-9_-]{5,20})/embed/$")
-X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d{1,25})/?$")
-X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$")
+X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/([0-9]{1,20})/?$", re.ASCII)
+X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$", re.ASCII)
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
@@ -83,6 +84,41 @@ def safe_social_url(raw_url: str | None) -> str:
     except Exception:
         pass
     return ""
+
+
+def safe_http_url(raw_url: str | None) -> str | None:
+    """Allow only clean http(s) URLs without control chars, credentials, or authority backslashes."""
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
+        return None
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme.lower() in ("http", "https")
+            and host
+            and not parsed.username
+            and not parsed.password
+            and "@" not in (parsed.netloc or "")
+            and "\\" not in (parsed.netloc or "")
+        ):
+            return cleaned
+    except Exception:
+        return None
+    return None
+
+
+def safe_inline_json(obj) -> str:
+    """Serialize JSON for inline <script> blocks, escaping </, HTML comment starts, and U+2028/U+2029."""
+    return (
+        json.dumps(obj, ensure_ascii=False)
+        .replace("</", "<\\/")
+        .replace("<!--", "\\u003c!--")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
@@ -159,6 +195,166 @@ def render_template_single_pass(tpl: str, replacements: dict[str, str]) -> str:
     """Substitute all template placeholders in one regex pass so values are never re-expanded."""
     pattern = re.compile("|".join(re.escape(k) for k in replacements))
     return pattern.sub(lambda m: replacements[m.group(0)], tpl)
+
+
+def safe_https_provider_url(raw_url: str | None, allowed_hosts: tuple[str, ...]) -> str:
+    """Return canonical HTTPS URL only when host matches an allowlisted domain."""
+    if not raw_url:
+        return ""
+    trimmed = str(raw_url).strip()
+    if (
+        len(trimmed) > 600
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(trimmed)
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and any(host == h or host.endswith(f".{h}") for h in allowed_hosts)
+        ):
+            return parsed.geturl()
+    except Exception:
+        pass
+    return ""
+
+
+def _safe_osm_https_url(raw_url: Any) -> str | None:
+    """Return canonical HTTPS URL without credentials or control chars, or None."""
+    if not isinstance(raw_url, str):
+        return None
+    trimmed = raw_url.strip()
+    if (
+        not trimmed
+        or len(trimmed) > 500
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
+        return None
+    try:
+        p = urllib.parse.urlparse(trimmed)
+    except ValueError:
+        return None
+    if p.scheme == "https" and p.hostname and p.username is None and p.password is None:
+        return p.geturl()
+    return None
+
+
+def sanitize_integrations(raw_integ: Any) -> dict[str, Any]:
+    """Sanitize integrations dict so unsafe or unpinned URLs never survive into built HTML."""
+    if not isinstance(raw_integ, dict):
+        return {}
+    provider_hosts = {
+        "yelp": ("yelp.com", "yelp.com.au"),
+        "zomato": ("zomato.com",),
+        "foursquare": ("foursquare.com",),
+        "tripadvisor": ("tripadvisor.com", "tripadvisor.com.au"),
+        "opentable": ("opentable.com.au", "opentable.com"),
+    }
+    clean_integ: dict[str, Any] = {}
+    for pname, pval in raw_integ.items():
+        if not isinstance(pval, dict):
+            continue
+        if pname == "osm":
+            osm_entry = dict(pval)
+            osm_url = safe_https_provider_url(pval.get("osmUrl"), ("openstreetmap.org",))
+            osm_entry["osmUrl"] = osm_url or None
+            osm_entry["website"] = _safe_osm_https_url(pval.get("website"))
+            cleaned_osm = {k: v2 for k, v2 in osm_entry.items() if v2 is not None}
+            if cleaned_osm:
+                clean_integ["osm"] = cleaned_osm
+        elif pname in provider_hosts:
+            entry = dict(pval)
+            safe_u = safe_https_provider_url(pval.get("url"), provider_hosts[pname])
+            if safe_u:
+                entry["url"] = safe_u
+                clean_integ[pname] = entry
+    return clean_integ
+
+
+def build_platform_urls(item: dict) -> dict[str, str]:
+    """Build deterministic zero-key deep links for OpenTable, Yelp, Zomato, TripAdvisor, Foursquare, Resy, Guides, Delivery, and Uber."""
+    name = str(item.get("name") or "")
+    clean_name = name.split("(")[0].strip() or name
+    neighborhood = str(item.get("neighborhood") or "Sydney").strip()
+    address = str(item.get("address") or f"{clean_name}, Sydney NSW").strip()
+    lat_s = f"{float(item['lat']):.6f}"
+    lng_s = f"{float(item['lng']):.6f}"
+
+    ot_rid = re.sub(r"[^0-9]", "", str(item.get("opentable_rid") or ""))
+    ot_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("opentable_slug") or ""))
+    if ot_slug and ot_rid:
+        ot_url = (
+            f"https://www.opentable.com.au/r/{urllib.parse.quote(ot_slug)}"
+            f"?restref={ot_rid}&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+    elif ot_rid:
+        ot_url = (
+            f"https://www.opentable.com.au/restaurant/profile/{ot_rid}"
+            f"?covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+    else:
+        ot_url = (
+            f"https://www.opentable.com.au/s/?term={urllib.parse.quote(f'{clean_name} Sydney')}"
+            f"&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+
+    yelp_alias = re.sub(r"[^A-Za-z0-9_-]", "", str(item.get("yelp_alias") or ""))
+    loc = f"{neighborhood}, Sydney NSW" if neighborhood and neighborhood != "Sydney" else "Sydney NSW"
+    yelp_url = (
+        f"https://www.yelp.com.au/biz/{urllib.parse.quote(yelp_alias)}"
+        if yelp_alias
+        else f"https://www.yelp.com.au/search?find_desc={urllib.parse.quote(clean_name)}&find_loc={urllib.parse.quote(loc)}"
+    )
+
+    zomato_q = f"{clean_name} {neighborhood}".strip() if neighborhood and neighborhood != "Sydney" else clean_name
+    zomato_url = safe_https_provider_url(item.get("zomato_url"), ("zomato.com",)) or (
+        f"https://www.zomato.com/sydney/restaurants?q={urllib.parse.quote(zomato_q)}"
+    )
+
+    ta_url = safe_https_provider_url(
+        item.get("tripadvisor_url"), ("tripadvisor.com", "tripadvisor.com.au")
+    ) or f"https://www.tripadvisor.com.au/Search?q={urllib.parse.quote(f'{clean_name} {neighborhood} Sydney')}"
+
+    fsq_id = re.sub(r"[^A-Za-z0-9]", "", str(item.get("foursquare_id") or ""))
+    fsq_url = (
+        f"https://foursquare.com/v/{urllib.parse.quote(fsq_id)}"
+        if fsq_id
+        else f"https://foursquare.com/explore?near=Sydney%2C%20NSW&q={urllib.parse.quote(clean_name)}"
+    )
+
+    resy_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("resy_slug") or ""))
+    resy_url = (
+        f"https://resy.com/cities/sydney-nsw/venues/{urllib.parse.quote(resy_slug)}?date=2026-12-08&seats=2"
+        if resy_slug
+        else f"https://resy.com/cities/sydney-nsw?date=2026-12-08&seats=2&query={urllib.parse.quote(clean_name)}"
+    )
+
+    return {
+        "opentable_search": ot_url,
+        "yelp_search": yelp_url,
+        "zomato_search": zomato_url,
+        "tripadvisor_search": ta_url,
+        "foursquare_search": fsq_url,
+        "resy_search": resy_url,
+        "broadsheet_search": f"https://www.broadsheet.com.au/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "goodfood_search": f"https://www.goodfood.com.au/search?text={urllib.parse.quote(clean_name)}",
+        "timeout_search": f"https://www.timeout.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "concrete_playground_search": f"https://concreteplayground.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "ubereats_search": f"https://www.ubereats.com/au/search?q={urllib.parse.quote(clean_name)}",
+        "doordash_search": f"https://www.doordash.com/en-AU/search/store/{urllib.parse.quote(clean_name, safe='')}/",
+        "uber_ride": (
+            f"https://m.uber.com/ul/?action=setPickup&pickup=my_location"
+            f"&dropoff[latitude]={lat_s}&dropoff[longitude]={lng_s}"
+            f"&dropoff[nickname]={urllib.parse.quote(clean_name)}"
+            f"&dropoff[formatted_address]={urllib.parse.quote(address)}"
+        ),
+        "osm_map": f"https://www.openstreetmap.org/?mlat={lat_s}&mlon={lng_s}#map=18/{lat_s}/{lng_s}",
+    }
 
 KML_STYLES = {
     "hq": ("ff1f1a17", "http://maps.google.com/mapfiles/kml/shapes/star.png", 1.35),
@@ -383,7 +579,7 @@ def normalize_master_and_export(
     venues = recompute_tiers(master["venues"])
     master["venues"] = venues
     master_json_text = json.dumps(master, indent=2, ensure_ascii=False)
-    master_path.write_text(master_json_text, encoding="utf-8")
+    master_path.write_text(master_json_text, encoding="utf-8", newline="\n")
 
     venue_count = sum(1 for v in venues if v["tier"] in ("top10", "multi", "single"))
     multi_count = sum(1 for v in venues if v["tier"] in ("top10", "multi"))
@@ -394,7 +590,7 @@ def normalize_master_and_export(
     # 1. CSV (with spreadsheet formula injection neutralization)
     csv_path = ROOT / csv_filename
     with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow([
             "Name", "Tier", "Top 10 Rank", "Citations", "Category", "Neighborhood",
             "Address", "Latitude", "Longitude", f"Distance from {hub_label} (km)",
@@ -453,7 +649,7 @@ def normalize_master_and_export(
         ],
     }
     (ROOT / geojson_filename).write_text(
-        json.dumps(geojson_obj, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(geojson_obj, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n"
     )
 
     # 3. KMLs (non-overlapping layers for Google My Maps)
@@ -476,6 +672,7 @@ def normalize_master_and_export(
             handle_fallback=handle_fallback,
         ),
         encoding="utf-8",
+        newline="\n",
     )
 
     top10_folders = [
@@ -491,6 +688,7 @@ def normalize_master_and_export(
             handle_fallback=handle_fallback,
         ),
         encoding="utf-8",
+        newline="\n",
     )
     return master, venues, venue_count, multi_count, precinct_count, thread_count, synced_label
 
@@ -541,7 +739,17 @@ def merge_enriched_html(
         )
         item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
         item["featured_reviews"] = extra.get("featured_reviews") or []
-        item["youtube_videos"] = extra.get("youtube_videos") or []
+        yt_out = []
+        for yt in extra.get("youtube_videos") or []:
+            if not isinstance(yt, dict):
+                continue
+            yt_copy = dict(yt)
+            yt_copy["url"] = safe_http_url(yt.get("url")) or ""
+            yt_copy["embedUrl"] = safe_http_url(yt.get("embedUrl")) or ""
+            yt_copy["thumbnailUrl"] = safe_http_url(yt.get("thumbnailUrl")) or ""
+            if yt_copy["url"] and yt_copy["embedUrl"]:
+                yt_out.append(yt_copy)
+        item["youtube_videos"] = yt_out
         item["hours_summary"] = extra.get("hours_summary")
         item["hours_schedule"] = extra.get("hours_schedule")
         item["hours_verified"] = bool(extra.get("hours_verified", False))
@@ -549,8 +757,30 @@ def merge_enriched_html(
         item["quiet_window"] = extra.get("quiet_window")
         item["busy_bars"] = extra.get("busy_bars")
         item["dietary_tags"] = extra.get("dietary_tags") or []
-        item["booking_url"] = extra.get("booking_url") or item.get("booking_url")
+        item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
         item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+        for key in (
+            "yelp_alias",
+            "opentable_rid",
+            "opentable_slug",
+            "resy_slug",
+            "zomato_url",
+            "tripadvisor_url",
+            "foursquare_id",
+        ):
+            val = extra.get(key) if extra.get(key) is not None else item.get(key)
+            if val is not None:
+                item[key] = val
+        raw_integ = extra.get("integrations") if extra.get("integrations") is not None else item.get("integrations")
+        item.pop("integrations", None)
+        clean_integ = sanitize_integrations(raw_integ)
+        if clean_integ:
+            item["integrations"] = clean_integ
+        if isinstance(item.get("deal"), dict):
+            deal_copy = dict(item["deal"])
+            if deal_copy.get("url"):
+                deal_copy["url"] = safe_http_url(deal_copy.get("url")) or ""
+            item["deal"] = deal_copy
         item["photo_b64"] = thumbs.get(v["id"])
 
         lat_s = f"{float(item['lat']):.6f}"
@@ -563,12 +793,14 @@ def merge_enriched_html(
         urls["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
         urls["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin={hub_lat_s},{hub_lng_s}&destination={lat_s},{lng_s}&travelmode=walking"
         urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(item['name'])}"
-        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag)}"
+        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag, safe='')}"
+        clean_ig_handle = re.sub(r"[^A-Za-z0-9._]", "", str(ig_handle or "").lstrip("@"))
         urls["instagram_direct"] = (
-            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
-            if ig_handle
-            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+            f"https://www.instagram.com/{urllib.parse.quote(clean_ig_handle, safe='')}/"
+            if clean_ig_handle and clean_ig_handle not in (".", "..")
+            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug, safe='')}/"
         )
+        urls.update(build_platform_urls(item))
         item["urls"] = urls
         venues_for_html.append(item)
 
@@ -768,15 +1000,15 @@ def build():
             "__MELBOURNE_VENUE_COUNT__": str(melb_venue_count),
             "__MELBOURNE_MULTI_COUNT__": str(melb_multi_count),
             "__MELBOURNE_TOTAL_PINS__": str(len(melb_venues)),
-            "__VENUES_JSON__": json.dumps(venues_for_html, ensure_ascii=False).replace("</", "<\\/"),
-            "__MELBOURNE_VENUES_JSON__": json.dumps(melb_venues_html, ensure_ascii=False).replace("</", "<\\/"),
-            "__TRAILS_JSON__": json.dumps(trails, ensure_ascii=False).replace("</", "<\\/"),
-            "__MELBOURNE_TRAILS_JSON__": json.dumps(melb_trails, ensure_ascii=False).replace("</", "<\\/"),
-            "__EVENTS_JSON__": json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"),
-            "__MELBOURNE_EVENTS_JSON__": json.dumps(melb_events, ensure_ascii=False).replace("</", "<\\/"),
+            "__VENUES_JSON__": safe_inline_json(venues_for_html),
+            "__MELBOURNE_VENUES_JSON__": safe_inline_json(melb_venues_html),
+            "__TRAILS_JSON__": safe_inline_json(trails),
+            "__MELBOURNE_TRAILS_JSON__": safe_inline_json(melb_trails),
+            "__EVENTS_JSON__": safe_inline_json(real_events),
+            "__MELBOURNE_EVENTS_JSON__": safe_inline_json(melb_events),
         },
     )
-    (ROOT / "index.html").write_text(rendered, encoding="utf-8")
+    (ROOT / "index.html").write_text(rendered, encoding="utf-8", newline="\n")
 
     FULLSTACK_DATA_DIR.mkdir(parents=True, exist_ok=True)
     for fname in (

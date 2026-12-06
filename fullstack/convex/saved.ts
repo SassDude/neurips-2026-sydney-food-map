@@ -12,7 +12,7 @@ export const listMine = query({
     const rows = await ctx.db
       .query("savedPlaces")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .take(200);
+      .take(500);
     return rows.map((r) => r.venueId);
   }
 });
@@ -48,9 +48,9 @@ export const toggle = mutation({
     const myExisting = await ctx.db
       .query("savedPlaces")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .take(201);
-    if (myExisting.length >= 200) {
-      throw new Error("Saved places limit reached (200 spots).");
+      .take(501);
+    if (myExisting.length >= 500) {
+      throw new Error("Saved places limit reached (500 spots).");
     }
 
     let safeSourceLink: string | undefined = undefined;

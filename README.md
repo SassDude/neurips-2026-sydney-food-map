@@ -17,20 +17,18 @@ Interactive, zero-API-key Sydney dining map and Google My Maps pack compiled fro
 
 ## Automatic X (Twitter) Sync
 
-This repo includes `scripts/sync_from_x.py` and a ready-to-enable GitHub Actions workflow template at `scripts/sync-x.workflow.yml` (runs every 6 hours, `0 */6 * * *`):
+This repo includes `scripts/sync_from_x.py` and an enabled 6-hour GitHub Actions workflow at `.github/workflows/sync-x.yml` (`0 */6 * * *`, mirrored at `scripts/sync-x.workflow.yml`):
 
-- **Automated cloud mode (X API v2):** Copy `scripts/sync-x.workflow.yml` to `.github/workflows/sync-x.yml` in the GitHub UI and add `X_BEARER_TOKEN` under **Settings -> Secrets and variables -> Actions**. The workflow automatically fetches new NeurIPS Sydney food posts, deduplicates against `seen_tweet_ids`, updates venue citations, rebuilds `index.html` + `.kml` + `.csv` + `.geojson`, and redeploys GitHub Pages.
+- **Automated cloud mode (X API v2):** `.github/workflows/sync-x.yml` is enabled and exits cleanly as a no-op until `X_BEARER_TOKEN` is configured under **Settings -> Secrets and variables -> Actions**. Once set, the workflow automatically fetches new NeurIPS Sydney food posts, deduplicates against `seen_tweet_ids`, updates venue citations, rebuilds `index.html` + `.kml` + `.csv` + `.geojson`, and opens a PR (excluding `data/pending_review.json`).
 - **Manual/Local ingest mode:** Run `python scripts/sync_from_x.py --ingest new_posts.json` locally and push.
 
-## AI Agent Integration (CLI, HTTP API & Remote MCP)
+## AI Agent Integration (Agent Skill, HTTP API, Remote MCP & CLI)
 
 All agent interfaces are **read-only, zero-auth, and CORS-enabled** (`https://wheresgood.food`):
 
-- **CLI (zero dependencies, auto-JSON when non-TTY):**
+- **Agent Skill (zero npm publishing needed — Claude Code, Codex, Cursor, OpenCode):**
   ```bash
-  npx wheresgood open --near icc --cuisine ramen --max-walk 15
-  # Or directly from this repo:
-  node cli/bin/wheresgood.mjs pick --mood dinner --group 6 --count 3
+  npx skills add SassDude/neurips-2026-sydney-food-map --skill wheresgood-food
   ```
 - **Remote MCP (Stateless Streamable HTTP):**
   ```json
@@ -46,3 +44,9 @@ All agent interfaces are **read-only, zero-auth, and CORS-enabled** (`https://wh
 - **Direct HTTP API & Discovery Docs:**
   - Endpoints: `/api/v1/venues`, `/api/v1/venues/{id}`, `/api/v1/pick`, `/api/v1/meetups`, `/api/v1/meta`
   - Discovery: [`https://wheresgood.food/llms.txt`](https://wheresgood.food/llms.txt) · [`https://wheresgood.food/skill.md`](https://wheresgood.food/skill.md)
+- **CLI (`cli/`, zero dependencies, auto-JSON when non-TTY):**
+  ```bash
+  npx wheresgood open --near icc --cuisine ramen --max-walk 15
+  # Or directly from this repo:
+  node cli/bin/wheresgood.mjs pick --mood dinner --group 6 --count 3
+  ```

@@ -13,11 +13,14 @@ import {
   isAllowedTikTokRedirectHost,
   isAllowedTikTokThumbnailUrl,
   isSafeHttpUrl,
+  parseDiningPlatformUrl,
   parseSharedMapsUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
+  type DiningPlatform,
   type SocialPlatform
 } from "@/lib/url-safety";
+import { isLikelyVenueMatch } from "@/lib/integrations";
 import { matchVenuesFromShare } from "@/lib/venue-match";
 import { loadMultiCityAtlasData } from "@/lib/venues-data";
 
@@ -39,7 +42,7 @@ const BodySchema = z
   );
 
 export interface ParsedSocialResult {
-  platform: SocialPlatform | "maps" | "web" | "place";
+  platform: SocialPlatform | DiningPlatform | "maps" | "web" | "place";
   sourceUrl: string;
   videoId?: string;
   reelShortcode?: string;
@@ -261,7 +264,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid TikTok, Instagram, X, YouTube, or Maps link, or enter a venue name."
+            "Please paste a valid TikTok, Instagram, X, YouTube, Maps, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare link, or enter a venue name."
         },
         { status: 400 }
       );
@@ -296,7 +299,13 @@ export async function POST(request: Request) {
       }
     }
 
-    const fallbackHint = [title, note].filter(Boolean).join(" · ").slice(0, 300);
+    const post = rawUrlInput ? parseSupportedSocialPost(rawUrlInput) : null;
+    const mapsInitial = !post && rawUrlInput ? parseSharedMapsUrl(rawUrlInput) : null;
+    const diningPost =
+      !post && !mapsInitial && rawUrlInput ? parseDiningPlatformUrl(rawUrlInput) : null;
+    const effectiveNote = (note || diningPost?.extractedNameHint || "").trim();
+    const fallbackHint = [title, effectiveNote].filter(Boolean).join(" · ").slice(0, 300);
+
     const result: ParsedSocialResult = {
       platform: rawUrlInput ? "web" : "place",
       sourceUrl: rawUrlInput
@@ -304,9 +313,6 @@ export async function POST(request: Request) {
 
     let mapsLat: number | undefined;
     let mapsLng: number | undefined;
-
-    const post = rawUrlInput ? parseSupportedSocialPost(rawUrlInput) : null;
-    const mapsInitial = !post && rawUrlInput ? parseSharedMapsUrl(rawUrlInput) : null;
 
     if (post?.platform === "tiktok") {
       result.platform = "tiktok";
@@ -543,6 +549,11 @@ export async function POST(request: Request) {
       result.caption = finalMaps.placeQuery || fallbackHint;
       mapsLat = finalMaps.lat;
       mapsLng = finalMaps.lng;
+    } else if (diningPost) {
+      result.platform = diningPost.platform;
+      result.sourceUrl = diningPost.sourceUrl;
+      result.placeQuery = diningPost.extractedNameHint || title || note || undefined;
+      result.caption = diningPost.extractedNameHint || fallbackHint;
     } else if (rawUrlInput) {
       result.platform = "web";
       result.sourceUrl = new URL(rawUrlInput).toString().slice(0, 800);
@@ -555,7 +566,7 @@ export async function POST(request: Request) {
       result.placeQuery = title || note || undefined;
     }
 
-    const combinedMatchText = [result.caption, result.placeQuery, title, note]
+    const combinedMatchText = [result.caption, result.placeQuery, title, effectiveNote]
       .filter(Boolean)
       .join(" ");
     const coordsCity: CitySlug | null =
@@ -588,6 +599,19 @@ export async function POST(request: Request) {
       result.matchedVenueId = matchOutcome.matchedVenue.id;
       result.matchedVenueName = matchOutcome.matchedVenue.name;
       result.matchedVenueCity = fullVenue?.city || inferredCity;
+    } else if (effectiveNote.length >= 3) {
+      const tokenMatched = orderedVenues.find(
+        (v) =>
+          v.tier !== "hq" &&
+          v.tier !== "precinct" &&
+          v.business_status !== "CLOSED_PERMANENTLY" &&
+          isLikelyVenueMatch(v.name, effectiveNote)
+      );
+      if (tokenMatched) {
+        result.matchedVenueId = tokenMatched.id;
+        result.matchedVenueName = tokenMatched.name;
+        result.matchedVenueCity = tokenMatched.city;
+      }
     }
     if (matchOutcome.suggestions.length > 0) {
       result.suggestedVenues = matchOutcome.suggestions.map((s) => {
@@ -602,7 +626,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const geoQuery = (result.placeQuery || title || note || "").trim();
+    const geoQuery = (result.placeQuery || title || effectiveNote || "").trim();
     if (!result.matchedVenueId && geoQuery.length >= 3) {
       const cfg = CITY_CONFIGS[inferredCity];
       const geoKey = `${inferredCity}:${geoQuery.toLowerCase()}`;

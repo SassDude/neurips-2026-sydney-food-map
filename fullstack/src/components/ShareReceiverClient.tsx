@@ -9,6 +9,7 @@ import { computeBench } from "@/lib/bench";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { formatCommunityVenueError } from "@/lib/convex-errors";
 import { getCityOpenStatus } from "@/lib/hours";
+import { buildAllVenuePlatformUrls } from "@/lib/integrations";
 import { buildDirectDirectionsUrl, buildExactGoogleMapsUrl, buildNativeInstagramUrl, buildTikTokDirectTagUrl } from "@/lib/referrals";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import type { UserProfile, Venue } from "@/lib/types";
@@ -261,6 +262,13 @@ function ShareReceiverView({
             }
           ],
           urls: {
+            ...buildAllVenuePlatformUrls({
+              name: c.name,
+              neighborhood: c.neighborhood,
+              address: c.address,
+              lat: c.lat,
+              lng: c.lng
+            }),
             google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
             directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
             directions_from_icc: buildDirectDirectionsUrl(c.lat, c.lng, cfg.center.lat, cfg.center.lng),

@@ -8,6 +8,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import type { CitySlug } from "@/lib/cities";
 import type { CityAtlasBundle } from "@/lib/venues-data";
 import type {
+  BusinessStatus,
   MeetupItem,
   SnapshotItem,
   TableMatchProfile,
@@ -15,6 +16,7 @@ import type {
   UserListItem,
   UserProfile,
   VenueInstagramReel,
+  VenueReviewSnippet,
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
@@ -55,6 +57,43 @@ export interface CommunityVenueRow {
   createdAt: number;
 }
 
+export interface LiveVenueStatusRow {
+  venueId: string;
+  businessStatus: BusinessStatus;
+  googleRating?: number;
+  googleReviews?: number;
+  sentimentScore?: number;
+  hoursSummary?: string;
+}
+
+export interface LiveVenueIntegrationRow {
+  venueId: string;
+  provider: "yelp" | "zomato" | "opentable" | "foursquare" | "tripadvisor" | "osm";
+  externalId?: string;
+  rating?: number;
+  maxRating?: number;
+  reviewCount?: number;
+  price?: string;
+  url: string;
+  isClosed?: boolean;
+  statusNote?: string;
+  metadataJson?: string;
+  syncedAt: number;
+}
+
+export interface LiveVenueIntegrationsBundle {
+  integrations: LiveVenueIntegrationRow[];
+  reviews: Array<{
+    venueId: string;
+    source: VenueReviewSnippet["source"];
+    author: string;
+    rating?: number;
+    snippet: string;
+    sourceUrl?: string;
+    publishedAt: string;
+  }>;
+}
+
 export interface ConvexRuntimeBridge {
   isLive: boolean;
   authResolved: boolean;
@@ -73,6 +112,8 @@ export interface ConvexRuntimeBridge {
   liveCronRuns: CronRunSummary[];
   liveCityVotes: CityVoteSummary;
   liveCommunityVenuesByCity: Record<CitySlug, CommunityVenueRow[]>;
+  liveVenueStatuses: LiveVenueStatusRow[];
+  liveVenueIntegrations: LiveVenueIntegrationsBundle;
   onVoteNextCity: (args: {
     citySlug: string;
     clientVoterId?: string;
@@ -201,6 +242,34 @@ function CommunityVenuesProbe({
   return null;
 }
 
+function VenueStatusesProbe({
+  onChange
+}: {
+  onChange: (rows: LiveVenueStatusRow[]) => void;
+}) {
+  const data = useQuery(api.venues.listLiveStatuses);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as LiveVenueStatusRow[]);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function VenueIntegrationsProbe({
+  onChange
+}: {
+  onChange: (bundle: LiveVenueIntegrationsBundle) => void;
+}) {
+  const data = useQuery(api.venues.listVenueIntegrations);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as LiveVenueIntegrationsBundle);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
 function ConvexConnectedShell(props: ShellProps) {
   const { signIn, signOut } = useAuthActions();
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
@@ -209,6 +278,14 @@ function ConvexConnectedShell(props: ShellProps) {
   >([]);
   const [liveMelbourneCommunityVenues, setLiveMelbourneCommunityVenues] =
     useState<CommunityVenueRow[]>([]);
+  const [liveVenueStatuses, setLiveVenueStatuses] = useState<
+    LiveVenueStatusRow[]
+  >([]);
+  const [liveVenueIntegrations, setLiveVenueIntegrations] =
+    useState<LiveVenueIntegrationsBundle>({
+      integrations: [],
+      reviews: []
+    });
 
   const currentUser = useQuery(api.social.currentUser);
   const mySaved = useQuery(api.saved.listMine);
@@ -268,6 +345,8 @@ function ConvexConnectedShell(props: ShellProps) {
       sydney: liveSydneyCommunityVenues,
       melbourne: liveMelbourneCommunityVenues
     },
+    liveVenueStatuses,
+    liveVenueIntegrations,
     onVoteNextCity: async (args) => {
       await voteNextCityMut(args);
     },
@@ -463,6 +542,12 @@ function ConvexConnectedShell(props: ShellProps) {
           city="melbourne"
           onChange={setLiveMelbourneCommunityVenues}
         />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listLiveStatuses">
+        <VenueStatusesProbe onChange={setLiveVenueStatuses} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listVenueIntegrations">
+        <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>
