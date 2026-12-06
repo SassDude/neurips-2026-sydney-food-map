@@ -128,12 +128,52 @@ function sanitizeTikTokHandle(raw: string | undefined): string | undefined {
   return /^[A-Za-z0-9._]{1,30}$/.test(cleaned) ? cleaned : undefined;
 }
 
+function stripTagBlock(html: string, tagName: string): string {
+  const lower = html.toLowerCase();
+  const openToken = `<${tagName}`;
+  const closeToken = `</${tagName}`;
+  let out = "";
+  let cursor = 0;
+
+  while (cursor < html.length) {
+    const start = lower.indexOf(openToken, cursor);
+    if (start === -1) {
+      out += html.slice(cursor);
+      break;
+    }
+    const nextChar = lower[start + openToken.length];
+    if (
+      nextChar !== undefined &&
+      nextChar !== ">" &&
+      nextChar !== "/" &&
+      !/\s/.test(nextChar)
+    ) {
+      out += html.slice(cursor, start + openToken.length);
+      cursor = start + openToken.length;
+      continue;
+    }
+    out += html.slice(cursor, start);
+    const closeStart = lower.indexOf(closeToken, start + openToken.length);
+    if (closeStart === -1) {
+      out += " ";
+      break;
+    }
+    const closeEnd = lower.indexOf(">", closeStart + closeToken.length);
+    if (closeEnd === -1) {
+      out += " ";
+      break;
+    }
+    out += " ";
+    cursor = closeEnd + 1;
+  }
+
+  return out;
+}
+
 function stripHtmlToPlainText(rawHtml: string | undefined): string | undefined {
   if (!rawHtml) return undefined;
-  const withoutTags = rawHtml
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ");
+  const withoutBlocks = stripTagBlock(stripTagBlock(rawHtml, "script"), "style");
+  const withoutTags = withoutBlocks.replace(/<[^<>]+>/g, " ");
   const decoded = withoutTags
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")

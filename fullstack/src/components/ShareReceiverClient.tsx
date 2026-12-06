@@ -107,6 +107,12 @@ function safeReadSavedLocal(): string[] {
 function safeWriteSavedLocal(ids: Set<string>, ownerId = "local") {
   if (typeof window === "undefined") return;
   try {
+    const storedOwner = window.localStorage.getItem("wg_storage_owner");
+    if (storedOwner && storedOwner !== ownerId) {
+      for (const k of SHARE_RESET_STORAGE_KEYS) {
+        window.localStorage.removeItem(k);
+      }
+    }
     window.localStorage.setItem("wg_saved", JSON.stringify(Array.from(ids)));
     window.localStorage.setItem("wg_storage_owner", ownerId);
   } catch {
@@ -270,6 +276,11 @@ function ShareReceiverView({
   const [parsedData, setParsedData] = useState<ParsedSocialApiResponse | null>(
     null
   );
+  const [matchedPreview, setMatchedPreview] = useState<{
+    venue: Venue;
+    embed: ShareMediaEmbed;
+    meta?: { folder?: string; note?: string; sourceLink?: string };
+  } | null>(null);
   const [savedCard, setSavedCard] = useState<{
     venue: Venue;
     embed: ShareMediaEmbed;
@@ -279,6 +290,7 @@ function ShareReceiverView({
   } | null>(null);
   const [changingVenue, setChangingVenue] = useState(false);
   const [offlineTimedOut, setOfflineTimedOut] = useState(false);
+  const [sessionResetKey, setSessionResetKey] = useState(0);
 
   const [pendingAutoSave, setPendingAutoSave] = useState<{
     venueId: string;
@@ -291,16 +303,96 @@ function ShareReceiverView({
     meta?: { folder?: string; note?: string; sourceLink?: string };
   } | null>(null);
   const autoRanRef = useRef(false);
+  const prevConvexUserIdRef = useRef<string | null>(null);
+
+  const clearShareStorageOnly = useCallback(() => {
+    for (const k of SHARE_RESET_STORAGE_KEYS) {
+      try {
+        window.localStorage.removeItem(k);
+      } catch {
+        // Ignore
+      }
+    }
+  }, []);
+
+  const clearShareSessionAndStorage = useCallback(() => {
+    clearShareStorageOnly();
+    setLocalUser(null);
+    setLocalSavedIds(new Set());
+    setSavedCard(null);
+    setMatchedPreview(null);
+    setParsedData(null);
+    setUrlInput("");
+    setNoteInput("");
+    setTitleInput("");
+    setChangingVenue(false);
+    setSubmitSpotOpen(false);
+    setSubmitSpotPrefill(null);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setPendingAutoSave(null);
+    pendingCloudSyncRef.current = null;
+    setSessionResetKey((k) => k + 1);
+  }, [clearShareStorageOnly]);
 
   useEffect(() => {
-    setLocalSavedIds(new Set(safeReadSavedLocal()));
     try {
-      const rawUser = window.localStorage.getItem("wg_user");
-      if (rawUser) setLocalUser(JSON.parse(rawUser) as UserProfile);
+      const storedOwner = window.localStorage.getItem("wg_storage_owner");
+      if (!storedOwner || storedOwner === "local") {
+        setLocalSavedIds(new Set(safeReadSavedLocal()));
+        const rawUser = window.localStorage.getItem("wg_user");
+        if (rawUser) setLocalUser(JSON.parse(rawUser) as UserProfile);
+      }
     } catch {
       // Ignore
     }
   }, []);
+
+  useEffect(() => {
+    const curId = convex?.user?.id ?? null;
+    if (
+      prevConvexUserIdRef.current !== null &&
+      prevConvexUserIdRef.current !== curId
+    ) {
+      clearShareSessionAndStorage();
+    } else if (curId !== null) {
+      try {
+        const owner = window.localStorage.getItem("wg_storage_owner");
+        if (owner && owner !== curId) {
+          clearShareStorageOnly();
+          setLocalUser(null);
+          setLocalSavedIds(new Set());
+          if (!(owner === "local" && pendingCloudSyncRef.current !== null)) {
+            setSavedCard(null);
+            pendingCloudSyncRef.current = null;
+          }
+        }
+        window.localStorage.setItem("wg_storage_owner", curId);
+      } catch {
+        // Ignore storage errors
+      }
+    } else if (convex?.isLive && convex.authResolved) {
+      try {
+        const owner = window.localStorage.getItem("wg_storage_owner");
+        if (owner && owner !== "local") {
+          clearShareStorageOnly();
+          setLocalUser(null);
+          setLocalSavedIds(new Set());
+          setSavedCard(null);
+          pendingCloudSyncRef.current = null;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    prevConvexUserIdRef.current = curId;
+  }, [
+    convex?.isLive,
+    convex?.authResolved,
+    convex?.user?.id,
+    clearShareStorageOnly,
+    clearShareSessionAndStorage
+  ]);
 
   // Clean share query parameters from URL bar once captured
   useEffect(() => {
@@ -367,6 +459,7 @@ function ShareReceiverView({
             }
           }
           pendingCloudSyncRef.current = null;
+          setMatchedPreview(null);
           setSavedCard({
             venue,
             embed,
@@ -383,6 +476,7 @@ function ShareReceiverView({
             appendLocalImportedMedia(venue.id, embed, "local");
           }
           pendingCloudSyncRef.current = { venueId: venue.id, embed, meta };
+          setMatchedPreview(null);
           setSavedCard({
             venue,
             embed,
@@ -456,7 +550,12 @@ function ShareReceiverView({
   }, [saveReady, pendingAutoSave, venues, performSave]);
 
   const runParse = useCallback(
-    async (rawUrl: string, note: string, title?: string) => {
+    async (
+      rawUrl: string,
+      note: string,
+      title?: string,
+      options?: { autoCommit?: boolean }
+    ) => {
       const cleanUrl = rawUrl.trim();
       const cleanNote = note.trim();
       const cleanTitle = title?.trim() || "";
@@ -466,6 +565,7 @@ function ShareReceiverView({
       setErrorMsg(null);
       setNoticeMsg(null);
       setSavedCard(null);
+      setMatchedPreview(null);
       setChangingVenue(false);
       setPendingAutoSave(null);
 
@@ -495,10 +595,14 @@ function ShareReceiverView({
               note: (data.caption || cleanNote || undefined)?.slice(0, 280),
               sourceLink: data.sourceUrl || cleanUrl || undefined
             };
-            if (saveReady) {
-              await performSave(matchedVenue, embed, meta);
+            if (options?.autoCommit) {
+              if (saveReady) {
+                await performSave(matchedVenue, embed, meta);
+              } else {
+                setPendingAutoSave({ venueId: matchedVenue.id, embed, meta });
+              }
             } else {
-              setPendingAutoSave({ venueId: matchedVenue.id, embed, meta });
+              setMatchedPreview({ venue: matchedVenue, embed, meta });
             }
           }
         }
@@ -518,7 +622,8 @@ function ShareReceiverView({
     void runParse(
       initialPayload.rawUrl,
       initialPayload.hintText,
-      initialPayload.rawTitle
+      initialPayload.rawTitle,
+      { autoCommit: false }
     );
   }, [initialPayload, runParse]);
 
@@ -593,6 +698,7 @@ function ShareReceiverView({
     setNoteInput("");
     setTitleInput("");
     setParsedData(null);
+    setMatchedPreview(null);
     setSavedCard(null);
     setChangingVenue(false);
     setErrorMsg(null);
@@ -743,9 +849,124 @@ function ShareReceiverView({
           );
         })()}
 
-        {((parsedData && !savedCard && !parsing) || changingVenue) && (
+        {matchedPreview && !savedCard && !parsing && (() => {
+          const bench = computeBench(matchedPreview.venue);
+          const openStatus = getSydneyOpenStatus(matchedPreview.venue);
+          const hasEmbed = Boolean(
+            matchedPreview.embed.tiktok ||
+              matchedPreview.embed.reel ||
+              matchedPreview.embed.youtube
+          );
+          const alreadySaved = savedIds.has(matchedPreview.venue.id);
+          const waitingForCloudSaved = Boolean(
+            convex?.isLive && convex.user && !convex.savedLoaded
+          );
+          const embedPlatformLabel = matchedPreview.embed.youtube
+            ? "YouTube"
+            : matchedPreview.embed.tiktok
+              ? "TikTok"
+              : "Instagram Reel";
+          const snippet =
+            matchedPreview.meta?.note ||
+            parsedData?.caption ||
+            parsedData?.placeQuery;
+          return (
+            <section className="anim-arc-in rounded-2xl border border-matcha-border bg-surface p-5 shadow-float space-y-3.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-1 font-mono text-[10.5px] font-bold text-matcha-ink">
+                  Matched Spot — Tap to Save
+                </span>
+                {parsedData && (
+                  <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-mono text-[10px] font-bold text-muted">
+                    {formatPlatformBadge(parsedData.platform)}
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <h1 className="font-display text-xl font-bold text-ink">
+                  {matchedPreview.venue.name}
+                </h1>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span className="font-semibold text-ink">
+                    {matchedPreview.venue.cuisine}
+                  </span>
+                  <span>· {matchedPreview.venue.neighborhood}</span>
+                  <span>· Bench {bench.score}</span>
+                  <span
+                    className={
+                      openStatus.isOpenNow
+                        ? "font-semibold text-matcha-ink"
+                        : "text-muted"
+                    }
+                  >
+                    · {openStatus.label}
+                  </span>
+                </div>
+                {snippet && (
+                  <p className="mt-2 text-xs text-muted line-clamp-2">
+                    {snippet}
+                  </p>
+                )}
+                {hasEmbed && (
+                  <p className="mt-2 text-xs text-matcha-ink font-medium">
+                    Includes embeddable {embedPlatformLabel} video — tapping Save attaches it to this spot&apos;s card.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {alreadySaved && !hasEmbed ? (
+                  <>
+                    <span className="inline-flex items-center rounded-xl bg-matcha-soft border border-matcha-border px-3.5 py-2.5 text-xs font-semibold text-matcha-ink">
+                      Already in Saved Places ✓
+                    </span>
+                    <Link
+                      href={`/?venue=${encodeURIComponent(matchedPreview.venue.id)}`}
+                      className="btn-press flex-1 text-center rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                    >
+                      Open Spot in Atlas →
+                    </Link>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={saving || waitingForCloudSaved}
+                    onClick={() =>
+                      void performSave(
+                        matchedPreview.venue,
+                        matchedPreview.embed,
+                        matchedPreview.meta
+                      )
+                    }
+                    className="btn-press flex-1 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {saving
+                      ? "Saving..."
+                      : waitingForCloudSaved
+                        ? "Syncing Saved Spots..."
+                        : alreadySaved && hasEmbed
+                          ? "Attach Video to Saved Spot"
+                          : hasEmbed
+                            ? "Save Spot & Embed Video"
+                            : "Save Spot to wheresgood"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setChangingVenue((v) => !v)}
+                  className="btn-press rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  Wrong spot?
+                </button>
+              </div>
+            </section>
+          );
+        })()}
+
+        {((parsedData && !matchedPreview && !savedCard && !parsing) || changingVenue) && (
           <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5 shadow-card space-y-3">
-            {parsedData && !savedCard && (
+            {parsedData && !matchedPreview && !savedCard && (
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-mono text-[10px] font-bold text-accent-ink">
@@ -811,7 +1032,7 @@ function ShareReceiverView({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void runParse(urlInput, noteInput);
+              void runParse(urlInput, noteInput, undefined, { autoCommit: true });
             }}
             className="space-y-3"
           >
@@ -870,6 +1091,7 @@ function ShareReceiverView({
       </main>
 
       <AuthModal
+        key={sessionResetKey}
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
@@ -886,22 +1108,13 @@ function ShareReceiverView({
           }
         }}
         onSignOut={async () => {
-          for (const k of SHARE_RESET_STORAGE_KEYS) {
-            try {
-              window.localStorage.removeItem(k);
-            } catch {
-              // Ignore
-            }
-          }
-          setLocalUser(null);
-          setLocalSavedIds(new Set());
-          setSavedCard(null);
-          pendingCloudSyncRef.current = null;
+          clearShareSessionAndStorage();
           if (convex?.isLive) await convex.onSignOut();
         }}
       />
 
       <SubmitSpotModal
+        key={sessionResetKey}
         open={submitSpotOpen}
         onClose={() => {
           setSubmitSpotOpen(false);

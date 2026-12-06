@@ -55,9 +55,17 @@ export type ImportedVenueMediaMap = Record<
 
 export const IMPORTED_MEDIA_STORAGE_KEY = "wg_imported_media";
 
-export function readLocalImportedMedia(): ImportedVenueMediaMap {
+export function readLocalImportedMedia(
+  expectedOwnerId?: string
+): ImportedVenueMediaMap {
   if (typeof window === "undefined") return {};
   try {
+    if (expectedOwnerId !== undefined) {
+      const storedOwner = window.localStorage.getItem("wg_storage_owner");
+      if (storedOwner && storedOwner !== expectedOwnerId) {
+        return {};
+      }
+    }
     const raw = window.localStorage.getItem(IMPORTED_MEDIA_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
@@ -74,7 +82,19 @@ export function appendLocalImportedMedia(
   embed: ShareMediaEmbed,
   ownerId = "local"
 ): ImportedVenueMediaMap {
-  const existing = readLocalImportedMedia();
+  let existing: ImportedVenueMediaMap = {};
+  if (typeof window !== "undefined") {
+    try {
+      const storedOwner = window.localStorage.getItem("wg_storage_owner");
+      if (!storedOwner || storedOwner === ownerId) {
+        existing = readLocalImportedMedia();
+      } else {
+        window.localStorage.removeItem(IMPORTED_MEDIA_STORAGE_KEY);
+      }
+    } catch {
+      existing = {};
+    }
+  }
   if (!embed.tiktok && !embed.reel && !embed.youtube) return existing;
 
   const current = existing[venueId] || {};

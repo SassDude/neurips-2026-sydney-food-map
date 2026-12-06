@@ -1247,3 +1247,95 @@ test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId 
   assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
   assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
 });
+
+test("GET share parameter flows require explicit user confirmation before mutating Convex or localStorage", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  // /share mount useEffect parses read-only preview (autoCommit: false); form submit uses autoCommit: true
+  assert.match(shareClientSrc, /initialPayload\.rawTitle,\s*\{\s*autoCommit:\s*false\s*\}/);
+  assert.match(shareClientSrc, /runParse\(urlInput,\s*noteInput,\s*undefined,\s*\{\s*autoCommit:\s*true\s*\}/);
+  assert.match(shareClientSrc, /setMatchedPreview\(\{\s*venue:\s*matchedVenue,\s*embed,\s*meta\s*\}\)/);
+  assert.match(shareClientSrc, /Matched Spot — Tap to Save/);
+
+  // SocialImportModal GET initialPayload runs with autoCommit=false, removes 3500ms offlineFallback bypass, and requires explicit button click
+  assert.match(modalsSrc, /initialPayload\.rawTitle,\s*false/);
+  assert.match(modalsSrc, /await runParse\(url,\s*note,\s*undefined,\s*true\)/);
+  assert.doesNotMatch(modalsSrc, /offlineFallback/);
+  assert.match(modalsSrc, /Confirm & Save Spot/);
+
+  // SydneyTableApp rejects saves when signed-in user's savedLoaded hasn't finished hydrating
+  assert.match(appSrc, /if\s*\(!convex\.savedLoaded\)\s*\{\s*throw new Error\(/);
+});
+
+test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner and reset full state on sign-out", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  const blocksSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareImportBlocks.tsx"),
+    "utf8"
+  );
+  const submitModalSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SubmitSpotModal.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  // ShareImportBlocks refuses cross-owner wg_imported_media reads/merges
+  assert.match(blocksSrc, /expectedOwnerId\s*!==\s*undefined[\s\S]*wg_storage_owner/);
+  assert.match(blocksSrc, /if\s*\(!storedOwner\s*\|\|\s*storedOwner\s*===\s*ownerId\)[\s\S]*removeItem\(IMPORTED_MEDIA_STORAGE_KEY\)/);
+
+  // ShareReceiverClient validates wg_storage_owner, tracks prevConvexUserIdRef, clears all form/parsed/modal state, and keys modals
+  assert.match(shareClientSrc, /prevConvexUserIdRef/);
+  assert.match(shareClientSrc, /setParsedData\(null\)/);
+  assert.match(shareClientSrc, /setMatchedPreview\(null\)/);
+  assert.match(shareClientSrc, /setUrlInput\(""\)/);
+  assert.match(shareClientSrc, /setNoteInput\(""\)/);
+  assert.match(shareClientSrc, /setTitleInput\(""\)/);
+  assert.match(shareClientSrc, /setSubmitSpotPrefill\(null\)/);
+  assert.match(shareClientSrc, /clearShareSessionAndStorage\(\)/);
+  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+
+  // SydneyTableApp keys SubmitSpotModal and SubmitSpotModal clears internal state when closed
+  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(submitModalSrc, /if\s*\(!open\)\s*\{\s*setName\(""\)/);
+});
+
+test("parse-social/route.ts strips script and style blocks in linear time without non-greedy dot-all regex", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const routeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  assert.match(routeSrc, /function stripTagBlock\(/);
+  assert.match(routeSrc, /stripTagBlock\(stripTagBlock\(rawHtml,\s*"script"\),\s*"style"\)/);
+  assert.doesNotMatch(routeSrc, /<script\[\\s\\S\]\*\?/);
+  assert.doesNotMatch(routeSrc, /<style\[\\s\\S\]\*\?/);
+});

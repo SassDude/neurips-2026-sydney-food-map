@@ -610,13 +610,18 @@ export function SocialImportModal({
     embed: ShareMediaEmbed;
   } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [matchedPreview, setMatchedPreview] = useState<{
+    venueId: string;
+    venueName: string;
+    embed: ShareMediaEmbed;
+    meta: { sourceLink?: string; note?: string };
+  } | null>(null);
   const [pendingAutoSave, setPendingAutoSave] = useState<{
     venueId: string;
     venueName: string;
     embed: ShareMediaEmbed;
     meta: { sourceLink?: string; note?: string };
   } | null>(null);
-  const [offlineFallback, setOfflineFallback] = useState(false);
   const lastAutoParsedRef = useRef<ShareIntentPayload | null>(null);
 
   useEffect(() => {
@@ -635,20 +640,12 @@ export function SocialImportModal({
     setErrorMsg(null);
     setParsedData(null);
     setSavedVenue(null);
+    setMatchedPreview(null);
     setPickerOpen(false);
     setPendingAutoSave(null);
-    setOfflineFallback(false);
     setLoading(false);
     lastAutoParsedRef.current = null;
   }, [open]);
-
-  useEffect(() => {
-    if (!open || saveReady || !pendingAutoSave) return;
-    const t = setTimeout(() => setOfflineFallback(true), 3500);
-    return () => clearTimeout(t);
-  }, [open, saveReady, pendingAutoSave]);
-
-  const effectiveSaveReady = saveReady || offlineFallback;
 
   const commitSave = useCallback(
     async (
@@ -660,6 +657,7 @@ export function SocialImportModal({
       try {
         await onMatchedVenueSave(venueId, embed, meta);
         setSavedVenue({ id: venueId, name: venueName, embed });
+        setMatchedPreview(null);
         setPickerOpen(false);
         setUrl("");
         setNote("");
@@ -675,14 +673,19 @@ export function SocialImportModal({
   );
 
   useEffect(() => {
-    if (!open || !effectiveSaveReady || !pendingAutoSave) return;
+    if (!open || !saveReady || !pendingAutoSave) return;
     const item = pendingAutoSave;
     setPendingAutoSave(null);
     void commitSave(item.venueId, item.venueName, item.embed, item.meta);
-  }, [open, effectiveSaveReady, pendingAutoSave, commitSave]);
+  }, [open, saveReady, pendingAutoSave, commitSave]);
 
   const runParse = useCallback(
-    async (targetUrl: string, targetNote: string, targetTitle?: string) => {
+    async (
+      targetUrl: string,
+      targetNote: string,
+      targetTitle?: string,
+      autoCommit = false
+    ) => {
       const cleanUrl = targetUrl.trim();
       const cleanNote = targetNote.trim();
       const cleanTitle = targetTitle?.trim() || "";
@@ -691,6 +694,7 @@ export function SocialImportModal({
       setLoading(true);
       setErrorMsg(null);
       setSavedVenue(null);
+      setMatchedPreview(null);
       setPendingAutoSave(null);
       try {
         const resp = await fetch("/api/parse-social", {
@@ -716,10 +720,20 @@ export function SocialImportModal({
             note: (data.caption || cleanNote || undefined)?.slice(0, 280)
           };
           const vName = data.matchedVenueName || "Sydney Spot";
-          if (effectiveSaveReady) {
-            await commitSave(data.matchedVenueId, vName, embed, meta);
+          if (autoCommit) {
+            if (saveReady) {
+              await commitSave(data.matchedVenueId, vName, embed, meta);
+            } else {
+              setPendingAutoSave({
+                venueId: data.matchedVenueId,
+                venueName: vName,
+                embed,
+                meta
+              });
+            }
           } else {
-            setPendingAutoSave({
+            setPickerOpen(false);
+            setMatchedPreview({
               venueId: data.matchedVenueId,
               venueName: vName,
               embed,
@@ -735,7 +749,7 @@ export function SocialImportModal({
         setLoading(false);
       }
     },
-    [effectiveSaveReady, commitSave]
+    [saveReady, commitSave]
   );
 
   useEffect(() => {
@@ -747,7 +761,8 @@ export function SocialImportModal({
     void runParse(
       initialPayload.rawUrl,
       initialPayload.hintText,
-      initialPayload.rawTitle
+      initialPayload.rawTitle,
+      false
     );
   }, [open, initialPayload, runParse]);
 
@@ -755,7 +770,7 @@ export function SocialImportModal({
 
   const handleParse = async (e: React.FormEvent) => {
     e.preventDefault();
-    await runParse(url, note);
+    await runParse(url, note, undefined, true);
   };
 
   const handlePasteClipboard = async () => {
@@ -900,7 +915,64 @@ export function SocialImportModal({
           </div>
         )}
 
-        {parsedData && !savedVenue && (
+        {matchedPreview && !savedVenue && !loading && !pickerOpen && (
+          <div className="rounded-xl border border-matcha-border bg-matcha-soft p-3.5 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-matcha-ink">
+                Matched Spot — Confirm to Save
+              </span>
+              {parsedData && (
+                <span className="rounded-full bg-surface border border-line px-2 py-0.5 font-mono text-[10px] font-bold text-muted">
+                  {formatPlatformBadge(parsedData.platform)}
+                </span>
+              )}
+            </div>
+            <div className="font-bold text-ink text-sm">
+              {matchedPreview.venueName}
+            </div>
+            {matchedPreview.meta.note && (
+              <p className="text-muted line-clamp-2">{matchedPreview.meta.note}</p>
+            )}
+            {(matchedPreview.embed.tiktok ||
+              matchedPreview.embed.reel ||
+              matchedPreview.embed.youtube) && (
+              <p className="text-[11px] font-medium text-matcha-ink">
+                Includes an embeddable video — confirming attaches it to this venue&apos;s card.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={loading || !saveReady}
+                onClick={() =>
+                  void commitSave(
+                    matchedPreview.venueId,
+                    matchedPreview.venueName,
+                    matchedPreview.embed,
+                    matchedPreview.meta
+                  )
+                }
+                className="btn-press rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+              >
+                {saveReady ? "Confirm & Save Spot" : "Syncing Account..."}
+              </button>
+              {venues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMatchedPreview(null);
+                    setPickerOpen(true);
+                  }}
+                  className="btn-press rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  Wrong spot? Pick another
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {parsedData && !matchedPreview && !savedVenue && (
           <div className="rounded-xl border border-line bg-surface p-3 space-y-1 text-xs">
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-mono text-[10px] font-bold text-ink">
@@ -915,7 +987,8 @@ export function SocialImportModal({
           </div>
         )}
 
-        {(pickerOpen || (parsedData && !savedVenue)) && venues.length > 0 && (
+        {(pickerOpen || (parsedData && !matchedPreview && !savedVenue)) &&
+          venues.length > 0 && (
           <ShareVenuePicker
             venues={venues}
             suggestedVenues={parsedData?.suggestedVenues}

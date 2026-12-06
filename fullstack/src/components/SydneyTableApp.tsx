@@ -2501,6 +2501,11 @@ export function SydneyTableApp({
         }}
         onMatchedVenueSave={async (venueId, embed, meta) => {
           if (convex?.isLive && convex.user) {
+            if (!convex.savedLoaded) {
+              throw new Error(
+                "Still syncing your saved spots — please tap Save again in a moment."
+              );
+            }
             if (!savedIds.has(venueId)) {
               await convex.onToggleSave(venueId, meta);
             }
@@ -2548,6 +2553,7 @@ export function SydneyTableApp({
       />
 
       <SubmitSpotModal
+        key={sessionResetKey}
         open={submitSpotOpen}
         onClose={() => {
           setSubmitSpotOpen(false);

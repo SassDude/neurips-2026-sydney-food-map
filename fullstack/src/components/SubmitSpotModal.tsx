@@ -72,7 +72,24 @@ export function SubmitSpotModal({
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !prefill) return;
+    if (!open) {
+      setName("");
+      setNeighborhood("Surry Hills");
+      setCuisine("Coffee & Brunch");
+      setAddress("");
+      setLat(-33.8752);
+      setLng(151.1997);
+      setGeocoded(false);
+      setPrice("$$");
+      setTips("");
+      setIg("");
+      setSourceUrl("");
+      setBusy(false);
+      setGeoBusy(false);
+      setMsg(null);
+      return;
+    }
+    if (!prefill) return;
     if (prefill.name) setName(prefill.name);
     if (prefill.neighborhood) setNeighborhood(prefill.neighborhood);
     if (prefill.address) setAddress(prefill.address);
