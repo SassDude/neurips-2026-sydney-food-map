@@ -529,6 +529,7 @@ export function CommandFilterBar({
                       <option value="tiktok">TikTok</option>
                       <option value="instagram">Instagram</option>
                       <option value="deal">EatClub / First Table</option>
+                      <option value="bookable">Direct / OpenTable Booking</option>
                     </select>
                   </label>
 
@@ -772,6 +773,7 @@ export function CommandFilterBar({
                   <option value="tiktok">TikTok</option>
                   <option value="instagram">Instagram</option>
                   <option value="deal">EatClub / First Table</option>
+                  <option value="bookable">Direct / OpenTable Booking</option>
                 </select>
               </label>
             </div>

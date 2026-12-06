@@ -16,12 +16,30 @@ import {
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
+  isSafeProviderUrl,
   isSafeSnapshotImageUrl,
   isSafeXCitationUrl,
   normalizeConvexUrl,
+  parseDiningPlatformUrl,
   parseSocialUrl,
-  parseSupportedSocialPost
+  parseSupportedSocialPost,
+  sanitizePhoneHref
 } from "../src/lib/url-safety.ts";
+import {
+  buildBroadsheetSydneyUrl,
+  buildDoorDashAuUrl,
+  buildFoursquareUrl,
+  buildOpenTableUrl,
+  buildResyUrl,
+  buildSevenRoomsBookingUrl,
+  buildTripAdvisorAuUrl,
+  buildUberEatsAuUrl,
+  buildUberRideUrl,
+  buildYelpAuUrl,
+  buildZomatoUrl,
+  isLikelyVenueMatch,
+  parseOsmOverpassElements
+} from "../src/lib/integrations.ts";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
@@ -435,4 +453,140 @@ test("convex telemetry, Google OAuth, and vercel-build source invariants stay ha
   assert.match(authSrc, /mapGoogleOAuthProfile/);
   assert.match(buildSrc, /shell:\s*false/);
   assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
+});
+
+test("url-safety.ts provider URLs, phone sanitization, and dining platform URL parsing", () => {
+  assert.equal(isSafeProviderUrl("https://www.yelp.com.au/biz/single-o-surry-hills", ["yelp.com", "yelp.com.au"]), true);
+  assert.equal(isSafeProviderUrl("https://evil.com/yelp.com.au/biz/single-o", ["yelp.com", "yelp.com.au"]), false);
+  assert.equal(isSafeProviderUrl("http://www.yelp.com.au/biz/single-o", ["yelp.com", "yelp.com.au"]), false);
+  assert.equal(isSafeProviderUrl("https://user:pass@www.zomato.com/sydney/bistecca", ["zomato.com"]), false);
+  assert.equal(isSafeProviderUrl("javascript:alert(1)", ["zomato.com"]), false);
+
+  assert.equal(sanitizePhoneHref("+61 2 9211 1234"), "tel:+61292111234");
+  assert.equal(sanitizePhoneHref("(02) 9281-8288"), "tel:0292818288");
+  assert.equal(sanitizePhoneHref("tel:123456;alert(1)"), null);
+  assert.equal(sanitizePhoneHref("javascript:alert(1)"), null);
+  assert.equal(sanitizePhoneHref("123"), null);
+
+  const yelpParsed = parseDiningPlatformUrl("https://www.yelp.com.au/biz/single-o-surry-hills?osq=coffee");
+  assert.equal(yelpParsed?.platform, "yelp");
+  assert.equal(yelpParsed?.extractedNameHint, "single o surry hills");
+  assert.equal(yelpParsed?.sourceUrl, "https://www.yelp.com.au/biz/single-o-surry-hills");
+
+  const otParsed = parseDiningPlatformUrl("https://www.opentable.com.au/r/bistecca-sydney?restref=12345&covers=4");
+  assert.equal(otParsed?.platform, "opentable");
+  assert.equal(otParsed?.externalId, "12345");
+  assert.equal(otParsed?.extractedNameHint, "bistecca");
+
+  const zomParsed = parseDiningPlatformUrl("https://www.zomato.com/sydney/mr-wong-cbd");
+  assert.equal(zomParsed?.platform, "zomato");
+  assert.equal(zomParsed?.extractedNameHint, "mr wong cbd");
+
+  const srParsed = parseDiningPlatformUrl("https://www.sevenrooms.com/reservations/thegidley");
+  assert.equal(srParsed?.platform, "sevenrooms");
+  assert.equal(srParsed?.extractedNameHint, "thegidley");
+
+  const resyParsed = parseDiningPlatformUrl("https://resy.com/cities/sydney-nsw/venues/bistecca");
+  assert.equal(resyParsed?.platform, "resy");
+  assert.equal(resyParsed?.externalId, "bistecca");
+
+  assert.equal(parseDiningPlatformUrl("https://evil.example/biz/single-o"), null);
+  assert.equal(parseDiningPlatformUrl("https://www.yelp.com.au/"), null);
+});
+
+test("integrations.ts builds safe deep links, matches venues, and parses OSM Overpass elements", () => {
+  const otSearch = buildOpenTableUrl(
+    { name: "Bistecca", neighborhood: "Sydney CBD" },
+    { dateTimeLocal: "2026-12-09T19:30", covers: 4, affiliateId: "neurips26" }
+  );
+  const otParsed = new URL(otSearch);
+  assert.equal(otParsed.origin, "https://www.opentable.com.au");
+  assert.equal(otParsed.pathname, "/s/");
+  assert.equal(otParsed.searchParams.get("covers"), "4");
+  assert.equal(otParsed.searchParams.get("dateTime"), "2026-12-09T19:30:00");
+  assert.equal(otParsed.searchParams.get("ref"), "neurips26");
+
+  const otDirect = buildOpenTableUrl(
+    { name: "Firedoor", neighborhood: "Surry Hills", opentable_rid: "54321", opentable_slug: "firedoor-surry-hills" },
+    { dateTimeLocal: "bad-input", covers: 25 }
+  );
+  const otDirUrl = new URL(otDirect);
+  assert.equal(otDirUrl.pathname, "/r/firedoor-surry-hills");
+  assert.equal(otDirUrl.searchParams.get("restref"), "54321");
+  assert.equal(otDirUrl.searchParams.get("covers"), "20");
+  assert.equal(otDirUrl.searchParams.get("dateTime"), "2026-12-08T19:00:00");
+
+  const sr = buildSevenRoomsBookingUrl("https://www.sevenrooms.com/reservations/bistecca", {
+    dateTimeLocal: "2026-12-10T20:00",
+    covers: 6
+  });
+  assert.ok(sr);
+  const srUrl = new URL(sr);
+  assert.equal(srUrl.searchParams.get("date"), "2026-12-10");
+  assert.equal(srUrl.searchParams.get("party_size"), "6");
+  assert.equal(buildSevenRoomsBookingUrl("https://evil.example/reservations/bistecca"), null);
+  assert.equal(buildSevenRoomsBookingUrl("javascript:alert(1)"), null);
+
+  assert.match(buildResyUrl({ name: "Bistecca" }, { dateTimeLocal: "2026-12-09T19:00", covers: 4 }), /^https:\/\/resy\.com\/cities\/sydney-nsw\?date=2026-12-09&seats=4/);
+  assert.match(buildYelpAuUrl("Single O", "Surry Hills"), /^https:\/\/www\.yelp\.com\.au\/search\?/);
+  assert.match(buildZomatoUrl("Mr. Wong", "Sydney CBD"), /^https:\/\/www\.zomato\.com\/sydney\/restaurants\?/);
+  assert.match(buildTripAdvisorAuUrl("Firedoor", "Surry Hills"), /^https:\/\/www\.tripadvisor\.com\.au\/Search\?/);
+  assert.match(buildFoursquareUrl("Single O"), /^https:\/\/foursquare\.com\/explore\?/);
+  assert.match(buildBroadsheetSydneyUrl("Single O"), /^https:\/\/www\.broadsheet\.com\.au\/sydney\/search\?/);
+  assert.match(buildUberEatsAuUrl("Chat Thai"), /^https:\/\/www\.ubereats\.com\/au\/search\?/);
+  assert.match(buildDoorDashAuUrl("Chat Thai"), /^https:\/\/www\.doordash\.com\/en-AU\/search\/store\//);
+  assert.match(buildUberRideUrl(-33.88118, 151.209681, "Single O", "60-64 Reservoir St"), /^https:\/\/m\.uber\.com\/ul\/\?action=setPickup/);
+
+  assert.equal(isLikelyVenueMatch("Single O", "Single O Surry Hills"), true);
+  assert.equal(isLikelyVenueMatch("Ho Jiak Haymarket", "Ho Jiak Town Hall"), false);
+  assert.equal(isLikelyVenueMatch("Bistecca", "7-Eleven Convenience"), false);
+
+  const osm = parseOsmOverpassElements(
+    [
+      {
+        type: "node",
+        id: 1001,
+        lat: -33.8812,
+        lon: 151.2097,
+        tags: { name: "Random Barber Shop", wheelchair: "no" }
+      },
+      {
+        type: "node",
+        id: 2002,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "Single O",
+          opening_hours: "Mo-Fr 07:00-15:30",
+          website: "https://singleo.com.au",
+          phone: "+61 2 9211 0665",
+          wheelchair: "yes",
+          outdoor_seating: "yes",
+          takeaway: "yes",
+          "diet:vegetarian": "yes"
+        }
+      },
+      {
+        type: "node",
+        id: 3003,
+        lat: -33.88118,
+        lon: 151.209681,
+        tags: {
+          name: "Single O",
+          website: "javascript:alert(1)",
+          phone: "not-a-phone"
+        }
+      }
+    ],
+    "Single O",
+    -33.88118,
+    151.209681
+  );
+  assert.equal(osm?.osmId, "node/2002");
+  assert.equal(osm?.openingHours, "Mo-Fr 07:00-15:30");
+  assert.equal(osm?.website, "https://singleo.com.au/");
+  assert.equal(osm?.phone, "+61 2 9211 0665");
+  assert.equal(osm?.wheelchair, "yes");
+  assert.equal(osm?.outdoorSeating, "yes");
+  assert.deepEqual(osm?.dietary, ["Vegetarian options"]);
 });

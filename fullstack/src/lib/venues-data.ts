@@ -19,6 +19,7 @@ import {
   buildNativeInstagramUrl,
   buildTikTokDirectTagUrl
 } from "./referrals";
+import { buildAllVenuePlatformUrls } from "./integrations";
 
 interface RawVenue {
   id: string;
@@ -66,6 +67,14 @@ interface RawVenue {
   tiktok_videos?: VenueTikTokVideo[];
   instagram_reels?: VenueInstagramReel[];
   featured_reviews?: VenueReviewSnippet[];
+  yelp_alias?: string;
+  opentable_rid?: string;
+  opentable_slug?: string;
+  resy_slug?: string;
+  zomato_url?: string;
+  tripadvisor_url?: string;
+  foursquare_id?: string;
+  integrations?: Venue["integrations"];
 }
 
 interface EnrichedMediaPayload {
@@ -92,6 +101,14 @@ interface EnrichedMediaPayload {
       dietary_tags?: string[];
       booking_url?: string;
       booking_provider?: string;
+      yelp_alias?: string;
+      opentable_rid?: string;
+      opentable_slug?: string;
+      resy_slug?: string;
+      zomato_url?: string;
+      tripadvisor_url?: string;
+      foursquare_id?: string;
+      integrations?: Venue["integrations"];
     }
   >;
   real_neurips_events?: MeetupItem[];
@@ -185,6 +202,41 @@ export function loadAtlasData(): {
     const deal = v.deal ? { ...v.deal } : undefined;
     const rawBookingUrl = extra.booking_url || (v as unknown as { booking_url?: string }).booking_url;
     const rawBookingProvider = extra.booking_provider || (v as unknown as { booking_provider?: string }).booking_provider;
+    const yelpAlias = extra.yelp_alias || v.yelp_alias;
+    const opentableRid = extra.opentable_rid || v.opentable_rid;
+    const opentableSlug = extra.opentable_slug || v.opentable_slug;
+    const resySlug = extra.resy_slug || v.resy_slug;
+    const zomatoUrl = extra.zomato_url || v.zomato_url;
+    const tripadvisorUrl = extra.tripadvisor_url || v.tripadvisor_url;
+    const foursquareId = extra.foursquare_id || v.foursquare_id;
+    const integrations = extra.integrations || v.integrations;
+
+    if (
+      rawBookingProvider?.toLowerCase().includes("opentable") ||
+      opentableRid ||
+      integrations?.opentable
+    ) {
+      sourcesSet.add("opentable");
+    }
+    if (yelpAlias || integrations?.yelp?.rating) sourcesSet.add("yelp");
+    if (zomatoUrl || integrations?.zomato?.rating) sourcesSet.add("zomato");
+    if (foursquareId || integrations?.foursquare?.rating) sourcesSet.add("foursquare");
+    if (tripadvisorUrl || integrations?.tripadvisor?.rating) sourcesSet.add("tripadvisor");
+
+    const platformUrls = buildAllVenuePlatformUrls({
+      name: v.name,
+      neighborhood: v.neighborhood || "Sydney",
+      address: v.address || "Sydney NSW",
+      lat: v.lat,
+      lng: v.lng,
+      yelp_alias: yelpAlias,
+      opentable_rid: opentableRid,
+      opentable_slug: opentableSlug,
+      resy_slug: resySlug,
+      zomato_url: zomatoUrl,
+      tripadvisor_url: tripadvisorUrl,
+      foursquare_id: foursquareId
+    });
 
     return {
       id: v.id,
@@ -227,6 +279,14 @@ export function loadAtlasData(): {
       dietary_tags: extra.dietary_tags || [],
       booking_url: rawBookingUrl,
       booking_provider: rawBookingProvider,
+      yelp_alias: yelpAlias,
+      opentable_rid: opentableRid,
+      opentable_slug: opentableSlug,
+      resy_slug: resySlug,
+      zomato_url: zomatoUrl,
+      tripadvisor_url: tripadvisorUrl,
+      foursquare_id: foursquareId,
+      integrations,
       sources: Array.from(sourcesSet),
       handles: v.handles || [],
       creators: v.creators || [],
@@ -259,7 +319,8 @@ export function loadAtlasData(): {
           v.lng,
           v.name,
           v.google_place_id
-        )
+        ),
+        ...platformUrls
       }
     };
   });

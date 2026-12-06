@@ -323,6 +323,34 @@ class SecurityRegressionTests(unittest.TestCase):
                 f"GitHub Action must be pinned to 40-char commit SHA: {line}",
             )
 
+    def test_multi_platform_integrations_and_safe_links(self):
+        tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        built_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl, built_html):
+            for label in ("Yelp AU", "OpenTable", "Zomato", "Foursquare", "TripAdvisor", "Resy", "Uber Eats", "DoorDash", "Uber Ride", "Broadsheet"):
+                self.assertIn(label, doc)
+
+        urls = build_site.build_platform_urls({
+            "name": "Single O",
+            "neighborhood": "Surry Hills",
+            "address": "60-64 Reservoir St, Surry Hills NSW 2010",
+            "lat": -33.88118,
+            "lng": 151.209681,
+        })
+        self.assertTrue(urls["opentable_search"].startswith("https://www.opentable.com.au/s/?"))
+        self.assertTrue(urls["yelp_search"].startswith("https://www.yelp.com.au/search?"))
+        self.assertTrue(urls["zomato_search"].startswith("https://www.zomato.com/sydney/restaurants?"))
+        self.assertTrue(urls["tripadvisor_search"].startswith("https://www.tripadvisor.com.au/Search?"))
+        self.assertTrue(urls["foursquare_search"].startswith("https://foursquare.com/explore?"))
+        self.assertTrue(urls["resy_search"].startswith("https://resy.com/cities/sydney-nsw?"))
+        self.assertTrue(urls["ubereats_search"].startswith("https://www.ubereats.com/au/search?"))
+        self.assertTrue(urls["doordash_search"].startswith("https://www.doordash.com/en-AU/search/store/"))
+        self.assertTrue(urls["uber_ride"].startswith("https://m.uber.com/ul/?action=setPickup"))
+        self.assertTrue(urls["osm_map"].startswith("https://www.openstreetmap.org/?mlat="))
+        self.assertEqual(build_site.safe_https_provider_url("https://evil.example/zomato.com/x", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("javascript:alert(1)", ("zomato.com",)), "")
+        self.assertEqual(build_site.safe_https_provider_url("https://www.zomato.com/sydney/bistecca", ("zomato.com",)), "https://www.zomato.com/sydney/bistecca")
+
 
 if __name__ == "__main__":
     unittest.main()

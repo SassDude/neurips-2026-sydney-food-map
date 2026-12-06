@@ -6,6 +6,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type {
+  BusinessStatus,
   MeetupItem,
   SnapshotItem,
   TableMatchProfile,
@@ -14,6 +15,7 @@ import type {
   UserProfile,
   Venue,
   VenueInstagramReel,
+  VenueReviewSnippet,
   VenueTikTokVideo
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
@@ -40,6 +42,43 @@ export interface CommunityVenueRow {
   createdAt: number;
 }
 
+export interface LiveVenueStatusRow {
+  venueId: string;
+  businessStatus: BusinessStatus;
+  googleRating?: number;
+  googleReviews?: number;
+  sentimentScore?: number;
+  hoursSummary?: string;
+}
+
+export interface LiveVenueIntegrationRow {
+  venueId: string;
+  provider: "yelp" | "zomato" | "opentable" | "foursquare" | "tripadvisor" | "osm";
+  externalId?: string;
+  rating?: number;
+  maxRating?: number;
+  reviewCount?: number;
+  price?: string;
+  url: string;
+  isClosed?: boolean;
+  statusNote?: string;
+  metadataJson?: string;
+  syncedAt: number;
+}
+
+export interface LiveVenueIntegrationsBundle {
+  integrations: LiveVenueIntegrationRow[];
+  reviews: Array<{
+    venueId: string;
+    source: VenueReviewSnippet["source"];
+    author: string;
+    rating?: number;
+    snippet: string;
+    sourceUrl?: string;
+    publishedAt: string;
+  }>;
+}
+
 export interface ConvexRuntimeBridge {
   isLive: boolean;
   user: UserProfile | null;
@@ -56,6 +95,8 @@ export interface ConvexRuntimeBridge {
   liveCronRuns: CronRunSummary[];
   liveCityVotes: CityVoteSummary;
   liveCommunityVenues: CommunityVenueRow[];
+  liveVenueStatuses: LiveVenueStatusRow[];
+  liveVenueIntegrations: LiveVenueIntegrationsBundle;
   onVoteNextCity: (args: {
     citySlug: string;
     clientVoterId?: string;
@@ -172,6 +213,34 @@ function CommunityVenuesProbe({
   return null;
 }
 
+function VenueStatusesProbe({
+  onChange
+}: {
+  onChange: (rows: LiveVenueStatusRow[]) => void;
+}) {
+  const data = useQuery(api.venues.listLiveStatuses);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as LiveVenueStatusRow[]);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function VenueIntegrationsProbe({
+  onChange
+}: {
+  onChange: (bundle: LiveVenueIntegrationsBundle) => void;
+}) {
+  const data = useQuery(api.venues.listVenueIntegrations);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as LiveVenueIntegrationsBundle);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
 function ConvexConnectedShell(props: {
   initialVenues: Venue[];
   initialMeetups: MeetupItem[];
@@ -184,6 +253,14 @@ function ConvexConnectedShell(props: {
   const [liveCommunityVenues, setLiveCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
+  const [liveVenueStatuses, setLiveVenueStatuses] = useState<
+    LiveVenueStatusRow[]
+  >([]);
+  const [liveVenueIntegrations, setLiveVenueIntegrations] =
+    useState<LiveVenueIntegrationsBundle>({
+      integrations: [],
+      reviews: []
+    });
 
   const currentUser = useQuery(api.social.currentUser);
   const mySaved = useQuery(api.saved.listMine);
@@ -231,6 +308,8 @@ function ConvexConnectedShell(props: {
       nominations: {}
     },
     liveCommunityVenues,
+    liveVenueStatuses,
+    liveVenueIntegrations,
     onVoteNextCity: async (args) => {
       await voteNextCityMut(args);
     },
@@ -377,6 +456,12 @@ function ConvexConnectedShell(props: {
       </QueryErrorBoundary>
       <QueryErrorBoundary label="venues:listCommunityVenues">
         <CommunityVenuesProbe onChange={setLiveCommunityVenues} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listLiveStatuses">
+        <VenueStatusesProbe onChange={setLiveVenueStatuses} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listVenueIntegrations">
+        <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>

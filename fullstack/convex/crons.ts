@@ -19,4 +19,12 @@ crons.daily(
   {}
 );
 
+// Runs daily at 18:30 UTC = 5:30 AM Sydney AEDT (OSM Overpass + Yelp + Foursquare + TripAdvisor + Zomato)
+crons.daily(
+  "daily-sydney-multi-platform-sync",
+  { hourUTC: 18, minuteUTC: 30 },
+  internal.refreshActions.refreshMultiPlatformIntegrations,
+  {}
+);
+
 export default crons;

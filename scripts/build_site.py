@@ -73,6 +73,106 @@ def render_template_single_pass(tpl: str, replacements: dict[str, str]) -> str:
     pattern = re.compile("|".join(re.escape(k) for k in replacements))
     return pattern.sub(lambda m: replacements[m.group(0)], tpl)
 
+
+def safe_https_provider_url(raw_url: str | None, allowed_hosts: tuple[str, ...]) -> str:
+    """Return canonical HTTPS URL only when host matches an allowlisted domain."""
+    if not raw_url:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(str(raw_url).strip())
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and any(host == h or host.endswith(f".{h}") for h in allowed_hosts)
+        ):
+            return parsed.geturl()
+    except Exception:
+        pass
+    return ""
+
+
+def build_platform_urls(item: dict) -> dict[str, str]:
+    """Build deterministic zero-key deep links for OpenTable, Yelp, Zomato, TripAdvisor, Foursquare, Resy, Guides, Delivery, and Uber."""
+    name = str(item.get("name") or "")
+    clean_name = name.split("(")[0].strip() or name
+    neighborhood = str(item.get("neighborhood") or "Sydney").strip()
+    address = str(item.get("address") or f"{clean_name}, Sydney NSW").strip()
+    lat_s = f"{float(item['lat']):.6f}"
+    lng_s = f"{float(item['lng']):.6f}"
+
+    ot_rid = re.sub(r"[^0-9]", "", str(item.get("opentable_rid") or ""))
+    ot_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("opentable_slug") or ""))
+    if ot_slug and ot_rid:
+        ot_url = (
+            f"https://www.opentable.com.au/r/{urllib.parse.quote(ot_slug)}"
+            f"?restref={ot_rid}&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+    elif ot_rid:
+        ot_url = (
+            f"https://www.opentable.com.au/restaurant/profile/{ot_rid}"
+            f"?covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+    else:
+        ot_url = (
+            f"https://www.opentable.com.au/s/?term={urllib.parse.quote(f'{clean_name} Sydney')}"
+            f"&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
+        )
+
+    yelp_alias = re.sub(r"[^A-Za-z0-9_-]", "", str(item.get("yelp_alias") or ""))
+    loc = f"{neighborhood}, Sydney NSW" if neighborhood and neighborhood != "Sydney" else "Sydney NSW"
+    yelp_url = (
+        f"https://www.yelp.com.au/biz/{urllib.parse.quote(yelp_alias)}"
+        if yelp_alias
+        else f"https://www.yelp.com.au/search?find_desc={urllib.parse.quote(clean_name)}&find_loc={urllib.parse.quote(loc)}"
+    )
+
+    zomato_q = f"{clean_name} {neighborhood}".strip() if neighborhood and neighborhood != "Sydney" else clean_name
+    zomato_url = safe_https_provider_url(item.get("zomato_url"), ("zomato.com",)) or (
+        f"https://www.zomato.com/sydney/restaurants?q={urllib.parse.quote(zomato_q)}"
+    )
+
+    ta_url = safe_https_provider_url(
+        item.get("tripadvisor_url"), ("tripadvisor.com", "tripadvisor.com.au")
+    ) or f"https://www.tripadvisor.com.au/Search?q={urllib.parse.quote(f'{clean_name} {neighborhood} Sydney')}"
+
+    fsq_id = re.sub(r"[^A-Za-z0-9]", "", str(item.get("foursquare_id") or ""))
+    fsq_url = (
+        f"https://foursquare.com/v/{urllib.parse.quote(fsq_id)}"
+        if fsq_id
+        else f"https://foursquare.com/explore?near=Sydney%2C%20NSW&q={urllib.parse.quote(clean_name)}"
+    )
+
+    resy_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("resy_slug") or ""))
+    resy_url = (
+        f"https://resy.com/cities/sydney-nsw/venues/{urllib.parse.quote(resy_slug)}?date=2026-12-08&seats=2"
+        if resy_slug
+        else f"https://resy.com/cities/sydney-nsw?date=2026-12-08&seats=2&query={urllib.parse.quote(clean_name)}"
+    )
+
+    return {
+        "opentable_search": ot_url,
+        "yelp_search": yelp_url,
+        "zomato_search": zomato_url,
+        "tripadvisor_search": ta_url,
+        "foursquare_search": fsq_url,
+        "resy_search": resy_url,
+        "broadsheet_search": f"https://www.broadsheet.com.au/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "goodfood_search": f"https://www.goodfood.com.au/search?text={urllib.parse.quote(clean_name)}",
+        "timeout_search": f"https://www.timeout.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "concrete_playground_search": f"https://concreteplayground.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "ubereats_search": f"https://www.ubereats.com/au/search?q={urllib.parse.quote(clean_name)}",
+        "doordash_search": f"https://www.doordash.com/en-AU/search/store/{urllib.parse.quote(clean_name)}/",
+        "uber_ride": (
+            f"https://m.uber.com/ul/?action=setPickup&pickup=my_location"
+            f"&dropoff[latitude]={lat_s}&dropoff[longitude]={lng_s}"
+            f"&dropoff[nickname]={urllib.parse.quote(clean_name)}"
+            f"&dropoff[formatted_address]={urllib.parse.quote(address)}"
+        ),
+        "osm_map": f"https://www.openstreetmap.org/?mlat={lat_s}&mlon={lng_s}#map=18/{lat_s}/{lng_s}",
+    }
+
 KML_STYLES = {
     "hq": ("ff1f1a17", "http://maps.google.com/mapfiles/kml/shapes/star.png", 1.35),
     "top10": ("ff3e8ad8", "http://maps.google.com/mapfiles/kml/paddle/ylw-stars.png", 1.25),
@@ -249,10 +349,10 @@ def build():
     venues = recompute_tiers(master["venues"])
     master["venues"] = venues
     master_json_text = json.dumps(master, indent=2, ensure_ascii=False)
-    (DATA_DIR / "venues_master.json").write_text(master_json_text, encoding="utf-8")
+    (DATA_DIR / "venues_master.json").write_text(master_json_text, encoding="utf-8", newline="\n")
     fs_data_dir = ROOT / "fullstack" / "data"
     if fs_data_dir.is_dir():
-        (fs_data_dir / "venues_master.json").write_text(master_json_text, encoding="utf-8")
+        (fs_data_dir / "venues_master.json").write_text(master_json_text, encoding="utf-8", newline="\n")
 
     venue_count = sum(1 for v in venues if v["tier"] in ("top10", "multi", "single"))
     multi_count = sum(1 for v in venues if v["tier"] in ("top10", "multi"))
@@ -263,7 +363,7 @@ def build():
     # 1. CSV
     csv_path = ROOT / "neurips_2026_sydney_food.csv"
     with csv_path.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow([
             "Name", "Tier", "Top 10 Rank", "Citations", "Category", "Neighborhood",
             "Address", "Latitude", "Longitude", "Distance from ICC (km)", "Transit from ICC",
@@ -327,7 +427,7 @@ def build():
         ],
     }
     (ROOT / "neurips_2026_sydney_food.geojson").write_text(
-        json.dumps(geojson_obj, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(geojson_obj, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n"
     )
 
     # 3. KMLs (8 non-overlapping layers for Google My Maps)
@@ -348,6 +448,7 @@ def build():
             full_folders,
         ),
         encoding="utf-8",
+        newline="\n",
     )
 
     top10_folders = [
@@ -361,6 +462,7 @@ def build():
             top10_folders,
         ),
         encoding="utf-8",
+        newline="\n",
     )
 
     # 4. Trails
@@ -465,6 +567,19 @@ def build():
         item["dietary_tags"] = extra.get("dietary_tags") or []
         item["booking_url"] = extra.get("booking_url") or item.get("booking_url")
         item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+        for key in (
+            "yelp_alias",
+            "opentable_rid",
+            "opentable_slug",
+            "resy_slug",
+            "zomato_url",
+            "tripadvisor_url",
+            "foursquare_id",
+            "integrations",
+        ):
+            val = extra.get(key) if extra.get(key) is not None else item.get(key)
+            if val is not None:
+                item[key] = val
         item["photo_b64"] = thumbs.get(v["id"])
 
         # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok /tag/ video feed
@@ -484,6 +599,7 @@ def build():
             if ig_handle
             else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
         )
+        urls.update(build_platform_urls(item))
         item["urls"] = urls
         venues_for_html.append(item)
 
@@ -502,7 +618,7 @@ def build():
             "__EVENTS_JSON__": json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"),
         },
     )
-    (ROOT / "index.html").write_text(rendered, encoding="utf-8")
+    (ROOT / "index.html").write_text(rendered, encoding="utf-8", newline="\n")
     print(f"Built site: {len(venues)} pins ({venue_count} venues, {precinct_count} precincts), {len(real_events)} real events, synced {synced_label}")
 
 

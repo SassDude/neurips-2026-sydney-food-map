@@ -4,9 +4,12 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { readRequestTextBounded, readStreamTextBounded } from "@/lib/ssrf";
 import {
   isAllowedTikTokThumbnailUrl,
+  parseDiningPlatformUrl,
   parseSupportedSocialPost,
+  type DiningPlatform,
   type SocialPlatform
 } from "@/lib/url-safety";
+import { isLikelyVenueMatch } from "@/lib/integrations";
 import { loadAtlasData } from "@/lib/venues-data";
 
 export const runtime = "nodejs";
@@ -17,7 +20,7 @@ const BodySchema = z.object({
 });
 
 interface ParsedSocialResult {
-  platform: SocialPlatform;
+  platform: SocialPlatform | DiningPlatform;
   sourceUrl: string;
   videoId?: string;
   reelShortcode?: string;
@@ -99,29 +102,34 @@ export async function POST(request: Request) {
     const parsed = BodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Please paste a valid TikTok, Instagram, or X URL." },
+        {
+          error:
+            "Please paste a valid TikTok, Instagram, X, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL."
+        },
         { status: 400 }
       );
     }
 
     const post = parseSupportedSocialPost(parsed.data.url);
-    if (!post) {
+    const diningPost = post ? null : parseDiningPlatformUrl(parsed.data.url);
+    if (!post && !diningPost) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid https:// post URL from TikTok, Instagram, or X."
+            "Please paste a valid https:// post or venue URL from TikTok, Instagram, X, Yelp, OpenTable, Zomato, SevenRooms, Resy, TripAdvisor, or Foursquare."
         },
         { status: 400 }
       );
     }
 
     const note = parsed.data.note?.trim();
+    const effectiveNote = note || diningPost?.extractedNameHint;
     const result: ParsedSocialResult = {
-      platform: post.platform,
+      platform: post ? post.platform : diningPost!.platform,
       sourceUrl: ""
     };
 
-    if (post.platform === "tiktok") {
+    if (post && post.platform === "tiktok") {
       const cacheKey = post.oembedTargetUrl;
       let ttMeta = getBoundedCache(tiktokCache, cacheKey);
 
@@ -188,17 +196,20 @@ export async function POST(request: Request) {
       result.caption = ttMeta?.caption || note || "";
       result.authorName = ttMeta?.authorName;
       result.thumbnailUrl = ttMeta?.thumbnailUrl;
-    } else if (post.platform === "instagram") {
+    } else if (post && post.platform === "instagram") {
       result.reelShortcode = post.shortcode;
       result.sourceUrl = post.sourceUrl;
       result.embedUrl = post.embedUrl;
       result.caption = note || "";
-    } else {
+    } else if (post) {
       result.sourceUrl = post.sourceUrl;
       result.caption = note || "";
+    } else if (diningPost) {
+      result.sourceUrl = diningPost.sourceUrl;
+      result.caption = effectiveNote || "";
     }
 
-    const haystack = `${result.caption || ""} ${note || ""} ${result.sourceUrl}`.toLowerCase();
+    const haystack = `${result.caption || ""} ${effectiveNote || ""} ${result.sourceUrl}`.toLowerCase();
     const { venues } = loadAtlasData();
     const matched = venues.find((v) => {
       if (v.tier === "hq" || v.tier === "precinct") return false;
@@ -206,19 +217,21 @@ export async function POST(request: Request) {
       const igHit =
         v.instagram_handle &&
         haystack.includes(v.instagram_handle.replace(/^@/, "").toLowerCase());
-      return nameHit || Boolean(igHit);
+      const hintHit =
+        effectiveNote && isLikelyVenueMatch(v.name, effectiveNote);
+      return nameHit || Boolean(igHit) || Boolean(hintHit);
     });
 
     if (matched) {
       result.matchedVenueId = matched.id;
       result.matchedVenueName = matched.name;
-    } else if (note && note.length >= 3) {
-      const geoKey = note.toLowerCase();
+    } else if (effectiveNote && effectiveNote.length >= 3) {
+      const geoKey = effectiveNote.toLowerCase();
       let cachedGeo = getBoundedCache(photonCache, geoKey);
       if (cachedGeo === undefined) {
         cachedGeo = null;
         try {
-          const q = `${note} Sydney NSW Australia`;
+          const q = `${effectiveNote} Sydney NSW Australia`;
           const geoResp = await fetch(
             `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-33.8752&lon=151.1997&limit=1`,
             { signal: AbortSignal.timeout(6000) }
