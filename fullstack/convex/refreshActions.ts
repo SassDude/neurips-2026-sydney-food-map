@@ -27,6 +27,11 @@ const DAILY_AUDIT_BATCH = [
   { venueId: "proud-mary", name: "Proud Mary", address: "172 Oxford St, Collingwood VIC", cuisine: "Coffee & Brunch", neighborhood: "Collingwood" }
 ];
 
+function safeUtf8Slice(raw: string, maxChars: number): string {
+  const sliced = Array.from(raw).slice(0, maxChars).join("");
+  return Buffer.from(sliced, "utf8").toString("utf8");
+}
+
 export const refreshOpenStatusAndReviews = internalAction({
   args: {},
   handler: async (ctx) => {
@@ -106,12 +111,35 @@ export const refreshOpenStatusAndReviews = internalAction({
           .filter((r) => Boolean(r.text?.text))
           .slice(0, 3)
           .map((r) => ({
-            author: r.authorAttribution?.displayName || "Google Local Guide",
-            rating: r.rating,
-            snippet: (r.text?.text || "").slice(0, 280),
-            publishedAt: r.publishTime || new Date().toISOString(),
-            sourceUrl: place.googleMapsUri
+            author:
+              typeof r.authorAttribution?.displayName === "string" &&
+              r.authorAttribution.displayName.trim()
+                ? safeUtf8Slice(r.authorAttribution.displayName.trim(), 80)
+                : "Google Local Guide",
+            ...(typeof r.rating === "number" && Number.isFinite(r.rating)
+              ? { rating: r.rating }
+              : {}),
+            snippet: safeUtf8Slice(String(r.text?.text || ""), 280),
+            publishedAt:
+              typeof r.publishTime === "string" && r.publishTime
+                ? r.publishTime
+                : new Date().toISOString(),
+            ...(typeof place.googleMapsUri === "string" &&
+            place.googleMapsUri.startsWith("https://")
+              ? { sourceUrl: place.googleMapsUri }
+              : {})
           }));
+
+        const hoursText =
+          Array.isArray(place.regularOpeningHours?.weekdayDescriptions) &&
+          place.regularOpeningHours.weekdayDescriptions.length > 0
+            ? safeUtf8Slice(
+                place.regularOpeningHours.weekdayDescriptions
+                  .slice(0, 2)
+                  .join(" · "),
+                200
+              )
+            : undefined;
 
         updates.push({
           venueId: spot.venueId,
@@ -119,15 +147,21 @@ export const refreshOpenStatusAndReviews = internalAction({
           address: spot.address,
           cuisine: spot.cuisine,
           neighborhood: spot.neighborhood,
-          googlePlaceId: place.id,
+          ...(typeof place.id === "string" && place.id
+            ? { googlePlaceId: place.id }
+            : {}),
           businessStatus,
-          googleRating: place.rating,
-          googleReviews: place.userRatingCount,
-          sentimentScore: place.rating
-            ? Math.round((place.rating / 5) * 100)
-            : undefined,
-          hoursSummary:
-            place.regularOpeningHours?.weekdayDescriptions?.slice(0, 2).join(" · "),
+          ...(typeof place.rating === "number" && Number.isFinite(place.rating)
+            ? {
+                googleRating: place.rating,
+                sentimentScore: Math.round((place.rating / 5) * 100)
+              }
+            : {}),
+          ...(typeof place.userRatingCount === "number" &&
+          Number.isFinite(place.userRatingCount)
+            ? { googleReviews: place.userRatingCount }
+            : {}),
+          ...(hoursText ? { hoursSummary: hoursText } : {}),
           reviews: topReviews
         });
       }
@@ -140,7 +174,8 @@ export const refreshOpenStatusAndReviews = internalAction({
         closedDetected,
         message: `Verified ${updates.length} Sydney & Melbourne spots; ${closedDetected.length} flagged non-operational.`
       });
-    } catch {
+    } catch (err) {
+      console.error("daily-google-places-open-audit error:", err);
       await ctx.runMutation(internal.venues.logCronRun, {
         jobName: "daily-google-places-open-audit",
         status: "error",

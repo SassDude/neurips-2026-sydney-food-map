@@ -7,7 +7,13 @@ import {
 } from "./_generated/server";
 import { v } from "convex/values";
 import { getActiveAuthUserId } from "./authHelpers";
-import { ALLOWED_EXPANSION_CITIES, cleanBoundedText } from "./validation";
+import {
+  ALLOWED_EXPANSION_CITIES,
+  cleanBoundedText,
+  cleanInstagramHandle,
+  isValidCommunityCoords,
+  sanitizeCommunitySourceUrl
+} from "./validation";
 
 export const listLiveStatuses = query({
   args: {},
@@ -416,7 +422,9 @@ export const listCommunityVenues = query({
     if (!ALLOWED_COMMUNITY_CITIES.has(city)) return [];
     const rows = await ctx.db
       .query("communityVenues")
-      .withIndex("by_city_created", (q) => q.eq("city", city))
+      .withIndex("by_city_status_created", (q) =>
+        q.eq("city", city).eq("status", "approved")
+      )
       .order("desc")
       .take(100);
     return rows.map((r) => ({
@@ -430,7 +438,7 @@ export const listCommunityVenues = query({
       price: r.price,
       tips: r.tips,
       instagramHandle: r.instagramHandle,
-      sourceUrl: sanitizeVoteSocialUrl(r.sourceUrl),
+      sourceUrl: sanitizeCommunitySourceUrl(r.sourceUrl),
       submittedByName: r.submittedByName,
       createdAt: r.createdAt
     }));
@@ -457,8 +465,11 @@ export const submitCommunityVenue = mutation({
       throw new Error("Sign in to add a new spot to wheresgood.food.");
     }
     const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("Account not found. Please sign in again.");
+    }
     const rawSubmittedBy =
-      (user && typeof user.name === "string" && user.name.trim()) || "Community";
+      (typeof user.name === "string" && user.name.trim()) || "Community";
     const submittedByName = cleanBoundedText(rawSubmittedBy, 60, "Submitter", 1);
 
     const name = cleanBoundedText(args.name, 90, "Spot name", 2);
@@ -467,21 +478,8 @@ export const submitCommunityVenue = mutation({
       throw new Error("Unsupported city.");
     }
 
-    if (
-      !Number.isFinite(args.lat) ||
-      !Number.isFinite(args.lng) ||
-      args.lat < -90 ||
-      args.lat > 90 ||
-      args.lng < -180 ||
-      args.lng > 180
-    ) {
-      throw new Error("Valid latitude and longitude coordinates are required.");
-    }
-    if (
-      city === "sydney" &&
-      (args.lat < -34.25 || args.lat > -33.5 || args.lng < 150.7 || args.lng > 151.45)
-    ) {
-      throw new Error("Coordinates must be within Greater Sydney.");
+    if (!isValidCommunityCoords(city, args.lat, args.lng)) {
+      throw new Error(`Coordinates must be valid and within ${city}.`);
     }
     if (
       city === "melbourne" &&
@@ -490,18 +488,19 @@ export const submitCommunityVenue = mutation({
       throw new Error("Coordinates must be within Greater Melbourne.");
     }
 
-    const hourAgo = Date.now() - 3600_000;
+    const now = Date.now();
+    const hourAgo = now - 3600_000;
     const recentMine = await ctx.db
       .query("communityVenues")
       .withIndex("by_user", (q) =>
         q.eq("submittedByUserId", userId).gt("createdAt", hourAgo)
       )
-      .take(11);
-    if (recentMine.length >= 10) {
-      throw new Error("Rate limit reached. You can submit up to 10 spots per hour.");
+      .take(4);
+    if (recentMine.length >= 3) {
+      throw new Error("Rate limit reached. You can submit up to 3 spots per hour.");
     }
 
-    const dayAgo = Date.now() - 86_400_000;
+    const dayAgo = now - 86_400_000;
     const recentCity = await ctx.db
       .query("communityVenues")
       .withIndex("by_city_created", (q) =>
@@ -514,10 +513,16 @@ export const submitCommunityVenue = mutation({
       );
     }
 
-    const sourceUrl = sanitizeVoteSocialUrl(args.sourceUrl);
-    const ig = args.instagramHandle
-      ? cleanBoundedText(args.instagramHandle, 40, "Instagram handle", 0).replace(/^@+/, "")
-      : undefined;
+    const totalMine = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_user", (q) => q.eq("submittedByUserId", userId))
+      .take(11);
+    if (totalMine.length >= 10) {
+      throw new Error("Community spot submission limit reached for this account.");
+    }
+
+    const sourceUrl = sanitizeCommunitySourceUrl(args.sourceUrl);
+    const ig = cleanInstagramHandle(args.instagramHandle);
     const price = ["$", "$$", "$$$", "$$$$"].includes(args.price)
       ? args.price
       : "$$";
@@ -541,12 +546,28 @@ export const submitCommunityVenue = mutation({
       lng: args.lng,
       price,
       tips: cleanBoundedText(args.tips || "Community-submitted spot on wheresgood.food.", 260, "Tips", 1),
-      instagramHandle: ig || undefined,
+      instagramHandle: ig,
       sourceUrl,
+      status: "pending",
       submittedByUserId: userId,
       submittedByName,
-      createdAt: Date.now()
+      createdAt: now
     });
+  }
+});
+
+export const moderateCommunityVenue = internalMutation({
+  args: {
+    venueId: v.id("communityVenues"),
+    status: v.union(v.literal("approved"), v.literal("rejected"))
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.venueId);
+    if (!existing) {
+      throw new Error("Community venue not found.");
+    }
+    await ctx.db.patch(args.venueId, { status: args.status });
+    return { updated: true, status: args.status };
   }
 });
 

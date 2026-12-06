@@ -1,8 +1,8 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-06T07:22:00Z",
-  "last_synced_label": "Dec 6, 2026",
-  "thread_count": 43,
+  "last_synced_utc": "2026-12-06T15:08:00Z",
+  "last_synced_label": "Dec 7, 2026",
+  "thread_count": 54,
   "seen_tweet_ids": [
     "2123216545069563973",
     "2124685139066118554",
@@ -62,12 +62,29 @@
     "2127669908796543417",
     "2127676607875993921",
     "2127707735907299696",
+    "2127790869659165105",
     "2127804669246509528",
     "2127948106666840188",
     "2128016097408598202",
+    "2128270009860550691",
+    "2128347494870561174",
     "2128515996159758648",
+    "2128631603501154379",
+    "2128644827109888473",
+    "2128646573060243864",
     "2128731770808094722",
-    "2128988820423000262"
+    "2128767576196915236",
+    "2128769193076314581",
+    "2128780283810033950",
+    "2128970121146499498",
+    "2128988820423000262",
+    "2129083586326491589",
+    "2129182618558378494",
+    "2129323597785370692",
+    "2129386357202239856",
+    "2129401212340732241",
+    "2129403084208329105",
+    "2129493187635110265"
   ],
   "origin": {
     "name": "ICC Sydney",
@@ -119,7 +136,7 @@
       "name": "Single O",
       "rank": 1,
       "tier": "top10",
-      "citations": 6,
+      "citations": 8,
       "category": "Coffee & Cafes",
       "neighborhood": "Surry Hills",
       "address": "60-64 Reservoir St, Surry Hills NSW 2010",
@@ -153,6 +170,14 @@
         {
           "handle": "@tfburns",
           "url": "https://x.com/tfburns/status/2128988820423000262"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
       "urls": {
@@ -217,6 +242,16 @@
           "handle": "@broadsheet_syd",
           "platform": "instagram",
           "url": ""
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
       "google_rating": 4.5,
@@ -235,117 +270,12 @@
       "city": "sydney"
     },
     {
-      "id": "restaurant-hubert",
-      "canonical_name": "Restaurant Hubert",
-      "name": "Restaurant Hubert",
-      "rank": 2,
-      "tier": "top10",
-      "citations": 4,
-      "category": "Steak & Bistro",
-      "neighborhood": "CBD",
-      "address": "Basement, 15 Bligh St, Sydney NSW 2000",
-      "lat": -33.86544,
-      "lng": 151.21048,
-      "dist_km": 1.47,
-      "walk_min": 22,
-      "transit_label": "8m Uber / 22m walk",
-      "tips": "Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.",
-      "handles": [
-        {
-          "handle": "@justiinqin",
-          "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@odyzhou",
-          "url": "https://x.com/odyzhou/status/2127230300552090024"
-        },
-        {
-          "handle": "@lillian_ma_",
-          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
-        },
-        {
-          "handle": "@Joannaayou",
-          "url": "https://x.com/Joannaayou/status/2126519618986787311"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.865440,151.210480",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865440,151.210480&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.865440,151.210480&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.865440,151.210480&q=Restaurant%20Hubert",
-        "tiktok_search": "https://www.tiktok.com/search?q=Restaurant%20Hubert%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Restaurant%20Hubert%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Restaurant%20Hubert%20Basement%2C%2015%20Bligh%20St%2C%20Sydney%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Restaurant Hubert",
-        "Hubert, CBD",
-        "Restaurant Hubert, under 15 Bligh Street"
-      ],
-      "cuisine": "French & Italian",
-      "tiktok_buzz": "Spiral-staircase jazz dining room frequently featured on Sydney date-night Reels.",
-      "sources": [
-        "instagram",
-        "tiktok",
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@justiinqin",
-          "platform": "x",
-          "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@odyzhou",
-          "platform": "x",
-          "url": "https://x.com/odyzhou/status/2127230300552090024"
-        },
-        {
-          "handle": "@concreteplayground",
-          "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@lillian_ma_",
-          "platform": "x",
-          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
-        },
-        {
-          "handle": "@Joannaayou",
-          "platform": "x",
-          "url": "https://x.com/Joannaayou/status/2126519618986787311"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
-        }
-      ],
-      "google_rating": 4.6,
-      "google_reviews": 5200,
-      "google_reviews_label": "5.2k",
-      "sentiment_score": 95,
-      "sentiment_label": "Overwhelmingly Loved",
-      "pros": [
-        "theatrical underground Parisian cabaret room with live jazz",
-        "XO escargot, steak tartare, and prawn toast",
-        "standout cocktails and romantic date-night energy"
-      ],
-      "watch_out": "Very loud acoustics, tightly spaced tables, high prices, and tough-to-score prime bookings",
-      "recent_review_summary": "Reviewers describe Hubert as one of Sydney's most atmospheric dinner experiences, pairing live jazz and candlelit drama with decadent French classics.",
-      "price": "$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert",
-      "hot_30d": true,
-      "city": "sydney"
-    },
-    {
       "id": "sydney-fish-market",
       "canonical_name": "Sydney Fish Market",
       "name": "Sydney Fish Market",
-      "rank": 3,
+      "rank": 2,
       "tier": "top10",
-      "citations": 3,
+      "citations": 6,
       "category": "Casual & Seafood",
       "neighborhood": "Pyrmont / Blackwattle Bay",
       "address": "1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037",
@@ -354,7 +284,7 @@
       "dist_km": 0.84,
       "walk_min": 16,
       "transit_label": "10m L1 / 16m walk",
-      "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters.",
+      "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters. Also recommended by @lillian_ma_ & @Zijian200021 for scampi, Australian rock lobster, sea urchin (uni), and oysters.",
       "handles": [
         {
           "handle": "@cminehan",
@@ -367,6 +297,18 @@
         {
           "handle": "@xingsthatmatter",
           "url": "https://x.com/xingsthatmatter/status/2127804669246509528"
+        },
+        {
+          "handle": "@Zijian200021",
+          "url": "https://x.com/Zijian200021/status/2128769193076314581"
+        },
+        {
+          "handle": "@ananyaaiml",
+          "url": "https://x.com/ananyaaiml/status/2128767576196915236"
+        },
+        {
+          "handle": "@lillian_ma_",
+          "url": "https://x.com/lillian_ma_/status/2129403084208329105"
         }
       ],
       "urls": {
@@ -414,6 +356,21 @@
           "handle": "@concreteplayground",
           "platform": "instagram",
           "url": ""
+        },
+        {
+          "handle": "@Zijian200021",
+          "platform": "x",
+          "url": "https://x.com/Zijian200021/status/2128769193076314581"
+        },
+        {
+          "handle": "@ananyaaiml",
+          "platform": "x",
+          "url": "https://x.com/ananyaaiml/status/2128767576196915236"
+        },
+        {
+          "handle": "@lillian_ma_",
+          "platform": "x",
+          "url": "https://x.com/lillian_ma_/status/2129403084208329105"
         }
       ],
       "google_rating": 4.2,
@@ -432,10 +389,394 @@
       "city": "sydney"
     },
     {
+      "id": "edition-roasters",
+      "canonical_name": "Edition Roasters",
+      "name": "Edition Roasters",
+      "rank": 3,
+      "tier": "top10",
+      "citations": 5,
+      "category": "Coffee & Cafes",
+      "neighborhood": "Haymarket / Darling Square",
+      "address": "60 Darling Dr, Haymarket NSW 2000",
+      "lat": -33.877916,
+      "lng": 151.200466,
+      "dist_km": 0.31,
+      "walk_min": 5,
+      "transit_label": "5m walk from ICC",
+      "tips": "60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.",
+      "handles": [
+        {
+          "handle": "@odyzhou",
+          "url": "https://x.com/odyzhou/status/2127230300552090024"
+        },
+        {
+          "handle": "@PrinceofCross",
+          "url": "https://x.com/PrinceofCross/status/2126143075382886495"
+        },
+        {
+          "handle": "@lillian_ma_",
+          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+        },
+        {
+          "handle": "@matthewcanham",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@richysaltpacket",
+          "url": "https://x.com/richysaltpacket/status/2129401212340732241"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.877916,151.200466",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877916,151.200466&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877916,151.200466&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.877916,151.200466&q=Edition%20Roasters",
+        "tiktok_search": "https://www.tiktok.com/search?q=Edition%20Roasters%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Edition%20Roasters%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Edition%20Roasters%2060%20Darling%20Dr%2C%20Haymarket%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Edition Roasters",
+        "edition roasters",
+        "Edition Roasters, Darling Drive"
+      ],
+      "cuisine": "Coffee & Brunch",
+      "tiktok_buzz": "Minimalist Japanese-Nordic cafe right next to ICC Sydney.",
+      "sources": [
+        "x",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@odyzhou",
+          "platform": "x",
+          "url": "https://x.com/odyzhou/status/2127230300552090024"
+        },
+        {
+          "handle": "@PrinceofCross",
+          "platform": "x",
+          "url": "https://x.com/PrinceofCross/status/2126143075382886495"
+        },
+        {
+          "handle": "@concreteplayground",
+          "platform": "instagram",
+          "url": ""
+        },
+        {
+          "handle": "@lillian_ma_",
+          "platform": "x",
+          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+        },
+        {
+          "handle": "@matthewcanham",
+          "platform": "x",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@richysaltpacket",
+          "platform": "x",
+          "url": "https://x.com/richysaltpacket/status/2129401212340732241"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 1500,
+      "google_reviews_label": "1.5k+",
+      "sentiment_score": 85,
+      "sentiment_label": "Well Liked",
+      "pros": [
+        "sleek dark Japanese-Nordic interior right by ICC",
+        "single-origin specialty coffee and ceremonial matcha",
+        "souffle pancakes and pork katsu brunch plates"
+      ],
+      "watch_out": "Opens at 8am, enforces a 2-hour seating limit, and weekend queues build quickly for brunch",
+      "recent_review_summary": "Patrons appreciate the moody minimalist design, dialed-in filter coffee and matcha, and inventive Japanese-Nordic brunch dishes just steps from Darling Harbour.",
+      "price": "$$",
+      "city": "sydney"
+    },
+    {
+      "id": "reuben-hills",
+      "canonical_name": "Reuben Hills",
+      "name": "Reuben Hills",
+      "rank": 4,
+      "tier": "top10",
+      "citations": 5,
+      "category": "Coffee & Cafes",
+      "neighborhood": "Surry Hills",
+      "address": "61 Albion St, Surry Hills NSW 2010",
+      "lat": -33.882901,
+      "lng": 151.21099,
+      "dist_km": 1.35,
+      "walk_min": 20,
+      "transit_label": "9m Uber / 14m L1",
+      "tips": "61 Albion St, Surry Hills. Roastery & brunch cafe with long tables and sunny outdoor benches; walk-ins only.",
+      "handles": [
+        {
+          "handle": "@justiinqin",
+          "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@poetential",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@anthonydever",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.882901,151.210990",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882901,151.210990&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.882901,151.210990&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.882901,151.210990&q=Reuben%20Hills",
+        "tiktok_search": "https://www.tiktok.com/search?q=Reuben%20Hills%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Reuben%20Hills%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Reuben%20Hills%2061%20Albion%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
+      },
+      "match_terms": [
+        "Reuben Hills",
+        "Reuben Hills, Surry Hills",
+        "Reuben Hills, 61 Albion St, Surry Hills"
+      ],
+      "cuisine": "Coffee & Brunch",
+      "tiktok_buzz": "Albion St specialty roaster and brunch mainstay.",
+      "sources": [
+        "x",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@justiinqin",
+          "platform": "x",
+          "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@poetential",
+          "platform": "x",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@concreteplayground",
+          "platform": "instagram",
+          "url": ""
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@anthonydever",
+          "platform": "x",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 2000,
+      "google_reviews_label": "2.0k",
+      "sentiment_score": 85,
+      "sentiment_label": "Well Liked",
+      "pros": [
+        "in-house micro-roastery and standout specialty coffee",
+        "Latin-inspired brunch like fried chicken and egg dishes",
+        "sunny outdoor benches and lively Surry Hills energy"
+      ],
+      "watch_out": "Walk-ins only with long weekend wait times and loud industrial acoustics",
+      "recent_review_summary": "Coffee regulars praise the vibrant roastery buzz and punchy South American-inflected brunch menu, noting weekend waits are part of the ritual.",
+      "price": "$$",
+      "city": "sydney"
+    },
+    {
+      "id": "restaurant-hubert",
+      "canonical_name": "Restaurant Hubert",
+      "name": "Restaurant Hubert",
+      "rank": 5,
+      "tier": "top10",
+      "citations": 4,
+      "category": "Steak & Bistro",
+      "neighborhood": "CBD",
+      "address": "Basement, 15 Bligh St, Sydney NSW 2000",
+      "lat": -33.86544,
+      "lng": 151.21048,
+      "dist_km": 1.47,
+      "walk_min": 22,
+      "transit_label": "8m Uber / 22m walk",
+      "tips": "Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.",
+      "handles": [
+        {
+          "handle": "@justiinqin",
+          "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@odyzhou",
+          "url": "https://x.com/odyzhou/status/2127230300552090024"
+        },
+        {
+          "handle": "@lillian_ma_",
+          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+        },
+        {
+          "handle": "@Joannaayou",
+          "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.865440,151.210480",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865440,151.210480&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.865440,151.210480&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.865440,151.210480&q=Restaurant%20Hubert",
+        "tiktok_search": "https://www.tiktok.com/search?q=Restaurant%20Hubert%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Restaurant%20Hubert%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Restaurant%20Hubert%20Basement%2C%2015%20Bligh%20St%2C%20Sydney%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Restaurant Hubert",
+        "Hubert, CBD",
+        "Restaurant Hubert, under 15 Bligh Street"
+      ],
+      "cuisine": "French & Italian",
+      "tiktok_buzz": "Spiral-staircase jazz dining room frequently featured on Sydney date-night Reels.",
+      "sources": [
+        "x",
+        "tiktok",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@justiinqin",
+          "platform": "x",
+          "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@odyzhou",
+          "platform": "x",
+          "url": "https://x.com/odyzhou/status/2127230300552090024"
+        },
+        {
+          "handle": "@concreteplayground",
+          "platform": "instagram",
+          "url": ""
+        },
+        {
+          "handle": "@lillian_ma_",
+          "platform": "x",
+          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+        },
+        {
+          "handle": "@Joannaayou",
+          "platform": "x",
+          "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        }
+      ],
+      "google_rating": 4.6,
+      "google_reviews": 5200,
+      "google_reviews_label": "5.2k",
+      "sentiment_score": 95,
+      "sentiment_label": "Overwhelmingly Loved",
+      "pros": [
+        "theatrical underground Parisian cabaret room with live jazz",
+        "XO escargot, steak tartare, and prawn toast",
+        "standout cocktails and romantic date-night energy"
+      ],
+      "watch_out": "Very loud acoustics, tightly spaced tables, high prices, and tough-to-score prime bookings",
+      "recent_review_summary": "Reviewers describe Hubert as one of Sydney's most atmospheric dinner experiences, pairing live jazz and candlelit drama with decadent French classics.",
+      "price": "$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert",
+      "city": "sydney"
+    },
+    {
+      "id": "skittle-lane",
+      "canonical_name": "Skittle Lane",
+      "name": "Skittle Lane",
+      "rank": 6,
+      "tier": "top10",
+      "citations": 4,
+      "category": "Coffee & Cafes",
+      "neighborhood": "CBD",
+      "address": "40 King St, Sydney NSW 2000",
+      "lat": -33.868654,
+      "lng": 151.204802,
+      "dist_km": 0.87,
+      "walk_min": 14,
+      "transit_label": "14m walk from ICC",
+      "tips": "Well-known specialty coffee roaster/bar tucked into the CBD (King St).",
+      "handles": [
+        {
+          "handle": "@SenpieEth",
+          "url": "https://x.com/SenpieEth/status/2127447573505913145"
+        },
+        {
+          "handle": "@matthewcanham",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@anthonydever",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.868654,151.204802",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868654,151.204802&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868654,151.204802&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.868654,151.204802&q=Skittle%20Lane",
+        "tiktok_search": "https://www.tiktok.com/search?q=Skittle%20Lane%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Skittle%20Lane%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Skittle%20Lane%2040%20King%20St%2C%20Sydney%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Skittle Lane",
+        "Skittle Lane coffee"
+      ],
+      "cuisine": "Coffee & Brunch",
+      "sources": [
+        "x"
+      ],
+      "creators": [
+        {
+          "handle": "@SenpieEth",
+          "platform": "x",
+          "url": "https://x.com/SenpieEth/status/2127447573505913145"
+        },
+        {
+          "handle": "@matthewcanham",
+          "platform": "x",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@anthonydever",
+          "platform": "x",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "city": "sydney"
+    },
+    {
       "id": "ho-jiak-haymarket",
       "canonical_name": "Ho Jiak",
       "name": "Ho Jiak Haymarket",
-      "rank": 4,
+      "rank": 7,
       "tier": "top10",
       "citations": 3,
       "category": "Asian & Chinatown",
@@ -530,7 +871,7 @@
       "id": "bistecca",
       "canonical_name": "Bistecca",
       "name": "Bistecca",
-      "rank": 5,
+      "rank": 8,
       "tier": "top10",
       "citations": 3,
       "category": "Steak & Bistro",
@@ -624,7 +965,7 @@
       "id": "paramount-coffee-project",
       "canonical_name": "Paramount Coffee Project / Paramount House (PCP & A.P House)",
       "name": "Paramount Coffee Project",
-      "rank": 6,
+      "rank": 9,
       "tier": "top10",
       "citations": 3,
       "category": "Coffee & Cafes",
@@ -712,7 +1053,7 @@
       "id": "firedoor",
       "canonical_name": "Firedoor",
       "name": "Firedoor",
-      "rank": 7,
+      "rank": 10,
       "tier": "top10",
       "citations": 3,
       "category": "Steak & Bistro",
@@ -798,106 +1139,11 @@
       "city": "sydney"
     },
     {
-      "id": "the-gidley",
-      "canonical_name": "The Gidley",
-      "name": "The Gidley",
-      "rank": 8,
-      "tier": "top10",
-      "citations": 3,
-      "category": "Steak & Bistro",
-      "neighborhood": "CBD",
-      "address": "Basement, 161 King St, Sydney NSW 2000",
-      "lat": -33.86918,
-      "lng": 151.20985,
-      "dist_km": 1.15,
-      "walk_min": 18,
-      "transit_label": "7m Uber / 18m walk",
-      "tips": "161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.",
-      "handles": [
-        {
-          "handle": "@justiinqin",
-          "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@odyzhou",
-          "url": "https://x.com/odyzhou/status/2127598561097581055"
-        },
-        {
-          "handle": "@poetential",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.869180,151.209850",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869180,151.209850&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869180,151.209850&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.869180,151.209850&q=The%20Gidley",
-        "tiktok_search": "https://www.tiktok.com/search?q=The%20Gidley%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22The%20Gidley%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Gidley%20Basement%2C%20161%20King%20St%2C%20Sydney%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "The Gidley",
-        "The Gidley, CBD",
-        "The Gidley, 161 King Street"
-      ],
-      "cuisine": "Steakhouse & Grill",
-      "tiktok_buzz": "Hidden buzzer door + off-menu smash cheeseburger reels.",
-      "sources": [
-        "tiktok",
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@justiinqin",
-          "platform": "x",
-          "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@odyzhou",
-          "platform": "x",
-          "url": "https://x.com/odyzhou/status/2127598561097581055"
-        },
-        {
-          "handle": "@poetential",
-          "platform": "x",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        },
-        {
-          "handle": "@sydneyfoodboy",
-          "platform": "tiktok",
-          "url": ""
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
-        }
-      ],
-      "google_rating": 4.6,
-      "google_reviews": 1500,
-      "google_reviews_label": "1.5k+",
-      "sentiment_score": 94,
-      "sentiment_label": "Overwhelmingly Loved",
-      "pros": [
-        "opulent basement New York steakhouse atmosphere",
-        "signature spinalis rib eye and cult cheeseburger",
-        "attentive old-school service and indulgent sides"
-      ],
-      "watch_out": "Premium pricing, buzzer-only basement entry, and strict no-phone dining room rule; burger seasoning skews rich and salty for some",
-      "recent_review_summary": "Reviewers rave about the plush subterranean vibe, tender prime rib eye, rich potato gratin, and cult cheeseburger, calling it a standout splurge dinner in the CBD.",
-      "price": "$$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/thegidley",
-      "hot_30d": true,
-      "city": "sydney"
-    },
-    {
       "id": "marrickville-pork-roll-darling-sq",
       "canonical_name": "Marrickville Pork Roll",
       "name": "Marrickville Pork Roll (Darling Sq)",
-      "rank": 9,
-      "tier": "top10",
+      "rank": null,
+      "tier": "multi",
       "citations": 3,
       "category": "Casual & Seafood",
       "neighborhood": "Darling Square / Haymarket",
@@ -980,90 +1226,239 @@
       "city": "sydney"
     },
     {
-      "id": "edition-roasters",
-      "canonical_name": "Edition Roasters",
-      "name": "Edition Roasters",
-      "rank": 10,
-      "tier": "top10",
+      "id": "bornga",
+      "canonical_name": "Bornga",
+      "name": "Bornga",
+      "rank": null,
+      "tier": "multi",
       "citations": 3,
-      "category": "Coffee & Cafes",
-      "neighborhood": "Haymarket / Darling Square",
-      "address": "60 Darling Dr, Haymarket NSW 2000",
-      "lat": -33.877916,
-      "lng": 151.200466,
-      "dist_km": 0.31,
-      "walk_min": 5,
-      "transit_label": "5m walk from ICC",
-      "tips": "60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.",
+      "category": "Asian & Chinatown",
+      "neighborhood": "Haymarket / CBD",
+      "address": "Lvl 1, 78 Harbour St, Haymarket NSW 2000",
+      "lat": -33.878996,
+      "lng": 151.20353,
+      "dist_km": 0.55,
+      "walk_min": 10,
+      "transit_label": "10m walk from ICC",
+      "tips": "Popular Korean BBQ restaurant in Haymarket: great for group dinners.",
       "handles": [
         {
-          "handle": "@odyzhou",
-          "url": "https://x.com/odyzhou/status/2127230300552090024"
+          "handle": "@raealisa",
+          "url": "https://x.com/raealisa/status/2127506397097263554"
         },
         {
-          "handle": "@PrinceofCross",
-          "url": "https://x.com/PrinceofCross/status/2126143075382886495"
+          "handle": "@theIBAA",
+          "url": "https://x.com/theIBAA/status/2127660149615837214"
         },
         {
-          "handle": "@lillian_ma_",
-          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+          "handle": "@Zijian200021",
+          "url": "https://x.com/Zijian200021/status/2128769193076314581"
         }
       ],
       "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.877916,151.200466",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877916,151.200466&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877916,151.200466&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.877916,151.200466&q=Edition%20Roasters",
-        "tiktok_search": "https://www.tiktok.com/search?q=Edition%20Roasters%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Edition%20Roasters%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Edition%20Roasters%2060%20Darling%20Dr%2C%20Haymarket%20NSW%202000%20reviews"
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878996,151.203530",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878996,151.203530&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878996,151.203530&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878996,151.203530&q=Bornga",
+        "tiktok_search": "https://www.tiktok.com/search?q=Bornga%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Bornga%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bornga%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000%20reviews"
       },
       "match_terms": [
-        "Edition Roasters",
-        "edition roasters",
-        "Edition Roasters, Darling Drive"
+        "Bornga",
+        "bornga"
       ],
-      "cuisine": "Coffee & Brunch",
-      "tiktok_buzz": "Minimalist Japanese-Nordic cafe right next to ICC Sydney.",
+      "cuisine": "Korean",
       "sources": [
-        "x",
-        "instagram"
+        "x"
       ],
       "creators": [
         {
-          "handle": "@odyzhou",
+          "handle": "@raealisa",
           "platform": "x",
-          "url": "https://x.com/odyzhou/status/2127230300552090024"
+          "url": "https://x.com/raealisa/status/2127506397097263554"
         },
         {
-          "handle": "@PrinceofCross",
+          "handle": "@theIBAA",
           "platform": "x",
-          "url": "https://x.com/PrinceofCross/status/2126143075382886495"
+          "url": "https://x.com/theIBAA/status/2127660149615837214"
         },
         {
-          "handle": "@concreteplayground",
-          "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@lillian_ma_",
+          "handle": "@Zijian200021",
           "platform": "x",
-          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+          "url": "https://x.com/Zijian200021/status/2128769193076314581"
         }
       ],
-      "google_rating": 4.3,
+      "google_rating": 4.7,
+      "google_reviews": 3900,
+      "google_reviews_label": "3.9k",
+      "sentiment_score": 95,
+      "sentiment_label": "Overwhelmingly Loved",
+      "pros": [
+        "signature marinated Woo Samgyup thinly sliced beef",
+        "quality Wagyu cuts and abundant fresh ssam greens",
+        "spacious, high-energy Haymarket room for groups"
+      ],
+      "watch_out": "Can get smoky at peak dinner hours and enforces strict seating time limits when busy",
+      "recent_review_summary": "Groups consistently rave about the tender marinated beef brisket, generous fresh wrap platters, and lively Korean BBQ service.",
+      "price": "$$$",
+      "booking_provider": "Bornga Sydney",
+      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054",
+      "city": "sydney"
+    },
+    {
+      "id": "the-gidley",
+      "canonical_name": "The Gidley",
+      "name": "The Gidley",
+      "rank": null,
+      "tier": "multi",
+      "citations": 3,
+      "category": "Steak & Bistro",
+      "neighborhood": "CBD",
+      "address": "Basement, 161 King St, Sydney NSW 2000",
+      "lat": -33.86918,
+      "lng": 151.20985,
+      "dist_km": 1.15,
+      "walk_min": 18,
+      "transit_label": "7m Uber / 18m walk",
+      "tips": "161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.",
+      "handles": [
+        {
+          "handle": "@justiinqin",
+          "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@odyzhou",
+          "url": "https://x.com/odyzhou/status/2127598561097581055"
+        },
+        {
+          "handle": "@poetential",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.869180,151.209850",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869180,151.209850&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869180,151.209850&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.869180,151.209850&q=The%20Gidley",
+        "tiktok_search": "https://www.tiktok.com/search?q=The%20Gidley%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22The%20Gidley%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Gidley%20Basement%2C%20161%20King%20St%2C%20Sydney%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "The Gidley",
+        "The Gidley, CBD",
+        "The Gidley, 161 King Street"
+      ],
+      "cuisine": "Steakhouse & Grill",
+      "tiktok_buzz": "Hidden buzzer door + off-menu smash cheeseburger reels.",
+      "sources": [
+        "x",
+        "tiktok"
+      ],
+      "creators": [
+        {
+          "handle": "@justiinqin",
+          "platform": "x",
+          "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@odyzhou",
+          "platform": "x",
+          "url": "https://x.com/odyzhou/status/2127598561097581055"
+        },
+        {
+          "handle": "@poetential",
+          "platform": "x",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@sydneyfoodboy",
+          "platform": "tiktok",
+          "url": ""
+        }
+      ],
+      "google_rating": 4.6,
       "google_reviews": 1500,
       "google_reviews_label": "1.5k+",
-      "sentiment_score": 85,
-      "sentiment_label": "Well Liked",
+      "sentiment_score": 94,
+      "sentiment_label": "Overwhelmingly Loved",
       "pros": [
-        "sleek dark Japanese-Nordic interior right by ICC",
-        "single-origin specialty coffee and ceremonial matcha",
-        "souffle pancakes and pork katsu brunch plates"
+        "opulent basement New York steakhouse atmosphere",
+        "signature spinalis rib eye and cult cheeseburger",
+        "attentive old-school service and indulgent sides"
       ],
-      "watch_out": "Opens at 8am, enforces a 2-hour seating limit, and weekend queues build quickly for brunch",
-      "recent_review_summary": "Patrons appreciate the moody minimalist design, dialed-in filter coffee and matcha, and inventive Japanese-Nordic brunch dishes just steps from Darling Harbour.",
-      "price": "$$",
+      "watch_out": "Premium pricing, buzzer-only basement entry, and strict no-phone dining room rule; burger seasoning skews rich and salty for some",
+      "recent_review_summary": "Reviewers rave about the plush subterranean vibe, tender prime rib eye, rich potato gratin, and cult cheeseburger, calling it a standout splurge dinner in the CBD.",
+      "price": "$$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/thegidley",
+      "city": "sydney"
+    },
+    {
+      "id": "bourke-street-bakery",
+      "canonical_name": "Bourke Street Bakery",
+      "name": "Bourke Street Bakery",
+      "rank": null,
+      "tier": "multi",
+      "citations": 3,
+      "category": "Brunch & Bakeries",
+      "neighborhood": "Barangaroo",
+      "address": "2/100 Barangaroo Ave (Mercantile Walk), Barangaroo NSW 2000",
+      "lat": -33.864561,
+      "lng": 151.201435,
+      "dist_km": 1.19,
+      "walk_min": 19,
+      "transit_label": "8m Uber / 19m walk",
+      "tips": "Iconic Sydney artisan bakery (Barangaroo branch is close to ICC; original in Surry Hills). Must-order: Chicken Empanada Sausage Roll.",
+      "handles": [
+        {
+          "handle": "@poetential",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        },
+        {
+          "handle": "@cra",
+          "url": "https://x.com/cra/status/2129323597785370692"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.864561,151.201435",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864561,151.201435&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.864561,151.201435&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.864561,151.201435&q=Bourke%20Street%20Bakery",
+        "tiktok_search": "https://www.tiktok.com/search?q=Bourke%20Street%20Bakery%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Bourke%20Street%20Bakery%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bourke%20Street%20Bakery%202/100%20Barangaroo%20Ave%20%28Mercantile%20Walk%29%2C%20Barangaroo%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Bourke Street Bakery",
+        "Bourke Street Bakery, Barangaroo"
+      ],
+      "cuisine": "Bakery & Croissants",
+      "sources": [
+        "x"
+      ],
+      "creators": [
+        {
+          "handle": "@poetential",
+          "platform": "x",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        },
+        {
+          "handle": "@cra",
+          "platform": "x",
+          "url": "https://x.com/cra/status/2129323597785370692"
+        }
+      ],
       "city": "sydney"
     },
     {
@@ -1154,6 +1549,137 @@
       "price": "$$$",
       "booking_provider": "Merivale / SevenRooms",
       "booking_url": "https://merivale.com/venues/mrwong/",
+      "city": "sydney"
+    },
+    {
+      "id": "jibbi",
+      "canonical_name": "Jibbi",
+      "name": "Jibbi",
+      "rank": null,
+      "tier": "multi",
+      "citations": 3,
+      "category": "Coffee & Cafes",
+      "neighborhood": "Surry Hills",
+      "address": "Shop 2, 216-224 Commonwealth St, Surry Hills NSW 2010",
+      "lat": -33.883517,
+      "lng": 151.210115,
+      "dist_km": 1.33,
+      "walk_min": 21,
+      "transit_label": "9m Uber / 21m walk",
+      "tips": "Surry Hills specialty cafe known for both coffee and matcha; ask for an off-menu 'magic'.",
+      "handles": [
+        {
+          "handle": "@ptuls",
+          "url": "https://x.com/ptuls/status/2126974570330780089"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.883517,151.210115",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883517,151.210115&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883517,151.210115&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.883517,151.210115&q=Jibbi",
+        "tiktok_search": "https://www.tiktok.com/search?q=Jibbi%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Jibbi%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Jibbi%20Shop%202%2C%20216-224%20Commonwealth%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
+      },
+      "match_terms": [
+        "Jibbi",
+        "Jibbi, Surry Hills"
+      ],
+      "cuisine": "Coffee & Brunch",
+      "sources": [
+        "x"
+      ],
+      "creators": [
+        {
+          "handle": "@ptuls",
+          "platform": "x",
+          "url": "https://x.com/ptuls/status/2126974570330780089"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "diggy-doos",
+      "canonical_name": "Diggy Doo's Coffee",
+      "name": "Diggy Doo's Coffee",
+      "rank": null,
+      "tier": "multi",
+      "citations": 3,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "CBD",
+      "address": "3/2 Bridge St, Sydney NSW 2000",
+      "lat": -33.863356,
+      "lng": 151.207683,
+      "dist_km": 1.51,
+      "walk_min": 24,
+      "transit_label": "24m walk / 10m Uber",
+      "tips": "Cult CBD espresso bar at 2 Bridge St (Anchor House); praised across X (@matthewcanham, @kevin_jy_lu, @rene3zhang) for precision pours.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@matthewcanham",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@matthewcanham",
+          "platform": "x",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Diggy Doo's Coffee",
+        "Diggy Doos",
+        "Diggy Doo's"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.863356,151.207683",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863356,151.207683&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863356,151.207683&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.863356,151.207683&q=Diggy%20Doo%27s%20Coffee"
+      },
       "city": "sydney"
     },
     {
@@ -1250,136 +1776,69 @@
       "city": "sydney"
     },
     {
-      "id": "gumshara-ramen",
-      "canonical_name": "Gumshara Ramen",
-      "name": "Gumshara Ramen",
+      "id": "artificer",
+      "canonical_name": "Artificer",
+      "name": "Artificer",
       "rank": null,
       "tier": "multi",
-      "citations": 2,
-      "category": "Asian & Chinatown",
-      "cuisine": "Japanese",
-      "neighborhood": "Haymarket / Chinatown",
-      "address": "9 Kimber Ln, Haymarket NSW 2000",
-      "lat": -33.87881,
-      "lng": 151.20369,
-      "dist_km": 0.54,
-      "walk_min": 9,
-      "transit_label": "9m walk from ICC",
-      "tips": "Cult Haymarket ramen famous across FoodTok for its ultra-thick, collagen-rich pork-bone tonkotsu broth just minutes from ICC.",
-      "handles": [],
-      "sources": [
-        "instagram",
-        "tiktok"
-      ],
-      "creators": [
-        {
-          "handle": "@sydneyfoodboy",
-          "platform": "tiktok"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
-        }
-      ],
-      "google_rating": 4.3,
-      "google_reviews": 2800,
-      "google_reviews_label": "2.8k",
-      "sentiment_score": 90,
-      "sentiment_label": "Cult Ramen",
-      "pros": [
-        "richest tonkotsu broth in Sydney",
-        "steps from ICC"
-      ],
-      "watch_out": "Extremely rich and heavy broth",
-      "recent_review_summary": "Ramen purists hail the thick, gravy-like pork bone broth and garlic tonkotsu as a Sydney institution.",
-      "price": "$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878810,151.203690",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878810,151.203690&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878810,151.203690&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.878810,151.203690&q=Gumshara%20Ramen",
-        "tiktok_search": "https://www.tiktok.com/search?q=Gumshara%20Ramen%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Gumshara%20Ramen%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gumshara%20Ramen%209%20Kimber%20Ln%2C%20Haymarket%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Gumshara Ramen",
-        "Gumshara Ramen"
-      ],
-      "hot_30d": true,
-      "city": "sydney"
-    },
-    {
-      "id": "bornga",
-      "canonical_name": "Bornga",
-      "name": "Bornga",
-      "rank": null,
-      "tier": "multi",
-      "citations": 2,
-      "category": "Asian & Chinatown",
-      "neighborhood": "Haymarket / CBD",
-      "address": "Lvl 1, 78 Harbour St, Haymarket NSW 2000",
-      "lat": -33.878996,
-      "lng": 151.20353,
-      "dist_km": 0.55,
-      "walk_min": 10,
-      "transit_label": "10m walk from ICC",
-      "tips": "Popular Korean BBQ restaurant in Haymarket: great for group dinners.",
+      "citations": 3,
+      "category": "Coffee & Cafes",
+      "neighborhood": "Surry Hills",
+      "address": "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
+      "lat": -33.887169,
+      "lng": 151.215205,
+      "dist_km": 1.95,
+      "walk_min": 31,
+      "transit_label": "10m Uber / 18m transit",
+      "tips": "Minimalist specialty coffee bar in Surry Hills; ask for an off-menu 'magic' (double ristretto with steamed milk).",
       "handles": [
         {
-          "handle": "@raealisa",
-          "url": "https://x.com/raealisa/status/2127506397097263554"
+          "handle": "@ptuls",
+          "url": "https://x.com/ptuls/status/2126974570330780089"
         },
         {
-          "handle": "@theIBAA",
-          "url": "https://x.com/theIBAA/status/2127660149615837214"
+          "handle": "@anthonydever",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
       "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878996,151.203530",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878996,151.203530&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878996,151.203530&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.878996,151.203530&q=Bornga",
-        "tiktok_search": "https://www.tiktok.com/search?q=Bornga%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Bornga%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bornga%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000%20reviews"
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.887169,151.215205",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887169,151.215205&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.887169,151.215205&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.887169,151.215205&q=Artificer",
+        "tiktok_search": "https://www.tiktok.com/search?q=Artificer%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Artificer%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Artificer%20547%20Bourke%20St%20%28cnr%20Phelps%20St%29%2C%20Surry%20Hills%20NSW%202010%20reviews"
       },
       "match_terms": [
-        "Bornga",
-        "bornga"
+        "Artificer",
+        "Artificer, Surry Hills"
       ],
-      "cuisine": "Korean",
+      "cuisine": "Coffee & Brunch",
       "sources": [
         "x"
       ],
       "creators": [
         {
-          "handle": "@raealisa",
+          "handle": "@ptuls",
           "platform": "x",
-          "url": "https://x.com/raealisa/status/2127506397097263554"
+          "url": "https://x.com/ptuls/status/2126974570330780089"
         },
         {
-          "handle": "@theIBAA",
+          "handle": "@anthonydever",
           "platform": "x",
-          "url": "https://x.com/theIBAA/status/2127660149615837214"
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
-      "google_rating": 4.7,
-      "google_reviews": 3900,
-      "google_reviews_label": "3.9k",
-      "sentiment_score": 95,
-      "sentiment_label": "Overwhelmingly Loved",
-      "pros": [
-        "signature marinated Woo Samgyup thinly sliced beef",
-        "quality Wagyu cuts and abundant fresh ssam greens",
-        "spacious, high-energy Haymarket room for groups"
-      ],
-      "watch_out": "Can get smoky at peak dinner hours and enforces strict seating time limits when busy",
-      "recent_review_summary": "Groups consistently rave about the tender marinated beef brisket, generous fresh wrap platters, and lively Korean BBQ service.",
-      "price": "$$$",
-      "booking_provider": "Bornga Sydney",
-      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054",
       "city": "sydney"
     },
     {
@@ -1439,6 +1898,63 @@
         "Emperor's Garden Cakes & Bakery",
         "Emperor's Garden Cakes & Bakery"
       ],
+      "city": "sydney"
+    },
+    {
+      "id": "pho-gia-hoi",
+      "canonical_name": "Pho Gia Hoi",
+      "name": "Pho Gia Hoi",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Asian & Chinatown",
+      "cuisine": "Vietnamese",
+      "neighborhood": "Haymarket",
+      "address": "711 George St, Haymarket NSW 2000",
+      "lat": -33.878487,
+      "lng": 151.205658,
+      "dist_km": 0.66,
+      "walk_min": 10,
+      "transit_label": "10m walk / 4m Uber",
+      "tips": "@p0stmanpat_ pick: no-frills Chinatown noodle institution for spicy Bun Bo Hue and steaming beef pho bowls (daily 9:30am-9pm).",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@p0stmanpat_",
+          "url": "https://x.com/p0stmanpat_"
+        },
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog/status/2128780283810033950"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@p0stmanpat_",
+          "platform": "x",
+          "url": "https://x.com/p0stmanpat_"
+        },
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog/status/2128780283810033950"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Pho Gia Hoi"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878487,151.205658",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878487,151.205658&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878487,151.205658&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878487,151.205658&q=Pho%20Gia%20Hoi"
+      },
+      "google_rating": 4.0,
+      "google_reviews": 1500,
+      "google_reviews_label": "1.5k",
       "city": "sydney"
     },
     {
@@ -1624,6 +2140,61 @@
       },
       "booking_provider": "Chat Thai",
       "booking_url": "https://www.chatthai.com.au/",
+      "city": "sydney"
+    },
+    {
+      "id": "leible-coffee",
+      "canonical_name": "Leible Coffee",
+      "name": "Leible Coffee",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "CBD",
+      "address": "89 York St, Sydney NSW 2000",
+      "lat": -33.86987,
+      "lng": 151.205996,
+      "dist_km": 0.83,
+      "walk_min": 13,
+      "transit_label": "13m walk / 5m Uber",
+      "tips": "@matthewcanham & @kevin_jy_lu pick on York St (also 130 Pitt St): renowned for cold brew and signature Nautilus blend.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@matthewcanham",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@matthewcanham",
+          "platform": "x",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        },
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Leible Coffee",
+        "Leible"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.869870,151.205996",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869870,151.205996&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869870,151.205996&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.869870,151.205996&q=Leible%20Coffee"
+      },
       "city": "sydney"
     },
     {
@@ -1835,84 +2406,6 @@
       "city": "sydney"
     },
     {
-      "id": "reuben-hills",
-      "canonical_name": "Reuben Hills",
-      "name": "Reuben Hills",
-      "rank": null,
-      "tier": "multi",
-      "citations": 2,
-      "category": "Coffee & Cafes",
-      "neighborhood": "Surry Hills",
-      "address": "61 Albion St, Surry Hills NSW 2010",
-      "lat": -33.882901,
-      "lng": 151.21099,
-      "dist_km": 1.35,
-      "walk_min": 20,
-      "transit_label": "9m Uber / 14m L1",
-      "tips": "61 Albion St, Surry Hills. Roastery & brunch cafe with long tables and sunny outdoor benches; walk-ins only.",
-      "handles": [
-        {
-          "handle": "@justiinqin",
-          "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@poetential",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.882901,151.210990",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882901,151.210990&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.882901,151.210990&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.882901,151.210990&q=Reuben%20Hills",
-        "tiktok_search": "https://www.tiktok.com/search?q=Reuben%20Hills%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Reuben%20Hills%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Reuben%20Hills%2061%20Albion%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
-      },
-      "match_terms": [
-        "Reuben Hills",
-        "Reuben Hills, Surry Hills",
-        "Reuben Hills, 61 Albion St, Surry Hills"
-      ],
-      "cuisine": "Coffee & Brunch",
-      "tiktok_buzz": "Albion St specialty roaster and brunch mainstay.",
-      "sources": [
-        "x",
-        "instagram"
-      ],
-      "creators": [
-        {
-          "handle": "@justiinqin",
-          "platform": "x",
-          "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@poetential",
-          "platform": "x",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        },
-        {
-          "handle": "@concreteplayground",
-          "platform": "instagram",
-          "url": ""
-        }
-      ],
-      "google_rating": 4.3,
-      "google_reviews": 2000,
-      "google_reviews_label": "2.0k",
-      "sentiment_score": 85,
-      "sentiment_label": "Well Liked",
-      "pros": [
-        "in-house micro-roastery and standout specialty coffee",
-        "Latin-inspired brunch like fried chicken and egg dishes",
-        "sunny outdoor benches and lively Surry Hills energy"
-      ],
-      "watch_out": "Walk-ins only with long weekend wait times and loud industrial acoustics",
-      "recent_review_summary": "Coffee regulars praise the vibrant roastery buzz and punchy South American-inflected brunch menu, noting weekend waits are part of the ritual.",
-      "price": "$$",
-      "city": "sydney"
-    },
-    {
       "id": "rockpool-bar-grill",
       "canonical_name": "Rockpool Bar & Grill",
       "name": "Rockpool Bar & Grill",
@@ -1954,7 +2447,6 @@
       ],
       "cuisine": "Steakhouse & Grill",
       "sources": [
-        "tiktok",
         "x"
       ],
       "creators": [
@@ -1967,11 +2459,6 @@
           "handle": "@odyzhou",
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127598561097581055"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.4,
@@ -1989,7 +2476,60 @@
       "price": "$$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://rockpoolbarandgrill.com.au/sydney/",
-      "hot_30d": true,
+      "city": "sydney"
+    },
+    {
+      "id": "beta-coffee",
+      "canonical_name": "Beta Coffee",
+      "name": "Beta Coffee",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Surry Hills",
+      "address": "76 Devonshire St, Surry Hills NSW 2010",
+      "lat": -33.885987,
+      "lng": 151.207721,
+      "dist_km": 1.41,
+      "walk_min": 22,
+      "transit_label": "22m walk / 9m Uber",
+      "tips": "Globally ranked Surry Hills multi-roaster brew bar on Devonshire St; top pick from @kevin_jy_lu and @rene3zhang (sydney.renee.wiki).",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Beta Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.885987,151.207721",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885987,151.207721&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.885987,151.207721&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.885987,151.207721&q=Beta%20Coffee"
+      },
       "city": "sydney"
     },
     {
@@ -2050,75 +2590,82 @@
       "city": "sydney"
     },
     {
-      "id": "bills-surry-hills",
-      "canonical_name": "bills Surry Hills",
-      "name": "bills Surry Hills",
+      "id": "humble-bakery",
+      "canonical_name": "Humble Bakery",
+      "name": "Humble Bakery",
       "rank": null,
       "tier": "multi",
       "citations": 2,
       "category": "Brunch & Bakeries",
-      "cuisine": "Coffee & Brunch",
+      "cuisine": "Bakery & Croissants",
       "neighborhood": "Surry Hills",
-      "address": "355 Crown St, Surry Hills NSW 2010",
-      "lat": -33.88425,
-      "lng": 151.21435,
-      "dist_km": 1.69,
-      "walk_min": 27,
-      "transit_label": "10m Uber / 16m transit",
-      "tips": "Birthplace of Sydney's ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.",
-      "handles": [],
+      "address": "Shop 2, 50 Holt St, Surry Hills NSW 2010",
+      "lat": -33.88651,
+      "lng": 151.20937,
+      "dist_km": 1.54,
+      "walk_min": 25,
+      "transit_label": "9m Uber / 25m walk",
+      "tips": "Porteno team's viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls. Also at Kent St CBD with modern takes on lamingtons.",
+      "handles": [
+        {
+          "handle": "@PrinceofCross",
+          "url": "https://x.com/PrinceofCross/status/2127170938500489419"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
       "sources": [
-        "eatclub",
+        "tiktok",
         "instagram",
-        "tiktok"
+        "x"
       ],
       "creators": [
         {
-          "handle": "@concreteplayground",
+          "handle": "@broadsheet_syd",
           "platform": "instagram"
         },
         {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
+          "handle": "@eatwithbebe",
+          "platform": "tiktok"
+        },
+        {
+          "handle": "@PrinceofCross",
+          "platform": "x",
+          "url": "https://x.com/PrinceofCross/status/2127170938500489419"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
-      "google_rating": 4.3,
-      "google_reviews": 3200,
-      "google_reviews_label": "3.2k",
-      "sentiment_score": 89,
-      "sentiment_label": "Brunch Icon",
+      "google_rating": 4.4,
+      "google_reviews": 560,
+      "google_reviews_label": "560",
+      "sentiment_score": 91,
+      "sentiment_label": "Cult Bakery",
       "pros": [
-        "ricotta hotcakes + honeycomb butter",
-        "EatClub partner"
+        "viral pink finger bun",
+        "LP's sausage rolls"
       ],
-      "watch_out": "Weekend brunch queues",
-      "recent_review_summary": "Visitors and locals still rate Bill Granger's airy Crown St room for iconic hotcakes and scrambled eggs.",
+      "watch_out": "Popular items sell out by early afternoon",
+      "recent_review_summary": "Fans praise the nostalgic pink-iced finger buns with slabs of salted butter and loaded lunch sandwiches.",
       "price": "$$",
       "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.884250,151.214350",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884250,151.214350&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884250,151.214350&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.884250,151.214350&q=bills%20Surry%20Hills",
-        "tiktok_search": "https://www.tiktok.com/search?q=bills%20Surry%20Hills%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22bills%20Surry%20Hills%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=bills%20Surry%20Hills%20355%20Crown%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.886510,151.209370",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886510,151.209370&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886510,151.209370&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.886510,151.209370&q=Humble%20Bakery",
+        "tiktok_search": "https://www.tiktok.com/search?q=Humble%20Bakery%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Humble%20Bakery%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Humble%20Bakery%20Shop%202%2C%2050%20Holt%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
       },
       "match_terms": [
-        "bills Surry Hills",
-        "bills Surry Hills"
+        "Humble Bakery",
+        "Humble Bakery"
       ],
-      "deal": {
-        "platforms": [
-          "eatclub"
-        ],
-        "badge": "EatClub Partner",
-        "detail": "Listed on EatClub Sydney Surry Hills for dynamic off-peak percentage-off offers.",
-        "url": "https://eatclub.com.au/sydney"
-      },
-      "booking_provider": "bills Reservations",
-      "booking_url": "https://www.bills.com.au/sydney/surry-hills",
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -2177,6 +2724,175 @@
       "match_terms": [
         "Lode Pies & Pastries",
         "Lode Pies & Pastries"
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "primary-coffee",
+      "canonical_name": "Primary Coffee Roasters",
+      "name": "Primary Coffee Roasters",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Potts Point / Marrickville",
+      "address": "1/9 Ward Ave, Potts Point NSW 2011",
+      "lat": -33.87379,
+      "lng": 151.225089,
+      "dist_km": 2.35,
+      "walk_min": 37,
+      "transit_label": "37m walk / 16m Uber",
+      "tips": "Top Sydney specialty roaster (@anthonydever #1 pick & @rene3zhang top pick) with locations in Potts Point and Marrickville.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@anthonydever",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@anthonydever",
+          "platform": "x",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Primary Coffee Roasters",
+        "Primary Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.873790,151.225089",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.873790,151.225089&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.873790,151.225089&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.873790,151.225089&q=Primary%20Coffee%20Roasters"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "tokyo-lamington",
+      "canonical_name": "Tokyo Lamington",
+      "name": "Tokyo Lamington",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Desserts & Pastries",
+      "neighborhood": "Newtown",
+      "address": "277 Australia St, Newtown NSW 2042",
+      "lat": -33.896999,
+      "lng": 151.178425,
+      "dist_km": 3.12,
+      "walk_min": 50,
+      "transit_label": "14m Uber / 24m transit",
+      "tips": "Creative Japanese-Australian twists on the classic lamington in Newtown (visitor shortlist item).",
+      "handles": [
+        {
+          "handle": "@SenpieEth",
+          "url": "https://x.com/SenpieEth/status/2127447573505913145"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.896999,151.178425",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.896999,151.178425&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.896999,151.178425&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.896999,151.178425&q=Tokyo%20Lamington",
+        "tiktok_search": "https://www.tiktok.com/search?q=Tokyo%20Lamington%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Tokyo%20Lamington%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Tokyo%20Lamington%20277%20Australia%20St%2C%20Newtown%20NSW%202042%20reviews"
+      },
+      "match_terms": [
+        "Tokyo Lamington",
+        "@TokyoLamington & the Bakery"
+      ],
+      "cuisine": "Gelato & Desserts",
+      "sources": [
+        "x"
+      ],
+      "creators": [
+        {
+          "handle": "@SenpieEth",
+          "platform": "x",
+          "url": "https://x.com/SenpieEth/status/2127447573505913145"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "algorithm",
+      "canonical_name": "Algorithm",
+      "name": "Algorithm",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Coffee & Cafes",
+      "neighborhood": "Marrickville",
+      "address": "109 Marrickville Rd, Marrickville NSW 2204",
+      "lat": -33.912584,
+      "lng": 151.160975,
+      "dist_km": 5.48,
+      "walk_min": 88,
+      "transit_label": "20m Uber / 36m transit",
+      "tips": "Specialty coffee spot in Marrickville with a fitting name for NeurIPS attendees: order the Rhythm coffee.",
+      "handles": [
+        {
+          "handle": "@poetential",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.912584,151.160975",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.912584,151.160975&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.912584,151.160975&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.912584,151.160975&q=Algorithm",
+        "tiktok_search": "https://www.tiktok.com/search?q=Algorithm%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Algorithm%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Algorithm%20109%20Marrickville%20Rd%2C%20Marrickville%20NSW%202204%20reviews"
+      },
+      "match_terms": [
+        "Algorithm",
+        "Algorithm, Marrickville"
+      ],
+      "cuisine": "Coffee & Brunch",
+      "sources": [
+        "x"
+      ],
+      "creators": [
+        {
+          "handle": "@poetential",
+          "platform": "x",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
       ],
       "city": "sydney"
     },
@@ -3206,7 +3922,6 @@
       ],
       "cuisine": "Chinese & Cantonese",
       "sources": [
-        "tiktok",
         "x"
       ],
       "creators": [
@@ -3214,14 +3929,8 @@
           "handle": "@justiinqin",
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -3315,6 +4024,61 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877756,151.205323&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877756,151.205323&q=Dae%20Jang%20Kum"
       },
+      "city": "sydney"
+    },
+    {
+      "id": "gumshara-ramen",
+      "canonical_name": "Gumshara Ramen",
+      "name": "Gumshara Ramen",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Asian & Chinatown",
+      "cuisine": "Japanese",
+      "neighborhood": "Haymarket / Chinatown",
+      "address": "9 Kimber Ln, Haymarket NSW 2000",
+      "lat": -33.87881,
+      "lng": 151.20369,
+      "dist_km": 0.54,
+      "walk_min": 9,
+      "transit_label": "9m walk from ICC",
+      "tips": "Cult Haymarket ramen famous across FoodTok for its ultra-thick, collagen-rich pork-bone tonkotsu broth just minutes from ICC.",
+      "handles": [],
+      "sources": [
+        "tiktok",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@sydneyfoodboy",
+          "platform": "tiktok"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 2800,
+      "google_reviews_label": "2.8k",
+      "sentiment_score": 90,
+      "sentiment_label": "Cult Ramen",
+      "pros": [
+        "richest tonkotsu broth in Sydney",
+        "steps from ICC"
+      ],
+      "watch_out": "Extremely rich and heavy broth",
+      "recent_review_summary": "Ramen purists hail the thick, gravy-like pork bone broth and garlic tonkotsu as a Sydney institution.",
+      "price": "$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878810,151.203690",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878810,151.203690&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878810,151.203690&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878810,151.203690&q=Gumshara%20Ramen",
+        "tiktok_search": "https://www.tiktok.com/search?q=Gumshara%20Ramen%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Gumshara%20Ramen%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gumshara%20Ramen%209%20Kimber%20Ln%2C%20Haymarket%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Gumshara Ramen",
+        "Gumshara Ramen"
+      ],
       "city": "sydney"
     },
     {
@@ -3572,54 +4336,6 @@
       "city": "sydney"
     },
     {
-      "id": "pho-gia-hoi",
-      "canonical_name": "Pho Gia Hoi",
-      "name": "Pho Gia Hoi",
-      "rank": null,
-      "tier": "single",
-      "citations": 1,
-      "category": "Asian & Chinatown",
-      "cuisine": "Vietnamese",
-      "neighborhood": "Haymarket",
-      "address": "711 George St, Haymarket NSW 2000",
-      "lat": -33.878487,
-      "lng": 151.205658,
-      "dist_km": 0.66,
-      "walk_min": 10,
-      "transit_label": "10m walk / 4m Uber",
-      "tips": "@p0stmanpat_ pick: no-frills Chinatown noodle institution for spicy Bun Bo Hue and steaming beef pho bowls (daily 9:30am-9pm).",
-      "price": "$",
-      "handles": [
-        {
-          "handle": "@p0stmanpat_",
-          "url": "https://x.com/p0stmanpat_"
-        }
-      ],
-      "creators": [
-        {
-          "handle": "@p0stmanpat_",
-          "platform": "x",
-          "url": "https://x.com/p0stmanpat_"
-        }
-      ],
-      "sources": [
-        "x"
-      ],
-      "match_terms": [
-        "Pho Gia Hoi"
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878487,151.205658",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878487,151.205658&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878487,151.205658&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.878487,151.205658&q=Pho%20Gia%20Hoi"
-      },
-      "google_rating": 4.0,
-      "google_reviews": 1500,
-      "google_reviews_label": "1.5k",
-      "city": "sydney"
-    },
-    {
       "id": "taste-of-shanghai-world-square",
       "canonical_name": "Taste of Shanghai",
       "name": "Taste of Shanghai",
@@ -3694,15 +4410,9 @@
           "handle": "@p0stmanpat_",
           "platform": "x",
           "url": "https://x.com/p0stmanpat_"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "sources": [
-        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -3716,7 +4426,6 @@
         "apple_maps": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=The%20Plaza%20Hotel"
       },
       "google_rating": 3.9,
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -3822,6 +4531,51 @@
       "city": "sydney"
     },
     {
+      "id": "stitch-coffee",
+      "canonical_name": "Stitch Coffee",
+      "name": "Stitch Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "CBD / Marrickville",
+      "address": "QVB, 455 George St, Sydney NSW 2000",
+      "lat": -33.871435,
+      "lng": 151.206669,
+      "dist_km": 0.77,
+      "walk_min": 12,
+      "transit_label": "12m walk / 5m Uber",
+      "tips": "@rene3zhang pick with a convenient CBD espresso bar in QVB (plus Marrickville roastery).",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Stitch Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.871435,151.206669",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871435,151.206669&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871435,151.206669&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.871435,151.206669&q=Stitch%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "sushi-hub",
       "canonical_name": "Sushi Hub",
       "name": "Sushi Hub",
@@ -3918,6 +4672,51 @@
       "city": "sydney"
     },
     {
+      "id": "gyokuu-fish-market",
+      "canonical_name": "Gyokuu",
+      "name": "Gyokuu",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Casual & Seafood",
+      "cuisine": "Japanese",
+      "neighborhood": "Pyrmont / Blackwattle Bay",
+      "address": "New Sydney Fish Market, 1 Bridge Rd, Pyrmont NSW 2009",
+      "lat": -33.87428,
+      "lng": 151.190768,
+      "dist_km": 0.83,
+      "walk_min": 13,
+      "transit_label": "13m walk / 5m Uber",
+      "tips": "@ananyaaiml lunch pick at the new Sydney Fish Market: fresh Japanese sashimi and oysters by the dozen.",
+      "price": "$$",
+      "handles": [
+        {
+          "handle": "@ananyaaiml",
+          "url": "https://x.com/ananyaaiml/status/2128767576196915236"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@ananyaaiml",
+          "platform": "x",
+          "url": "https://x.com/ananyaaiml/status/2128767576196915236"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Gyokuu"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.874280,151.190768",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874280,151.190768&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874280,151.190768&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.874280,151.190768&q=Gyokuu"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "kajiken",
       "canonical_name": "Kajiken",
       "name": "Kajiken",
@@ -3962,6 +4761,51 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney"
+    },
+    {
+      "id": "outta-coffee",
+      "canonical_name": "Outta Coffee",
+      "name": "Outta Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Haymarket",
+      "address": "Ground Floor, 17 Valentine St, Haymarket NSW 2000",
+      "lat": -33.881942,
+      "lng": 151.204068,
+      "dist_km": 0.85,
+      "walk_min": 13,
+      "transit_label": "13m walk / 5m Uber",
+      "tips": "@rene3zhang top pick right near ICC/Haymarket on Valentine St — compact specialty espresso & matcha bar.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Outta Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.881942,151.204068",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881942,151.204068&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.881942,151.204068&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.881942,151.204068&q=Outta%20Coffee"
+      },
       "city": "sydney"
     },
     {
@@ -4148,116 +4992,50 @@
       "city": "sydney"
     },
     {
-      "id": "skittle-lane",
-      "canonical_name": "Skittle Lane",
-      "name": "Skittle Lane",
+      "id": "pj-obriens",
+      "canonical_name": "P.J. O'Brien's",
+      "name": "P.J. O'Brien's",
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "category": "Coffee & Cafes",
+      "category": "Pubs & Wine Bars",
+      "cuisine": "Pubs & Wine Bars",
       "neighborhood": "CBD",
-      "address": "40 King St, Sydney NSW 2000",
-      "lat": -33.868654,
-      "lng": 151.204802,
-      "dist_km": 0.87,
+      "address": "57 King St, Sydney NSW 2000",
+      "lat": -33.868848,
+      "lng": 151.205421,
+      "dist_km": 0.88,
       "walk_min": 14,
-      "transit_label": "14m walk from ICC",
-      "tips": "Well-known specialty coffee roaster/bar tucked into the CBD (King St).",
+      "transit_label": "14m walk / 6m Uber",
+      "tips": "@tomau1704 Sydney local tip: 10-min walk from ICC on King St for a $28.50 Sunday roast, proper pints, and zero DJs.",
+      "price": "$$",
       "handles": [
         {
-          "handle": "@SenpieEth",
-          "url": "https://x.com/SenpieEth/status/2127447573505913145"
+          "handle": "@tomau1704",
+          "url": "https://x.com/tomau1704/status/2129386357202239856"
         }
       ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.868654,151.204802",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868654,151.204802&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868654,151.204802&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.868654,151.204802&q=Skittle%20Lane",
-        "tiktok_search": "https://www.tiktok.com/search?q=Skittle%20Lane%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Skittle%20Lane%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Skittle%20Lane%2040%20King%20St%2C%20Sydney%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Skittle Lane",
-        "Skittle Lane coffee"
+      "creators": [
+        {
+          "handle": "@tomau1704",
+          "platform": "x",
+          "url": "https://x.com/tomau1704/status/2129386357202239856"
+        }
       ],
-      "cuisine": "Coffee & Brunch",
       "sources": [
         "x"
       ],
-      "creators": [
-        {
-          "handle": "@SenpieEth",
-          "platform": "x",
-          "url": "https://x.com/SenpieEth/status/2127447573505913145"
-        }
-      ],
-      "city": "sydney"
-    },
-    {
-      "id": "sydney-common",
-      "canonical_name": "Sydney Common",
-      "name": "Sydney Common",
-      "category": "Steak & Bistro",
-      "cuisine": "Steakhouse & Grill",
-      "neighborhood": "Sydney CBD",
-      "address": "161 Elizabeth St, Sydney NSW 2000",
-      "lat": -33.8712,
-      "lng": 151.2097,
-      "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
-      "price": "$$$",
-      "google_rating": 4.5,
-      "google_reviews": 520,
-      "google_reviews_label": "520",
-      "sentiment_score": 89,
-      "sentiment_label": "Highly Rated",
-      "pros": [
-        "Hyde Park dining room views",
-        "wood-fired steaks & seafood",
-        "active EatClub CBD partner"
-      ],
-      "sources": [
-        "deal",
-        "instagram",
-        "tiktok"
-      ],
-      "instagram_handle": "sydneycommonrestaurant",
-      "deal": {
-        "platforms": [
-          "eatclub"
-        ],
-        "badge": "EatClub Partner",
-        "detail": "Featured on EatClub Sydney CBD for off-peak wood-fired dining discounts.",
-        "url": "https://eatclub.com.au/sydney/cbd"
-      },
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
-      "booking_provider": "EatClub",
-      "rank": null,
-      "tier": "single",
-      "citations": 1,
-      "dist_km": 1.02,
-      "walk_min": 14,
-      "transit_label": "14m walk from ICC",
-      "handles": [],
-      "creators": [
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
-        }
+      "match_terms": [
+        "P.J. O'Brien's",
+        "PJ O'Brien's",
+        "PJ O'Briens"
       ],
       "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871200,151.209700&travelmode=walking",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.868848,151.205421",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868848,151.205421&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868848,151.205421&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.868848,151.205421&q=P.J.%20O%27Brien%27s"
       },
-      "match_terms": [
-        "Sydney Common",
-        "Sydney Common"
-      ],
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -4303,6 +5081,52 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882941,151.203549&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.882941,151.203549&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.882941,151.203549&q=1915%20Lanzhou%20Beef%20Noodles"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "gumption",
+      "canonical_name": "Gumption by Coffee Alchemy",
+      "name": "Gumption by Coffee Alchemy",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "CBD",
+      "address": "Shop 11, The Strand Arcade, 412-414 George St, Sydney NSW 2000",
+      "lat": -33.869389,
+      "lng": 151.20763,
+      "dist_km": 0.98,
+      "walk_min": 15,
+      "transit_label": "15m walk / 6m Uber",
+      "tips": "@matthewcanham pick inside historic Strand Arcade: Marrickville's Coffee Alchemy flagship bar famous for batch brew and espresso.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@matthewcanham",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@matthewcanham",
+          "platform": "x",
+          "url": "https://x.com/matthewcanham/status/2127790869659165105"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Gumption",
+        "Gumption by Coffee Alchemy"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.869389,151.207630",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869389,151.207630&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869389,151.207630&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.869389,151.207630&q=Gumption%20by%20Coffee%20Alchemy"
       },
       "city": "sydney"
     },
@@ -4848,15 +5672,9 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "sources": [
-        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -4868,7 +5686,6 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868989,151.209002&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868989,151.209002&q=Osteria%20Luna"
       },
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -4908,9 +5725,9 @@
       "cuisine": "French & Italian",
       "tiktok_buzz": "Surry Hills retro Roman pasta hotspot famous across Sydney TikTok & IG.",
       "sources": [
-        "instagram",
+        "x",
         "tiktok",
-        "x"
+        "instagram"
       ],
       "creators": [
         {
@@ -4927,11 +5744,6 @@
           "handle": "@eatwithbebe",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.5,
@@ -4947,7 +5759,6 @@
       "watch_out": "Very hard to snag a reservation (book weeks ahead) and tightly packed subterranean seating",
       "recent_review_summary": "Guests praise the soulful pasta dishes, addictive truffle-butter focaccia, and buzzy neighborhood charm, noting reservations disappear almost instantly.",
       "price": "$$$",
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -5131,54 +5942,6 @@
       "city": "sydney"
     },
     {
-      "id": "bourke-street-bakery",
-      "canonical_name": "Bourke Street Bakery",
-      "name": "Bourke Street Bakery",
-      "rank": null,
-      "tier": "single",
-      "citations": 1,
-      "category": "Brunch & Bakeries",
-      "neighborhood": "Barangaroo",
-      "address": "2/100 Barangaroo Ave (Mercantile Walk), Barangaroo NSW 2000",
-      "lat": -33.864561,
-      "lng": 151.201435,
-      "dist_km": 1.19,
-      "walk_min": 19,
-      "transit_label": "8m Uber / 19m walk",
-      "tips": "Iconic Sydney artisan bakery (Barangaroo branch is close to ICC; original in Surry Hills). Must-order: Chicken Empanada Sausage Roll.",
-      "handles": [
-        {
-          "handle": "@poetential",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.864561,151.201435",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864561,151.201435&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.864561,151.201435&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.864561,151.201435&q=Bourke%20Street%20Bakery",
-        "tiktok_search": "https://www.tiktok.com/search?q=Bourke%20Street%20Bakery%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Bourke%20Street%20Bakery%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bourke%20Street%20Bakery%202/100%20Barangaroo%20Ave%20%28Mercantile%20Walk%29%2C%20Barangaroo%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Bourke Street Bakery",
-        "Bourke Street Bakery, Barangaroo"
-      ],
-      "cuisine": "Bakery & Croissants",
-      "sources": [
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@poetential",
-          "platform": "x",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        }
-      ],
-      "city": "sydney"
-    },
-    {
       "id": "mamuki-bake-bar",
       "canonical_name": "MaMUKI Bake Bar",
       "name": "MaMUKI Bake Bar",
@@ -5323,6 +6086,51 @@
       "city": "sydney"
     },
     {
+      "id": "kiddo-coffee",
+      "canonical_name": "Kiddo Coffee",
+      "name": "Kiddo Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Surry Hills",
+      "address": "84 Mary St, Surry Hills NSW 2010",
+      "lat": -33.883343,
+      "lng": 151.209384,
+      "dist_km": 1.27,
+      "walk_min": 20,
+      "transit_label": "20m walk / 8m Uber",
+      "tips": "@rene3zhang Surry Hills pick on Mary St for neighborhood specialty coffee.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Kiddo Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.883343,151.209384",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883343,151.209384&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883343,151.209384&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.883343,151.209384&q=Kiddo%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "pool-club-at-ivy",
       "canonical_name": "Pool Club at Ivy",
       "name": "Pool Club at Ivy",
@@ -5371,51 +6179,49 @@
       "city": "sydney"
     },
     {
-      "id": "jibbi",
-      "canonical_name": "Jibbi",
-      "name": "Jibbi",
+      "id": "tobys-estate-chippendale",
+      "canonical_name": "Toby's Estate",
+      "name": "Toby's Estate",
       "rank": null,
       "tier": "single",
       "citations": 1,
       "category": "Coffee & Cafes",
-      "neighborhood": "Surry Hills",
-      "address": "Shop 2, 216-224 Commonwealth St, Surry Hills NSW 2010",
-      "lat": -33.883517,
-      "lng": 151.210115,
-      "dist_km": 1.33,
-      "walk_min": 21,
-      "transit_label": "9m Uber / 21m walk",
-      "tips": "Surry Hills specialty cafe known for both coffee and matcha; ask for an off-menu 'magic'.",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Chippendale",
+      "address": "32-36 City Rd, Chippendale NSW 2008",
+      "lat": -33.885687,
+      "lng": 151.194624,
+      "dist_km": 1.26,
+      "walk_min": 20,
+      "transit_label": "20m walk / 8m Uber",
+      "tips": "@Zijian200021 NeurIPS Survival Guide pick: iconic Chippendale flagship roastery previously ranked world's best coffee shop.",
+      "price": "$",
       "handles": [
         {
-          "handle": "@ptuls",
-          "url": "https://x.com/ptuls/status/2126974570330780089"
+          "handle": "@Zijian200021",
+          "url": "https://x.com/Zijian200021/status/2128769193076314581"
         }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.883517,151.210115",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883517,151.210115&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883517,151.210115&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.883517,151.210115&q=Jibbi",
-        "tiktok_search": "https://www.tiktok.com/search?q=Jibbi%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Jibbi%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Jibbi%20Shop%202%2C%20216-224%20Commonwealth%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
-      },
-      "match_terms": [
-        "Jibbi",
-        "Jibbi, Surry Hills"
-      ],
-      "cuisine": "Coffee & Brunch",
-      "sources": [
-        "x"
       ],
       "creators": [
         {
-          "handle": "@ptuls",
+          "handle": "@Zijian200021",
           "platform": "x",
-          "url": "https://x.com/ptuls/status/2126974570330780089"
+          "url": "https://x.com/Zijian200021/status/2128769193076314581"
         }
       ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Toby's Estate",
+        "Tobys Estate"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.885687,151.194624",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885687,151.194624&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.885687,151.194624&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.885687,151.194624&q=Toby%27s%20Estate"
+      },
       "city": "sydney"
     },
     {
@@ -5686,7 +6492,6 @@
       ],
       "cuisine": "Pubs & Wine Bars",
       "sources": [
-        "tiktok",
         "x"
       ],
       "creators": [
@@ -5694,11 +6499,6 @@
           "handle": "@Ladybumblebee37",
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.5,
@@ -5714,7 +6514,6 @@
       "watch_out": "Intimate Surry Hills room fills up fast for dinner; best enjoyed sharing small plates with wine",
       "recent_review_summary": "Locals love the relaxed yet electric atmosphere, genuinely friendly service, sharp wine list, and inventive savory snacks on Albion Street.",
       "price": "$$$",
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -6008,6 +6807,52 @@
       "city": "sydney"
     },
     {
+      "id": "mecca-coffee",
+      "canonical_name": "Mecca Coffee",
+      "name": "Mecca Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Darlinghurst / Alexandria",
+      "address": "Shop 11, 90 Oxford St (via Foley St), Darlinghurst NSW 2010",
+      "lat": -33.878866,
+      "lng": 151.214749,
+      "dist_km": 1.45,
+      "walk_min": 23,
+      "transit_label": "23m walk / 10m Uber",
+      "tips": "@rene3zhang top pick (Foley St lane off Oxford St, plus Alexandria roastery) — pioneering Sydney specialty roaster.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Mecca Coffee",
+        "Mecca Foley St"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878866,151.214749",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878866,151.214749&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878866,151.214749&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878866,151.214749&q=Mecca%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "theeca",
       "canonical_name": "Theeca",
       "name": "Theeca",
@@ -6044,7 +6889,6 @@
       ],
       "cuisine": "Coffee & Brunch",
       "sources": [
-        "tiktok",
         "x"
       ],
       "creators": [
@@ -6052,14 +6896,8 @@
           "handle": "@raealisa",
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -6182,6 +7020,51 @@
       "city": "sydney"
     },
     {
+      "id": "sample-coffee",
+      "canonical_name": "Sample Coffee",
+      "name": "Sample Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Surry Hills",
+      "address": "118 Devonshire St, Surry Hills NSW 2010",
+      "lat": -33.886724,
+      "lng": 151.209137,
+      "dist_km": 1.55,
+      "walk_min": 24,
+      "transit_label": "24m walk / 10m Uber",
+      "tips": "@rene3zhang Surry Hills pick (Devonshire St, also in St Peters): beloved Sydney specialty roaster & espresso bar.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Sample Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.886724,151.209137",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886724,151.209137&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886724,151.209137&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.886724,151.209137&q=Sample%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "banksia-bakehouse",
       "canonical_name": "Banksia Bakehouse",
       "name": "Banksia Bakehouse",
@@ -6239,76 +7122,6 @@
       "watch_out": "Very limited seating (mainly takeaway for CBD office crowds) and premium pastry prices",
       "recent_review_summary": "Customers consistently praise the pastry artistry, crisp pies, and inventive sweet creations at Grosvenor Place, calling it one of the CBD's most reliable bakery stops.",
       "price": "$$",
-      "city": "sydney"
-    },
-    {
-      "id": "humble-bakery",
-      "canonical_name": "Humble Bakery",
-      "name": "Humble Bakery",
-      "rank": null,
-      "tier": "single",
-      "citations": 1,
-      "category": "Brunch & Bakeries",
-      "cuisine": "Bakery & Croissants",
-      "neighborhood": "Surry Hills",
-      "address": "Shop 2, 50 Holt St, Surry Hills NSW 2010",
-      "lat": -33.88651,
-      "lng": 151.20937,
-      "dist_km": 1.54,
-      "walk_min": 25,
-      "transit_label": "9m Uber / 25m walk",
-      "tips": "Porteno team's viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls. Also at Kent St CBD with modern takes on lamingtons.",
-      "handles": [
-        {
-          "handle": "@PrinceofCross",
-          "url": "https://x.com/PrinceofCross/status/2127170938500489419"
-        }
-      ],
-      "sources": [
-        "tiktok",
-        "instagram",
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@broadsheet_syd",
-          "platform": "instagram"
-        },
-        {
-          "handle": "@eatwithbebe",
-          "platform": "tiktok"
-        },
-        {
-          "handle": "@PrinceofCross",
-          "platform": "x",
-          "url": "https://x.com/PrinceofCross/status/2127170938500489419"
-        }
-      ],
-      "google_rating": 4.4,
-      "google_reviews": 560,
-      "google_reviews_label": "560",
-      "sentiment_score": 91,
-      "sentiment_label": "Cult Bakery",
-      "pros": [
-        "viral pink finger bun",
-        "LP's sausage rolls"
-      ],
-      "watch_out": "Popular items sell out by early afternoon",
-      "recent_review_summary": "Fans praise the nostalgic pink-iced finger buns with slabs of salted butter and loaded lunch sandwiches.",
-      "price": "$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.886510,151.209370",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886510,151.209370&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886510,151.209370&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.886510,151.209370&q=Humble%20Bakery",
-        "tiktok_search": "https://www.tiktok.com/search?q=Humble%20Bakery%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Humble%20Bakery%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Humble%20Bakery%20Shop%202%2C%2050%20Holt%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
-      },
-      "match_terms": [
-        "Humble Bakery",
-        "Humble Bakery"
-      ],
       "city": "sydney"
     },
     {
@@ -6406,15 +7219,9 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "sources": [
-        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -6427,7 +7234,71 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863253,151.210911&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.863253,151.210911&q=Neptune%27s%20Grotto"
       },
-      "hot_30d": true,
+      "city": "sydney"
+    },
+    {
+      "id": "bills-surry-hills",
+      "canonical_name": "bills Surry Hills",
+      "name": "bills Surry Hills",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Surry Hills",
+      "address": "355 Crown St, Surry Hills NSW 2010",
+      "lat": -33.88425,
+      "lng": 151.21435,
+      "dist_km": 1.69,
+      "walk_min": 27,
+      "transit_label": "10m Uber / 16m transit",
+      "tips": "Birthplace of Sydney's ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.",
+      "handles": [],
+      "sources": [
+        "instagram",
+        "eatclub"
+      ],
+      "creators": [
+        {
+          "handle": "@concreteplayground",
+          "platform": "instagram"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 3200,
+      "google_reviews_label": "3.2k",
+      "sentiment_score": 89,
+      "sentiment_label": "Brunch Icon",
+      "pros": [
+        "ricotta hotcakes + honeycomb butter",
+        "EatClub partner"
+      ],
+      "watch_out": "Weekend brunch queues",
+      "recent_review_summary": "Visitors and locals still rate Bill Granger's airy Crown St room for iconic hotcakes and scrambled eggs.",
+      "price": "$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.884250,151.214350",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884250,151.214350&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884250,151.214350&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.884250,151.214350&q=bills%20Surry%20Hills",
+        "tiktok_search": "https://www.tiktok.com/search?q=bills%20Surry%20Hills%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22bills%20Surry%20Hills%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=bills%20Surry%20Hills%20355%20Crown%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
+      },
+      "match_terms": [
+        "bills Surry Hills",
+        "bills Surry Hills"
+      ],
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Listed on EatClub Sydney Surry Hills for dynamic off-peak percentage-off offers.",
+        "url": "https://eatclub.com.au/sydney"
+      },
+      "booking_provider": "bills Reservations",
+      "booking_url": "https://www.bills.com.au/sydney/surry-hills",
       "city": "sydney"
     },
     {
@@ -6467,7 +7338,6 @@
       ],
       "cuisine": "French & Italian",
       "sources": [
-        "tiktok",
         "x"
       ],
       "creators": [
@@ -6475,14 +7345,8 @@
           "handle": "@justiinqin",
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -6531,6 +7395,51 @@
       "city": "sydney"
     },
     {
+      "id": "overflow-room",
+      "canonical_name": "Overflow Room",
+      "name": "Overflow Room",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Surry Hills",
+      "address": "2/1 Marys Pl, Surry Hills NSW 2010",
+      "lat": -33.883386,
+      "lng": 151.216501,
+      "dist_km": 1.8,
+      "walk_min": 28,
+      "transit_label": "28m walk / 12m Uber",
+      "tips": "@rene3zhang top pick tucked on Marys Pl in Surry Hills for thoughtful single-origin espresso and filter coffee.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Overflow Room"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.883386,151.216501",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883386,151.216501&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883386,151.216501&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.883386,151.216501&q=Overflow%20Room"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "armorica",
       "canonical_name": "Armorica",
       "name": "Armorica",
@@ -6567,7 +7476,6 @@
       ],
       "cuisine": "French & Italian",
       "sources": [
-        "tiktok",
         "x"
       ],
       "creators": [
@@ -6575,14 +7483,8 @@
           "handle": "@justiinqin",
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
-        },
-        {
-          "handle": "@p0stman.pat",
-          "platform": "tiktok",
-          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
-      "hot_30d": true,
       "city": "sydney"
     },
     {
@@ -6770,54 +7672,6 @@
           "handle": "@cminehan",
           "platform": "x",
           "url": "https://x.com/cminehan/status/2127282546887250284"
-        }
-      ],
-      "city": "sydney"
-    },
-    {
-      "id": "artificer",
-      "canonical_name": "Artificer",
-      "name": "Artificer",
-      "rank": null,
-      "tier": "single",
-      "citations": 1,
-      "category": "Coffee & Cafes",
-      "neighborhood": "Surry Hills",
-      "address": "547 Bourke St (cnr Phelps St), Surry Hills NSW 2010",
-      "lat": -33.887169,
-      "lng": 151.215205,
-      "dist_km": 1.95,
-      "walk_min": 31,
-      "transit_label": "10m Uber / 18m transit",
-      "tips": "Minimalist specialty coffee bar in Surry Hills; ask for an off-menu 'magic' (double ristretto with steamed milk).",
-      "handles": [
-        {
-          "handle": "@ptuls",
-          "url": "https://x.com/ptuls/status/2126974570330780089"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.887169,151.215205",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887169,151.215205&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.887169,151.215205&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.887169,151.215205&q=Artificer",
-        "tiktok_search": "https://www.tiktok.com/search?q=Artificer%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Artificer%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Artificer%20547%20Bourke%20St%20%28cnr%20Phelps%20St%29%2C%20Surry%20Hills%20NSW%202010%20reviews"
-      },
-      "match_terms": [
-        "Artificer",
-        "Artificer, Surry Hills"
-      ],
-      "cuisine": "Coffee & Brunch",
-      "sources": [
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@ptuls",
-          "platform": "x",
-          "url": "https://x.com/ptuls/status/2126974570330780089"
         }
       ],
       "city": "sydney"
@@ -7157,6 +8011,52 @@
       "city": "sydney"
     },
     {
+      "id": "pina-potts-point",
+      "canonical_name": "Pina",
+      "name": "Pina",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Potts Point",
+      "address": "Shop 4, 29 Orwell St, Potts Point NSW 2011",
+      "lat": -33.871968,
+      "lng": 151.22369,
+      "dist_km": 2.24,
+      "walk_min": 35,
+      "transit_label": "35m walk / 15m Uber",
+      "tips": "@rene3zhang top pick on Orwell St, Potts Point: acclaimed sunny cafe famed for scrambled eggs, seasonal plates & coffee.",
+      "price": "$$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Pina",
+        "Pina Potts Point"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.871968,151.223690",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871968,151.223690&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871968,151.223690&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.871968,151.223690&q=Pina"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "iki-dining",
       "canonical_name": "IKI Dining",
       "name": "IKI Dining",
@@ -7202,6 +8102,52 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney"
+    },
+    {
+      "id": "kaska-darlinghurst",
+      "canonical_name": "KASKA Eatery & Cafe",
+      "name": "KASKA Eatery & Cafe",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Darlinghurst",
+      "address": "19A Boundary St, Darlinghurst NSW 2010",
+      "lat": -33.878704,
+      "lng": 151.224653,
+      "dist_km": 2.34,
+      "walk_min": 37,
+      "transit_label": "37m walk / 16m Uber",
+      "tips": "@rene3zhang Darlinghurst brunch & specialty coffee pick on Boundary St.",
+      "price": "$$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "KASKA Eatery & Cafe",
+        "KASKA"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878704,151.224653",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878704,151.224653&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878704,151.224653&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878704,151.224653&q=KASKA%20Eatery%20%26%20Cafe"
+      },
       "city": "sydney"
     },
     {
@@ -7300,6 +8246,97 @@
       "city": "sydney"
     },
     {
+      "id": "funkis-koket",
+      "canonical_name": "Funkis Köket",
+      "name": "Funkis Köket",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Paddington",
+      "address": "202 Oxford St, Paddington NSW 2021",
+      "lat": -33.884643,
+      "lng": 151.225096,
+      "dist_km": 2.57,
+      "walk_min": 40,
+      "transit_label": "40m walk / 17m Uber",
+      "tips": "@rene3zhang Paddington pick: Scandinavian-inspired cafe & fika plates on Oxford St.",
+      "price": "$$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Funkis Köket",
+        "Funkis Koket"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.884643,151.225096",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884643,151.225096&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884643,151.225096&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.884643,151.225096&q=Funkis%20K%C3%B6ket"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "september-cafe",
+      "canonical_name": "September Cafe",
+      "name": "September Cafe",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Darlinghurst",
+      "address": "27 Boundary St, Darlinghurst NSW 2010",
+      "lat": -33.878824,
+      "lng": 151.226709,
+      "dist_km": 2.53,
+      "walk_min": 40,
+      "transit_label": "40m walk / 17m Uber",
+      "tips": "@rene3zhang Darlinghurst pick on Boundary St for specialty coffee & pastries.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "September Cafe"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878824,151.226709",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878824,151.226709&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878824,151.226709&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878824,151.226709&q=September%20Cafe"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "el-jannah",
       "canonical_name": "El Jannah",
       "name": "El Jannah",
@@ -7344,6 +8381,51 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney"
+    },
+    {
+      "id": "one-another-newtown",
+      "canonical_name": "One Another",
+      "name": "One Another",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Newtown",
+      "address": "131 Wilson St, Newtown NSW 2042",
+      "lat": -33.895533,
+      "lng": 151.184735,
+      "dist_km": 2.65,
+      "walk_min": 41,
+      "transit_label": "41m walk / 17m Uber",
+      "tips": "@rene3zhang Newtown neighborhood specialty coffee & toastie spot on Wilson St.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "One Another"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.895533,151.184735",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.895533,151.184735&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.895533,151.184735&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.895533,151.184735&q=One%20Another"
+      },
       "city": "sydney"
     },
     {
@@ -7394,54 +8476,6 @@
       "google_rating": 4.6,
       "google_reviews": 800,
       "google_reviews_label": "800",
-      "city": "sydney"
-    },
-    {
-      "id": "tokyo-lamington",
-      "canonical_name": "Tokyo Lamington",
-      "name": "Tokyo Lamington",
-      "rank": null,
-      "tier": "single",
-      "citations": 1,
-      "category": "Desserts & Pastries",
-      "neighborhood": "Newtown",
-      "address": "277 Australia St, Newtown NSW 2042",
-      "lat": -33.896999,
-      "lng": 151.178425,
-      "dist_km": 3.12,
-      "walk_min": 50,
-      "transit_label": "14m Uber / 24m transit",
-      "tips": "Creative Japanese-Australian twists on the classic lamington in Newtown (visitor shortlist item).",
-      "handles": [
-        {
-          "handle": "@SenpieEth",
-          "url": "https://x.com/SenpieEth/status/2127447573505913145"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.896999,151.178425",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.896999,151.178425&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.896999,151.178425&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.896999,151.178425&q=Tokyo%20Lamington",
-        "tiktok_search": "https://www.tiktok.com/search?q=Tokyo%20Lamington%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Tokyo%20Lamington%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Tokyo%20Lamington%20277%20Australia%20St%2C%20Newtown%20NSW%202042%20reviews"
-      },
-      "match_terms": [
-        "Tokyo Lamington",
-        "@TokyoLamington & the Bakery"
-      ],
-      "cuisine": "Gelato & Desserts",
-      "sources": [
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@SenpieEth",
-          "platform": "x",
-          "url": "https://x.com/SenpieEth/status/2127447573505913145"
-        }
-      ],
       "city": "sydney"
     },
     {
@@ -7509,6 +8543,51 @@
       "watch_out": "Destination fine-dining price tag and requires booking well in advance",
       "recent_review_summary": "Diners widely celebrate Josh Niland's flagship as one of Australia's most original fine-dining rooms, praising its flawless seafood aging and deeply knowledgeable staff.",
       "price": "$$$$",
+      "city": "sydney"
+    },
+    {
+      "id": "soulmate-coffee",
+      "canonical_name": "Soulmate Coffee",
+      "name": "Soulmate Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Newtown",
+      "address": "39 Phillip St, Newtown NSW 2042",
+      "lat": -33.897606,
+      "lng": 151.173473,
+      "dist_km": 3.47,
+      "walk_min": 54,
+      "transit_label": "54m walk / 22m Uber",
+      "tips": "@rene3zhang Newtown corner cafe famous for coffee and creative brunch sandwiches.",
+      "price": "$$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Soulmate Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.897606,151.173473",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.897606,151.173473&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.897606,151.173473&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.897606,151.173473&q=Soulmate%20Coffee"
+      },
       "city": "sydney"
     },
     {
@@ -7676,6 +8755,141 @@
       "city": "sydney"
     },
     {
+      "id": "superfreak",
+      "canonical_name": "Superfreak",
+      "name": "Superfreak",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Marrickville",
+      "address": "333A Enmore Rd, Marrickville NSW 2204",
+      "lat": -33.90263,
+      "lng": 151.169189,
+      "dist_km": 4.15,
+      "walk_min": 65,
+      "transit_label": "65m walk / 22m Uber",
+      "tips": "@rene3zhang Inner West pick on Enmore Rd in Marrickville.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Superfreak"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.902630,151.169189",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.902630,151.169189&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.902630,151.169189&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.902630,151.169189&q=Superfreak"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "deluca-coffee",
+      "canonical_name": "Deluca Coffee",
+      "name": "Deluca Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Marrickville",
+      "address": "5 Denby St, Marrickville NSW 2204",
+      "lat": -33.903819,
+      "lng": 151.165923,
+      "dist_km": 4.46,
+      "walk_min": 70,
+      "transit_label": "70m walk / 22m Uber",
+      "tips": "@rene3zhang Inner West roastery & cafe pick on Denby St, Marrickville.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Deluca Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.903819,151.165923",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.903819,151.165923&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.903819,151.165923&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.903819,151.165923&q=Deluca%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "double-tap-coffee",
+      "canonical_name": "Double Tap Coffee",
+      "name": "Double Tap Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Marrickville",
+      "address": "54 Smith St, Marrickville NSW 2204",
+      "lat": -33.907214,
+      "lng": 151.167265,
+      "dist_km": 4.65,
+      "walk_min": 73,
+      "transit_label": "73m walk / 22m Uber",
+      "tips": "@rene3zhang Inner West coffee pick on Smith St, Marrickville.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Double Tap Coffee"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.907214,151.167265",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.907214,151.167265&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.907214,151.167265&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.907214,151.167265&q=Double%20Tap%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
       "id": "frangos",
       "canonical_name": "Frangos",
       "name": "Frangos",
@@ -7723,51 +8937,186 @@
       "city": "sydney"
     },
     {
-      "id": "algorithm",
-      "canonical_name": "Algorithm",
-      "name": "Algorithm",
+      "id": "sonoma-bakery",
+      "canonical_name": "Sonoma Bakery",
+      "name": "Sonoma Bakery",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Bakery & Croissants",
+      "neighborhood": "Alexandria",
+      "address": "32 Birmingham St, Alexandria NSW 2015",
+      "lat": -33.920674,
+      "lng": 151.195899,
+      "dist_km": 5.07,
+      "walk_min": 79,
+      "transit_label": "79m walk / 22m Uber",
+      "tips": "@rene3zhang pick: cult Sydney sourdough bakery & cafe in Alexandria (plus Glebe/Waterloo/Paddington outposts).",
+      "price": "$$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Sonoma Bakery",
+        "Sonoma"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.920674,151.195899",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.920674,151.195899&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.920674,151.195899&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.920674,151.195899&q=Sonoma%20Bakery"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "ona-coffee-marrickville",
+      "canonical_name": "ONA Coffee",
+      "name": "ONA Coffee",
       "rank": null,
       "tier": "single",
       "citations": 1,
       "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
       "neighborhood": "Marrickville",
-      "address": "109 Marrickville Rd, Marrickville NSW 2204",
-      "lat": -33.912584,
-      "lng": 151.160975,
-      "dist_km": 5.48,
-      "walk_min": 88,
-      "transit_label": "20m Uber / 36m transit",
-      "tips": "Specialty coffee spot in Marrickville with a fitting name for NeurIPS attendees: order the Rhythm coffee.",
+      "address": "140 Marrickville Rd, Marrickville NSW 2204",
+      "lat": -33.913364,
+      "lng": 151.161576,
+      "dist_km": 5.51,
+      "walk_min": 86,
+      "transit_label": "86m walk / 22m Uber",
+      "tips": "@anthonydever pick: flagship Marrickville warehouse cafe by world barista champion Sasa Sestic with rare reserve pours.",
+      "price": "$",
       "handles": [
         {
-          "handle": "@poetential",
-          "url": "https://x.com/poetential/status/2126807290456191299"
+          "handle": "@anthonydever",
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
         }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.912584,151.160975",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.912584,151.160975&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.912584,151.160975&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.912584,151.160975&q=Algorithm",
-        "tiktok_search": "https://www.tiktok.com/search?q=Algorithm%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Algorithm%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Algorithm%20109%20Marrickville%20Rd%2C%20Marrickville%20NSW%202204%20reviews"
-      },
-      "match_terms": [
-        "Algorithm",
-        "Algorithm, Marrickville"
-      ],
-      "cuisine": "Coffee & Brunch",
-      "sources": [
-        "x"
       ],
       "creators": [
         {
-          "handle": "@poetential",
+          "handle": "@anthonydever",
           "platform": "x",
-          "url": "https://x.com/poetential/status/2126807290456191299"
+          "url": "https://x.com/anthonydever/status/2128970121146499498"
         }
       ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "ONA Coffee",
+        "ONA Coffee Marrickville"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.913364,151.161576",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.913364,151.161576&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.913364,151.161576&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.913364,151.161576&q=ONA%20Coffee"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "only-coffee-project",
+      "canonical_name": "Only Coffee Project",
+      "name": "Only Coffee Project",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Crows Nest / North Sydney",
+      "address": "Shop 2/118 Willoughby Rd, Crows Nest NSW 2065",
+      "lat": -33.82429,
+      "lng": 151.200632,
+      "dist_km": 5.66,
+      "walk_min": 88,
+      "transit_label": "88m walk / 22m Uber",
+      "tips": "@kevin_jy_lu specialty coffee pick on the Lower North Shore; minimalist multi-roaster espresso and filter bar.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@kevin_jy_lu",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@kevin_jy_lu",
+          "platform": "x",
+          "url": "https://x.com/kevin_jy_lu/status/2128270009860550691"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Only Coffee Project"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.824290,151.200632",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.824290,151.200632&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.824290,151.200632&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.824290,151.200632&q=Only%20Coffee%20Project"
+      },
+      "city": "sydney"
+    },
+    {
+      "id": "sit-marrickville",
+      "canonical_name": "SIT",
+      "name": "SIT",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Marrickville",
+      "address": "387 Illawarra Rd, Marrickville NSW 2204",
+      "lat": -33.914982,
+      "lng": 151.152292,
+      "dist_km": 6.22,
+      "walk_min": 97,
+      "transit_label": "97m walk / 22m Uber",
+      "tips": "@rene3zhang Marrickville coffee pick on Illawarra Rd.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "SIT Marrickville",
+        "SIT Illawarra"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.914982,151.152292",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.914982,151.152292&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.914982,151.152292&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.914982,151.152292&q=SIT"
+      },
       "city": "sydney"
     },
     {
@@ -7816,6 +9165,51 @@
           "url": "https://x.com/dysontom/status/2127707735907299696"
         }
       ],
+      "city": "sydney"
+    },
+    {
+      "id": "my-flower-man",
+      "canonical_name": "My Flower Man",
+      "name": "My Flower Man",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Bondi",
+      "address": "32A Fletcher St, Bondi NSW 2026",
+      "lat": -33.89768,
+      "lng": 151.273687,
+      "dist_km": 7.27,
+      "walk_min": 114,
+      "transit_label": "114m walk / 22m Uber",
+      "tips": "@rene3zhang top Bondi pick: neighborhood cafe & florals on Fletcher St.",
+      "price": "$",
+      "handles": [
+        {
+          "handle": "@rene3zhang",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@rene3zhang",
+          "platform": "x",
+          "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "My Flower Man"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.897680,151.273687",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.897680,151.273687&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.897680,151.273687&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.897680,151.273687&q=My%20Flower%20Man"
+      },
       "city": "sydney"
     },
     {
@@ -8249,6 +9643,63 @@
       "match_terms": [
         "Tiva",
         "Tiva"
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "sydney-common",
+      "canonical_name": "Sydney Common",
+      "name": "Sydney Common",
+      "category": "Steak & Bistro",
+      "cuisine": "Steakhouse & Grill",
+      "neighborhood": "Sydney CBD",
+      "address": "161 Elizabeth St, Sydney NSW 2000",
+      "lat": -33.8712,
+      "lng": 151.2097,
+      "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
+      "price": "$$$",
+      "google_rating": 4.5,
+      "google_reviews": 520,
+      "google_reviews_label": "520",
+      "sentiment_score": 89,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "Hyde Park dining room views",
+        "wood-fired steaks & seafood",
+        "active EatClub CBD partner"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "sydneycommonrestaurant",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Featured on EatClub Sydney CBD for off-peak wood-fired dining discounts.",
+        "url": "https://eatclub.com.au/sydney/cbd"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 0,
+      "dist_km": 1.02,
+      "walk_min": 14,
+      "transit_label": "14m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871200,151.209700&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
+      },
+      "match_terms": [
+        "Sydney Common",
+        "Sydney Common"
       ],
       "city": "sydney"
     },

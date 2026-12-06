@@ -47,7 +47,9 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_venueId", ["venueId"])
-    .index("by_venue_external", ["venueId", "externalId"]),
+    .index("by_venue_external", ["venueId", "externalId"])
+    .index("by_venue_user", ["venueId", "addedByUserId"])
+    .index("by_user_created", ["addedByUserId", "createdAt"]),
 
   // Daily indexed best reviews for still-open venues
   venueReviews: defineTable({
@@ -138,7 +140,9 @@ export default defineSchema({
     caption: v.string(),
     vibeTag: v.string(),
     createdAt: v.number()
-  }).index("by_createdAt", ["createdAt"]),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_user_created", ["userId", "createdAt"]),
 
   // Timeleft-style NeurIPS Week Table Drops
   tableDrops: defineTable({
@@ -178,6 +182,7 @@ export default defineSchema({
     .index("by_venueId", ["venueId"])
     .index("by_venue_status", ["venueId", "status"])
     .index("by_venue_email", ["venueId", "ownerEmail"])
+    .index("by_venue_user", ["venueId", "submittedByUserId"])
     .index("by_userId", ["submittedByUserId"]),
 
   // Personal Tried Passport (track every spot you have tried with 1-5 rating & note)
@@ -275,11 +280,19 @@ export default defineSchema({
     tips: v.string(),
     instagramHandle: v.optional(v.string()),
     sourceUrl: v.optional(v.string()),
+    status: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected")
+      )
+    ),
     submittedByUserId: v.id("users"),
     submittedByName: v.string(),
     createdAt: v.number()
   })
     .index("by_city_created", ["city", "createdAt"])
+    .index("by_city_status_created", ["city", "status", "createdAt"])
     .index("by_user", ["submittedByUserId", "createdAt"]),
 
   // Privacy-safe outbound referral & spot click telemetry (zero PII)
@@ -304,5 +317,14 @@ export default defineSchema({
     closedDetected: v.array(v.string()),
     message: v.string(),
     ranAt: v.number()
-  }).index("by_ranAt", ["ranAt"])
+  }).index("by_ranAt", ["ranAt"]),
+
+  // Sliding-window rate limiter for transactional auth emails (verify + reset)
+  authEmailRateLimits: defineTable({
+    bucketKey: v.string(),
+    timestamps: v.array(v.number()),
+    updatedAt: v.number()
+  })
+    .index("by_bucketKey", ["bucketKey"])
+    .index("by_updatedAt", ["updatedAt"])
 });

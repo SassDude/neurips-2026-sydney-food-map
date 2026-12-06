@@ -32,6 +32,7 @@ import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import { isSafeHttpUrl } from "@/lib/url-safety";
+import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
@@ -72,7 +73,8 @@ const WG_STORAGE_KEYS = [
   "wg_rsvps",
   "wg_user",
   "wg_verifications_v1",
-  "wg_ux_pulse_v1"
+  "wg_ux_pulse_v1",
+  "wg_storage_owner"
 ] as const;
 
 function safeReadStorageJson<T>(key: string): T | null {
@@ -183,7 +185,7 @@ export function SydneyTableApp({
           tier: "community",
           citations: 1,
           recent_30d_mentions: 1,
-          hot_30d: true,
+          hot_30d: false,
           business_status: "OPERATIONAL",
           last_verified_label: "Community Added",
           category: c.cuisine,
@@ -241,7 +243,8 @@ export function SydneyTableApp({
           }
         };
       });
-    return [...extras, ...seeded];
+    const baseVenues = seeded;
+    return [...baseVenues, ...extras];
   }, [
     activeCity,
     cfg,
@@ -249,6 +252,8 @@ export function SydneyTableApp({
     convex?.liveCommunityVenuesByCity,
     mediaOverrides
   ]);
+  const [sessionResetKey, setSessionResetKey] = useState(0);
+  const sessionEpochRef = useRef(0);
   const [localMeetups, setLocalMeetups] = useState<MeetupItem[]>([]);
   const [localSnapshots, setLocalSnapshots] = useState<SnapshotItem[]>([]);
   const [localMatches, setLocalMatches] =
@@ -503,7 +508,20 @@ export function SydneyTableApp({
     }
   }, []);
 
+  const persistUserStorage = useCallback(
+    (key: (typeof WG_STORAGE_KEYS)[number], value: unknown) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem("wg_storage_owner", convex?.user?.id ?? "local");
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [convex?.user?.id]
+  );
+
   const clearSessionStorageAndState = useCallback(() => {
+    sessionEpochRef.current += 1;
     try {
       for (const k of WG_STORAGE_KEYS) {
         localStorage.removeItem(k);
@@ -521,7 +539,18 @@ export function SydneyTableApp({
     setLocalRsvpState({});
     setVerifications({});
     setUxPulse({ rating: 0, note: "" });
-  }, []);
+    setUxPulseSavedLabel("");
+    setActiveListVenueIds(null);
+    setUserLocation(null);
+    setSelectedVenueId(null);
+    setHostTargetVenue(null);
+    setLocalMeetups([]);
+    setLocalSnapshots([]);
+    setLocalMatches(initialMatches);
+    setLocalCityVotes({ counts: {}, nominations: {} });
+    setToasts([]);
+    setSessionResetKey((k) => k + 1);
+  }, [initialMatches]);
 
   const prevConvexUserIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -531,17 +560,37 @@ export function SydneyTableApp({
       prevConvexUserIdRef.current !== curId
     ) {
       clearSessionStorageAndState();
+    } else if (curId !== null) {
+      try {
+        const owner = localStorage.getItem("wg_storage_owner");
+        if (owner && owner !== curId) {
+          clearSessionStorageAndState();
+        }
+        localStorage.setItem("wg_storage_owner", curId);
+      } catch {
+        // Ignore storage errors
+      }
+    } else if (convex?.isLive && convex.authResolved) {
+      try {
+        const owner = localStorage.getItem("wg_storage_owner");
+        if (owner && owner !== "local") {
+          clearSessionStorageAndState();
+        }
+      } catch {
+        // Ignore storage errors
+      }
     }
     prevConvexUserIdRef.current = curId;
-  }, [convex?.user?.id, clearSessionStorageAndState]);
+  }, [
+    convex?.isLive,
+    convex?.authResolved,
+    convex?.user?.id,
+    clearSessionStorageAndState
+  ]);
 
   const persistSaved = (next: Set<string>) => {
     setLocalSavedIds(next);
-    try {
-      localStorage.setItem("wg_saved", JSON.stringify(Array.from(next)));
-    } catch {
-      // Ignore
-    }
+    persistUserStorage("wg_saved", Array.from(next));
   };
 
   const toggleSave = async (venueId: string) => {
@@ -552,11 +601,13 @@ export function SydneyTableApp({
       pushToast(wasSaved ? `Removed ${venueName}` : `Saved ${venueName}`);
       return;
     }
+    const epoch = sessionEpochRef.current;
     const next = new Set(localSavedIds);
     if (wasSaved) next.delete(venueId);
     else next.add(venueId);
     persistSaved(next);
     pushToast(wasSaved ? `Removed ${venueName}` : `Saved ${venueName}`, () => {
+      if (epoch !== sessionEpochRef.current) return;
       const undoSet = new Set(next);
       if (wasSaved) undoSet.add(venueId);
       else undoSet.delete(venueId);
@@ -579,6 +630,7 @@ export function SydneyTableApp({
       );
       return;
     }
+    const epoch = sessionEpochRef.current;
     const prev = localTried[entry.venueId];
     const next = { ...localTried };
     if (entry.remove) {
@@ -595,23 +647,16 @@ export function SydneyTableApp({
       };
     }
     setLocalTried(next);
-    try {
-      localStorage.setItem("wg_tried", JSON.stringify(next));
-    } catch {
-      // Ignore
-    }
+    persistUserStorage("wg_tried", next);
     pushToast(
       entry.remove ? `Unmarked ${venueName}` : `Marked ${venueName} tried`,
       () => {
+        if (epoch !== sessionEpochRef.current) return;
         const revert = { ...next };
         if (prev) revert[entry.venueId] = prev;
         else delete revert[entry.venueId];
         setLocalTried(revert);
-        try {
-          localStorage.setItem("wg_tried", JSON.stringify(revert));
-        } catch {
-          // Ignore
-        }
+        persistUserStorage("wg_tried", revert);
       }
     );
   };
@@ -643,11 +688,7 @@ export function SydneyTableApp({
     if (next[meetupId] === status) delete next[meetupId];
     else next[meetupId] = status;
     setLocalRsvpState(next);
-    try {
-      localStorage.setItem("wg_rsvps", JSON.stringify(next));
-    } catch {
-      // Ignore
-    }
+    persistUserStorage("wg_rsvps", next);
     pushToast(next[meetupId] ? `Marked ${status}` : "RSVP removed");
   };
 
@@ -1289,31 +1330,10 @@ export function SydneyTableApp({
                 setFilters((f) => ({ ...f, cuisine: "All" }));
                 setTab("timeline");
               }}
-              className="flex items-center gap-2 text-left min-h-[38px] shrink-0"
+              aria-label="wheresgood.food Home"
+              className="flex items-center text-left min-h-[38px] shrink-0"
             >
-              <span
-                aria-hidden="true"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-ink text-white flex items-center justify-center shrink-0"
-              >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <circle cx="12" cy="12" r="7.5" />
-                  <circle cx="12" cy="12" r="2.2" fill="#C8286B" stroke="none" />
-                  <path
-                    d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-              <span className="font-display text-[18px] sm:text-[21px] font-bold tracking-[-0.03em] leading-none text-ink">
-                wheresgood<span className="text-accent">.food</span>
-              </span>
+              <BrandLogo size="md" />
             </button>
             <div
               role="group"
@@ -1937,11 +1957,7 @@ export function SydneyTableApp({
                 };
                 const updated = [next, ...localLists];
                 setLocalLists(updated);
-                try {
-                  localStorage.setItem("wg_lists", JSON.stringify(updated));
-                } catch {
-                  // Ignore
-                }
+                persistUserStorage("wg_lists", updated);
               }
               pushToast(`Published "${title}"`);
               return true;
@@ -1955,14 +1971,7 @@ export function SydneyTableApp({
               if (next.has(listId)) next.delete(listId);
               else next.add(listId);
               setLocalUpvotedIds(next);
-              try {
-                localStorage.setItem(
-                  "wg_votes",
-                  JSON.stringify(Array.from(next))
-                );
-              } catch {
-                // Ignore
-              }
+              persistUserStorage("wg_votes", Array.from(next));
             }}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onViewListOnMap={(ids) => {
@@ -2128,16 +2137,13 @@ export function SydneyTableApp({
 
         {tab === "deals" && (
           <DealsView
+            key={sessionResetKey}
             city={activeCity}
             venues={venues}
             referralOverrides={referralOverrides}
             onSaveReferrals={(next) => {
               setReferralOverrides(next);
-              try {
-                localStorage.setItem("wg_refs", JSON.stringify(next));
-              } catch {
-                // Ignore
-              }
+              persistUserStorage("wg_refs", next);
               pushToast("Referral links saved");
             }}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
@@ -2186,11 +2192,7 @@ export function SydneyTableApp({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              try {
-                localStorage.setItem("wg_ux_pulse_v1", JSON.stringify(uxPulse));
-              } catch {
-                // Ignore
-              }
+              persistUserStorage("wg_ux_pulse_v1", uxPulse);
               setUxPulseSavedLabel("SAVED");
               pushToast("Saved UX Pulse note locally");
             }}
@@ -2218,14 +2220,7 @@ export function SydneyTableApp({
                     onClick={() => {
                       const next = { ...uxPulse, rating: n };
                       setUxPulse(next);
-                      try {
-                        localStorage.setItem(
-                          "wg_ux_pulse_v1",
-                          JSON.stringify(next)
-                        );
-                      } catch {
-                        // Ignore
-                      }
+                      persistUserStorage("wg_ux_pulse_v1", next);
                     }}
                     className={`w-7 h-7 rounded-lg font-mono text-xs font-bold border ${
                       uxPulse.rating === n
@@ -2487,11 +2482,7 @@ export function SydneyTableApp({
           };
           const next = { ...verifications, [vid]: entry };
           setVerifications(next);
-          try {
-            localStorage.setItem("wg_verifications_v1", JSON.stringify(next));
-          } catch {
-            // Ignore
-          }
+          persistUserStorage("wg_verifications_v1", next);
           pushToast(
             status === "ok"
               ? "Thanks — confirmed open!"
@@ -2514,6 +2505,7 @@ export function SydneyTableApp({
       />
 
       <AuthModal
+        key={sessionResetKey}
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
@@ -2522,16 +2514,12 @@ export function SydneyTableApp({
         onPasswordAuth={convex?.onPasswordAuth}
         onLocalSignIn={(profile) => {
           setLocalUser(profile);
-          try {
-            localStorage.setItem("wg_user", JSON.stringify(profile));
-          } catch {
-            // Ignore
-          }
+          persistUserStorage("wg_user", profile);
           pushToast(`Signed in as ${profile.displayName}`);
         }}
         onSignOut={async () => {
-          const revoked = convex?.isLive ? await convex.onSignOut() : true;
           clearSessionStorageAndState();
+          const revoked = convex?.isLive ? await convex.onSignOut() : true;
           pushToast(
             revoked
               ? "Signed out"
@@ -2559,16 +2547,13 @@ export function SydneyTableApp({
       />
 
       <CalendarSyncModal
+        key={sessionResetKey}
         open={calendarOpen}
         onClose={() => setCalendarOpen(false)}
         events={calendarEvents}
         onSetEvents={(next) => {
           setCalendarEvents(next);
-          try {
-            localStorage.setItem("wg_calendar", JSON.stringify(next));
-          } catch {
-            // Ignore
-          }
+          persistUserStorage("wg_calendar", next);
           pushToast(
             next.length
               ? `Synced ${next.length} calendar events`
@@ -2600,7 +2585,7 @@ export function SydneyTableApp({
             // Ignore
           }
           pushToast(
-            `Published ${spot.name} live to the ${CITY_CONFIGS[spot.city].name} map!`
+            `Submitted ${spot.name} for review — it will appear on the ${CITY_CONFIGS[spot.city].name} map once approved.`
           );
         }}
       />

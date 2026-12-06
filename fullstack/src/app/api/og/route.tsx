@@ -159,7 +159,7 @@ export async function GET(req: NextRequest) {
     !areaParam &&
     ipLat.isCustom &&
     ipLng.isCustom;
-  const hasCustomGps = hasExplicitGps || hasCityIp;
+  const hasCustomGps = !matchedVenue && (hasExplicitGps || hasCityIp);
 
   if (hasCityIp) {
     anchorLat = ipLat.value;

@@ -70,7 +70,7 @@ export async function generateMetadata({
     qs.set("lng", lngNum.toFixed(4));
   }
 
-  const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/api/og";
+  const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/og-preview.png";
 
   let title = `wheresgood.food | ${cfg.name} · Open Right Now`;
   let description = `Live ${cfg.name} open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;

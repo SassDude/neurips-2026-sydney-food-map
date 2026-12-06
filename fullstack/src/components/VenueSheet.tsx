@@ -18,7 +18,12 @@ import {
   getCityOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
-import { isSafeEmbedUrl, isSafeHttpUrl, isSafeXCitationUrl } from "@/lib/url-safety";
+import {
+  isSafeEmbedUrl,
+  isSafeHttpUrl,
+  parseSocialUrl,
+  toSafeXCitationUrl
+} from "@/lib/url-safety";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -1038,18 +1043,12 @@ export function VenueSheet({
               const key = h.handle.toLowerCase();
               if (!seenHandles.has(key)) {
                 seenHandles.add(key);
-                const plat: "x" | "tiktok" | "instagram" =
-                  h.url?.includes("tiktok.com")
-                    ? "tiktok"
-                    : h.url?.includes("instagram.com")
-                      ? "instagram"
-                      : "x";
+                const detectedPlatform = h.url ? parseSocialUrl(h.url)?.platform : undefined;
+                const plat: "x" | "tiktok" | "instagram" = detectedPlatform ?? "x";
                 const validUrl =
                   plat === "x"
-                    ? isSafeXCitationUrl(h.handle, h.url)
-                      ? h.url
-                      : undefined
-                    : isSafeHttpUrl(h.url)
+                    ? (toSafeXCitationUrl(h.handle, h.url) ?? undefined)
+                    : detectedPlatform === plat && isSafeHttpUrl(h.url)
                       ? h.url
                       : undefined;
                 recommenders.push({ handle: h.handle, platform: plat, url: validUrl });
@@ -1061,9 +1060,7 @@ export function VenueSheet({
                 seenHandles.add(key);
                 const validUrl =
                   c.platform === "x"
-                    ? isSafeXCitationUrl(c.handle, c.url)
-                      ? c.url
-                      : undefined
+                    ? (toSafeXCitationUrl(c.handle, c.url) ?? undefined)
                     : isSafeHttpUrl(c.url)
                       ? c.url
                       : undefined;
@@ -1101,16 +1098,29 @@ export function VenueSheet({
                       >
                         {h.handle}
                       </button>
-                      {h.url && (
-                        <a
-                          href={h.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] text-accent underline"
-                        >
-                          {h.url.includes("/status/") ? "post" : h.platform === "tiktok" ? "tiktok" : "profile"}
-                        </a>
-                      )}
+                      {(() => {
+                        const citationUrl =
+                          h.platform === "x"
+                            ? toSafeXCitationUrl(h.handle, h.url)
+                            : isSafeHttpUrl(h.url)
+                              ? h.url
+                              : undefined;
+                        if (!citationUrl) return null;
+                        return (
+                          <a
+                            href={citationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] text-accent underline"
+                          >
+                            {citationUrl.includes("/status/")
+                              ? "post"
+                              : h.platform === "tiktok"
+                                ? "tiktok"
+                                : "profile"}
+                          </a>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>

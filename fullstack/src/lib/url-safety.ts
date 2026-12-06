@@ -278,12 +278,12 @@ const X_CITATION_HOSTS = new Set([
   "www.twitter.com"
 ]);
 
-export function isSafeXCitationUrl(
+export function toSafeXCitationUrl(
   handle: string | undefined | null,
   rawUrl: string | undefined | null
-): boolean {
+): string | null {
   const uname = (handle || "").trim().replace(/^@+/, "");
-  if (!uname || !rawUrl) return false;
+  if (!uname || !rawUrl) return null;
   try {
     const u = new URL(rawUrl.trim());
     if (
@@ -291,16 +291,24 @@ export function isSafeXCitationUrl(
       u.username ||
       u.password
     ) {
-      return false;
+      return null;
     }
-    if (!X_CITATION_HOSTS.has(u.hostname.toLowerCase())) return false;
+    if (!X_CITATION_HOSTS.has(u.hostname.toLowerCase())) return null;
     const m = u.pathname.match(
-      /^\/([A-Za-z0-9_]{1,15})(?:\/status\/\d{1,25})?\/?$/
+      /^\/([A-Za-z0-9_]{1,15})(?:\/status\/(\d{1,25}))?\/?$/
     );
-    return Boolean(m && m[1].toLowerCase() === uname.toLowerCase());
+    if (!m || m[1].toLowerCase() !== uname.toLowerCase()) return null;
+    return `https://x.com/${m[1]}${m[2] ? `/status/${m[2]}` : ""}`;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isSafeXCitationUrl(
+  handle: string | undefined | null,
+  rawUrl: string | undefined | null
+): boolean {
+  return toSafeXCitationUrl(handle, rawUrl) !== null;
 }
 
 /** Normalize a Convex backend URL without trailing slashes or query/hash parts. */
