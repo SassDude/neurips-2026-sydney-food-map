@@ -234,6 +234,7 @@ export interface MeetupItem {
   timeLabel: string;
   hostName: string;
   hostHandle?: string;
+  hostSocials?: SocialLinks;
   seatsTotal: number;
   rsvpCount: number;
   interestedCount: number;

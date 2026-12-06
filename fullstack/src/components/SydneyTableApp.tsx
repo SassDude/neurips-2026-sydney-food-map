@@ -39,6 +39,12 @@ import { normalizeSocialLinks } from "@/lib/socials";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import { isSafeHttpUrl } from "@/lib/url-safety";
+import {
+  clearPendingRsvp,
+  readPendingRsvp,
+  savePendingRsvp,
+  type PendingRsvpIntent
+} from "@/lib/pending-rsvp";
 import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
@@ -502,6 +508,13 @@ export function SydneyTableApp({
   const [localUser, setLocalUser] = useState<UserProfile | null>(null);
   const [localSocials, setLocalSocials] = useState<SocialLinks>({});
   const [authOpen, setAuthOpen] = useState(false);
+  const [authPromptMessage, setAuthPromptMessage] = useState<string | null>(
+    null
+  );
+  const [pendingRsvp, setPendingRsvp] = useState<PendingRsvpIntent | null>(
+    null
+  );
+  const committingPendingRsvpRef = useRef<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -901,6 +914,69 @@ export function SydneyTableApp({
     clearSessionStorageAndState
   ]);
 
+  useEffect(() => {
+    const saved = readPendingRsvp();
+    if (saved) {
+      setPendingRsvp(saved);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!convex?.isLive || !convex.user || !pendingRsvp) {
+      return;
+    }
+    const commitKey = `${convex.user.id}:${pendingRsvp.meetupId}:${pendingRsvp.status}:${pendingRsvp.createdAt}`;
+    if (committingPendingRsvpRef.current === commitKey) {
+      return;
+    }
+    committingPendingRsvpRef.current = commitKey;
+    const intent = pendingRsvp;
+    clearPendingRsvp();
+    setPendingRsvp(null);
+    setAuthPromptMessage(null);
+    setHighlightedMeetupId(intent.meetupId);
+    setSocialSub("meetups");
+    setTab("social");
+
+    const alreadyStatus = convex.liveRsvpState[intent.meetupId];
+    if (alreadyStatus === intent.status) {
+      pushToast(
+        intent.status === "going"
+          ? "Your seat is already confirmed!"
+          : "You're already on the waitlist!"
+      );
+      return;
+    }
+
+    void (async () => {
+      try {
+        const res = await convex.onToggleRsvp(intent.meetupId, intent.status);
+        if (res && "syncing" in res && res.syncing) {
+          pushToast("Syncing meetup headcount — tap again in a moment.");
+        } else {
+          pushToast(
+            intent.status === "going"
+              ? "Seat confirmed! Table chat is now unlocked."
+              : "Added to waitlist — we'll email you if a seat opens."
+          );
+        }
+      } catch (err) {
+        pushToast(
+          err instanceof Error
+            ? err.message
+            : "Could not complete your RSVP right now"
+        );
+      }
+    })();
+  }, [
+    convex?.isLive,
+    convex?.user,
+    convex?.liveRsvpState,
+    convex?.onToggleRsvp,
+    pendingRsvp,
+    pushToast
+  ]);
+
   const persistSaved = (next: Set<string>) => {
     setLocalSavedIds(next);
     persistUserStorage("wg_saved", Array.from(next));
@@ -986,6 +1062,27 @@ export function SydneyTableApp({
     meetupId: string,
     status: "going" | "interested"
   ) => {
+    if (convex?.isLive && !convex.user) {
+      const intent: PendingRsvpIntent = {
+        meetupId,
+        status,
+        createdAt: Date.now()
+      };
+      savePendingRsvp(intent);
+      setPendingRsvp(intent);
+      setAuthPromptMessage(
+        status === "going"
+          ? "Sign in to claim your seat & unlock table chat — we'll finish your RSVP right after."
+          : "Sign in to join the waitlist — we'll email you if a seat opens."
+      );
+      pushToast(
+        status === "going"
+          ? "Sign in to claim your seat & unlock table chat"
+          : "Sign in to join the waitlist for seat alerts"
+      );
+      setAuthOpen(true);
+      return;
+    }
     if (convex?.isLive && convex.user) {
       try {
         const res = await convex.onToggleRsvp(meetupId, status);
@@ -2392,7 +2489,9 @@ export function SydneyTableApp({
                 calendarEvents={calendarEvents}
                 referralOverrides={referralOverrides}
                 onToggleRsvp={toggleRsvp}
+                userSocials={effectiveSocials}
                 onCreateMeetup={async (item) => {
+                  let resolvedId = item.id;
                   if (convex?.isLive) {
                     if (!convex.user) {
                       setAuthOpen(true);
@@ -2400,7 +2499,10 @@ export function SydneyTableApp({
                       return false;
                     }
                     try {
-                      await convex.onCreateMeetup(item);
+                      const createdId = await convex.onCreateMeetup(item);
+                      if (typeof createdId === "string" && createdId.trim()) {
+                        resolvedId = createdId.trim();
+                      }
                     } catch (err) {
                       pushToast(
                         err instanceof Error
@@ -2415,7 +2517,7 @@ export function SydneyTableApp({
                   setHostTargetVenue(null);
                   setHostTablePreset(null);
                   pushToast("Published group table");
-                  return true;
+                  return resolvedId;
                 }}
                 onUpdateMeetup={async (args) => {
                   if (convex?.isLive) {
@@ -2609,15 +2711,16 @@ export function SydneyTableApp({
                 onOpenVenue={(v) => setSelectedVenueId(v.id)}
                 onPublishToMeetups={async (meetup) => {
                   if (convex?.isLive && convex.user) {
-                    await convex.onCreateMeetup(meetup);
-                  } else {
-                    setLocalMeetups((prev) => {
-                      if (prev.some((m) => m.id === meetup.id)) {
-                        return prev.map((m) => (m.id === meetup.id ? meetup : m));
-                      }
-                      return [meetup, ...prev];
-                    });
+                    const createdId = await convex.onCreateMeetup(meetup);
+                    return createdId || meetup.id;
                   }
+                  setLocalMeetups((prev) => {
+                    if (prev.some((m) => m.id === meetup.id)) {
+                      return prev.map((m) => (m.id === meetup.id ? meetup : m));
+                    }
+                    return [meetup, ...prev];
+                  });
+                  return meetup.id;
                 }}
               />
             )}
@@ -3055,7 +3158,11 @@ export function SydneyTableApp({
       <AuthModal
         key={sessionResetKey}
         open={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => {
+          setAuthOpen(false);
+          setAuthPromptMessage(null);
+        }}
+        promptMessage={authPromptMessage}
         user={user}
         socials={effectiveSocials}
         savedCount={savedIds.size}
@@ -3076,6 +3183,9 @@ export function SydneyTableApp({
         onSignOut={async () => {
           clearSessionStorageAndState();
           const revoked = convex?.isLive ? await convex.onSignOut() : true;
+          clearPendingRsvp();
+          setPendingRsvp(null);
+          setAuthPromptMessage(null);
           pushToast(
             revoked
               ? "Signed out"

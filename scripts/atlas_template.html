@@ -1987,6 +1987,39 @@
       const s = String(raw ?? '').trim();
       return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
     }
+    function buildMeetupShareDraft(m) {
+      const clean = (val, maxLen) => String(val ?? '').replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+      const title = clean(m?.title, 120) || 'Group Table';
+      const venue = clean(m?.venueName, 90);
+      const hood = clean(m?.neighborhood, 50);
+      const date = clean(m?.dateGroup, 40) || 'This week';
+      const time = clean(m?.timeLabel, 30) || 'soon';
+      const city = state?.city === 'melbourne' ? 'melbourne' : 'sydney';
+      const hashtag = city === 'melbourne' ? '#MelbourneFood' : '#NeurIPS2026';
+      const withVenue = venue && !title.toLowerCase().includes(venue.toLowerCase()) ? `${title} at ${venue}` : title;
+      const placeStr = hood && !withVenue.toLowerCase().includes(hood.toLowerCase()) ? `${withVenue} (${hood})` : withVenue;
+      const dealTag = m?.bookingMode === 'host_first_table' ? ' (50% off First Table)' : m?.bookingMode === 'host_eatclub' ? ' (EatClub deal)' : '';
+      const rawBody = m?.isOfficialSideEvent
+        ? `Going to ${placeStr} — ${date} at ${time}. Anyone else from ${hashtag} heading there? 👇`
+        : `Looking for people to join ${placeStr} — ${date} at ${time}${dealTag}! Join us 👇 ${hashtag}`;
+      const text = rawBody.length > 255 ? `${rawBody.slice(0, 254).trimEnd()}…` : rawBody;
+      const fallbackUrl = city === 'melbourne' ? 'https://wheresgood.food/?tab=meetups&city=melbourne' : 'https://wheresgood.food/?tab=meetups';
+      const targetUrl = safeHttpUrl(m?.externalUrl) || fallbackUrl;
+      return { text, targetUrl };
+    }
+    function buildMeetupXIntentUrl(m) {
+      const { text, targetUrl } = buildMeetupShareDraft(m);
+      const qs = new URLSearchParams({ text, url: targetUrl });
+      return `https://x.com/intent/post?${qs.toString()}`;
+    }
+    function buildMeetupBlueskyIntentUrl(m) {
+      const { text, targetUrl } = buildMeetupShareDraft(m);
+      const maxBody = Math.max(0, 300 - targetUrl.length - 1);
+      const body = text.length > maxBody ? `${text.slice(0, Math.max(0, maxBody - 1)).trimEnd()}…` : text;
+      const composed = body ? `${body}\n${targetUrl}` : targetUrl.slice(0, 300);
+      const qs = new URLSearchParams({ text: composed });
+      return `https://bsky.app/intent/compose?${qs.toString()}`;
+    }
     let byId = new Map(VENUES.map(v => [v.id, v]));
 
     /* Sonner-Style Toast Manager */
@@ -3399,7 +3432,11 @@
                 <button type="button" class="btn btn-rect ${my === 'going' ? 'btn-dark' : ''}" data-rsvp-id="${esc(m.id)}" data-rsvp-st="going">${my === 'going' ? 'Going (1)' : 'Join Table'}</button>
                 <button type="button" class="btn btn-rect ${my === 'interested' ? 'btn-accent' : ''}" data-rsvp-id="${esc(m.id)}" data-rsvp-st="interested">${my === 'interested' ? 'Interested (1)' : 'Interested'}</button>
               </div>
-              ${safeHttpUrl(m.externalUrl) ? `<a href="${esc(safeHttpUrl(m.externalUrl))}" target="_blank" rel="noopener noreferrer" class="btn" style="font-size:11px;min-height:30px;">Official Luma RSVP</a>` : ''}
+              <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
+                <a href="${esc(buildMeetupXIntentUrl(m))}" target="_blank" rel="noopener noreferrer" class="btn btn-dark" style="font-size:11px;min-height:30px;">Post on X</a>
+                <a href="${esc(buildMeetupBlueskyIntentUrl(m))}" target="_blank" rel="noopener noreferrer" class="btn" style="font-size:11px;min-height:30px;background:#f0f9ff;border-color:#7dd3fc;color:#0c4a6e;">Bluesky</a>
+                ${safeHttpUrl(m.externalUrl) ? `<a href="${esc(safeHttpUrl(m.externalUrl))}" target="_blank" rel="noopener noreferrer" class="btn" style="font-size:11px;min-height:30px;">Official Luma RSVP</a>` : ''}
+              </div>
             </div>
           </article>`;
       }).join('');
@@ -4313,6 +4350,7 @@
         dateGroup: dt.toLocaleDateString('en-AU', { weekday: 'short', month: 'short', day: 'numeric' }),
         timeLabel: dt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }),
         hostName: 'You',
+        bookingMode: mode,
         sourceLabel: mode === 'host_first_table' ? 'Host First Table · 50% Off' : mode === 'host_eatclub' ? 'Host EatClub Deal' : 'Community Table',
         description: document.getElementById('mNote').value.trim() || 'Open NeurIPS dinner table.'
       });

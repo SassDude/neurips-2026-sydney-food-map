@@ -9,6 +9,7 @@ import type {
   MeetupAttendeeRow,
   MeetupChatMessage,
   MeetupItem,
+  SocialLinks,
   UserListItem,
   Venue
 } from "@/lib/types";
@@ -22,6 +23,27 @@ import {
   type CalendarBusyEvent
 } from "@/lib/ics";
 import { isSafeHttpUrl } from "@/lib/url-safety";
+import {
+  buildBlueskyPostIntentUrl,
+  buildMeetupShortUrl,
+  buildMeetupXPostDraft,
+  buildXPostIntentUrl,
+  estimateXPostLength,
+  X_MAX_TEXT_WITH_URL_CHARS
+} from "@/lib/x-post-intent";
+import { SocialLinksBadges } from "./SocialLinksBadges";
+
+function XBrandIcon({ className = "h-3 w-3" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={`${className} fill-current shrink-0`}
+    >
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
 
 export interface HostTablePreset {
   venue: Venue;
@@ -45,7 +67,9 @@ interface MeetupsViewProps {
   calendarEvents?: CalendarBusyEvent[];
   referralOverrides?: { ft: string; ec: string };
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
-  onCreateMeetup: (item: MeetupItem) => Promise<boolean> | boolean | void;
+  onCreateMeetup: (
+    item: MeetupItem
+  ) => Promise<string | boolean | void> | string | boolean | void;
   onUpdateMeetup?: (args: {
     meetupId: string;
     title: string;
@@ -72,6 +96,7 @@ interface MeetupsViewProps {
   defaultVenue?: Venue | null;
   defaultPreset?: HostTablePreset | null;
   userDisplayName: string;
+  userSocials?: SocialLinks;
 }
 
 type VenuePoolMode = "all" | "saved" | "bench" | "deals" | "list";
@@ -341,7 +366,8 @@ export function MeetupsView({
   onOpenCalendarSync,
   defaultVenue,
   defaultPreset,
-  userDisplayName
+  userDisplayName,
+  userSocials
 }: MeetupsViewProps) {
   const cfg = CITY_CONFIGS[city];
   const defaultPhysical = venues.find(
@@ -404,6 +430,15 @@ export function MeetupsView({
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedLumaId, setCopiedLumaId] = useState<string | null>(null);
+  const [publishedBanner, setPublishedBanner] = useState<{
+    id: string;
+    title: string;
+    inviteUrl: string;
+    draftText: string;
+    seatsLeft: number;
+  } | null>(null);
+  const [copiedPostText, setCopiedPostText] = useState(false);
+  const [copiedBannerLink, setCopiedBannerLink] = useState(false);
 
   useEffect(() => {
     if (!defaultVenue) return;
@@ -526,16 +561,15 @@ export function MeetupsView({
     return true;
   });
 
-  const buildInviteUrl = (m: MeetupItem): string => {
-    const origin =
-      typeof window !== "undefined"
-        ? window.location.origin
-        : "https://wheresgood.food";
-    const qs = new URLSearchParams({ tab: "meetups", table: m.id });
-    if (m.venueId) qs.set("venue", m.venueId);
-    if (city !== "sydney") qs.set("city", city);
-    return `${origin}/?${qs.toString()}`;
-  };
+  const buildInviteUrl = (m: MeetupItem): string =>
+    buildMeetupShortUrl({
+      meetupId: m.id,
+      city,
+      origin:
+        typeof window !== "undefined"
+          ? window.location.origin
+          : "https://wheresgood.food"
+    });
 
   const handleShareInvite = async (m: MeetupItem) => {
     const inviteUrl = buildInviteUrl(m);
@@ -661,6 +695,8 @@ export function MeetupsView({
         minute: "2-digit"
       }),
       hostName: userDisplayName || "Community Host",
+      hostHandle: userSocials?.xHandle,
+      hostSocials: userSocials,
       seatsTotal: seats,
       rsvpCount: 1,
       interestedCount: 0,
@@ -689,10 +725,44 @@ export function MeetupsView({
 
     setSaving(true);
     try {
-      const ok = await onCreateMeetup(newItem);
-      if (ok === false) {
+      const result = await onCreateMeetup(newItem);
+      if (result === false) {
         return;
       }
+      const createdId =
+        typeof result === "string" && result.trim()
+          ? result.trim()
+          : newItem.id;
+      const inviteUrl = buildMeetupShortUrl({
+        meetupId: createdId,
+        city,
+        origin:
+          typeof window !== "undefined"
+            ? window.location.origin
+            : "https://wheresgood.food"
+      });
+      const draft = buildMeetupXPostDraft({
+        title: newItem.title,
+        venueName: newItem.venueName,
+        neighborhood: newItem.neighborhood,
+        dateGroup: newItem.dateGroup,
+        timeLabel: newItem.timeLabel,
+        seatsTotal: newItem.seatsTotal,
+        goingCount: 1,
+        bookingMode: newItem.bookingMode,
+        isOfficialSideEvent: false,
+        city,
+        inviteUrl
+      });
+      setPublishedBanner({
+        id: createdId,
+        title: newItem.title,
+        inviteUrl: draft.url,
+        draftText: draft.text,
+        seatsLeft: draft.seatsLeft
+      });
+      setCopiedPostText(false);
+      setCopiedBannerLink(false);
       setShowComposer(false);
       setTitle("");
       setDescription("");
@@ -1044,6 +1114,120 @@ export function MeetupsView({
         </form>
       )}
 
+      {publishedBanner && (
+        <section
+          aria-label="Share published table on X"
+          className="anim-arc-in rounded-2xl border border-ink/20 bg-surface p-4 sm:p-5 shadow-card space-y-3"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+                Table Live · Ready to Fill Seats
+              </span>
+              <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-0.5">
+                Table is live! Need diners? Post on X
+              </h3>
+              <p className="text-xs text-muted mt-0.5">
+                Edit your message or @-mention conference friends, then open X with your invite link &amp; live seat card attached.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPublishedBanner(null)}
+              aria-label="Dismiss X share prompt"
+              className="h-7 w-7 shrink-0 rounded-full border border-line text-muted hover:text-ink hover:border-ink"
+            >
+              ×
+            </button>
+          </div>
+
+          <textarea
+            aria-label="Edit X post draft"
+            rows={3}
+            maxLength={X_MAX_TEXT_WITH_URL_CHARS}
+            value={publishedBanner.draftText}
+            onChange={(e) =>
+              setPublishedBanner((prev) =>
+                prev ? { ...prev, draftText: e.target.value } : null
+              )
+            }
+            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink leading-relaxed"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+            <span className="truncate max-w-full sm:max-w-md font-mono">
+              Attached invite link: {publishedBanner.inviteUrl}
+            </span>
+            <span className="font-mono font-semibold text-ink tabular">
+              {estimateXPostLength(
+                publishedBanner.draftText,
+                publishedBanner.inviteUrl
+              )}{" "}
+              / 280 chars (incl. link)
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={buildXPostIntentUrl(
+                publishedBanner.draftText,
+                publishedBanner.inviteUrl
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+            >
+              <XBrandIcon className="h-3.5 w-3.5" />
+              <span>Post on X</span>
+            </a>
+            <a
+              href={buildBlueskyPostIntentUrl(
+                publishedBanner.draftText,
+                publishedBanner.inviteUrl
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-900 hover:border-sky-500"
+            >
+              <span>Bluesky</span>
+            </a>
+            <button
+              type="button"
+              onClick={async () => {
+                const fullText = `${publishedBanner.draftText.trim()}\n${publishedBanner.inviteUrl}`;
+                try {
+                  await navigator.clipboard.writeText(fullText);
+                  setCopiedPostText(true);
+                  setTimeout(() => setCopiedPostText(false), 2400);
+                } catch {
+                  // Ignore clipboard errors
+                }
+              }}
+              className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              {copiedPostText ? "Copied Post!" : "Copy Post"}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    publishedBanner.inviteUrl
+                  );
+                  setCopiedBannerLink(true);
+                  setTimeout(() => setCopiedBannerLink(false), 2400);
+                } catch {
+                  // Ignore clipboard errors
+                }
+              }}
+              className="btn-press rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              {copiedBannerLink ? "Invite Link Copied" : "Copy Invite Link"}
+            </button>
+          </div>
+        </section>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
@@ -1108,6 +1292,19 @@ export function MeetupsView({
           const googleCalUrl = buildGoogleCalendarUrl(calEvent);
           const safeLumaHref =
             m.lumaUrl && isSafeHttpUrl(m.lumaUrl) ? m.lumaUrl : undefined;
+          const xDraft = buildMeetupXPostDraft({
+            title: m.title,
+            venueName: m.venueName,
+            neighborhood: m.neighborhood,
+            dateGroup: m.dateGroup,
+            timeLabel: m.timeLabel,
+            seatsTotal: m.seatsTotal,
+            goingCount,
+            bookingMode: m.bookingMode,
+            isOfficialSideEvent: m.isOfficialSideEvent,
+            city,
+            inviteUrl
+          });
 
           return (
             <article
@@ -1184,6 +1381,9 @@ export function MeetupsView({
                     {m.neighborhood}) · Hosted by{" "}
                     <span className="font-medium text-ink">{m.hostName}</span>
                   </p>
+                  {m.hostSocials && (
+                    <SocialLinksBadges socials={m.hostSocials} showAffiliation />
+                  )}
                   <p className="text-xs text-muted leading-relaxed">
                     {m.description}
                   </p>
@@ -1195,6 +1395,25 @@ export function MeetupsView({
 
                   {/* Quick Share + Calendar + Luma Action Strip */}
                   <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={xDraft.intentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Post ${m.title} on X`}
+                      className="btn-press inline-flex items-center gap-1.5 rounded-lg border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ink-2"
+                    >
+                      <XBrandIcon className="h-3 w-3" />
+                      <span>Post on X</span>
+                    </a>
+                    <a
+                      href={xDraft.blueskyIntentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Post ${m.title} on Bluesky`}
+                      className="btn-press inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-900 hover:border-sky-500"
+                    >
+                      <span>Bluesky</span>
+                    </a>
                     <button
                       type="button"
                       onClick={() => handleShareInvite(m)}
@@ -1268,14 +1487,23 @@ export function MeetupsView({
                     <button
                       type="button"
                       onClick={() => onToggleRsvp(m.id, "interested")}
+                      title={
+                        isFull && !m.isOfficialSideEvent && myStatus !== "going"
+                          ? "We'll email you if a seat opens"
+                          : undefined
+                      }
                       className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold border ${
                         myStatus === "interested"
                           ? "bg-accent text-white border-accent"
                           : "bg-surface text-muted border-line hover:text-ink"
                       }`}
                     >
-                      Interested (
-                      {m.countsPending ? "Syncing..." : interestedCount})
+                      {isFull && !m.isOfficialSideEvent && myStatus !== "going"
+                        ? myStatus === "interested"
+                          ? "On Waitlist"
+                          : "Join Waitlist"
+                        : "Interested"}{" "}
+                      ({m.countsPending ? "Syncing..." : interestedCount})
                     </button>
                   </div>
 

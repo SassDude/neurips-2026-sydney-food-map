@@ -158,7 +158,7 @@ export interface ConvexRuntimeBridge {
     isPublic: boolean;
   }) => Promise<void>;
   onUpvoteList: (listId: string) => Promise<void>;
-  onCreateMeetup: (item: MeetupItem) => Promise<void>;
+  onCreateMeetup: (item: MeetupItem) => Promise<string | void>;
   onUpdateMeetup: (args: {
     meetupId: string;
     title: string;
@@ -446,7 +446,7 @@ function ConvexConnectedShell(props: ShellProps) {
         item.bookingMode === "official_side_event"
           ? "standard"
           : item.bookingMode;
-      await createMeetupMut({
+      const createdId = await createMeetupMut({
         title: item.title,
         venueId: item.venueId,
         venueName: item.venueName,
@@ -462,6 +462,7 @@ function ConvexConnectedShell(props: ShellProps) {
         description: item.description,
         hostName: item.hostName
       });
+      return String(createdId);
     },
     onUpdateMeetup: async (args) => {
       await updateMeetupMut({

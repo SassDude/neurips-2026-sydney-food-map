@@ -15,6 +15,7 @@ import {
   cleanBoundedText,
   computeMeetupDeltaForTransition,
   isBackfillRowAccountedFor,
+  sanitizeProfileSocials,
   validateSeatsTotal,
   validateStartsAtIso
 } from "./validation";
@@ -23,6 +24,9 @@ const MEETUP_BACKFILL_PAGE_SIZE = 200;
 const MEETUP_BATCH_SIZE = 50;
 const LIST_LIVE_FALLBACK_READ_BUDGET = 10_000;
 const BASE_RELIABILITY_SCORE = 75;
+const WAITLIST_ALERT_COOLDOWN_MS = 15 * 60_000;
+const WAITLIST_ALERT_WINDOW_MS = 60 * 60_000;
+const WAITLIST_ALERT_MAX_PER_HOUR = 3;
 
 function validateOptionalLumaUrl(raw?: string): string | undefined {
   if (!raw) return undefined;
@@ -146,6 +150,87 @@ async function recordGuestDropPenalty(
       earlyCancelCount: 1
     });
   }
+}
+
+async function maybeNotifyWaitlistOnSeatOpen(
+  ctx: MutationCtx,
+  args: {
+    meetupDoc: {
+      _id: Id<"meetups">;
+      startsAtIso: string;
+      isOfficialSideEvent?: boolean;
+    } | null;
+    prevGoingCount: number;
+    nextGoingCount: number;
+    capacityLimit: number;
+    interestedCount: number;
+    droppedByUserId: Id<"users">;
+    now: number;
+  }
+) {
+  const {
+    meetupDoc,
+    prevGoingCount,
+    nextGoingCount,
+    capacityLimit,
+    interestedCount,
+    droppedByUserId,
+    now
+  } = args;
+  if (
+    !meetupDoc ||
+    meetupDoc.isOfficialSideEvent ||
+    prevGoingCount < capacityLimit ||
+    nextGoingCount >= capacityLimit ||
+    interestedCount <= 0
+  ) {
+    return;
+  }
+
+  const startMs = Date.parse(meetupDoc.startsAtIso);
+  if (!Number.isFinite(startMs) || startMs <= now - 30 * 60_000) {
+    return;
+  }
+
+  const bucketKey = `waitlist:${String(meetupDoc._id)}`;
+  const rateDoc = await ctx.db
+    .query("authEmailRateLimits")
+    .withIndex("by_bucketKey", (q) => q.eq("bucketKey", bucketKey))
+    .first();
+
+  const cutoff = now - WAITLIST_ALERT_WINDOW_MS;
+  const recent = (rateDoc?.timestamps ?? [])
+    .filter((ts) => ts > cutoff)
+    .sort((a, b) => a - b);
+  const latest = recent[recent.length - 1];
+  if (
+    recent.length >= WAITLIST_ALERT_MAX_PER_HOUR ||
+    (latest !== undefined && now - latest < WAITLIST_ALERT_COOLDOWN_MS)
+  ) {
+    return;
+  }
+
+  if (rateDoc) {
+    await ctx.db.patch(rateDoc._id, {
+      timestamps: [...recent, now],
+      updatedAt: now
+    });
+  } else {
+    await ctx.db.insert("authEmailRateLimits", {
+      bucketKey,
+      timestamps: [now],
+      updatedAt: now
+    });
+  }
+
+  await ctx.scheduler.runAfter(
+    0,
+    internal.meetupEmails.sendWaitlistSeatOpenedEmails,
+    {
+      meetupId: meetupDoc._id,
+      excludeUserId: droppedByUserId
+    }
+  );
 }
 
 export const getInternalReliability = internalQuery({
@@ -572,10 +657,49 @@ export const listLive = query({
       }
     }
 
+    const hostIds = Array.from(
+      new Set(
+        meetups
+          .map((m) => m.hostUserId)
+          .filter((id): id is Id<"users"> => Boolean(id))
+      )
+    );
+    const hostProfileRows = await Promise.all(
+      hostIds.map((hid) =>
+        ctx.db
+          .query("userProfiles")
+          .withIndex("by_userId", (q) => q.eq("userId", hid))
+          .unique()
+      )
+    );
+    const hostSocialsByUserId = new Map<
+      Id<"users">,
+      ReturnType<typeof sanitizeProfileSocials>
+    >();
+    for (let i = 0; i < hostIds.length; i += 1) {
+      const prof = hostProfileRows[i];
+      if (!prof) continue;
+      const cleanSocials = sanitizeProfileSocials({
+        affiliation: prof.affiliation,
+        researchTrack: prof.researchTrack,
+        xHandle: prof.xHandle,
+        scholarUrl: prof.scholarUrl,
+        githubUrl: prof.githubUrl,
+        linkedinUrl: prof.linkedinUrl,
+        websiteUrl: prof.websiteUrl
+      });
+      if (cleanSocials) {
+        hostSocialsByUserId.set(hostIds[i], cleanSocials);
+      }
+    }
+
     return {
       meetups: meetups.map((m) => {
         const isHost = Boolean(userId && m.hostUserId === userId);
         const isConfirmedGuest = myRsvps[String(m._id)] === "going";
+        const hostSocials = m.hostUserId
+          ? hostSocialsByUserId.get(m.hostUserId)
+          : undefined;
         return {
           id: m._id,
           title: m.title,
@@ -586,6 +710,8 @@ export const listLive = query({
           dateGroup: m.dateGroup,
           timeLabel: m.timeLabel,
           hostName: m.hostName,
+          hostHandle: hostSocials?.xHandle,
+          hostSocials,
           seatsTotal: m.seatsTotal,
           rsvpCount: countsByKey[m._id]?.going ?? 0,
           interestedCount: countsByKey[m._id]?.interested ?? 0,
@@ -1017,6 +1143,70 @@ export const getRsvpEmailContext = internalQuery({
   }
 });
 
+export const getWaitlistEmailContext = internalQuery({
+  args: {
+    meetupId: v.id("meetups"),
+    excludeUserId: v.optional(v.id("users"))
+  },
+  handler: async (ctx, args) => {
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.status === "cancelled" || meetup.isOfficialSideEvent) {
+      return null;
+    }
+
+    const counter = await ctx.db
+      .query("meetupCounts")
+      .withIndex("by_meetupKey", (q) => q.eq("meetupKey", String(args.meetupId)))
+      .first();
+    const seatsRemaining = Math.max(
+      0,
+      meetup.seatsTotal - (counter?.goingCount ?? 0)
+    );
+    if (seatsRemaining <= 0) {
+      return null;
+    }
+
+    const waitlistRows = await ctx.db
+      .query("meetupRsvps")
+      .withIndex("by_meetup_status", (q) =>
+        q.eq("meetupKey", String(args.meetupId)).eq("status", "interested")
+      )
+      .take(25);
+
+    const emails = new Set<string>();
+    for (const row of waitlistRows) {
+      if (
+        row.userId === meetup.hostUserId ||
+        (args.excludeUserId && row.userId === args.excludeUserId)
+      ) {
+        continue;
+      }
+      const u = await ctx.db.get(row.userId);
+      if (u && typeof u.email === "string" && u.email.includes("@")) {
+        emails.add(u.email.trim().toLowerCase());
+        if (emails.size >= 20) break;
+      }
+    }
+
+    if (emails.size === 0) {
+      return null;
+    }
+
+    return {
+      title: meetup.title,
+      venueId: meetup.venueId,
+      venueName: meetup.venueName,
+      neighborhood: meetup.neighborhood,
+      dateGroup: meetup.dateGroup,
+      timeLabel: meetup.timeLabel,
+      hostName: meetup.hostName,
+      sourceLabel: meetup.sourceLabel,
+      seatsRemaining,
+      recipientEmails: Array.from(emails)
+    };
+  }
+});
+
 export const listMeetupsDueForReminder = internalQuery({
   args: {},
   handler: async (ctx) => {
@@ -1212,6 +1402,7 @@ export const toggleRsvp = mutation({
       startsAtIso: string;
       seatsTotal: number;
       status?: "active" | "cancelled";
+      isOfficialSideEvent?: boolean;
     } | null = null;
 
     if (Object.prototype.hasOwnProperty.call(STATIC_MEETUP_CAPACITIES, meetupKey)) {
@@ -1366,12 +1557,13 @@ export const toggleRsvp = mutation({
     }
 
     if (existing && existing.status === args.status) {
+      const nextGoingCount =
+        args.status === "going"
+          ? Math.max(0, counter.goingCount - 1)
+          : counter.goingCount;
       await ctx.db.delete(existing._id);
       await ctx.db.patch(counter._id, {
-        goingCount:
-          args.status === "going"
-            ? Math.max(0, counter.goingCount - 1)
-            : counter.goingCount,
+        goingCount: nextGoingCount,
         interestedCount:
           args.status === "interested"
             ? Math.max(0, counter.interestedCount - 1)
@@ -1380,6 +1572,15 @@ export const toggleRsvp = mutation({
       });
       if (args.status === "going") {
         await recordGuestDropPenalty(ctx, userId, meetupDoc, now);
+        await maybeNotifyWaitlistOnSeatOpen(ctx, {
+          meetupDoc,
+          prevGoingCount: counter.goingCount,
+          nextGoingCount,
+          capacityLimit,
+          interestedCount: counter.interestedCount,
+          droppedByUserId: userId,
+          now
+        });
       }
       return { status: null };
     }
@@ -1390,12 +1591,13 @@ export const toggleRsvp = mutation({
 
     if (existing) {
       const delta = computeMeetupDeltaForTransition(existing.status, args.status);
+      const nextGoingCount = Math.max(0, counter.goingCount + delta.going);
       await ctx.db.patch(existing._id, {
         status: args.status,
         updatedAt: now
       });
       await ctx.db.patch(counter._id, {
-        goingCount: Math.max(0, counter.goingCount + delta.going),
+        goingCount: nextGoingCount,
         interestedCount: Math.max(
           0,
           counter.interestedCount + delta.interested
@@ -1404,6 +1606,15 @@ export const toggleRsvp = mutation({
       });
       if (existing.status === "going" && args.status !== "going") {
         await recordGuestDropPenalty(ctx, userId, meetupDoc, now);
+        await maybeNotifyWaitlistOnSeatOpen(ctx, {
+          meetupDoc,
+          prevGoingCount: counter.goingCount,
+          nextGoingCount,
+          capacityLimit,
+          interestedCount: counter.interestedCount,
+          droppedByUserId: userId,
+          now
+        });
       } else if (
         existing.status !== "going" &&
         args.status === "going" &&

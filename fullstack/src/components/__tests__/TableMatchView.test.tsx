@@ -6,6 +6,11 @@ import { loadAtlasData } from "@/lib/venues-data";
 import { formMatchedTables } from "@/lib/matching";
 import { MATCH_SCENARIO_PRESETS } from "@/lib/matching-scenarios";
 import { TableMatchView } from "@/components/TableMatchView";
+import type { TableMatchState } from "@/lib/types";
+import {
+  BLUESKY_INTENT_COMPOSE_BASE,
+  X_INTENT_POST_BASE
+} from "@/lib/x-post-intent";
 
 const { venues: REAL_VENUES } = loadAtlasData();
 
@@ -313,5 +318,129 @@ describe("TableMatchView — end-to-end people matching & post-match UI flows", 
     expect(
       within(matchedSection).getByText(/Chat Thai Haymarket \(You, Marcus, Priya\)/i)
     ).toBeInTheDocument();
+  });
+
+  it("exposes Find Diners on X for live forming tables without leaking unrevealed venues and hides it in Sandbox Mode", async () => {
+    const preset = MATCH_SCENARIO_PRESETS.find(
+      (p) => p.id === "secret-reveal-countdown"
+    )!;
+    const formingProfiles = preset.profiles.slice(0, 3);
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T12:00:00+11:00"));
+    try {
+      const expectedTable = formMatchedTables(formingProfiles, REAL_VENUES, {
+        nowMs: Date.now()
+      }).tables[0];
+      const secretVenueName = expectedTable.selectedVenue!.venue.name;
+      expect(expectedTable.isRevealed).toBe(false);
+      expect(expectedTable.openSeats).toBeGreaterThan(0);
+
+      const { rerender, unmount } = render(
+        <TableMatchView
+          matches={formingProfiles}
+          venues={REAL_VENUES}
+          cuisines={CUISINES}
+          onJoinMatch={vi.fn()}
+          userDisplayName="Alex"
+        />
+      );
+
+      const matchedSection = screen.getByRole("region", {
+        name: /Matched tables/i
+      });
+      const findLink = within(matchedSection).getByRole("link", {
+        name: /Find Diners on X/i
+      });
+      expect(findLink).toHaveAttribute("target", "_blank");
+      expect(findLink).toHaveAttribute("rel", "noopener noreferrer");
+
+      const unrevealedHref = new URL(findLink.getAttribute("href")!);
+      expect(`${unrevealedHref.origin}${unrevealedHref.pathname}`).toBe(
+        X_INTENT_POST_BASE
+      );
+      expect(unrevealedHref.searchParams.get("text")).toContain(
+        "Secret spot reveals 2h prior"
+      );
+      expect(unrevealedHref.searchParams.get("text")).not.toContain(
+        secretVenueName
+      );
+
+      const bskyUnrevealed = within(matchedSection).getByRole("link", {
+        name: /^Bluesky$/i
+      });
+      const bskyUnrevealedHref = new URL(bskyUnrevealed.getAttribute("href")!);
+      expect(`${bskyUnrevealedHref.origin}${bskyUnrevealedHref.pathname}`).toBe(
+        BLUESKY_INTENT_COMPOSE_BASE
+      );
+      expect(bskyUnrevealedHref.searchParams.get("text")).not.toContain(
+        secretVenueName
+      );
+
+      const revealedState: Record<string, TableMatchState> = {
+        [expectedTable.matchKey]: {
+          matchKey: expectedTable.matchKey,
+          timeWindow: expectedTable.timeWindow,
+          venueId: expectedTable.selectedVenue!.venue.id,
+          bookingStatus: "unbooked",
+          revealedEarly: true,
+          confirmations: {},
+          messages: [],
+          updatedAt: Date.now()
+        }
+      };
+
+      rerender(
+        <TableMatchView
+          matches={formingProfiles}
+          venues={REAL_VENUES}
+          cuisines={CUISINES}
+          matchStates={revealedState}
+          onJoinMatch={vi.fn()}
+          userDisplayName="Alex"
+        />
+      );
+
+      const revealedLink = within(matchedSection).getByRole("link", {
+        name: /Find Diners on X/i
+      });
+      const revealedHref = new URL(revealedLink.getAttribute("href")!);
+      expect(revealedHref.searchParams.get("text")).toContain(secretVenueName);
+
+      const bskyRevealed = within(matchedSection).getByRole("link", {
+        name: /^Bluesky$/i
+      });
+      const bskyRevealedHref = new URL(bskyRevealed.getAttribute("href")!);
+      expect(bskyRevealedHref.searchParams.get("text")).toContain(
+        secretVenueName
+      );
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // In Sandbox Mode, X and Bluesky sharing CTAs are hidden
+    const user = userEvent.setup();
+    render(
+      <TableMatchView
+        matches={[]}
+        venues={REAL_VENUES}
+        cuisines={CUISINES}
+        onJoinMatch={vi.fn()}
+        userDisplayName="Alex"
+      />
+    );
+    await user.click(screen.getByRole("button", { name: /Test Matching Lab/i }));
+    await user.click(
+      screen.getByRole("button", { name: /Secret Reveal Countdown/i })
+    );
+    const sandboxSection = screen.getByRole("region", {
+      name: /Matched tables/i
+    });
+    expect(
+      within(sandboxSection).queryByRole("link", {
+        name: /Find Diners on X|Post on X|Bluesky/i
+      })
+    ).not.toBeInTheDocument();
   });
 });

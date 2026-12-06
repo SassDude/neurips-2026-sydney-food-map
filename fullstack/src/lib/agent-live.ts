@@ -28,10 +28,13 @@ export interface LiveAtlasSnapshot {
 
 const LIVE_CACHE_TTL_MS = 60_000;
 const CONVEX_QUERY_TIMEOUT_MS = 2500;
+const PUBLIC_MEETUP_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+const TABLE_MISS_REFRESH_COOLDOWN_MS = 5_000;
 
 let cachedSnapshot: { value: LiveAtlasSnapshot; expiresAt: number } | null =
   null;
 let inflightSnapshot: Promise<LiveAtlasSnapshot> | null = null;
+let lastTableMissRefreshAt = 0;
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   promise.catch(() => {});
@@ -145,6 +148,69 @@ export async function getLiveAtlasSnapshot(): Promise<LiveAtlasSnapshot> {
   }
 
   return inflightSnapshot;
+}
+
+export async function resolvePublicMeetupById(
+  rawTableId: string | null | undefined
+): Promise<MeetupItem | null> {
+  const id = typeof rawTableId === "string" ? rawTableId.trim() : "";
+  if (!id || !PUBLIC_MEETUP_ID_RE.test(id)) {
+    return null;
+  }
+
+  const now = Date.now();
+  const hadWarmCache = Boolean(cachedSnapshot && now < cachedSnapshot.expiresAt);
+  if (hadWarmCache && cachedSnapshot) {
+    const cachedHit = cachedSnapshot.value.meetups.find((m) => m.id === id);
+    if (cachedHit) {
+      return cachedHit;
+    }
+  }
+
+  const staticHit = loadAtlasData().realEvents.find((m) => m.id === id);
+  if (staticHit) {
+    return staticHit;
+  }
+
+  const snap = await getLiveAtlasSnapshot();
+  const snapHit = snap.meetups.find((m) => m.id === id);
+  if (snapHit) {
+    return snapHit;
+  }
+
+  if (!hadWarmCache) {
+    lastTableMissRefreshAt = Date.now();
+    return null;
+  }
+
+  const convexUrl = normalizeConvexUrl(
+    process.env.NEXT_PUBLIC_CONVEX_URL,
+    process.env.NODE_ENV !== "production"
+  );
+  if (!convexUrl) {
+    return null;
+  }
+
+  const refreshNow = Date.now();
+  if (refreshNow - lastTableMissRefreshAt < TABLE_MISS_REFRESH_COOLDOWN_MS) {
+    return null;
+  }
+  lastTableMissRefreshAt = refreshNow;
+
+  const refreshed = await (inflightSnapshot ??
+    (inflightSnapshot = fetchLiveSnapshot()
+      .then((nextSnap) => {
+        cachedSnapshot = {
+          value: nextSnap,
+          expiresAt: Date.now() + LIVE_CACHE_TTL_MS
+        };
+        return nextSnap;
+      })
+      .finally(() => {
+        inflightSnapshot = null;
+      })));
+
+  return refreshed.meetups.find((m) => m.id === id) ?? null;
 }
 
 export function jsonApiResponse(
