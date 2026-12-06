@@ -429,7 +429,31 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     Object.values(STATIC_MEETUP_CAPACITIES).every((cap) => cap === 120),
     true
   );
-  assert.equal(CLAIMABLE_VENUE_IDS.size, 218);
+  const fullstackDirForClaim = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const sydneyMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDirForClaim, "data", "venues_master.json"), "utf8")
+  );
+  const expectedPhysIds = new Set(
+    sydneyMaster.venues
+      .filter((v) => v.tier === "top10" || v.tier === "multi" || v.tier === "single")
+      .map((v) => v.id)
+  );
+  const precinctIds = sydneyMaster.venues
+    .filter((v) => v.tier === "precinct" || v.tier === "hq")
+    .map((v) => v.id);
+  assert.equal(CLAIMABLE_VENUE_IDS.size, expectedPhysIds.size);
+  for (const vid of expectedPhysIds) {
+    assert.equal(CLAIMABLE_VENUE_IDS.has(vid), true, `Missing physical venue in CLAIMABLE_VENUE_IDS: ${vid}`);
+  }
+  for (const cid of CLAIMABLE_VENUE_IDS) {
+    assert.equal(expectedPhysIds.has(cid), true, `Unexpected ID in CLAIMABLE_VENUE_IDS: ${cid}`);
+  }
+  for (const nonVenueId of precinctIds) {
+    assert.equal(CLAIMABLE_VENUE_IDS.has(nonVenueId), false, `Precinct/HQ must not be claimable: ${nonVenueId}`);
+  }
   assert.equal(CLAIMABLE_VENUE_IDS.has("single-o"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("banh-mi-district"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
@@ -437,6 +461,13 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
   assert.equal(CLAIMABLE_VENUE_IDS.has("babas-place"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
+
+  const venuesConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "venues.ts"), "utf8");
+  const savedConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "saved.ts"), "utf8");
+  const socialConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "social.ts"), "utf8");
+  assert.match(venuesConvexSrc, /listLiveStatuses[\s\S]*?\.take\(500\)/);
+  assert.match(savedConvexSrc, /listMine[\s\S]*?\.take\(500\)/);
+  assert.match(socialConvexSrc, /listMyTried[\s\S]*?\.take\(500\)/);
 
   const otp = generateNumericOtp(8);
   assert.match(otp, /^\d{8}$/);
@@ -1250,4 +1281,73 @@ test("external-links.ts generates place-based Google Maps & TikTok Places URLs a
     assert.doesNotMatch(src, /Exact Pin \(Google Maps\)/);
     assert.doesNotMatch(src, /TikTok #Tag Videos/);
   }
+});
+
+test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backdrop dismissal", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const cssSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "globals.css"),
+    "utf8"
+  );
+
+  const authModalMatch = modalsSrc.match(
+    /export function AuthModal\([\s\S]*?\n\}\n\nexport function SocialImportModal/
+  );
+  assert.ok(authModalMatch, "AuthModal definition must exist");
+  const authModalSrc = authModalMatch[0];
+
+  const authInputs = [...authModalSrc.matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(authInputs.length, 5, "AuthModal should render 5 form inputs across modes");
+  for (const [inputTag] of authInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  const socialModalMatch = modalsSrc.match(
+    /export function SocialImportModal\([\s\S]*$/
+  );
+  assert.ok(socialModalMatch, "SocialImportModal definition must exist");
+  const socialInputs = [...socialModalMatch[0].matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(socialInputs.length, 2, "SocialImportModal should render 2 form inputs");
+  for (const [inputTag] of socialInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  assert.match(modalsSrc, /\boverflow-y-auto\b/);
+  assert.match(modalsSrc, /\boverscroll-contain\b/);
+  assert.match(modalsSrc, /\bvisualViewport\b/);
+  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalsSrc, /\banim-modal-fade\b/);
+  assert.match(authModalSrc, /autoCapitalize="none"/);
+  assert.match(authModalSrc, /\bnoValidate\b/);
+  assert.match(authModalSrc, /\bres\.signingIn\b/);
+  assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
+  assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
+
+  assert.match(modalsSrc, /\bonPointerDown=/);
+  assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
+
+  assert.match(
+    bridgeSrc,
+    /onPasswordAuth:[\s\S]*?signIn\("password"[\s\S]*?signingIn/
+  );
+
+  const modalFadeMatch = cssSrc.match(/\.anim-modal-fade\s*\{[\s\S]*?\}/);
+  assert.ok(modalFadeMatch, ".anim-modal-fade rule must exist");
+  assert.doesNotMatch(modalFadeMatch[0], /\btransform\b/);
+  const arcInMatch = cssSrc.match(/@keyframes arcIn\s*\{[\s\S]*?\n\}/);
+  assert.ok(arcInMatch, "@keyframes arcIn must exist");
+  assert.match(arcInMatch[0], /to\s*\{[\s\S]*?transform:\s*none;/);
 });

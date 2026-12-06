@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { UserProfile } from "@/lib/types";
 
@@ -66,6 +66,7 @@ export function SubmitSpotModal({
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -236,14 +237,23 @@ export function SubmitSpotModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[3px]"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]"
+      onPointerDown={(e) => {
+        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget && !busy) {
+          onClose();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={`Submit a missing ${cfg.name} spot`}
     >
       <div
-        className="anim-arc-in w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4 max-h-[90vh] overflow-y-auto"
+        className="anim-modal-fade w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -320,7 +330,7 @@ export function SubmitSpotModal({
                       ? "e.g. Gimlet at Cavendish House"
                       : "e.g. Ragazzi Wine and Pasta"
                   }
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 />
               </label>
 
@@ -337,7 +347,7 @@ export function SubmitSpotModal({
                       ? "e.g. Melbourne CBD, Fitzroy, Collingwood"
                       : "e.g. Sydney CBD, Surry Hills, Newtown"
                   }
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 />
               </label>
 
@@ -346,7 +356,7 @@ export function SubmitSpotModal({
                 <select
                   value={cuisine}
                   onChange={(e) => setCuisine(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 >
                   {CUISINE_OPTIONS.map((c) => (
                     <option key={c} value={c}>
@@ -361,7 +371,7 @@ export function SubmitSpotModal({
                 <select
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 >
                   <option value="$">$ (Under $25)</option>
                   <option value="$$">$$ ($25 - $60)</option>
@@ -387,7 +397,7 @@ export function SubmitSpotModal({
                       ? "e.g. 33 Russell St, Melbourne VIC"
                       : "e.g. 2-6 Angel Pl, Sydney NSW"
                   }
-                  className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 />
                 <button
                   type="button"
@@ -409,7 +419,7 @@ export function SubmitSpotModal({
                 value={tips}
                 onChange={(e) => setTips(e.target.value)}
                 placeholder="e.g. Hand-rolled cacio e pepe & skin-contact wines. Walk-in bar seats open at 5pm."
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
             </label>
 
@@ -422,7 +432,7 @@ export function SubmitSpotModal({
                   value={ig}
                   onChange={(e) => setIg(e.target.value)}
                   placeholder="@ragazziwineandpasta"
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 />
               </label>
 
@@ -434,7 +444,7 @@ export function SubmitSpotModal({
                   value={sourceUrl}
                   onChange={(e) => setSourceUrl(e.target.value)}
                   placeholder="https://www.instagram.com/... or Google Maps link"
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 />
               </label>
             </div>

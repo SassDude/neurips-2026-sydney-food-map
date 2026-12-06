@@ -18,7 +18,7 @@ import {
 export const listLiveStatuses = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("venues").take(200);
+    return await ctx.db.query("venues").take(500);
   }
 });
 

@@ -508,7 +508,7 @@ export const listMyTried = query({
     const rows = await ctx.db
       .query("triedPlaces")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .take(200);
+      .take(500);
     return rows.map((r) => ({
       venueId: r.venueId,
       rating: r.rating,
@@ -556,6 +556,13 @@ export const upsertTried = mutation({
         triedAt: Date.now()
       });
       return { updated: true };
+    }
+    const myTried = await ctx.db
+      .query("triedPlaces")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .take(501);
+    if (myTried.length >= 500) {
+      throw new Error("Tried places limit reached (500 spots).");
     }
     await ctx.db.insert("triedPlaces", {
       userId,

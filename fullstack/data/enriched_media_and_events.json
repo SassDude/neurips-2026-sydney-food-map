@@ -1551,7 +1551,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/bXwdpm4fzps",
           "thumbnailUrl": "https://i.ytimg.com/vi/bXwdpm4fzps/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_url": "https://www.ramblinrascal.com/bookings",
+      "booking_provider": "Ramblin' Rascal"
     },
     "an-an-vietnamese-eatery": {
       "instagram_handle": "anan_vietnameseeatery",
@@ -2073,7 +2075,56 @@
           "snippet": "Buzzy Surry Hills trattoria on Campbell St that completely lives up to the hype; book well ahead.",
           "dateLabel": "Verified Dec 2026"
         }
-      ]
+      ],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/pellegrino2000",
+      "booking_provider": "SevenRooms",
+      "hours_summary": "Mon-Wed 5:00 PM - 11:00 PM · Thu-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            22
+          ]
+        ],
+        "1": [
+          [
+            17,
+            23
+          ]
+        ],
+        "2": [
+          [
+            17,
+            23
+          ]
+        ],
+        "3": [
+          [
+            17,
+            23
+          ]
+        ],
+        "4": [
+          [
+            12,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true
     },
     "spice-alley": {
       "instagram_handle": "spicealleysydney",
@@ -2384,7 +2435,10 @@
         }
       ],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/barcopains",
+      "booking_provider": "SevenRooms"
     },
     "flour-stone": {
       "instagram_handle": "flourandstone",
@@ -2992,7 +3046,10 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://merivale.com/venues/bar-tottis/",
+      "booking_provider": "Merivale"
     },
     "bourke-street-bakery": {
       "instagram_handle": "bourkestreetbakery",
@@ -3464,27 +3521,258 @@
       "hot_30d": true
     },
     "don-don": {},
-    "yo-chi": {},
+    "yo-chi": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "instagram_handle": "yochi_yogurt"
+    },
     "sushi-hub": {},
     "common-supply": {},
     "kajiken": {},
     "hotel-cbd": {},
-    "ace-hotel-sydney-good-chemistry-coffee": {},
+    "ace-hotel-sydney-good-chemistry-coffee": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "instagram_handle": "acehotelsydney",
+      "hours_summary": "Daily 7:00 AM - 1:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            13
+          ]
+        ],
+        "1": [
+          [
+            7,
+            13
+          ]
+        ],
+        "2": [
+          [
+            7,
+            13
+          ]
+        ],
+        "3": [
+          [
+            7,
+            13
+          ]
+        ],
+        "4": [
+          [
+            7,
+            13
+          ]
+        ],
+        "5": [
+          [
+            7,
+            13
+          ]
+        ],
+        "6": [
+          [
+            7,
+            13
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
     "mamuki-bake-bar": {},
     "zushi": {},
     "fishbowl": {},
     "pool-club-at-ivy": {},
-    "jibbi": {},
+    "jibbi": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "instagram_handle": "jibbijug",
+      "hours_summary": "Mon-Fri 7:30 AM - 4:00 PM · Sat 8:00 AM - 4:00 PM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "6": [
+          [
+            8,
+            16
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
     "the-meat-wine-co": {},
     "the-australian-the-rocks": {},
     "jinius": {},
     "iki-dining": {},
     "el-jannah": {},
-    "tokyo-lamington": {},
+    "tokyo-lamington": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "instagram_handle": "tokyolamington",
+      "hours_summary": "Daily 7:00 AM - 8:00 PM (extended Thu-Sun evenings)",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            20
+          ]
+        ],
+        "1": [
+          [
+            7,
+            20
+          ]
+        ],
+        "2": [
+          [
+            7,
+            20
+          ]
+        ],
+        "3": [
+          [
+            7,
+            20
+          ]
+        ],
+        "4": [
+          [
+            7,
+            20
+          ]
+        ],
+        "5": [
+          [
+            7,
+            20
+          ]
+        ],
+        "6": [
+          [
+            7,
+            20
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
     "fiore-bread": {},
     "the-grounds-of-alexandria": {},
     "frangos": {},
-    "algorithm": {},
+    "algorithm": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "instagram_handle": "algorithmsydney",
+      "hours_summary": "Mon-Fri 6:00 AM - 2:30 PM · Sat-Sun 7:00 AM - 3:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            15
+          ]
+        ],
+        "1": [
+          [
+            6,
+            14.5
+          ]
+        ],
+        "2": [
+          [
+            6,
+            14.5
+          ]
+        ],
+        "3": [
+          [
+            6,
+            14.5
+          ]
+        ],
+        "4": [
+          [
+            6,
+            14.5
+          ]
+        ],
+        "5": [
+          [
+            6,
+            14.5
+          ]
+        ],
+        "6": [
+          [
+            7,
+            15
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
     "the-shop-wine-bar": {},
     "north-bondi-rsl": {},
     "little-l-s": {},
@@ -3581,7 +3869,61 @@
           "caption": "Restaurants on repeat 2026 #food #sydney #sydneyfood #sydneyeats #restaurant"
         }
       ],
-      "hot_30d": true
+      "hot_30d": true,
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "instagram_handle": "neptunes.grotto",
+      "booking_url": "https://neptunesgrotto.com/",
+      "booking_provider": "Neptune's Grotto",
+      "hours_summary": "Sun-Thu 12:00 PM - 11:00 PM · Fri-Sat 12:00 PM - 12:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            23
+          ]
+        ],
+        "1": [
+          [
+            12,
+            23
+          ]
+        ],
+        "2": [
+          [
+            12,
+            23
+          ]
+        ],
+        "3": [
+          [
+            12,
+            23
+          ]
+        ],
+        "4": [
+          [
+            12,
+            23
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true
     },
     "the-plaza-hotel": {
       "tiktok_videos": [
@@ -3606,6 +3948,2118 @@
         }
       ],
       "hot_30d": true
+    },
+    "diggy-doos": {
+      "instagram_handle": "diggydooscoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Fri 7:00 AM - 3:00 PM · Sat-Sun 8:30 AM - 2:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            8.5,
+            14.5
+          ]
+        ],
+        "1": [
+          [
+            7,
+            15
+          ]
+        ],
+        "2": [
+          [
+            7,
+            15
+          ]
+        ],
+        "3": [
+          [
+            7,
+            15
+          ]
+        ],
+        "4": [
+          [
+            7,
+            15
+          ]
+        ],
+        "5": [
+          [
+            7,
+            15
+          ]
+        ],
+        "6": [
+          [
+            8.5,
+            14.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "leible-coffee": {
+      "instagram_handle": "leiblecoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "130 Pitt St: Mon-Fri 7:30 AM - 3:30 PM · Sat-Sun 9:00 AM - 4:30 PM (York St Mon-Fri)",
+      "hours_schedule": {
+        "0": [
+          [
+            9,
+            16.5
+          ]
+        ],
+        "1": [
+          [
+            7.5,
+            15.5
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            15.5
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            15.5
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            15.5
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            15.5
+          ]
+        ],
+        "6": [
+          [
+            9,
+            16.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "beta-coffee": {
+      "instagram_handle": "beta_coffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": []
+    },
+    "primary-coffee": {
+      "instagram_handle": "primarycoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Fri 6:00 AM - 3:00 PM · Sat-Sun 7:00 AM - 3:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            15
+          ]
+        ],
+        "1": [
+          [
+            6,
+            15
+          ]
+        ],
+        "2": [
+          [
+            6,
+            15
+          ]
+        ],
+        "3": [
+          [
+            6,
+            15
+          ]
+        ],
+        "4": [
+          [
+            6,
+            15
+          ]
+        ],
+        "5": [
+          [
+            6,
+            15
+          ]
+        ],
+        "6": [
+          [
+            7,
+            15
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "overflow-room": {
+      "instagram_handle": null,
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Daily 7:00 AM - 2:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            14.5
+          ]
+        ],
+        "1": [
+          [
+            7,
+            14.5
+          ]
+        ],
+        "2": [
+          [
+            7,
+            14.5
+          ]
+        ],
+        "3": [
+          [
+            7,
+            14.5
+          ]
+        ],
+        "4": [
+          [
+            7,
+            14.5
+          ]
+        ],
+        "5": [
+          [
+            7,
+            14.5
+          ]
+        ],
+        "6": [
+          [
+            7,
+            14.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "nakano-darling": {
+      "instagram_handle": "nakanodarling",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Sun-Wed 5:00 PM - 12:00 AM · Thu-Sat 5:00 PM - 2:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            17,
+            24
+          ]
+        ],
+        "1": [
+          [
+            17,
+            24
+          ]
+        ],
+        "2": [
+          [
+            17,
+            24
+          ]
+        ],
+        "3": [
+          [
+            17,
+            24
+          ]
+        ],
+        "4": [
+          [
+            17,
+            26
+          ]
+        ],
+        "5": [
+          [
+            17,
+            26
+          ]
+        ],
+        "6": [
+          [
+            17,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true
+    },
+    "september-cafe": {
+      "instagram_handle": "september___studio",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": []
+    },
+    "belles-hot-chicken-barangaroo": {
+      "instagram_handle": "belleshotchicken",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Sun-Thu 11:30 AM - 9:00 PM · Fri-Sat 11:30 AM - 9:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11.5,
+            21
+          ]
+        ],
+        "1": [
+          [
+            11.5,
+            21
+          ]
+        ],
+        "2": [
+          [
+            11.5,
+            21
+          ]
+        ],
+        "3": [
+          [
+            11.5,
+            21
+          ]
+        ],
+        "4": [
+          [
+            11.5,
+            21
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            21.5
+          ]
+        ],
+        "6": [
+          [
+            11.5,
+            21.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "cantina-ok": {
+      "instagram_handle": "cantina.ok",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Sun-Tue 4:00 PM - 12:00 AM · Wed-Sat 4:00 PM - 2:00 AM (Walk-ins only)",
+      "hours_schedule": {
+        "0": [
+          [
+            16,
+            24
+          ]
+        ],
+        "1": [
+          [
+            16,
+            24
+          ]
+        ],
+        "2": [
+          [
+            16,
+            24
+          ]
+        ],
+        "3": [
+          [
+            16,
+            26
+          ]
+        ],
+        "4": [
+          [
+            16,
+            26
+          ]
+        ],
+        "5": [
+          [
+            16,
+            26
+          ]
+        ],
+        "6": [
+          [
+            16,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "mamak-haymarket": {
+      "instagram_handle": "mamak_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Fri 11:30 AM - 2:30 PM, Dinner Mon-Thu 5:30 PM - 10:00 PM · Fri 5:30 PM - 12:00 AM · Sat 11:30 AM - 12:00 AM · Sun 11:30 AM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11.5,
+            22
+          ]
+        ],
+        "1": [
+          [
+            11.5,
+            14.5
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "2": [
+          [
+            11.5,
+            14.5
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "3": [
+          [
+            11.5,
+            14.5
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "4": [
+          [
+            11.5,
+            14.5
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            14.5
+          ],
+          [
+            17.5,
+            24
+          ]
+        ],
+        "6": [
+          [
+            11.5,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in",
+        "groups_6_plus"
+      ]
+    },
+    "porkfat-haymarket": {
+      "instagram_handle": "porkfatsydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://bookings.nowbookit.com/?accountid=porkfat",
+      "booking_provider": "Now Book It",
+      "hours_summary": "Mon-Tue Closed · Wed-Fri 5:00 PM - 10:00 PM · Sat-Sun 12:00 PM - 3:00 PM & 5:00 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            22
+          ]
+        ],
+        "1": [],
+        "2": [],
+        "3": [
+          [
+            17,
+            22
+          ]
+        ],
+        "4": [
+          [
+            17,
+            22
+          ]
+        ],
+        "5": [
+          [
+            17,
+            22
+          ]
+        ],
+        "6": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true
+    },
+    "ragazzi-wine-pasta": {
+      "instagram_handle": "ragazziwinepasta",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Sat 11:30 AM - 12:00 AM · Sun 11:30 AM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11.5,
+            22
+          ]
+        ],
+        "1": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "2": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "3": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "4": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "6": [
+          [
+            11.5,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "clam-bar": {
+      "instagram_handle": "clambarsydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": []
+    },
+    "the-dolphin-hotel": {
+      "instagram_handle": "dolphinhotel",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            22
+          ]
+        ],
+        "1": [
+          [
+            12,
+            24
+          ]
+        ],
+        "2": [
+          [
+            12,
+            24
+          ]
+        ],
+        "3": [
+          [
+            12,
+            24
+          ]
+        ],
+        "4": [
+          [
+            12,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "groups_6_plus",
+        "walk_in"
+      ]
+    },
+    "the-glenmore": {
+      "instagram_handle": "theglenmore",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/theglenmore",
+      "booking_provider": "SevenRooms",
+      "hours_summary": "Sun-Thu 11:00 AM - 12:00 AM · Fri-Sat 11:00 AM - 1:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            24
+          ]
+        ],
+        "1": [
+          [
+            11,
+            24
+          ]
+        ],
+        "2": [
+          [
+            11,
+            24
+          ]
+        ],
+        "3": [
+          [
+            11,
+            24
+          ]
+        ],
+        "4": [
+          [
+            11,
+            24
+          ]
+        ],
+        "5": [
+          [
+            11,
+            25
+          ]
+        ],
+        "6": [
+          [
+            11,
+            25
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "the-clock-hotel": {
+      "instagram_handle": "clockhotel",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/theclockhotel",
+      "booking_provider": "SevenRooms",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "the-old-fitz": {
+      "instagram_handle": "oldfitzroyhotel",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/theoldfitzroyhotel",
+      "booking_provider": "SevenRooms",
+      "hours_summary": "Mon-Tue 12:00 PM - 11:00 PM · Wed-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            22
+          ]
+        ],
+        "1": [
+          [
+            12,
+            23
+          ]
+        ],
+        "2": [
+          [
+            12,
+            23
+          ]
+        ],
+        "3": [
+          [
+            12,
+            24
+          ]
+        ],
+        "4": [
+          [
+            12,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "the-lord-nelson": {
+      "instagram_handle": "lordnelsonbrewery",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "the-duke-of-clarence": {
+      "instagram_handle": null,
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://static.nowbookit.com/api/v1/discovery/venue/the-duke-of-clarence",
+      "booking_provider": "Now Book It",
+      "hours_summary": "Mon-Wed 11:30 AM - 12:00 AM · Thu 11:30 AM - 1:00 AM · Fri-Sat 11:30 AM - 2:00 AM · Sun 11:30 AM - 11:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11.5,
+            23
+          ]
+        ],
+        "1": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "2": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "3": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "4": [
+          [
+            11.5,
+            25
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            26
+          ]
+        ],
+        "6": [
+          [
+            11.5,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "bar-conte": {
+      "instagram_handle": "barconte",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Wed 7:30 AM - 3:00 PM & 4:00 PM - 10:00 PM · Thu 7:30 AM - 3:00 PM & 4:00 PM - 12:00 AM · Fri 7:30 AM - 12:00 AM · Sat 8:00 AM - 12:00 AM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            7.5,
+            15
+          ],
+          [
+            16,
+            22
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            15
+          ],
+          [
+            16,
+            22
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            15
+          ],
+          [
+            16,
+            22
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            15
+          ],
+          [
+            16,
+            24
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            24
+          ]
+        ],
+        "6": [
+          [
+            8,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true
+    },
+    "gogyo-surry-hills": {
+      "instagram_handle": "gogyosydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": []
+    },
+    "opera-bar": {
+      "instagram_handle": "operabar",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://operabar.com.au/contact/",
+      "booking_provider": "Opera Bar",
+      "dietary_tags": [
+        "walk_in",
+        "groups_6_plus"
+      ]
+    },
+    "fabbrica-pasta-shop": {
+      "instagram_handle": "fabbricapastashop",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/fabbricapastashop",
+      "booking_provider": "SevenRooms",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "good-ways-deli": {
+      "instagram_handle": "goodwaysdeli",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "tios-cerveceria": {
+      "instagram_handle": "tioscerveceria",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Tue Closed · Wed-Thu 5:00 PM - 12:00 AM · Fri-Sun 4:00 PM - 12:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            16,
+            24
+          ]
+        ],
+        "1": [],
+        "2": [],
+        "3": [
+          [
+            17,
+            24
+          ]
+        ],
+        "4": [
+          [
+            17,
+            24
+          ]
+        ],
+        "5": [
+          [
+            16,
+            24
+          ]
+        ],
+        "6": [
+          [
+            16,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "south-dowling-sandwiches": {
+      "instagram_handle": "southdowlingsandwiches",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Sat 7:30 AM - 3:15 PM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            7.5,
+            15.25
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            15.25
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            15.25
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            15.25
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            15.25
+          ]
+        ],
+        "6": [
+          [
+            7.5,
+            15.25
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "batch-brewing-darling-square": {
+      "instagram_handle": "batchbrewingcompany",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon Closed · Tue-Wed 12:00 PM - 9:00 PM · Thu-Sat 12:00 PM - 10:00 PM · Sun 12:00 PM - 8:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            20
+          ]
+        ],
+        "1": [],
+        "2": [
+          [
+            12,
+            21
+          ]
+        ],
+        "3": [
+          [
+            12,
+            21
+          ]
+        ],
+        "4": [
+          [
+            12,
+            22
+          ]
+        ],
+        "5": [
+          [
+            12,
+            22
+          ]
+        ],
+        "6": [
+          [
+            12,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "pablo-and-rustys": {
+      "instagram_handle": "pabloandrustys",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Fri 7:30 AM - 2:30 PM · Sat-Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            7.5,
+            14.5
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            14.5
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            14.5
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            14.5
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            14.5
+          ]
+        ],
+        "6": []
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "axil-coffee-surry-hills": {
+      "instagram_handle": "axilcoffeeroasters",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Daily 7:00 AM - 3:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            15
+          ]
+        ],
+        "1": [
+          [
+            7,
+            15
+          ]
+        ],
+        "2": [
+          [
+            7,
+            15
+          ]
+        ],
+        "3": [
+          [
+            7,
+            15
+          ]
+        ],
+        "4": [
+          [
+            7,
+            15
+          ]
+        ],
+        "5": [
+          [
+            7,
+            15
+          ]
+        ],
+        "6": [
+          [
+            7,
+            15
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "bessies-and-almas": {
+      "instagram_handle": "bessiesrestaurant",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/bessiesalmas",
+      "booking_provider": "SevenRooms",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "grandfathers-cbd": {
+      "instagram_handle": "grandfathersrestaurant",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.grandfathers.com/",
+      "booking_provider": "Grandfathers",
+      "hours_summary": "Sun-Thu 12:00 PM - 3:00 PM & 5:00 PM - 11:00 PM · Fri-Sat 12:00 PM - 3:00 PM & 5:00 PM - 1:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            23
+          ]
+        ],
+        "1": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            23
+          ]
+        ],
+        "2": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            23
+          ]
+        ],
+        "3": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            23
+          ]
+        ],
+        "4": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            23
+          ]
+        ],
+        "5": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            25
+          ]
+        ],
+        "6": [
+          [
+            12,
+            15
+          ],
+          [
+            17,
+            25
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "mishys-surry-hills": {
+      "instagram_handle": "mishys_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon Closed · Tue & Sun 11:00 AM - 3:00 PM · Wed-Sat 11:00 AM - 3:00 PM & 5:30 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            15
+          ]
+        ],
+        "1": [],
+        "2": [
+          [
+            11,
+            15
+          ]
+        ],
+        "3": [
+          [
+            11,
+            15
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "4": [
+          [
+            11,
+            15
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "5": [
+          [
+            11,
+            15
+          ],
+          [
+            17.5,
+            22
+          ]
+        ],
+        "6": [
+          [
+            11,
+            15
+          ],
+          [
+            17.5,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true
+    },
+    "yok-yor-thai-food-factory": {
+      "instagram_handle": "yokyor",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Sun-Thu 11:30 AM - 11:00 PM · Fri-Sat 11:30 AM - 12:00 AM",
+      "hours_schedule": {
+        "0": [
+          [
+            11.5,
+            23
+          ]
+        ],
+        "1": [
+          [
+            11.5,
+            23
+          ]
+        ],
+        "2": [
+          [
+            11.5,
+            23
+          ]
+        ],
+        "3": [
+          [
+            11.5,
+            23
+          ]
+        ],
+        "4": [
+          [
+            11.5,
+            23
+          ]
+        ],
+        "5": [
+          [
+            11.5,
+            24
+          ]
+        ],
+        "6": [
+          [
+            11.5,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "ap-place-cbd": {
+      "instagram_handle": "apbread",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Fri 7:30 AM - 3:00 PM · Sat-Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            7.5,
+            15
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            15
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            15
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            15
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            15
+          ]
+        ],
+        "6": []
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "medan-ciak": {
+      "instagram_handle": "medanciak",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Daily 11:00 AM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            22
+          ]
+        ],
+        "1": [
+          [
+            11,
+            22
+          ]
+        ],
+        "2": [
+          [
+            11,
+            22
+          ]
+        ],
+        "3": [
+          [
+            11,
+            22
+          ]
+        ],
+        "4": [
+          [
+            11,
+            22
+          ]
+        ],
+        "5": [
+          [
+            11,
+            22
+          ]
+        ],
+        "6": [
+          [
+            11,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "city-oltra": {
+      "instagram_handle": "cityoltra",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": []
+    },
+    "parami-cbd": {
+      "instagram_handle": "pa.ra.mi_",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Fri 8:00 AM - 3:00 PM · Sat-Sun 9:00 AM - 3:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            9,
+            15
+          ]
+        ],
+        "1": [
+          [
+            8,
+            15
+          ]
+        ],
+        "2": [
+          [
+            8,
+            15
+          ]
+        ],
+        "3": [
+          [
+            8,
+            15
+          ]
+        ],
+        "4": [
+          [
+            8,
+            15
+          ]
+        ],
+        "5": [
+          [
+            8,
+            15
+          ]
+        ],
+        "6": [
+          [
+            9,
+            15
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "pieno-surry-hills": {
+      "instagram_handle": "pienosurryhills",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Tue 7:30 AM - 4:00 PM · Wed 7:30 AM - 9:00 PM · Thu-Sat 7:30 AM - 10:00 PM · Sun 7:30 AM - 6:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7.5,
+            18
+          ]
+        ],
+        "1": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "2": [
+          [
+            7.5,
+            16
+          ]
+        ],
+        "3": [
+          [
+            7.5,
+            21
+          ]
+        ],
+        "4": [
+          [
+            7.5,
+            22
+          ]
+        ],
+        "5": [
+          [
+            7.5,
+            22
+          ]
+        ],
+        "6": [
+          [
+            7.5,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true
+    },
+    "vin-cenzos": {
+      "instagram_handle": "vincenzos_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "booking_url": "https://www.sevenrooms.com/reservations/vincenzos",
+      "booking_provider": "SevenRooms"
+    },
+    "wine-bar-at-the-international": {
+      "instagram_handle": "theinternationalsydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": []
+    },
+    "babas-place": {
+      "instagram_handle": "babasplace_",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "cairo-takeaway": {
+      "instagram_handle": "cairotakeaway",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Thu 12:00 PM - 9:30 PM · Fri 12:00 PM - 10:30 PM · Sat 11:00 AM - 10:30 PM · Sun 11:00 AM - 9:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            21
+          ]
+        ],
+        "1": [
+          [
+            12,
+            21.5
+          ]
+        ],
+        "2": [
+          [
+            12,
+            21.5
+          ]
+        ],
+        "3": [
+          [
+            12,
+            21.5
+          ]
+        ],
+        "4": [
+          [
+            12,
+            21.5
+          ]
+        ],
+        "5": [
+          [
+            12,
+            22.5
+          ]
+        ],
+        "6": [
+          [
+            11,
+            22.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "the-cricketers-arms": {
+      "instagram_handle": "cricketersarmshotel",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Thu 3:00 PM - 12:00 AM · Fri-Sat 12:00 PM - 12:00 AM · Sun 2:00 PM - 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            14,
+            22
+          ]
+        ],
+        "1": [
+          [
+            15,
+            24
+          ]
+        ],
+        "2": [
+          [
+            15,
+            24
+          ]
+        ],
+        "3": [
+          [
+            15,
+            24
+          ]
+        ],
+        "4": [
+          [
+            15,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "lord-wolseley-hotel": {
+      "instagram_handle": null,
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 8:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            20
+          ]
+        ],
+        "1": [
+          [
+            12,
+            24
+          ]
+        ],
+        "2": [
+          [
+            12,
+            24
+          ]
+        ],
+        "3": [
+          [
+            12,
+            24
+          ]
+        ],
+        "4": [
+          [
+            12,
+            24
+          ]
+        ],
+        "5": [
+          [
+            12,
+            24
+          ]
+        ],
+        "6": [
+          [
+            12,
+            24
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "nichi-getsu-do": {
+      "instagram_handle": null,
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Sat 11:00 AM - 2:00 PM & 5:00 PM - 9:00 PM",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            11,
+            14
+          ],
+          [
+            17,
+            21
+          ]
+        ],
+        "2": [
+          [
+            11,
+            14
+          ],
+          [
+            17,
+            21
+          ]
+        ],
+        "3": [
+          [
+            11,
+            14
+          ],
+          [
+            17,
+            21
+          ]
+        ],
+        "4": [
+          [
+            11,
+            14
+          ],
+          [
+            17,
+            21
+          ]
+        ],
+        "5": [
+          [
+            11,
+            14
+          ],
+          [
+            17,
+            21
+          ]
+        ],
+        "6": [
+          [
+            11,
+            14
+          ],
+          [
+            17,
+            21
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "erciyes-surry-hills": {
+      "instagram_handle": "erciyes_restaurant",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Daily 11:00 AM - 11:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "1": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "2": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "3": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "4": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "5": [
+          [
+            11,
+            23.5
+          ]
+        ],
+        "6": [
+          [
+            11,
+            23.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "halal_friendly",
+        "walk_in"
+      ]
+    },
+    "dumpling-and-noodle-house": {
+      "instagram_handle": null,
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [],
+      "youtube_videos": [],
+      "hours_summary": "Mon-Sat 6:00 PM - 10:00 PM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            18,
+            22
+          ]
+        ],
+        "2": [
+          [
+            18,
+            22
+          ]
+        ],
+        "3": [
+          [
+            18,
+            22
+          ]
+        ],
+        "4": [
+          [
+            18,
+            22
+          ]
+        ],
+        "5": [
+          [
+            18,
+            22
+          ]
+        ],
+        "6": [
+          [
+            18,
+            22
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "dietary_tags": [
+        "walk_in"
+      ]
     }
   },
   "real_neurips_events": [

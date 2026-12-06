@@ -2,6 +2,11 @@
 
 Zero-dependency Node.js (>=20) CLI for [wheresgood.food](https://wheresgood.food) — find live open-now restaurants, cafes, bars, First Table / EatClub dining deals, and NeurIPS 2026 meetups around ICC Sydney.
 
+> **For AI coding agents (zero npm setup required):** install the `wheresgood-food` skill directly from GitHub:
+> ```bash
+> npx skills add SassDude/neurips-2026-sydney-food-map --skill wheresgood-food
+> ```
+
 ## Quickstart
 
 Run via `npx` (once published to npm) or directly from a checkout of this repo:
@@ -39,13 +44,16 @@ npm --prefix cli link
 wheresgood open --near icc --max-walk 15
 ```
 
-To publish to npm:
+### Publishing to npm
 
-```bash
-cd cli
-npm test
-npm publish --access public
-```
+- **Initial manual publish:**
+  ```bash
+  cd cli
+  npm test
+  npm publish --dry-run
+  npm publish --access public
+  ```
+- **Automated releases via npm OIDC Trusted Publishing:** Link `wheresgood` on npmjs.com to `.github/workflows/publish-cli.yml` (repo `SassDude/neurips-2026-sydney-food-map`, workflow `publish-cli.yml`), then push a version tag matching `cli/package.json` (e.g. `git tag cli-v0.1.0 && git push origin cli-v0.1.0`). No long-lived `NPM_TOKEN` secret is required.
 
 ## Agent & Non-TTY Behavior
 
