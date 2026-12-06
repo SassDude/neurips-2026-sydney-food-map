@@ -54,7 +54,7 @@ body {
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
@@ -65,7 +65,16 @@ body {
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
+  }
+}
+
+@keyframes modalFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -92,7 +101,11 @@ body {
 }
 
 .anim-arc-in {
-  animation: arcIn 220ms var(--ease-out) both;
+  animation: arcIn 220ms var(--ease-out) backwards;
+}
+
+.anim-modal-fade {
+  animation: modalFade 150ms var(--ease-out) backwards;
 }
 
 .anim-bar-grow {
