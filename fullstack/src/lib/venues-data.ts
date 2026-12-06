@@ -432,7 +432,7 @@ export function getInitialSnapshots(
     const firstHandle =
       v.handles[0]?.handle ||
       v.creators[0]?.handle ||
-      (v.instagram_handle ? `@${v.instagram_handle}` : "@wheresgood");
+      (v.instagram_handle ? `@${v.instagram_handle}` : "@wheresgoodfood");
     const imageUrl = v.thumbnail || v.youtube_videos[0]?.thumbnailUrl || "";
     return {
       id: `snap-${v.id}`,

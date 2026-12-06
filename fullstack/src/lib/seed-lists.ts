@@ -25,7 +25,7 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     description:
       "Fast specialty coffee, pork rolls, Penang laksa, and KBBQ right beside the convention centre.",
     authorName: "wheresgood.food Sydney",
-    authorHandle: "@wheresgood",
+    authorHandle: "@wheresgoodfood",
     venueIds: [
       "edition-roasters",
       "marrickville-pork-roll-darling-sq",
@@ -44,7 +44,7 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     description:
       "Book-ahead icons for lab dinners and post-poster drinks in the CBD.",
     authorName: "wheresgood.food Sydney",
-    authorHandle: "@wheresgood",
+    authorHandle: "@wheresgoodfood",
     venueIds: [
       "bistecca",
       "the-gidley",
@@ -63,7 +63,7 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     description:
       "Standing espresso at Patricia, Bakemono pastries, Soi 38 boat noodles, Embla, and Degraves St gelato.",
     authorName: "wheresgood.food Melbourne",
-    authorHandle: "@wheresgood",
+    authorHandle: "@wheresgoodfood",
     venueIds: [
       "patricia-coffee",
       "bakemono-bakers",
@@ -82,7 +82,7 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     description:
       "Lune Rose St croissants, Proud Mary filter flights, Dua Bakehouse shiopan, Marion Wine Bar & Caretaker's Cottage.",
     authorName: "wheresgood.food Melbourne",
-    authorHandle: "@wheresgood",
+    authorHandle: "@wheresgoodfood",
     venueIds: [
       "lune-fitzroy",
       "proud-mary",

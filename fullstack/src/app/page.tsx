@@ -1,11 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { CITY_CONFIGS, parseCitySlug } from "@/lib/cities";
-import {
-  getInitialSnapshots,
-  getInitialTableMatches,
-  loadMultiCityAtlasData
-} from "@/lib/venues-data";
+import { loadMultiCityAtlasData } from "@/lib/venues-data";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
@@ -135,6 +131,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
+      site: "@wheresgoodfood",
+      creator: "@wheresgoodfood",
       title,
       description,
       images: [ogUrl]
@@ -149,18 +147,6 @@ export default async function HomePage({
 }) {
   const resolved = await searchParams;
   const initialCity = parseCitySlug(pickParam(resolved, "city"));
-  const { byCity } = loadMultiCityAtlasData();
 
-  return (
-    <SydneyTableShell
-      datasetsByCity={byCity}
-      initialCity={initialCity}
-      initialSnapshotsByCity={{
-        sydney: getInitialSnapshots(byCity.sydney.venues, "sydney"),
-        melbourne: getInitialSnapshots(byCity.melbourne.venues, "melbourne")
-      }}
-      initialMatches={getInitialTableMatches()}
-      lastSyncedLabel={byCity[initialCity].lastSyncedLabel}
-    />
-  );
+  return <SydneyTableShell initialCity={initialCity} />;
 }

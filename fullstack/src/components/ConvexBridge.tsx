@@ -10,7 +10,12 @@ import {
   detachBrowserPushSubscription,
   performConvexSignOut
 } from "@/lib/convex-signout";
-import type { CityAtlasBundle } from "@/lib/venues-data";
+import {
+  getInitialSnapshots,
+  getInitialTableMatches,
+  loadMultiCityAtlasData,
+  type CityAtlasBundle
+} from "@/lib/venues-data";
 import type {
   BusinessStatus,
   ListAttachedVideo,
@@ -333,6 +338,14 @@ export interface ShellProps {
   initialSnapshotsByCity: Record<CitySlug, SnapshotItem[]>;
   initialMatches: TableMatchProfile[];
   lastSyncedLabel: string;
+}
+
+export interface SydneyTableShellProps {
+  initialCity?: CitySlug;
+  datasetsByCity?: Record<CitySlug, CityAtlasBundle>;
+  initialSnapshotsByCity?: Record<CitySlug, SnapshotItem[]>;
+  initialMatches?: TableMatchProfile[];
+  lastSyncedLabel?: string;
 }
 
 export const DEFAULT_PROBE_RETRY_DELAYS_MS = [5_000, 15_000, 45_000] as const;
@@ -1593,13 +1606,31 @@ class ConvexErrorBoundary extends React.Component<
   }
 }
 
-export function SydneyTableShell(props: ShellProps) {
+export function SydneyTableShell(props: SydneyTableShellProps) {
+  const initialCity: CitySlug = props.initialCity ?? "sydney";
+  const resolvedDatasets =
+    props.datasetsByCity ?? loadMultiCityAtlasData().byCity;
+  const resolvedProps: ShellProps = {
+    initialCity,
+    datasetsByCity: resolvedDatasets,
+    initialSnapshotsByCity: props.initialSnapshotsByCity ?? {
+      sydney: getInitialSnapshots(resolvedDatasets.sydney.venues, "sydney"),
+      melbourne: getInitialSnapshots(
+        resolvedDatasets.melbourne.venues,
+        "melbourne"
+      )
+    },
+    initialMatches: props.initialMatches ?? getInitialTableMatches(),
+    lastSyncedLabel:
+      props.lastSyncedLabel ?? resolvedDatasets[initialCity].lastSyncedLabel
+  };
+
   if (isConvexConfigured()) {
     return (
-      <ConvexErrorBoundary fallbackProps={props}>
-        <ConvexConnectedShell {...props} />
+      <ConvexErrorBoundary fallbackProps={resolvedProps}>
+        <ConvexConnectedShell {...resolvedProps} />
       </ConvexErrorBoundary>
     );
   }
-  return <SydneyTableApp {...props} />;
+  return <SydneyTableApp {...resolvedProps} />;
 }

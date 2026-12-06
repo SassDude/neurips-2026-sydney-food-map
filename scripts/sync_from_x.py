@@ -102,6 +102,7 @@ X_QUERIES = [
     '(NeurIPS OR #NeurIPS2026 OR NeurIPS26 OR @NeurIPSConf) Sydney (ungatekeep OR ungatekeeping OR recs OR recommendations OR spots OR "my list" OR "food guide" OR "sydney guide" OR "sydney list" OR "cheat sheet") -is:retweet lang:en',
     '(NeurIPS OR #NeurIPS2026 OR NeurIPS26 OR @NeurIPSConf) Sydney (steak OR ramen OR "banh mi" OR "pork roll" OR malaysian OR thai OR "dim sum" OR seafood OR "fish market" OR hsp OR chinatown OR "surry hills" OR haymarket) -is:retweet lang:en',
     '"ICC Sydney" (food OR coffee OR cafe OR lunch OR dinner OR restaurant OR bar OR spots OR eats) -is:retweet lang:en',
+    '@wheresgoodfood -from:wheresgoodfood -is:retweet',
 ]
 
 

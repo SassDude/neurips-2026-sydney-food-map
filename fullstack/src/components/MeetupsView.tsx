@@ -1136,6 +1136,11 @@ export function MeetupsView({
             inviteUrl
           };
           const googleCalUrl = buildGoogleCalendarUrl(calEvent);
+          const xInviteUrl = `https://x.com/intent/tweet?${new URLSearchParams({
+            text: `Join our table at ${m.venueName} (${m.dateGroup} at ${m.timeLabel})`,
+            url: inviteUrl,
+            via: "wheresgoodfood"
+          }).toString()}`;
           const safeLumaHref =
             m.lumaUrl && isSafeHttpUrl(m.lumaUrl) ? m.lumaUrl : undefined;
 
@@ -1232,6 +1237,14 @@ export function MeetupsView({
                     >
                       {copiedId === m.id ? "Invite Link Copied" : "Share Invite"}
                     </button>
+                    <a
+                      href={xInviteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      Post on X
+                    </a>
                     <a
                       href={googleCalUrl}
                       target="_blank"
