@@ -62,6 +62,7 @@ import {
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
+import { formatCommunityVenueError } from "../src/lib/convex-errors.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -1023,4 +1024,62 @@ test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId 
   assert.match(formatAuthError(invalidAccErr, "forgot-password"), /Unable to send a reset code right now/i);
   assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
   assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
+});
+
+test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation messages and production logging guard", () => {
+  assert.equal(
+    formatCommunityVenueError({
+      data: "Rate limit reached. You can submit up to 3 spots per hour.",
+      message:
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req1] Server Error\nUncaught ConvexError: "Rate limit reached. You can submit up to 3 spots per hour." Called by client'
+    }),
+    "Rate limit reached. You can submit up to 3 spots per hour."
+  );
+
+  assert.equal(
+    formatCommunityVenueError(
+      new Error(
+        '[CONVEX M(venues:submitCommunityVenue)] [Request ID: req2] Server Error\nUncaught ConvexError: "Coordinates must be valid and within sydney." Called by client\n    at handler (convex/venues.ts:482:13)'
+      )
+    ),
+    "Coordinates must be valid and within sydney."
+  );
+
+  assert.match(
+    formatCommunityVenueError(
+      new Error("[CONVEX M(venues:submitCommunityVenue)] [Request ID: req3] Server Error")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+  assert.match(
+    formatCommunityVenueError(
+      new Error("Could not find public function for 'venues:submitCommunityVenue'")
+    ),
+    /temporarily unavailable while the backend syncs/i
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+
+  const submitMatch = venuesSrc.match(
+    /export const submitCommunityVenue = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(submitMatch, "submitCommunityVenue definition must exist");
+  assert.match(venuesSrc, /import\s*\{\s*ConvexError,\s*v\s*\}\s*from\s*"convex\/values"/);
+  assert.match(submitMatch[1], /throw new ConvexError\(/);
+  assert.doesNotMatch(submitMatch[1], /throw new Error\(/);
+  assert.match(
+    bridgeSrc,
+    /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
+  );
 });

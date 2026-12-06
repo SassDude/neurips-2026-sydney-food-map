@@ -18,6 +18,7 @@ import type {
   VenueTikTokVideo
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
+import { formatCommunityVenueError } from "@/lib/convex-errors";
 import { SydneyTableApp } from "./SydneyTableApp";
 import type {
   CityVoteSummary,
@@ -264,16 +265,7 @@ function ConvexConnectedShell(props: ShellProps) {
       try {
         await submitCommunityVenueMut(spot);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (
-          msg.includes("Server Error") ||
-          msg.includes("Could not find public function")
-        ) {
-          throw new Error(
-            "Community spot submission is temporarily unavailable while the backend syncs. Please try again in a few minutes."
-          );
-        }
-        throw err;
+        throw new Error(formatCommunityVenueError(err));
       }
     },
     onGoogleSignIn: async () => {

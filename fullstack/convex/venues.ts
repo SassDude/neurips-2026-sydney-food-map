@@ -5,7 +5,7 @@ import {
   query,
   type MutationCtx
 } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { getActiveAuthUserId } from "./authHelpers";
 import {
   ALLOWED_EXPANSION_CITIES,
@@ -445,6 +445,19 @@ export const listCommunityVenues = query({
   }
 });
 
+function asConvexValidationError<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    if (err instanceof ConvexError) throw err;
+    throw new ConvexError(
+      err instanceof Error && err.message.trim()
+        ? err.message
+        : "Invalid spot details."
+    );
+  }
+}
+
 export const submitCommunityVenue = mutation({
   args: {
     city: v.optional(v.string()),
@@ -462,30 +475,36 @@ export const submitCommunityVenue = mutation({
   handler: async (ctx, args) => {
     const userId = await getActiveAuthUserId(ctx);
     if (!userId) {
-      throw new Error("Sign in to add a new spot to wheresgood.food.");
+      throw new ConvexError("Sign in to add a new spot to wheresgood.food.");
     }
     const user = await ctx.db.get(userId);
     if (!user) {
-      throw new Error("Account not found. Please sign in again.");
+      throw new ConvexError("Account not found. Please sign in again.");
     }
     const rawSubmittedBy =
       (typeof user.name === "string" && user.name.trim()) || "Community";
-    const submittedByName = cleanBoundedText(rawSubmittedBy, 60, "Submitter", 1);
+    const submittedByName = asConvexValidationError(() =>
+      cleanBoundedText(rawSubmittedBy, 60, "Submitter", 1)
+    );
 
-    const name = cleanBoundedText(args.name, 90, "Spot name", 2);
-    const city = cleanBoundedText(args.city || "sydney", 32, "City", 2).toLowerCase();
+    const name = asConvexValidationError(() =>
+      cleanBoundedText(args.name, 90, "Spot name", 2)
+    );
+    const city = asConvexValidationError(() =>
+      cleanBoundedText(args.city || "sydney", 32, "City", 2)
+    ).toLowerCase();
     if (!ALLOWED_COMMUNITY_CITIES.has(city)) {
-      throw new Error("Unsupported city.");
+      throw new ConvexError("Unsupported city.");
     }
 
     if (!isValidCommunityCoords(city, args.lat, args.lng)) {
-      throw new Error(`Coordinates must be valid and within ${city}.`);
+      throw new ConvexError(`Coordinates must be valid and within ${city}.`);
     }
     if (
       city === "melbourne" &&
       (args.lat < -38.15 || args.lat > -37.55 || args.lng < 144.65 || args.lng > 145.35)
     ) {
-      throw new Error("Coordinates must be within Greater Melbourne.");
+      throw new ConvexError("Coordinates must be within Greater Melbourne.");
     }
 
     const now = Date.now();
@@ -497,7 +516,9 @@ export const submitCommunityVenue = mutation({
       )
       .take(4);
     if (recentMine.length >= 3) {
-      throw new Error("Rate limit reached. You can submit up to 3 spots per hour.");
+      throw new ConvexError(
+        "Rate limit reached. You can submit up to 3 spots per hour."
+      );
     }
 
     const dayAgo = now - 86_400_000;
@@ -508,7 +529,7 @@ export const submitCommunityVenue = mutation({
       )
       .take(31);
     if (recentCity.length >= 30) {
-      throw new Error(
+      throw new ConvexError(
         "Daily community submission capacity for this city reached. Please try again tomorrow."
       );
     }
@@ -518,34 +539,55 @@ export const submitCommunityVenue = mutation({
       .withIndex("by_user", (q) => q.eq("submittedByUserId", userId))
       .take(11);
     if (totalMine.length >= 10) {
-      throw new Error("Community spot submission limit reached for this account.");
+      throw new ConvexError(
+        "Community spot submission limit reached for this account."
+      );
     }
 
-    const sourceUrl = sanitizeCommunitySourceUrl(args.sourceUrl);
-    const ig = cleanInstagramHandle(args.instagramHandle);
-    const price = ["$", "$$", "$$$", "$$$$"].includes(args.price)
-      ? args.price
-      : "$$";
     const defaultNeighborhood =
       city === "melbourne" ? "Melbourne CBD" : "Sydney CBD";
     const defaultAddress =
       city === "melbourne" ? "Melbourne VIC" : "Sydney NSW";
-
-    return await ctx.db.insert("communityVenues", {
-      city,
-      name,
-      neighborhood: cleanBoundedText(
+    const sourceUrl = sanitizeCommunitySourceUrl(args.sourceUrl);
+    const ig = asConvexValidationError(() =>
+      cleanInstagramHandle(args.instagramHandle)
+    );
+    const neighborhood = asConvexValidationError(() =>
+      cleanBoundedText(
         args.neighborhood || defaultNeighborhood,
         60,
         "Neighborhood",
         1
-      ),
-      cuisine: cleanBoundedText(args.cuisine || "Modern Australian", 50, "Cuisine", 1),
-      address: cleanBoundedText(args.address || defaultAddress, 140, "Address", 1),
+      )
+    );
+    const cuisine = asConvexValidationError(() =>
+      cleanBoundedText(args.cuisine || "Modern Australian", 50, "Cuisine", 1)
+    );
+    const address = asConvexValidationError(() =>
+      cleanBoundedText(args.address || defaultAddress, 140, "Address", 1)
+    );
+    const tips = asConvexValidationError(() =>
+      cleanBoundedText(
+        args.tips || "Community-submitted spot on wheresgood.food.",
+        260,
+        "Tips",
+        1
+      )
+    );
+    const price = ["$", "$$", "$$$", "$$$$"].includes(args.price)
+      ? args.price
+      : "$$";
+
+    return await ctx.db.insert("communityVenues", {
+      city,
+      name,
+      neighborhood,
+      cuisine,
+      address,
       lat: args.lat,
       lng: args.lng,
       price,
-      tips: cleanBoundedText(args.tips || "Community-submitted spot on wheresgood.food.", 260, "Tips", 1),
+      tips,
       instagramHandle: ig,
       sourceUrl,
       status: "pending",
