@@ -222,11 +222,74 @@ export default defineSchema({
     dietary: v.string(),
     firstTableOptIn: v.boolean(),
     vibeNote: v.string(),
+    researchTrack: v.optional(v.string()),
+    savedVenueIds: v.optional(v.array(v.string())),
+    triedVenueIds: v.optional(v.array(v.string())),
+    socials: v.optional(
+      v.object({
+        affiliation: v.optional(v.string()),
+        researchTrack: v.optional(v.string()),
+        xHandle: v.optional(v.string()),
+        scholarUrl: v.optional(v.string()),
+        githubUrl: v.optional(v.string()),
+        linkedinUrl: v.optional(v.string()),
+        websiteUrl: v.optional(v.string())
+      })
+    ),
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_timeWindow", ["timeWindow"])
     .index("by_userId", ["userId"]),
+
+  // Extended attendee profile: socials, research scholar link & affiliation
+  userProfiles: defineTable({
+    userId: v.id("users"),
+    displayName: v.optional(v.string()),
+    affiliation: v.optional(v.string()),
+    researchTrack: v.optional(v.string()),
+    xHandle: v.optional(v.string()),
+    scholarUrl: v.optional(v.string()),
+    githubUrl: v.optional(v.string()),
+    linkedinUrl: v.optional(v.string()),
+    websiteUrl: v.optional(v.string()),
+    updatedAt: v.number()
+  }).index("by_userId", ["userId"]),
+
+  // Post-match dinner table lifecycle state (confirmations, reveal, captain, booking, chat)
+  tableMatches: defineTable({
+    matchKey: v.string(),
+    timeWindow: v.string(),
+    venueId: v.optional(v.string()),
+    captainHandle: v.optional(v.string()),
+    captainUserId: v.optional(v.id("users")),
+    bookingStatus: v.union(v.literal("unbooked"), v.literal("booked")),
+    bookingNote: v.optional(v.string()),
+    revealedEarly: v.boolean(),
+    confirmations: v.array(
+      v.object({
+        profileId: v.string(),
+        status: v.union(
+          v.literal("pending"),
+          v.literal("confirmed"),
+          v.literal("declined")
+        ),
+        updatedAt: v.number()
+      })
+    ),
+    messages: v.array(
+      v.object({
+        id: v.string(),
+        authorName: v.string(),
+        authorHandle: v.string(),
+        text: v.string(),
+        createdAt: v.number()
+      })
+    ),
+    updatedAt: v.number()
+  })
+    .index("by_matchKey", ["matchKey"])
+    .index("by_timeWindow", ["timeWindow"]),
 
   // Restaurant owner claims & NeurIPS loyalty coupons
   restaurantClaims: defineTable({

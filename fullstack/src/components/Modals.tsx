@@ -7,8 +7,17 @@ import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
+import { NEURIPS_RESEARCH_TRACKS } from "@/lib/matching";
+import { normalizeSocialLinks } from "@/lib/socials";
 import type { ShareIntentPayload } from "@/lib/share-intent";
-import type { UserProfile, Venue } from "@/lib/types";
+import type {
+  SocialLinks,
+  UserProfile,
+  Venue,
+  VenueInstagramReel,
+  VenueTikTokVideo
+} from "@/lib/types";
+import { SocialLinksBadges } from "./SocialLinksBadges";
 import type { SubmitSpotPrefill } from "./SubmitSpotModal";
 import {
   buildMediaEmbedFromParsed,
@@ -79,7 +88,9 @@ function useModalViewportLock(open: boolean): { top: number; height: number } | 
 function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
   const el = e.currentTarget;
   window.setTimeout(() => {
-    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (typeof el?.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
   }, 120);
 }
 
@@ -87,22 +98,29 @@ export function AuthModal({
   open,
   onClose,
   user,
+  socials,
   savedCount = 0,
   onViewSaved,
   googleAuthEnabled,
   onGoogleSignIn,
   onPasswordAuth,
+  onUpdateProfile,
   onLocalSignIn,
   onSignOut
 }: {
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  socials?: SocialLinks;
   savedCount?: number;
   onViewSaved?: () => void;
   googleAuthEnabled?: boolean;
   onGoogleSignIn?: () => Promise<void>;
   onPasswordAuth?: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
+  onUpdateProfile?: (updates: {
+    displayName?: string;
+    socials: SocialLinks;
+  }) => Promise<void> | void;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void;
 }) {
@@ -111,15 +129,41 @@ export function AuthModal({
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [editName, setEditName] = useState("");
+  const [affiliation, setAffiliation] = useState("");
+  const [researchTrack, setResearchTrack] = useState("Any / Open");
+  const [xHandle, setXHandle] = useState("");
+  const [scholarUrl, setScholarUrl] = useState("");
+  const [githubUrl, setGithubUrl] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [showSignupSocials, setShowSignupSocials] = useState(false);
   const [code, setCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const openEpochRef = useRef(0);
   const pointerDownOnBackdropRef = useRef(false);
   const vpBounds = useModalViewportLock(open);
+
+  const resolvedSocials = user?.socials || socials;
+
+  useEffect(() => {
+    if (!open) return;
+    setEditName(user?.displayName || "");
+    setAffiliation(resolvedSocials?.affiliation || "");
+    setResearchTrack(resolvedSocials?.researchTrack || "Any / Open");
+    setXHandle(resolvedSocials?.xHandle || "");
+    setScholarUrl(resolvedSocials?.scholarUrl || "");
+    setGithubUrl(resolvedSocials?.githubUrl || "");
+    setLinkedinUrl(resolvedSocials?.linkedinUrl || "");
+    setWebsiteUrl(resolvedSocials?.websiteUrl || "");
+    setProfileSavedMsg(null);
+  }, [open, user, resolvedSocials]);
 
   useEffect(() => {
     if (!open) return;
@@ -167,12 +211,43 @@ export function AuthModal({
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
 
+  const previewSocials = normalizeSocialLinks({
+    affiliation,
+    researchTrack: researchTrack !== "Any / Open" ? researchTrack : undefined,
+    xHandle,
+    scholarUrl,
+    githubUrl,
+    linkedinUrl,
+    websiteUrl
+  });
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateProfile) return;
+    setSavingProfile(true);
+    setProfileSavedMsg(null);
+    try {
+      await onUpdateProfile({
+        displayName: editName.trim() || user?.displayName,
+        socials: previewSocials || {}
+      });
+      setProfileSavedMsg("Profile socials & research page saved!");
+    } catch (err) {
+      setProfileSavedMsg(
+        err instanceof Error ? err.message : "Could not save profile links."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   const switchMode = (nextMode: AuthModalMode, nextInfo: string | null = null) => {
     openEpochRef.current += 1;
     setLoading(false);
     setMode(nextMode);
     setStatusMsg(null);
     setInfoMsg(nextInfo);
+    setPassword("");
     setCode("");
     setNewPassword("");
     setShowPassword(false);
@@ -281,6 +356,17 @@ export function AuthModal({
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
           if (res.signingIn) {
+            if (previewSocials && onUpdateProfile) {
+              try {
+                await onUpdateProfile({
+                  displayName: displayName.trim() || undefined,
+                  socials: previewSocials
+                });
+              } catch {
+                // Token hydration may lag immediately after signup; user can save in profile panel.
+              }
+            }
+            if (openEpochRef.current !== reqEpoch) return;
             onClose();
           } else {
             setEmail(trimmedEmail);
@@ -321,11 +407,22 @@ export function AuthModal({
             setStatusMsg("Please enter the 8-digit code from your email.");
             return;
           }
-          await onPasswordAuth({
+          const res = await onPasswordAuth({
             flow: "email-verification",
             email: trimmedEmail,
             code: cleanedCode
           });
+          if (openEpochRef.current !== reqEpoch) return;
+          if (res?.signingIn !== false && previewSocials && onUpdateProfile) {
+            try {
+              await onUpdateProfile({
+                displayName: displayName.trim() || undefined,
+                socials: previewSocials
+              });
+            } catch {
+              // Token hydration may lag immediately after signup verification; user can save in profile panel.
+            }
+          }
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
           onClose();
@@ -383,7 +480,8 @@ export function AuthModal({
       id: `local-${trimmedEmail}`,
       email: trimmedEmail,
       displayName: fallbackName,
-      handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
+      handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+      socials: previewSocials
     });
     setEmail("");
     setPassword("");
@@ -394,8 +492,103 @@ export function AuthModal({
     onClose();
   };
 
+  const socialFieldsGrid = (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">
+          Affiliation / Lab / Company
+        </span>
+        <input
+          type="text"
+          value={affiliation}
+          onChange={(e) => setAffiliation(e.target.value)}
+          onFocus={handleFieldFocus}
+          placeholder="e.g. Stanford AI Lab, Mila, Google DeepMind"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">NeurIPS Research Track</span>
+        <select
+          value={researchTrack}
+          onChange={(e) => setResearchTrack(e.target.value)}
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        >
+          {NEURIPS_RESEARCH_TRACKS.map((track) => (
+            <option key={track} value={track}>
+              {track}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="block space-y-1 text-xs sm:col-span-2">
+        <span className="font-semibold text-ink">
+          Research Scholar Page (Google Scholar / Semantic Scholar / ORCID / OpenReview)
+        </span>
+        <input
+          type="text"
+          value={scholarUrl}
+          onChange={(e) => setScholarUrl(e.target.value)}
+          onFocus={handleFieldFocus}
+          placeholder="https://scholar.google.com/citations?user=..."
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">X / Twitter Handle</span>
+        <input
+          type="text"
+          value={xHandle}
+          onChange={(e) => setXHandle(e.target.value)}
+          onFocus={handleFieldFocus}
+          placeholder="@yourhandle"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">GitHub</span>
+        <input
+          type="text"
+          value={githubUrl}
+          onChange={(e) => setGithubUrl(e.target.value)}
+          onFocus={handleFieldFocus}
+          placeholder="github.com/handle or @handle"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">LinkedIn</span>
+        <input
+          type="text"
+          value={linkedinUrl}
+          onChange={(e) => setLinkedinUrl(e.target.value)}
+          onFocus={handleFieldFocus}
+          placeholder="linkedin.com/in/handle"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">Website / Bluesky / HF</span>
+        <input
+          type="text"
+          value={websiteUrl}
+          onChange={(e) => setWebsiteUrl(e.target.value)}
+          onFocus={handleFieldFocus}
+          placeholder="https://yourlab.org or bsky.app/..."
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+        />
+      </label>
+    </div>
+  );
+
   const headingText = user
-    ? "Your Convex Synced Account"
+    ? "Your Profile & Socials"
     : mode === "verify-email"
       ? "Verify Your Email"
       : mode === "forgot-password"
@@ -427,7 +620,7 @@ export function AuthModal({
       aria-label="Account sign in"
     >
       <div
-        className="anim-modal-fade my-auto w-full max-w-md rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
+        className="anim-modal-fade my-auto w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -456,18 +649,52 @@ export function AuthModal({
           }`}
         >
           {cloudReady
-            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Snapshots, and Table Drops sync across phone & laptop."
+            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Profile Socials, and Table Drops sync across phone & laptop."
             : "Local Mode: Configure Convex environment variables (`npx convex dev`) for cross-device sync."}
         </div>
 
         {user ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-line bg-subtle p-3.5 text-xs">
+            <div className="rounded-xl border border-line bg-subtle p-3.5 text-xs space-y-1">
               <div className="font-bold text-ink">{user.displayName}</div>
               <div className="text-muted">
                 {user.handle} · {user.email}
               </div>
+              <SocialLinksBadges socials={previewSocials} showAffiliation />
             </div>
+
+            <form onSubmit={handleSaveProfile} className="space-y-3">
+              <div className="text-xs font-bold text-ink">
+                Socials &amp; Research Scholar Page
+              </div>
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">Display Name</span>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  onFocus={handleFieldFocus}
+                  placeholder="Your name"
+                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+                />
+              </label>
+
+              {socialFieldsGrid}
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+              >
+                {savingProfile ? "Saving..." : "Save Profile Links"}
+              </button>
+              {profileSavedMsg && (
+                <p className="text-xs font-semibold text-sage">
+                  {profileSavedMsg}
+                </p>
+              )}
+            </form>
+
             {onViewSaved && (
               <button
                 type="button"
@@ -665,6 +892,28 @@ export function AuthModal({
                     <p className="text-[11px] text-muted">
                       Use at least 10 characters.
                     </p>
+                  )}
+                </div>
+              )}
+
+              {(mode === "signUp" || !cloudReady) && (
+                <div className="rounded-xl border border-line bg-paper/50 p-3 space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setShowSignupSocials((v) => !v)}
+                    className="w-full flex items-center justify-between text-xs font-semibold text-ink disabled:opacity-50"
+                  >
+                    <span>Add Socials &amp; Research Scholar Page (optional)</span>
+                    <span className="text-rose-maple">
+                      {showSignupSocials ? "Hide" : "Add links"}
+                    </span>
+                  </button>
+                  {showSignupSocials && (
+                    <div className="space-y-2">
+                      {socialFieldsGrid}
+                      <SocialLinksBadges socials={previewSocials} showAffiliation />
+                    </div>
                   )}
                 </div>
               )}
