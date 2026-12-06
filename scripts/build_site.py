@@ -140,6 +140,16 @@ def build():
     master = json.loads((DATA_DIR / "venues_master.json").read_text(encoding="utf-8"))
     thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
     venues = recompute_tiers(master["venues"])
+    # Ensure every venue has exact coordinate Google Maps & Apple Maps URLs before CSV/KML/HTML export
+    for v in venues:
+        lat_s = f"{float(v['lat']):.6f}"
+        lng_s = f"{float(v['lng']):.6f}"
+        u = dict(v.get("urls") or {})
+        u["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
+        u["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
+        u["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
+        u["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(v['name'])}"
+        v["urls"] = u
     master["venues"] = venues
     (DATA_DIR / "venues_master.json").write_text(
         json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8"
