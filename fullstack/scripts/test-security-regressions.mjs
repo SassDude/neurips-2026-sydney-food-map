@@ -5883,7 +5883,10 @@ test("List ownership guards, Watch swipe controls, and scheduled Shorts workflow
   assert.match(wfSrc, /^permissions:\s*\{\}/m);
   assert.match(wfSrc, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
   assert.match(wfSrc, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
-  assert.match(wfSrc, /seed-top-videos\.mjs/);
+  assert.match(wfSrc, /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/);
+  assert.match(wfSrc, /--experimental-strip-types\s+fullstack\/scripts\/seed-top-videos\.mjs/);
+  assert.match(wfSrc, /--city\s+all/);
+  assert.match(wfSrc, /melbourne_enriched_media\.json/);
 });
 
 test("Collaborative group lists enforce invite validation, constant-time compare, owner-only controls, and zero PII leaks", () => {

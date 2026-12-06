@@ -37,10 +37,15 @@ jobs:
           cache: "npm"
           cache-dependency-path: fullstack/package-lock.json
 
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
       - name: Install fullstack dependencies
         run: npm --prefix fullstack ci
 
-      - name: Run verified YouTube Shorts seeder
+      - name: Run verified YouTube Shorts seeder (Sydney + Melbourne)
         env:
           INPUT_BATCH_SIZE: ${{ github.event.inputs.batch_size || '12' }}
         run: |
@@ -48,16 +53,21 @@ jobs:
           if ! [[ "$BATCH_SIZE" =~ ^[0-9]+$ ]] || [ "$BATCH_SIZE" -lt 1 ] || [ "$BATCH_SIZE" -gt 25 ]; then
             BATCH_SIZE=12
           fi
-          node fullstack/scripts/seed-top-videos.mjs --batch-size "$BATCH_SIZE"
+          node --experimental-strip-types fullstack/scripts/seed-top-videos.mjs --city all --batch-size "$BATCH_SIZE"
+
+      - name: Rebuild static atlas files
+        run: python scripts/build_site.py
 
       - name: Verify security and media catalog invariants
-        run: node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
+        run: |
+          node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
+          python scripts/test_security_regressions.py -v
 
       - name: Open or update pull request if media catalog changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if git diff --quiet data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json; then
+          if git diff --quiet data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json data/melbourne_enriched_media.json fullstack/data/melbourne_enriched_media.json index.html; then
             echo "No new verified YouTube Shorts discovered in this batch."
             exit 0
           fi
@@ -66,16 +76,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json
-          git commit -m "chore(media): seed verified YouTube Shorts for Sydney venues"
+          git add data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json data/melbourne_enriched_media.json fullstack/data/melbourne_enriched_media.json index.html
+          git commit -m "chore(media): seed verified YouTube Shorts for Sydney & Melbourne venues"
           git push -f origin "$BRANCH"
 
           if gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
             echo "Updated existing YouTube Shorts PR."
           else
             gh pr create \
-              --title "chore(media): seed verified YouTube Shorts for Sydney venues" \
-              --body "Automated weekly run of \`fullstack/scripts/seed-top-videos.mjs\` adding oEmbed-verified YouTube Shorts to \`enriched_media_and_events.json\`." \
+              --title "chore(media): seed verified YouTube Shorts for Sydney & Melbourne venues" \
+              --body "Automated weekly run of \`fullstack/scripts/seed-top-videos.mjs --city all\` adding oEmbed-verified YouTube Shorts to Sydney & Melbourne catalogs and rebuilding static atlas files." \
               --base main \
               --head "$BRANCH"
           fi
