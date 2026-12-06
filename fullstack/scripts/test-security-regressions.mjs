@@ -151,6 +151,14 @@ import {
 } from "../src/lib/itinerary.ts";
 import { isRelevantVenueVideoTitle } from "../src/lib/media-relevance.ts";
 import {
+  buildBookingIcsContent,
+  isSafeBookingEmbedUrl,
+  normalizeBookingDateTime,
+  parseSevenRoomsTimeTo24h,
+  resolveVenueBooking,
+  selectNearestBookingSlots
+} from "../src/lib/bookings.ts";
+import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
@@ -6611,4 +6619,163 @@ test("Stage 2 collab voting validators, Melbourne itinerary parity, media releva
     const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
     assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
   }
+});
+
+test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-slots API guards", () => {
+  // 1. Strict booking embed allowlist vs media-only isSafeEmbedUrl
+  assert.equal(
+    isSafeBookingEmbedUrl(
+      "https://www.sevenrooms.com/explore/bistecca/reservations/create/search?date=12-08-2026&start_time=19%3A00&party_size=2"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl(
+      "https://bookings.nowbookit.com/?accountid=dd9d57a5-562b-4147-bf76-5c50ac309d37&venueid=10180&theme=light"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl(
+      "https://www.opentable.com.au/widget/reservation/canvas?rid=60911&lang=en-AU"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://evil.example/explore/bistecca/reservations/create/search"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("http://www.sevenrooms.com/explore/bistecca/reservations/create/search"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://www.sevenrooms.com:8443/explore/bistecca/reservations/create/search"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://www.sevenrooms.com/explore/bistecca/reservations/create/search#frag"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://bookings.nowbookit.com/?accountid=not-uuid&venueid=abc"),
+    false
+  );
+  // Social-media isSafeEmbedUrl must remain restricted (never allow booking hosts)
+  assert.equal(
+    isSafeEmbedUrl("https://www.sevenrooms.com/explore/bistecca/reservations/create/search"),
+    false
+  );
+
+  // 2. Date normalization & resolver modes (embedded, external, walk_in, closed)
+  assert.equal(normalizeBookingDateTime("2026-02-31T19:00").iso, "2026-12-08T19:00");
+  assert.equal(normalizeBookingDateTime("2026-12-09T20:15").srDate, "12-09-2026");
+
+  const srResolved = resolveVenueBooking(
+    {
+      business_status: "OPERATIONAL",
+      booking_mode: "embedded",
+      booking_provider: "SevenRooms",
+      booking_embed_type: "sevenrooms",
+      booking_embed_id: "bistecca"
+    },
+    { dateTimeLocal: "2026-12-09T19:30", guests: 4 }
+  );
+  assert.equal(srResolved.mode, "embedded");
+  assert.equal(isSafeBookingEmbedUrl(srResolved.embedUrl), true);
+
+  const walkInResolved = resolveVenueBooking({
+    business_status: "OPERATIONAL",
+    booking_mode: "walk_in",
+    booking_url: "https://www.google.com/maps/search/?api=1&query=Bornga"
+  });
+  assert.equal(walkInResolved.mode, "walk_in");
+  assert.equal(walkInResolved.embedUrl, null);
+  assert.equal(walkInResolved.externalUrl, null);
+
+  const closedResolved = resolveVenueBooking({
+    business_status: "CLOSED_PERMANENTLY",
+    booking_mode: "embedded",
+    booking_embed_type: "sevenrooms",
+    booking_embed_id: "bistecca"
+  });
+  assert.equal(closedResolved.isClosed, true);
+  assert.equal(closedResolved.mode, "walk_in");
+
+  // 3. SevenRooms time slot parser handles both 24h ("15:00") and 12h ("3:00 PM") formats
+  assert.deepEqual(parseSevenRoomsTimeTo24h("19:30"), {
+    time24: "19:30",
+    label: "7:30 PM",
+    minutes: 1170
+  });
+  assert.deepEqual(parseSevenRoomsTimeTo24h("3:00 PM"), {
+    time24: "15:00",
+    label: "3:00 PM",
+    minutes: 900
+  });
+  const slots = selectNearestBookingSlots(
+    [
+      {
+        title: "Dinner",
+        times: [
+          { time: "17:00", type: "book" },
+          { time: "6:45 PM", type: "book" },
+          { time: "19:00", type: "waitlist" },
+          { time: "7:15 PM", type: "book" }
+        ]
+      }
+    ],
+    "19:00",
+    8
+  );
+  assert.deepEqual(
+    slots.map((s) => s.time24),
+    ["17:00", "18:45", "19:15"]
+  );
+
+  // 4. ICS generation & escaping
+  const ics = buildBookingIcsContent(
+    {
+      id: "bistecca",
+      name: "Bistecca",
+      address: "3 Dalley St, Sydney NSW",
+      neighborhood: "CBD",
+      tips: "Florentine steak"
+    },
+    "2026-12-08T19:00",
+    2
+  );
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /SUMMARY:Table at Bistecca \(2p\)/);
+
+  // 5. Next.config.ts CSP, /api/booking-slots route guards, referrals & storage-ownership key
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const nextCfg = fs.readFileSync(path.join(fullstackDir, "next.config.ts"), "utf8");
+  assert.match(nextCfg, /https:\/\/www\.sevenrooms\.com/);
+  assert.match(nextCfg, /https:\/\/bookings\.nowbookit\.com/);
+  assert.match(nextCfg, /https:\/\/www\.opentable\.com\.au/);
+
+  const slotsRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "booking-slots", "route.ts"),
+    "utf8"
+  );
+  assert.match(slotsRoute, /export const runtime = "nodejs"/);
+  assert.match(slotsRoute, /checkRateLimitDistributed\(/);
+  assert.match(slotsRoute, /readStreamTextBounded\(/);
+  assert.match(slotsRoute, /loadMultiCityAtlasData\(/);
+  assert.match(slotsRoute, /redirect:\s*"error"/);
+  assert.match(slotsRoute, /"num_days",\s*"1"/);
+
+  const referralsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "referrals.ts"),
+    "utf8"
+  );
+  assert.match(referralsSrc, /eatclub\.com\.au\/venues\/sydney/);
+  assert.match(referralsSrc, /eatclub\.com\.au\/venues\/melbourne/);
+
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  assert.match(appSrc, /"wg_bookings"/);
 });

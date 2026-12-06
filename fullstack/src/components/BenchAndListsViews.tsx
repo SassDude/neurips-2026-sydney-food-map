@@ -25,6 +25,7 @@ import {
   sanitizeDishesClient
 } from "@/lib/visits";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
+import { resolveVenueBooking } from "@/lib/bookings";
 import { isSafeHttpUrl, isSafeReviewPhotoUrl } from "@/lib/url-safety";
 import { CameraIcon, CuisineIcon, StarIcon } from "./CuisineIcon";
 import { ListBuilder } from "./ListBuilder";
@@ -38,7 +39,8 @@ export function BenchView({
   reviewStatsMap = {},
   onOpenVenue,
   onToggleTried,
-  onHostTable
+  onHostTable,
+  onOpenBookingModal
 }: {
   cityName?: string;
   venues: Venue[];
@@ -47,6 +49,7 @@ export function BenchView({
   onOpenVenue: (v: Venue) => void;
   onToggleTried: (venueId: string) => void;
   onHostTable?: (v: Venue) => void;
+  onOpenBookingModal?: (v: Venue) => void;
 }) {
   const [tierFilter, setTierFilter] = useState<string>("All");
   const [cuisineFilter, setCuisineFilter] = useState<string>("All");
@@ -294,17 +297,48 @@ export function BenchView({
                   >
                     {isTried ? "✓ Tried" : "Mark Tried"}
                   </button>
-                  {isSafeHttpUrl(v.booking_url) && v.booking_url && (
-                    <a
-                      href={v.booking_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="btn-press rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
-                    >
-                      Book
-                    </a>
-                  )}
+                  {(() => {
+                    const resolved = resolveVenueBooking(v);
+                    if (
+                      resolved.mode === "embedded" &&
+                      resolved.embedUrl &&
+                      onOpenBookingModal
+                    ) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenBookingModal(v);
+                          }}
+                          className="btn-press rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                        >
+                          Book In-App
+                        </button>
+                      );
+                    }
+                    if (
+                      resolved.externalUrl &&
+                      isSafeHttpUrl(resolved.externalUrl)
+                    ) {
+                      return (
+                        <a
+                          href={resolved.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="btn-press rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
+                        >
+                          Book ↗
+                        </a>
+                      );
+                    }
+                    return (
+                      <span className="rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-[11px] font-medium text-muted">
+                        Walk-in
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             </article>

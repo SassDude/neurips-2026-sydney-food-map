@@ -226,6 +226,11 @@ export function VenueCard({
               {videoCount} video{videoCount > 1 ? "s" : ""}
             </span>
           )}
+          {!isClosedPerm && venue.booking_mode === "embedded" && (
+            <span className="rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-semibold text-matcha-ink">
+              Book in-app
+            </span>
+          )}
           {venue.google_rating && (
             <span className="inline-flex items-center gap-1 rounded-md bg-honey-soft border border-honey-border px-1.5 py-0.5 font-bold text-honey-ink tabular">
               <StarIcon className="w-3 h-3 text-honey" />

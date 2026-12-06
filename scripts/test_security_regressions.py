@@ -1135,6 +1135,105 @@ class SecurityRegressionTests(unittest.TestCase):
                 f"GitHub Action must be pinned to 40-char commit SHA: {line}",
             )
 
+    def test_booking_and_deal_urls_integrity(self):
+        import re
+
+        required_hosts = (
+            "https://www.sevenrooms.com",
+            "https://bookings.nowbookit.com",
+            "https://www.opentable.com.au",
+        )
+        for html_path in (
+            ROOT / "scripts" / "atlas_template.html",
+            ROOT / "index.html",
+        ):
+            html_src = html_path.read_text(encoding="utf-8")
+            m = re.search(
+                r'<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"',
+                html_src,
+            )
+            self.assertIsNotNone(m, f"Missing CSP meta tag in {html_path}")
+            csp = m.group(1)
+            for host in required_hosts:
+                self.assertIn(host, csp, f"CSP frame-src must allow {host} in {html_path}")
+
+        dead_ec_paths = ("eatclub.com.au/sydney", "eatclub.com.au/melbourne")
+        dead_ft_suffixes = ("firsttable.com.au/sydney/haymarket", "firsttable.com.au/melbourne/cbd")
+
+        data_pairs = [
+            ("venues_master.json", "enriched_media_and_events.json"),
+            ("melbourne_venues_master.json", "melbourne_enriched_media.json"),
+        ]
+        for master_rel, enriched_rel in data_pairs:
+            root_master = ROOT / "data" / master_rel
+            fs_master = ROOT / "fullstack" / "data" / master_rel
+            root_enriched = ROOT / "data" / enriched_rel
+            fs_enriched = ROOT / "fullstack" / "data" / enriched_rel
+            self.assertEqual(
+                root_master.read_bytes(),
+                fs_master.read_bytes(),
+                f"{master_rel} must match fullstack/data/{master_rel}",
+            )
+            self.assertEqual(
+                root_enriched.read_bytes(),
+                fs_enriched.read_bytes(),
+                f"{enriched_rel} must match fullstack/data/{enriched_rel}",
+            )
+
+            master = json.loads(root_master.read_text(encoding="utf-8"))
+            enriched = json.loads(root_enriched.read_text(encoding="utf-8")).get("venues", {})
+            for v in master.get("venues", []):
+                vid = v["id"]
+                ex = enriched.get(vid, {})
+                for src_label, obj in (("master", v), ("enriched", ex)):
+                    bu = str(obj.get("booking_url") or "")
+                    self.assertNotIn(
+                        "google.com/maps",
+                        bu,
+                        f"{vid} [{src_label}] booking_url must never be a Google Maps URL",
+                    )
+                    mode = obj.get("booking_mode")
+                    if mode == "walk_in":
+                        self.assertFalse(
+                            bu,
+                            f"{vid} [{src_label}] walk_in venue must have null/empty booking_url",
+                        )
+                    elif mode == "embedded":
+                        et = obj.get("booking_embed_type")
+                        self.assertIn(
+                            et,
+                            ("sevenrooms", "nowbookit", "opentable"),
+                            f"{vid} [{src_label}] invalid booking_embed_type={et!r}",
+                        )
+                        if et == "sevenrooms":
+                            self.assertRegex(
+                                str(obj.get("booking_embed_id") or ""),
+                                r"^[a-z0-9_-]{2,64}$",
+                                f"{vid} [{src_label}] invalid SevenRooms slug",
+                            )
+                        elif et == "opentable":
+                            self.assertRegex(
+                                str(obj.get("booking_embed_id") or obj.get("opentable_rid") or ""),
+                                r"^\d{1,12}$",
+                                f"{vid} [{src_label}] invalid OpenTable RID",
+                            )
+                        elif et == "nowbookit":
+                            eu = str(obj.get("booking_embed_url") or "")
+                            self.assertIn("bookings.nowbookit.com/?accountid=", eu)
+                            self.assertRegex(eu, r"[?&]venueid=\d{1,12}\b")
+
+                deal = v.get("deal")
+                if isinstance(deal, dict):
+                    urls_to_check = [deal.get("url") or ""] + list(
+                        (deal.get("platform_urls") or {}).values()
+                    )
+                    for u in urls_to_check:
+                        for bad in dead_ec_paths + dead_ft_suffixes:
+                            self.assertFalse(
+                                u.rstrip("/").endswith(bad),
+                                f"{vid} deal URL points to dead page {bad}: {u}",
+                            )
+
 
 if __name__ == "__main__":
     unittest.main()

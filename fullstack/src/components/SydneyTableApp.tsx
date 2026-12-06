@@ -17,6 +17,7 @@ import type {
   ListExportStat,
   LiveWaitSummary,
   MeetupItem,
+  SavedBookingItem,
   SnapshotItem,
   SocialLinks,
   SpotVoteChoice,
@@ -80,7 +81,8 @@ import {
   type VisitPromptStore
 } from "@/lib/visit-prompts";
 import { prepareReviewPhoto } from "@/lib/image-upload";
-import type { CalendarBusyEvent } from "@/lib/ics";
+import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
+import { downloadBookingIcs, resolveVenueBooking } from "@/lib/bookings";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import {
@@ -88,6 +90,7 @@ import {
   writeAccountScopedStorage
 } from "@/lib/storage-ownership";
 import { BrandLogo } from "./BrandLogo";
+import { BookingModal } from "./BookingModal";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
@@ -137,6 +140,7 @@ const WG_STORAGE_KEYS = [
   "wg_list_exports",
   "wg_export_history",
   "wg_calendar",
+  "wg_bookings",
   "wg_refs",
   "wg_rsvps",
   "wg_matches_v1",
@@ -841,6 +845,12 @@ export function SydneyTableApp({
   const [selectedCustomVenue, setSelectedCustomVenue] = useState<Venue | null>(
     null
   );
+  const [savedBookings, setSavedBookings] = useState<SavedBookingItem[]>([]);
+  const [bookingTarget, setBookingTarget] = useState<{
+    venue: Venue;
+    dateTimeLocal?: string;
+    guests?: number;
+  } | null>(null);
   const [hostTargetVenue, setHostTargetVenue] = useState<Venue | null>(null);
   const [hostTablePreset, setHostTablePreset] =
     useState<HostTablePreset | null>(null);
@@ -1366,6 +1376,21 @@ export function SydneyTableApp({
         }
         const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
         if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
+        const rawBookings = safeReadStorageJson<SavedBookingItem[]>("wg_bookings");
+        if (Array.isArray(rawBookings)) {
+          setSavedBookings(
+            rawBookings
+              .filter(
+                (b) =>
+                  b &&
+                  typeof b.id === "string" &&
+                  typeof b.venueId === "string" &&
+                  typeof b.venueName === "string" &&
+                  typeof b.dateTimeLocal === "string"
+              )
+              .slice(0, 40)
+          );
+        }
         const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
         if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
         const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>(
@@ -1551,6 +1576,8 @@ export function SydneyTableApp({
     setLocalListExportStats({});
     setLocalExportHistory([]);
     setCalendarEvents([]);
+    setSavedBookings([]);
+    setBookingTarget(null);
     setReferralOverrides({ ft: "", ec: "" });
     setLocalRsvpState({});
     setVerifications({});
@@ -1733,6 +1760,43 @@ export function SydneyTableApp({
     setLocalSavedIds(next);
     persistUserStorage("wg_saved", Array.from(next));
   };
+
+  const handleSaveBooking = useCallback(
+    (item: SavedBookingItem) => {
+      setSavedBookings((prev) => {
+        const next = [item, ...prev.filter((b) => b.id !== item.id)].slice(0, 40);
+        persistUserStorage("wg_bookings", next);
+        return next;
+      });
+      pushToast(`Saved booking at ${item.venueName} (${item.guests}p)`);
+    },
+    [persistUserStorage, pushToast]
+  );
+
+  const handleRemoveBooking = useCallback(
+    (bookingId: string) => {
+      setSavedBookings((prev) => {
+        const next = prev.filter((b) => b.id !== bookingId);
+        persistUserStorage("wg_bookings", next);
+        return next;
+      });
+    },
+    [persistUserStorage]
+  );
+
+  const handleShareBookingAsGroupTable = useCallback(
+    (preset: HostTablePreset) => {
+      setBookingTarget(null);
+      setSelectedVenueId(null);
+      setSelectedCustomVenue(null);
+      setHostTargetVenue(preset.venue);
+      setHostTablePreset(preset);
+      setSocialSub("meetups");
+      setTab("social");
+      pushToast(`Pre-filled group table for ${preset.venue.name}`);
+    },
+    [pushToast]
+  );
 
   const handleTrackListExport = useCallback(
     async (
@@ -2717,11 +2781,7 @@ export function SydneyTableApp({
         if (filters.source === "deal") {
           if (!v.deal) return false;
         } else if (filters.source === "bookable") {
-          if (
-            !v.booking_url &&
-            !v.opentable_rid &&
-            !v.sources.includes("opentable")
-          ) {
+          if (resolveVenueBooking(v).mode === "walk_in") {
             return false;
           }
         } else if (!v.sources.includes(filters.source)) {
@@ -5206,6 +5266,7 @@ export function SydneyTableApp({
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onToggleTried={quickToggleTried}
             onHostTable={handleInstaHost}
+            onOpenBookingModal={(v) => setBookingTarget({ venue: v })}
           />
         )}
 
@@ -5437,7 +5498,150 @@ export function SydneyTableApp({
             </div>
 
             {socialSub === "meetups" && (
-              <MeetupsView
+              <>
+                {savedBookings.length > 0 && (
+                  <div className="mb-4 rounded-2xl border-[1.5px] border-matcha bg-surface p-4 shadow-card space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-matcha-ink">
+                          Saved Reservations ({savedBookings.length})
+                        </span>
+                        <h3 className="font-display text-base font-bold text-ink">
+                          My Upcoming Bookings
+                        </h3>
+                      </div>
+                      <span className="text-[11px] text-muted">
+                        Turn any reservation into an open group table or export .ics
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {savedBookings.map((bk) => {
+                        const matchedVenue =
+                          venues.find((v) => v.id === bk.venueId) ||
+                          allMultiCityVenues.find((v) => v.id === bk.venueId);
+                        const slotMs = Date.parse(`${bk.dateTimeLocal}:00+11:00`);
+                        const calCheck = Number.isFinite(slotMs)
+                          ? checkCalendarConflict(calendarEvents, slotMs, 90)
+                          : { free: true };
+                        return (
+                          <div
+                            key={bk.id}
+                            className="rounded-xl border border-line bg-subtle p-3 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (matchedVenue) {
+                                      if (matchedVenue.city !== activeCity) {
+                                        handleSwitchCity(matchedVenue.city);
+                                      }
+                                      setSelectedVenueId(matchedVenue.id);
+                                    }
+                                  }}
+                                  className="font-display text-sm font-bold text-ink hover:text-accent truncate text-left"
+                                >
+                                  {bk.venueName}
+                                </button>
+                                <div className="text-[11px] text-muted">
+                                  {bk.dateTimeLocal.replace("T", " · ")} ·{" "}
+                                  {bk.guests}p · {bk.provider || "Direct"}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBooking(bk.id)}
+                                aria-label={`Remove booking at ${bk.venueName}`}
+                                className="rounded-lg border border-line bg-surface px-2 py-0.5 text-xs font-bold text-muted hover:text-ink"
+                              >
+                                ×
+                              </button>
+                            </div>
+                            {calendarEvents.length > 0 && (
+                              <div>
+                                <span
+                                  className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    calCheck.free
+                                      ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                                      : "bg-rush-soft border-rush-border text-rush-ink"
+                                  }`}
+                                >
+                                  {calCheck.free
+                                    ? "Calendar Free"
+                                    : `Conflict: ${calCheck.conflictTitle}`}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-1.5">
+                              {matchedVenue && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (matchedVenue.city !== activeCity) {
+                                      handleSwitchCity(matchedVenue.city);
+                                    }
+                                    const bookingMode: HostTablePreset["bookingMode"] =
+                                      matchedVenue.deal?.platforms.includes(
+                                        "first_table"
+                                      )
+                                        ? "host_first_table"
+                                        : matchedVenue.deal?.platforms.includes(
+                                              "eatclub"
+                                            )
+                                          ? "host_eatclub"
+                                          : "standard";
+                                    const seats = Math.max(
+                                      2,
+                                      Math.min(10, bk.guests >= 2 ? bk.guests : 4)
+                                    );
+                                    handleShareBookingAsGroupTable({
+                                      venue: matchedVenue,
+                                      title: `Table at ${matchedVenue.name} (${seats} seats)`,
+                                      seats,
+                                      bookingMode,
+                                      dateTime: bk.dateTimeLocal,
+                                      description: `Reserved ${seats} seats at ${matchedVenue.name} (${matchedVenue.neighborhood}) via ${bk.provider || "Direct"}. Join our table!`
+                                    });
+                                  }}
+                                  className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[11px] font-bold text-matcha-ink hover:bg-matcha hover:text-white"
+                                >
+                                  Share as Group Table
+                                </button>
+                              )}
+                              {matchedVenue && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadBookingIcs(
+                                      matchedVenue,
+                                      bk.dateTimeLocal,
+                                      bk.guests
+                                    )
+                                  }
+                                  className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                                >
+                                  + .ics
+                                </button>
+                              )}
+                              {bk.bookingUrl && isSafeHttpUrl(bk.bookingUrl) && (
+                                <a
+                                  href={bk.bookingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                                >
+                                  Open ↗
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <MeetupsView
                 city={activeCity}
                 meetups={meetups}
                 venues={venues}
@@ -5585,6 +5789,7 @@ export function SydneyTableApp({
                 defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}
               />
+              </>
             )}
 
             {socialSub === "match" && (
@@ -6202,6 +6407,38 @@ export function SydneyTableApp({
           setHostTargetVenue(v);
           setSocialSub("meetups");
           setTab("social");
+        }}
+        savedBookings={savedBookings}
+        onOpenBookingModal={(v, opts) =>
+          setBookingTarget({
+            venue: v,
+            dateTimeLocal: opts?.dateTimeLocal,
+            guests: opts?.guests
+          })
+        }
+        onSaveBooking={handleSaveBooking}
+      />
+
+      <BookingModal
+        venue={bookingTarget?.venue ?? null}
+        initialDateTime={bookingTarget?.dateTimeLocal}
+        initialGuests={bookingTarget?.guests}
+        calendarEvents={calendarEvents}
+        savedBookings={savedBookings}
+        onClose={() => setBookingTarget(null)}
+        onSaveBooking={handleSaveBooking}
+        onShareAsGroupTable={handleShareBookingAsGroupTable}
+        onOpenCalendarSync={() => setCalendarOpen(true)}
+        onTrackBooking={(provider, venueTarget) => {
+          try {
+            track("integration_click", {
+              provider,
+              venueId: venueTarget.id,
+              venueName: venueTarget.name
+            });
+          } catch {
+            // Ignore analytics errors
+          }
         }}
       />
 
