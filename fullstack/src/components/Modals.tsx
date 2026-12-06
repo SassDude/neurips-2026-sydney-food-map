@@ -122,7 +122,7 @@ export function AuthModal({
     socials: SocialLinks;
   }) => Promise<void> | void;
   onLocalSignIn: (profile: UserProfile) => void;
-  onSignOut: () => void;
+  onSignOut: () => void | Promise<void>;
 }) {
   const [mode, setMode] = useState<AuthModalMode>("signUp");
   const [email, setEmail] = useState("");
@@ -709,11 +709,14 @@ export function AuthModal({
             )}
             <button
               type="button"
+              disabled={loading}
               onClick={() => {
-                onSignOut();
+                if (loading) return;
+                setLoading(true);
+                void onSignOut();
                 onClose();
               }}
-              className="btn-press w-full rounded-xl border border-line py-2.5 text-xs font-semibold text-ink hover:bg-subtle"
+              className="btn-press w-full rounded-xl border border-line py-2.5 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
             >
               Sign Out
             </button>

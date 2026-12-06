@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery } from "convex/react";
+import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import { computeBench } from "@/lib/bench";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { formatCommunityVenueError } from "@/lib/convex-errors";
+import { performConvexSignOut } from "@/lib/convex-signout";
 import { getCityOpenStatus } from "@/lib/hours";
 import { buildAllVenuePlatformUrls } from "@/lib/integrations";
 import { buildDirectDirectionsUrl, buildExactGoogleMapsUrl, buildNativeInstagramUrl, buildTikTokDirectTagUrl } from "@/lib/referrals";
@@ -329,6 +330,7 @@ function ShareReceiverView({
   } | null>(null);
   const autoRanRef = useRef(false);
   const prevConvexUserIdRef = useRef<string | null>(null);
+  const clearedForUserIdRef = useRef<string | null>(null);
 
   const clearShareStorageOnly = useCallback(() => {
     for (const k of SHARE_RESET_STORAGE_KEYS) {
@@ -341,6 +343,9 @@ function ShareReceiverView({
   }, []);
 
   const clearShareSessionAndStorage = useCallback(() => {
+    if (prevConvexUserIdRef.current !== null) {
+      clearedForUserIdRef.current = prevConvexUserIdRef.current;
+    }
     clearShareStorageOnly();
     setLocalUser(null);
     setLocalSavedIds(new Set());
@@ -379,8 +384,17 @@ function ShareReceiverView({
       prevConvexUserIdRef.current !== null &&
       prevConvexUserIdRef.current !== curId
     ) {
-      clearShareSessionAndStorage();
+      if (
+        curId === null &&
+        clearedForUserIdRef.current === prevConvexUserIdRef.current
+      ) {
+        clearedForUserIdRef.current = null;
+      } else {
+        clearedForUserIdRef.current = null;
+        clearShareSessionAndStorage();
+      }
     } else if (curId !== null) {
+      clearedForUserIdRef.current = null;
       try {
         const owner = window.localStorage.getItem("wg_storage_owner");
         if (owner && owner !== curId) {
@@ -1142,7 +1156,12 @@ function ShareReceiverView({
         }}
         onSignOut={async () => {
           clearShareSessionAndStorage();
-          if (convex?.isLive) await convex.onSignOut();
+          const revoked = convex?.isLive ? await convex.onSignOut() : true;
+          setNoticeMsg(
+            revoked
+              ? "Signed out."
+              : "Signed out locally — server session revocation could not be verified."
+          );
         }}
       />
 
@@ -1181,7 +1200,12 @@ function ShareConvexConnected(props: {
   initialVenues: Venue[];
   initialParams: SharePageSearchParams;
 }) {
+  const convexClient = useConvex();
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
   const { signIn, signOut } = useAuthActions();
+  const [signingOut, setSigningOut] = useState(false);
+  const [locallySignedOut, setLocallySignedOut] = useState(false);
+  const signOutInFlightRef = useRef<Promise<boolean> | null>(null);
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
   const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
@@ -1189,8 +1213,23 @@ function ShareConvexConnected(props: {
   const [liveMelbourneCommunityVenues, setLiveMelbourneCommunityVenues] =
     useState<CommunityVenueRow[]>([]);
 
-  const currentUser = useQuery(api.social.currentUser);
-  const mySaved = useQuery(api.saved.listMine);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLocallySignedOut(false);
+    }
+  }, [isAuthenticated]);
+
+  const effectiveAuthenticated =
+    isAuthenticated && !signingOut && !locallySignedOut;
+
+  const currentUser = useQuery(
+    api.social.currentUser,
+    effectiveAuthenticated ? {} : "skip"
+  );
+  const mySaved = useQuery(
+    api.saved.listMine,
+    effectiveAuthenticated ? {} : "skip"
+  );
 
   const toggleSaveMut = useMutation(api.saved.toggle);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
@@ -1199,11 +1238,13 @@ function ShareConvexConnected(props: {
 
   const bridge: ShareConvexBridge = {
     isLive: true,
-    authResolved: currentUser !== undefined,
-    savedLoaded: mySaved !== undefined,
-    user: currentUser ?? null,
+    authResolved:
+      !authLoading && (!effectiveAuthenticated || currentUser !== undefined),
+    savedLoaded:
+      !authLoading && (!effectiveAuthenticated || mySaved !== undefined),
+    user: effectiveAuthenticated ? (currentUser ?? null) : null,
     googleAuthEnabled,
-    savedIds: mySaved ?? [],
+    savedIds: effectiveAuthenticated ? (mySaved ?? []) : [],
     liveCommunityVenuesByCity: {
       sydney: liveSydneyCommunityVenues,
       melbourne: liveMelbourneCommunityVenues
@@ -1257,9 +1298,11 @@ function ShareConvexConnected(props: {
       await submitCommunityVenueMut(spot);
     },
     onGoogleSignIn: async () => {
+      setLocallySignedOut(false);
       await signIn("google");
     },
     onPasswordAuth: async (args) => {
+      setLocallySignedOut(false);
       const normalizedEmail = args.email.trim().toLowerCase();
       let payload: Record<string, string>;
       if (args.flow === "signUp") {
@@ -1300,19 +1343,29 @@ function ShareConvexConnected(props: {
       return { signingIn: Boolean(res?.signingIn) };
     },
     onSignOut: async () => {
-      let revokedServer = false;
-      try {
-        const res = await revokeSessionMut({});
-        revokedServer = Boolean(res?.revoked);
-      } catch {
-        revokedServer = false;
+      if (signOutInFlightRef.current) {
+        return await signOutInFlightRef.current;
       }
-      try {
-        await signOut();
-      } catch {
-        // Ignore client error
-      }
-      return revokedServer;
+      setSigningOut(true);
+      const task = (async () => {
+        try {
+          const result = await performConvexSignOut({
+            revokeServerSession: () => revokeSessionMut({}),
+            clientSignOut: () => signOut(),
+            clearClientAuth: () => convexClient.clearAuth(),
+            storageNamespace: convexClient.url
+          });
+          if (!result.localSignOutCompleted) {
+            setLocallySignedOut(true);
+          }
+          return result.revokedServer;
+        } finally {
+          setSigningOut(false);
+          signOutInFlightRef.current = null;
+        }
+      })();
+      signOutInFlightRef.current = task;
+      return await task;
     }
   };
 
