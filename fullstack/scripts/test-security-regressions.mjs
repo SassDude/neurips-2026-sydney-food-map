@@ -1083,3 +1083,72 @@ test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation 
     /QueryErrorBoundary[\s\S]*?process\.env\.NODE_ENV !== "production"[\s\S]*?console\.warn/
   );
 });
+
+test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backdrop dismissal", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const cssSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "globals.css"),
+    "utf8"
+  );
+
+  const authModalMatch = modalsSrc.match(
+    /export function AuthModal\([\s\S]*?\n\}\n\nexport function SocialImportModal/
+  );
+  assert.ok(authModalMatch, "AuthModal definition must exist");
+  const authModalSrc = authModalMatch[0];
+
+  const authInputs = [...authModalSrc.matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(authInputs.length, 5, "AuthModal should render 5 form inputs across modes");
+  for (const [inputTag] of authInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  const socialModalMatch = modalsSrc.match(
+    /export function SocialImportModal\([\s\S]*$/
+  );
+  assert.ok(socialModalMatch, "SocialImportModal definition must exist");
+  const socialInputs = [...socialModalMatch[0].matchAll(/<input\b[\s\S]*?\/>/g)];
+  assert.equal(socialInputs.length, 2, "SocialImportModal should render 2 form inputs");
+  for (const [inputTag] of socialInputs) {
+    assert.match(inputTag, /\btext-base\b/);
+    assert.doesNotMatch(inputTag, /\btext-xs\b/);
+  }
+
+  assert.match(modalsSrc, /\boverflow-y-auto\b/);
+  assert.match(modalsSrc, /\boverscroll-contain\b/);
+  assert.match(modalsSrc, /\bvisualViewport\b/);
+  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalsSrc, /\banim-modal-fade\b/);
+  assert.match(authModalSrc, /autoCapitalize="none"/);
+  assert.match(authModalSrc, /\bnoValidate\b/);
+  assert.match(authModalSrc, /\bres\.signingIn\b/);
+  assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
+  assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
+
+  assert.match(modalsSrc, /\bonPointerDown=/);
+  assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
+
+  assert.match(
+    bridgeSrc,
+    /onPasswordAuth:[\s\S]*?signIn\("password"[\s\S]*?signingIn/
+  );
+
+  const modalFadeMatch = cssSrc.match(/\.anim-modal-fade\s*\{[\s\S]*?\}/);
+  assert.ok(modalFadeMatch, ".anim-modal-fade rule must exist");
+  assert.doesNotMatch(modalFadeMatch[0], /\btransform\b/);
+  const arcInMatch = cssSrc.match(/@keyframes arcIn\s*\{[\s\S]*?\n\}/);
+  assert.ok(arcInMatch, "@keyframes arcIn must exist");
+  assert.match(arcInMatch[0], /to\s*\{[\s\S]*?transform:\s*none;/);
+});
