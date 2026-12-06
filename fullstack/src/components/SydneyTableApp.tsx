@@ -37,6 +37,7 @@ import { computeBench } from "@/lib/bench";
 import { formMatchedTables } from "@/lib/matching";
 import { normalizeSocialLinks } from "@/lib/socials";
 import type { CalendarBusyEvent } from "@/lib/ics";
+import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import { isSafeHttpUrl } from "@/lib/url-safety";
 import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
@@ -56,7 +57,11 @@ import {
   ListsView
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
-import { SubmitSpotModal } from "./SubmitSpotModal";
+import { SubmitSpotModal, type SubmitSpotPrefill } from "./SubmitSpotModal";
+import {
+  appendLocalImportedMedia,
+  readLocalImportedMedia
+} from "./ShareImportBlocks";
 import { HeartIcon, MapPinIcon } from "./CuisineIcon";
 import {
   CitySwitcherModal,
@@ -83,6 +88,7 @@ const WG_STORAGE_KEYS = [
   "wg_user",
   "wg_verifications_v1",
   "wg_ux_pulse_v1",
+  "wg_imported_media",
   "wg_storage_owner"
 ] as const;
 
@@ -157,6 +163,19 @@ export function SydneyTableApp({
     >
   >({});
   const [submitSpotOpen, setSubmitSpotOpen] = useState(false);
+  const [submitSpotPrefill, setSubmitSpotPrefill] =
+    useState<SubmitSpotPrefill | null>(null);
+  const [incomingShare, setIncomingShare] = useState<ShareIntentPayload | null>(
+    null
+  );
+
+  const allMultiCityVenues = useMemo<Venue[]>(
+    () => [
+      ...datasetsByCity.sydney.venues,
+      ...datasetsByCity.melbourne.venues
+    ],
+    [datasetsByCity]
+  );
 
   const venues = useMemo<Venue[]>(() => {
     const seeded = cityBundle.venues.map((v) => {
@@ -170,8 +189,18 @@ export function SydneyTableApp({
                 arr.findIndex((x) => x.videoId === item.videoId) === index
             )
           : v.youtube_videos,
-        tiktok_videos: ov.tiktok ? [...ov.tiktok, ...v.tiktok_videos] : v.tiktok_videos,
-        instagram_reels: ov.reel ? [...ov.reel, ...v.instagram_reels] : v.instagram_reels
+        tiktok_videos: ov.tiktok
+          ? [...ov.tiktok, ...v.tiktok_videos].filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.videoId === item.videoId) === index
+            )
+          : v.tiktok_videos,
+        instagram_reels: ov.reel
+          ? [...ov.reel, ...v.instagram_reels].filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.shortcode === item.shortcode) === index
+            )
+          : v.instagram_reels
       };
     });
 
@@ -668,8 +697,48 @@ export function SydneyTableApp({
       ) {
         setTab(sharedTab);
       }
-      if (params.get("share_url") || params.get("share_text")) {
+      const extractedShare = extractSharePayload({
+        share_url: params.get("share_url"),
+        share_text: params.get("share_text"),
+        share_title: params.get("share_title")
+      });
+      if (extractedShare.hasPayload) {
+        setIncomingShare(extractedShare);
         setImportOpen(true);
+        params.delete("share_url");
+        params.delete("share_text");
+        params.delete("share_title");
+        const cleanedQs = params.toString();
+        const nextUrl = cleanedQs
+          ? `${window.location.pathname}?${cleanedQs}`
+          : window.location.pathname;
+        window.history.replaceState(null, "", nextUrl);
+      }
+      const importedMedia = readLocalImportedMedia();
+      if (Object.keys(importedMedia).length > 0) {
+        setMediaOverrides((prev) => {
+          const next = { ...prev };
+          for (const citySlug of ["sydney", "melbourne"] as CitySlug[]) {
+            for (const v of datasetsByCity[citySlug].venues) {
+              const extra = importedMedia[v.id];
+              if (!extra) continue;
+              const key = `${citySlug}:${v.id}`;
+              const cur = next[key] || {};
+              next[key] = {
+                tiktok: extra.tiktok?.length
+                  ? [...extra.tiktok, ...(cur.tiktok || [])]
+                  : cur.tiktok,
+                reel: extra.reel?.length
+                  ? [...extra.reel, ...(cur.reel || [])]
+                  : cur.reel,
+                youtube: extra.youtube?.length
+                  ? [...(cur.youtube || []), ...extra.youtube]
+                  : cur.youtube
+              };
+            }
+          }
+          return next;
+        });
       }
       const rawSaved = safeReadStorageJson<string[]>("wg_saved");
       if (Array.isArray(rawSaved)) setLocalSavedIds(new Set(rawSaved));
@@ -779,6 +848,9 @@ export function SydneyTableApp({
     setLocalMatchStates({});
     setLocalSocials({});
     setLocalCityVotes({ counts: {}, nominations: {} });
+    setMediaOverrides({});
+    setIncomingShare(null);
+    setSubmitSpotPrefill(null);
     setToasts([]);
     setSessionResetKey((k) => k + 1);
   }, [initialMatches]);
@@ -989,9 +1061,14 @@ export function SydneyTableApp({
       tiktok?: VenueTikTokVideo;
       reel?: VenueInstagramReel;
       youtube?: VenueYouTubeVideo[];
-    }
+    },
+    targetCity?: CitySlug
   ) => {
-    const key = `${activeCity}:${venueId}`;
+    const resolvedCity =
+      targetCity ||
+      allMultiCityVenues.find((v) => v.id === venueId)?.city ||
+      activeCity;
+    const key = `${resolvedCity}:${venueId}`;
     setMediaOverrides((prev) => {
       const cur = prev[key] || {};
       return {
@@ -1488,6 +1565,13 @@ export function SydneyTableApp({
     return () => window.removeEventListener("keydown", onKey);
   }, [cmdOpen, authOpen, importOpen, calendarOpen, submitSpotOpen, cityModalOpen]);
 
+  const handleInstaHost = useCallback((v: Venue) => {
+    setSelectedVenueId(null);
+    setHostTargetVenue(v);
+    setSocialSub("meetups");
+    setTab("social");
+  }, []);
+
   const getDistanceLabel = (v: Venue) => {
     const km = haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng);
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
@@ -1939,6 +2023,13 @@ export function SydneyTableApp({
                           >
                             Inspect
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleInstaHost(roulettePick)}
+                            className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                          >
+                            + Host
+                          </button>
                           {safeWalkHref && (
                             <a
                               href={safeWalkHref}
@@ -2078,6 +2169,7 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[v.id])}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
+                          onHostTable={handleInstaHost}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(v)}
                         />
@@ -2099,6 +2191,7 @@ export function SydneyTableApp({
                       tried={Boolean(triedMap[v.id])}
                       onToggleSave={toggleSave}
                       onToggleTried={quickToggleTried}
+                      onHostTable={handleInstaHost}
                       onOpen={(item) => setSelectedVenueId(item.id)}
                       distanceLabel={getDistanceLabel(v)}
                     />
@@ -2129,6 +2222,7 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[v.id])}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
+                          onHostTable={handleInstaHost}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(v)}
                         />
@@ -2160,6 +2254,7 @@ export function SydneyTableApp({
             triedMap={triedMap}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onToggleTried={quickToggleTried}
+            onHostTable={handleInstaHost}
           />
         )}
 
@@ -2226,6 +2321,7 @@ export function SydneyTableApp({
               persistUserStorage("wg_votes", Array.from(next));
             }}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onHostTable={handleInstaHost}
             onViewListOnMap={(ids) => {
               setActiveListVenueIds(ids);
               setTab("map");
@@ -2278,6 +2374,9 @@ export function SydneyTableApp({
                 venues={venues}
                 rsvpState={rsvpState}
                 rsvpsIncludedInCounts={Boolean(convex?.isLive && convex.user)}
+                savedIds={savedIds}
+                lists={allLists}
+                isConvexLive={Boolean(convex?.isLive)}
                 calendarEvents={calendarEvents}
                 referralOverrides={referralOverrides}
                 onToggleRsvp={toggleRsvp}
@@ -2304,6 +2403,49 @@ export function SydneyTableApp({
                   setHostTargetVenue(null);
                   pushToast("Published group table");
                   return true;
+                }}
+                onCancelMeetup={async (meetupId) => {
+                  if (convex?.isLive) {
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to cancel your table");
+                      return;
+                    }
+                    try {
+                      await convex.onCancelMeetup(meetupId);
+                      pushToast("Cancelled group table");
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not cancel group table"
+                      );
+                    }
+                  } else {
+                    setLocalMeetups((prev) =>
+                      prev.filter((m) => m.id !== meetupId)
+                    );
+                    pushToast("Cancelled group table");
+                  }
+                }}
+                onMarkAttendance={async (args) => {
+                  if (!convex?.isLive || !convex.user) return;
+                  try {
+                    await convex.onMarkAttendance(args);
+                    pushToast(
+                      args.attendance === "attended"
+                        ? "Marked attendee as Showed Up"
+                        : args.attendance === "no_show"
+                          ? "Marked attendee as No-Show"
+                          : "Marked attendee as Excused"
+                    );
+                  } catch (err) {
+                    pushToast(
+                      err instanceof Error
+                        ? err.message
+                        : "Could not update attendance"
+                    );
+                  }
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
                 defaultVenue={hostTargetVenue}
@@ -2352,7 +2494,7 @@ export function SydneyTableApp({
                     }
                   } else {
                     setLocalMatches((prev) => {
-                      const next = [m, ...prev];
+                      const next = [{ ...m, isMine: true }, ...prev];
                       persistUserStorage("wg_matches_v1", next);
                       return next;
                     });
@@ -2844,6 +2986,8 @@ export function SydneyTableApp({
         onClose={() => setAuthOpen(false)}
         user={user}
         socials={effectiveSocials}
+        savedCount={savedIds.size}
+        onViewSaved={() => setTab("lists")}
         googleAuthEnabled={convex?.googleAuthEnabled}
         onGoogleSignIn={convex?.onGoogleSignIn}
         onPasswordAuth={convex?.onPasswordAuth}
@@ -2871,17 +3015,60 @@ export function SydneyTableApp({
       <SocialImportModal
         open={importOpen}
         city={activeCity}
-        onClose={() => setImportOpen(false)}
-        onMatchedVenueSave={async (venueId, embed) => {
+        onClose={() => {
+          setImportOpen(false);
+          setIncomingShare(null);
+        }}
+        initialPayload={incomingShare}
+        venues={allMultiCityVenues}
+        saveReady={
+          !convex?.isLive ||
+          (convex.authResolved && (!convex.user || convex.savedLoaded))
+        }
+        onOpenVenue={(vid) => {
+          const v = allMultiCityVenues.find((item) => item.id === vid);
+          if (v && v.city !== activeCity) {
+            handleSwitchCity(v.city);
+          }
+          setSelectedVenueId(vid);
+        }}
+        onSubmitMissingSpot={(prefill) => {
+          setSubmitSpotPrefill(prefill);
+          setSubmitSpotOpen(true);
+        }}
+        onMatchedVenueSave={async (venueId, embed, meta) => {
           if (convex?.isLive && convex.user) {
-            if (!savedIds.has(venueId)) await convex.onToggleSave(venueId);
-            if (embed) await convex.onAttachMedia(venueId, embed);
+            if (!convex.savedLoaded) {
+              throw new Error(
+                "Still syncing your saved spots — please tap Save again in a moment."
+              );
+            }
+            if (!savedIds.has(venueId)) {
+              await convex.onToggleSave(venueId, meta);
+            }
+            if (embed && (embed.tiktok || embed.reel || embed.youtube)) {
+              appendLocalImportedMedia(venueId, embed, convex.user.id);
+              try {
+                await convex.onAttachMedia(venueId, embed);
+              } catch {
+                // Non-fatal media embed failure (e.g. quota); keep venue saved
+              }
+            }
           } else {
             const next = new Set(localSavedIds);
             next.add(venueId);
             persistSaved(next);
+            if (embed && (embed.tiktok || embed.reel || embed.youtube)) {
+              appendLocalImportedMedia(venueId, embed, "local");
+            }
           }
-          if (embed) attachMediaToVenue(venueId, embed);
+          if (embed) {
+            attachMediaToVenue(venueId, {
+              tiktok: embed.tiktok,
+              reel: embed.reel,
+              youtube: embed.youtube ? [embed.youtube] : undefined
+            });
+          }
           pushToast("Pinned social video & saved venue");
         }}
       />
@@ -2903,9 +3090,14 @@ export function SydneyTableApp({
       />
 
       <SubmitSpotModal
+        key={sessionResetKey}
         open={submitSpotOpen}
-        activeCity={activeCity}
-        onClose={() => setSubmitSpotOpen(false)}
+        activeCity={submitSpotPrefill?.city || activeCity}
+        onClose={() => {
+          setSubmitSpotOpen(false);
+          setSubmitSpotPrefill(null);
+        }}
+        prefill={submitSpotPrefill}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
         onSubmitSpot={async (spot) => {

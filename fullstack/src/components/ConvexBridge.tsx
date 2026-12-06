@@ -20,7 +20,8 @@ import type {
   UserProfile,
   VenueInstagramReel,
   VenueReviewSnippet,
-  VenueTikTokVideo
+  VenueTikTokVideo,
+  VenueYouTubeVideo
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatCommunityVenueError } from "@/lib/convex-errors";
@@ -99,6 +100,7 @@ export interface LiveVenueIntegrationsBundle {
 export interface ConvexRuntimeBridge {
   isLive: boolean;
   authResolved: boolean;
+  savedLoaded: boolean;
   user: UserProfile | null;
   googleAuthEnabled: boolean;
   savedIds: string[];
@@ -137,7 +139,10 @@ export interface ConvexRuntimeBridge {
     sourceUrl?: string;
   }) => Promise<void>;
   onGoogleSignIn: () => Promise<void>;
-  onToggleSave: (venueId: string) => Promise<void>;
+  onToggleSave: (
+    venueId: string,
+    meta?: { folder?: string; note?: string; sourceLink?: string }
+  ) => Promise<void>;
   onUpsertTried: (entry: {
     venueId: string;
     rating: number;
@@ -154,6 +159,12 @@ export interface ConvexRuntimeBridge {
   }) => Promise<void>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
+  onCancelMeetup: (meetupId: string) => Promise<void>;
+  onMarkAttendance: (args: {
+    meetupId: string;
+    attendeeUserId: string;
+    attendance: "attended" | "no_show" | "excused";
+  }) => Promise<void>;
   onToggleRsvp: (
     meetupId: string,
     status: "going" | "interested"
@@ -162,9 +173,14 @@ export interface ConvexRuntimeBridge {
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
   onLeaveTableDrop: (dropId: string) => Promise<void>;
   onUpsertTableMatchState: (state: TableMatchState) => Promise<void>;
+  onCancelTableDrop: (dropId: string) => Promise<void>;
   onAttachMedia: (
     venueId: string,
-    payload: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
+    payload: {
+      tiktok?: VenueTikTokVideo;
+      reel?: VenueInstagramReel;
+      youtube?: VenueYouTubeVideo;
+    }
   ) => Promise<void>;
   onSubmitClaim: (claim: {
     venueId: string;
@@ -311,12 +327,15 @@ function ConvexConnectedShell(props: ShellProps) {
   const createListMut = useMutation(api.social.createUserList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
+  const cancelMeetupMut = useMutation(api.meetups.cancelMeetup);
+  const markAttendanceMut = useMutation(api.meetups.markAttendance);
   const toggleRsvpMut = useMutation(api.meetups.toggleRsvp);
   const addSnapshotMut = useMutation(api.social.addSnapshot);
   const joinDropMut = useMutation(api.social.joinTableDrop);
   const leaveDropMut = useMutation(api.social.leaveTableDrop);
   const upsertMatchStateMut = useMutation(api.social.upsertTableMatchState);
   const updateProfileMut = useMutation(api.social.updateMyProfile);
+  const cancelDropMut = useMutation(api.social.cancelTableDrop);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
@@ -348,6 +367,7 @@ function ConvexConnectedShell(props: ShellProps) {
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
     authResolved: currentUser !== undefined,
+    savedLoaded: mySaved !== undefined,
     user: currentUser ?? null,
     googleAuthEnabled,
     savedIds: mySaved ?? [],
@@ -389,8 +409,13 @@ function ConvexConnectedShell(props: ShellProps) {
     onGoogleSignIn: async () => {
       await signIn("google");
     },
-    onToggleSave: async (venueId) => {
-      await toggleSaveMut({ venueId });
+    onToggleSave: async (venueId, meta) => {
+      await toggleSaveMut({
+        venueId,
+        ...(meta?.folder ? { folder: meta.folder } : {}),
+        ...(meta?.note ? { note: meta.note } : {}),
+        ...(meta?.sourceLink ? { sourceLink: meta.sourceLink } : {})
+      });
     },
     onUpsertTried: async (entry) => {
       await upsertTriedMut(entry);
@@ -423,6 +448,16 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     onToggleRsvp: async (meetupId, status) => {
       return await toggleRsvpMut({ meetupKey: meetupId, status });
+    },
+    onCancelMeetup: async (meetupId) => {
+      await cancelMeetupMut({ meetupId: meetupId as Id<"meetups"> });
+    },
+    onMarkAttendance: async ({ meetupId, attendeeUserId, attendance }) => {
+      await markAttendanceMut({
+        meetupId: meetupId as Id<"meetups">,
+        attendeeUserId: attendeeUserId as Id<"users">,
+        attendance
+      });
     },
     onAddSnapshot: async (s) => {
       await addSnapshotMut({
@@ -477,6 +512,9 @@ function ConvexConnectedShell(props: ShellProps) {
         messages: state.messages.slice(-50)
       });
     },
+    onCancelTableDrop: async (dropId) => {
+      await cancelDropMut({ dropId: dropId as Id<"tableDrops"> });
+    },
     onAttachMedia: async (venueId, payload) => {
       if (payload.tiktok) {
         await attachMediaMut({
@@ -499,6 +537,18 @@ function ConvexConnectedShell(props: ShellProps) {
           embedUrl: payload.reel.embedUrl,
           author: payload.reel.author,
           caption: payload.reel.caption
+        });
+      }
+      if (payload.youtube) {
+        await attachMediaMut({
+          venueId,
+          mediaType: "youtube_video",
+          externalId: payload.youtube.videoId,
+          url: payload.youtube.url,
+          embedUrl: payload.youtube.embedUrl,
+          author: payload.youtube.author,
+          caption: payload.youtube.title,
+          thumbnailUrl: payload.youtube.thumbnailUrl
         });
       }
     },

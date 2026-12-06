@@ -14,6 +14,7 @@ interface VenueCardProps {
   index?: number;
   onToggleSave: (venueId: string) => void;
   onToggleTried?: (venueId: string) => void;
+  onHostTable?: (venue: Venue) => void;
   onOpen: (venue: Venue) => void;
   distanceLabel?: string;
 }
@@ -25,6 +26,7 @@ export function VenueCard({
   index = 0,
   onToggleSave,
   onToggleTried,
+  onHostTable,
   onOpen,
   distanceLabel
 }: VenueCardProps) {
@@ -229,6 +231,18 @@ export function VenueCard({
               }`}
             >
               {tried ? "✓ Tried" : "+ Tried"}
+            </button>
+          )}
+          {onHostTable && !isClosedPerm && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onHostTable(venue);
+              }}
+              className="btn-press rounded-md px-2 py-0.5 font-semibold border bg-surface text-muted border-line hover:border-ink hover:text-ink"
+            >
+              + Host
             </button>
           )}
         </div>
