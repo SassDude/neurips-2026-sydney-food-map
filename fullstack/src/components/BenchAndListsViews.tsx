@@ -12,13 +12,15 @@ export function BenchView({
   venues,
   triedMap,
   onOpenVenue,
-  onToggleTried
+  onToggleTried,
+  onHostTable
 }: {
   cityName?: string;
   venues: Venue[];
   triedMap: Record<string, TriedEntry>;
   onOpenVenue: (v: Venue) => void;
   onToggleTried: (venueId: string) => void;
+  onHostTable?: (v: Venue) => void;
 }) {
   const [tierFilter, setTierFilter] = useState<string>("All");
   const [cuisineFilter, setCuisineFilter] = useState<string>("All");
@@ -221,6 +223,18 @@ export function BenchView({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {onHostTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onHostTable(v);
+                      }}
+                      className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Host
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -265,6 +279,7 @@ export function ListsView({
   onCreateList,
   onUpvoteList,
   onOpenVenue,
+  onHostTable,
   onViewListOnMap,
   userDisplayName
 }: {
@@ -281,6 +296,7 @@ export function ListsView({
   }) => Promise<boolean> | boolean | void;
   onUpvoteList: (listId: string) => void;
   onOpenVenue: (v: Venue) => void;
+  onHostTable?: (v: Venue) => void;
   onViewListOnMap: (venueIds: string[]) => void;
   userDisplayName: string;
 }) {
@@ -507,6 +523,57 @@ export function ListsView({
         </form>
       )}
 
+      {savedIds.size > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
+              Your Saved Places ({savedIds.size})
+            </h3>
+            <button
+              type="button"
+              onClick={() => onViewListOnMap(Array.from(savedIds))}
+              className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+            >
+              Show Saved on Map
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from(savedIds).map((id) => {
+              const v = venueMap.get(id);
+              if (!v) return null;
+              return (
+                <article
+                  key={v.id}
+                  onClick={() => onOpenVenue(v)}
+                  className="hover-lift rounded-2xl border border-line bg-surface p-3.5 shadow-card cursor-pointer flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-display text-sm font-bold text-ink truncate">
+                      {v.name}
+                    </div>
+                    <div className="text-[11px] text-muted truncate">
+                      {v.cuisine} · {v.neighborhood}
+                    </div>
+                  </div>
+                  {onHostTable && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onHostTable(v);
+                      }}
+                      className="btn-press shrink-0 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      Host
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {triedEntries.length > 0 && (
         <div className="space-y-3">
           <h3 className="font-display text-sm font-bold text-ink">
@@ -598,9 +665,13 @@ export function ListsView({
                       key={vid}
                       type="button"
                       onClick={() => onOpenVenue(v)}
+                      title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
                       className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
                     >
-                      {v.name}
+                      {v.name}{" "}
+                      <span className="text-[10px] text-muted font-normal">
+                        · {v.cuisine}
+                      </span>
                     </button>
                   );
                 })}

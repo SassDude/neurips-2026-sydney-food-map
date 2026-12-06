@@ -155,12 +155,34 @@ export const addSnapshot = mutation({
 export const listTableDrops = query({
   args: {},
   handler: async (ctx) => {
+    const userId = await getActiveAuthUserId(ctx);
     const rows = await ctx.db
       .query("tableDrops")
       .withIndex("by_createdAt")
       .order("desc")
       .take(60);
-    return rows.map((d) => ({
+
+    // Silently order by private internal reliability score (never exposed to clients)
+    const scored = await Promise.all(
+      rows.map(async (d) => {
+        let internalScore = 75;
+        if (d.userId) {
+          const rel = await ctx.db
+            .query("userReliability")
+            .withIndex("by_userId", (q) => q.eq("userId", d.userId!))
+            .unique();
+          if (rel) internalScore = rel.score;
+        }
+        return { d, internalScore };
+      })
+    );
+
+    scored.sort(
+      (a, b) =>
+        b.internalScore - a.internalScore || b.d.createdAt - a.d.createdAt
+    );
+
+    return scored.map(({ d }) => ({
       id: d._id,
       displayName: d.displayName,
       handle: d.handle,
@@ -173,8 +195,28 @@ export const listTableDrops = query({
       dietary: d.dietary,
       firstTableOptIn: d.firstTableOptIn,
       vibeNote: d.vibeNote,
+      isMine: Boolean(userId && d.userId === userId),
       neuripsTrack: "Live Drop"
     }));
+  }
+});
+
+export const cancelTableDrop = mutation({
+  args: { dropId: v.id("tableDrops") },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to withdraw your Table Drop.");
+    }
+    const existing = await ctx.db.get(args.dropId);
+    if (!existing) {
+      return { removed: false };
+    }
+    if (existing.userId !== userId) {
+      throw new Error("Only the creator can withdraw this Table Drop.");
+    }
+    await ctx.db.delete(args.dropId);
+    return { removed: true };
   }
 });
 

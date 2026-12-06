@@ -1,11 +1,12 @@
 import {
   internalMutation,
+  internalQuery,
   mutation,
   query,
   type MutationCtx
 } from "./_generated/server";
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { getActiveAuthUserId, getServerAuthorIdentity } from "./authHelpers";
 import {
@@ -21,6 +22,164 @@ import {
 const MEETUP_BACKFILL_PAGE_SIZE = 200;
 const MEETUP_BATCH_SIZE = 50;
 const LIST_LIVE_FALLBACK_READ_BUDGET = 10_000;
+const BASE_RELIABILITY_SCORE = 75;
+
+type ReliabilityField =
+  | "attendedCount"
+  | "noShowCount"
+  | "lateCancelCount"
+  | "earlyCancelCount"
+  | "hostCancelCount"
+  | "hostedCompletedCount";
+
+/**
+ * Updates the strictly private internal reliability ranking for a user.
+ * NEVER exposed to the user or any public query.
+ */
+async function adjustPrivateReliability(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  scoreDelta: number,
+  increments: Partial<Record<ReliabilityField, number>>
+) {
+  const now = Date.now();
+  const existing = await ctx.db
+    .query("userReliability")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .unique();
+
+  if (!existing) {
+    const nextScore = Math.max(
+      0,
+      Math.min(100, BASE_RELIABILITY_SCORE + scoreDelta)
+    );
+    await ctx.db.insert("userReliability", {
+      userId,
+      score: nextScore,
+      attendedCount: Math.max(0, increments.attendedCount ?? 0),
+      noShowCount: Math.max(0, increments.noShowCount ?? 0),
+      lateCancelCount: Math.max(0, increments.lateCancelCount ?? 0),
+      earlyCancelCount: Math.max(0, increments.earlyCancelCount ?? 0),
+      hostCancelCount: Math.max(0, increments.hostCancelCount ?? 0),
+      hostedCompletedCount: Math.max(0, increments.hostedCompletedCount ?? 0),
+      updatedAt: now
+    });
+    return;
+  }
+
+  const nextScore = Math.max(0, Math.min(100, existing.score + scoreDelta));
+  await ctx.db.patch(existing._id, {
+    score: nextScore,
+    attendedCount: Math.max(
+      0,
+      existing.attendedCount + (increments.attendedCount ?? 0)
+    ),
+    noShowCount: Math.max(
+      0,
+      existing.noShowCount + (increments.noShowCount ?? 0)
+    ),
+    lateCancelCount: Math.max(
+      0,
+      existing.lateCancelCount + (increments.lateCancelCount ?? 0)
+    ),
+    earlyCancelCount: Math.max(
+      0,
+      existing.earlyCancelCount + (increments.earlyCancelCount ?? 0)
+    ),
+    hostCancelCount: Math.max(
+      0,
+      existing.hostCancelCount + (increments.hostCancelCount ?? 0)
+    ),
+    hostedCompletedCount: Math.max(
+      0,
+      existing.hostedCompletedCount + (increments.hostedCompletedCount ?? 0)
+    ),
+    updatedAt: now
+  });
+}
+
+async function recordGuestDropPenalty(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  meetupDoc: { hostUserId?: Id<"users">; startsAtIso: string } | null,
+  now: number
+) {
+  if (!meetupDoc || meetupDoc.hostUserId === userId) return;
+  const startMs = Date.parse(meetupDoc.startsAtIso);
+  const hoursUntilStart = Number.isFinite(startMs)
+    ? (startMs - now) / 3600_000
+    : 24;
+  if (hoursUntilStart <= 4 && hoursUntilStart > -2) {
+    await adjustPrivateReliability(ctx, userId, -8, {
+      lateCancelCount: 1
+    });
+  } else if (hoursUntilStart > 4) {
+    await adjustPrivateReliability(ctx, userId, -2, {
+      earlyCancelCount: 1
+    });
+  }
+}
+
+export const getInternalReliability = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("userReliability")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .unique();
+  }
+});
+
+export const cleanupTestRecords = internalMutation({
+  args: {
+    meetupIds: v.array(v.string()),
+    tableDropIds: v.array(v.string())
+  },
+  handler: async (ctx, args) => {
+    let removedMeetups = 0;
+    let removedRsvps = 0;
+    let removedDrops = 0;
+
+    for (const rawId of args.meetupIds) {
+      const mId = ctx.db.normalizeId("meetups", rawId);
+      if (mId) {
+        const doc = await ctx.db.get(mId);
+        if (doc) {
+          await ctx.db.delete(mId);
+          removedMeetups += 1;
+        }
+      }
+      const rsvps = await ctx.db
+        .query("meetupRsvps")
+        .withIndex("by_meetupKey", (q) => q.eq("meetupKey", rawId))
+        .take(200);
+      for (const r of rsvps) {
+        await ctx.db.delete(r._id);
+        removedRsvps += 1;
+      }
+      const counters = await ctx.db
+        .query("meetupCounts")
+        .withIndex("by_meetupKey", (q) => q.eq("meetupKey", rawId))
+        .take(50);
+      for (const c of counters) {
+        await ctx.db.delete(c._id);
+      }
+    }
+
+    for (const rawDropId of args.tableDropIds) {
+      const dId = ctx.db.normalizeId("tableDrops", rawDropId);
+      if (dId) {
+        const doc = await ctx.db.get(dId);
+        if (doc) {
+          await ctx.db.delete(dId);
+          removedDrops += 1;
+        }
+      }
+    }
+
+    return { removedMeetups, removedRsvps, removedDrops };
+  }
+});
 
 async function scanMeetupRsvpsPage(
   ctx: MutationCtx,
@@ -299,11 +458,12 @@ export const listLive = query({
   handler: async (ctx) => {
     const userId = await getActiveAuthUserId(ctx);
     const minIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const meetups = await ctx.db
+    const rawMeetups = await ctx.db
       .query("meetups")
       .withIndex("by_startsAt", (q) => q.gte("startsAtIso", minIso))
       .order("asc")
       .take(100);
+    const meetups = rawMeetups.filter((m) => m.status !== "cancelled");
 
     const activeKeys = new Set<string>([
       ...KNOWN_STATIC_MEETUP_KEYS,
@@ -405,6 +565,7 @@ export const listLive = query({
         sourceLabel: m.sourceLabel,
         description: m.description,
         isOfficialSideEvent: m.isOfficialSideEvent,
+        isHost: Boolean(userId && m.hostUserId === userId),
         attendeeHandles: [] as string[]
       })),
       countsByKey,
@@ -443,9 +604,10 @@ export const create = mutation({
     const existingHosted = await ctx.db
       .query("meetups")
       .withIndex("by_hostUserId", (q) => q.eq("hostUserId", userId))
-      .take(16);
-    if (existingHosted.length >= 15) {
-      throw new Error("You have reached the limit of 15 hosted meetups.");
+      .take(25);
+    const activeHosted = existingHosted.filter((m) => m.status !== "cancelled");
+    if (activeHosted.length >= 15) {
+      throw new Error("You have reached the limit of 15 active hosted meetups.");
     }
 
     const startsAtIso = validateStartsAtIso(args.startsAtIso);
@@ -489,6 +651,7 @@ export const create = mutation({
       dealNote,
       sourceLabel,
       isOfficialSideEvent: false,
+      status: "active",
       createdAt: now
     });
 
@@ -496,6 +659,7 @@ export const create = mutation({
       meetupKey: meetupId,
       userId,
       status: "going",
+      attendance: "pending",
       updatedAt: now
     });
     await ctx.db.insert("meetupCounts", {
@@ -510,6 +674,165 @@ export const create = mutation({
     });
 
     return meetupId;
+  }
+});
+
+export const cancelMeetup = mutation({
+  args: { meetupId: v.id("meetups") },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to cancel your table.");
+    }
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup) {
+      throw new Error("Table not found.");
+    }
+    if (meetup.hostUserId !== userId) {
+      throw new Error("Only the host can cancel this table.");
+    }
+    if (meetup.status === "cancelled") {
+      return { cancelled: true };
+    }
+
+    const now = Date.now();
+    await ctx.db.patch(args.meetupId, {
+      status: "cancelled",
+      cancelledAt: now
+    });
+
+    const goingRows = await ctx.db
+      .query("meetupRsvps")
+      .withIndex("by_meetup_status", (q) =>
+        q.eq("meetupKey", String(args.meetupId)).eq("status", "going")
+      )
+      .take(30);
+    const otherGuestsCount = goingRows.filter((r) => r.userId !== userId).length;
+    if (otherGuestsCount > 0) {
+      const startMs = Date.parse(meetup.startsAtIso);
+      const hoursUntilStart = Number.isFinite(startMs)
+        ? (startMs - now) / 3600_000
+        : 24;
+      const penalty = hoursUntilStart <= 6 ? -12 : -3;
+      await adjustPrivateReliability(ctx, userId, penalty, {
+        hostCancelCount: 1
+      });
+    }
+
+    return { cancelled: true };
+  }
+});
+
+// Host-only attendee roster for marking attendance (never exposes internal reliability scores)
+export const listHostAttendees = query({
+  args: { meetupId: v.id("meetups") },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) return [];
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.hostUserId !== userId) return [];
+
+    const rows = await ctx.db
+      .query("meetupRsvps")
+      .withIndex("by_meetup_status", (q) =>
+        q.eq("meetupKey", String(args.meetupId)).eq("status", "going")
+      )
+      .take(40);
+
+    const attendees = [];
+    for (const r of rows) {
+      const u = await ctx.db.get(r.userId);
+      const rawName =
+        u && typeof u.name === "string" && u.name.trim()
+          ? u.name.trim()
+          : u && typeof u.email === "string"
+            ? u.email.split("@")[0]
+            : "Guest";
+      const handle = `@${rawName.toLowerCase().replace(/[^a-z0-9]/g, "") || "guest"}`;
+      attendees.push({
+        userId: String(r.userId),
+        displayName: rawName,
+        handle,
+        isHost: r.userId === userId,
+        attendance: r.attendance ?? "pending"
+      });
+    }
+    return attendees;
+  }
+});
+
+function deltaForAttendance(
+  mark: "pending" | "attended" | "no_show" | "excused"
+): { score: number; attended: number; noShow: number } {
+  if (mark === "attended") return { score: 6, attended: 1, noShow: 0 };
+  if (mark === "no_show") return { score: -18, attended: 0, noShow: 1 };
+  return { score: 0, attended: 0, noShow: 0 };
+}
+
+export const markAttendance = mutation({
+  args: {
+    meetupId: v.id("meetups"),
+    attendeeUserId: v.id("users"),
+    attendance: v.union(
+      v.literal("attended"),
+      v.literal("no_show"),
+      v.literal("excused")
+    )
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to mark attendance.");
+    }
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.hostUserId !== userId) {
+      throw new Error("Only the host can mark attendance for this table.");
+    }
+    if (args.attendeeUserId === userId) {
+      throw new Error("Mark attendance for your guests.");
+    }
+
+    const rsvp = await ctx.db
+      .query("meetupRsvps")
+      .withIndex("by_meetup_user", (q) =>
+        q
+          .eq("meetupKey", String(args.meetupId))
+          .eq("userId", args.attendeeUserId)
+      )
+      .unique();
+    if (!rsvp || rsvp.status !== "going") {
+      throw new Error("Attendee RSVP not found.");
+    }
+
+    const prevMark = rsvp.attendance ?? "pending";
+    if (prevMark === args.attendance) {
+      return { updated: true, attendance: args.attendance };
+    }
+
+    await ctx.db.patch(rsvp._id, {
+      attendance: args.attendance,
+      attendanceMarkedAt: Date.now()
+    });
+
+    const prevDelta = deltaForAttendance(prevMark);
+    const nextDelta = deltaForAttendance(args.attendance);
+    await adjustPrivateReliability(
+      ctx,
+      args.attendeeUserId,
+      nextDelta.score - prevDelta.score,
+      {
+        attendedCount: nextDelta.attended - prevDelta.attended,
+        noShowCount: nextDelta.noShow - prevDelta.noShow
+      }
+    );
+
+    if (prevMark === "pending" && args.attendance === "attended") {
+      await adjustPrivateReliability(ctx, userId, 2, {
+        hostedCompletedCount: 1
+      });
+    }
+
+    return { updated: true, attendance: args.attendance };
   }
 });
 
@@ -529,16 +852,23 @@ export const toggleRsvp = mutation({
 
     const meetupKey = cleanBoundedText(args.meetupKey, 100, "meetupKey");
     let capacityLimit: number;
+    let meetupDoc: {
+      hostUserId?: Id<"users">;
+      startsAtIso: string;
+      seatsTotal: number;
+      status?: "active" | "cancelled";
+    } | null = null;
 
     if (Object.prototype.hasOwnProperty.call(STATIC_MEETUP_CAPACITIES, meetupKey)) {
       capacityLimit = STATIC_MEETUP_CAPACITIES[meetupKey];
     } else {
       const normalizedId = ctx.db.normalizeId("meetups", meetupKey);
-      const meetupDoc = normalizedId ? await ctx.db.get(normalizedId) : null;
-      if (!meetupDoc) {
-        throw new Error("Meetup not found.");
+      const found = normalizedId ? await ctx.db.get(normalizedId) : null;
+      if (!found || found.status === "cancelled") {
+        throw new Error("Meetup not found or was cancelled.");
       }
-      capacityLimit = meetupDoc.seatsTotal;
+      meetupDoc = found;
+      capacityLimit = found.seatsTotal;
     }
 
     const existing = await ctx.db
@@ -673,6 +1003,10 @@ export const toggleRsvp = mutation({
         });
       }
 
+      if (prevStatus === "going" && nextStatus !== "going") {
+        await recordGuestDropPenalty(ctx, userId, meetupDoc, now);
+      }
+
       return { status: nextStatus };
     }
 
@@ -689,6 +1023,9 @@ export const toggleRsvp = mutation({
             : counter.interestedCount,
         updatedAt: now
       });
+      if (args.status === "going") {
+        await recordGuestDropPenalty(ctx, userId, meetupDoc, now);
+      }
       return { status: null };
     }
 
@@ -710,6 +1047,9 @@ export const toggleRsvp = mutation({
         ),
         updatedAt: now
       });
+      if (existing.status === "going" && args.status !== "going") {
+        await recordGuestDropPenalty(ctx, userId, meetupDoc, now);
+      }
       return { status: args.status };
     }
 
@@ -725,6 +1065,7 @@ export const toggleRsvp = mutation({
       meetupKey,
       userId,
       status: args.status,
+      attendance: "pending",
       updatedAt: now
     });
     await ctx.db.patch(counter._id, {

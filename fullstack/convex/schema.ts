@@ -134,6 +134,8 @@ export default defineSchema({
     externalUrl: v.optional(v.string()),
     sourceLabel: v.string(),
     isOfficialSideEvent: v.boolean(),
+    status: v.optional(v.union(v.literal("active"), v.literal("cancelled"))),
+    cancelledAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_startsAt", ["startsAtIso"])
@@ -144,12 +146,34 @@ export default defineSchema({
     meetupKey: v.string(),
     userId: v.id("users"),
     status: v.union(v.literal("going"), v.literal("interested")),
+    attendance: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("attended"),
+        v.literal("no_show"),
+        v.literal("excused")
+      )
+    ),
+    attendanceMarkedAt: v.optional(v.number()),
     updatedAt: v.number()
   })
     .index("by_meetupKey", ["meetupKey"])
     .index("by_meetup_status", ["meetupKey", "status"])
     .index("by_userId", ["userId"])
     .index("by_meetup_user", ["meetupKey", "userId"]),
+
+  // STRICTLY PRIVATE internal reliability ranking (never returned by public queries or shown to users)
+  userReliability: defineTable({
+    userId: v.id("users"),
+    score: v.number(),
+    attendedCount: v.number(),
+    noShowCount: v.number(),
+    lateCancelCount: v.number(),
+    earlyCancelCount: v.number(),
+    hostCancelCount: v.number(),
+    hostedCompletedCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_userId", ["userId"]),
 
   meetupCounts: defineTable({
     meetupKey: v.string(),
