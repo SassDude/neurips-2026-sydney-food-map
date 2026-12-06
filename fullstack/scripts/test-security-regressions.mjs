@@ -112,6 +112,14 @@ import {
 } from "../convex/validation.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
 import { formatCommunityVenueError } from "../src/lib/convex-errors.ts";
+import {
+  clearStoredConvexAuthTokens,
+  detachBrowserPushSubscription,
+  getConvexAuthStorageKeys,
+  hasStoredConvexAuthTokens,
+  inspectStoredConvexAuthTokens,
+  performConvexSignOut
+} from "../src/lib/convex-signout.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -3183,4 +3191,442 @@ test("parse-social/route.ts strips script and style blocks in linear time withou
   assert.match(routeSrc, /stripTagBlock\(stripTagBlock\(rawHtml,\s*"script"\),\s*"style"\)/);
   assert.doesNotMatch(routeSrc, /<script\[\\s\\S\]\*\?/);
   assert.doesNotMatch(routeSrc, /<style\[\\s\\S\]\*\?/);
+});
+
+function createMemoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    removeItem(key) {
+      map.delete(key);
+    }
+  };
+}
+
+test("performConvexSignOut handles normal revocation, retry, stale tokens, stalled offline timeouts, and client signOut errors", async () => {
+  const ns = "https://uncommon-shark-690.ap-southeast-2.convex.cloud";
+  const keys = getConvexAuthStorageKeys(ns);
+  assert.equal(
+    keys.jwtKey,
+    "__convexAuthJWT_httpsuncommonshark690apsoutheast2convexcloud"
+  );
+  assert.equal(
+    keys.refreshKey,
+    "__convexAuthRefreshToken_httpsuncommonshark690apsoutheast2convexcloud"
+  );
+  assert.equal(
+    keys.verifierKey,
+    "__convexAuthOAuthVerifier_httpsuncommonshark690apsoutheast2convexcloud"
+  );
+
+  // 1. Normal { revoked: true } succeeds and clears local auth keys
+  {
+    const storage = createMemoryStorage({
+      [keys.jwtKey]: "jwt-1",
+      [keys.refreshKey]: "ref-1",
+      [keys.verifierKey]: "ver-1"
+    });
+    assert.equal(hasStoredConvexAuthTokens(storage, ns), true);
+    let clientSignOutCalls = 0;
+    let clearAuthCalls = 0;
+    const res = await performConvexSignOut({
+      revokeServerSession: async () => ({ revoked: true }),
+      clientSignOut: async () => {
+        clientSignOutCalls += 1;
+        storage.removeItem(keys.jwtKey);
+        storage.removeItem(keys.refreshKey);
+      },
+      clearClientAuth: () => {
+        clearAuthCalls += 1;
+      },
+      storageNamespace: ns,
+      storage
+    });
+    assert.deepEqual(res, { revokedServer: true, localSignOutCompleted: true });
+    assert.equal(clientSignOutCalls, 1);
+    assert.equal(clearAuthCalls, 0);
+    assert.equal(hasStoredConvexAuthTokens(storage, ns), false);
+    assert.equal(storage.getItem(keys.verifierKey), null);
+  }
+
+  // 2. Transient error on first attempt retries once and succeeds
+  {
+    const storage = createMemoryStorage({
+      [keys.jwtKey]: "jwt-2",
+      [keys.refreshKey]: "ref-2"
+    });
+    let attempts = 0;
+    const res = await performConvexSignOut({
+      revokeServerSession: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("transient websocket hiccup");
+        return { revoked: true };
+      },
+      clientSignOut: async () => {
+        storage.removeItem(keys.jwtKey);
+        storage.removeItem(keys.refreshKey);
+      },
+      clearClientAuth: () => {},
+      storageNamespace: ns,
+      storage,
+      retryDelayMs: 5
+    });
+    assert.equal(attempts, 2);
+    assert.deepEqual(res, { revokedServer: true, localSignOutCompleted: true });
+  }
+
+  // 3. Server returns { revoked: false } when tokens are already absent from storage -> treats as cleanly revoked
+  {
+    const storage = createMemoryStorage({});
+    assert.equal(hasStoredConvexAuthTokens(storage, ns), false);
+    const res = await performConvexSignOut({
+      revokeServerSession: async () => ({ revoked: false }),
+      clientSignOut: async () => {},
+      clearClientAuth: () => {},
+      storageNamespace: ns,
+      storage
+    });
+    assert.deepEqual(res, { revokedServer: true, localSignOutCompleted: true });
+  }
+
+  // 4. Server returns { revoked: false } while tokens are STILL present in storage -> no false positive
+  {
+    const storage = createMemoryStorage({
+      [keys.jwtKey]: "jwt-4",
+      [keys.refreshKey]: "ref-4"
+    });
+    let attempts = 0;
+    const res = await performConvexSignOut({
+      revokeServerSession: async () => {
+        attempts += 1;
+        return { revoked: false };
+      },
+      clientSignOut: async () => {
+        storage.removeItem(keys.jwtKey);
+        storage.removeItem(keys.refreshKey);
+      },
+      clearClientAuth: () => {},
+      storageNamespace: ns,
+      storage
+    });
+    assert.equal(attempts, 1);
+    assert.deepEqual(res, { revokedServer: false, localSignOutCompleted: true });
+    assert.equal(hasStoredConvexAuthTokens(storage, ns), false);
+  }
+
+  // 5. Stalled/offline server times out within bounds, erases Convex auth keys, and calls clearClientAuth
+  {
+    const storage = createMemoryStorage({
+      [keys.jwtKey]: "jwt-5",
+      [keys.refreshKey]: "ref-5",
+      [keys.verifierKey]: "ver-5"
+    });
+    let clearAuthCalls = 0;
+    const startedAt = Date.now();
+    const res = await performConvexSignOut({
+      revokeServerSession: () => new Promise(() => {}),
+      clientSignOut: () => new Promise(() => {}),
+      clearClientAuth: () => {
+        clearAuthCalls += 1;
+      },
+      storageNamespace: ns,
+      storage,
+      revokeTimeoutMs: 40,
+      signOutTimeoutMs: 80,
+      signOutAfterTimeoutMs: 30
+    });
+    const elapsedMs = Date.now() - startedAt;
+    assert.deepEqual(res, { revokedServer: false, localSignOutCompleted: false });
+    assert.equal(clearAuthCalls, 1);
+    assert.equal(hasStoredConvexAuthTokens(storage, ns), false);
+    assert.equal(storage.getItem(keys.verifierKey), null);
+    assert.ok(elapsedMs < 1000, `Expected bounded timeout, took ${elapsedMs}ms`);
+  }
+
+  // 6. clientSignOut throws -> still erases stored Convex auth keys and calls clearClientAuth
+  {
+    const storage = createMemoryStorage({
+      [keys.jwtKey]: "jwt-6",
+      [keys.refreshKey]: "ref-6",
+      [keys.verifierKey]: "ver-6"
+    });
+    let clearAuthCalls = 0;
+    const res = await performConvexSignOut({
+      revokeServerSession: async () => ({ revoked: true }),
+      clientSignOut: async () => {
+        throw new Error("storage lock");
+      },
+      clearClientAuth: () => {
+        clearAuthCalls += 1;
+      },
+      storageNamespace: ns,
+      storage
+    });
+    assert.deepEqual(res, { revokedServer: true, localSignOutCompleted: false });
+    assert.equal(clearAuthCalls, 1);
+    assert.equal(hasStoredConvexAuthTokens(storage, ns), false);
+    assert.equal(storage.getItem(keys.verifierKey), null);
+    clearStoredConvexAuthTokens(storage, ns);
+  }
+
+  // 7. Unreadable or null storage returns "unknown" and prevents { revoked: false } false positives
+  {
+    assert.equal(inspectStoredConvexAuthTokens(null, ns), "unknown");
+    const throwingStorage = {
+      getItem() {
+        throw new Error("SecurityError: storage disabled");
+      },
+      removeItem() {
+        throw new Error("SecurityError: storage disabled");
+      }
+    };
+    assert.equal(inspectStoredConvexAuthTokens(throwingStorage, ns), "unknown");
+
+    const nullRes = await performConvexSignOut({
+      revokeServerSession: async () => ({ revoked: false }),
+      clientSignOut: async () => {},
+      clearClientAuth: () => {},
+      storageNamespace: ns,
+      storage: null
+    });
+    assert.deepEqual(nullRes, { revokedServer: false, localSignOutCompleted: true });
+
+    const throwingRes = await performConvexSignOut({
+      revokeServerSession: async () => ({ revoked: false }),
+      clientSignOut: async () => {},
+      clearClientAuth: () => {},
+      storageNamespace: ns,
+      storage: throwingStorage
+    });
+    assert.deepEqual(throwingRes, { revokedServer: false, localSignOutCompleted: true });
+  }
+});
+
+test("detachBrowserPushSubscription and performConvexSignOut beforeRevoke detach Web Push safely before revocation", async () => {
+  // 1. Active subscription removes server endpoint and unsubscribes locally
+  const removedEndpoints = [];
+  let unsubscribedCount = 0;
+  await detachBrowserPushSubscription({
+    getRegistration: async () => ({
+      pushManager: {
+        getSubscription: async () => ({
+          endpoint: "https://fcm.googleapis.com/fcm/send/test-sub-1",
+          unsubscribe: async () => {
+            unsubscribedCount += 1;
+            return true;
+          }
+        })
+      }
+    }),
+    removeServerSubscription: async (endpoint) => {
+      removedEndpoints.push(endpoint);
+    }
+  });
+  assert.deepEqual(removedEndpoints, ["https://fcm.googleapis.com/fcm/send/test-sub-1"]);
+  assert.equal(unsubscribedCount, 1);
+
+  // 2. Missing registration or missing subscription is a clean no-op
+  let unexpectedRemove = 0;
+  await detachBrowserPushSubscription({
+    getRegistration: async () => null,
+    removeServerSubscription: async () => {
+      unexpectedRemove += 1;
+    }
+  });
+  await detachBrowserPushSubscription({
+    getRegistration: async () => ({
+      pushManager: { getSubscription: async () => null }
+    }),
+    removeServerSubscription: async () => {
+      unexpectedRemove += 1;
+    }
+  });
+  assert.equal(unexpectedRemove, 0);
+
+  // 3. Server removal error or hang still unsubscribes browser locally
+  let unsubAfterError = 0;
+  await detachBrowserPushSubscription({
+    getRegistration: async () => ({
+      pushManager: {
+        getSubscription: async () => ({
+          endpoint: "https://fcm.googleapis.com/fcm/send/test-sub-2",
+          unsubscribe: async () => {
+            unsubAfterError += 1;
+            return true;
+          }
+        })
+      }
+    }),
+    removeServerSubscription: async () => {
+      throw new Error("network down");
+    }
+  });
+  assert.equal(unsubAfterError, 1);
+
+  let unsubAfterTimeout = 0;
+  await detachBrowserPushSubscription({
+    serverTimeoutMs: 25,
+    getRegistration: async () => ({
+      pushManager: {
+        getSubscription: async () => ({
+          endpoint: "https://fcm.googleapis.com/fcm/send/test-sub-3",
+          unsubscribe: async () => {
+            unsubAfterTimeout += 1;
+            return true;
+          }
+        })
+      }
+    }),
+    removeServerSubscription: () => new Promise(() => {})
+  });
+  assert.equal(unsubAfterTimeout, 1);
+
+  // 4. performConvexSignOut runs beforeRevoke strictly before revokeServerSession and clientSignOut
+  const events = [];
+  const ns = "https://push-order-test.convex.cloud";
+  const keys = getConvexAuthStorageKeys(ns);
+  const store = new Map([[keys.jwtKey, "jwt-val"], [keys.refreshKey, "ref-val"]]);
+  const storage = {
+    getItem: (k) => store.get(k) ?? null,
+    removeItem: (k) => {
+      store.delete(k);
+    }
+  };
+  const orderRes = await performConvexSignOut({
+    storage,
+    storageNamespace: ns,
+    beforeRevoke: async () => {
+      events.push("beforeRevoke");
+    },
+    revokeServerSession: async () => {
+      events.push("revokeServerSession");
+      return { revoked: true };
+    },
+    clientSignOut: async () => {
+      events.push("clientSignOut");
+    },
+    clearClientAuth: () => {
+      events.push("clearClientAuth");
+    }
+  });
+  assert.deepEqual(events, ["beforeRevoke", "revokeServerSession", "clientSignOut"]);
+  assert.deepEqual(orderRes, { revokedServer: true, localSignOutCompleted: true });
+
+  // 5. Failing or hanging beforeRevoke does not block server revocation or local sign-out
+  store.set(keys.jwtKey, "jwt-val");
+  const throwRes = await performConvexSignOut({
+    storage,
+    storageNamespace: ns,
+    beforeRevoke: async () => {
+      throw new Error("push detach failed");
+    },
+    revokeServerSession: async () => ({ revoked: true }),
+    clientSignOut: async () => {},
+    clearClientAuth: () => {}
+  });
+  assert.deepEqual(throwRes, { revokedServer: true, localSignOutCompleted: true });
+
+  store.set(keys.jwtKey, "jwt-val");
+  const startHang = Date.now();
+  const hangRes = await performConvexSignOut({
+    storage,
+    storageNamespace: ns,
+    beforeRevokeTimeoutMs: 35,
+    beforeRevoke: () => new Promise(() => {}),
+    revokeServerSession: async () => ({ revoked: true }),
+    clientSignOut: async () => {},
+    clearClientAuth: () => {}
+  });
+  const elapsedHang = Date.now() - startHang;
+  assert.deepEqual(hangRes, { revokedServer: true, localSignOutCompleted: true });
+  assert.ok(elapsedHang < 500, `hanging beforeRevoke should be bounded, took ${elapsedHang}ms`);
+});
+
+test("Convex sign-out is idempotent on backend and gated with useConvexAuth + skip in ConvexBridge and ShareReceiverClient", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const socialSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "social.ts"),
+    "utf8"
+  );
+  const signOutLibSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "convex-signout.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  // Backend revokeCurrentSession normalizes sessionId and returns { revoked: true } idempotently
+  const revokeMatch = socialSrc.match(
+    /export const revokeCurrentSession = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(revokeMatch, "revokeCurrentSession mutation must exist");
+  assert.match(revokeMatch[1], /ctx\.db\.normalizeId\("authSessions",\s*rawSessionId\)/);
+  assert.match(revokeMatch[1], /return\s*\{\s*revoked:\s*true\s*\};/);
+
+  // Both ConvexConnectedShell and ShareConvexConnected use useConvexAuth, performConvexSignOut, and "skip" gating
+  for (const [label, src] of [
+    ["ConvexBridge.tsx", bridgeSrc],
+    ["ShareReceiverClient.tsx", shareClientSrc]
+  ]) {
+    assert.match(src, /useConvexAuth/, `${label} must call useConvexAuth`);
+    assert.match(src, /performConvexSignOut/, `${label} must use performConvexSignOut`);
+    assert.match(
+      src,
+      /useQuery\(\s*api\.social\.currentUser,\s*effectiveAuthenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/,
+      `${label} must skip currentUser query when unauthenticated or signing out`
+    );
+    assert.match(
+      src,
+      /useQuery\(\s*api\.saved\.listMine,\s*effectiveAuthenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/,
+      `${label} must skip listMine query when unauthenticated or signing out`
+    );
+  }
+  assert.match(
+    bridgeSrc,
+    /useQuery\(\s*api\.social\.listMyTried,\s*effectiveAuthenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/
+  );
+
+  // ConvexBridge gates Web Push status and detaches active push subscription before revoking session
+  assert.match(
+    bridgeSrc,
+    /useQuery\(\s*api\.push\.myPushStatus,\s*authenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/
+  );
+  assert.match(bridgeSrc, /authenticated=\{effectiveAuthenticated\}/);
+  assert.match(bridgeSrc, /pushEnabled:\s*effectiveAuthenticated\s*\?\s*pushEnabled\s*:\s*false/);
+  assert.match(bridgeSrc, /beforeRevoke:\s*\(\)\s*=>\s*detachBrowserPushSubscription\(/);
+  assert.match(signOutLibSrc, /serviceWorker\?\.getRegistration/);
+  assert.doesNotMatch(signOutLibSrc, /serviceWorker\.ready/);
+
+  // ConvexBridge strips mixed user-private fields immediately when !effectiveAuthenticated
+  assert.match(bridgeSrc, /\.filter\(\(l\) => l\.isPublic\)[\s\S]*?upvotedByMe:\s*false/);
+  assert.match(bridgeSrc, /isHost:\s*false,\s*guestNote:\s*undefined/);
+  assert.match(bridgeSrc, /isMine:\s*false/);
+
+  // AuthModal guards double-tap Sign Out, ShareReceiverClient surfaces sign-out status & avoids duplicate cleanup, and header wraps/truncates on mobile
+  assert.match(modalsSrc, /disabled=\{loading\}[\s\S]*?Sign Out/);
+  assert.match(appSrc, /clearedForUserIdRef/);
+  assert.match(appSrc, /order-3 w-full lg:order-none lg:w-auto/);
+  assert.match(appSrc, /max-w-\[118px\] sm:max-w-none truncate/);
+  assert.match(shareClientSrc, /clearedForUserIdRef/);
+  assert.match(shareClientSrc, /Signed out locally — server session revocation could not be verified\./);
 });
