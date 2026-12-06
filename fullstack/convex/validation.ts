@@ -389,7 +389,11 @@ export function validateSeatsTotal(n: number): number {
   return n;
 }
 
-export function validateVenueIds(ids: string[], maxCount = 100): string[] {
+export function validateVenueIds(
+  ids: string[],
+  maxCount = 100,
+  allowEmpty = false
+): string[] {
   const seen = new Set<string>();
   const clean: string[] = [];
   for (const id of ids) {
@@ -399,7 +403,7 @@ export function validateVenueIds(ids: string[], maxCount = 100): string[] {
     clean.push(t);
     if (clean.length >= maxCount) break;
   }
-  if (clean.length === 0) {
+  if (!allowEmpty && clean.length === 0) {
     throw new Error("Please select at least one venue.");
   }
   return clean;
@@ -506,6 +510,170 @@ const COMMUNITY_SOURCE_ALLOWLIST = new Set([
   "goodfood.com.au"
 ]);
 
+const LIST_PLACE_SOURCE_ALLOWLIST = new Set([
+  ...COMMUNITY_SOURCE_ALLOWLIST,
+  "google.com.au",
+  "maps.apple.com",
+  "instagr.am",
+  "tripadvisor.com",
+  "tripadvisor.com.au",
+  "foursquare.com",
+  "opentable.com",
+  "sevenrooms.com",
+  "resy.com",
+  "tiktokv.com"
+]);
+
+const ALLOWED_LIST_PLACE_PLATFORMS = new Set([
+  "manual",
+  "csv",
+  "google_maps",
+  "tiktok",
+  "instagram",
+  "youtube"
+] as const);
+
+/** Sanitize imported/custom list place URLs with Google Takeout HTTP->HTTPS upgrade. */
+export function sanitizeListPlaceSourceUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  let candidate = raw.trim();
+  if (/^http:\/\/(?:maps\.google\.com(?:\/|$)|www\.google\.com\/maps(?:\/|$))/i.test(candidate)) {
+    candidate = `https://${candidate.slice("http://".length)}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    for (const domain of LIST_PLACE_SOURCE_ALLOWLIST) {
+      if (host === domain || host.endsWith(`.${domain}`)) {
+        return parsed.toString().slice(0, 350);
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export interface ValidatedCustomPlace {
+  id: string;
+  name: string;
+  neighborhood?: string;
+  cuisine?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  note?: string;
+  sourceUrl?: string;
+  sourcePlatform:
+    | "manual"
+    | "csv"
+    | "google_maps"
+    | "tiktok"
+    | "instagram"
+    | "youtube";
+}
+
+/** Validate, bound, sanitize, and deduplicate custom/imported places on user lists. */
+export function validateCustomPlaces(
+  places: unknown,
+  maxCount = 150
+): ValidatedCustomPlace[] {
+  if (places === undefined || places === null) return [];
+  if (!Array.isArray(places)) {
+    throw new Error("Custom places must be provided as an array.");
+  }
+
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const clean: ValidatedCustomPlace[] = [];
+
+  for (let i = 0; i < places.length; i += 1) {
+    if (clean.length >= maxCount) break;
+    const raw = places[i];
+    if (!raw || typeof raw !== "object") continue;
+    const obj = raw as Record<string, unknown>;
+
+    const name = cleanBoundedText(
+      typeof obj.name === "string" ? obj.name : "",
+      100,
+      "Place name",
+      1
+    );
+    const nameKey = name.toLowerCase();
+
+    const rawId =
+      typeof obj.id === "string" && obj.id.trim()
+        ? cleanBoundedText(obj.id, 80, "Place id", 1)
+        : `custom-${clean.length + 1}-${nameKey.replace(/[^a-z0-9]/g, "").slice(0, 24) || "spot"}`;
+
+    if (seenIds.has(rawId) || seenNames.has(nameKey)) continue;
+    seenIds.add(rawId);
+    seenNames.add(nameKey);
+
+    const neighborhood =
+      typeof obj.neighborhood === "string" && obj.neighborhood.trim()
+        ? cleanBoundedText(obj.neighborhood, 60, "Neighborhood", 1)
+        : undefined;
+    const cuisine =
+      typeof obj.cuisine === "string" && obj.cuisine.trim()
+        ? cleanBoundedText(obj.cuisine, 50, "Cuisine", 1)
+        : undefined;
+    const address =
+      typeof obj.address === "string" && obj.address.trim()
+        ? cleanBoundedText(obj.address, 160, "Address", 1)
+        : undefined;
+    const note =
+      typeof obj.note === "string" && obj.note.trim()
+        ? cleanBoundedText(obj.note, 280, "Note", 1)
+        : undefined;
+
+    const rawLat = obj.lat;
+    const rawLng = obj.lng;
+    const validCoords =
+      typeof rawLat === "number" &&
+      typeof rawLng === "number" &&
+      Number.isFinite(rawLat) &&
+      Number.isFinite(rawLng) &&
+      rawLat >= -90 &&
+      rawLat <= 90 &&
+      rawLng >= -180 &&
+      rawLng <= 180 &&
+      !(rawLat === 0 && rawLng === 0);
+
+    const sourceUrl =
+      typeof obj.sourceUrl === "string"
+        ? sanitizeListPlaceSourceUrl(obj.sourceUrl)
+        : undefined;
+
+    const rawPlatform =
+      typeof obj.sourcePlatform === "string" ? obj.sourcePlatform.trim() : "";
+    const sourcePlatform = ALLOWED_LIST_PLACE_PLATFORMS.has(
+      rawPlatform as ValidatedCustomPlace["sourcePlatform"]
+    )
+      ? (rawPlatform as ValidatedCustomPlace["sourcePlatform"])
+      : "manual";
+
+    clean.push({
+      id: rawId,
+      name,
+      ...(neighborhood ? { neighborhood } : {}),
+      ...(cuisine ? { cuisine } : {}),
+      ...(address ? { address } : {}),
+      ...(validCoords ? { lat: rawLat, lng: rawLng } : {}),
+      ...(note ? { note } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
+      sourcePlatform
+    });
+  }
+
+  return clean;
+}
+
 /** Restrict community venue links to HTTPS, credential-free, allowlisted hosts. */
 export function sanitizeCommunitySourceUrl(
   raw: string | undefined | null
@@ -543,4 +711,157 @@ export function cleanInstagramHandle(
     throw new Error("Instagram handle contains invalid characters.");
   }
   return stripped;
+}
+
+export const KNOWN_SEED_LISTS: Record<
+  string,
+  { title: string; spotCount: number }
+> = {
+  "seed-icc-walk": {
+    title: "Skip Darling Harbour Tourist Traps (<15m walk from ICC)",
+    spotCount: 5
+  },
+  "seed-steak-jazz": {
+    title: "Sydney Basement Steakhouses & Late-Night Jazz",
+    spotCount: 5
+  }
+};
+
+export const KNOWN_SEED_LIST_KEYS = new Set<string>(
+  Object.keys(KNOWN_SEED_LISTS)
+);
+
+export const ALLOWED_LIST_EXPORT_FORMATS = new Set([
+  "kml",
+  "csv",
+  "google_maps_route",
+  "google_maps_links"
+] as const);
+
+export type ListExportFormatValue =
+  | "kml"
+  | "csv"
+  | "google_maps_route"
+  | "google_maps_links";
+
+export function validateListExportFormat(raw: string): ListExportFormatValue {
+  const cleaned = raw.trim();
+  if (!ALLOWED_LIST_EXPORT_FORMATS.has(cleaned as ListExportFormatValue)) {
+    throw new Error("Unsupported list export format.");
+  }
+  return cleaned as ListExportFormatValue;
+}
+
+export function sanitizeClientExportKey(
+  raw: string | undefined | null
+): string {
+  if (!raw) return "global";
+  const cleaned = raw.trim();
+  if (!/^[A-Za-z0-9_-]{8,48}$/.test(cleaned)) {
+    return "global";
+  }
+  return cleaned;
+}
+
+export interface ValidatedListAttachedVideo {
+  venueId?: string;
+  placeName: string;
+  platform: "tiktok" | "instagram" | "youtube";
+  externalId: string;
+  url: string;
+  embedUrl: string;
+  author?: string;
+  caption?: string;
+  thumbnailUrl?: string;
+}
+
+/** Validate, canonicalize, bound, and deduplicate social/video clips attached to user lists. */
+export function validateListAttachedVideos(
+  rawVideos: unknown,
+  maxCount = 60
+): ValidatedListAttachedVideo[] {
+  if (rawVideos === undefined || rawVideos === null) return [];
+  if (!Array.isArray(rawVideos)) {
+    throw new Error("Attached videos must be provided as an array.");
+  }
+
+  const seen = new Set<string>();
+  const clean: ValidatedListAttachedVideo[] = [];
+
+  for (const item of rawVideos) {
+    if (clean.length >= maxCount) break;
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+
+    const rawPlatform =
+      typeof obj.platform === "string" ? obj.platform.trim() : "";
+    if (
+      rawPlatform !== "tiktok" &&
+      rawPlatform !== "instagram" &&
+      rawPlatform !== "youtube"
+    ) {
+      throw new Error("Unsupported attached video platform.");
+    }
+
+    const mediaType =
+      rawPlatform === "tiktok"
+        ? "tiktok_video"
+        : rawPlatform === "instagram"
+          ? "instagram_reel"
+          : "youtube_video";
+
+    const rawExternalId =
+      typeof obj.externalId === "string" ? obj.externalId : "";
+    const rawThumb =
+      typeof obj.thumbnailUrl === "string" ? obj.thumbnailUrl : undefined;
+    const canonical = buildCanonicalVenueMedia(
+      mediaType,
+      rawExternalId,
+      rawThumb
+    );
+
+    const dedupeKey = `${rawPlatform}:${canonical.externalId}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const placeName = cleanBoundedText(
+      typeof obj.placeName === "string" ? obj.placeName : "",
+      100,
+      "Place name",
+      1
+    );
+    const venueId =
+      typeof obj.venueId === "string" && obj.venueId.trim()
+        ? cleanBoundedText(obj.venueId, 80, "venueId", 1)
+        : undefined;
+    const author =
+      typeof obj.author === "string" && obj.author.trim()
+        ? cleanBoundedText(obj.author, 80, "Author", 1)
+        : undefined;
+    const caption =
+      typeof obj.caption === "string" && obj.caption.trim()
+        ? cleanBoundedText(obj.caption, 240, "Caption", 1)
+        : undefined;
+
+    const canonicalUrl =
+      rawPlatform === "youtube" &&
+      typeof obj.url === "string" &&
+      obj.url.includes("/shorts/")
+        ? `https://www.youtube.com/shorts/${canonical.externalId}`
+        : canonical.url;
+
+    clean.push({
+      ...(venueId ? { venueId } : {}),
+      placeName,
+      platform: rawPlatform,
+      externalId: canonical.externalId,
+      url: canonicalUrl,
+      embedUrl: canonical.embedUrl,
+      ...(author ? { author } : {}),
+      ...(caption ? { caption } : {}),
+      ...(canonical.thumbnailUrl ? { thumbnailUrl: canonical.thumbnailUrl } : {})
+    });
+  }
+
+  return clean;
 }

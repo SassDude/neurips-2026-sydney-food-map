@@ -204,8 +204,54 @@ export default defineSchema({
     title: v.string(),
     description: v.string(),
     venueIds: v.array(v.string()),
+    customPlaces: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          neighborhood: v.optional(v.string()),
+          cuisine: v.optional(v.string()),
+          address: v.optional(v.string()),
+          lat: v.optional(v.number()),
+          lng: v.optional(v.number()),
+          note: v.optional(v.string()),
+          sourceUrl: v.optional(v.string()),
+          sourcePlatform: v.optional(
+            v.union(
+              v.literal("manual"),
+              v.literal("csv"),
+              v.literal("google_maps"),
+              v.literal("tiktok"),
+              v.literal("instagram"),
+              v.literal("youtube")
+            )
+          )
+        })
+      )
+    ),
+    attachedVideos: v.optional(
+      v.array(
+        v.object({
+          venueId: v.optional(v.string()),
+          placeName: v.string(),
+          platform: v.union(
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube")
+          ),
+          externalId: v.string(),
+          url: v.string(),
+          embedUrl: v.string(),
+          author: v.optional(v.string()),
+          caption: v.optional(v.string()),
+          thumbnailUrl: v.optional(v.string())
+        })
+      )
+    ),
     isPublic: v.boolean(),
     upvoteCount: v.number(),
+    exportCount: v.optional(v.number()),
+    lastExportedAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
@@ -219,6 +265,31 @@ export default defineSchema({
   })
     .index("by_list_user", ["listId", "userId"])
     .index("by_userId", ["userId"]),
+
+  // Google Maps list export tracking (rate-limited audit log + per-list counters)
+  listExports: defineTable({
+    listKey: v.string(),
+    listTitle: v.string(),
+    format: v.union(
+      v.literal("kml"),
+      v.literal("csv"),
+      v.literal("google_maps_route"),
+      v.literal("google_maps_links")
+    ),
+    spotCount: v.number(),
+    exportedByUserId: v.optional(v.id("users")),
+    exporterKey: v.string(),
+    exportedAt: v.number()
+  })
+    .index("by_listKey_exportedAt", ["listKey", "exportedAt"])
+    .index("by_exporter_exportedAt", ["exporterKey", "exportedAt"])
+    .index("by_exportedAt", ["exportedAt"]),
+
+  listExportCounts: defineTable({
+    listKey: v.string(),
+    exportCount: v.number(),
+    lastExportedAt: v.number()
+  }).index("by_listKey", ["listKey"]),
 
   // Synced .ics calendar busy blocks per user
   calendarEvents: defineTable({

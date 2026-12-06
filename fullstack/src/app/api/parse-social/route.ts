@@ -20,6 +20,8 @@ interface ParsedSocialResult {
   platform: SocialPlatform;
   sourceUrl: string;
   videoId?: string;
+  youtubeVideoId?: string;
+  isShort?: boolean;
   reelShortcode?: string;
   embedUrl?: string;
   authorName?: string;
@@ -51,6 +53,15 @@ const tiktokCache = new Map<
     authorName?: string;
     thumbnailUrl?: string;
     videoId?: string;
+  }>
+>();
+
+const youtubeOembedCache = new Map<
+  string,
+  CacheEntry<{
+    caption?: string;
+    authorName?: string;
+    isShort?: boolean;
   }>
 >();
 
@@ -99,7 +110,7 @@ export async function POST(request: Request) {
     const parsed = BodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Please paste a valid TikTok, Instagram, or X URL." },
+        { error: "Please paste a valid TikTok, Instagram, YouTube Shorts, or X URL." },
         { status: 400 }
       );
     }
@@ -109,7 +120,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid https:// post URL from TikTok, Instagram, or X."
+            "Please paste a valid https:// post URL from TikTok, Instagram, YouTube Shorts, or X."
         },
         { status: 400 }
       );
@@ -193,6 +204,54 @@ export async function POST(request: Request) {
       result.sourceUrl = post.sourceUrl;
       result.embedUrl = post.embedUrl;
       result.caption = note || "";
+    } else if (post.platform === "youtube") {
+      let ytMeta = getBoundedCache(youtubeOembedCache, post.oembedTargetUrl);
+      if (!ytMeta) {
+        try {
+          const oResp = await fetch(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(post.oembedTargetUrl)}&format=json`,
+            { signal: AbortSignal.timeout(6000) }
+          );
+          if (oResp.ok) {
+            const oText = await readStreamTextBounded(oResp, 128_000);
+            const meta = JSON.parse(oText) as {
+              title?: string;
+              author_name?: string;
+              width?: number;
+              height?: number;
+            };
+            const title = typeof meta.title === "string" ? meta.title.slice(0, 300) : undefined;
+            const portrait =
+              Number(meta.height) > 0 &&
+              Number(meta.width) > 0 &&
+              Number(meta.height) > Number(meta.width);
+            ytMeta = {
+              caption: title,
+              authorName:
+                typeof meta.author_name === "string"
+                  ? meta.author_name.slice(0, 80)
+                  : undefined,
+              isShort: Boolean(post.isShort || portrait || (title && /#shorts?\b/i.test(title)))
+            };
+            setBoundedCache(youtubeOembedCache, post.oembedTargetUrl, ytMeta);
+          }
+        } catch {
+          // Non-fatal YouTube oEmbed lookup fallback
+        }
+      }
+      const resolvedCaption = ytMeta?.caption || note || "";
+      const finalIsShort = Boolean(
+        post.isShort || ytMeta?.isShort || /#shorts?\b/i.test(resolvedCaption)
+      );
+      result.youtubeVideoId = post.videoId;
+      result.isShort = finalIsShort;
+      result.sourceUrl = finalIsShort
+        ? `https://www.youtube.com/shorts/${post.videoId}`
+        : post.sourceUrl;
+      result.embedUrl = post.embedUrl;
+      result.thumbnailUrl = post.thumbnailUrl;
+      result.authorName = ytMeta?.authorName;
+      result.caption = resolvedCaption;
     } else {
       result.sourceUrl = post.sourceUrl;
       result.caption = note || "";
@@ -202,7 +261,14 @@ export async function POST(request: Request) {
     const { venues } = loadAtlasData();
     const matched = venues.find((v) => {
       if (v.tier === "hq" || v.tier === "precinct") return false;
-      const nameHit = haystack.includes(v.name.toLowerCase());
+      const baseName = v.name
+        .replace(/\s*\([^)]*\)\s*/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+      const nameHit =
+        haystack.includes(v.name.toLowerCase()) ||
+        (baseName.length >= 4 && haystack.includes(baseName));
       const igHit =
         v.instagram_handle &&
         haystack.includes(v.instagram_handle.replace(/^@/, "").toLowerCase());

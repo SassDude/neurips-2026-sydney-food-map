@@ -11,6 +11,7 @@ import {
   resolveCatalogCuisine,
   resolveCatalogVenue
 } from "@/lib/catalog-filters";
+import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { SydneyTableShell } from "@/components/ConvexBridge";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,9 @@ export async function generateMetadata({
     venues,
     pickParam(resolved, "creator")
   );
+  const matchedList = await resolvePublicListForShare(
+    pickParam(resolved, "list")
+  );
   const latRaw = pickParam(resolved, "lat");
   const lngRaw = pickParam(resolved, "lng");
   const latNum = latRaw ? Number(latRaw) : NaN;
@@ -56,6 +60,7 @@ export async function generateMetadata({
     lngNum <= 151.5;
 
   const qs = new URLSearchParams();
+  if (matchedList) qs.set("list", matchedList.id);
   if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
   if (matchedArea) qs.set("area", matchedArea);
   if (matchedVenue) qs.set("venue", matchedVenue.id);
@@ -70,8 +75,19 @@ export async function generateMetadata({
   let title = "wheresgood.food | Sydney · Open Right Now";
   let description =
     `Live Sydney open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
+  let canonicalShareUrl = "https://wheresgood.food";
 
-  if (matchedVenue) {
+  if (matchedList) {
+    const totalSpots =
+      matchedList.venueIds.length + matchedList.customPlaces.length;
+    title = `${matchedList.title} (${totalSpots} spots) | wheresgood.food`;
+    description = `Curated by ${matchedList.authorHandle} · ${totalSpots} Sydney spots${
+      matchedList.attachedVideos.length > 0
+        ? ` · ${matchedList.attachedVideos.length} video reels`
+        : ""
+    } · watch clips & export to Google Maps on wheresgood.food.`;
+    canonicalShareUrl = `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
+  } else if (matchedVenue) {
     title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `${matchedVenue.cuisine} in ${matchedVenue.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;
   } else if (matchedCuisine?.isBarFilter) {
@@ -95,7 +111,7 @@ export async function generateMetadata({
     description,
     openGraph: {
       type: "website",
-      url: "https://wheresgood.food",
+      url: canonicalShareUrl,
       siteName: "wheresgood.food",
       title,
       description,

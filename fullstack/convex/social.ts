@@ -7,7 +7,14 @@ import {
   CLAIMABLE_VENUE_IDS,
   cleanBoundedText,
   isValidSnapshotImageUrl,
+  KNOWN_SEED_LISTS,
+  KNOWN_SEED_LIST_KEYS,
+  sanitizeClientExportKey,
+  sanitizeListPlaceSourceUrl,
+  validateCustomPlaces,
   validateEmail,
+  validateListAttachedVideos,
+  validateListExportFormat,
   validateSnapshotImageUrl,
   validateVenueIds
 } from "./validation";
@@ -568,6 +575,101 @@ export const upsertTried = mutation({
   }
 });
 
+function sanitizeStoredCustomPlaces(
+  rawPlaces:
+    | Array<{
+        id: string;
+        name: string;
+        neighborhood?: string;
+        cuisine?: string;
+        address?: string;
+        lat?: number;
+        lng?: number;
+        note?: string;
+        sourceUrl?: string;
+        sourcePlatform?:
+          | "manual"
+          | "csv"
+          | "google_maps"
+          | "tiktok"
+          | "instagram"
+          | "youtube";
+      }>
+    | undefined
+) {
+  return (rawPlaces ?? []).map((p) => {
+    const safeUrl = sanitizeListPlaceSourceUrl(p.sourceUrl);
+    return {
+      id: p.id,
+      name: p.name,
+      ...(p.neighborhood ? { neighborhood: p.neighborhood } : {}),
+      ...(p.cuisine ? { cuisine: p.cuisine } : {}),
+      ...(p.address ? { address: p.address } : {}),
+      ...(typeof p.lat === "number" && typeof p.lng === "number"
+        ? { lat: p.lat, lng: p.lng }
+        : {}),
+      ...(p.note ? { note: p.note } : {}),
+      ...(safeUrl ? { sourceUrl: safeUrl } : {}),
+      ...(p.sourcePlatform ? { sourcePlatform: p.sourcePlatform } : {})
+    };
+  });
+}
+
+function sanitizeStoredAttachedVideos(
+  rawVideos:
+    | Array<{
+        venueId?: string;
+        placeName: string;
+        platform: "tiktok" | "instagram" | "youtube";
+        externalId: string;
+        url: string;
+        embedUrl: string;
+        author?: string;
+        caption?: string;
+        thumbnailUrl?: string;
+      }>
+    | undefined
+) {
+  const clean = [];
+  for (const vid of rawVideos ?? []) {
+    try {
+      const mediaType =
+        vid.platform === "tiktok"
+          ? "tiktok_video"
+          : vid.platform === "instagram"
+            ? "instagram_reel"
+            : "youtube_video";
+      const canonical = buildCanonicalVenueMedia(
+        mediaType,
+        vid.externalId,
+        vid.thumbnailUrl
+      );
+      const canonicalUrl =
+        vid.platform === "youtube" &&
+        typeof vid.url === "string" &&
+        vid.url.includes("/shorts/")
+          ? `https://www.youtube.com/shorts/${canonical.externalId}`
+          : canonical.url;
+      clean.push({
+        ...(vid.venueId ? { venueId: vid.venueId } : {}),
+        placeName: vid.placeName,
+        platform: vid.platform,
+        externalId: canonical.externalId,
+        url: canonicalUrl,
+        embedUrl: canonical.embedUrl,
+        ...(vid.author ? { author: vid.author } : {}),
+        ...(vid.caption ? { caption: vid.caption } : {}),
+        ...(canonical.thumbnailUrl
+          ? { thumbnailUrl: canonical.thumbnailUrl }
+          : {})
+      });
+    } catch {
+      // Omit invalid legacy attached video rows
+    }
+  }
+  return clean;
+}
+
 // Custom Public / Private Lists + Community Upvoting
 export const listCustomLists = query({
   args: {},
@@ -600,22 +702,87 @@ export const listCustomLists = query({
     const votedSet = new Set(myVotes.map((v) => v.listId));
 
     return Array.from(mergedById.values())
-      .map((l) => ({
-        id: l._id,
-        title: l.title,
-        description: l.description,
-        authorName: l.authorName,
-        authorHandle: l.authorHandle,
-        venueIds: l.venueIds,
-        isPublic: l.isPublic,
-        upvotes: l.upvoteCount,
-        upvotedByMe: votedSet.has(l._id),
-        createdAtLabel: new Date(l.createdAt).toLocaleDateString("en-AU", {
-          month: "short",
-          day: "numeric"
-        })
-      }))
+      .map((l) => {
+        const cleanedCustomPlaces = sanitizeStoredCustomPlaces(l.customPlaces);
+        const cleanedAttachedVideos = sanitizeStoredAttachedVideos(
+          l.attachedVideos
+        );
+        return {
+          id: l._id,
+          title: l.title,
+          description: l.description,
+          authorName: l.authorName,
+          authorHandle: l.authorHandle,
+          venueIds: l.venueIds,
+          ...(cleanedCustomPlaces.length > 0
+            ? { customPlaces: cleanedCustomPlaces }
+            : {}),
+          ...(cleanedAttachedVideos.length > 0
+            ? { attachedVideos: cleanedAttachedVideos }
+            : {}),
+          isPublic: l.isPublic,
+          isOwner: Boolean(userId && l.userId === userId),
+          upvotes: l.upvoteCount,
+          upvotedByMe: votedSet.has(l._id),
+          exportCount: l.exportCount ?? 0,
+          ...(typeof l.lastExportedAt === "number"
+            ? {
+                lastExportedAt: l.lastExportedAt,
+                lastExportedLabel: new Date(
+                  l.lastExportedAt
+                ).toLocaleDateString("en-AU", {
+                  month: "short",
+                  day: "numeric"
+                })
+              }
+            : {}),
+          createdAt: l.createdAt,
+          createdAtLabel: new Date(l.createdAt).toLocaleDateString("en-AU", {
+            month: "short",
+            day: "numeric"
+          })
+        };
+      })
       .sort((a, b) => b.upvotes - a.upvotes);
+  }
+});
+
+export const getPublicListById = query({
+  args: { listId: v.string() },
+  handler: async (ctx, args) => {
+    const cleanId = args.listId.trim();
+    if (!cleanId) return null;
+    const normalizedId = ctx.db.normalizeId("userLists", cleanId);
+    const doc = normalizedId ? await ctx.db.get(normalizedId) : null;
+    if (!doc || !doc.isPublic) return null;
+
+    const cleanedCustomPlaces = sanitizeStoredCustomPlaces(doc.customPlaces);
+    const cleanedAttachedVideos = sanitizeStoredAttachedVideos(
+      doc.attachedVideos
+    );
+    const exportCountRow = await ctx.db
+      .query("listExportCounts")
+      .withIndex("by_listKey", (q) => q.eq("listKey", doc._id))
+      .unique();
+
+    return {
+      id: doc._id,
+      title: doc.title,
+      description: doc.description,
+      authorName: doc.authorName,
+      authorHandle: doc.authorHandle,
+      venueIds: doc.venueIds,
+      customPlaces: cleanedCustomPlaces,
+      attachedVideos: cleanedAttachedVideos,
+      exportCount: exportCountRow?.exportCount ?? doc.exportCount ?? 0,
+      ...(typeof (exportCountRow?.lastExportedAt ?? doc.lastExportedAt) ===
+      "number"
+        ? {
+            lastExportedAt:
+              exportCountRow?.lastExportedAt ?? doc.lastExportedAt
+          }
+        : {})
+    };
   }
 });
 
@@ -626,6 +793,50 @@ export const createUserList = mutation({
     authorName: v.optional(v.string()),
     authorHandle: v.optional(v.string()),
     venueIds: v.array(v.string()),
+    customPlaces: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          neighborhood: v.optional(v.string()),
+          cuisine: v.optional(v.string()),
+          address: v.optional(v.string()),
+          lat: v.optional(v.number()),
+          lng: v.optional(v.number()),
+          note: v.optional(v.string()),
+          sourceUrl: v.optional(v.string()),
+          sourcePlatform: v.optional(
+            v.union(
+              v.literal("manual"),
+              v.literal("csv"),
+              v.literal("google_maps"),
+              v.literal("tiktok"),
+              v.literal("instagram"),
+              v.literal("youtube")
+            )
+          )
+        })
+      )
+    ),
+    attachedVideos: v.optional(
+      v.array(
+        v.object({
+          venueId: v.optional(v.string()),
+          placeName: v.string(),
+          platform: v.union(
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube")
+          ),
+          externalId: v.string(),
+          url: v.string(),
+          embedUrl: v.string(),
+          author: v.optional(v.string()),
+          caption: v.optional(v.string()),
+          thumbnailUrl: v.optional(v.string())
+        })
+      )
+    ),
     isPublic: v.boolean()
   },
   handler: async (ctx, args) => {
@@ -639,7 +850,15 @@ export const createUserList = mutation({
     const description = args.description
       ? cleanBoundedText(args.description, 280, "List description", 0)
       : "";
-    const venueIds = validateVenueIds(args.venueIds, 100);
+    const venueIds = validateVenueIds(args.venueIds, 150, true);
+    const customPlaces = validateCustomPlaces(args.customPlaces, 150);
+    const attachedVideos = validateListAttachedVideos(args.attachedVideos, 60);
+    if (venueIds.length + customPlaces.length === 0) {
+      throw new Error("Please select or import at least one place.");
+    }
+    if (venueIds.length + customPlaces.length > 200) {
+      throw new Error("A custom list can contain at most 200 places.");
+    }
 
     const existingMine = await ctx.db
       .query("userLists")
@@ -656,10 +875,125 @@ export const createUserList = mutation({
       title,
       description,
       venueIds,
+      ...(customPlaces.length > 0 ? { customPlaces } : {}),
+      ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
       isPublic: Boolean(args.isPublic),
       upvoteCount: 1,
       createdAt: Date.now()
     });
+  }
+});
+
+export const updateUserList = mutation({
+  args: {
+    listId: v.id("userLists"),
+    title: v.string(),
+    description: v.string(),
+    venueIds: v.array(v.string()),
+    customPlaces: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          neighborhood: v.optional(v.string()),
+          cuisine: v.optional(v.string()),
+          address: v.optional(v.string()),
+          lat: v.optional(v.number()),
+          lng: v.optional(v.number()),
+          note: v.optional(v.string()),
+          sourceUrl: v.optional(v.string()),
+          sourcePlatform: v.optional(
+            v.union(
+              v.literal("manual"),
+              v.literal("csv"),
+              v.literal("google_maps"),
+              v.literal("tiktok"),
+              v.literal("instagram"),
+              v.literal("youtube")
+            )
+          )
+        })
+      )
+    ),
+    attachedVideos: v.optional(
+      v.array(
+        v.object({
+          venueId: v.optional(v.string()),
+          placeName: v.string(),
+          platform: v.union(
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube")
+          ),
+          externalId: v.string(),
+          url: v.string(),
+          embedUrl: v.string(),
+          author: v.optional(v.string()),
+          caption: v.optional(v.string()),
+          thumbnailUrl: v.optional(v.string())
+        })
+      )
+    ),
+    isPublic: v.boolean()
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to edit your custom lists.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc || doc.userId !== userId) {
+      throw new Error("You can only edit your own lists.");
+    }
+
+    const title = cleanBoundedText(args.title, 80, "List title");
+    const description = args.description
+      ? cleanBoundedText(args.description, 280, "List description", 0)
+      : "";
+    const venueIds = validateVenueIds(args.venueIds, 150, true);
+    const customPlaces = validateCustomPlaces(args.customPlaces, 150);
+    const attachedVideos = validateListAttachedVideos(args.attachedVideos, 60);
+    if (venueIds.length + customPlaces.length === 0) {
+      throw new Error("Please select or import at least one place.");
+    }
+    if (venueIds.length + customPlaces.length > 200) {
+      throw new Error("A custom list can contain at most 200 places.");
+    }
+
+    await ctx.db.patch(args.listId, {
+      title,
+      description,
+      venueIds,
+      customPlaces: customPlaces.length > 0 ? customPlaces : undefined,
+      attachedVideos: attachedVideos.length > 0 ? attachedVideos : undefined,
+      isPublic: Boolean(args.isPublic)
+    });
+    return args.listId;
+  }
+});
+
+export const deleteUserList = mutation({
+  args: { listId: v.id("userLists") },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to delete your custom lists.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc || doc.userId !== userId) {
+      throw new Error("You can only delete your own lists.");
+    }
+
+    const upvotes = await ctx.db
+      .query("listUpvotes")
+      .withIndex("by_list_user", (q) => q.eq("listId", args.listId))
+      .take(500);
+    for (const row of upvotes) {
+      await ctx.db.delete(row._id);
+    }
+
+    await ctx.db.delete(args.listId);
+    return { deleted: true };
   }
 });
 
@@ -697,5 +1031,199 @@ export const toggleListUpvote = mutation({
       upvoteCount: list.upvoteCount + 1
     });
     return { upvoted: true };
+  }
+});
+
+export const listExportStats = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("listExportCounts").take(200);
+    const stats: Record<
+      string,
+      {
+        exportCount: number;
+        lastExportedAt: number;
+        lastExportedLabel: string;
+      }
+    > = {};
+    for (const row of rows) {
+      stats[row.listKey] = {
+        exportCount: row.exportCount,
+        lastExportedAt: row.lastExportedAt,
+        lastExportedLabel: new Date(row.lastExportedAt).toLocaleDateString(
+          "en-AU",
+          {
+            month: "short",
+            day: "numeric"
+          }
+        )
+      };
+    }
+    return stats;
+  }
+});
+
+export const recordListExport = mutation({
+  args: {
+    listKey: v.string(),
+    format: v.union(
+      v.literal("kml"),
+      v.literal("csv"),
+      v.literal("google_maps_route"),
+      v.literal("google_maps_links")
+    ),
+    clientSessionKey: v.optional(v.string())
+  },
+  returns: v.object({
+    tracked: v.boolean(),
+    throttled: v.boolean(),
+    exportCount: v.number(),
+    lastExportedAt: v.optional(v.number())
+  }),
+  handler: async (ctx, args) => {
+    const authUserId = await getActiveAuthUserId(ctx);
+    const listKey = cleanBoundedText(args.listKey, 80, "listKey", 1);
+    const format = validateListExportFormat(args.format);
+
+    let serverTitle: string;
+    let serverSpotCount: number;
+    let userListDoc = null;
+
+    if (KNOWN_SEED_LIST_KEYS.has(listKey)) {
+      const seed = KNOWN_SEED_LISTS[listKey];
+      serverTitle = seed.title;
+      serverSpotCount = seed.spotCount;
+    } else {
+      const normalizedId = ctx.db.normalizeId("userLists", listKey);
+      const doc = normalizedId ? await ctx.db.get(normalizedId) : null;
+      if (!doc || (!doc.isPublic && doc.userId !== authUserId)) {
+        throw new Error("List not found");
+      }
+      userListDoc = doc;
+      serverTitle = doc.title;
+      serverSpotCount = doc.venueIds.length + (doc.customPlaces?.length ?? 0);
+    }
+
+    const existingCountRow = await ctx.db
+      .query("listExportCounts")
+      .withIndex("by_listKey", (q) => q.eq("listKey", listKey))
+      .unique();
+    const currentCount =
+      existingCountRow?.exportCount ?? userListDoc?.exportCount ?? 0;
+    const currentLast =
+      existingCountRow?.lastExportedAt ?? userListDoc?.lastExportedAt;
+
+    const now = Date.now();
+    const hourAgo = now - 3600_000;
+    const exporterKey = authUserId
+      ? `user:${authUserId}`
+      : `anon:${sanitizeClientExportKey(args.clientSessionKey)}`;
+
+    if (authUserId) {
+      const myRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_exporter_exportedAt", (q) =>
+          q.eq("exporterKey", exporterKey).gt("exportedAt", hourAgo)
+        )
+        .take(31);
+      if (myRecent.length >= 30) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+    } else {
+      const sessionRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_exporter_exportedAt", (q) =>
+          q.eq("exporterKey", exporterKey).gt("exportedAt", hourAgo)
+        )
+        .take(16);
+      if (sessionRecent.length >= 15) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+
+      const listRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_listKey_exportedAt", (q) =>
+          q.eq("listKey", listKey).gt("exportedAt", hourAgo)
+        )
+        .take(31);
+      if (listRecent.length >= 30) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+
+      const globalRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_exportedAt", (q) => q.gt("exportedAt", hourAgo))
+        .take(121);
+      if (globalRecent.length >= 120) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+    }
+
+    const nextCount = currentCount + 1;
+
+    await ctx.db.insert("listExports", {
+      listKey,
+      listTitle: serverTitle,
+      format,
+      spotCount: serverSpotCount,
+      ...(authUserId ? { exportedByUserId: authUserId } : {}),
+      exporterKey,
+      exportedAt: now
+    });
+
+    if (existingCountRow) {
+      await ctx.db.patch(existingCountRow._id, {
+        exportCount: nextCount,
+        lastExportedAt: now
+      });
+    } else {
+      await ctx.db.insert("listExportCounts", {
+        listKey,
+        exportCount: nextCount,
+        lastExportedAt: now
+      });
+    }
+
+    if (userListDoc) {
+      await ctx.db.patch(userListDoc._id, {
+        exportCount: nextCount,
+        lastExportedAt: now
+      });
+    }
+
+    return {
+      tracked: true,
+      throttled: false,
+      exportCount: nextCount,
+      lastExportedAt: now
+    };
   }
 });

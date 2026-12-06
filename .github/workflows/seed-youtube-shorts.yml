@@ -1,0 +1,81 @@
+name: Seed YouTube Shorts Media
+
+on:
+  schedule:
+    # Weekly Sunday 6:00 AM AEDT (19:00 UTC Saturday)
+    - cron: "0 19 * * 6"
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: "Maximum venues without YouTube Shorts to process per run (1-25)"
+        required: false
+        default: "12"
+
+permissions: {}
+
+concurrency:
+  group: seed-youtube-shorts
+  cancel-in-progress: true
+
+jobs:
+  seed-shorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: fullstack/package-lock.json
+
+      - name: Install fullstack dependencies
+        run: npm --prefix fullstack ci
+
+      - name: Run verified YouTube Shorts seeder
+        env:
+          INPUT_BATCH_SIZE: ${{ github.event.inputs.batch_size || '12' }}
+        run: |
+          BATCH_SIZE="$INPUT_BATCH_SIZE"
+          if ! [[ "$BATCH_SIZE" =~ ^[0-9]+$ ]] || [ "$BATCH_SIZE" -lt 1 ] || [ "$BATCH_SIZE" -gt 25 ]; then
+            BATCH_SIZE=12
+          fi
+          node fullstack/scripts/seed-top-videos.mjs --batch-size "$BATCH_SIZE"
+
+      - name: Verify security and media catalog invariants
+        run: node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
+
+      - name: Open or update pull request if media catalog changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json; then
+            echo "No new verified YouTube Shorts discovered in this batch."
+            exit 0
+          fi
+
+          BRANCH="chore/seed-youtube-shorts"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json
+          git commit -m "chore(media): seed verified YouTube Shorts for Sydney venues"
+          git push -f origin "$BRANCH"
+
+          if gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "Updated existing YouTube Shorts PR."
+          else
+            gh pr create \
+              --title "chore(media): seed verified YouTube Shorts for Sydney venues" \
+              --body "Automated weekly run of \`fullstack/scripts/seed-top-videos.mjs\` adding oEmbed-verified YouTube Shorts to \`enriched_media_and_events.json\`." \
+              --base main \
+              --head "$BRANCH"
+          fi

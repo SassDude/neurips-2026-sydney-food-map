@@ -247,9 +247,31 @@ export function VenueSheet({
         });
         setSocialUrl("");
         setEmbedMessage("Instagram Reel embedded right on this venue card.");
+      } else if (data.platform === "youtube" && data.youtubeVideoId && data.embedUrl) {
+        onAttachMedia(venue.id, {
+          youtube: [
+            {
+              videoId: data.youtubeVideoId,
+              title: data.caption || venue.name,
+              author: data.authorName || "YouTube Creator",
+              url: data.sourceUrl,
+              embedUrl: data.embedUrl,
+              thumbnailUrl:
+                data.thumbnailUrl ||
+                `https://i.ytimg.com/vi/${data.youtubeVideoId}/hqdefault.jpg`,
+              ...(data.isShort ? { isShort: true } : {})
+            }
+          ]
+        });
+        setSocialUrl("");
+        setEmbedMessage(
+          data.isShort
+            ? "YouTube Short embedded right on this venue card."
+            : "YouTube video embedded right on this venue card."
+        );
       } else {
         setEmbedMessage(
-          "Paste a direct TikTok video URL (tiktok.com/@user/video/...) or Instagram Reel URL (instagram.com/reel/...)."
+          "Paste a TikTok video URL, Instagram Reel URL, or YouTube Shorts URL (youtube.com/shorts/...)."
         );
       }
     } catch {
@@ -820,29 +842,55 @@ export function VenueSheet({
               <div className="space-y-3">
                 {venue.youtube_videos
                   .filter((v) => isSafeEmbedUrl(v.embedUrl))
-                  .map((v) => (
-                    <div
-                      key={v.videoId}
-                      className="overflow-hidden rounded-xl border border-line bg-ink"
-                    >
-                      <iframe
-                        src={v.embedUrl}
-                        title={v.title}
-                        loading="lazy"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        className="w-full aspect-video"
-                        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                      <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-semibold text-ink truncate">
-                          {v.title}
-                        </span>
-                        <span className="text-muted shrink-0">{v.author}</span>
+                  .map((v) => {
+                    const isShort = Boolean(
+                      v.isShort ||
+                        v.url.includes("/shorts/") ||
+                        /#shorts?\b/i.test(v.title)
+                    );
+                    return (
+                      <div
+                        key={v.videoId}
+                        className="overflow-hidden rounded-xl border border-line bg-ink"
+                      >
+                        <div
+                          className={
+                            isShort
+                              ? "bg-black flex justify-center py-2"
+                              : "bg-black"
+                          }
+                        >
+                          <iframe
+                            src={v.embedUrl}
+                            title={v.title}
+                            loading="lazy"
+                            sandbox="allow-scripts allow-same-origin allow-presentation"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            className={
+                              isShort
+                                ? "w-full max-w-[300px] aspect-[9/16] rounded-lg"
+                                : "w-full aspect-video"
+                            }
+                            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        </div>
+                        <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {isShort && (
+                              <span className="shrink-0 rounded-full bg-accent-soft border border-accent/25 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-accent-ink">
+                                YT Short
+                              </span>
+                            )}
+                            <span className="font-semibold text-ink truncate">
+                              {v.title}
+                            </span>
+                          </div>
+                          <span className="text-muted shrink-0">{v.author}</span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             )}
 
@@ -893,14 +941,14 @@ export function VenueSheet({
 
             <form onSubmit={handleEmbedSubmit} className="space-y-2 pt-1">
               <label className="block text-[11px] font-semibold text-ink">
-                Add another TikTok video or Instagram Reel for {venue.name}
+                Add a TikTok, Instagram Reel, or YouTube Short for {venue.name}
               </label>
               <div className="flex gap-2">
                 <input
                   type="url"
                   value={socialUrl}
                   onChange={(e) => setSocialUrl(e.target.value)}
-                  placeholder="https://www.tiktok.com/@.../video/... or instagram.com/reel/..."
+                  placeholder="https://www.youtube.com/shorts/... or tiktok.com/..."
                   className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
                 />
                 <button

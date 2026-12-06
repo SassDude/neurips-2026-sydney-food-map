@@ -6,6 +6,10 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type {
+  ListAttachedVideo,
+  ListCustomPlace,
+  ListExportFormat,
+  ListExportStat,
   MeetupItem,
   SnapshotItem,
   TableMatchProfile,
@@ -14,7 +18,8 @@ import type {
   UserProfile,
   Venue,
   VenueInstagramReel,
-  VenueTikTokVideo
+  VenueTikTokVideo,
+  VenueYouTubeVideo
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { SydneyTableApp } from "./SydneyTableApp";
@@ -57,6 +62,17 @@ export interface ConvexRuntimeBridge {
   liveCronRuns: CronRunSummary[];
   liveCityVotes: CityVoteSummary;
   liveCommunityVenues: CommunityVenueRow[];
+  liveListExportStats: Record<string, ListExportStat>;
+  onRecordListExport: (args: {
+    listKey: string;
+    format: ListExportFormat;
+    clientSessionKey?: string;
+  }) => Promise<{
+    tracked: boolean;
+    throttled: boolean;
+    exportCount: number;
+    lastExportedAt?: number;
+  }>;
   onVoteNextCity: (args: {
     citySlug: string;
     clientVoterId?: string;
@@ -90,8 +106,20 @@ export interface ConvexRuntimeBridge {
     authorName: string;
     authorHandle: string;
     venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
     isPublic: boolean;
   }) => Promise<void>;
+  onUpdateList: (list: {
+    listId: string;
+    title: string;
+    description: string;
+    venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
+    isPublic: boolean;
+  }) => Promise<void>;
+  onDeleteList: (listId: string) => Promise<void>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
   onToggleRsvp: (
@@ -102,7 +130,11 @@ export interface ConvexRuntimeBridge {
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
   onAttachMedia: (
     venueId: string,
-    payload: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
+    payload: {
+      tiktok?: VenueTikTokVideo;
+      reel?: VenueInstagramReel;
+      youtube?: VenueYouTubeVideo[];
+    }
   ) => Promise<void>;
   onSubmitClaim: (claim: {
     venueId: string;
@@ -173,6 +205,20 @@ function CommunityVenuesProbe({
   return null;
 }
 
+function ListExportStatsProbe({
+  onChange
+}: {
+  onChange: (stats: Record<string, ListExportStat>) => void;
+}) {
+  const data = useQuery(api.social.listExportStats);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as Record<string, ListExportStat>);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
 function ConvexConnectedShell(props: {
   initialVenues: Venue[];
   initialMeetups: MeetupItem[];
@@ -185,6 +231,9 @@ function ConvexConnectedShell(props: {
   const [liveCommunityVenues, setLiveCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
+  const [liveListExportStats, setLiveListExportStats] = useState<
+    Record<string, ListExportStat>
+  >({});
 
   const currentUser = useQuery(api.social.currentUser);
   const mySaved = useQuery(api.saved.listMine);
@@ -202,6 +251,8 @@ function ConvexConnectedShell(props: {
   const toggleSaveMut = useMutation(api.saved.toggle);
   const upsertTriedMut = useMutation(api.social.upsertTried);
   const createListMut = useMutation(api.social.createUserList);
+  const updateListMut = useMutation(api.social.updateUserList);
+  const deleteListMut = useMutation(api.social.deleteUserList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
   const toggleRsvpMut = useMutation(api.meetups.toggleRsvp);
@@ -211,6 +262,7 @@ function ConvexConnectedShell(props: {
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
+  const recordListExportMut = useMutation(api.social.recordListExport);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
 
   const bridge: ConvexRuntimeBridge = {
@@ -233,6 +285,18 @@ function ConvexConnectedShell(props: {
       nominations: {}
     },
     liveCommunityVenues,
+    liveListExportStats,
+    onRecordListExport: async (args) => {
+      try {
+        return await recordListExportMut(args);
+      } catch {
+        return {
+          tracked: false,
+          throttled: false,
+          exportCount: 0
+        };
+      }
+    },
     onVoteNextCity: async (args) => {
       await voteNextCityMut(args);
     },
@@ -263,6 +327,15 @@ function ConvexConnectedShell(props: {
     },
     onCreateList: async (list) => {
       await createListMut(list);
+    },
+    onUpdateList: async (list) => {
+      await updateListMut({
+        ...list,
+        listId: list.listId as Id<"userLists">
+      });
+    },
+    onDeleteList: async (listId) => {
+      await deleteListMut({ listId: listId as Id<"userLists"> });
     },
     onUpvoteList: async (listId) => {
       await upvoteListMut({ listId: listId as Id<"userLists"> });
@@ -343,6 +416,20 @@ function ConvexConnectedShell(props: {
           caption: payload.reel.caption
         });
       }
+      if (payload.youtube?.length) {
+        for (const yt of payload.youtube) {
+          await attachMediaMut({
+            venueId,
+            mediaType: "youtube_video",
+            externalId: yt.videoId,
+            url: yt.url,
+            embedUrl: yt.embedUrl,
+            author: yt.author,
+            caption: yt.title,
+            thumbnailUrl: yt.thumbnailUrl
+          });
+        }
+      }
     },
     onSubmitClaim: async (claim) => {
       await submitClaimMut(claim);
@@ -379,6 +466,9 @@ function ConvexConnectedShell(props: {
       </QueryErrorBoundary>
       <QueryErrorBoundary label="venues:listCommunityVenues">
         <CommunityVenuesProbe onChange={setLiveCommunityVenues} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="social:listExportStats">
+        <ListExportStatsProbe onChange={setLiveListExportStats} />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>

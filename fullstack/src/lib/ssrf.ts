@@ -344,7 +344,7 @@ export async function safeFetchPublicText(
   rawUrl: string,
   options: PublicFetchOptions = {},
   resolveHost?: DnsResolver
-): Promise<{ status: number; text: string }> {
+): Promise<{ status: number; text: string; finalUrl: string }> {
   const timeoutMs = options.timeoutMs ?? 8000;
   const maxBytes = options.maxBytes ?? 1_500_000;
   const maxRedirects = options.maxRedirects ?? 3;
@@ -385,7 +385,7 @@ export async function safeFetchPublicText(
       continue;
     }
 
-    return { status: resp.status, text: resp.text };
+    return { status: resp.status, text: resp.text, finalUrl: url.toString() };
   }
 
   throw new SsrfBlockedError("Too many redirects.");

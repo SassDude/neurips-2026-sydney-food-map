@@ -116,6 +116,12 @@ export function buildTikTokDirectTagUrl(venueName: string): string {
   return `https://www.tiktok.com/tag/${encodeURIComponent(tag || "sydneyfood")}`;
 }
 
+export function buildYouTubeShortsSearchUrl(venueName: string): string {
+  const clean = venueName.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  const query = `${clean || "Sydney"} Sydney food #shorts`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
+
 export function getCreatorAvatarUrl(
   handle: string,
   platform: "x" | "tiktok" | "instagram" = "x"

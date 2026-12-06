@@ -3,7 +3,12 @@
 import React, { useEffect, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { isConvexConfigured } from "./ConvexClientProvider";
-import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
+import type {
+  UserProfile,
+  VenueInstagramReel,
+  VenueTikTokVideo,
+  VenueYouTubeVideo
+} from "@/lib/types";
 
 export function AuthModal({
   open,
@@ -294,7 +299,11 @@ export function SocialImportModal({
   onClose: () => void;
   onMatchedVenueSave: (
     venueId: string,
-    embed?: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
+    embed?: {
+      tiktok?: VenueTikTokVideo;
+      reel?: VenueInstagramReel;
+      youtube?: VenueYouTubeVideo[];
+    }
   ) => void;
 }) {
   const [url, setUrl] = useState("");
@@ -336,7 +345,11 @@ export function SocialImportModal({
       if (!resp.ok) {
         setResultMsg(data.error || "Unable to parse link.");
       } else if (data.matchedVenueId) {
-        const embed: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel } = {};
+        const embed: {
+          tiktok?: VenueTikTokVideo;
+          reel?: VenueInstagramReel;
+          youtube?: VenueYouTubeVideo[];
+        } = {};
         if (data.videoId && data.embedUrl) {
           embed.tiktok = {
             videoId: data.videoId,
@@ -354,11 +367,27 @@ export function SocialImportModal({
             author: "Instagram Reel",
             caption: data.caption || data.matchedVenueName
           };
+        } else if (data.platform === "youtube" && data.youtubeVideoId && data.embedUrl) {
+          embed.youtube = [
+            {
+              videoId: data.youtubeVideoId,
+              title: data.caption || data.matchedVenueName,
+              author: data.authorName || "YouTube Creator",
+              url: data.sourceUrl,
+              embedUrl: data.embedUrl,
+              thumbnailUrl:
+                data.thumbnailUrl ||
+                `https://i.ytimg.com/vi/${data.youtubeVideoId}/hqdefault.jpg`,
+              ...(data.isShort ? { isShort: true } : {})
+            }
+          ];
         }
         onMatchedVenueSave(data.matchedVenueId, embed);
         setResultMsg(
           `Matched & saved "${data.matchedVenueName}" to your Saved Places${
-            embed.tiktok || embed.reel ? " and embedded the video on its card" : ""
+            embed.tiktok || embed.reel || embed.youtube?.length
+              ? " and embedded the video on its card"
+              : ""
           }.`
         );
         setUrl("");
@@ -385,7 +414,7 @@ export function SocialImportModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Sync TikTok or Instagram Save"
+      aria-label="Sync TikTok, Instagram Reel, or YouTube Short"
     >
       <div
         className="anim-arc-in w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
@@ -397,7 +426,7 @@ export function SocialImportModal({
               Rodeo / Corner Style Import
             </span>
             <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Drop a TikTok or Instagram Reel to Pin &amp; Save
+              Drop a TikTok, Instagram Reel, or YouTube Short to Pin &amp; Save
             </h2>
           </div>
           <button
@@ -411,18 +440,20 @@ export function SocialImportModal({
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          Paste any TikTok video or Instagram Reel URL here. Our server resolves metadata, matches or geocodes the Sydney venue, saves it, and embeds the video directly on the card.
+          Paste any TikTok video, Instagram Reel, or YouTube Shorts URL here. Our server resolves metadata, matches or geocodes the Sydney venue, saves it, and embeds the video directly on the card.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
           <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">TikTok / Instagram / X URL</span>
+            <span className="font-semibold text-ink">
+              TikTok / Instagram / YouTube Shorts / X URL
+            </span>
             <input
               type="url"
               required
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://www.tiktok.com/@creator/video/... or https://www.instagram.com/reel/..."
+              placeholder="https://www.youtube.com/shorts/... or tiktok.com/@.../video/..."
               className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
           </label>

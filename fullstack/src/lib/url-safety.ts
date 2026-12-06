@@ -96,7 +96,14 @@ export function isAllowedTikTokThumbnailUrl(raw: string | undefined | null): boo
   }
 }
 
-export type SocialPlatform = "tiktok" | "instagram" | "x";
+export type SocialPlatform = "tiktok" | "instagram" | "youtube" | "x";
+
+const YOUTUBE_SHORT_AND_VIDEO_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "youtu.be"
+]);
 
 export function parseSocialUrl(raw: string): {
   platform: SocialPlatform;
@@ -121,6 +128,9 @@ export function parseSocialUrl(raw: string): {
       host === "instagr.am"
     ) {
       return { platform: "instagram", parsed };
+    }
+    if (YOUTUBE_SHORT_AND_VIDEO_HOSTS.has(host)) {
+      return { platform: "youtube", parsed };
     }
     if (
       host === "x.com" ||
@@ -152,6 +162,15 @@ export type SupportedSocialPost =
       embedUrl: string;
     }
   | {
+      platform: "youtube";
+      videoId: string;
+      isShort: boolean;
+      oembedTargetUrl: string;
+      sourceUrl: string;
+      embedUrl: string;
+      thumbnailUrl: string;
+    }
+  | {
       platform: "x";
       handle: string;
       statusId: string;
@@ -165,6 +184,39 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   const { platform, parsed } = social;
   const host = parsed.hostname.toLowerCase();
   const pathname = parsed.pathname;
+
+  if (platform === "youtube") {
+    let videoId: string | undefined;
+    let isShort = false;
+    if (host === "youtu.be") {
+      const m = pathname.match(/^\/([A-Za-z0-9_-]{11})\/?$/);
+      videoId = m?.[1];
+    } else {
+      const shortsMatch = pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/);
+      if (shortsMatch) {
+        videoId = shortsMatch[1];
+        isShort = true;
+      } else if (pathname === "/watch" || pathname === "/watch/") {
+        const vParam = parsed.searchParams.get("v");
+        if (vParam && /^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+          videoId = vParam;
+        }
+      }
+    }
+    if (!videoId) return null;
+    const sourceUrl = isShort
+      ? `https://www.youtube.com/shorts/${videoId}`
+      : `https://www.youtube.com/watch?v=${videoId}`;
+    return {
+      platform: "youtube",
+      videoId,
+      isShort,
+      oembedTargetUrl: sourceUrl,
+      sourceUrl,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+    };
+  }
 
   if (platform === "instagram") {
     const m = pathname.match(
