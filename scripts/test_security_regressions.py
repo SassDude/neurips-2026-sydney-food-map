@@ -439,6 +439,42 @@ class SecurityRegressionTests(unittest.TestCase):
             ),
             "https://www.tiktok.com/search?q=Sydney Fish Market",
         )
+        self.assertEqual(
+            build_site.build_google_maps_place_query(
+                "Soi 38",
+                "38 McIlwraith Pl, Melbourne VIC 3000",
+                "Melbourne CBD",
+                "melbourne",
+            ),
+            "Soi 38, 38 McIlwraith Pl, Melbourne VIC 3000",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_google_maps_directions_url(
+                    "Soi 38",
+                    "38 McIlwraith Pl, Melbourne VIC 3000",
+                    "Melbourne CBD",
+                    -37.813,
+                    144.971,
+                    origin_query=build_site.CITY_HUB_PLACE_QUERIES["melbourne"],
+                    place_id="ChIJSoi38Melb",
+                    city="melbourne",
+                )
+            ),
+            "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Soi 38, 38 McIlwraith Pl, Melbourne VIC 3000&destination_place_id=ChIJSoi38Melb&travelmode=walking",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Soi 38", "Melbourne CBD", "melbourne")
+            ),
+            "https://www.tiktok.com/search?q=Soi 38 Melbourne",
+        )
+        self.assertEqual(
+            urllib.parse.unquote(
+                build_site.build_tiktok_place_url("Flinders St Station", "Melbourne CBD", "melbourne")
+            ),
+            "https://www.tiktok.com/search?q=Flinders St Station Melbourne",
+        )
 
         # Ensure all built artifacts & templates contain zero coordinate Google Maps links or /tag/ TikTok links
         tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
@@ -455,13 +491,21 @@ class SecurityRegressionTests(unittest.TestCase):
         artifacts = [
             ROOT / "data" / "venues_master.json",
             ROOT / "fullstack" / "data" / "venues_master.json",
+            ROOT / "data" / "melbourne_venues_master.json",
+            ROOT / "fullstack" / "data" / "melbourne_venues_master.json",
             ROOT / "data" / "enriched_media_and_events.json",
             ROOT / "fullstack" / "data" / "enriched_media_and_events.json",
+            ROOT / "data" / "melbourne_enriched_media.json",
+            ROOT / "fullstack" / "data" / "melbourne_enriched_media.json",
             ROOT / "index.html",
             ROOT / "neurips_2026_sydney_food.csv",
             ROOT / "neurips_2026_sydney_food.geojson",
             ROOT / "neurips_2026_sydney_food_google_mymaps.kml",
             ROOT / "neurips_2026_sydney_food_top10.kml",
+            ROOT / "melbourne_food_atlas.csv",
+            ROOT / "melbourne_food_atlas.geojson",
+            ROOT / "melbourne_food_atlas_google_mymaps.kml",
+            ROOT / "melbourne_food_atlas_top10.kml",
         ]
         for art in artifacts:
             text = art.read_text(encoding="utf-8")
@@ -471,22 +515,30 @@ class SecurityRegressionTests(unittest.TestCase):
 
         import backfill_place_ids
 
-        master = json.loads((ROOT / "data" / "venues_master.json").read_text(encoding="utf-8"))
-        seen_place_ids: set[str] = set()
-        for venue in master["venues"]:
-            pid = venue.get("google_place_id")
-            if venue.get("tier") != "precinct":
-                self.assertTrue(
-                    backfill_place_ids.is_valid_place_id(pid),
-                    f"Missing or invalid google_place_id for {venue['id']}: {pid!r}",
-                )
-            if pid:
-                self.assertNotIn(pid, seen_place_ids, f"Duplicate google_place_id {pid!r} on {venue['id']}")
-                seen_place_ids.add(pid)
-                encoded_pid = urllib.parse.quote(pid, safe="")
-                self.assertIn(f"query_place_id={encoded_pid}", venue["urls"]["google_maps"])
-                self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_here"])
-                self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_icc"])
+        for master_path in (
+            ROOT / "data" / "venues_master.json",
+            ROOT / "data" / "melbourne_venues_master.json",
+        ):
+            master = json.loads(master_path.read_text(encoding="utf-8"))
+            seen_place_ids: set[str] = set()
+            for venue in master["venues"]:
+                pid = venue.get("google_place_id")
+                if venue.get("tier") != "precinct":
+                    self.assertTrue(
+                        backfill_place_ids.is_valid_place_id(pid),
+                        f"Missing or invalid google_place_id for {venue['id']} in {master_path.name}: {pid!r}",
+                    )
+                if pid:
+                    self.assertNotIn(
+                        pid,
+                        seen_place_ids,
+                        f"Duplicate google_place_id {pid!r} on {venue['id']} in {master_path.name}",
+                    )
+                    seen_place_ids.add(pid)
+                    encoded_pid = urllib.parse.quote(pid, safe="")
+                    self.assertIn(f"query_place_id={encoded_pid}", venue["urls"]["google_maps"])
+                    self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_here"])
+                    self.assertIn(f"destination_place_id={encoded_pid}", venue["urls"]["directions_from_icc"])
 
     def test_backfill_place_ids_free_sku_validation_and_no_redirect(self):
         import http.server
@@ -529,6 +581,132 @@ class SecurityRegressionTests(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_sanitize_embed_videos_rejects_query_hash_and_bad_hosts(self):
+        tt = build_site.sanitize_embed_videos(
+            [
+                {"embedUrl": "https://www.tiktok.com/embed/v2/7456123456789012345", "author": "@p0stman.pat", "url": "https://www.tiktok.com/@p0stman.pat/video/7456123456789012345"},
+                {"embedUrl": "https://evil.example/embed/v2/7456123456789012345"},
+                {"embedUrl": "javascript:alert(1)"},
+                {"embedUrl": "https://www.tiktok.com/embed/v2/notdigits"},
+            ],
+            "tiktok",
+        )
+        self.assertEqual(len(tt), 1)
+        self.assertEqual(tt[0]["videoId"], "7456123456789012345")
+        self.assertEqual(tt[0]["embedUrl"], "https://www.tiktok.com/embed/v2/7456123456789012345")
+
+        ig = build_site.sanitize_embed_videos(
+            [
+                {"embedUrl": "https://www.instagram.com/reel/C5YyXcuxKHM/embed/", "author": "@melb"},
+                {"embedUrl": "https://evil.example/reel/C5YyXcuxKHM/embed/"},
+                {"embedUrl": "https://www.instagram.com/p/C5YyXcuxKHM/"},
+            ],
+            "instagram",
+        )
+        self.assertEqual(len(ig), 1)
+        self.assertEqual(ig[0]["shortcode"], "C5YyXcuxKHM")
+
+    def test_multicity_build_outputs_and_melbourne_csv_neutralization(self):
+        melb_csv = ROOT / "melbourne_food_atlas.csv"
+        self.assertTrue(melb_csv.exists(), "melbourne_food_atlas.csv must be generated")
+        with melb_csv.open("r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.reader(f))
+        self.assertGreater(len(rows), 100)
+        for row in rows[1:]:
+            for idx, cell in enumerate(row):
+                if cell:
+                    self.assertNotIn(
+                        cell[0],
+                        ("=", "+", "@", "\t", "\r", "\n"),
+                        f"Unsafe leading char in CSV col {idx}: {cell!r}",
+                    )
+                    if cell[0] == "-" and idx not in (7, 8):
+                        self.fail(f"Unneutralized leading '-' in non-coord CSV col {idx}: {cell!r}")
+
+        index_html = ROOT / "index.html"
+        content = index_html.read_text(encoding="utf-8")
+        self.assertIn("MEL//26", content)
+        self.assertIn("u.search || u.hash", content)
+        self.assertNotIn("__MELBOURNE_VENUES_JSON__", content)
+        self.assertNotIn("__VENUES_JSON__", content)
+
+    def test_sync_social_workflow_two_job_and_hash_pinned_ytdlp(self):
+        wf_path = ROOT / ".github" / "workflows" / "sync-social.yml"
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("extract-and-build:", wf)
+        self.assertIn("open-pr:", wf)
+        self.assertIn("needs: extract-and-build", wf)
+        self.assertIn("persist-credentials: false", wf)
+        self.assertIn(
+            "--require-hashes --only-binary :all: --no-deps -r scripts/requirements-sync.txt",
+            wf,
+        )
+        req = (ROOT / "scripts" / "requirements-sync.txt").read_text(encoding="utf-8")
+        self.assertIn("yt-dlp==", req)
+        self.assertIn("--hash=sha256:", req)
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 6)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
+    def test_sync_from_social_url_scheme_subprocess_separator_and_cycle_guard(self):
+        from unittest import mock
+
+        import sync_from_social
+
+        self.assertEqual(sync_from_social.detect_platform("-o://www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("http://www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("https://user:pass@www.tiktok.com/@u/collection/c-1"), "unknown")
+        self.assertEqual(sync_from_social.detect_platform("https://www.tiktok.com/@u/collection/c-1"), "tiktok")
+        self.assertIsNone(sync_from_social.parse_tiktok_collection_url("-://www.tiktok.com/@u/collection/c-1"))
+
+        seen_cmds = []
+
+        def fake_run(cmd, **kwargs):
+            seen_cmds.append(cmd)
+            return mock.Mock(returncode=0, stdout='{"entries": []}')
+
+        with (
+            mock.patch.object(sync_from_social.shutil, "which", side_effect=lambda name: "/usr/bin/yt-dlp" if name == "yt-dlp" else None),
+            mock.patch.object(sync_from_social.subprocess, "run", side_effect=fake_run),
+        ):
+            self.assertEqual(
+                sync_from_social.fetch_public_tiktok_collection("-o://www.tiktok.com/@u/collection/c-1"),
+                [],
+            )
+            self.assertEqual(len(seen_cmds), 0)
+            sync_from_social.fetch_public_tiktok_collection("https://www.tiktok.com/@u/collection/c-1")
+            self.assertEqual(len(seen_cmds), 1)
+            self.assertIn("--", seen_cmds[0])
+            sep_idx = seen_cmds[0].index("--")
+            self.assertEqual(seen_cmds[0][sep_idx + 1], "https://www.tiktok.com/@u/collection/c-1")
+
+        # Cyclic collection entries must terminate after the first expansion via seen_collections
+        col_url = "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        calls = 0
+
+        def cyclic_fetch(url):
+            nonlocal calls
+            calls += 1
+            return [{"url": col_url, "note": "", "handle": "@p0stman.pat", "video_id": ""}]
+
+        import tempfile
+        dummy_datasets = {"sydney": {"master": [], "enriched": {"venues": {}}}, "melbourne": {"master": [], "enriched": {"venues": {}}}}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with (
+                mock.patch.object(sync_from_social, "DATA_DIR", pathlib.Path(tmpdir)),
+                mock.patch.object(sync_from_social, "load_city_datasets", return_value=dummy_datasets),
+                mock.patch.object(sync_from_social, "fetch_public_tiktok_collection", side_effect=cyclic_fetch),
+            ):
+                summary = sync_from_social.ingest_items([{"url": col_url, "city": "melbourne"}], dry_run=True)
+                self.assertEqual(calls, 1)
+                self.assertEqual(len(summary["collections_expanded"]), 1)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
+import { normalizeCitySlug, parseCitySlug } from "../src/lib/cities.ts";
 import {
   isPrivateOrReservedIp,
   readStreamTextBounded,
@@ -27,6 +30,7 @@ import {
   normalizeConvexUrl,
   parseSocialUrl,
   parseSupportedSocialPost,
+  parseTikTokCollectionUrl,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
 import {
@@ -34,7 +38,9 @@ import {
   resolveCatalogCreator,
   resolveCatalogCuisine
 } from "../src/lib/catalog-filters.ts";
+import * as externalLinks from "../src/lib/external-links.ts";
 import {
+  CITY_HUB_PLACE_QUERIES,
   ICC_SYDNEY_PLACE_QUERY,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
@@ -413,6 +419,10 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     deriveIdentityFromUserRecord({ name: "Alice\nAdmin", email: "alice@uni.edu" }).handle,
     "@aliceadmin"
   );
+  assert.deepEqual(
+    deriveIdentityFromUserRecord({ email: "private.ident@example.test" }),
+    { displayName: "Member", handle: "@member" }
+  );
   assert.deepEqual(validateVenueIds([" single-o ", "single-o", "bistecca"]), ["single-o", "bistecca"]);
   assert.equal(KNOWN_STATIC_MEETUP_KEYS.size, 15);
   assert.equal(
@@ -528,6 +538,79 @@ test("convex/auth.ts wrapUniformResetAuthorize survives materializeProvider and 
   assert.equal(storeCalls, 1);
 });
 
+test("multi-city URL safety, collection parser, referral allowlist & Convex hardening", () => {
+  assert.equal(parseCitySlug("melbourne"), "melbourne");
+  assert.equal(normalizeCitySlug("MELBOURNE"), "melbourne");
+  assert.equal(normalizeCitySlug("tokyo"), "sydney");
+  assert.equal(normalizeCitySlug(undefined), "sydney");
+
+  // Query/hash rejected on embeds while CDN resize queries stay valid on approved image hosts
+  assert.equal(isSafeEmbedUrl("https://www.tiktok.com/embed/v2/7456123456789012345?autoplay=1"), false);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/reel/C5YyXcuxKHM/embed/#hash"), false);
+  assert.equal(isSafeSnapshotImageUrl("https://images.unsplash.com/photo-1?w=600"), true);
+
+  const col = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%20ideas-7580345764446505748?foo=1"
+  );
+  assert.equal(col?.owner, "p0stman.pat");
+  assert.equal(col?.collectionId, "7580345764446505748");
+  assert.equal(col?.sourceUrl.includes("%2520"), false);
+
+  const malformedCol = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%ZZ-7580345764446505748"
+  );
+  assert.equal(malformedCol?.collectionId, "7580345764446505748");
+
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const referralsSrc = fs.readFileSync(
+    path.resolve(testDir, "../src/lib/referrals.ts"),
+    "utf8"
+  );
+  const referralsCjs = ts.transpileModule(referralsSrc, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022
+    }
+  }).outputText;
+  const mod = { exports: {} };
+  vm.runInNewContext(referralsCjs, {
+    module: mod,
+    exports: mod.exports,
+    process,
+    require: (id) => {
+      if (id === "./url-safety") return { isSafeHttpUrl };
+      if (id === "./external-links") return externalLinks;
+      throw new Error(`Unexpected import in referrals.ts: ${id}`);
+    }
+  });
+  const { buildNativeInstagramUrl } = mod.exports;
+
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "lunecroissanterie", "melbourne"),
+    "https://www.instagram.com/lunecroissanterie/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/lune/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("!!!", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/melbournefood/"
+  );
+
+  const venuesSrc = fs.readFileSync(
+    path.resolve(testDir, "../convex/venues.ts"),
+    "utf8"
+  );
+  assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
+  assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.doesNotMatch(venuesSrc, /export const recordClickEvent = mutation\(/);
+  assert.doesNotMatch(venuesSrc, /export const getAnalyticsSummary = query\(/);
+  assert.match(venuesSrc, /Greater Melbourne/);
+});
+
 test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
   assert.equal(
     normalizeConvexUrl("https://uncommon-shark-690.ap-southeast-2.convex.cloud"),
@@ -625,9 +708,11 @@ test("convex telemetry, Google OAuth, and vercel-build source invariants stay ha
 
   assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
   assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.match(venuesSrc, /recentCity\.length >= 30/);
   assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
   assert.match(authSrc, /allowDangerousEmailAccountLinking:\s*false/);
   assert.match(authSrc, /mapGoogleOAuthProfile/);
+  assert.doesNotMatch(authSrc, /email\.split\(["']@["']\)/);
   assert.match(buildSrc, /shell:\s*false/);
   assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
 });
@@ -1089,12 +1174,13 @@ test("external-links.ts generates place-based Google Maps & TikTok Places URLs a
     buildTikTokPlaceUrl(
       "Single O",
       "Surry Hills",
+      "sydney",
       "https://www.tiktok.com/place/Single-O-22535796481554958"
     ),
     "https://www.tiktok.com/place/Single-O-22535796481554958"
   );
   assert.equal(
-    buildTikTokPlaceUrl("Single O", "Surry Hills", undefined, "22535796481554958"),
+    buildTikTokPlaceUrl("Single O", "Surry Hills", "sydney", undefined, "22535796481554958"),
     "https://www.tiktok.com/place/Single-O-22535796481554958"
   );
   assert.equal(
@@ -1114,6 +1200,36 @@ test("external-links.ts generates place-based Google Maps & TikTok Places URLs a
   assert.equal(
     decodeURIComponent(buildTikTokPlaceUrl("Sydney Fish Market", "Pyrmont / Blackwattle Bay")),
     "https://www.tiktok.com/search?q=Sydney Fish Market"
+  );
+  assert.equal(
+    decodeURIComponent(buildTikTokPlaceUrl("Soi 38", "Melbourne CBD", "melbourne")),
+    "https://www.tiktok.com/search?q=Soi 38 Melbourne"
+  );
+  assert.equal(
+    buildGoogleMapsPlaceQuery(
+      "Lune Croissanterie",
+      "119 Rose St, Fitzroy VIC 3065",
+      "Fitzroy",
+      "melbourne"
+    ),
+    "Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065"
+  );
+  assert.equal(
+    decodeURIComponent(
+      buildDirectDirectionsUrl(
+        -37.798,
+        144.979,
+        -37.818,
+        144.967,
+        "Lune Croissanterie",
+        "119 Rose St, Fitzroy VIC 3065",
+        "Fitzroy",
+        "ChIJLuneMelb",
+        CITY_HUB_PLACE_QUERIES.melbourne,
+        "melbourne"
+      )
+    ),
+    "https://www.google.com/maps/dir/?api=1&origin=Flinders St Station, Flinders St, Melbourne VIC 3000&destination=Lune Croissanterie, 119 Rose St, Fitzroy VIC 3065&destination_place_id=ChIJLuneMelb&travelmode=walking"
   );
 
   const fullstackDir = path.resolve(

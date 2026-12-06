@@ -171,6 +171,7 @@ def lookup_place_id(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Backfill google_place_id values via Places API (New)")
     parser.add_argument("--master", default=str(DATA_DIR / "venues_master.json"), help="Path to venues_master.json")
+    parser.add_argument("--city", default=None, help="City context for query fallback (sydney or melbourne)")
     parser.add_argument("--api-key-file", default=None, help="Path to file containing Google Places API key")
     parser.add_argument("--refresh-all", action="store_true", help="Refresh even venues that already have a valid google_place_id")
     parser.add_argument("--dry-run", action="store_true", help="Query Places API without modifying venues_master.json")
@@ -185,6 +186,11 @@ def main() -> int:
     master = json.loads(master_path.read_text(encoding="utf-8"))
     venues = master.get("venues") or []
     targeted = [v for v in venues if v.get("tier") != "precinct"]
+    default_city = (
+        args.city
+        or master.get("city")
+        or ("melbourne" if "melbourne" in master_path.name.lower() else "sydney")
+    )
 
     updated = 0
     skipped_existing = 0
@@ -197,8 +203,9 @@ def main() -> int:
             skipped_existing += 1
             continue
 
+        venue_city = str(v.get("city") or default_city).strip().lower() or "sydney"
         query = build_google_maps_place_query(
-            v["name"], v.get("address"), v.get("neighborhood")
+            v["name"], v.get("address"), v.get("neighborhood"), city=venue_city
         )
         if not query:
             missing_ids.append(v["id"])

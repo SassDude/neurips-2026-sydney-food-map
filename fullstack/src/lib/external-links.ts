@@ -1,14 +1,32 @@
 /**
- * Pure place-based external deep-link builders for Google Maps and TikTok Places.
+ * Pure place-based external deep-link builders for Google Maps and TikTok Places (multi-city).
  * Kept dependency-free so both Next.js/TypeScript and Node --experimental-strip-types tests can import it directly.
  */
 
-export const ICC_SYDNEY_PLACE_QUERY = "ICC Sydney, 14 Darling Dr, Sydney NSW 2000";
+export const CITY_HUB_PLACE_QUERIES: Record<string, string> = {
+  sydney: "ICC Sydney, 14 Darling Dr, Sydney NSW 2000",
+  melbourne: "Flinders St Station, Flinders St, Melbourne VIC 3000"
+};
+
+export const ICC_SYDNEY_PLACE_QUERY = CITY_HUB_PLACE_QUERIES.sydney;
 
 const TIKTOK_PLACE_HOST_ALLOWLIST = new Set(["tiktok.com", "www.tiktok.com"]);
 const TIKTOK_PLACE_PATH_RE = /^\/place\/[A-Za-z0-9._%-]+-\d{10,24}\/?$/;
 const TIKTOK_PLACE_ID_RE = /^\d{10,24}$/;
-const GENERIC_LOCALITIES = new Set(["cbd", "sydney cbd", "sydney", "multiple locations"]);
+const GENERIC_LOCALITIES = new Set([
+  "cbd",
+  "sydney cbd",
+  "sydney",
+  "melbourne cbd",
+  "melbourne",
+  "multiple locations"
+]);
+
+export function cityDisplayName(city?: string): string {
+  return String(city || "").trim().toLowerCase() === "melbourne"
+    ? "Melbourne"
+    : "Sydney";
+}
 
 export function cleanVenueName(name: string): string {
   const raw = String(name || "").trim();
@@ -28,7 +46,8 @@ export function cleanVenueAddress(address?: string): string {
 export function buildGoogleMapsPlaceQuery(
   name: string,
   address?: string,
-  neighborhood?: string
+  neighborhood?: string,
+  city?: string
 ): string {
   const cleanName = cleanVenueName(name);
   const cleanAddr = cleanVenueAddress(address);
@@ -39,6 +58,7 @@ export function buildGoogleMapsPlaceQuery(
     return `${cleanName}, ${cleanAddr}`;
   }
   if (cleanName) {
+    const cityName = cityDisplayName(city);
     const locality = String(neighborhood || "").split("/")[0].trim();
     const parts = [cleanName];
     if (
@@ -49,8 +69,8 @@ export function buildGoogleMapsPlaceQuery(
       parts.push(locality);
     }
     let joined = parts.join(", ");
-    if (!joined.toLowerCase().includes("sydney")) {
-      joined = `${joined}, Sydney`;
+    if (!joined.toLowerCase().includes(cityName.toLowerCase())) {
+      joined = `${joined}, ${cityName}`;
     }
     return joined;
   }
@@ -63,9 +83,10 @@ export function buildExactGoogleMapsUrl(
   name: string,
   placeId?: string,
   address?: string,
-  neighborhood?: string
+  neighborhood?: string,
+  city?: string
 ): string {
-  const query = buildGoogleMapsPlaceQuery(name, address, neighborhood);
+  const query = buildGoogleMapsPlaceQuery(name, address, neighborhood, city);
   if (query) {
     const pid = String(placeId || "").trim();
     if (pid) {
@@ -85,14 +106,16 @@ export function buildDirectDirectionsUrl(
   destinationAddress?: string,
   destinationNeighborhood?: string,
   destinationPlaceId?: string,
-  originQuery?: string
+  originQuery?: string,
+  city?: string
 ): string {
   const destQuery =
     destinationName || destinationAddress
       ? buildGoogleMapsPlaceQuery(
           destinationName || "",
           destinationAddress,
-          destinationNeighborhood
+          destinationNeighborhood,
+          city
         )
       : "";
   const dest = destQuery
@@ -138,18 +161,20 @@ export function sanitizeTikTokPlaceUrl(rawUrl?: string): string {
 export function buildTikTokPlaceUrl(
   venueName: string,
   neighborhood?: string,
+  city?: string,
   tiktokPlaceUrl?: string,
   tiktokPlaceId?: string
 ): string {
   const direct = sanitizeTikTokPlaceUrl(tiktokPlaceUrl);
   if (direct) return direct;
 
+  const cityName = cityDisplayName(city);
   const pid = String(tiktokPlaceId || "").trim();
   if (TIKTOK_PLACE_ID_RE.test(pid)) {
     const slug =
       cleanVenueName(venueName)
         .replace(/[^A-Za-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "Sydney-Place";
+        .replace(/^-+|-+$/g, "") || `${cityName}-Place`;
     return `https://www.tiktok.com/place/${encodeURIComponent(slug)}-${pid}`;
   }
 
@@ -159,22 +184,21 @@ export function buildTikTokPlaceUrl(
     !locality ||
     GENERIC_LOCALITIES.has(locality.toLowerCase()) ||
     cleanName.toLowerCase().includes(locality.toLowerCase()) ||
-    cleanName.toLowerCase().includes("sydney")
+    cleanName.toLowerCase().includes(cityName.toLowerCase())
   ) {
     locality = "";
   }
-  let query = [cleanName, locality].filter(Boolean).join(" ").trim() || "Sydney food";
-  if (!query.toLowerCase().includes("sydney")) {
-    query = `${query} Sydney`;
+  let query =
+    [cleanName, locality].filter(Boolean).join(" ").trim() || `${cityName} food`;
+  if (!query.toLowerCase().includes(cityName.toLowerCase())) {
+    query = `${query} ${cityName}`;
   }
   return `https://www.tiktok.com/search?q=${encodeURIComponent(query)}`;
 }
 
 export function buildTikTokDirectTagUrl(
   venueName: string,
-  neighborhood?: string,
-  tiktokPlaceUrl?: string,
-  tiktokPlaceId?: string
+  city?: string
 ): string {
-  return buildTikTokPlaceUrl(venueName, neighborhood, tiktokPlaceUrl, tiktokPlaceId);
+  return buildTikTokPlaceUrl(venueName, undefined, city);
 }

@@ -128,6 +128,7 @@
         "hq"
       ],
       "creators": [],
+      "city": "sydney",
       "google_place_id": "ChIJ8z-aqziuEmsRqUXOYXDGnwE"
     },
     {
@@ -276,6 +277,7 @@
       "watch_out": "No bookings for sit-down tables; expect 15-30 min weekend queues and loud peak-hour noise",
       "recent_review_summary": "Diners consistently praise the meticulously roasted single-origin coffee, milk-on-tap setup, and iconic banana bread, though some find savory brunch plates pricey and crowded.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJNUOUhSKuEmsRj2F2Arcx_OQ"
     },
     {
@@ -404,6 +406,7 @@
       "watch_out": "Intense midday tourist crowds and tight seating; go on a weekday before 10am and expect tourist markups at sit-down terraces",
       "recent_review_summary": "Visitors rave about the sheer scale, waterfront boardwalk, and fresh oysters and mud crab in the rebuilt market, while noting crowded peak lunches and nostalgic comparisons to the grittier old hall.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJqy_-dTGuEmsRtBGe8eEFI8E"
     },
     {
@@ -518,6 +521,7 @@
       "watch_out": "Walk-ins only with long weekend wait times and loud industrial acoustics",
       "recent_review_summary": "Coffee regulars praise the vibrant roastery buzz and punchy South American-inflected brunch menu, noting weekend waits are part of the ritual.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJm_F_mhiuEmsR3Ah4Quu1Odg"
     },
     {
@@ -623,6 +627,7 @@
       "watch_out": "Opens at 8am, enforces a 2-hour seating limit, and weekend queues build quickly for brunch",
       "recent_review_summary": "Patrons appreciate the moody minimalist design, dialed-in filter coffee and matcha, and inventive Japanese-Nordic brunch dishes just steps from Darling Harbour.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJJeRjRtmvEmsRvku-OhXBVAI"
     },
     {
@@ -731,6 +736,7 @@
       "price": "$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert",
+      "city": "sydney",
       "google_place_id": "ChIJF5-RdGquEmsR5rN_H74uSqQ"
     },
     {
@@ -815,6 +821,7 @@
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJpz8eTD-uEmsRIQrn3Y2wl6Q"
     },
     {
@@ -919,6 +926,7 @@
       "price": "$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://www.hojiak.com.au/haymarket/",
+      "city": "sydney",
       "google_place_id": "ChIJKWuQkCSuEmsRHNk3-wIWksY"
     },
     {
@@ -1016,6 +1024,7 @@
       "watch_out": "Heavy weekend brunch waits and occasionally rushed, transactional counter service at peak times",
       "recent_review_summary": "Coffee lovers applaud the adventurous rotating roaster lineup and creative brunch staples inside the airy Surry Hills landmark, while some note rushed service during busy periods.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJHRwF-BeuEmsRRwfUQVNfsdU"
     },
     {
@@ -1115,6 +1124,7 @@
       "price": "$$$",
       "booking_provider": "Merivale / SevenRooms",
       "booking_url": "https://merivale.com/venues/mrwong/",
+      "city": "sydney",
       "google_place_id": "ChIJT2CGg0GuEmsRYLRNCFoOvv4"
     },
     {
@@ -1191,6 +1201,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Diggy%20Doo%27s%20Coffee%2C%203%2F2%20Bridge%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJN52xUOyvEmsRs3KAeEx_g9I",
         "tiktok_search": "https://www.tiktok.com/search?q=Diggy%20Doo%27s%20Coffee%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJN52xUOyvEmsRs3KAeEx_g9I"
     },
     {
@@ -1266,6 +1277,7 @@
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJs4Lblh6uEmsRlGsK1tv6qY8"
     },
     {
@@ -1353,6 +1365,7 @@
       "watch_out": "Lunchtime lines form quickly and purists still favor the original Marrickville flagship, though queues move fast",
       "recent_review_summary": "Patrons consistently praise the crusty bread, rich pate, generous crackling pork fillings, and rapid queue turnaround for an affordable CBD banh mi.",
       "price": "$",
+      "city": "sydney",
       "google_place_id": "ChIJJaaNZW2vEmsRkr5f5mOgNjQ"
     },
     {
@@ -1434,6 +1447,7 @@
       "price": "$$$",
       "booking_provider": "Bornga Sydney",
       "booking_url": "https://www.google.com/maps/search/?api=1&query=Bornga%2C%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJdRbCpRmvEmsRpnBSWgy3ELA",
+      "city": "sydney",
       "google_place_id": "ChIJdRbCpRmvEmsRpnBSWgy3ELA"
     },
     {
@@ -1500,6 +1514,7 @@
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ51F1c2uvEmsRWmTCVBrdwbU"
     },
     {
@@ -1589,6 +1604,7 @@
       "price": "$$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://www.sevenrooms.com/reservations/thegidley",
+      "city": "sydney",
       "google_place_id": "ChIJNeCwWzavEmsROq7GBXq1CHA"
     },
     {
@@ -1655,6 +1671,7 @@
           "url": "https://x.com/cra/status/2129323597785370692"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJnexdVkauEmsR68l6XiL033k"
     },
     {
@@ -1744,6 +1761,7 @@
       "price": "$$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://www.firedoor.com.au/reservations/",
+      "city": "sydney",
       "google_place_id": "ChIJxbaPgCKuEmsRvVMgpCiKpso"
     },
     {
@@ -1810,6 +1828,7 @@
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ9ZkGNi-vEmsRcZMKzDam93E"
     },
     {
@@ -1904,6 +1923,7 @@
       "price": "$$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://www.sevenrooms.com/reservations/bistecca",
+      "city": "sydney",
       "google_place_id": "ChIJ7w7CsmKvEmsR19M0RHhqZL8"
     },
     {
@@ -1997,6 +2017,7 @@
       "watch_out": "Long evening queues on warm nights, though lines move steadily",
       "recent_review_summary": "Visitors and locals alike praise the silky gelato texture, inventive weekly specials, and staple flavors like pistachio praline as worth the evening queue.",
       "price": "$",
+      "city": "sydney",
       "google_place_id": "ChIJlyAUd0KuEmsRUUgk0FiWG14"
     },
     {
@@ -2053,6 +2074,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Nakano%20Darling%2C%2014%20Steam%20Mill%20Ln%2C%20Haymarket%20NSW%202000&query_place_id=ChIJ61jmAXSvEmsRN8vi9Zpruw4",
         "tiktok_search": "https://www.tiktok.com/search?q=Nakano%20Darling%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ61jmAXSvEmsRN8vi9Zpruw4"
     },
     {
@@ -2112,6 +2134,7 @@
       "google_rating": 4.0,
       "google_reviews": 1500,
       "google_reviews_label": "1.5k",
+      "city": "sydney",
       "google_place_id": "ChIJTR5OgSOuEmsRluKj_CelKvY"
     },
     {
@@ -2170,6 +2193,7 @@
           "url": "https://x.com/p0stmanpat_"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJvxg5_eevEmsRAEWpNcRPFes"
     },
     {
@@ -2227,6 +2251,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Leible%20Coffee%2C%2089%20York%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJMS029COvEmsRQ0fQKoyTbGg",
         "tiktok_search": "https://www.tiktok.com/search?q=Leible%20Coffee%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJMS029COvEmsRQ0fQKoyTbGg"
     },
     {
@@ -2298,6 +2323,7 @@
       "watch_out": "Hidden unmarked basement door on Park St and gets loud and shoulder-to-shoulder late on weekends",
       "recent_review_summary": "Reviewers love the rock-and-roll basement vibe, playful staff, and unexpectedly sharp cocktail craft without any CBD pretension.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJlSzNGz6uEmsRGQSke1hExlg"
     },
     {
@@ -2369,6 +2395,7 @@
       "watch_out": "Compact seating fills up during weekday CBD lunch rushes; soups shine brighter than occasional takeaway sides",
       "recent_review_summary": "Diners praise An An for delivering deeply flavorful, clean Northern Vietnamese pho and bun cha in a cozy, no-fuss Clarence Street setting.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJXS71T7avEmsR4E47L2qSXqI"
     },
     {
@@ -2427,6 +2454,7 @@
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJP1rDGnavEmsRqE-oFRTLsqQ"
     },
     {
@@ -2487,6 +2515,7 @@
       "google_rating": 4.1,
       "google_reviews": 2800,
       "google_reviews_label": "2.8k",
+      "city": "sydney",
       "google_place_id": "ChIJiWYYAEeuEmsRc4gr56oUApE"
     },
     {
@@ -2569,6 +2598,7 @@
       "watch_out": "Very hard to snag a reservation (book weeks ahead) and tightly packed subterranean seating",
       "recent_review_summary": "Guests praise the soulful pasta dishes, addictive truffle-butter focaccia, and buzzy neighborhood charm, noting reservations disappear almost instantly.",
       "price": "$$$",
+      "city": "sydney",
       "google_place_id": "ChIJhVuHEsKvEmsR9X3hP8rlqaw"
     },
     {
@@ -2635,6 +2665,7 @@
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJJ_iexRyvEmsRDszlhtBpDUQ"
     },
     {
@@ -2712,6 +2743,7 @@
       "watch_out": "Long queues and steep pricing ($15+ for specialty pastries) leave many reviewers feeling the hype overshoots value",
       "recent_review_summary": "Reviews are noticeably split between fans praising the technical lamination precision and skeptics frustrated by long waits and high prices relative to Sydney's local bakeries.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJF5GkkTSvEmsRVh794MPTxsc"
     },
     {
@@ -2785,6 +2817,7 @@
       "price": "$$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://rockpoolbarandgrill.com.au/sydney/",
+      "city": "sydney",
       "google_place_id": "ChIJV8rt1UGuEmsRf1fObMkd93M"
     },
     {
@@ -2854,6 +2887,7 @@
       "watch_out": "Intimate Surry Hills room fills up fast for dinner; best enjoyed sharing small plates with wine",
       "recent_review_summary": "Locals love the relaxed yet electric atmosphere, genuinely friendly service, sharp wine list, and inventive savory snacks on Albion Street.",
       "price": "$$$",
+      "city": "sydney",
       "google_place_id": "ChIJL2ohyCSvEmsRStNk2nbS34Q"
     },
     {
@@ -2910,6 +2944,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Beta%20Coffee%2C%2076%20Devonshire%20St%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJTdOcfACvEmsRaOwUBf8ZlNQ",
         "tiktok_search": "https://www.tiktok.com/search?q=Beta%20Coffee%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJTdOcfACvEmsRaOwUBf8ZlNQ"
     },
     {
@@ -2967,6 +3002,7 @@
           "url": "https://x.com/lillian_ma_/status/2127493573486788797"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJqTwkW0qvEmsR0XW5zqTYVdU"
     },
     {
@@ -3024,6 +3060,7 @@
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJVeALQwCvEmsRCG6ziNNTTck"
     },
     {
@@ -3103,6 +3140,7 @@
         "Humble Bakery",
         "Humble Bakery"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJeTm-ClGvEmsRFq6PcgLGQq4"
     },
     {
@@ -3160,6 +3198,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Neptune%27s%20Grotto%2C%20Basement%2C%2044%20Bridge%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJbex_RACvEmsRICXpLi04P2Q",
         "tiktok_search": "https://www.tiktok.com/search?q=Neptune%27s%20Grotto%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJbex_RACvEmsRICXpLi04P2Q"
     },
     {
@@ -3216,6 +3255,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Overflow%20Room%2C%202%2F1%20Marys%20Pl%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJ6aqwy0GvEmsRB4Vnh2gPAOU",
         "tiktok_search": "https://www.tiktok.com/search?q=Overflow%20Room%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ6aqwy0GvEmsRB4Vnh2gPAOU"
     },
     {
@@ -3273,6 +3313,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Primary%20Coffee%20Roasters%2C%201%2F9%20Ward%20Ave%2C%20Potts%20Point%20NSW%202011&query_place_id=ChIJB26t3gyuEmsRMwApf2WGBOE",
         "tiktok_search": "https://www.tiktok.com/search?q=Primary%20Coffee%20Roasters%20Potts%20Point%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJB26t3gyuEmsRMwApf2WGBOE"
     },
     {
@@ -3330,6 +3371,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=September%20Cafe%2C%2027%20Boundary%20St%2C%20Darlinghurst%20NSW%202010&query_place_id=ChIJM0_YfwCvEmsRfATvtPuQo2s",
         "tiktok_search": "https://www.tiktok.com/search?q=September%20Cafe%20Darlinghurst%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJM0_YfwCvEmsRfATvtPuQo2s"
     },
     {
@@ -3387,6 +3429,7 @@
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJe0GHFDivEmsRE5o4-QKvO5s"
     },
     {
@@ -3444,6 +3487,7 @@
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJq9jT4b2xEmsRfeN-1FFp8yk"
     },
     {
@@ -3491,6 +3535,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Fratelli%20Fresh%2C%2014%20Darling%20Dr%2C%20Darling%20Harbour%20NSW%202000&query_place_id=ChIJpXvV2tWvEmsRJ34mLMp4ZQI",
         "tiktok_search": "https://www.tiktok.com/search?q=Fratelli%20Fresh%20Darling%20Harbour%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI"
     },
     {
@@ -3539,6 +3584,7 @@
           "url": "https://x.com/brianluidog/status/2127536289146917117"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ8UX65DquEmsRs-rfpGxDOpE"
     },
     {
@@ -3586,6 +3632,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Cafe%20Alma%2C%201-25%20Harbour%20St%2C%20Darling%20Quarter%2C%20Sydney%20NSW%202000&query_place_id=ChIJ-aaarD6vEmsR-4iBvYBxj00",
         "tiktok_search": "https://www.tiktok.com/search?q=Cafe%20Alma%20Darling%20Quarter%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ-aaarD6vEmsR-4iBvYBxj00"
     },
     {
@@ -3631,6 +3678,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Lord%20Wolseley%20Hotel%2C%20265%20Bulwara%20Rd%2C%20Ultimo%20NSW%202007&query_place_id=ChIJFc6Hwy-uEmsRgmTrfcj8G4A",
         "tiktok_search": "https://www.tiktok.com/search?q=Lord%20Wolseley%20Hotel%20Ultimo%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJFc6Hwy-uEmsRgmTrfcj8G4A"
     },
     {
@@ -3679,6 +3727,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=MuMian%2C%201-25%20Harbour%20St%2C%20Darling%20Quarter%2C%20Sydney%20NSW%202000&query_place_id=ChIJVbEatQyvEmsRH69va9XzD2c",
         "tiktok_search": "https://www.tiktok.com/search?q=MuMian%20Darling%20Quarter%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJVbEatQyvEmsRH69va9XzD2c"
     },
     {
@@ -3727,6 +3776,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Nok%20Nok%20Thai%20Eating%20House%2C%201-25%20Harbour%20St%2C%20Darling%20Quarter%2C%20Sydney%20NSW%202000&query_place_id=ChIJYejxozuuEmsRDy9BQPfu1RI",
         "tiktok_search": "https://www.tiktok.com/search?q=Nok%20Nok%20Thai%20Eating%20House%20Darling%20Quarter%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJYejxozuuEmsRDy9BQPfu1RI"
     },
     {
@@ -3774,6 +3824,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Noodle%20Face%2C%201-25%20Harbour%20St%2C%20Darling%20Quarter%2C%20Sydney%20NSW%202000&query_place_id=ChIJZc5kTgCvEmsRWj9SZF2d8PI",
         "tiktok_search": "https://www.tiktok.com/search?q=Noodle%20Face%20Darling%20Quarter%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJZc5kTgCvEmsRWj9SZF2d8PI"
     },
     {
@@ -3845,6 +3896,7 @@
         "Auvers Restaurant",
         "Auvers Restaurant (Darling Sq)"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJC675jBavEmsR9he9C_O_1Ak"
     },
     {
@@ -3891,6 +3943,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Batch%20Brewing%20Co%2C%201%20Little%20Pier%20St%2C%20Haymarket%20NSW&query_place_id=ChIJ5UrsE8evEmsRrvlC6LhCrrc",
         "tiktok_search": "https://www.tiktok.com/search?q=Batch%20Brewing%20Co%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ5UrsE8evEmsRrvlC6LhCrrc"
     },
     {
@@ -3939,6 +3992,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Betty%27s%20Burgers%2C%201-25%20Harbour%20St%2C%20Darling%20Quarter%2C%20Sydney%20NSW%202000&query_place_id=ChIJ-Rjt5TquEmsRxzfuJE5iYX8",
         "tiktok_search": "https://www.tiktok.com/search?q=Betty%27s%20Burgers%20Darling%20Quarter%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ-Rjt5TquEmsRxzfuJE5iYX8"
     },
     {
@@ -3987,6 +4041,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Champagne%20Bar%20at%20Sofitel%2C%20Level%203%2C%20Sofitel%20Sydney%20Darling%20Harbour%2C%2012%20Darling%20Dr%2C%20Sydney%20NSW%202000&query_place_id=ChIJ__8_njCuEmsRRns0eVltB3A",
         "tiktok_search": "https://www.tiktok.com/search?q=Champagne%20Bar%20at%20Sofitel%20Darling%20Harbour%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ__8_njCuEmsRRns0eVltB3A"
     },
     {
@@ -4032,6 +4087,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Medan%20Ciak%2C%20339%20Sussex%20St%2C%20Sydney%20NSW&query_place_id=ChIJZeWwDj2uEmsRGiAXvN2_-dE",
         "tiktok_search": "https://www.tiktok.com/search?q=Medan%20Ciak%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJZeWwDj2uEmsRGiAXvN2_-dE"
     },
     {
@@ -4080,6 +4136,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Planar%2C%201-25%20Harbour%20St%2C%20Darling%20Quarter%2C%20Sydney%20NSW%202000&query_place_id=ChIJIaQv9j-uEmsRIsohwZsdLzI",
         "tiktok_search": "https://www.tiktok.com/search?q=Planar%20Darling%20Quarter%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJIaQv9j-uEmsRIsohwZsdLzI"
     },
     {
@@ -4128,6 +4185,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Blackbird%20Cafe%2C%20Cockle%20Bay%20Wharf%2C%20Wheat%20Rd%2C%20Darling%20Harbour%20NSW%202000&query_place_id=ChIJB99QujiuEmsRxWtAQpPHraE",
         "tiktok_search": "https://www.tiktok.com/search?q=Blackbird%20Cafe%20Cockle%20Bay%20Wharf%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJB99QujiuEmsRxWtAQpPHraE"
     },
     {
@@ -4173,6 +4231,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Mamak%2C%2015%20Goulburn%20St%2C%20Haymarket%20NSW&query_place_id=ChIJ0b8dqySuEmsRjyQejupL3KA",
         "tiktok_search": "https://www.tiktok.com/search?q=Mamak%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ0b8dqySuEmsRjyQejupL3KA"
     },
     {
@@ -4221,6 +4280,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Tan%20Viet%2C%20Shop%201%2C%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJA46CaIqvEmsRGxx17YALHGo",
         "tiktok_search": "https://www.tiktok.com/search?q=Tan%20Viet%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJA46CaIqvEmsRGxx17YALHGo"
     },
     {
@@ -4269,6 +4329,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=XOPP%20by%20Golden%20Century%2C%20Shop%2031%2F1%20Little%20Pier%20St%2C%20The%20Exchange%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJK25qdWnFwWoRgbtSoQH_ZC8",
         "tiktok_search": "https://www.tiktok.com/search?q=XOPP%20by%20Golden%20Century%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8"
     },
     {
@@ -4317,6 +4378,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Chinta%20Ria%20Buddha%20Love%2C%2035%20Tumbalong%20Bvd%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJRZ8GozevEmsR1Nr2sbJ7agY",
         "tiktok_search": "https://www.tiktok.com/search?q=Chinta%20Ria%20Buddha%20Love%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJRZ8GozevEmsR1Nr2sbJ7agY"
     },
     {
@@ -4366,6 +4428,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=LiLong%20by%20Taste%20of%20Shanghai%2C%20Shop%203%2F1%20Little%20Pier%20St%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJR1pQ3aqvEmsRbEcysairgQk",
         "tiktok_search": "https://www.tiktok.com/search?q=LiLong%20by%20Taste%20of%20Shanghai%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJR1pQ3aqvEmsRbEcysairgQk"
     },
     {
@@ -4413,6 +4476,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Baia%20the%20Italian%2C%20Cockle%20Bay%20Wharf%2C%20Wheat%20Rd%2C%20Darling%20Harbour%20NSW%202000&query_place_id=ChIJ7Y5LVTeuEmsRAOPWeKR-suQ",
         "tiktok_search": "https://www.tiktok.com/search?q=Baia%20the%20Italian%20Cockle%20Bay%20Wharf%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ"
     },
     {
@@ -4461,6 +4525,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Dopa%2C%20Shop%201%2F1%20Little%20Pier%20St%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJewEkUS2vEmsRx3TW6wYvfMk",
         "tiktok_search": "https://www.tiktok.com/search?q=Dopa%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJewEkUS2vEmsRx3TW6wYvfMk"
     },
     {
@@ -4509,6 +4574,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=IIKO%20Mazesoba%2C%2086%20Hay%20St%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJORT7bzWvEmsRBXupMXPUPMs",
         "tiktok_search": "https://www.tiktok.com/search?q=IIKO%20Mazesoba%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJORT7bzWvEmsRBXupMXPUPMs"
     },
     {
@@ -4557,6 +4623,7 @@
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJZY97ZdOvEmsRgkk_bre6Udg"
     },
     {
@@ -4605,6 +4672,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Shortstop%20Coffee%20%26%20Donuts%2C%2015%20Little%20Hay%20St%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJLxfkb2HxY2oRYUY1yKCQ-uM",
         "tiktok_search": "https://www.tiktok.com/search?q=Shortstop%20Coffee%20%26%20Donuts%20Darling%20Square%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJLxfkb2HxY2oRYUY1yKCQ-uM"
     },
     {
@@ -4653,6 +4721,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJqwXw0WCvEmsRwaKAU3I84hw"
     },
     {
@@ -4703,6 +4772,7 @@
       "google_rating": 4.8,
       "google_reviews": 110,
       "google_reviews_label": "110",
+      "city": "sydney",
       "google_place_id": "ChIJxbzbSbuvEmsRMFKv2Pfe-rM"
     },
     {
@@ -4749,6 +4819,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Cantina%20OK%21%2C%20Council%20Place%2C%20Sydney%20NSW&query_place_id=ChIJ-Qt3yf2vEmsRANnmSLtYU0Y",
         "tiktok_search": "https://www.tiktok.com/search?q=Cantina%20OK%21%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ-Qt3yf2vEmsRANnmSLtYU0Y"
     },
     {
@@ -4796,6 +4867,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Dae%20Jang%20Kum%2C%2035%20Goulburn%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJ9ZxusjyuEmsRF8mdB6sPOuk",
         "tiktok_search": "https://www.tiktok.com/search?q=Dae%20Jang%20Kum%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ9ZxusjyuEmsRF8mdB6sPOuk"
     },
     {
@@ -4862,6 +4934,7 @@
         "Gumshara Ramen",
         "Gumshara Ramen"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJZ51slcivEmsRaAt2nOdqBvA"
     },
     {
@@ -4910,6 +4983,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Hansang%2C%2039-41%20Goulburn%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJofrDCO2vEmsRbLoVsz7NrpQ",
         "tiktok_search": "https://www.tiktok.com/search?q=Hansang%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJofrDCO2vEmsRbLoVsz7NrpQ"
     },
     {
@@ -4957,6 +5031,7 @@
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJZbFg_SSvEmsRj2InwN95KTI"
     },
     {
@@ -5002,6 +5077,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Nichi%20Getsu%20D%C5%8D%2C%20Kent%20St%2C%20Sydney%20NSW&query_place_id=ChIJq1WT1_OvEmsRIG0SKJc4JOM",
         "tiktok_search": "https://www.tiktok.com/search?q=Nichi%20Getsu%20D%C5%8D%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJq1WT1_OvEmsRIG0SKJc4JOM"
     },
     {
@@ -5050,6 +5126,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Nick%27s%20Seafood%2C%20Cockle%20Bay%20Wharf%2C%20Wheat%20Rd%2C%20Darling%20Harbour%20NSW%202000&query_place_id=ChIJvwSIiTiuEmsRAjBcCjGBYsw",
         "tiktok_search": "https://www.tiktok.com/search?q=Nick%27s%20Seafood%20Cockle%20Bay%20Wharf%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJvwSIiTiuEmsRAjBcCjGBYsw"
     },
     {
@@ -5095,6 +5172,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Porkfat%2C%2033%20Ultimo%20Rd%2C%20Haymarket%20NSW%202000&query_place_id=ChIJExIofZ6vEmsRlWxsfo7bgcs",
         "tiktok_search": "https://www.tiktok.com/search?q=Porkfat%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJExIofZ6vEmsRlWxsfo7bgcs"
     },
     {
@@ -5143,6 +5221,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJg1VU8DyuEmsR_C6ni61atmg"
     },
     {
@@ -5213,6 +5292,7 @@
         "Emperor's Garden Cakes & Bakery",
         "Emperor's Garden Cakes & Bakery"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJm4sdfySuEmsRQcqTJPkKs58"
     },
     {
@@ -5280,6 +5360,7 @@
       "watch_out": "Small cake sizes for the price tag and busy Regent Place foot traffic on weekend afternoons",
       "recent_review_summary": "Dessert fans rave about the melt-in-your-mouth double fromage cheesecake and rich Hokkaido milk ice cream, even while noting the indulgent price per slice.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJRc1f7jivEmsRmKWviau0oD8"
     },
     {
@@ -5328,6 +5409,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Taste%20of%20Shanghai%2C%20Shop%209.07%2C%20644%20George%20St%2C%20World%20Square%2C%20Sydney%20NSW%202000&query_place_id=ChIJmwPYyTyuEmsRX0mvV93VCxs",
         "tiktok_search": "https://www.tiktok.com/search?q=Taste%20of%20Shanghai%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJmwPYyTyuEmsRX0mvV93VCxs"
     },
     {
@@ -5373,6 +5455,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Duke%20of%20Clarence%2C%20152-156%20Clarence%20St%2C%20Sydney%20NSW&query_place_id=ChIJ7WLsPD-uEmsRG2REWSjWUl0",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Duke%20of%20Clarence%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ7WLsPD-uEmsRG2REWSjWUl0"
     },
     {
@@ -5422,6 +5505,7 @@
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Plaza%20Hotel%20Sydney"
       },
       "google_rating": 3.9,
+      "city": "sydney",
       "google_place_id": "ChIJiY3pMH-vEmsRRijFP8J6EB4"
     },
     {
@@ -5477,6 +5561,7 @@
           "url": ""
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ2bEibiWuEmsR_4QkLTUVnJc"
     },
     {
@@ -5558,6 +5643,7 @@
       },
       "booking_provider": "Chat Thai",
       "booking_url": "https://www.chatthai.com.au/",
+      "city": "sydney",
       "google_place_id": "ChIJ0U0SOyOuEmsRQjfpMlxhxG8"
     },
     {
@@ -5607,6 +5693,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Ni%20Hao%20Bar%20%26%20Dining%2C%20Level%201%2C%20388%20Pitt%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJi0Ucv6yvEmsRY3ivFtZJqmM",
         "tiktok_search": "https://www.tiktok.com/search?q=Ni%20Hao%20Bar%20%26%20Dining%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJi0Ucv6yvEmsRY3ivFtZJqmM"
     },
     {
@@ -5652,6 +5739,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Pablo%20%26%20Rusty%27s%2C%20161%20Castlereagh%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJlQzbPT6uEmsRdMutKU9hWds",
         "tiktok_search": "https://www.tiktok.com/search?q=Pablo%20%26%20Rusty%27s%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJlQzbPT6uEmsRdMutKU9hWds"
     },
     {
@@ -5699,6 +5787,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Stitch%20Coffee%2C%20QVB%2C%20455%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ81mBlAqvEmsReFXdToAwS5w",
         "tiktok_search": "https://www.tiktok.com/search?q=Stitch%20Coffee%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ81mBlAqvEmsReFXdToAwS5w"
     },
     {
@@ -5747,6 +5836,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJD0kQepWvEmsRqDhsO18Fzqg"
     },
     {
@@ -5792,6 +5882,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Yok%20Yor%20Thai%20Food%20Factory%2C%20323%20Castlereagh%20St%2C%20Haymarket%20NSW&query_place_id=ChIJI5336CKuEmsRHTnEjPxAFus",
         "tiktok_search": "https://www.tiktok.com/search?q=Yok%20Yor%20Thai%20Food%20Factory%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJI5336CKuEmsRHTnEjPxAFus"
     },
     {
@@ -5837,6 +5928,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=A.P%20Place%2C%209%20Barrack%20St%2C%20Sydney%20NSW&query_place_id=ChIJK_iVYq-vEmsRH4obWitwjnM",
         "tiktok_search": "https://www.tiktok.com/search?q=A.P%20Place%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJK_iVYq-vEmsRH4obWitwjnM"
     },
     {
@@ -5882,6 +5974,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=City%20Oltra%2C%2011%20Eddy%20Ave%2C%20Haymarket%20NSW&query_place_id=ChIJz-it-aevEmsR6GeP82p4vGs",
         "tiktok_search": "https://www.tiktok.com/search?q=City%20Oltra%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJz-it-aevEmsR6GeP82p4vGs"
     },
     {
@@ -5930,6 +6023,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ8VpRcACvEmsRb0LTGlsKhlQ"
     },
     {
@@ -5977,6 +6071,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gyokuu%2C%20New%20Sydney%20Fish%20Market%2C%201%20Bridge%20Rd%2C%20Pyrmont%20NSW%202009&query_place_id=ChIJb9xnpmmvEmsRlswLgfasw3w",
         "tiktok_search": "https://www.tiktok.com/search?q=Gyokuu%20Pyrmont%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJb9xnpmmvEmsRlswLgfasw3w"
     },
     {
@@ -6024,6 +6119,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJn_f_AxevEmsRrvN1yFYddTQ"
     },
     {
@@ -6071,6 +6167,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Outta%20Coffee%2C%20Ground%20Floor%2C%2017%20Valentine%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJKWhfaaqvEmsRvYuUZHr08Hw",
         "tiktok_search": "https://www.tiktok.com/search?q=Outta%20Coffee%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJKWhfaaqvEmsRvYuUZHr08Hw"
     },
     {
@@ -6116,6 +6213,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Parami%2C%2021%20Alberta%20St%2C%20Sydney%20NSW&query_place_id=ChIJNasQDvuvEmsRGS78ooNdJVs",
         "tiktok_search": "https://www.tiktok.com/search?q=Parami%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJNasQDvuvEmsRGS78ooNdJVs"
     },
     {
@@ -6164,6 +6262,7 @@
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ1xO5Kj2uEmsR-kGkoIDC6ck"
     },
     {
@@ -6211,6 +6310,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=King%20Clarence%2C%20171%20Clarence%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ0Wmc_aqvEmsRhINGhp7ONSs",
         "tiktok_search": "https://www.tiktok.com/search?q=King%20Clarence%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ0Wmc_aqvEmsRhINGhp7ONSs"
     },
     {
@@ -6258,6 +6358,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Lal%20Qila%2C%2030%20Lime%20St%2C%20King%20Street%20Wharf%2C%20Sydney%20NSW%202000&query_place_id=ChIJ2Uvo-jquEmsRNhEao96WMwk",
         "tiktok_search": "https://www.tiktok.com/search?q=Lal%20Qila%20King%20Street%20Wharf%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ2Uvo-jquEmsRNhEao96WMwk"
     },
     {
@@ -6305,6 +6406,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Mecca%20Bah%2C%203%20The%20Promenade%2C%20King%20Street%20Wharf%2C%20Sydney%20NSW%202000&query_place_id=ChIJt7FzmhCvEmsRorWmFudMDZg",
         "tiktok_search": "https://www.tiktok.com/search?q=Mecca%20Bah%20King%20Street%20Wharf%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJt7FzmhCvEmsRorWmFudMDZg"
     },
     {
@@ -6354,6 +6456,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=P.J.%20O%27Brien%27s%2C%2057%20King%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJi6C1MxquEmsRP3l2oXb357Y",
         "tiktok_search": "https://www.tiktok.com/search?q=P.J.%20O%27Brien%27s%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJi6C1MxquEmsRP3l2oXb357Y"
     },
     {
@@ -6399,6 +6502,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Wine%20Bar%20at%20The%20International%2C%2025%20Martin%20Place%2C%20Sydney%20NSW&query_place_id=ChIJC4AQEDuvEmsRXndNy-RzoRI",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Wine%20Bar%20at%20The%20International%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJC4AQEDuvEmsRXndNy-RzoRI"
     },
     {
@@ -6445,6 +6549,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Tio%27s%20Cerveceria%2C%204-14%20Foster%20St%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJYbDWBhiuEmsR6VBuZ4spyP0",
         "tiktok_search": "https://www.tiktok.com/search?q=Tio%27s%20Cerveceria%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJYbDWBhiuEmsR6VBuZ4spyP0"
     },
     {
@@ -6493,6 +6598,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=1915%20Lanzhou%20Beef%20Noodles%2C%20Shop%201%2C%20815-825%20George%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJxzI0bimvEmsRu72DccChPRs",
         "tiktok_search": "https://www.tiktok.com/search?q=1915%20Lanzhou%20Beef%20Noodles%20Haymarket%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJxzI0bimvEmsRu72DccChPRs"
     },
     {
@@ -6538,6 +6644,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Fabbrica%20Pasta%20Shop%2C%20161%20King%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJa5DuJfCvEmsRi7MKUEY4azg",
         "tiktok_search": "https://www.tiktok.com/search?q=Fabbrica%20Pasta%20Shop%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJa5DuJfCvEmsRi7MKUEY4azg"
     },
     {
@@ -6583,6 +6690,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Grandfathers%2C%201%20Angel%20Pl%2C%20Sydney%20NSW%202000&query_place_id=ChIJX3qKHQCvEmsR_oA2jhDMEG0",
         "tiktok_search": "https://www.tiktok.com/search?q=Grandfathers%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJX3qKHQCvEmsR_oA2jhDMEG0"
     },
     {
@@ -6631,6 +6739,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gumption%20by%20Coffee%20Alchemy%2C%20Shop%2011%2C%20The%20Strand%20Arcade%2C%20412-414%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJDycznj-uEmsRCrYS0ALQByk",
         "tiktok_search": "https://www.tiktok.com/search?q=Gumption%20by%20Coffee%20Alchemy%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJDycznj-uEmsRCrYS0ALQByk"
     },
     {
@@ -6679,6 +6788,7 @@
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJOeMBaD-uEmsRz9dESqL-dtk"
     },
     {
@@ -6728,6 +6838,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Hustlers%2C%20Lower%20Ground%2C%2024%20York%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJK2AbsHuvEmsRn_2kVh8Sv5w",
         "tiktok_search": "https://www.tiktok.com/search?q=Hustlers%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJK2AbsHuvEmsRn_2kVh8Sv5w"
     },
     {
@@ -6776,6 +6887,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Manjits%20Wharf%2C%2010%2F49%20Lime%20St%2C%20King%20Street%20Wharf%2C%20Sydney%20NSW%202000&query_place_id=ChIJIWt88ziuEmsR_87AR1awpAE",
         "tiktok_search": "https://www.tiktok.com/search?q=Manjits%20Wharf%20King%20Street%20Wharf%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJIWt88ziuEmsR_87AR1awpAE"
     },
     {
@@ -6821,6 +6933,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Ragazzi%2C%202-12%20Angel%20Pl%2C%20Sydney%20NSW%202000&query_place_id=ChIJTRnbxc6vEmsRnUOl_URYSvs",
         "tiktok_search": "https://www.tiktok.com/search?q=Ragazzi%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJTRnbxc6vEmsRnUOl_URYSvs"
     },
     {
@@ -6872,6 +6985,7 @@
       "google_rating": 4.7,
       "google_reviews": 2200,
       "google_reviews_label": "2.2k",
+      "city": "sydney",
       "google_place_id": "ChIJjZQwVOKvEmsRzgN9F6zfkWU"
     },
     {
@@ -6917,6 +7031,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=L%27Massif%20Cave%2C%20231%20Commonwealth%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJ5Qc_jTCvEmsRx7fkL4HzDmE",
         "tiktok_search": "https://www.tiktok.com/search?q=L%27Massif%20Cave%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ5Qc_jTCvEmsRx7fkL4HzDmE"
     },
     {
@@ -6988,6 +7103,7 @@
         "Old Town Hong Kong Cuisine",
         "Old Town Hong Kong Cuisine"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ3fk_BkeuEmsRxs7dAhtGMT0"
     },
     {
@@ -7033,6 +7149,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Sakura%20House%2C%2082-88%20Elizabeth%20St%2C%20Sydney%20NSW&query_place_id=ChIJU7eHQRGvEmsRaLaTSzP-WCQ",
         "tiktok_search": "https://www.tiktok.com/search?q=Sakura%20House%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJU7eHQRGvEmsRaLaTSzP-WCQ"
     },
     {
@@ -7078,6 +7195,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Caterpillar%20Club%2C%20Basement%2C%2092%20Pitt%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJa38bf7avEmsR3NjU5lOWBfw",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Caterpillar%20Club%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJa38bf7avEmsR3NjU5lOWBfw"
     },
     {
@@ -7138,6 +7256,7 @@
       "watch_out": "Intimate, cramped seating and high noise volume during peak dinner hours",
       "recent_review_summary": "Diners rave about the buzzy trattoria energy, bold handmade pastas, Negronis, and desserts, calling the snug noisy room part of its charm.",
       "price": "$$$",
+      "city": "sydney",
       "google_place_id": "ChIJU_xO9hOvEmsRERZv-itx524"
     },
     {
@@ -7186,6 +7305,7 @@
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJWefMtieuEmsRDcJxqM4EgM0"
     },
     {
@@ -7231,6 +7351,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gogyo%2C%20Foveaux%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJOWC1gxiuEmsReyFWDx5C0qc",
         "tiktok_search": "https://www.tiktok.com/search?q=Gogyo%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJOWC1gxiuEmsReyFWDx5C0qc"
     },
     {
@@ -7279,6 +7400,7 @@
           "url": "https://x.com/hughphan_/status/2127541016232362394"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJr0XokCKuEmsR67bWxc8K0HM"
     },
     {
@@ -7324,6 +7446,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Mishy%27s%2C%20113%20Reservoir%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJSV3N8w2vEmsRXYee7WsX0wk",
         "tiktok_search": "https://www.tiktok.com/search?q=Mishy%27s%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJSV3N8w2vEmsRXYee7WsX0wk"
     },
     {
@@ -7371,6 +7494,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Osteria%20Luna%2C%20Underground%2C%2068%20King%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJhdffbKuvEmsRmQaMqyC6qvo",
         "tiktok_search": "https://www.tiktok.com/search?q=Osteria%20Luna%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo"
     },
     {
@@ -7419,6 +7543,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Jimmy%27s%20Falafel%2C%20312%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJTXKWrs-vEmsRYBdOGUmjbWo",
         "tiktok_search": "https://www.tiktok.com/search?q=Jimmy%27s%20Falafel%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJTXKWrs-vEmsRYBdOGUmjbWo"
     },
     {
@@ -7488,6 +7613,7 @@
       "watch_out": "Gets crowded and competitive for communal tables on Friday/Saturday nights; cashless payment across stalls",
       "recent_review_summary": "Diners love the buzzing lantern-lit courtyard and variety of affordable Asian street food vendors, making it an easy crowd-pleaser for indecisive groups.",
       "price": "$",
+      "city": "sydney",
       "google_place_id": "ChIJMWdcBCeuEmsRpr9CDsS4-nc"
     },
     {
@@ -7533,6 +7659,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bessie%27s%20%26%20Alma%27s%2C%20111-115%20Albion%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJf-dG2yyvEmsRb-MN009iwys",
         "tiktok_search": "https://www.tiktok.com/search?q=Bessie%27s%20%26%20Alma%27s%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJf-dG2yyvEmsRb-MN009iwys"
     },
     {
@@ -7581,6 +7708,7 @@
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJVXvIIgCvEmsRuHwAWv1tVIQ"
     },
     {
@@ -7626,6 +7754,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Pieno%2C%20285A%20Crown%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJnz5DwBmuEmsR8gnBBtF2Z_w",
         "tiktok_search": "https://www.tiktok.com/search?q=Pieno%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJnz5DwBmuEmsR8gnBBtF2Z_w"
     },
     {
@@ -7674,6 +7803,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJpetxqEeuEmsRDWh3_H6lMSQ"
     },
     {
@@ -7719,6 +7849,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bar%20Conte%2C%20340%20Riley%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJf_YQAF2vEmsRXuw4DPS_O3Y",
         "tiktok_search": "https://www.tiktok.com/search?q=Bar%20Conte%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJf_YQAF2vEmsRXuw4DPS_O3Y"
     },
     {
@@ -7767,6 +7898,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJPVAitJWvEmsRv_CZBhjxZvU"
     },
     {
@@ -7814,6 +7946,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Kiddo%20Coffee%2C%2084%20Mary%20St%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJb7Keb7CvEmsRyW3PuCAih7s",
         "tiktok_search": "https://www.tiktok.com/search?q=Kiddo%20Coffee%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJb7Keb7CvEmsRyW3PuCAih7s"
     },
     {
@@ -7862,6 +7995,7 @@
           "url": "https://x.com/cminehan/status/2127282546887250284"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJr0rkWECuEmsRGzYKJFE662o"
     },
     {
@@ -7910,6 +8044,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Toby%27s%20Estate%2C%2032-36%20City%20Rd%2C%20Chippendale%20NSW%202008&query_place_id=ChIJR-S-I9axEmsRGjjcmNfvx6k",
         "tiktok_search": "https://www.tiktok.com/search?q=Toby%27s%20Estate%20Chippendale%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJR-S-I9axEmsRGjjcmNfvx6k"
     },
     {
@@ -7955,6 +8090,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Clam%20Bar%2C%20Bridge%20St%2C%20Sydney%20NSW&query_place_id=ChIJ9YUtCBmvEmsRvKzKYsOwxkI",
         "tiktok_search": "https://www.tiktok.com/search?q=Clam%20Bar%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ9YUtCBmvEmsRvKzKYsOwxkI"
     },
     {
@@ -8007,6 +8143,7 @@
       "google_rating": 4.3,
       "google_reviews": 2500,
       "google_reviews_label": "2.5k",
+      "city": "sydney",
       "google_place_id": "ChIJyVf-AyKuEmsRf5Ez1dNyUD0"
     },
     {
@@ -8053,6 +8190,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Dolphin%20Hotel%2C%20412%20Crown%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJYbIpOhmuEmsROmWlFWXgQYM",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Dolphin%20Hotel%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJYbIpOhmuEmsROmWlFWXgQYM"
     },
     {
@@ -8099,6 +8237,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Glenmore%20Hotel%2C%2096%20Cumberland%20St%2C%20The%20Rocks%20NSW&query_place_id=ChIJz66NJ0OuEmsRRA_Dvawy8kI",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Glenmore%20Hotel%20The%20Rocks%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJz66NJ0OuEmsRRA_Dvawy8kI"
     },
     {
@@ -8147,6 +8286,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJpzp690auEmsRFbBffxTpVhI"
     },
     {
@@ -8214,6 +8354,7 @@
       "watch_out": "Busy weekday commuter rushes and some diners find grab-and-go pricing steep compared to the 4.3-rated Milsons Point original",
       "recent_review_summary": "Office workers and pastry fans praise the Parisian charm, crisp croissants, and rotisserie baguettes at Petit Loulou Martin Place, with occasional pushback on CBD pricing.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJy96Niu2vEmsRtCanoCPGWY8"
     },
     {
@@ -8262,6 +8403,7 @@
           "url": "https://x.com/odyzhou/status/2127598561097581055"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJZ-VZ30GuEmsRwLVCmEo-B2I"
     },
     {
@@ -8311,6 +8453,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Dean%20%26%20Nancy%20on%2022%2C%20Level%2022%2C%202%20Hunter%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJqapTsbqvEmsRl4BUeX2I7lc",
         "tiktok_search": "https://www.tiktok.com/search?q=Dean%20%26%20Nancy%20on%2022%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc"
     },
     {
@@ -8378,6 +8521,7 @@
       "watch_out": "Tiny Woolloomooloo storefront built for grab-and-go rather than lingering sit-down brunch",
       "recent_review_summary": "Reviewers almost universally adore the panna cotta lamington, cakes, and flaky pastries, calling it one of Sydney's essential artisan bakeries.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJmxHxbxSuEmsRO46iD58uWdU"
     },
     {
@@ -8439,6 +8583,7 @@
       "watch_out": "Sharp luxury-casino sticker shock on everyday Cantonese staples and mixed early diner feedback compared to the beloved old Sussex St original",
       "recent_review_summary": "While critics welcome the return of signature XO pipis and live seafood in a luxe harbourfront room, many Google reviewers report sticker shock over steep Crown pricing and uneven value.",
       "price": "$$$$",
+      "city": "sydney",
       "google_place_id": "ChIJ7dSCtwCvEmsRMqlxZuauG-A"
     },
     {
@@ -8487,6 +8632,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Mecca%20Coffee%2C%20Shop%2011%2C%2090%20Oxford%20St%2C%20Darlinghurst%20NSW%202010&query_place_id=ChIJ_3CtHcWvEmsRSfd_6gnle8c",
         "tiktok_search": "https://www.tiktok.com/search?q=Mecca%20Coffee%20Darlinghurst%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ_3CtHcWvEmsRSfd_6gnle8c"
     },
     {
@@ -8533,6 +8679,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Clock%20Hotel%2C%20470%20Crown%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJvzcxwx6uEmsRzzKP6eUV41I",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Clock%20Hotel%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJvzcxwx6uEmsRzzKP6eUV41I"
     },
     {
@@ -8581,6 +8728,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJSw-buLGvEmsRfT0sG91lGas"
     },
     {
@@ -8652,6 +8800,7 @@
       "price": "$$$",
       "booking_provider": "SevenRooms",
       "booking_url": "https://www.alfiessydney.com.au/",
+      "city": "sydney",
       "google_place_id": "ChIJO9jlcNKvEmsRq_cEp4WQaDs"
     },
     {
@@ -8698,6 +8847,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Axil%20Coffee%20Roasters%2C%20Crown%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJZT4fSgCvEmsRR2hQ499sqJ0",
         "tiktok_search": "https://www.tiktok.com/search?q=Axil%20Coffee%20Roasters%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJZT4fSgCvEmsRR2hQ499sqJ0"
     },
     {
@@ -8744,6 +8894,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Old%20Fitzroy%20Hotel%2C%20Dowling%20St%2C%20Woolloomooloo%20NSW&query_place_id=ChIJlbQ0lBKuEmsRdaTilXX7vyM",
         "tiktok_search": "https://www.tiktok.com/search?q=Old%20Fitzroy%20Hotel%20Woolloomooloo%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJlbQ0lBKuEmsRdaTilXX7vyM"
     },
     {
@@ -8791,6 +8942,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Sample%20Coffee%2C%20118%20Devonshire%20St%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJHUVSMyCuEmsRcOVnCCEwodc",
         "tiktok_search": "https://www.tiktok.com/search?q=Sample%20Coffee%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJHUVSMyCuEmsRcOVnCCEwodc"
     },
     {
@@ -8837,6 +8989,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Lord%20Nelson%20Brewery%20Hotel%2C%2019%20Kent%20St%2C%20The%20Rocks%20NSW&query_place_id=ChIJPavTvUSuEmsRZTrnMkJeeq0",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Lord%20Nelson%20Brewery%20Hotel%20The%20Rocks%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJPavTvUSuEmsRZTrnMkJeeq0"
     },
     {
@@ -8882,6 +9035,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Vin-Cenzo%27s%2C%20174%20Liverpool%20St%2C%20Darlinghurst%20NSW&query_place_id=ChIJEdHHFcyvEmsRsa3Z2VaQQ5M",
         "tiktok_search": "https://www.tiktok.com/search?q=Vin-Cenzo%27s%20Darlinghurst%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJEdHHFcyvEmsRsa3Z2VaQQ5M"
     },
     {
@@ -8942,6 +9096,7 @@
       "watch_out": "Very limited seating (mainly takeaway for CBD office crowds) and premium pastry prices",
       "recent_review_summary": "Customers consistently praise the pastry artistry, crisp pies, and inventive sweet creations at Grosvenor Place, calling it one of the CBD's most reliable bakery stops.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJUxTGrJGvEmsR9nLxM7lfajM"
     },
     {
@@ -8987,6 +9142,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Good%20Ways%20Deli%2C%2020%20Cooper%20St%2C%20Redfern%20NSW&query_place_id=ChIJZS1JehaxEmsR3k_YmJzaKLY",
         "tiktok_search": "https://www.tiktok.com/search?q=Good%20Ways%20Deli%20Redfern%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJZS1JehaxEmsR3k_YmJzaKLY"
     },
     {
@@ -9032,6 +9188,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=South%20Dowling%20Sandwiches%2C%20South%20Dowling%20St%2C%20Darlinghurst%20NSW&query_place_id=ChIJdc9DWhquEmsR7xbyQc0qCPQ",
         "tiktok_search": "https://www.tiktok.com/search?q=South%20Dowling%20Sandwiches%20Darlinghurst%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJdc9DWhquEmsR7xbyQc0qCPQ"
     },
     {
@@ -9078,6 +9235,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Cricketers%20Arms%20Hotel%2C%20106%20Fitzroy%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJrehL8huuEmsRWkDzlrcOgsM",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Cricketers%20Arms%20Hotel%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJrehL8huuEmsRWkDzlrcOgsM"
     },
     {
@@ -9123,6 +9281,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=The%20Hero%20of%20Waterloo%2C%2081%20Lower%20Fort%20St%2C%20Millers%20Point%20NSW&query_place_id=ChIJ1Wa5ylyuEmsR27Qd_lGav18",
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Hero%20of%20Waterloo%20Millers%20Point%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ1Wa5ylyuEmsR27Qd_lGav18"
     },
     {
@@ -9171,6 +9330,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJAdgvpTSvEmsRG2zKBNpxNTo"
     },
     {
@@ -9218,6 +9378,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Cafe%20Sydney%2C%20Level%205%2C%20Customs%20House%2C%2031%20Alfred%20St%2C%20Circular%20Quay%20NSW%202000&query_place_id=ChIJOahrAxKuEmsRiJOniUNkOZY",
         "tiktok_search": "https://www.tiktok.com/search?q=Cafe%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY"
     },
     {
@@ -9263,6 +9424,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Dumpling%20and%20Noodle%20House%2C%20165%20Victoria%20St%2C%20Potts%20Point%20NSW&query_place_id=ChIJ8e-eWw2uEmsR3k0qIyKh-RE",
         "tiktok_search": "https://www.tiktok.com/search?q=Dumpling%20and%20Noodle%20House%20Potts%20Point%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ8e-eWw2uEmsR3k0qIyKh-RE"
     },
     {
@@ -9308,6 +9470,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Erciyes%2C%20Cleveland%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJxdflSuCxEmsRGfkp6T0DK2Y",
         "tiktok_search": "https://www.tiktok.com/search?q=Erciyes%20Surry%20Hills%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJxdflSuCxEmsRGfkp6T0DK2Y"
     },
     {
@@ -9356,6 +9519,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJJ3NhZ62vEmsRq2YKFaDmB-c"
     },
     {
@@ -9403,6 +9567,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=City%20Extra%2C%20Shop%20E4%2C%20East%20Podium%2C%20Circular%20Quay%20NSW%202000&query_place_id=ChIJp-X0MWiuEmsR5k38ahXMlCs",
         "tiktok_search": "https://www.tiktok.com/search?q=City%20Extra%20Circular%20Quay%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJp-X0MWiuEmsR5k38ahXMlCs"
     },
     {
@@ -9448,6 +9613,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Opera%20Bar%2C%20Lower%20Concourse%2C%20Sydney%20Opera%20House%2C%20Sydney%20NSW%202000&query_place_id=ChIJB5NuYGauEmsROhQEpJXe5qo",
         "tiktok_search": "https://www.tiktok.com/search?q=Opera%20Bar%20Circular%20Quay%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJB5NuYGauEmsROhQEpJXe5qo"
     },
     {
@@ -9496,6 +9662,7 @@
           "url": "https://x.com/yawnxyz/status/2127676607875993921"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJdeHT3R6uEmsRiF9PXeyVs24"
     },
     {
@@ -9544,6 +9711,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJS846Ux6uEmsRyRjCkgLwEos"
     },
     {
@@ -9592,6 +9760,7 @@
           "url": "https://x.com/cminehan/status/2127282546887250284"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ26W0I0OuEmsR6UC9y6mi4Wk"
     },
     {
@@ -9637,6 +9806,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Paradiso%2C%2012-16%20Challis%20Ave%2C%20Potts%20Point%20NSW%202011&query_place_id=ChIJD357yXOuEmsR3SpTZky9cbQ",
         "tiktok_search": "https://www.tiktok.com/search?q=Paradiso%20Potts%20Point%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJD357yXOuEmsR3SpTZky9cbQ"
     },
     {
@@ -9710,6 +9880,7 @@
       "watch_out": "Limited morning hours and popular pastries frequently sell out early in the day",
       "recent_review_summary": "Pastry obsessives rave about the crisp laminated layers and playful nostalgic Australian flavors, urging visitors to arrive early before sell-outs.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJM05pZM2vEmsRNbzsLgaFSio"
     },
     {
@@ -9757,6 +9928,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Pancakes%20on%20the%20Rocks%2C%2022%20Playfair%20St%2C%20The%20Rocks%20NSW%202000&query_place_id=ChIJD5xTal2uEmsRZNsPx8E2q-s",
         "tiktok_search": "https://www.tiktok.com/search?q=Pancakes%20on%20the%20Rocks%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJD5xTal2uEmsRZNsPx8E2q-s"
     },
     {
@@ -9818,6 +9990,7 @@
       "watch_out": "Steep price point, heavily meat-centric menu with limited vegetarian options, and busy weekend bookings",
       "recent_review_summary": "Meat lovers celebrate the theatrical wood-fire grill, tender dry-aged cuts, and deeply flavored sides paired with a strong South American wine list.",
       "price": "$$$$",
+      "city": "sydney",
       "google_place_id": "ChIJ44HS0SGuEmsRInL2CuZrSjc"
     },
     {
@@ -9879,6 +10052,7 @@
       "watch_out": "Very high tourist-waterfront price tag; some locals feel you pay extra for the Circular Quay view",
       "recent_review_summary": "Diners rave about the sweeping harbour views, generous shareable steaks like the tomahawk, and attentive celebration-worthy service.",
       "price": "$$$$",
+      "city": "sydney",
       "google_place_id": "ChIJB7lkaV2uEmsRoPnko9dUzYw"
     },
     {
@@ -9927,6 +10101,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Harry%27s%20Cafe%20de%20Wheels%2C%20Cowper%20Wharf%20Rdwy%20%26%20Brougham%20Rd%2C%20Woolloomooloo%20NSW%202011&query_place_id=ChIJe_2ak22uEmsRnSWFP7OKD4k",
         "tiktok_search": "https://www.tiktok.com/search?q=Harry%27s%20Cafe%20de%20Wheels%20Woolloomooloo%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJe_2ak22uEmsRnSWFP7OKD4k"
     },
     {
@@ -9975,6 +10150,7 @@
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJd1XxrQCvEmsRziTyTY1lGUA"
     },
     {
@@ -10023,6 +10199,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Pina%2C%20Shop%204%2C%2029%20Orwell%20St%2C%20Potts%20Point%20NSW%202011&query_place_id=ChIJ_8_5VL2vEmsRrCVPS12fps4",
         "tiktok_search": "https://www.tiktok.com/search?q=Pina%20Potts%20Point%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ_8_5VL2vEmsRrCVPS12fps4"
     },
     {
@@ -10068,6 +10245,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Adelaide%27s%20Kitchen%2C%209%20Regent%20St%2C%20Paddington%20NSW&query_place_id=ChIJG9Yy8kWvEmsRlYMu_1mexqk",
         "tiktok_search": "https://www.tiktok.com/search?q=Adelaide%27s%20Kitchen%20Paddington%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJG9Yy8kWvEmsRlYMu_1mexqk"
     },
     {
@@ -10116,6 +10294,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJl4B5MI-vEmsRUWybVAcIj08"
     },
     {
@@ -10164,6 +10343,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=KASKA%20Eatery%20%26%20Cafe%2C%2019A%20Boundary%20St%2C%20Darlinghurst%20NSW%202010&query_place_id=ChIJgRA2hbWvEmsRmYUFb9_zWlU",
         "tiktok_search": "https://www.tiktok.com/search?q=KASKA%20Eatery%20%26%20Cafe%20Darlinghurst%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJgRA2hbWvEmsRmYUFb9_zWlU"
     },
     {
@@ -10211,6 +10391,7 @@
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJK30OsXOuEmsRUFqrA4_uz5M"
     },
     {
@@ -10259,6 +10440,7 @@
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJRdF6BXOuEmsRoh8iEUNUc8g"
     },
     {
@@ -10307,6 +10489,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Funkis%20K%C3%B6ket%2C%20202%20Oxford%20St%2C%20Paddington%20NSW%202021&query_place_id=ChIJ12yaoQWuEmsRMqe-VJFLag8",
         "tiktok_search": "https://www.tiktok.com/search?q=Funkis%20K%C3%B6ket%20Paddington%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ12yaoQWuEmsRMqe-VJFLag8"
     },
     {
@@ -10354,6 +10537,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJMZa12_uxEmsR19wPCmP3doc"
     },
     {
@@ -10401,6 +10585,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=One%20Another%2C%20131%20Wilson%20St%2C%20Newtown%20NSW%202042&query_place_id=ChIJTaP3_DKwEmsRWsVeDanQXng",
         "tiktok_search": "https://www.tiktok.com/search?q=One%20Another%20Newtown%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJTaP3_DKwEmsRWsVeDanQXng"
     },
     {
@@ -10446,6 +10631,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Cairo%20Takeaway%2C%20Enmore%20Rd%2C%20Enmore%20NSW&query_place_id=ChIJFfGaLDiwEmsRhPcSYP7EZqc",
         "tiktok_search": "https://www.tiktok.com/search?q=Cairo%20Takeaway%20Enmore%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJFfGaLDiwEmsRhPcSYP7EZqc"
     },
     {
@@ -10498,6 +10684,7 @@
       "google_rating": 4.6,
       "google_reviews": 800,
       "google_reviews_label": "800",
+      "city": "sydney",
       "google_place_id": "ChIJWWK3BwCxEmsRLzaoXuxWygs"
     },
     {
@@ -10565,6 +10752,7 @@
       "watch_out": "Destination fine-dining price tag and requires booking well in advance",
       "recent_review_summary": "Diners widely celebrate Josh Niland's flagship as one of Australia's most original fine-dining rooms, praising its flawless seafood aging and deeply knowledgeable staff.",
       "price": "$$$$",
+      "city": "sydney",
       "google_place_id": "ChIJ9-UbWgauEmsRa9hUtKIjdN4"
     },
     {
@@ -10612,6 +10800,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Soulmate%20Coffee%2C%2039%20Phillip%20St%2C%20Newtown%20NSW%202042&query_place_id=ChIJVxToy42xEmsRVZyijWYJBjQ",
         "tiktok_search": "https://www.tiktok.com/search?q=Soulmate%20Coffee%20Newtown%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJVxToy42xEmsRVZyijWYJBjQ"
     },
     {
@@ -10660,6 +10849,7 @@
           "url": "https://x.com/musevisits/status/2126924764887560425"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJu-vxd9KvEmsR44k95iU4W2Y"
     },
     {
@@ -10728,6 +10918,7 @@
       "watch_out": "Out in Stanmore (short Uber/train from ICC) and weekend pastry trays can thin out by early afternoon",
       "recent_review_summary": "Visitors enjoy Christopher The's imaginative use of native Australian botanicals in delicate cakes and pastries alongside a relaxed Inner West cafe vibe.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJt5mCKb6xEmsRJsKogpEc4-Q"
     },
     {
@@ -10773,6 +10964,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Baba%27s%20Place%2C%2020%20Sloane%20St%2C%20Marrickville%20NSW%202204&query_place_id=ChIJRWOVfL6xEmsRCvQsfA4UpYE",
         "tiktok_search": "https://www.tiktok.com/search?q=Baba%27s%20Place%20Marrickville%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE"
     },
     {
@@ -10821,6 +11013,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJKZTLtraxEmsRLrWpRGJJ8sw"
     },
     {
@@ -10868,6 +11061,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Superfreak%2C%20333A%20Enmore%20Rd%2C%20Marrickville%20NSW%202204&query_place_id=ChIJ5aE_qh6xEmsRm3ftL2kcStU",
         "tiktok_search": "https://www.tiktok.com/search?q=Superfreak%20Marrickville%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ5aE_qh6xEmsRm3ftL2kcStU"
     },
     {
@@ -10915,6 +11109,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Deluca%20Coffee%2C%205%20Denby%20St%2C%20Marrickville%20NSW%202204&query_place_id=ChIJrXTBcqSxEmsRrrsTnqOaAiU",
         "tiktok_search": "https://www.tiktok.com/search?q=Deluca%20Coffee%20Marrickville%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJrXTBcqSxEmsRrrsTnqOaAiU"
     },
     {
@@ -10962,6 +11157,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Double%20Tap%20Coffee%2C%2054%20Smith%20St%2C%20Marrickville%20NSW%202204&query_place_id=ChIJaW1PBUOwEmsRfcaCp_PvJ3Y",
         "tiktok_search": "https://www.tiktok.com/search?q=Double%20Tap%20Coffee%20Marrickville%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJaW1PBUOwEmsRfcaCp_PvJ3Y"
     },
     {
@@ -11009,6 +11205,7 @@
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJy6QMP22wEmsRNHTngIzGXRU"
     },
     {
@@ -11057,6 +11254,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Sonoma%20Bakery%2C%2032%20Birmingham%20St%2C%20Alexandria%20NSW%202015&query_place_id=ChIJQc6rwq6xEmsRiLraV-Zb3As",
         "tiktok_search": "https://www.tiktok.com/search?q=Sonoma%20Bakery%20Alexandria%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJQc6rwq6xEmsRiLraV-Zb3As"
     },
     {
@@ -11105,6 +11303,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=ONA%20Coffee%2C%20140%20Marrickville%20Rd%2C%20Marrickville%20NSW%202204&query_place_id=ChIJ9--VtvaxEmsR7dk5e90VOLI",
         "tiktok_search": "https://www.tiktok.com/search?q=ONA%20Coffee%20Marrickville%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJ9--VtvaxEmsR7dk5e90VOLI"
     },
     {
@@ -11152,6 +11351,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=Only%20Coffee%20Project%2C%20Shop%202%2F118%20Willoughby%20Rd%2C%20Crows%20Nest%20NSW%202065&query_place_id=ChIJJWPz6M6vEmsR34uUIX1KxjA",
         "tiktok_search": "https://www.tiktok.com/search?q=Only%20Coffee%20Project%20Crows%20Nest%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJJWPz6M6vEmsR34uUIX1KxjA"
     },
     {
@@ -11200,6 +11400,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=SIT%2C%20387%20Illawarra%20Rd%2C%20Marrickville%20NSW%202204&query_place_id=ChIJuyuMcgCxEmsR_mIF3TaLkbk",
         "tiktok_search": "https://www.tiktok.com/search?q=SIT%20Marrickville%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJuyuMcgCxEmsR_mIF3TaLkbk"
     },
     {
@@ -11248,6 +11449,7 @@
           "url": "https://x.com/dysontom/status/2127707735907299696"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJG0jQ_ZitEmsRd8WUXZOwdZo"
     },
     {
@@ -11295,6 +11497,7 @@
         "google_reviews": "https://www.google.com/maps/search/?api=1&query=My%20Flower%20Man%2C%2032A%20Fletcher%20St%2C%20Bondi%20NSW%202026&query_place_id=ChIJK0yEYcitEmsRTPujFiYvxQQ",
         "tiktok_search": "https://www.tiktok.com/search?q=My%20Flower%20Man%20Bondi%20Sydney"
       },
+      "city": "sydney",
       "google_place_id": "ChIJK0yEYcitEmsRTPujFiYvxQQ"
     },
     {
@@ -11355,6 +11558,7 @@
       "watch_out": "Food is straightforward pub-bistro fare rather than gourmet, and visitors must bring photo ID to sign in at reception",
       "recent_review_summary": "Reviewers unanimously call the Bondi Beach balcony view world-class for sunset beers, treating the casual club bistro meals as a solid bonus to the million-dollar outlook.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJLxrILwqtEmsRJATamQhhzFM"
     },
     {
@@ -11415,6 +11619,7 @@
       "watch_out": "Very casual grab-and-go joint with mixed Google scores during slammed sunny beach weekends",
       "recent_review_summary": "Locals and beachgoers treat Little L's as a reliable old-school North Bondi burger fix after a swim, though peak-summer rushes can stretch wait times.",
       "price": "$$",
+      "city": "sydney",
       "google_place_id": "ChIJkc_z-3StEmsRRF3uKD7OP10"
     },
     {
@@ -11463,6 +11668,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJo0yI4Ui7EmsROyJeDy6htLg"
     },
     {
@@ -11511,6 +11717,7 @@
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJz1wsAMCrEmsRygm-qx6fUJE"
     },
     {
@@ -11558,6 +11765,7 @@
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
       ],
+      "city": "sydney",
       "google_place_id": "ChIJa-4ONQClEmsRDyNC3r97iiM"
     },
     {
@@ -11617,6 +11825,7 @@
         "Bar Morris",
         "Bar Morris"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJpXLfxnuvEmsRNJqA_Uh-QU0"
     },
     {
@@ -11676,6 +11885,7 @@
         "Bellucci Cucina",
         "Bellucci Cucina"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJ4XKL1fqvEmsRl7vvvtrvEko"
     },
     {
@@ -11735,6 +11945,7 @@
         "Tiva",
         "Tiva"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJP7rHeLCvEmsR8lGwkIutm94"
     },
     {
@@ -11794,6 +12005,7 @@
         "Sydney Common",
         "Sydney Common"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJc0mMtOavEmsRDppT8X7Muus"
     },
     {
@@ -11853,6 +12065,7 @@
       },
       "booking_provider": "NEL Reservations",
       "booking_url": "https://nelrestaurant.com.au/",
+      "city": "sydney",
       "google_place_id": "ChIJHeRDsiKuEmsR5U0gev95ogM"
     },
     {
@@ -11918,6 +12131,7 @@
       },
       "booking_provider": "Bottega Coco",
       "booking_url": "https://www.bottegacoco.com.au/",
+      "city": "sydney",
       "google_place_id": "ChIJp88FJO6vEmsRX-VRYCqW_Hc"
     },
     {
@@ -11977,6 +12191,7 @@
         "Balcon by Tapavino",
         "Balcon by Tapavino"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJTxj0dGquEmsR-6tLuaGJl_M"
     },
     {
@@ -12043,6 +12258,7 @@
       },
       "booking_provider": "Lotus / First Table",
       "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/",
+      "city": "sydney",
       "google_place_id": "ChIJO4UQB0euEmsR7L0csGtJH_E"
     },
     {
@@ -12109,6 +12325,7 @@
       },
       "booking_provider": "Capella / SevenRooms",
       "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930",
+      "city": "sydney",
       "google_place_id": "ChIJNRzIbxOvEmsRdH9TPRyAt5w"
     },
     {
@@ -12174,6 +12391,7 @@
       },
       "booking_provider": "bills Reservations",
       "booking_url": "https://www.bills.com.au/sydney/surry-hills",
+      "city": "sydney",
       "google_place_id": "ChIJfVRIFhmuEmsRPIxaZiroMMg"
     },
     {
@@ -12233,6 +12451,7 @@
         "Lode Pies & Pastries",
         "Lode Pies & Pastries"
       ],
+      "city": "sydney",
       "google_place_id": "ChIJH02TkoSvEmsRPnwennyXE2o"
     },
     {
@@ -12290,7 +12509,8 @@
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127230300552090024"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "surry-hills",
@@ -12345,7 +12565,8 @@
           "platform": "x",
           "url": "https://x.com/bradwmorris/status/2127177715384242420"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "darlinghurst",
@@ -12401,7 +12622,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143108815757710"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "newtown-enmore",
@@ -12458,7 +12680,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143108815757710"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "burwood",
@@ -12514,7 +12737,8 @@
           "platform": "x",
           "url": "https://x.com/rayzhudev/status/2127531499436306543"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "thai-town-around-central",
@@ -12561,7 +12785,8 @@
           "platform": "x",
           "url": "https://x.com/rayzhudev/status/2127599201165164730"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "barangaroo",
@@ -12608,7 +12833,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "potts-point",
@@ -12654,7 +12880,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "strathfield",
@@ -12701,7 +12928,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "eastwood",
@@ -12748,7 +12976,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     }
   ]
 }
