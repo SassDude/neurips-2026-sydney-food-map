@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
+import { normalizeCitySlug, parseCitySlug } from "../src/lib/cities.ts";
 import {
   isPrivateOrReservedIp,
   readStreamTextBounded,
@@ -20,7 +23,8 @@ import {
   isSafeXCitationUrl,
   normalizeConvexUrl,
   parseSocialUrl,
-  parseSupportedSocialPost
+  parseSupportedSocialPost,
+  parseTikTokCollectionUrl
 } from "../src/lib/url-safety.ts";
 import {
   resolveCatalogArea,
@@ -319,6 +323,10 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     deriveIdentityFromUserRecord({ name: "Alice\nAdmin", email: "alice@uni.edu" }).handle,
     "@aliceadmin"
   );
+  assert.deepEqual(
+    deriveIdentityFromUserRecord({ email: "private.ident@example.test" }),
+    { displayName: "Member", handle: "@member" }
+  );
   assert.deepEqual(validateVenueIds([" single-o ", "single-o", "bistecca"]), ["single-o", "bistecca"]);
   assert.equal(KNOWN_STATIC_MEETUP_KEYS.size, 15);
   assert.equal(
@@ -331,6 +339,78 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
+});
+
+test("multi-city URL safety, collection parser, referral allowlist & Convex hardening", () => {
+  assert.equal(parseCitySlug("melbourne"), "melbourne");
+  assert.equal(normalizeCitySlug("MELBOURNE"), "melbourne");
+  assert.equal(normalizeCitySlug("tokyo"), "sydney");
+  assert.equal(normalizeCitySlug(undefined), "sydney");
+
+  // Query/hash rejected on embeds while CDN resize queries stay valid on approved image hosts
+  assert.equal(isSafeEmbedUrl("https://www.tiktok.com/embed/v2/7456123456789012345?autoplay=1"), false);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/reel/C5YyXcuxKHM/embed/#hash"), false);
+  assert.equal(isSafeSnapshotImageUrl("https://images.unsplash.com/photo-1?w=600"), true);
+
+  const col = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%20ideas-7580345764446505748?foo=1"
+  );
+  assert.equal(col?.owner, "p0stman.pat");
+  assert.equal(col?.collectionId, "7580345764446505748");
+  assert.equal(col?.sourceUrl.includes("%2520"), false);
+
+  const malformedCol = parseTikTokCollectionUrl(
+    "https://www.tiktok.com/@p0stman.pat/collection/melb%ZZ-7580345764446505748"
+  );
+  assert.equal(malformedCol?.collectionId, "7580345764446505748");
+
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const referralsSrc = fs.readFileSync(
+    path.resolve(testDir, "../src/lib/referrals.ts"),
+    "utf8"
+  );
+  const referralsCjs = ts.transpileModule(referralsSrc, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022
+    }
+  }).outputText;
+  const mod = { exports: {} };
+  vm.runInNewContext(referralsCjs, {
+    module: mod,
+    exports: mod.exports,
+    process,
+    require: (id) => {
+      if (id === "./url-safety") return { isSafeHttpUrl };
+      throw new Error(`Unexpected import in referrals.ts: ${id}`);
+    }
+  });
+  const { buildNativeInstagramUrl } = mod.exports;
+
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "lunecroissanterie", "melbourne"),
+    "https://www.instagram.com/lunecroissanterie/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("Lune", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/lune/"
+  );
+  assert.equal(
+    buildNativeInstagramUrl("!!!", "bad/handle?x=1", "melbourne"),
+    "https://www.instagram.com/explore/tags/melbournefood/"
+  );
+
+  const venuesSrc = fs.readFileSync(
+    path.resolve(testDir, "../convex/venues.ts"),
+    "utf8"
+  );
+  assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
+  assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.doesNotMatch(venuesSrc, /export const recordClickEvent = mutation\(/);
+  assert.doesNotMatch(venuesSrc, /export const getAnalyticsSummary = query\(/);
+  assert.match(venuesSrc, /Greater Melbourne/);
 });
 
 test("url-safety.ts normalizeConvexUrl strips trailing slashes and blocks unsafe Convex URLs", () => {
@@ -430,9 +510,11 @@ test("convex telemetry, Google OAuth, and vercel-build source invariants stay ha
 
   assert.match(venuesSrc, /export const recordClickEvent = internalMutation\(/);
   assert.match(venuesSrc, /export const getAnalyticsSummary = internalQuery\(/);
+  assert.match(venuesSrc, /recentCity\.length >= 30/);
   assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
   assert.match(authSrc, /allowDangerousEmailAccountLinking:\s*false/);
   assert.match(authSrc, /mapGoogleOAuthProfile/);
+  assert.doesNotMatch(authSrc, /email\.split\(["']@["']\)/);
   assert.match(buildSrc, /shell:\s*false/);
   assert.doesNotMatch(buildSrc, /shell:\s*(?:true|isWin)/);
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { UserProfile } from "@/lib/types";
 
 const CUISINE_OPTIONS = [
@@ -22,16 +23,19 @@ const CUISINE_OPTIONS = [
 
 export function SubmitSpotModal({
   open,
+  activeCity = "sydney",
   onClose,
   user,
   onOpenAuth,
   onSubmitSpot
 }: {
   open: boolean;
+  activeCity?: CitySlug;
   onClose: () => void;
   user: UserProfile | null;
   onOpenAuth: () => void;
   onSubmitSpot: (spot: {
+    city: CitySlug;
     name: string;
     neighborhood: string;
     cuisine: string;
@@ -44,12 +48,16 @@ export function SubmitSpotModal({
     sourceUrl?: string;
   }) => Promise<void>;
 }) {
+  const [selectedCity, setSelectedCity] = useState<CitySlug>(activeCity);
+  const cfg = CITY_CONFIGS[selectedCity];
   const [name, setName] = useState("");
-  const [neighborhood, setNeighborhood] = useState("Surry Hills");
+  const [neighborhood, setNeighborhood] = useState(
+    activeCity === "melbourne" ? "Fitzroy" : "Surry Hills"
+  );
   const [cuisine, setCuisine] = useState("Coffee & Brunch");
   const [address, setAddress] = useState("");
-  const [lat, setLat] = useState<number>(-33.8752);
-  const [lng, setLng] = useState<number>(151.1997);
+  const [lat, setLat] = useState<number>(CITY_CONFIGS[activeCity].center.lat);
+  const [lng, setLng] = useState<number>(CITY_CONFIGS[activeCity].center.lng);
   const [geocoded, setGeocoded] = useState(false);
   const [price, setPrice] = useState("$$");
   const [tips, setTips] = useState("");
@@ -58,6 +66,37 @@ export function SubmitSpotModal({
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelectedCity(activeCity);
+    setLat(CITY_CONFIGS[activeCity].center.lat);
+    setLng(CITY_CONFIGS[activeCity].center.lng);
+    setNeighborhood(activeCity === "melbourne" ? "Fitzroy" : "Surry Hills");
+    setGeocoded(false);
+    setMsg(null);
+  }, [open, activeCity]);
+
+  const handleCitySelect = (next: CitySlug) => {
+    setSelectedCity(next);
+    setLat(CITY_CONFIGS[next].center.lat);
+    setLng(CITY_CONFIGS[next].center.lng);
+    setNeighborhood(next === "melbourne" ? "Fitzroy" : "Surry Hills");
+    setGeocoded(false);
+    setMsg(null);
+  };
+
+  const inCityBounds = (testLat: unknown, testLng: unknown): testLat is number => {
+    if (typeof testLat !== "number" || typeof testLng !== "number") return false;
+    if (!Number.isFinite(testLat) || !Number.isFinite(testLng)) return false;
+    const b = CITY_CONFIGS[selectedCity].bounds;
+    return (
+      testLat >= b.minLat - 0.1 &&
+      testLat <= b.maxLat + 0.1 &&
+      testLng >= b.minLng - 0.1 &&
+      testLng <= b.maxLng + 0.1
+    );
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -71,13 +110,13 @@ export function SubmitSpotModal({
   if (!open) return null;
 
   const handleGeocode = async () => {
-    const query = `${name.trim()} ${address.trim() || neighborhood.trim()} Sydney NSW Australia`;
+    const query = `${name.trim()} ${address.trim() || neighborhood.trim()} ${cfg.name} Australia`;
     if (query.trim().length < 5) return;
     setGeoBusy(true);
     setMsg(null);
     try {
       const resp = await fetch(
-        `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=-33.8752&lon=151.1997&limit=1`
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${cfg.center.lat}&lon=${cfg.center.lng}&limit=1`
       );
       if (resp.ok) {
         const json = (await resp.json()) as {
@@ -93,12 +132,12 @@ export function SubmitSpotModal({
         };
         const feat = json.features?.[0];
         if (feat) {
-          const [gLng, gLat] = feat.geometry.coordinates;
-          if (gLat >= -34.2 && gLat <= -33.55 && gLng >= 150.75 && gLng <= 151.4) {
+          const [gLng, gLat] = feat.geometry.coordinates || [];
+          if (inCityBounds(gLat, gLng)) {
             setLat(gLat);
             setLng(gLng);
             setGeocoded(true);
-            const p = feat.properties;
+            const p = feat.properties || {};
             const addr = [
               [p.housenumber, p.street].filter(Boolean).join(" "),
               p.suburb || p.city || neighborhood
@@ -107,15 +146,15 @@ export function SubmitSpotModal({
               .join(", ");
             if (addr && !address.trim()) setAddress(addr);
             if (p.suburb) setNeighborhood(p.suburb);
-            setMsg(`Pinned exact Sydney coordinates (${gLat.toFixed(4)}, ${gLng.toFixed(4)}).`);
+            setMsg(`Pinned exact ${cfg.name} coordinates (${gLat.toFixed(4)}, ${gLng.toFixed(4)}).`);
             setGeoBusy(false);
             return;
           }
         }
       }
-      setMsg("Could not auto-locate exact street; using Sydney neighborhood pin.");
+      setMsg(`Could not auto-locate exact street; using ${cfg.name} neighborhood pin.`);
     } catch {
-      setMsg("Geocoder unavailable right now; using Sydney neighborhood pin.");
+      setMsg(`Geocoder unavailable right now; using ${cfg.name} neighborhood pin.`);
     } finally {
       setGeoBusy(false);
     }
@@ -134,13 +173,13 @@ export function SubmitSpotModal({
     try {
       let finalLat = lat;
       let finalLng = lng;
-      let finalAddress = address.trim() || `${neighborhood.trim()}, Sydney NSW`;
+      let finalAddress = address.trim() || `${neighborhood.trim()}, ${cfg.defaultAddress}`;
 
       if (!geocoded) {
         try {
-          const q = `${name.trim()} ${neighborhood.trim()} Sydney NSW Australia`;
+          const q = `${name.trim()} ${neighborhood.trim()} ${cfg.name} Australia`;
           const resp = await fetch(
-            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-33.8752&lon=151.1997&limit=1`
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${cfg.center.lat}&lon=${cfg.center.lng}&limit=1`
           );
           if (resp.ok) {
             const json = (await resp.json()) as {
@@ -151,11 +190,11 @@ export function SubmitSpotModal({
             };
             const feat = json.features?.[0];
             if (feat) {
-              const [gLng, gLat] = feat.geometry.coordinates;
-              if (gLat >= -34.2 && gLat <= -33.55 && gLng >= 150.75 && gLng <= 151.4) {
+              const [gLng, gLat] = feat.geometry.coordinates || [];
+              if (inCityBounds(gLat, gLng)) {
                 finalLat = gLat;
                 finalLng = gLng;
-                if (!address.trim() && feat.properties.street) {
+                if (!address.trim() && feat.properties?.street) {
                   finalAddress = `${feat.properties.street}, ${feat.properties.suburb || neighborhood}`;
                 }
               }
@@ -167,8 +206,9 @@ export function SubmitSpotModal({
       }
 
       await onSubmitSpot({
+        city: selectedCity,
         name: name.trim(),
-        neighborhood: neighborhood.trim() || "Sydney CBD",
+        neighborhood: neighborhood.trim() || cfg.defaultNeighborhood,
         cuisine,
         address: finalAddress,
         lat: finalLat,
@@ -200,7 +240,7 @@ export function SubmitSpotModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Submit a missing Sydney spot"
+      aria-label={`Submit a missing ${cfg.name} spot`}
     >
       <div
         className="anim-arc-in w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4 max-h-[90vh] overflow-y-auto"
@@ -212,10 +252,10 @@ export function SubmitSpotModal({
               wheresgood<span className="text-accent">.food</span>
             </span>
             <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Submit a Missing Sydney Spot
+              Submit a Missing {cfg.name} Spot
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Pin a restaurant, cafe, or bar straight onto the live map for everyone.
+              Pin a restaurant, cafe, or bar straight onto the live {cfg.name} map for everyone.
             </p>
           </div>
           <button
@@ -246,6 +286,25 @@ export function SubmitSpotModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-subtle p-2">
+              <span className="text-xs font-semibold text-ink pl-1">City</span>
+              <div className="flex gap-1.5">
+                {(["sydney", "melbourne"] as CitySlug[]).map((slug) => (
+                  <button
+                    key={slug}
+                    type="button"
+                    onClick={() => handleCitySelect(slug)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      selectedCity === slug
+                        ? "bg-ink text-white"
+                        : "bg-surface text-muted hover:text-ink border border-line"
+                    }`}
+                  >
+                    {CITY_CONFIGS[slug].name}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1 text-xs">
                 <span className="font-semibold text-ink">Spot Name *</span>
@@ -256,7 +315,11 @@ export function SubmitSpotModal({
                   maxLength={90}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Ragazzi Wine and Pasta"
+                  placeholder={
+                    selectedCity === "melbourne"
+                      ? "e.g. Gimlet at Cavendish House"
+                      : "e.g. Ragazzi Wine and Pasta"
+                  }
                   className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
@@ -269,7 +332,11 @@ export function SubmitSpotModal({
                   maxLength={60}
                   value={neighborhood}
                   onChange={(e) => setNeighborhood(e.target.value)}
-                  placeholder="e.g. Sydney CBD, Surry Hills, Newtown"
+                  placeholder={
+                    selectedCity === "melbourne"
+                      ? "e.g. Melbourne CBD, Fitzroy, Collingwood"
+                      : "e.g. Sydney CBD, Surry Hills, Newtown"
+                  }
                   className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
               </label>
@@ -315,7 +382,11 @@ export function SubmitSpotModal({
                     setAddress(e.target.value);
                     setGeocoded(false);
                   }}
-                  placeholder="e.g. 2-6 Angel Pl, Sydney NSW"
+                  placeholder={
+                    selectedCity === "melbourne"
+                      ? "e.g. 33 Russell St, Melbourne VIC"
+                      : "e.g. 2-6 Angel Pl, Sydney NSW"
+                  }
                   className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
                 />
                 <button

@@ -483,6 +483,12 @@ export const submitCommunityVenue = mutation({
     ) {
       throw new Error("Coordinates must be within Greater Sydney.");
     }
+    if (
+      city === "melbourne" &&
+      (args.lat < -38.15 || args.lat > -37.55 || args.lng < 144.65 || args.lng > 145.35)
+    ) {
+      throw new Error("Coordinates must be within Greater Melbourne.");
+    }
 
     const hourAgo = Date.now() - 3600_000;
     const recentMine = await ctx.db
@@ -495,6 +501,19 @@ export const submitCommunityVenue = mutation({
       throw new Error("Rate limit reached. You can submit up to 10 spots per hour.");
     }
 
+    const dayAgo = Date.now() - 86_400_000;
+    const recentCity = await ctx.db
+      .query("communityVenues")
+      .withIndex("by_city_created", (q) =>
+        q.eq("city", city).gt("createdAt", dayAgo)
+      )
+      .take(31);
+    if (recentCity.length >= 30) {
+      throw new Error(
+        "Daily community submission capacity for this city reached. Please try again tomorrow."
+      );
+    }
+
     const sourceUrl = sanitizeVoteSocialUrl(args.sourceUrl);
     const ig = args.instagramHandle
       ? cleanBoundedText(args.instagramHandle, 40, "Instagram handle", 0).replace(/^@+/, "")
@@ -502,13 +521,22 @@ export const submitCommunityVenue = mutation({
     const price = ["$", "$$", "$$$", "$$$$"].includes(args.price)
       ? args.price
       : "$$";
+    const defaultNeighborhood =
+      city === "melbourne" ? "Melbourne CBD" : "Sydney CBD";
+    const defaultAddress =
+      city === "melbourne" ? "Melbourne VIC" : "Sydney NSW";
 
     return await ctx.db.insert("communityVenues", {
       city,
       name,
-      neighborhood: cleanBoundedText(args.neighborhood || "Sydney CBD", 60, "Neighborhood", 1),
+      neighborhood: cleanBoundedText(
+        args.neighborhood || defaultNeighborhood,
+        60,
+        "Neighborhood",
+        1
+      ),
       cuisine: cleanBoundedText(args.cuisine || "Modern Australian", 50, "Cuisine", 1),
-      address: cleanBoundedText(args.address || "Sydney NSW", 140, "Address", 1),
+      address: cleanBoundedText(args.address || defaultAddress, 140, "Address", 1),
       lat: args.lat,
       lng: args.lng,
       price,

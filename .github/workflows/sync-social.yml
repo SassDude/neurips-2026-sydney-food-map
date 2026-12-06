@@ -1,0 +1,130 @@
+name: Sync Public Social Collections & Food Feeds
+
+on:
+  schedule:
+    # Daily 8:00 AM AEDT (21:00 UTC)
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-social-atlas
+  cancel-in-progress: false
+
+jobs:
+  extract-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-pinned yt-dlp for public collection extraction
+        run: python -m pip install --no-cache-dir --require-hashes --only-binary :all: --no-deps -r scripts/requirements-sync.txt
+
+      - name: Sync public AU food feeds and public TikTok collections
+        run: |
+          python scripts/sync_from_social.py --discover --city all
+          python scripts/sync_from_social.py --collection "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129" --city melbourne
+          python scripts/build_site.py
+          python scripts/enrich_social_and_geo.py --verify
+          python -m unittest scripts/test_security_regressions.py -v
+
+      - name: Upload built multi-city atlas outputs (excluding pending_social_review.json)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synced-atlas-outputs
+          if-no-files-found: error
+          path: |
+            index.html
+            data/venues_master.json
+            data/enriched_media_and_events.json
+            data/thumbnails.json
+            data/melbourne_venues_master.json
+            data/melbourne_enriched_media.json
+            data/melbourne_thumbnails.json
+            fullstack/data/venues_master.json
+            fullstack/data/enriched_media_and_events.json
+            fullstack/data/thumbnails.json
+            fullstack/data/melbourne_venues_master.json
+            fullstack/data/melbourne_enriched_media.json
+            fullstack/data/melbourne_thumbnails.json
+            neurips_2026_sydney_food.csv
+            neurips_2026_sydney_food.geojson
+            neurips_2026_sydney_food_google_mymaps.kml
+            neurips_2026_sydney_food_top10.kml
+            melbourne_food_atlas.csv
+            melbourne_food_atlas.geojson
+            melbourne_food_atlas_google_mymaps.kml
+            melbourne_food_atlas_top10.kml
+
+  open-pr:
+    needs: extract-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Download built multi-city atlas outputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: synced-atlas-outputs
+
+      - name: Re-verify extracted multi-city data and regression tests
+        run: |
+          python scripts/enrich_social_and_geo.py --verify
+          python -m unittest scripts/test_security_regressions.py -v
+
+      - name: Open PR with updated multi-city atlas if changed
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: bot/sync-social-atlas
+          delete-branch: true
+          commit-message: "chore: auto-sync Sydney & Melbourne social atlas"
+          title: "chore: auto-sync Sydney & Melbourne social atlas"
+          body: "Automated daily sync from public AU food RSS feeds and public TikTok collections. Excludes data/pending_social_review.json for manual review."
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          add-paths: |
+            index.html
+            data/venues_master.json
+            data/enriched_media_and_events.json
+            data/thumbnails.json
+            data/melbourne_venues_master.json
+            data/melbourne_enriched_media.json
+            data/melbourne_thumbnails.json
+            fullstack/data/venues_master.json
+            fullstack/data/enriched_media_and_events.json
+            fullstack/data/thumbnails.json
+            fullstack/data/melbourne_venues_master.json
+            fullstack/data/melbourne_enriched_media.json
+            fullstack/data/melbourne_thumbnails.json
+            neurips_2026_sydney_food.csv
+            neurips_2026_sydney_food.geojson
+            neurips_2026_sydney_food_google_mymaps.kml
+            neurips_2026_sydney_food_top10.kml
+            melbourne_food_atlas.csv
+            melbourne_food_atlas.geojson
+            melbourne_food_atlas_google_mymaps.kml
+            melbourne_food_atlas_top10.kml

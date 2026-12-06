@@ -13,6 +13,7 @@
       },
       "properties": {
         "id": "icc-sydney",
+        "city": "sydney",
         "name": "ICC Sydney (NeurIPS 2026 HQ)",
         "tier": "hq",
         "rank": 0,
@@ -41,6 +42,7 @@
       },
       "properties": {
         "id": "single-o",
+        "city": "sydney",
         "name": "Single O",
         "tier": "top10",
         "rank": 1,
@@ -76,6 +78,7 @@
       },
       "properties": {
         "id": "restaurant-hubert",
+        "city": "sydney",
         "name": "Restaurant Hubert",
         "tier": "top10",
         "rank": 2,
@@ -109,6 +112,7 @@
       },
       "properties": {
         "id": "sydney-fish-market",
+        "city": "sydney",
         "name": "Sydney Fish Market",
         "tier": "top10",
         "rank": 3,
@@ -141,6 +145,7 @@
       },
       "properties": {
         "id": "ho-jiak-haymarket",
+        "city": "sydney",
         "name": "Ho Jiak Haymarket",
         "tier": "top10",
         "rank": 4,
@@ -173,6 +178,7 @@
       },
       "properties": {
         "id": "bistecca",
+        "city": "sydney",
         "name": "Bistecca",
         "tier": "top10",
         "rank": 5,
@@ -205,6 +211,7 @@
       },
       "properties": {
         "id": "paramount-coffee-project",
+        "city": "sydney",
         "name": "Paramount Coffee Project",
         "tier": "top10",
         "rank": 6,
@@ -237,6 +244,7 @@
       },
       "properties": {
         "id": "firedoor",
+        "city": "sydney",
         "name": "Firedoor",
         "tier": "top10",
         "rank": 7,
@@ -269,6 +277,7 @@
       },
       "properties": {
         "id": "the-gidley",
+        "city": "sydney",
         "name": "The Gidley",
         "tier": "top10",
         "rank": 8,
@@ -301,6 +310,7 @@
       },
       "properties": {
         "id": "marrickville-pork-roll-darling-sq",
+        "city": "sydney",
         "name": "Marrickville Pork Roll (Darling Sq)",
         "tier": "top10",
         "rank": 9,
@@ -333,6 +343,7 @@
       },
       "properties": {
         "id": "edition-roasters",
+        "city": "sydney",
         "name": "Edition Roasters",
         "tier": "top10",
         "rank": 10,
@@ -365,6 +376,7 @@
       },
       "properties": {
         "id": "mr-wong",
+        "city": "sydney",
         "name": "Mr. Wong",
         "tier": "multi",
         "rank": null,
@@ -397,6 +409,7 @@
       },
       "properties": {
         "id": "gelato-messina",
+        "city": "sydney",
         "name": "Gelato Messina",
         "tier": "multi",
         "rank": null,
@@ -423,12 +436,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.20369,
+          -33.87881
+        ]
+      },
+      "properties": {
+        "id": "gumshara-ramen",
+        "city": "sydney",
+        "name": "Gumshara Ramen",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / Chinatown",
+        "address": "9 Kimber Ln, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.54,
+        "walk_min_from_icc": 9,
+        "transit_label": "9m walk from ICC",
+        "tips": "Cult Haymarket ramen famous across FoodTok for its ultra-thick, collagen-rich pork-bone tonkotsu broth just minutes from ICC.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878810,151.203690",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878810,151.203690&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878810,151.203690&q=Gumshara%20Ramen"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.20353,
           -33.878996
         ]
       },
       "properties": {
         "id": "bornga",
+        "city": "sydney",
         "name": "Bornga",
         "tier": "multi",
         "rank": null,
@@ -454,12 +497,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.20395,
+          -33.87924
+        ]
+      },
+      "properties": {
+        "id": "emperors-garden-bakery",
+        "city": "sydney",
+        "name": "Emperor's Garden Cakes & Bakery",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Desserts & Pastries",
+        "neighborhood": "Haymarket / Chinatown",
+        "address": "96-100 Hay St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.6,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk from ICC",
+        "tips": "Chinatown TikTok rite of passage next door to Ho Jiak: join the fast-moving window queue for piping-hot custard cream puffs.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.879240,151.203950",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879240,151.203950&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.879240,151.203950&q=Emperor%27s%20Garden%20Cakes%20%26%20Bakery"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.206585,
           -33.8754
         ]
       },
       "properties": {
         "id": "yo-chi",
+        "city": "sydney",
         "name": "Yo-Chi",
         "tier": "multi",
         "rank": null,
@@ -491,6 +564,7 @@
       },
       "properties": {
         "id": "homm-dessert-homme",
+        "city": "sydney",
         "name": "Homm Dessert (Homme)",
         "tier": "multi",
         "rank": null,
@@ -516,12 +590,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.20638,
+          -33.87912
+        ]
+      },
+      "properties": {
+        "id": "chat-thai-haymarket",
+        "city": "sydney",
+        "name": "Chat Thai Haymarket",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / Thai Town",
+        "address": "20 Campbell St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.76,
+        "walk_min_from_icc": 12,
+        "transit_label": "12m walk from ICC",
+        "tips": "Sydney's flagship late-night Thai Town institution on Campbell St. Order som dtum, boat noodles, and Thai sweets from the front window.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.879120,151.206380",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879120,151.206380&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.879120,151.206380&q=Chat%20Thai%20Haymarket"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.209691,
           -33.873061
         ]
       },
       "properties": {
         "id": "ramblin-rascal-tavern",
+        "city": "sydney",
         "name": "Ramblin' Rascal Tavern",
         "tier": "multi",
         "rank": null,
@@ -553,6 +657,7 @@
       },
       "properties": {
         "id": "an-an-vietnamese-eatery",
+        "city": "sydney",
         "name": "An An Vietnamese Eatery",
         "tier": "multi",
         "rank": null,
@@ -584,6 +689,7 @@
       },
       "properties": {
         "id": "bar-totti-s-cbd",
+        "city": "sydney",
         "name": "Bar Totti's (CBD)",
         "tier": "multi",
         "rank": null,
@@ -615,6 +721,7 @@
       },
       "properties": {
         "id": "reuben-hills",
+        "city": "sydney",
         "name": "Reuben Hills",
         "tier": "multi",
         "rank": null,
@@ -646,6 +753,7 @@
       },
       "properties": {
         "id": "rockpool-bar-grill",
+        "city": "sydney",
         "name": "Rockpool Bar & Grill",
         "tier": "multi",
         "rank": null,
@@ -677,6 +785,7 @@
       },
       "properties": {
         "id": "haven",
+        "city": "sydney",
         "name": "Haven",
         "tier": "multi",
         "rank": null,
@@ -702,12 +811,71 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.21435,
+          -33.88425
+        ]
+      },
+      "properties": {
+        "id": "bills-surry-hills",
+        "city": "sydney",
+        "name": "bills Surry Hills",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Surry Hills",
+        "address": "355 Crown St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.69,
+        "walk_min_from_icc": 27,
+        "transit_label": "10m Uber / 16m transit",
+        "tips": "Birthplace of Sydney's ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.884250,151.214350",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884250,151.214350&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.884250,151.214350&q=bills%20Surry%20Hills"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.21398,
+          -33.88682
+        ]
+      },
+      "properties": {
+        "id": "lode-pies-pastries",
+        "city": "sydney",
+        "name": "Lode Pies & Pastries",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Surry Hills",
+        "address": "487 Crown St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.85,
+        "walk_min_from_icc": 30,
+        "transit_label": "10m Uber / 17m transit",
+        "tips": "LuMi Dining team's luxury viennoiserie & pies: order the Wagyu beef pie, pork pithivier, and laminated pistachio croissants. Grab-and-go seating.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886820,151.213980",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886820,151.213980&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886820,151.213980&q=Lode%20Pies%20%26%20Pastries"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.20076,
           -33.875075
         ]
       },
       "properties": {
         "id": "fratelli-fresh-darling-harbour",
+        "city": "sydney",
         "name": "Fratelli Fresh",
         "tier": "single",
         "rank": null,
@@ -738,6 +906,7 @@
       },
       "properties": {
         "id": "guzman-y-gomez",
+        "city": "sydney",
         "name": "Guzman y Gomez",
         "tier": "single",
         "rank": null,
@@ -768,6 +937,7 @@
       },
       "properties": {
         "id": "cafe-alma",
+        "city": "sydney",
         "name": "Cafe Alma",
         "tier": "single",
         "rank": null,
@@ -798,6 +968,7 @@
       },
       "properties": {
         "id": "mumian-dining",
+        "city": "sydney",
         "name": "MuMian",
         "tier": "single",
         "rank": null,
@@ -828,6 +999,7 @@
       },
       "properties": {
         "id": "nok-nok-thai",
+        "city": "sydney",
         "name": "Nok Nok Thai Eating House",
         "tier": "single",
         "rank": null,
@@ -858,6 +1030,7 @@
       },
       "properties": {
         "id": "noodle-face",
+        "city": "sydney",
         "name": "Noodle Face",
         "tier": "single",
         "rank": null,
@@ -888,6 +1061,7 @@
       },
       "properties": {
         "id": "auvers-haymarket",
+        "city": "sydney",
         "name": "Auvers Restaurant (Darling Sq)",
         "tier": "single",
         "rank": null,
@@ -918,6 +1092,7 @@
       },
       "properties": {
         "id": "bettys-burgers-darling-quarter",
+        "city": "sydney",
         "name": "Betty's Burgers",
         "tier": "single",
         "rank": null,
@@ -948,6 +1123,7 @@
       },
       "properties": {
         "id": "champagne-bar-sofitel",
+        "city": "sydney",
         "name": "Champagne Bar at Sofitel",
         "tier": "single",
         "rank": null,
@@ -978,6 +1154,7 @@
       },
       "properties": {
         "id": "planar-darling-quarter",
+        "city": "sydney",
         "name": "Planar",
         "tier": "single",
         "rank": null,
@@ -1008,6 +1185,7 @@
       },
       "properties": {
         "id": "blackbird-cafe",
+        "city": "sydney",
         "name": "Blackbird Cafe",
         "tier": "single",
         "rank": null,
@@ -1038,6 +1216,7 @@
       },
       "properties": {
         "id": "nakano-darling",
+        "city": "sydney",
         "name": "Nakano Darling",
         "tier": "single",
         "rank": null,
@@ -1068,6 +1247,7 @@
       },
       "properties": {
         "id": "tan-viet-haymarket",
+        "city": "sydney",
         "name": "Tan Viet",
         "tier": "single",
         "rank": null,
@@ -1098,6 +1278,7 @@
       },
       "properties": {
         "id": "xopp-darling-square",
+        "city": "sydney",
         "name": "XOPP by Golden Century",
         "tier": "single",
         "rank": null,
@@ -1128,6 +1309,7 @@
       },
       "properties": {
         "id": "chinta-ria-buddha-love",
+        "city": "sydney",
         "name": "Chinta Ria Buddha Love",
         "tier": "single",
         "rank": null,
@@ -1158,6 +1340,7 @@
       },
       "properties": {
         "id": "lilong-darling-square",
+        "city": "sydney",
         "name": "LiLong by Taste of Shanghai",
         "tier": "single",
         "rank": null,
@@ -1188,6 +1371,7 @@
       },
       "properties": {
         "id": "baia-the-italian",
+        "city": "sydney",
         "name": "Baia the Italian",
         "tier": "single",
         "rank": null,
@@ -1218,6 +1402,7 @@
       },
       "properties": {
         "id": "dopa-darling-square",
+        "city": "sydney",
         "name": "Dopa",
         "tier": "single",
         "rank": null,
@@ -1248,6 +1433,7 @@
       },
       "properties": {
         "id": "iiko-mazesoba",
+        "city": "sydney",
         "name": "IIKO Mazesoba",
         "tier": "single",
         "rank": null,
@@ -1278,6 +1464,7 @@
       },
       "properties": {
         "id": "mr-lam",
+        "city": "sydney",
         "name": "Mr Lam",
         "tier": "single",
         "rank": null,
@@ -1308,6 +1495,7 @@
       },
       "properties": {
         "id": "shortstop-coffee-donuts",
+        "city": "sydney",
         "name": "Shortstop Coffee & Donuts",
         "tier": "single",
         "rank": null,
@@ -1338,6 +1526,7 @@
       },
       "properties": {
         "id": "taste-of-changbai",
+        "city": "sydney",
         "name": "Taste of Changbai",
         "tier": "single",
         "rank": null,
@@ -1368,6 +1557,7 @@
       },
       "properties": {
         "id": "banh-mi-district",
+        "city": "sydney",
         "name": "Banh Mi District",
         "tier": "single",
         "rank": null,
@@ -1398,6 +1588,7 @@
       },
       "properties": {
         "id": "dae-jang-kum",
+        "city": "sydney",
         "name": "Dae Jang Kum",
         "tier": "single",
         "rank": null,
@@ -1428,6 +1619,7 @@
       },
       "properties": {
         "id": "hansang-haymarket",
+        "city": "sydney",
         "name": "Hansang",
         "tier": "single",
         "rank": null,
@@ -1458,6 +1650,7 @@
       },
       "properties": {
         "id": "ice-kirin-bar",
+        "city": "sydney",
         "name": "Ice Kirin Bar",
         "tier": "single",
         "rank": null,
@@ -1488,6 +1681,7 @@
       },
       "properties": {
         "id": "nicks-seafood",
+        "city": "sydney",
         "name": "Nick's Seafood",
         "tier": "single",
         "rank": null,
@@ -1518,6 +1712,7 @@
       },
       "properties": {
         "id": "don-don",
+        "city": "sydney",
         "name": "Don Don",
         "tier": "single",
         "rank": null,
@@ -1548,6 +1743,7 @@
       },
       "properties": {
         "id": "letao",
+        "city": "sydney",
         "name": "LeTAO",
         "tier": "single",
         "rank": null,
@@ -1578,6 +1774,7 @@
       },
       "properties": {
         "id": "pho-gia-hoi",
+        "city": "sydney",
         "name": "Pho Gia Hoi",
         "tier": "single",
         "rank": null,
@@ -1608,6 +1805,7 @@
       },
       "properties": {
         "id": "taste-of-shanghai-world-square",
+        "city": "sydney",
         "name": "Taste of Shanghai",
         "tier": "single",
         "rank": null,
@@ -1638,6 +1836,7 @@
       },
       "properties": {
         "id": "the-plaza-hotel",
+        "city": "sydney",
         "name": "The Plaza Hotel",
         "tier": "single",
         "rank": null,
@@ -1668,6 +1867,7 @@
       },
       "properties": {
         "id": "black-star-pastry",
+        "city": "sydney",
         "name": "Black Star Pastry",
         "tier": "single",
         "rank": null,
@@ -1698,6 +1898,7 @@
       },
       "properties": {
         "id": "ni-hao-bar",
+        "city": "sydney",
         "name": "Ni Hao Bar & Dining",
         "tier": "single",
         "rank": null,
@@ -1728,6 +1929,7 @@
       },
       "properties": {
         "id": "sushi-hub",
+        "city": "sydney",
         "name": "Sushi Hub",
         "tier": "single",
         "rank": null,
@@ -1758,6 +1960,7 @@
       },
       "properties": {
         "id": "common-supply",
+        "city": "sydney",
         "name": "Common Supply",
         "tier": "single",
         "rank": null,
@@ -1788,6 +1991,7 @@
       },
       "properties": {
         "id": "kajiken",
+        "city": "sydney",
         "name": "Kajiken",
         "tier": "single",
         "rank": null,
@@ -1818,6 +2022,7 @@
       },
       "properties": {
         "id": "thanon-khaosan",
+        "city": "sydney",
         "name": "Thanon Khaosan",
         "tier": "single",
         "rank": null,
@@ -1848,6 +2053,7 @@
       },
       "properties": {
         "id": "king-clarence",
+        "city": "sydney",
         "name": "King Clarence",
         "tier": "single",
         "rank": null,
@@ -1878,6 +2084,7 @@
       },
       "properties": {
         "id": "lal-qila-darling-harbour",
+        "city": "sydney",
         "name": "Lal Qila",
         "tier": "single",
         "rank": null,
@@ -1908,6 +2115,7 @@
       },
       "properties": {
         "id": "mecca-bah",
+        "city": "sydney",
         "name": "Mecca Bah",
         "tier": "single",
         "rank": null,
@@ -1938,6 +2146,7 @@
       },
       "properties": {
         "id": "skittle-lane",
+        "city": "sydney",
         "name": "Skittle Lane",
         "tier": "single",
         "rank": null,
@@ -1962,12 +2171,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.2097,
+          -33.8712
+        ]
+      },
+      "properties": {
+        "id": "sydney-common",
+        "city": "sydney",
+        "name": "Sydney Common",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Sydney CBD",
+        "address": "161 Elizabeth St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.02,
+        "walk_min_from_icc": 14,
+        "transit_label": "14m walk from ICC",
+        "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.203549,
           -33.882941
         ]
       },
       "properties": {
         "id": "1915-lanzhou-beef-noodles",
+        "city": "sydney",
         "name": "1915 Lanzhou Beef Noodles",
         "tier": "single",
         "rank": null,
@@ -1998,6 +2237,7 @@
       },
       "properties": {
         "id": "hotel-cbd",
+        "city": "sydney",
         "name": "Hotel CBD",
         "tier": "single",
         "rank": null,
@@ -2028,6 +2268,7 @@
       },
       "properties": {
         "id": "hustlers-sydney",
+        "city": "sydney",
         "name": "Hustlers",
         "tier": "single",
         "rank": null,
@@ -2058,6 +2299,7 @@
       },
       "properties": {
         "id": "manjits-wharf",
+        "city": "sydney",
         "name": "Manjits Wharf",
         "tier": "single",
         "rank": null,
@@ -2088,6 +2330,7 @@
       },
       "properties": {
         "id": "ace-hotel-sydney-good-chemistry-coffee",
+        "city": "sydney",
         "name": "Ace Hotel Sydney (Good Chemistry Coffee)",
         "tier": "single",
         "rank": null,
@@ -2118,6 +2361,7 @@
       },
       "properties": {
         "id": "fortress-sydney",
+        "city": "sydney",
         "name": "Fortress Sydney",
         "tier": "single",
         "rank": null,
@@ -2148,6 +2392,7 @@
       },
       "properties": {
         "id": "old-town-hk-barangaroo",
+        "city": "sydney",
         "name": "Old Town Hong Kong Cuisine",
         "tier": "single",
         "rank": null,
@@ -2178,6 +2423,7 @@
       },
       "properties": {
         "id": "alberto-s-lounge",
+        "city": "sydney",
         "name": "Alberto's Lounge",
         "tier": "single",
         "rank": null,
@@ -2208,6 +2454,7 @@
       },
       "properties": {
         "id": "anita-gelato",
+        "city": "sydney",
         "name": "Anita Gelato",
         "tier": "single",
         "rank": null,
@@ -2238,6 +2485,7 @@
       },
       "properties": {
         "id": "belles-hot-chicken-barangaroo",
+        "city": "sydney",
         "name": "Belles Hot Chicken",
         "tier": "single",
         "rank": null,
@@ -2268,6 +2516,7 @@
       },
       "properties": {
         "id": "malibu-sydney",
+        "city": "sydney",
         "name": "Malibu Sydney",
         "tier": "single",
         "rank": null,
@@ -2298,6 +2547,7 @@
       },
       "properties": {
         "id": "osteria-luna",
+        "city": "sydney",
         "name": "Osteria Luna",
         "tier": "single",
         "rank": null,
@@ -2328,6 +2578,7 @@
       },
       "properties": {
         "id": "pellegrino-2000",
+        "city": "sydney",
         "name": "Pellegrino 2000",
         "tier": "single",
         "rank": null,
@@ -2352,12 +2603,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.20224,
+          -33.86506
+        ]
+      },
+      "properties": {
+        "id": "bottega-coco",
+        "city": "sydney",
+        "name": "Bottega Coco",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Barangaroo",
+        "address": "Shop 1, 300 Barangaroo Ave, Barangaroo NSW 2000",
+        "dist_km_from_icc": 1.15,
+        "walk_min_from_icc": 18,
+        "transit_label": "8m Uber / 18m walk",
+        "tips": "Grand Barangaroo Italian restaurant, patisserie, and wine room walkable from ICC. Verified on First Table for 50% off early food bills.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865060,151.202240",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865060,151.202240&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865060,151.202240&q=Bottega%20Coco"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.207301,
           -33.866748
         ]
       },
       "properties": {
         "id": "jimmys-falafel",
+        "city": "sydney",
         "name": "Jimmy's Falafel",
         "tier": "single",
         "rank": null,
@@ -2388,6 +2669,7 @@
       },
       "properties": {
         "id": "spice-alley",
+        "city": "sydney",
         "name": "Spice Alley",
         "tier": "single",
         "rank": null,
@@ -2418,6 +2700,7 @@
       },
       "properties": {
         "id": "bourke-street-bakery",
+        "city": "sydney",
         "name": "Bourke Street Bakery",
         "tier": "single",
         "rank": null,
@@ -2448,6 +2731,7 @@
       },
       "properties": {
         "id": "mamuki-bake-bar",
+        "city": "sydney",
         "name": "MaMUKI Bake Bar",
         "tier": "single",
         "rank": null,
@@ -2478,6 +2762,7 @@
       },
       "properties": {
         "id": "zushi",
+        "city": "sydney",
         "name": "Zushi",
         "tier": "single",
         "rank": null,
@@ -2508,6 +2793,7 @@
       },
       "properties": {
         "id": "fishbowl",
+        "city": "sydney",
         "name": "Fishbowl",
         "tier": "single",
         "rank": null,
@@ -2538,6 +2824,7 @@
       },
       "properties": {
         "id": "pool-club-at-ivy",
+        "city": "sydney",
         "name": "Pool Club at Ivy",
         "tier": "single",
         "rank": null,
@@ -2568,6 +2855,7 @@
       },
       "properties": {
         "id": "jibbi",
+        "city": "sydney",
         "name": "Jibbi",
         "tier": "single",
         "rank": null,
@@ -2598,6 +2886,7 @@
       },
       "properties": {
         "id": "keg-and-brew-hotel",
+        "city": "sydney",
         "name": "Keg & Brew Hotel",
         "tier": "single",
         "rank": null,
@@ -2622,12 +2911,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.20121,
+          -33.86368
+        ]
+      },
+      "properties": {
+        "id": "lotus-barangaroo",
+        "city": "sydney",
+        "name": "Lotus Barangaroo",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Barangaroo",
+        "address": "Shop 8/9, Wulugul Walk, Barangaroo NSW 2000",
+        "dist_km_from_icc": 1.29,
+        "walk_min_from_icc": 21,
+        "transit_label": "9m Uber / 21m walk",
+        "tips": "Waterfront modern Chinese & handmade dumplings walking distance from ICC. Book early sittings on First Table for 50% off the food bill.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863680,151.201210",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863680,151.201210&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.863680,151.201210&q=Lotus%20Barangaroo"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.20995,
           -33.86674
         ]
       },
       "properties": {
         "id": "lune-croissanterie",
+        "city": "sydney",
         "name": "Lune Croissanterie",
         "tier": "single",
         "rank": null,
@@ -2658,6 +2977,7 @@
       },
       "properties": {
         "id": "the-meat-wine-co",
+        "city": "sydney",
         "name": "The Meat & Wine Co",
         "tier": "single",
         "rank": null,
@@ -2688,6 +3008,7 @@
       },
       "properties": {
         "id": "bar-copains",
+        "city": "sydney",
         "name": "Bar Copains",
         "tier": "single",
         "rank": null,
@@ -2718,6 +3039,7 @@
       },
       "properties": {
         "id": "loulou-boulangerie",
+        "city": "sydney",
         "name": "Loulou Boulangerie",
         "tier": "single",
         "rank": null,
@@ -2748,6 +3070,7 @@
       },
       "properties": {
         "id": "chophouse",
+        "city": "sydney",
         "name": "Chophouse",
         "tier": "single",
         "rank": null,
@@ -2778,6 +3101,7 @@
       },
       "properties": {
         "id": "dean-and-nancy-on-22",
+        "city": "sydney",
         "name": "Dean & Nancy on 22",
         "tier": "single",
         "rank": null,
@@ -2808,6 +3132,7 @@
       },
       "properties": {
         "id": "flour-stone",
+        "city": "sydney",
         "name": "Flour & Stone",
         "tier": "single",
         "rank": null,
@@ -2838,6 +3163,7 @@
       },
       "properties": {
         "id": "golden-century-crown-sydney",
+        "city": "sydney",
         "name": "Golden Century (Crown Sydney)",
         "tier": "single",
         "rank": null,
@@ -2868,6 +3194,7 @@
       },
       "properties": {
         "id": "theeca",
+        "city": "sydney",
         "name": "Theeca",
         "tier": "single",
         "rank": null,
@@ -2898,6 +3225,7 @@
       },
       "properties": {
         "id": "alfie-s",
+        "city": "sydney",
         "name": "Alfie's",
         "tier": "single",
         "rank": null,
@@ -2928,6 +3256,7 @@
       },
       "properties": {
         "id": "mapo",
+        "city": "sydney",
         "name": "Mapo",
         "tier": "single",
         "rank": null,
@@ -2958,6 +3287,7 @@
       },
       "properties": {
         "id": "banksia-bakehouse",
+        "city": "sydney",
         "name": "Banksia Bakehouse",
         "tier": "single",
         "rank": null,
@@ -2988,6 +3318,7 @@
       },
       "properties": {
         "id": "humble-bakery",
+        "city": "sydney",
         "name": "Humble Bakery",
         "tier": "single",
         "rank": null,
@@ -3012,12 +3343,42 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.21045,
+          -33.86375
+        ]
+      },
+      "properties": {
+        "id": "brasserie-1930",
+        "city": "sydney",
+        "name": "Brasserie 1930 (Capella)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Sydney CBD",
+        "address": "Capella Sydney, 35 Bridge St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.61,
+        "walk_min_from_icc": 26,
+        "transit_label": "10m Uber / 26m walk",
+        "tips": "Heritage Capella Sydney grand brasserie serving wood-fired steaks and seafood. Featured on First Table & EatClub for off-peak dining deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863750,151.210450",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863750,151.210450&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.863750,151.210450&q=Brasserie%201930%20%28Capella%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.210911,
           -33.863253
         ]
       },
       "properties": {
         "id": "neptunes-grotto",
+        "city": "sydney",
         "name": "Neptune's Grotto",
         "tier": "single",
         "rank": null,
@@ -3048,6 +3409,7 @@
       },
       "properties": {
         "id": "bouillon-l-entrecôte",
+        "city": "sydney",
         "name": "Bouillon L'Entrecôte",
         "tier": "single",
         "rank": null,
@@ -3078,6 +3440,7 @@
       },
       "properties": {
         "id": "cafe-sydney",
+        "city": "sydney",
         "name": "Cafe Sydney",
         "tier": "single",
         "rank": null,
@@ -3108,6 +3471,7 @@
       },
       "properties": {
         "id": "armorica",
+        "city": "sydney",
         "name": "Armorica",
         "tier": "single",
         "rank": null,
@@ -3138,6 +3502,7 @@
       },
       "properties": {
         "id": "city-extra",
+        "city": "sydney",
         "name": "City Extra",
         "tier": "single",
         "rank": null,
@@ -3168,6 +3533,7 @@
       },
       "properties": {
         "id": "yulli-s",
+        "city": "sydney",
         "name": "Yulli's",
         "tier": "single",
         "rank": null,
@@ -3198,6 +3564,7 @@
       },
       "properties": {
         "id": "fouratefive",
+        "city": "sydney",
         "name": "FourAteFive",
         "tier": "single",
         "rank": null,
@@ -3228,6 +3595,7 @@
       },
       "properties": {
         "id": "the-australian-the-rocks",
+        "city": "sydney",
         "name": "The Australian (The Rocks)",
         "tier": "single",
         "rank": null,
@@ -3258,6 +3626,7 @@
       },
       "properties": {
         "id": "artificer",
+        "city": "sydney",
         "name": "Artificer",
         "tier": "single",
         "rank": null,
@@ -3288,6 +3657,7 @@
       },
       "properties": {
         "id": "shadow-baking",
+        "city": "sydney",
         "name": "Shadow Baking",
         "tier": "single",
         "rank": null,
@@ -3318,6 +3688,7 @@
       },
       "properties": {
         "id": "pancakes-on-the-rocks",
+        "city": "sydney",
         "name": "Pancakes on the Rocks",
         "tier": "single",
         "rank": null,
@@ -3348,6 +3719,7 @@
       },
       "properties": {
         "id": "porteño",
+        "city": "sydney",
         "name": "Porteño",
         "tier": "single",
         "rank": null,
@@ -3378,6 +3750,7 @@
       },
       "properties": {
         "id": "6head",
+        "city": "sydney",
         "name": "6HEAD",
         "tier": "single",
         "rank": null,
@@ -3408,6 +3781,7 @@
       },
       "properties": {
         "id": "harrys-cafe-de-wheels",
+        "city": "sydney",
         "name": "Harry's Cafe de Wheels",
         "tier": "single",
         "rank": null,
@@ -3438,6 +3812,7 @@
       },
       "properties": {
         "id": "jinius",
+        "city": "sydney",
         "name": "Jinius",
         "tier": "single",
         "rank": null,
@@ -3468,6 +3843,7 @@
       },
       "properties": {
         "id": "iki-dining",
+        "city": "sydney",
         "name": "IKI Dining",
         "tier": "single",
         "rank": null,
@@ -3498,6 +3874,7 @@
       },
       "properties": {
         "id": "cho-cho-san",
+        "city": "sydney",
         "name": "Cho Cho San",
         "tier": "single",
         "rank": null,
@@ -3528,6 +3905,7 @@
       },
       "properties": {
         "id": "the-apollo",
+        "city": "sydney",
         "name": "The Apollo",
         "tier": "single",
         "rank": null,
@@ -3558,6 +3936,7 @@
       },
       "properties": {
         "id": "el-jannah",
+        "city": "sydney",
         "name": "El Jannah",
         "tier": "single",
         "rank": null,
@@ -3588,6 +3967,7 @@
       },
       "properties": {
         "id": "ooshman-waterloo",
+        "city": "sydney",
         "name": "OOSHMAN",
         "tier": "single",
         "rank": null,
@@ -3618,6 +3998,7 @@
       },
       "properties": {
         "id": "tokyo-lamington",
+        "city": "sydney",
         "name": "Tokyo Lamington",
         "tier": "single",
         "rank": null,
@@ -3648,6 +4029,7 @@
       },
       "properties": {
         "id": "saint-peter",
+        "city": "sydney",
         "name": "Saint Peter",
         "tier": "single",
         "rank": null,
@@ -3678,6 +4060,7 @@
       },
       "properties": {
         "id": "fiore-bread",
+        "city": "sydney",
         "name": "Fiore Bread",
         "tier": "single",
         "rank": null,
@@ -3708,6 +4091,7 @@
       },
       "properties": {
         "id": "hearthe",
+        "city": "sydney",
         "name": "Hearthe",
         "tier": "single",
         "rank": null,
@@ -3738,6 +4122,7 @@
       },
       "properties": {
         "id": "the-grounds-of-alexandria",
+        "city": "sydney",
         "name": "The Grounds of Alexandria",
         "tier": "single",
         "rank": null,
@@ -3768,6 +4153,7 @@
       },
       "properties": {
         "id": "frangos",
+        "city": "sydney",
         "name": "Frangos",
         "tier": "single",
         "rank": null,
@@ -3798,6 +4184,7 @@
       },
       "properties": {
         "id": "algorithm",
+        "city": "sydney",
         "name": "Algorithm",
         "tier": "single",
         "rank": null,
@@ -3828,6 +4215,7 @@
       },
       "properties": {
         "id": "the-shop-wine-bar",
+        "city": "sydney",
         "name": "The Shop & Wine Bar",
         "tier": "single",
         "rank": null,
@@ -3858,6 +4246,7 @@
       },
       "properties": {
         "id": "north-bondi-rsl",
+        "city": "sydney",
         "name": "North Bondi RSL",
         "tier": "single",
         "rank": null,
@@ -3888,6 +4277,7 @@
       },
       "properties": {
         "id": "little-l-s",
+        "city": "sydney",
         "name": "Little L's",
         "tier": "single",
         "rank": null,
@@ -3918,6 +4308,7 @@
       },
       "properties": {
         "id": "cafe-crop",
+        "city": "sydney",
         "name": "Cafe Crop",
         "tier": "single",
         "rank": null,
@@ -3948,6 +4339,7 @@
       },
       "properties": {
         "id": "butter-boy",
+        "city": "sydney",
         "name": "Butter Boy",
         "tier": "single",
         "rank": null,
@@ -3978,6 +4370,7 @@
       },
       "properties": {
         "id": "dolce-bakehouse-gelato",
+        "city": "sydney",
         "name": "Dolce Bakehouse & Gelato",
         "tier": "single",
         "rank": null,
@@ -4002,68 +4395,13 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20369,
-          -33.87881
-        ]
-      },
-      "properties": {
-        "id": "gumshara-ramen",
-        "name": "Gumshara Ramen",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Asian & Chinatown",
-        "neighborhood": "Haymarket / Chinatown",
-        "address": "9 Kimber Ln, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.54,
-        "walk_min_from_icc": 9,
-        "transit_label": "9m walk from ICC",
-        "tips": "Cult Haymarket ramen famous across FoodTok for its ultra-thick, collagen-rich pork-bone tonkotsu broth just minutes from ICC.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878810,151.203690",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878810,151.203690&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878810,151.203690&q=Gumshara%20Ramen"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.20395,
-          -33.87924
-        ]
-      },
-      "properties": {
-        "id": "emperors-garden-bakery",
-        "name": "Emperor's Garden Cakes & Bakery",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Desserts & Pastries",
-        "neighborhood": "Haymarket / Chinatown",
-        "address": "96-100 Hay St, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.6,
-        "walk_min_from_icc": 10,
-        "transit_label": "10m walk from ICC",
-        "tips": "Chinatown TikTok rite of passage next door to Ho Jiak: join the fast-moving window queue for piping-hot custard cream puffs.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.879240,151.203950",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879240,151.203950&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.879240,151.203950&q=Emperor%27s%20Garden%20Cakes%20%26%20Bakery"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.2072,
           -33.8785
         ]
       },
       "properties": {
         "id": "bar-morris",
+        "city": "sydney",
         "name": "Bar Morris",
         "tier": "single",
         "rank": null,
@@ -4086,40 +4424,13 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20638,
-          -33.87912
-        ]
-      },
-      "properties": {
-        "id": "chat-thai-haymarket",
-        "name": "Chat Thai Haymarket",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Asian & Chinatown",
-        "neighborhood": "Haymarket / Thai Town",
-        "address": "20 Campbell St, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.76,
-        "walk_min_from_icc": 12,
-        "transit_label": "12m walk from ICC",
-        "tips": "Sydney's flagship late-night Thai Town institution on Campbell St. Order som dtum, boat noodles, and Thai sweets from the front window.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.879120,151.206380",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879120,151.206380&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.879120,151.206380&q=Chat%20Thai%20Haymarket"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.2073,
           -33.8698
         ]
       },
       "properties": {
         "id": "bellucci-cucina",
+        "city": "sydney",
         "name": "Bellucci Cucina",
         "tier": "single",
         "rank": null,
@@ -4148,6 +4459,7 @@
       },
       "properties": {
         "id": "tiva-sydney",
+        "city": "sydney",
         "name": "Tiva",
         "tier": "single",
         "rank": null,
@@ -4170,40 +4482,13 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.2097,
-          -33.8712
-        ]
-      },
-      "properties": {
-        "id": "sydney-common",
-        "name": "Sydney Common",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Steak & Bistro",
-        "neighborhood": "Sydney CBD",
-        "address": "161 Elizabeth St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.02,
-        "walk_min_from_icc": 14,
-        "transit_label": "14m walk from ICC",
-        "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.20932,
           -33.87943
         ]
       },
       "properties": {
         "id": "nel-restaurant",
+        "city": "sydney",
         "name": "NEL Restaurant",
         "tier": "single",
         "rank": null,
@@ -4226,40 +4511,13 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20224,
-          -33.86506
-        ]
-      },
-      "properties": {
-        "id": "bottega-coco",
-        "name": "Bottega Coco",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Steak & Bistro",
-        "neighborhood": "Barangaroo",
-        "address": "Shop 1, 300 Barangaroo Ave, Barangaroo NSW 2000",
-        "dist_km_from_icc": 1.15,
-        "walk_min_from_icc": 18,
-        "transit_label": "8m Uber / 18m walk",
-        "tips": "Grand Barangaroo Italian restaurant, patisserie, and wine room walkable from ICC. Verified on First Table for 50% off early food bills.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865060,151.202240",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865060,151.202240&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865060,151.202240&q=Bottega%20Coco"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.2102,
           -33.8655
         ]
       },
       "properties": {
         "id": "balcon-by-tapavino",
+        "city": "sydney",
         "name": "Balcon by Tapavino",
         "tier": "single",
         "rank": null,
@@ -4282,124 +4540,13 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20121,
-          -33.86368
-        ]
-      },
-      "properties": {
-        "id": "lotus-barangaroo",
-        "name": "Lotus Barangaroo",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Asian & Chinatown",
-        "neighborhood": "Barangaroo",
-        "address": "Shop 8/9, Wulugul Walk, Barangaroo NSW 2000",
-        "dist_km_from_icc": 1.29,
-        "walk_min_from_icc": 21,
-        "transit_label": "9m Uber / 21m walk",
-        "tips": "Waterfront modern Chinese & handmade dumplings walking distance from ICC. Book early sittings on First Table for 50% off the food bill.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863680,151.201210",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863680,151.201210&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.863680,151.201210&q=Lotus%20Barangaroo"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.21045,
-          -33.86375
-        ]
-      },
-      "properties": {
-        "id": "brasserie-1930",
-        "name": "Brasserie 1930 (Capella)",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Steak & Bistro",
-        "neighborhood": "Sydney CBD",
-        "address": "Capella Sydney, 35 Bridge St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.61,
-        "walk_min_from_icc": 26,
-        "transit_label": "10m Uber / 26m walk",
-        "tips": "Heritage Capella Sydney grand brasserie serving wood-fired steaks and seafood. Featured on First Table & EatClub for off-peak dining deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863750,151.210450",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863750,151.210450&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.863750,151.210450&q=Brasserie%201930%20%28Capella%29"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.21435,
-          -33.88425
-        ]
-      },
-      "properties": {
-        "id": "bills-surry-hills",
-        "name": "bills Surry Hills",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Brunch & Bakeries",
-        "neighborhood": "Surry Hills",
-        "address": "355 Crown St, Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.69,
-        "walk_min_from_icc": 27,
-        "transit_label": "10m Uber / 16m transit",
-        "tips": "Birthplace of Sydney's ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.884250,151.214350",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884250,151.214350&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.884250,151.214350&q=bills%20Surry%20Hills"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.21398,
-          -33.88682
-        ]
-      },
-      "properties": {
-        "id": "lode-pies-pastries",
-        "name": "Lode Pies & Pastries",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Brunch & Bakeries",
-        "neighborhood": "Surry Hills",
-        "address": "487 Crown St, Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.85,
-        "walk_min_from_icc": 30,
-        "transit_label": "10m Uber / 17m transit",
-        "tips": "LuMi Dining team's luxury viennoiserie & pies: order the Wagyu beef pie, pork pithivier, and laminated pistachio croissants. Grab-and-go seating.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886820,151.213980",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886820,151.213980&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886820,151.213980&q=Lode%20Pies%20%26%20Pastries"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.204164,
           -33.878012
         ]
       },
       "properties": {
         "id": "chinatown-haymarket",
+        "city": "sydney",
         "name": "Chinatown / Haymarket",
         "tier": "precinct",
         "rank": null,
@@ -4431,6 +4578,7 @@
       },
       "properties": {
         "id": "surry-hills",
+        "city": "sydney",
         "name": "Surry Hills",
         "tier": "precinct",
         "rank": null,
@@ -4462,6 +4610,7 @@
       },
       "properties": {
         "id": "darlinghurst",
+        "city": "sydney",
         "name": "Darlinghurst",
         "tier": "precinct",
         "rank": null,
@@ -4493,6 +4642,7 @@
       },
       "properties": {
         "id": "newtown-enmore",
+        "city": "sydney",
         "name": "Newtown / Enmore",
         "tier": "precinct",
         "rank": null,
@@ -4524,6 +4674,7 @@
       },
       "properties": {
         "id": "burwood",
+        "city": "sydney",
         "name": "Burwood",
         "tier": "precinct",
         "rank": null,
@@ -4555,6 +4706,7 @@
       },
       "properties": {
         "id": "thai-town-around-central",
+        "city": "sydney",
         "name": "Thai Town (around Central)",
         "tier": "precinct",
         "rank": null,
@@ -4585,6 +4737,7 @@
       },
       "properties": {
         "id": "barangaroo",
+        "city": "sydney",
         "name": "Barangaroo",
         "tier": "precinct",
         "rank": null,
@@ -4615,6 +4768,7 @@
       },
       "properties": {
         "id": "potts-point",
+        "city": "sydney",
         "name": "Potts Point",
         "tier": "precinct",
         "rank": null,
@@ -4645,6 +4799,7 @@
       },
       "properties": {
         "id": "strathfield",
+        "city": "sydney",
         "name": "Strathfield",
         "tier": "precinct",
         "rank": null,
@@ -4675,6 +4830,7 @@
       },
       "properties": {
         "id": "eastwood",
+        "city": "sydney",
         "name": "Eastwood",
         "tier": "precinct",
         "rank": null,

@@ -110,7 +110,8 @@
       "sources": [
         "hq"
       ],
-      "creators": []
+      "creators": [],
+      "city": "sydney"
     },
     {
       "id": "single-o",
@@ -230,7 +231,8 @@
       ],
       "watch_out": "No bookings for sit-down tables; expect 15-30 min weekend queues and loud peak-hour noise",
       "recent_review_summary": "Diners consistently praise the meticulously roasted single-origin coffee, milk-on-tap setup, and iconic banana bread, though some find savory brunch plates pricey and crowded.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "restaurant-hubert",
@@ -283,9 +285,9 @@
       "cuisine": "French & Italian",
       "tiktok_buzz": "Spiral-staircase jazz dining room frequently featured on Sydney date-night Reels.",
       "sources": [
-        "x",
+        "instagram",
         "tiktok",
-        "instagram"
+        "x"
       ],
       "creators": [
         {
@@ -312,6 +314,11 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.6,
@@ -328,7 +335,9 @@
       "recent_review_summary": "Reviewers describe Hubert as one of Sydney's most atmospheric dinner experiences, pairing live jazz and candlelit drama with decadent French classics.",
       "price": "$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert"
+      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert",
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "sydney-fish-market",
@@ -419,7 +428,8 @@
       ],
       "watch_out": "Intense midday tourist crowds and tight seating; go on a weekday before 10am and expect tourist markups at sit-down terraces",
       "recent_review_summary": "Visitors rave about the sheer scale, waterfront boardwalk, and fresh oysters and mud crab in the rebuilt market, while noting crowded peak lunches and nostalgic comparisons to the grittier old hall.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "ho-jiak-haymarket",
@@ -513,7 +523,8 @@
       "recent_review_summary": "Reviewers highlight punchy Malaysian comfort classics like king prawn char koay teow and thick laksa in a lively night-market buzz, urging visitors to reserve ahead.",
       "price": "$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.hojiak.com.au/haymarket/"
+      "booking_url": "https://www.hojiak.com.au/haymarket/",
+      "city": "sydney"
     },
     {
       "id": "bistecca",
@@ -606,7 +617,8 @@
       "recent_review_summary": "Diners overwhelmingly praise the smoky Fiorentina T-bone, theatrical tallow candle, and immersive no-phone rule that keeps tables genuinely engaged.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/bistecca"
+      "booking_url": "https://www.sevenrooms.com/reservations/bistecca",
+      "city": "sydney"
     },
     {
       "id": "paramount-coffee-project",
@@ -693,7 +705,8 @@
       ],
       "watch_out": "Heavy weekend brunch waits and occasionally rushed, transactional counter service at peak times",
       "recent_review_summary": "Coffee lovers applaud the adventurous rotating roaster lineup and creative brunch staples inside the airy Surry Hills landmark, while some note rushed service during busy periods.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "firedoor",
@@ -781,7 +794,8 @@
       "recent_review_summary": "Guests love sitting near the live fire for the smoky culinary craft and aged beef, though a noticeable minority question the value-for-money and supplemental upsells on the tasting menu.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.firedoor.com.au/reservations/"
+      "booking_url": "https://www.firedoor.com.au/reservations/",
+      "city": "sydney"
     },
     {
       "id": "the-gidley",
@@ -830,8 +844,8 @@
       "cuisine": "Steakhouse & Grill",
       "tiktok_buzz": "Hidden buzzer door + off-menu smash cheeseburger reels.",
       "sources": [
-        "x",
-        "tiktok"
+        "tiktok",
+        "x"
       ],
       "creators": [
         {
@@ -853,6 +867,11 @@
           "handle": "@sydneyfoodboy",
           "platform": "tiktok",
           "url": ""
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.6,
@@ -869,7 +888,9 @@
       "recent_review_summary": "Reviewers rave about the plush subterranean vibe, tender prime rib eye, rich potato gratin, and cult cheeseburger, calling it a standout splurge dinner in the CBD.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/thegidley"
+      "booking_url": "https://www.sevenrooms.com/reservations/thegidley",
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "marrickville-pork-roll-darling-sq",
@@ -955,7 +976,8 @@
       ],
       "watch_out": "Lunchtime lines form quickly and purists still favor the original Marrickville flagship, though queues move fast",
       "recent_review_summary": "Patrons consistently praise the crusty bread, rich pate, generous crackling pork fillings, and rapid queue turnaround for an affordable CBD banh mi.",
-      "price": "$"
+      "price": "$",
+      "city": "sydney"
     },
     {
       "id": "edition-roasters",
@@ -1041,7 +1063,8 @@
       ],
       "watch_out": "Opens at 8am, enforces a 2-hour seating limit, and weekend queues build quickly for brunch",
       "recent_review_summary": "Patrons appreciate the moody minimalist design, dialed-in filter coffee and matcha, and inventive Japanese-Nordic brunch dishes just steps from Darling Harbour.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "mr-wong",
@@ -1130,7 +1153,8 @@
       "recent_review_summary": "Diners celebrate the high-energy atmosphere and consistently polished Cantonese crowd-pleasers like Peking duck and dim sum, even at premium Merivale prices.",
       "price": "$$$",
       "booking_provider": "Merivale / SevenRooms",
-      "booking_url": "https://merivale.com/venues/mrwong/"
+      "booking_url": "https://merivale.com/venues/mrwong/",
+      "city": "sydney"
     },
     {
       "id": "gelato-messina",
@@ -1222,7 +1246,69 @@
       ],
       "watch_out": "Long evening queues on warm nights, though lines move steadily",
       "recent_review_summary": "Visitors and locals alike praise the silky gelato texture, inventive weekly specials, and staple flavors like pistachio praline as worth the evening queue.",
-      "price": "$"
+      "price": "$",
+      "city": "sydney"
+    },
+    {
+      "id": "gumshara-ramen",
+      "canonical_name": "Gumshara Ramen",
+      "name": "Gumshara Ramen",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Asian & Chinatown",
+      "cuisine": "Japanese",
+      "neighborhood": "Haymarket / Chinatown",
+      "address": "9 Kimber Ln, Haymarket NSW 2000",
+      "lat": -33.87881,
+      "lng": 151.20369,
+      "dist_km": 0.54,
+      "walk_min": 9,
+      "transit_label": "9m walk from ICC",
+      "tips": "Cult Haymarket ramen famous across FoodTok for its ultra-thick, collagen-rich pork-bone tonkotsu broth just minutes from ICC.",
+      "handles": [],
+      "sources": [
+        "instagram",
+        "tiktok"
+      ],
+      "creators": [
+        {
+          "handle": "@sydneyfoodboy",
+          "platform": "tiktok"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 2800,
+      "google_reviews_label": "2.8k",
+      "sentiment_score": 90,
+      "sentiment_label": "Cult Ramen",
+      "pros": [
+        "richest tonkotsu broth in Sydney",
+        "steps from ICC"
+      ],
+      "watch_out": "Extremely rich and heavy broth",
+      "recent_review_summary": "Ramen purists hail the thick, gravy-like pork bone broth and garlic tonkotsu as a Sydney institution.",
+      "price": "$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878810,151.203690",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878810,151.203690&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878810,151.203690&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878810,151.203690&q=Gumshara%20Ramen",
+        "tiktok_search": "https://www.tiktok.com/search?q=Gumshara%20Ramen%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Gumshara%20Ramen%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gumshara%20Ramen%209%20Kimber%20Ln%2C%20Haymarket%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Gumshara Ramen",
+        "Gumshara Ramen"
+      ],
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "bornga",
@@ -1293,7 +1379,67 @@
       "recent_review_summary": "Groups consistently rave about the tender marinated beef brisket, generous fresh wrap platters, and lively Korean BBQ service.",
       "price": "$$$",
       "booking_provider": "Bornga Sydney",
-      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054"
+      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054",
+      "city": "sydney"
+    },
+    {
+      "id": "emperors-garden-bakery",
+      "canonical_name": "Emperor's Garden Cakes & Bakery",
+      "name": "Emperor's Garden Cakes & Bakery",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Desserts & Pastries",
+      "cuisine": "Bakery & Croissants",
+      "neighborhood": "Haymarket / Chinatown",
+      "address": "96-100 Hay St, Haymarket NSW 2000",
+      "lat": -33.87924,
+      "lng": 151.20395,
+      "dist_km": 0.6,
+      "walk_min": 10,
+      "transit_label": "10m walk from ICC",
+      "tips": "Chinatown TikTok rite of passage next door to Ho Jiak: join the fast-moving window queue for piping-hot custard cream puffs.",
+      "handles": [],
+      "sources": [
+        "tiktok",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@sydneyfoodboy",
+          "platform": "tiktok"
+        },
+        {
+          "handle": "@eatwithbebe",
+          "platform": "tiktok"
+        }
+      ],
+      "google_rating": 4.2,
+      "google_reviews": 1800,
+      "google_reviews_label": "1.8k",
+      "sentiment_score": 88,
+      "sentiment_label": "Chinatown Icon",
+      "pros": [
+        "hot custard puffs from window",
+        "8m walk from ICC"
+      ],
+      "watch_out": "Cash/card window queue; grab and eat hot",
+      "recent_review_summary": "Beloved Haymarket fixture where visitors queue daily for freshly piped warm custard cream puffs.",
+      "price": "$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.879240,151.203950",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879240,151.203950&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.879240,151.203950&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.879240,151.203950&q=Emperor%27s%20Garden%20Cakes%20%26%20Bakery",
+        "tiktok_search": "https://www.tiktok.com/search?q=Emperor%27s%20Garden%20Cakes%20%26%20Bakery%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Emperor%27s%20Garden%20Cakes%20%26%20Bakery%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Emperor%27s%20Garden%20Cakes%20%26%20Bakery%2096-100%20Hay%20St%2C%20Haymarket%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Emperor's Garden Cakes & Bakery",
+        "Emperor's Garden Cakes & Bakery"
+      ],
+      "city": "sydney"
     },
     {
       "id": "yo-chi",
@@ -1349,7 +1495,8 @@
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "homm-dessert-homme",
@@ -1406,7 +1553,78 @@
           "platform": "x",
           "url": "https://x.com/p0stmanpat_"
         }
-      ]
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "chat-thai-haymarket",
+      "canonical_name": "Chat Thai Haymarket",
+      "name": "Chat Thai Haymarket",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Asian & Chinatown",
+      "cuisine": "Malaysian & SE Asian",
+      "neighborhood": "Haymarket / Thai Town",
+      "address": "20 Campbell St, Haymarket NSW 2000",
+      "lat": -33.87912,
+      "lng": 151.20638,
+      "dist_km": 0.76,
+      "walk_min": 12,
+      "transit_label": "12m walk from ICC",
+      "tips": "Sydney's flagship late-night Thai Town institution on Campbell St. Order som dtum, boat noodles, and Thai sweets from the front window.",
+      "handles": [],
+      "sources": [
+        "tiktok",
+        "instagram",
+        "deal"
+      ],
+      "creators": [
+        {
+          "handle": "@eatwithbebe",
+          "platform": "tiktok"
+        },
+        {
+          "handle": "@broadsheet_syd",
+          "platform": "instagram"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 4600,
+      "google_reviews_label": "4.6k",
+      "sentiment_score": 90,
+      "sentiment_label": "Late-Night Staple",
+      "pros": [
+        "open late (rare in Sydney)",
+        "authentic Bangkok street dishes"
+      ],
+      "watch_out": "Prime-time queues move steadily",
+      "recent_review_summary": "Long-standing Sydney Thai favorite praised for punchy salads, curries, and vibrant Thai Town energy.",
+      "price": "$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.879120,151.206380",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879120,151.206380&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.879120,151.206380&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.879120,151.206380&q=Chat%20Thai%20Haymarket",
+        "tiktok_search": "https://www.tiktok.com/search?q=Chat%20Thai%20Haymarket%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Chat%20Thai%20Haymarket%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Chat%20Thai%20Haymarket%2020%20Campbell%20St%2C%20Haymarket%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Chat Thai Haymarket",
+        "Chat Thai Haymarket"
+      ],
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub · Haymarket",
+        "detail": "Featured on EatClub Haymarket for live off-peak percentage-off offers at the original Campbell St dining room.",
+        "url": "https://eatclub.com.au/sydney/haymarket"
+      },
+      "booking_provider": "Chat Thai",
+      "booking_url": "https://www.chatthai.com.au/",
+      "city": "sydney"
     },
     {
       "id": "ramblin-rascal-tavern",
@@ -1476,7 +1694,8 @@
       ],
       "watch_out": "Hidden unmarked basement door on Park St and gets loud and shoulder-to-shoulder late on weekends",
       "recent_review_summary": "Reviewers love the rock-and-roll basement vibe, playful staff, and unexpectedly sharp cocktail craft without any CBD pretension.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "an-an-vietnamese-eatery",
@@ -1546,7 +1765,8 @@
       ],
       "watch_out": "Compact seating fills up during weekday CBD lunch rushes; soups shine brighter than occasional takeaway sides",
       "recent_review_summary": "Diners praise An An for delivering deeply flavorful, clean Northern Vietnamese pho and bun cha in a cozy, no-fuss Clarence Street setting.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "bar-totti-s-cbd",
@@ -1611,7 +1831,8 @@
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "reuben-hills",
@@ -1688,7 +1909,8 @@
       ],
       "watch_out": "Walk-ins only with long weekend wait times and loud industrial acoustics",
       "recent_review_summary": "Coffee regulars praise the vibrant roastery buzz and punchy South American-inflected brunch menu, noting weekend waits are part of the ritual.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "rockpool-bar-grill",
@@ -1732,6 +1954,7 @@
       ],
       "cuisine": "Steakhouse & Grill",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -1744,6 +1967,11 @@
           "handle": "@odyzhou",
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127598561097581055"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.4,
@@ -1760,7 +1988,9 @@
       "recent_review_summary": "Diners continue to admire the grand Art Deco room, deeply flavored dry-aged beef, and formal service, making it a dependable high-end backup to Bistecca.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/"
+      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/",
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "haven",
@@ -1816,7 +2046,139 @@
           "platform": "x",
           "url": "https://x.com/lillian_ma_/status/2127493573486788797"
         }
-      ]
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "bills-surry-hills",
+      "canonical_name": "bills Surry Hills",
+      "name": "bills Surry Hills",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Surry Hills",
+      "address": "355 Crown St, Surry Hills NSW 2010",
+      "lat": -33.88425,
+      "lng": 151.21435,
+      "dist_km": 1.69,
+      "walk_min": 27,
+      "transit_label": "10m Uber / 16m transit",
+      "tips": "Birthplace of Sydney's ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.",
+      "handles": [],
+      "sources": [
+        "eatclub",
+        "instagram",
+        "tiktok"
+      ],
+      "creators": [
+        {
+          "handle": "@concreteplayground",
+          "platform": "instagram"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
+        }
+      ],
+      "google_rating": 4.3,
+      "google_reviews": 3200,
+      "google_reviews_label": "3.2k",
+      "sentiment_score": 89,
+      "sentiment_label": "Brunch Icon",
+      "pros": [
+        "ricotta hotcakes + honeycomb butter",
+        "EatClub partner"
+      ],
+      "watch_out": "Weekend brunch queues",
+      "recent_review_summary": "Visitors and locals still rate Bill Granger's airy Crown St room for iconic hotcakes and scrambled eggs.",
+      "price": "$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.884250,151.214350",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884250,151.214350&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884250,151.214350&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.884250,151.214350&q=bills%20Surry%20Hills",
+        "tiktok_search": "https://www.tiktok.com/search?q=bills%20Surry%20Hills%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22bills%20Surry%20Hills%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=bills%20Surry%20Hills%20355%20Crown%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
+      },
+      "match_terms": [
+        "bills Surry Hills",
+        "bills Surry Hills"
+      ],
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Listed on EatClub Sydney Surry Hills for dynamic off-peak percentage-off offers.",
+        "url": "https://eatclub.com.au/sydney"
+      },
+      "booking_provider": "bills Reservations",
+      "booking_url": "https://www.bills.com.au/sydney/surry-hills",
+      "hot_30d": true,
+      "city": "sydney"
+    },
+    {
+      "id": "lode-pies-pastries",
+      "canonical_name": "Lode Pies & Pastries",
+      "name": "Lode Pies & Pastries",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "category": "Brunch & Bakeries",
+      "cuisine": "Bakery & Croissants",
+      "neighborhood": "Surry Hills",
+      "address": "487 Crown St, Surry Hills NSW 2010",
+      "lat": -33.88682,
+      "lng": 151.21398,
+      "dist_km": 1.85,
+      "walk_min": 30,
+      "transit_label": "10m Uber / 17m transit",
+      "tips": "LuMi Dining team's luxury viennoiserie & pies: order the Wagyu beef pie, pork pithivier, and laminated pistachio croissants. Grab-and-go seating.",
+      "handles": [],
+      "sources": [
+        "tiktok",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@sydneyfoodboy",
+          "platform": "tiktok"
+        },
+        {
+          "handle": "@broadsheet_syd",
+          "platform": "instagram"
+        }
+      ],
+      "google_rating": 4.6,
+      "google_reviews": 1050,
+      "google_reviews_label": "1.1k",
+      "sentiment_score": 94,
+      "sentiment_label": "Viral Bakery",
+      "pros": [
+        "hyper-laminated pastry",
+        "wagyu beef pie"
+      ],
+      "watch_out": "Very limited seating; premium pricing",
+      "recent_review_summary": "Reviewers rave about the ultra-flaky laminated pies and tarts crafted by the LuMi Dining team.",
+      "price": "$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.886820,151.213980",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886820,151.213980&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886820,151.213980&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.886820,151.213980&q=Lode%20Pies%20%26%20Pastries",
+        "tiktok_search": "https://www.tiktok.com/search?q=Lode%20Pies%20%26%20Pastries%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Lode%20Pies%20%26%20Pastries%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Lode%20Pies%20%26%20Pastries%20487%20Crown%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
+      },
+      "match_terms": [
+        "Lode Pies & Pastries",
+        "Lode Pies & Pastries"
+      ],
+      "city": "sydney"
     },
     {
       "id": "fratelli-fresh-darling-harbour",
@@ -1860,7 +2222,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875075,151.200760&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875075,151.200760&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875075,151.200760&q=Fratelli%20Fresh"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "guzman-y-gomez",
@@ -1907,7 +2270,8 @@
           "platform": "x",
           "url": "https://x.com/brianluidog/status/2127536289146917117"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "cafe-alma",
@@ -1951,7 +2315,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874801,151.202635&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874801,151.202635&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874801,151.202635&q=Cafe%20Alma"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mumian-dining",
@@ -1996,7 +2361,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875095,151.202766&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875095,151.202766&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875095,151.202766&q=MuMian"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "nok-nok-thai",
@@ -2041,7 +2407,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874875,151.202626&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874875,151.202626&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874875,151.202626&q=Nok%20Nok%20Thai%20Eating%20House"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "noodle-face",
@@ -2085,7 +2452,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875075,151.202606&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875075,151.202606&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875075,151.202606&q=Noodle%20Face"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "auvers-haymarket",
@@ -2153,7 +2521,8 @@
       "match_terms": [
         "Auvers Restaurant",
         "Auvers Restaurant (Darling Sq)"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "bettys-burgers-darling-quarter",
@@ -2198,7 +2567,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875015,151.202846&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875015,151.202846&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875015,151.202846&q=Betty%27s%20Burgers"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "champagne-bar-sofitel",
@@ -2243,7 +2613,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872632,151.198581&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.872632,151.198581&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.872632,151.198581&q=Champagne%20Bar%20at%20Sofitel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "planar-darling-quarter",
@@ -2288,7 +2659,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874835,151.202826&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874835,151.202826&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874835,151.202826&q=Planar"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "blackbird-cafe",
@@ -2333,7 +2705,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872569,151.202049&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.872569,151.202049&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.872569,151.202049&q=Blackbird%20Cafe"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "nakano-darling",
@@ -2377,7 +2750,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878252,151.201510&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878252,151.201510&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878252,151.201510&q=Nakano%20Darling"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "tan-viet-haymarket",
@@ -2422,7 +2796,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878232,151.201397&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878232,151.201397&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878232,151.201397&q=Tan%20Viet"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "xopp-darling-square",
@@ -2467,7 +2842,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877841,151.202162&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877841,151.202162&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877841,151.202162&q=XOPP%20by%20Golden%20Century"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "chinta-ria-buddha-love",
@@ -2512,7 +2888,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878451,151.202010&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878451,151.202010&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878451,151.202010&q=Chinta%20Ria%20Buddha%20Love"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "lilong-darling-square",
@@ -2558,7 +2935,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878652,151.202334&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878652,151.202334&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878652,151.202334&q=LiLong%20by%20Taste%20of%20Shanghai"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "baia-the-italian",
@@ -2602,7 +2980,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870952,151.202209&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.870952,151.202209&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.870952,151.202209&q=Baia%20the%20Italian"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "dopa-darling-square",
@@ -2647,7 +3026,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878615,151.203174&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878615,151.203174&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878615,151.203174&q=Dopa"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "iiko-mazesoba",
@@ -2692,7 +3072,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878679,151.202936&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878679,151.202936&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878679,151.202936&q=IIKO%20Mazesoba"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mr-lam",
@@ -2739,7 +3120,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "shortstop-coffee-donuts",
@@ -2784,7 +3166,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878780,151.202944&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878780,151.202944&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878780,151.202944&q=Shortstop%20Coffee%20%26%20Donuts"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "taste-of-changbai",
@@ -2823,6 +3206,7 @@
       ],
       "cuisine": "Chinese & Cantonese",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -2830,8 +3214,15 @@
           "handle": "@justiinqin",
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
-      ]
+      ],
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "banh-mi-district",
@@ -2878,7 +3269,8 @@
       },
       "google_rating": 4.8,
       "google_reviews": 110,
-      "google_reviews_label": "110"
+      "google_reviews_label": "110",
+      "city": "sydney"
     },
     {
       "id": "dae-jang-kum",
@@ -2922,7 +3314,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877756,151.205323&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877756,151.205323&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877756,151.205323&q=Dae%20Jang%20Kum"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "hansang-haymarket",
@@ -2967,7 +3360,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877909,151.205290&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877909,151.205290&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877909,151.205290&q=Hansang"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ice-kirin-bar",
@@ -3013,7 +3407,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "nicks-seafood",
@@ -3058,7 +3453,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870752,151.202369&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.870752,151.202369&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.870752,151.202369&q=Nick%27s%20Seafood"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "don-don",
@@ -3105,7 +3501,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "letao",
@@ -3171,7 +3568,8 @@
       ],
       "watch_out": "Small cake sizes for the price tag and busy Regent Place foot traffic on weekend afternoons",
       "recent_review_summary": "Dessert fans rave about the melt-in-your-mouth double fromage cheesecake and rich Hokkaido milk ice cream, even while noting the indulgent price per slice.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "pho-gia-hoi",
@@ -3218,7 +3616,8 @@
       },
       "google_rating": 4.0,
       "google_reviews": 1500,
-      "google_reviews_label": "1.5k"
+      "google_reviews_label": "1.5k",
+      "city": "sydney"
     },
     {
       "id": "taste-of-shanghai-world-square",
@@ -3263,7 +3662,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874332,151.206921&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874332,151.206921&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874332,151.206921&q=Taste%20of%20Shanghai"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-plaza-hotel",
@@ -3294,9 +3694,15 @@
           "handle": "@p0stmanpat_",
           "platform": "x",
           "url": "https://x.com/p0stmanpat_"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "sources": [
+        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -3309,7 +3715,9 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875400,151.206585&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=The%20Plaza%20Hotel"
       },
-      "google_rating": 3.9
+      "google_rating": 3.9,
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "black-star-pastry",
@@ -3363,7 +3771,8 @@
           "platform": "tiktok",
           "url": ""
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "ni-hao-bar",
@@ -3409,7 +3818,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877589,151.207738&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877589,151.207738&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877589,151.207738&q=Ni%20Hao%20Bar%20%26%20Dining"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "sushi-hub",
@@ -3456,7 +3866,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "common-supply",
@@ -3503,7 +3914,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "kajiken",
@@ -3549,7 +3961,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "thanon-khaosan",
@@ -3596,7 +4009,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "king-clarence",
@@ -3640,7 +4054,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868490,151.205012&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868490,151.205012&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868490,151.205012&q=King%20Clarence"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "lal-qila-darling-harbour",
@@ -3684,7 +4099,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867587,151.202055&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.867587,151.202055&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.867587,151.202055&q=Lal%20Qila"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mecca-bah",
@@ -3728,7 +4144,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867452,151.201399&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.867452,151.201399&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.867452,151.201399&q=Mecca%20Bah"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "skittle-lane",
@@ -3775,7 +4192,73 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "sydney-common",
+      "canonical_name": "Sydney Common",
+      "name": "Sydney Common",
+      "category": "Steak & Bistro",
+      "cuisine": "Steakhouse & Grill",
+      "neighborhood": "Sydney CBD",
+      "address": "161 Elizabeth St, Sydney NSW 2000",
+      "lat": -33.8712,
+      "lng": 151.2097,
+      "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
+      "price": "$$$",
+      "google_rating": 4.5,
+      "google_reviews": 520,
+      "google_reviews_label": "520",
+      "sentiment_score": 89,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "Hyde Park dining room views",
+        "wood-fired steaks & seafood",
+        "active EatClub CBD partner"
+      ],
+      "sources": [
+        "deal",
+        "instagram",
+        "tiktok"
+      ],
+      "instagram_handle": "sydneycommonrestaurant",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Featured on EatClub Sydney CBD for off-peak wood-fired dining discounts.",
+        "url": "https://eatclub.com.au/sydney/cbd"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 1.02,
+      "walk_min": 14,
+      "transit_label": "14m walk from ICC",
+      "handles": [],
+      "creators": [
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871200,151.209700&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
+      },
+      "match_terms": [
+        "Sydney Common",
+        "Sydney Common"
+      ],
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "1915-lanzhou-beef-noodles",
@@ -3820,7 +4303,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882941,151.203549&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.882941,151.203549&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.882941,151.203549&q=1915%20Lanzhou%20Beef%20Noodles"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "hotel-cbd",
@@ -3867,7 +4351,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "hustlers-sydney",
@@ -3913,7 +4398,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868179,151.205967&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868179,151.205967&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868179,151.205967&q=Hustlers"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "manjits-wharf",
@@ -3958,7 +4444,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866488,151.201781&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866488,151.201781&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866488,151.201781&q=Manjits%20Wharf"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ace-hotel-sydney-good-chemistry-coffee",
@@ -4006,7 +4493,8 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "fortress-sydney",
@@ -4054,7 +4542,8 @@
       },
       "google_rating": 4.7,
       "google_reviews": 2200,
-      "google_reviews_label": "2.2k"
+      "google_reviews_label": "2.2k",
+      "city": "sydney"
     },
     {
       "id": "old-town-hk-barangaroo",
@@ -4122,7 +4611,8 @@
       "match_terms": [
         "Old Town Hong Kong Cuisine",
         "Old Town Hong Kong Cuisine"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "alberto-s-lounge",
@@ -4181,7 +4671,8 @@
       ],
       "watch_out": "Intimate, cramped seating and high noise volume during peak dinner hours",
       "recent_review_summary": "Diners rave about the buzzy trattoria energy, bold handmade pastas, Negronis, and desserts, calling the snug noisy room part of its charm.",
-      "price": "$$$"
+      "price": "$$$",
+      "city": "sydney"
     },
     {
       "id": "anita-gelato",
@@ -4228,7 +4719,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "belles-hot-chicken-barangaroo",
@@ -4276,7 +4768,8 @@
       },
       "google_rating": 4.1,
       "google_reviews": 2800,
-      "google_reviews_label": "2.8k"
+      "google_reviews_label": "2.8k",
+      "city": "sydney"
     },
     {
       "id": "malibu-sydney",
@@ -4323,7 +4816,8 @@
           "platform": "x",
           "url": "https://x.com/hughphan_/status/2127541016232362394"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "osteria-luna",
@@ -4354,9 +4848,15 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "sources": [
+        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -4367,7 +4867,9 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868989,151.209002&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868989,151.209002&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868989,151.209002&q=Osteria%20Luna"
-      }
+      },
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "pellegrino-2000",
@@ -4406,9 +4908,9 @@
       "cuisine": "French & Italian",
       "tiktok_buzz": "Surry Hills retro Roman pasta hotspot famous across Sydney TikTok & IG.",
       "sources": [
-        "x",
+        "instagram",
         "tiktok",
-        "instagram"
+        "x"
       ],
       "creators": [
         {
@@ -4425,6 +4927,11 @@
           "handle": "@eatwithbebe",
           "platform": "tiktok",
           "url": ""
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.5,
@@ -4439,7 +4946,74 @@
       ],
       "watch_out": "Very hard to snag a reservation (book weeks ahead) and tightly packed subterranean seating",
       "recent_review_summary": "Guests praise the soulful pasta dishes, addictive truffle-butter focaccia, and buzzy neighborhood charm, noting reservations disappear almost instantly.",
-      "price": "$$$"
+      "price": "$$$",
+      "hot_30d": true,
+      "city": "sydney"
+    },
+    {
+      "id": "bottega-coco",
+      "canonical_name": "Bottega Coco",
+      "name": "Bottega Coco",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Steak & Bistro",
+      "cuisine": "French & Italian",
+      "neighborhood": "Barangaroo",
+      "address": "Shop 1, 300 Barangaroo Ave, Barangaroo NSW 2000",
+      "lat": -33.86506,
+      "lng": 151.20224,
+      "dist_km": 1.15,
+      "walk_min": 18,
+      "transit_label": "8m Uber / 18m walk",
+      "tips": "Grand Barangaroo Italian restaurant, patisserie, and wine room walkable from ICC. Verified on First Table for 50% off early food bills.",
+      "handles": [],
+      "sources": [
+        "first_table",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@broadsheet_syd",
+          "platform": "instagram"
+        }
+      ],
+      "google_rating": 4.6,
+      "google_reviews": 3600,
+      "google_reviews_label": "3.6k",
+      "sentiment_score": 94,
+      "sentiment_label": "Top Rated Deal",
+      "pros": [
+        "4.6★ across 3.6k Google reviews",
+        "First Table 50% off food"
+      ],
+      "watch_out": "Lively large room at peak dinner",
+      "recent_review_summary": "Highly rated for wood-fired pizzas, handmade pastas, tiramisu, and polished Barangaroo dining.",
+      "price": "$$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.865060,151.202240",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865060,151.202240&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.865060,151.202240&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.865060,151.202240&q=Bottega%20Coco",
+        "tiktok_search": "https://www.tiktok.com/search?q=Bottega%20Coco%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Bottega%20Coco%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bottega%20Coco%20Shop%201%2C%20300%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Bottega Coco",
+        "Bottega Coco"
+      ],
+      "deal": {
+        "platforms": [
+          "first_table"
+        ],
+        "badge": "First Table · 50% Off Food",
+        "detail": "Verified on First Table Sydney (50% off food bill on early/late sittings).",
+        "url": "https://www.firsttable.com.au/sydney"
+      },
+      "booking_provider": "Bottega Coco",
+      "booking_url": "https://www.bottegacoco.com.au/",
+      "city": "sydney"
     },
     {
       "id": "jimmys-falafel",
@@ -4484,7 +5058,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866748,151.207301&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866748,151.207301&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866748,151.207301&q=Jimmy%27s%20Falafel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "spice-alley",
@@ -4552,7 +5127,8 @@
       ],
       "watch_out": "Gets crowded and competitive for communal tables on Friday/Saturday nights; cashless payment across stalls",
       "recent_review_summary": "Diners love the buzzing lantern-lit courtyard and variety of affordable Asian street food vendors, making it an easy crowd-pleaser for indecisive groups.",
-      "price": "$"
+      "price": "$",
+      "city": "sydney"
     },
     {
       "id": "bourke-street-bakery",
@@ -4599,7 +5175,8 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "mamuki-bake-bar",
@@ -4646,7 +5223,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "zushi",
@@ -4693,7 +5271,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "fishbowl",
@@ -4740,7 +5319,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "pool-club-at-ivy",
@@ -4787,7 +5367,8 @@
           "platform": "x",
           "url": "https://x.com/cminehan/status/2127282546887250284"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "jibbi",
@@ -4834,7 +5415,8 @@
           "platform": "x",
           "url": "https://x.com/ptuls/status/2126974570330780089"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "keg-and-brew-hotel",
@@ -4883,7 +5465,74 @@
       },
       "google_rating": 4.3,
       "google_reviews": 2500,
-      "google_reviews_label": "2.5k"
+      "google_reviews_label": "2.5k",
+      "city": "sydney"
+    },
+    {
+      "id": "lotus-barangaroo",
+      "canonical_name": "Lotus Barangaroo",
+      "name": "Lotus Barangaroo",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Asian & Chinatown",
+      "cuisine": "Chinese & Cantonese",
+      "neighborhood": "Barangaroo",
+      "address": "Shop 8/9, Wulugul Walk, Barangaroo NSW 2000",
+      "lat": -33.86368,
+      "lng": 151.20121,
+      "dist_km": 1.29,
+      "walk_min": 21,
+      "transit_label": "9m Uber / 21m walk",
+      "tips": "Waterfront modern Chinese & handmade dumplings walking distance from ICC. Book early sittings on First Table for 50% off the food bill.",
+      "handles": [],
+      "sources": [
+        "first_table",
+        "instagram"
+      ],
+      "creators": [
+        {
+          "handle": "@concreteplayground",
+          "platform": "instagram"
+        }
+      ],
+      "google_rating": 4.5,
+      "google_reviews": 2200,
+      "google_reviews_label": "2.2k",
+      "sentiment_score": 92,
+      "sentiment_label": "First Table Pick",
+      "pros": [
+        "harbourfront handmade dumplings",
+        "50% off food on First Table"
+      ],
+      "watch_out": "Book First Table slot ahead for 2-4 guests",
+      "recent_review_summary": "Diners praise the lively Wulugul Walk harbour setting, delicate prawn dumplings, and group banquets.",
+      "price": "$$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.863680,151.201210",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863680,151.201210&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863680,151.201210&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.863680,151.201210&q=Lotus%20Barangaroo",
+        "tiktok_search": "https://www.tiktok.com/search?q=Lotus%20Barangaroo%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Lotus%20Barangaroo%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Lotus%20Barangaroo%20Shop%208/9%2C%20Wulugul%20Walk%2C%20Barangaroo%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Lotus Barangaroo",
+        "Lotus Barangaroo"
+      ],
+      "deal": {
+        "platforms": [
+          "first_table",
+          "eatclub"
+        ],
+        "badge": "First Table 50% + EatClub",
+        "detail": "Verified on First Table Sydney (50% off food bill on early-bird sittings for 2-4 diners).",
+        "url": "https://www.firsttable.com.au/sydney/barangaroo"
+      },
+      "booking_provider": "Lotus / First Table",
+      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/",
+      "city": "sydney"
     },
     {
       "id": "lune-croissanterie",
@@ -4950,7 +5599,8 @@
       ],
       "watch_out": "Long queues and steep pricing ($15+ for specialty pastries) leave many reviewers feeling the hype overshoots value",
       "recent_review_summary": "Reviews are noticeably split between fans praising the technical lamination precision and skeptics frustrated by long waits and high prices relative to Sydney's local bakeries.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "the-meat-wine-co",
@@ -4997,7 +5647,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "bar-copains",
@@ -5035,6 +5686,7 @@
       ],
       "cuisine": "Pubs & Wine Bars",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -5042,6 +5694,11 @@
           "handle": "@Ladybumblebee37",
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "google_rating": 4.5,
@@ -5056,7 +5713,9 @@
       ],
       "watch_out": "Intimate Surry Hills room fills up fast for dinner; best enjoyed sharing small plates with wine",
       "recent_review_summary": "Locals love the relaxed yet electric atmosphere, genuinely friendly service, sharp wine list, and inventive savory snacks on Albion Street.",
-      "price": "$$$"
+      "price": "$$$",
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "loulou-boulangerie",
@@ -5122,7 +5781,8 @@
       ],
       "watch_out": "Busy weekday commuter rushes and some diners find grab-and-go pricing steep compared to the 4.3-rated Milsons Point original",
       "recent_review_summary": "Office workers and pastry fans praise the Parisian charm, crisp croissants, and rotisserie baguettes at Petit Loulou Martin Place, with occasional pushback on CBD pricing.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "chophouse",
@@ -5169,7 +5829,8 @@
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127598561097581055"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "dean-and-nancy-on-22",
@@ -5215,7 +5876,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866447,151.211577&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866447,151.211577&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866447,151.211577&q=Dean%20%26%20Nancy%20on%2022"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "flour-stone",
@@ -5281,7 +5943,8 @@
       ],
       "watch_out": "Tiny Woolloomooloo storefront built for grab-and-go rather than lingering sit-down brunch",
       "recent_review_summary": "Reviewers almost universally adore the panna cotta lamington, cakes, and flaky pastries, calling it one of Sydney's essential artisan bakeries.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "golden-century-crown-sydney",
@@ -5341,7 +6004,8 @@
       ],
       "watch_out": "Sharp luxury-casino sticker shock on everyday Cantonese staples and mixed early diner feedback compared to the beloved old Sussex St original",
       "recent_review_summary": "While critics welcome the return of signature XO pipis and live seafood in a luxe harbourfront room, many Google reviewers report sticker shock over steep Crown pricing and uneven value.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "theeca",
@@ -5380,6 +6044,7 @@
       ],
       "cuisine": "Coffee & Brunch",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -5387,8 +6052,15 @@
           "handle": "@raealisa",
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
-      ]
+      ],
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "alfie-s",
@@ -5458,7 +6130,8 @@
       "recent_review_summary": "Patrons praise Alfie's as an approachable, buzzing Liquid & Larder steakhouse delivering sharp cuts, rich sides, and fast service without Bistecca's booking wall.",
       "price": "$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.alfiessydney.com.au/"
+      "booking_url": "https://www.alfiessydney.com.au/",
+      "city": "sydney"
     },
     {
       "id": "mapo",
@@ -5505,7 +6178,8 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "banksia-bakehouse",
@@ -5564,7 +6238,8 @@
       ],
       "watch_out": "Very limited seating (mainly takeaway for CBD office crowds) and premium pastry prices",
       "recent_review_summary": "Customers consistently praise the pastry artistry, crisp pies, and inventive sweet creations at Grosvenor Place, calling it one of the CBD's most reliable bakery stops.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "humble-bakery",
@@ -5633,7 +6308,74 @@
       "match_terms": [
         "Humble Bakery",
         "Humble Bakery"
-      ]
+      ],
+      "city": "sydney"
+    },
+    {
+      "id": "brasserie-1930",
+      "canonical_name": "Brasserie 1930",
+      "name": "Brasserie 1930 (Capella)",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Steak & Bistro",
+      "cuisine": "Steakhouse & Grill",
+      "neighborhood": "Sydney CBD",
+      "address": "Capella Sydney, 35 Bridge St, Sydney NSW 2000",
+      "lat": -33.86375,
+      "lng": 151.21045,
+      "dist_km": 1.61,
+      "walk_min": 26,
+      "transit_label": "10m Uber / 26m walk",
+      "tips": "Heritage Capella Sydney grand brasserie serving wood-fired steaks and seafood. Featured on First Table & EatClub for off-peak dining deals.",
+      "handles": [],
+      "sources": [
+        "first_table",
+        "eatclub"
+      ],
+      "creators": [
+        {
+          "handle": "@broadsheet_syd",
+          "platform": "instagram"
+        }
+      ],
+      "google_rating": 4.5,
+      "google_reviews": 620,
+      "google_reviews_label": "620",
+      "sentiment_score": 93,
+      "sentiment_label": "Luxury Deal",
+      "pros": [
+        "Capella heritage dining room",
+        "First Table & EatClub listed"
+      ],
+      "watch_out": "Smart-casual dress code",
+      "recent_review_summary": "Guests applaud the glamorous sandstone architecture, wood-fired meats, and fine-dining service.",
+      "price": "$$$$",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.863750,151.210450",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863750,151.210450&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863750,151.210450&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.863750,151.210450&q=Brasserie%201930%20%28Capella%29",
+        "tiktok_search": "https://www.tiktok.com/search?q=Brasserie%201930%20%28Capella%29%20Sydney%20food",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Brasserie%201930%20%28Capella%29%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Brasserie%201930%20%28Capella%29%20Capella%20Sydney%2C%2035%20Bridge%20St%2C%20Sydney%20NSW%202000%20reviews"
+      },
+      "match_terms": [
+        "Brasserie 1930",
+        "Brasserie 1930 (Capella)"
+      ],
+      "deal": {
+        "platforms": [
+          "first_table",
+          "eatclub"
+        ],
+        "badge": "First Table + EatClub",
+        "detail": "Verified on First Table Sydney (50% off early sittings) and EatClub CBD.",
+        "url": "https://www.firsttable.com.au/sydney"
+      },
+      "booking_provider": "Capella / SevenRooms",
+      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930",
+      "city": "sydney"
     },
     {
       "id": "neptunes-grotto",
@@ -5664,9 +6406,15 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
       ],
       "sources": [
+        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -5678,7 +6426,9 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863253,151.210911&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863253,151.210911&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.863253,151.210911&q=Neptune%27s%20Grotto"
-      }
+      },
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "bouillon-l-entrecôte",
@@ -5717,6 +6467,7 @@
       ],
       "cuisine": "French & Italian",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -5724,8 +6475,15 @@
           "handle": "@justiinqin",
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
-      ]
+      ],
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "cafe-sydney",
@@ -5769,7 +6527,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862250,151.210850&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.862250,151.210850&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.862250,151.210850&q=Cafe%20Sydney"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "armorica",
@@ -5808,6 +6567,7 @@
       ],
       "cuisine": "French & Italian",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -5815,8 +6575,15 @@
           "handle": "@justiinqin",
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://vt.tiktok.com/ZS95yNMb8mx7T-CoYDP/"
         }
-      ]
+      ],
+      "hot_30d": true,
+      "city": "sydney"
     },
     {
       "id": "city-extra",
@@ -5860,7 +6627,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.861359,151.210719&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.861359,151.210719&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.861359,151.210719&q=City%20Extra"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "yulli-s",
@@ -5907,7 +6675,8 @@
           "platform": "x",
           "url": "https://x.com/yawnxyz/status/2127676607875993921"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "fouratefive",
@@ -5954,7 +6723,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "the-australian-the-rocks",
@@ -6001,7 +6771,8 @@
           "platform": "x",
           "url": "https://x.com/cminehan/status/2127282546887250284"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "artificer",
@@ -6048,7 +6819,8 @@
           "platform": "x",
           "url": "https://x.com/ptuls/status/2126974570330780089"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "shadow-baking",
@@ -6120,7 +6892,8 @@
       ],
       "watch_out": "Limited morning hours and popular pastries frequently sell out early in the day",
       "recent_review_summary": "Pastry obsessives rave about the crisp laminated layers and playful nostalgic Australian flavors, urging visitors to arrive early before sell-outs.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "pancakes-on-the-rocks",
@@ -6164,7 +6937,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.858469,151.208298&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.858469,151.208298&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.858469,151.208298&q=Pancakes%20on%20the%20Rocks"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "porteño",
@@ -6224,7 +6998,8 @@
       ],
       "watch_out": "Steep price point, heavily meat-centric menu with limited vegetarian options, and busy weekend bookings",
       "recent_review_summary": "Meat lovers celebrate the theatrical wood-fire grill, tender dry-aged cuts, and deeply flavored sides paired with a strong South American wine list.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "6head",
@@ -6284,7 +7059,8 @@
       ],
       "watch_out": "Very high tourist-waterfront price tag; some locals feel you pay extra for the Circular Quay view",
       "recent_review_summary": "Diners rave about the sweeping harbour views, generous shareable steaks like the tomahawk, and attentive celebration-worthy service.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "harrys-cafe-de-wheels",
@@ -6329,7 +7105,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869254,151.221182&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869254,151.221182&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869254,151.221182&q=Harry%27s%20Cafe%20de%20Wheels"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "jinius",
@@ -6376,7 +7153,8 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "iki-dining",
@@ -6423,7 +7201,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "cho-cho-san",
@@ -6469,7 +7248,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "the-apollo",
@@ -6516,7 +7296,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "el-jannah",
@@ -6562,7 +7343,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "ooshman-waterloo",
@@ -6611,7 +7393,8 @@
       },
       "google_rating": 4.6,
       "google_reviews": 800,
-      "google_reviews_label": "800"
+      "google_reviews_label": "800",
+      "city": "sydney"
     },
     {
       "id": "tokyo-lamington",
@@ -6658,7 +7441,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "saint-peter",
@@ -6724,7 +7508,8 @@
       ],
       "watch_out": "Destination fine-dining price tag and requires booking well in advance",
       "recent_review_summary": "Diners widely celebrate Josh Niland's flagship as one of Australia's most original fine-dining rooms, praising its flawless seafood aging and deeply knowledgeable staff.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "fiore-bread",
@@ -6771,7 +7556,8 @@
           "platform": "x",
           "url": "https://x.com/musevisits/status/2126924764887560425"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "hearthe",
@@ -6838,7 +7624,8 @@
       ],
       "watch_out": "Out in Stanmore (short Uber/train from ICC) and weekend pastry trays can thin out by early afternoon",
       "recent_review_summary": "Visitors enjoy Christopher The's imaginative use of native Australian botanicals in delicate cakes and pastries alongside a relaxed Inner West cafe vibe.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "the-grounds-of-alexandria",
@@ -6885,7 +7672,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "frangos",
@@ -6931,7 +7719,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "algorithm",
@@ -6978,7 +7767,8 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "the-shop-wine-bar",
@@ -7025,7 +7815,8 @@
           "platform": "x",
           "url": "https://x.com/dysontom/status/2127707735907299696"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "north-bondi-rsl",
@@ -7084,7 +7875,8 @@
       ],
       "watch_out": "Food is straightforward pub-bistro fare rather than gourmet, and visitors must bring photo ID to sign in at reception",
       "recent_review_summary": "Reviewers unanimously call the Bondi Beach balcony view world-class for sunset beers, treating the casual club bistro meals as a solid bonus to the million-dollar outlook.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "little-l-s",
@@ -7143,7 +7935,8 @@
       ],
       "watch_out": "Very casual grab-and-go joint with mixed Google scores during slammed sunny beach weekends",
       "recent_review_summary": "Locals and beachgoers treat Little L's as a reliable old-school North Bondi burger fix after a swim, though peak-summer rushes can stretch wait times.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "cafe-crop",
@@ -7190,7 +7983,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "butter-boy",
@@ -7237,7 +8031,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "dolce-bakehouse-gelato",
@@ -7283,119 +8078,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
-    },
-    {
-      "id": "gumshara-ramen",
-      "canonical_name": "Gumshara Ramen",
-      "name": "Gumshara Ramen",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Asian & Chinatown",
-      "cuisine": "Japanese",
-      "neighborhood": "Haymarket / Chinatown",
-      "address": "9 Kimber Ln, Haymarket NSW 2000",
-      "lat": -33.87881,
-      "lng": 151.20369,
-      "dist_km": 0.54,
-      "walk_min": 9,
-      "transit_label": "9m walk from ICC",
-      "tips": "Cult Haymarket ramen famous across FoodTok for its ultra-thick, collagen-rich pork-bone tonkotsu broth just minutes from ICC.",
-      "handles": [],
-      "sources": [
-        "tiktok",
-        "instagram"
       ],
-      "creators": [
-        {
-          "handle": "@sydneyfoodboy",
-          "platform": "tiktok"
-        }
-      ],
-      "google_rating": 4.3,
-      "google_reviews": 2800,
-      "google_reviews_label": "2.8k",
-      "sentiment_score": 90,
-      "sentiment_label": "Cult Ramen",
-      "pros": [
-        "richest tonkotsu broth in Sydney",
-        "steps from ICC"
-      ],
-      "watch_out": "Extremely rich and heavy broth",
-      "recent_review_summary": "Ramen purists hail the thick, gravy-like pork bone broth and garlic tonkotsu as a Sydney institution.",
-      "price": "$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.878810,151.203690",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878810,151.203690&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878810,151.203690&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.878810,151.203690&q=Gumshara%20Ramen",
-        "tiktok_search": "https://www.tiktok.com/search?q=Gumshara%20Ramen%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Gumshara%20Ramen%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gumshara%20Ramen%209%20Kimber%20Ln%2C%20Haymarket%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Gumshara Ramen",
-        "Gumshara Ramen"
-      ]
-    },
-    {
-      "id": "emperors-garden-bakery",
-      "canonical_name": "Emperor's Garden Cakes & Bakery",
-      "name": "Emperor's Garden Cakes & Bakery",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Desserts & Pastries",
-      "cuisine": "Bakery & Croissants",
-      "neighborhood": "Haymarket / Chinatown",
-      "address": "96-100 Hay St, Haymarket NSW 2000",
-      "lat": -33.87924,
-      "lng": 151.20395,
-      "dist_km": 0.6,
-      "walk_min": 10,
-      "transit_label": "10m walk from ICC",
-      "tips": "Chinatown TikTok rite of passage next door to Ho Jiak: join the fast-moving window queue for piping-hot custard cream puffs.",
-      "handles": [],
-      "sources": [
-        "tiktok",
-        "instagram"
-      ],
-      "creators": [
-        {
-          "handle": "@sydneyfoodboy",
-          "platform": "tiktok"
-        },
-        {
-          "handle": "@eatwithbebe",
-          "platform": "tiktok"
-        }
-      ],
-      "google_rating": 4.2,
-      "google_reviews": 1800,
-      "google_reviews_label": "1.8k",
-      "sentiment_score": 88,
-      "sentiment_label": "Chinatown Icon",
-      "pros": [
-        "hot custard puffs from window",
-        "8m walk from ICC"
-      ],
-      "watch_out": "Cash/card window queue; grab and eat hot",
-      "recent_review_summary": "Beloved Haymarket fixture where visitors queue daily for freshly piped warm custard cream puffs.",
-      "price": "$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.879240,151.203950",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879240,151.203950&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.879240,151.203950&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.879240,151.203950&q=Emperor%27s%20Garden%20Cakes%20%26%20Bakery",
-        "tiktok_search": "https://www.tiktok.com/search?q=Emperor%27s%20Garden%20Cakes%20%26%20Bakery%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Emperor%27s%20Garden%20Cakes%20%26%20Bakery%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Emperor%27s%20Garden%20Cakes%20%26%20Bakery%2096-100%20Hay%20St%2C%20Haymarket%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Emperor's Garden Cakes & Bakery",
-        "Emperor's Garden Cakes & Bakery"
-      ]
+      "city": "sydney"
     },
     {
       "id": "bar-morris",
@@ -7451,76 +8135,8 @@
       "match_terms": [
         "Bar Morris",
         "Bar Morris"
-      ]
-    },
-    {
-      "id": "chat-thai-haymarket",
-      "canonical_name": "Chat Thai Haymarket",
-      "name": "Chat Thai Haymarket",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Asian & Chinatown",
-      "cuisine": "Malaysian & SE Asian",
-      "neighborhood": "Haymarket / Thai Town",
-      "address": "20 Campbell St, Haymarket NSW 2000",
-      "lat": -33.87912,
-      "lng": 151.20638,
-      "dist_km": 0.76,
-      "walk_min": 12,
-      "transit_label": "12m walk from ICC",
-      "tips": "Sydney's flagship late-night Thai Town institution on Campbell St. Order som dtum, boat noodles, and Thai sweets from the front window.",
-      "handles": [],
-      "sources": [
-        "tiktok",
-        "instagram",
-        "deal"
       ],
-      "creators": [
-        {
-          "handle": "@eatwithbebe",
-          "platform": "tiktok"
-        },
-        {
-          "handle": "@broadsheet_syd",
-          "platform": "instagram"
-        }
-      ],
-      "google_rating": 4.3,
-      "google_reviews": 4600,
-      "google_reviews_label": "4.6k",
-      "sentiment_score": 90,
-      "sentiment_label": "Late-Night Staple",
-      "pros": [
-        "open late (rare in Sydney)",
-        "authentic Bangkok street dishes"
-      ],
-      "watch_out": "Prime-time queues move steadily",
-      "recent_review_summary": "Long-standing Sydney Thai favorite praised for punchy salads, curries, and vibrant Thai Town energy.",
-      "price": "$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.879120,151.206380",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879120,151.206380&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.879120,151.206380&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.879120,151.206380&q=Chat%20Thai%20Haymarket",
-        "tiktok_search": "https://www.tiktok.com/search?q=Chat%20Thai%20Haymarket%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Chat%20Thai%20Haymarket%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Chat%20Thai%20Haymarket%2020%20Campbell%20St%2C%20Haymarket%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Chat Thai Haymarket",
-        "Chat Thai Haymarket"
-      ],
-      "deal": {
-        "platforms": [
-          "eatclub"
-        ],
-        "badge": "EatClub · Haymarket",
-        "detail": "Featured on EatClub Haymarket for live off-peak percentage-off offers at the original Campbell St dining room.",
-        "url": "https://eatclub.com.au/sydney/haymarket"
-      },
-      "booking_provider": "Chat Thai",
-      "booking_url": "https://www.chatthai.com.au/"
+      "city": "sydney"
     },
     {
       "id": "bellucci-cucina",
@@ -7576,7 +8192,8 @@
       "match_terms": [
         "Bellucci Cucina",
         "Bellucci Cucina"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "tiva-sydney",
@@ -7632,63 +8249,8 @@
       "match_terms": [
         "Tiva",
         "Tiva"
-      ]
-    },
-    {
-      "id": "sydney-common",
-      "canonical_name": "Sydney Common",
-      "name": "Sydney Common",
-      "category": "Steak & Bistro",
-      "cuisine": "Steakhouse & Grill",
-      "neighborhood": "Sydney CBD",
-      "address": "161 Elizabeth St, Sydney NSW 2000",
-      "lat": -33.8712,
-      "lng": 151.2097,
-      "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
-      "price": "$$$",
-      "google_rating": 4.5,
-      "google_reviews": 520,
-      "google_reviews_label": "520",
-      "sentiment_score": 89,
-      "sentiment_label": "Highly Rated",
-      "pros": [
-        "Hyde Park dining room views",
-        "wood-fired steaks & seafood",
-        "active EatClub CBD partner"
       ],
-      "sources": [
-        "instagram",
-        "deal"
-      ],
-      "instagram_handle": "sydneycommonrestaurant",
-      "deal": {
-        "platforms": [
-          "eatclub"
-        ],
-        "badge": "EatClub Partner",
-        "detail": "Featured on EatClub Sydney CBD for off-peak wood-fired dining discounts.",
-        "url": "https://eatclub.com.au/sydney/cbd"
-      },
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
-      "booking_provider": "EatClub",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "dist_km": 1.02,
-      "walk_min": 14,
-      "transit_label": "14m walk from ICC",
-      "handles": [],
-      "creators": [],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871200,151.209700&travelmode=walking",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
-      },
-      "match_terms": [
-        "Sydney Common",
-        "Sydney Common"
-      ]
+      "city": "sydney"
     },
     {
       "id": "nel-restaurant",
@@ -7746,71 +8308,8 @@
         "url": "https://www.firsttable.com.au/sydney"
       },
       "booking_provider": "NEL Reservations",
-      "booking_url": "https://nelrestaurant.com.au/"
-    },
-    {
-      "id": "bottega-coco",
-      "canonical_name": "Bottega Coco",
-      "name": "Bottega Coco",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Steak & Bistro",
-      "cuisine": "French & Italian",
-      "neighborhood": "Barangaroo",
-      "address": "Shop 1, 300 Barangaroo Ave, Barangaroo NSW 2000",
-      "lat": -33.86506,
-      "lng": 151.20224,
-      "dist_km": 1.15,
-      "walk_min": 18,
-      "transit_label": "8m Uber / 18m walk",
-      "tips": "Grand Barangaroo Italian restaurant, patisserie, and wine room walkable from ICC. Verified on First Table for 50% off early food bills.",
-      "handles": [],
-      "sources": [
-        "first_table",
-        "instagram"
-      ],
-      "creators": [
-        {
-          "handle": "@broadsheet_syd",
-          "platform": "instagram"
-        }
-      ],
-      "google_rating": 4.6,
-      "google_reviews": 3600,
-      "google_reviews_label": "3.6k",
-      "sentiment_score": 94,
-      "sentiment_label": "Top Rated Deal",
-      "pros": [
-        "4.6★ across 3.6k Google reviews",
-        "First Table 50% off food"
-      ],
-      "watch_out": "Lively large room at peak dinner",
-      "recent_review_summary": "Highly rated for wood-fired pizzas, handmade pastas, tiramisu, and polished Barangaroo dining.",
-      "price": "$$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.865060,151.202240",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865060,151.202240&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.865060,151.202240&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.865060,151.202240&q=Bottega%20Coco",
-        "tiktok_search": "https://www.tiktok.com/search?q=Bottega%20Coco%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Bottega%20Coco%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Bottega%20Coco%20Shop%201%2C%20300%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Bottega Coco",
-        "Bottega Coco"
-      ],
-      "deal": {
-        "platforms": [
-          "first_table"
-        ],
-        "badge": "First Table · 50% Off Food",
-        "detail": "Verified on First Table Sydney (50% off food bill on early/late sittings).",
-        "url": "https://www.firsttable.com.au/sydney"
-      },
-      "booking_provider": "Bottega Coco",
-      "booking_url": "https://www.bottegacoco.com.au/"
+      "booking_url": "https://nelrestaurant.com.au/",
+      "city": "sydney"
     },
     {
       "id": "balcon-by-tapavino",
@@ -7866,259 +8365,8 @@
       "match_terms": [
         "Balcon by Tapavino",
         "Balcon by Tapavino"
-      ]
-    },
-    {
-      "id": "lotus-barangaroo",
-      "canonical_name": "Lotus Barangaroo",
-      "name": "Lotus Barangaroo",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Asian & Chinatown",
-      "cuisine": "Chinese & Cantonese",
-      "neighborhood": "Barangaroo",
-      "address": "Shop 8/9, Wulugul Walk, Barangaroo NSW 2000",
-      "lat": -33.86368,
-      "lng": 151.20121,
-      "dist_km": 1.29,
-      "walk_min": 21,
-      "transit_label": "9m Uber / 21m walk",
-      "tips": "Waterfront modern Chinese & handmade dumplings walking distance from ICC. Book early sittings on First Table for 50% off the food bill.",
-      "handles": [],
-      "sources": [
-        "first_table",
-        "instagram"
       ],
-      "creators": [
-        {
-          "handle": "@concreteplayground",
-          "platform": "instagram"
-        }
-      ],
-      "google_rating": 4.5,
-      "google_reviews": 2200,
-      "google_reviews_label": "2.2k",
-      "sentiment_score": 92,
-      "sentiment_label": "First Table Pick",
-      "pros": [
-        "harbourfront handmade dumplings",
-        "50% off food on First Table"
-      ],
-      "watch_out": "Book First Table slot ahead for 2-4 guests",
-      "recent_review_summary": "Diners praise the lively Wulugul Walk harbour setting, delicate prawn dumplings, and group banquets.",
-      "price": "$$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.863680,151.201210",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863680,151.201210&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863680,151.201210&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.863680,151.201210&q=Lotus%20Barangaroo",
-        "tiktok_search": "https://www.tiktok.com/search?q=Lotus%20Barangaroo%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Lotus%20Barangaroo%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Lotus%20Barangaroo%20Shop%208/9%2C%20Wulugul%20Walk%2C%20Barangaroo%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Lotus Barangaroo",
-        "Lotus Barangaroo"
-      ],
-      "deal": {
-        "platforms": [
-          "first_table",
-          "eatclub"
-        ],
-        "badge": "First Table 50% + EatClub",
-        "detail": "Verified on First Table Sydney (50% off food bill on early-bird sittings for 2-4 diners).",
-        "url": "https://www.firsttable.com.au/sydney/barangaroo"
-      },
-      "booking_provider": "Lotus / First Table",
-      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/"
-    },
-    {
-      "id": "brasserie-1930",
-      "canonical_name": "Brasserie 1930",
-      "name": "Brasserie 1930 (Capella)",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Steak & Bistro",
-      "cuisine": "Steakhouse & Grill",
-      "neighborhood": "Sydney CBD",
-      "address": "Capella Sydney, 35 Bridge St, Sydney NSW 2000",
-      "lat": -33.86375,
-      "lng": 151.21045,
-      "dist_km": 1.61,
-      "walk_min": 26,
-      "transit_label": "10m Uber / 26m walk",
-      "tips": "Heritage Capella Sydney grand brasserie serving wood-fired steaks and seafood. Featured on First Table & EatClub for off-peak dining deals.",
-      "handles": [],
-      "sources": [
-        "first_table",
-        "eatclub"
-      ],
-      "creators": [
-        {
-          "handle": "@broadsheet_syd",
-          "platform": "instagram"
-        }
-      ],
-      "google_rating": 4.5,
-      "google_reviews": 620,
-      "google_reviews_label": "620",
-      "sentiment_score": 93,
-      "sentiment_label": "Luxury Deal",
-      "pros": [
-        "Capella heritage dining room",
-        "First Table & EatClub listed"
-      ],
-      "watch_out": "Smart-casual dress code",
-      "recent_review_summary": "Guests applaud the glamorous sandstone architecture, wood-fired meats, and fine-dining service.",
-      "price": "$$$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.863750,151.210450",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863750,151.210450&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863750,151.210450&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.863750,151.210450&q=Brasserie%201930%20%28Capella%29",
-        "tiktok_search": "https://www.tiktok.com/search?q=Brasserie%201930%20%28Capella%29%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Brasserie%201930%20%28Capella%29%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Brasserie%201930%20%28Capella%29%20Capella%20Sydney%2C%2035%20Bridge%20St%2C%20Sydney%20NSW%202000%20reviews"
-      },
-      "match_terms": [
-        "Brasserie 1930",
-        "Brasserie 1930 (Capella)"
-      ],
-      "deal": {
-        "platforms": [
-          "first_table",
-          "eatclub"
-        ],
-        "badge": "First Table + EatClub",
-        "detail": "Verified on First Table Sydney (50% off early sittings) and EatClub CBD.",
-        "url": "https://www.firsttable.com.au/sydney"
-      },
-      "booking_provider": "Capella / SevenRooms",
-      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930"
-    },
-    {
-      "id": "bills-surry-hills",
-      "canonical_name": "bills Surry Hills",
-      "name": "bills Surry Hills",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Brunch & Bakeries",
-      "cuisine": "Coffee & Brunch",
-      "neighborhood": "Surry Hills",
-      "address": "355 Crown St, Surry Hills NSW 2010",
-      "lat": -33.88425,
-      "lng": 151.21435,
-      "dist_km": 1.69,
-      "walk_min": 27,
-      "transit_label": "10m Uber / 16m transit",
-      "tips": "Birthplace of Sydney's ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.",
-      "handles": [],
-      "sources": [
-        "instagram",
-        "eatclub"
-      ],
-      "creators": [
-        {
-          "handle": "@concreteplayground",
-          "platform": "instagram"
-        }
-      ],
-      "google_rating": 4.3,
-      "google_reviews": 3200,
-      "google_reviews_label": "3.2k",
-      "sentiment_score": 89,
-      "sentiment_label": "Brunch Icon",
-      "pros": [
-        "ricotta hotcakes + honeycomb butter",
-        "EatClub partner"
-      ],
-      "watch_out": "Weekend brunch queues",
-      "recent_review_summary": "Visitors and locals still rate Bill Granger's airy Crown St room for iconic hotcakes and scrambled eggs.",
-      "price": "$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.884250,151.214350",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884250,151.214350&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884250,151.214350&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.884250,151.214350&q=bills%20Surry%20Hills",
-        "tiktok_search": "https://www.tiktok.com/search?q=bills%20Surry%20Hills%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22bills%20Surry%20Hills%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=bills%20Surry%20Hills%20355%20Crown%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
-      },
-      "match_terms": [
-        "bills Surry Hills",
-        "bills Surry Hills"
-      ],
-      "deal": {
-        "platforms": [
-          "eatclub"
-        ],
-        "badge": "EatClub Partner",
-        "detail": "Listed on EatClub Sydney Surry Hills for dynamic off-peak percentage-off offers.",
-        "url": "https://eatclub.com.au/sydney"
-      },
-      "booking_provider": "bills Reservations",
-      "booking_url": "https://www.bills.com.au/sydney/surry-hills"
-    },
-    {
-      "id": "lode-pies-pastries",
-      "canonical_name": "Lode Pies & Pastries",
-      "name": "Lode Pies & Pastries",
-      "rank": null,
-      "tier": "single",
-      "citations": 0,
-      "category": "Brunch & Bakeries",
-      "cuisine": "Bakery & Croissants",
-      "neighborhood": "Surry Hills",
-      "address": "487 Crown St, Surry Hills NSW 2010",
-      "lat": -33.88682,
-      "lng": 151.21398,
-      "dist_km": 1.85,
-      "walk_min": 30,
-      "transit_label": "10m Uber / 17m transit",
-      "tips": "LuMi Dining team's luxury viennoiserie & pies: order the Wagyu beef pie, pork pithivier, and laminated pistachio croissants. Grab-and-go seating.",
-      "handles": [],
-      "sources": [
-        "tiktok",
-        "instagram"
-      ],
-      "creators": [
-        {
-          "handle": "@sydneyfoodboy",
-          "platform": "tiktok"
-        },
-        {
-          "handle": "@broadsheet_syd",
-          "platform": "instagram"
-        }
-      ],
-      "google_rating": 4.6,
-      "google_reviews": 1050,
-      "google_reviews_label": "1.1k",
-      "sentiment_score": 94,
-      "sentiment_label": "Viral Bakery",
-      "pros": [
-        "hyper-laminated pastry",
-        "wagyu beef pie"
-      ],
-      "watch_out": "Very limited seating; premium pricing",
-      "recent_review_summary": "Reviewers rave about the ultra-flaky laminated pies and tarts crafted by the LuMi Dining team.",
-      "price": "$$",
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=-33.886820,151.213980",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886820,151.213980&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886820,151.213980&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.886820,151.213980&q=Lode%20Pies%20%26%20Pastries",
-        "tiktok_search": "https://www.tiktok.com/search?q=Lode%20Pies%20%26%20Pastries%20Sydney%20food",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Lode%20Pies%20%26%20Pastries%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Lode%20Pies%20%26%20Pastries%20487%20Crown%20St%2C%20Surry%20Hills%20NSW%202010%20reviews"
-      },
-      "match_terms": [
-        "Lode Pies & Pastries",
-        "Lode Pies & Pastries"
-      ]
+      "city": "sydney"
     },
     {
       "id": "chinatown-haymarket",
@@ -8175,7 +8423,8 @@
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127230300552090024"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "surry-hills",
@@ -8230,7 +8479,8 @@
           "platform": "x",
           "url": "https://x.com/bradwmorris/status/2127177715384242420"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "darlinghurst",
@@ -8286,7 +8536,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143108815757710"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "newtown-enmore",
@@ -8343,7 +8594,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143108815757710"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "burwood",
@@ -8399,7 +8651,8 @@
           "platform": "x",
           "url": "https://x.com/rayzhudev/status/2127531499436306543"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "thai-town-around-central",
@@ -8446,7 +8699,8 @@
           "platform": "x",
           "url": "https://x.com/rayzhudev/status/2127599201165164730"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "barangaroo",
@@ -8493,7 +8747,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "potts-point",
@@ -8539,7 +8794,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "strathfield",
@@ -8586,7 +8842,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "eastwood",
@@ -8633,7 +8890,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     }
   ]
 }

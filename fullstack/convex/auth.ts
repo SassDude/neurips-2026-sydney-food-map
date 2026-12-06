@@ -16,11 +16,10 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     Password({
       profile(params) {
         const email = validateEmail(params.email);
-        const fallbackName = email.split("@")[0] || "Member";
         const rawName =
           typeof params.name === "string" && params.name.trim()
             ? params.name
-            : fallbackName;
+            : "Member";
         const name = cleanBoundedText(rawName, 80, "Display name", 1);
         return { email, name };
       },

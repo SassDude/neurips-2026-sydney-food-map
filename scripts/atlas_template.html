@@ -862,6 +862,18 @@
       transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
     }
     .ux-pulse-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .city-switcher {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 3px; border-radius: 999px;
+      background: var(--surface-subtle); border: 1px solid var(--line);
+    }
+    .city-btn {
+      border: 0; background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px;
+      font-weight: 700; cursor: pointer; font-family: inherit;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .city-btn.active { background: var(--ink); color: #fff; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -877,17 +889,23 @@
   <header class="topbar">
     <div class="container">
       <div class="topbar-row">
-        <button class="brand-group" id="brandHome" type="button" aria-label="wheresgood.food Home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="7.5" />
-              <circle cx="12" cy="12" r="2.2" fill="#C8286B" stroke="none" />
-              <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" stroke-linecap="round" />
-            </svg>
-          </span>
-          <span class="brand-wordmark">wheresgood<em>.food</em></span>
-          <span class="telemetry-chip">SYD//26 · __SYNCED_LABEL__</span>
-        </button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button class="brand-group" id="brandHome" type="button" aria-label="wheresgood.food Home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="7.5" />
+                <circle cx="12" cy="12" r="2.2" fill="#C8286B" stroke="none" />
+                <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="brand-wordmark">wheresgood<em>.food</em></span>
+            <span class="telemetry-chip" id="telemetryChip">SYD//26 · __SYNCED_LABEL__</span>
+          </button>
+          <div class="city-switcher" id="citySwitcher" role="group" aria-label="Select city">
+            <button type="button" class="city-btn active" data-city="sydney">Sydney</button>
+            <button type="button" class="city-btn" data-city="melbourne">Melbourne</button>
+          </div>
+        </div>
 
         <div class="top-actions">
           <button class="btn" id="openCmdBtn" type="button" title="Quick Command Palette (Cmd+K)">
@@ -1066,10 +1084,10 @@
           <div>
             <span class="hero-kicker">
               <span class="live-pulse-dot" aria-hidden="true"></span>
-              <span>__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__</span>
+              <span id="heroKickerText">__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__</span>
             </span>
-            <h1 class="hero-title">Find where&apos;s actually good in Sydney right now.</h1>
-            <p class="hero-copy">
+            <h1 class="hero-title" id="heroTitle">Find where&apos;s actually good in Sydney right now.</h1>
+            <p class="hero-copy" id="heroCopy">
               Community-cited NeurIPS &amp; local spots, live Sydney opening &amp; busy curves, 5-factor RestaurantBench scoring, on-platform food reels, and 50% off First Table &amp; EatClub deals.
             </p>
           </div>
@@ -1146,7 +1164,7 @@
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
           <div>
             <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent);">wheresgood.food Composite Index (0–100)</div>
-            <h2 class="display" style="margin:4px 0 6px;font-size:21px;font-weight:700;">Sydney RestaurantBench Leaderboard</h2>
+            <h2 class="display" id="benchHeading" style="margin:4px 0 6px;font-size:21px;font-weight:700;">Sydney RestaurantBench Leaderboard</h2>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <span class="badge badge-honey">S · Must Visit (82+)</span>
@@ -1366,10 +1384,10 @@
     <section id="view-deals" class="stack hidden">
       <div class="panel" style="border:1.5px solid var(--matcha);display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--matcha);"><span id="dealPartnerCount">14</span> Verified Sydney EatClub &amp; First Table Partners</div>
+          <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--matcha);"><span id="dealPartnerCount">14</span> <span id="dealPartnerCityLbl">Verified Sydney EatClub &amp; First Table Partners</span></div>
           <span id="refStatusBadge" class="badge badge-matcha-soft">Referral Status</span>
         </div>
-        <h2 class="display" style="margin:0;font-size:21px;font-weight:700;">50% Off First Table &amp; Up to 40% Off EatClub in Sydney</h2>
+        <h2 class="display" id="dealsHeading" style="margin:0;font-size:21px;font-weight:700;">50% Off First Table &amp; Up to 40% Off EatClub in Sydney</h2>
         <p style="margin:0;font-size:12.5px;color:var(--muted);max-width:740px;line-height:1.5;">
           Every deal CTA routes through the active First Table or EatClub referral below. Paste your own personal invite URLs below to override for your group.
         </p>
@@ -1394,17 +1412,17 @@
     <div class="container" style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:20px;">
       <div style="max-width:460px;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <strong class="display" style="font-size:15px;">wheresgood.food · Sydney Atlas</strong>
-          <span class="mono" style="font-size:10.5px;color:var(--muted);">__VENUE_COUNT__ venues · __TOTAL_PINS__ total pins</span>
+          <strong class="display" id="footerTitle" style="font-size:15px;">wheresgood.food · Sydney Atlas</strong>
+          <span class="mono" id="footerMetaCounts" style="font-size:10.5px;color:var(--muted);">__VENUE_COUNT__ venues · __TOTAL_PINS__ total pins</span>
         </div>
-        <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
+        <p id="footerSubcopy" style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
           Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney. Download portable map packs anytime:
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_google_mymaps.kml" download>Full KML</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_top10.kml" download>Top 10 KML</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.csv" download>CSV</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.geojson" download>GeoJSON</a>
+          <a id="footerKmlFull" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_google_mymaps.kml" download>Full KML</a>
+          <a id="footerKmlTop10" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_top10.kml" download>Top 10 KML</a>
+          <a id="footerCsv" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.csv" download>CSV</a>
+          <a id="footerGeo" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.geojson" download>GeoJSON</a>
         </div>
       </div>
 
@@ -1547,8 +1565,19 @@
         <button type="submit" class="btn btn-accent btn-rect">Embed Video &amp; Save Venue</button>
       </form>
       <div id="impStatus" style="margin-top:8px;font-size:12px;font-weight:600;color:var(--accent-ink);"></div>
-      <div style="margin-top:14px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11px;line-height:1.5;">
-        <strong>iPhone 1-Tap Share-Sheet Shortcut:</strong> In Apple Shortcuts, enable &ldquo;Show in Share Sheet (URLs)&rdquo; with 1 action: <em>Get Contents of URL</em> (POST JSON <code>{"url": Shortcut Input}</code>) pointed at your Vercel full-stack deployment <code>/api/parse-social</code>.
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px;">
+        <strong style="font-size:12px;">Batch Paste Links or Import GDPR Export JSON</strong>
+        <textarea id="impBulk" class="search-input" rows="2" placeholder="Paste multiple lines: https://www.tiktok.com/@creator/video/... | Venue Name"></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <button type="button" id="impBulkBtn" class="btn btn-dark btn-rect" style="min-height:32px;padding:4px 10px;">Batch Match</button>
+          <label class="btn" style="min-height:32px;padding:4px 10px;cursor:pointer;">
+            Upload TikTok / IG JSON
+            <input id="impJsonFile" type="file" accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
+      </div>
+      <div style="margin-top:12px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11px;line-height:1.5;">
+        <strong>Sanctioned TikTok / IG Export &amp; CLI Sync:</strong> Export your personal GDPR JSON (<code>user_data_tiktok.json</code> or Instagram <code>saved_collections.json</code>) or batch-import public collections locally with <code>python scripts/sync_from_social.py --collection &lt;URL&gt;</code>.
       </div>
     </div>
   </div>
@@ -1601,9 +1630,104 @@
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
-    const VENUES = __VENUES_JSON__;
-    const TRAILS = __TRAILS_JSON__;
-    const EVENTS_SEED = __EVENTS_JSON__;
+    const DATASETS = {
+      sydney: { venues: __VENUES_JSON__, trails: __TRAILS_JSON__, events: __EVENTS_JSON__ },
+      melbourne: { venues: __MELBOURNE_VENUES_JSON__, trails: __MELBOURNE_TRAILS_JSON__, events: __MELBOURNE_EVENTS_JSON__ }
+    };
+    const CITY_META = {
+      sydney: {
+        slug: 'sydney',
+        name: 'Sydney',
+        chip: 'SYD//26 · __SYNCED_LABEL__',
+        kicker: '__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__',
+        title: "Find where's actually good in Sydney right now.",
+        copy: 'Community-cited NeurIPS & local spots, live Sydney opening & busy curves, 5-factor RestaurantBench scoring, on-platform food reels, and 50% off First Table & EatClub deals.',
+        benchHeading: 'Sydney RestaurantBench Leaderboard',
+        dealPartnerCityLbl: 'Verified Sydney EatClub & First Table Partners',
+        dealsHeading: '50% Off First Table & Up to 40% Off EatClub in Sydney',
+        footerTitle: 'wheresgood.food · Sydney Atlas',
+        footerMeta: '__VENUE_COUNT__ venues · __TOTAL_PINS__ total pins',
+        footerSubcopy: 'Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney. Download portable map packs anytime:',
+        totalCount: __VENUE_COUNT__,
+        multiCount: __MULTI_COUNT__,
+        center: [151.204, -33.8752],
+        hub: { lat: -33.8752, lng: 151.1997 },
+        hubShort: 'ICC',
+        coordStr: '33.8752°S 151.1997°E',
+        tz: 'Australia/Sydney',
+        tzShort: 'AEDT',
+        ftBase: 'https://www.firsttable.com.au/sydney',
+        ecBase: 'https://eatclub.com.au/sydney',
+        exports: {
+          fullKml: 'neurips_2026_sydney_food_google_mymaps.kml',
+          top10Kml: 'neurips_2026_sydney_food_top10.kml',
+          csv: 'neurips_2026_sydney_food.csv',
+          geo: 'neurips_2026_sydney_food.geojson'
+        },
+        areas: [
+          'Darling Harbour / ICC Sydney',
+          'CBD / Barangaroo / Circular Quay',
+          'Haymarket / Chinatown / Ultimo',
+          'Surry Hills / Darlinghurst',
+          'Pyrmont / Glebe',
+          'Newtown / Marrickville / Inner West',
+          'Bondi / Coogee / Eastern Suburbs'
+        ],
+        seedLists: [
+          { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
+          { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] }
+        ]
+      },
+      melbourne: {
+        slug: 'melbourne',
+        name: 'Melbourne',
+        chip: 'MEL//26 · __SYNCED_LABEL__',
+        kicker: '__MELBOURNE_VENUE_COUNT__ MELBOURNE SPOTS · VERIFIED __SYNCED_LABEL__',
+        title: "Find where's actually good in Melbourne right now.",
+        copy: 'CBD laneways, Fitzroy, Collingwood, Carlton, Richmond & Footscray picks, live Melbourne opening & busy curves, 5-factor RestaurantBench scoring, and on-platform TikTok & YouTube food reels.',
+        benchHeading: 'Melbourne RestaurantBench Leaderboard',
+        dealPartnerCityLbl: 'Verified Melbourne EatClub & First Table Partners',
+        dealsHeading: '50% Off First Table & Up to 40% Off EatClub in Melbourne',
+        footerTitle: 'wheresgood.food · Melbourne Atlas',
+        footerMeta: '__MELBOURNE_VENUE_COUNT__ venues · __MELBOURNE_TOTAL_PINS__ total pins',
+        footerSubcopy: 'Open-data Melbourne dining atlas synced from local curated guides and TikTok collections. Download portable map packs anytime:',
+        totalCount: __MELBOURNE_VENUE_COUNT__,
+        multiCount: __MELBOURNE_MULTI_COUNT__,
+        center: [144.969, -37.813],
+        hub: { lat: -37.8183, lng: 144.9671 },
+        hubShort: 'CBD',
+        coordStr: '37.8183°S 144.9671°E',
+        tz: 'Australia/Melbourne',
+        tzShort: 'AEDT',
+        ftBase: 'https://www.firsttable.com.au/melbourne',
+        ecBase: 'https://eatclub.com.au/melbourne',
+        exports: {
+          fullKml: 'melbourne_food_atlas_google_mymaps.kml',
+          top10Kml: 'melbourne_food_atlas_top10.kml',
+          csv: 'melbourne_food_atlas.csv',
+          geo: 'melbourne_food_atlas.geojson'
+        },
+        areas: [
+          'Melbourne CBD / Flinders Lane / Chinatown',
+          'Fitzroy / Gertrude & Brunswick St',
+          'Collingwood / Smith St',
+          'Carlton / Lygon St',
+          'South Yarra / Prahran / South Melbourne',
+          'Richmond / Victoria St (Little Saigon)',
+          'Footscray / Inner West'
+        ],
+        seedLists: [
+          { id: 'seed-melb-top', title: 'Melbourne Consensus Picks & Laneway Icons', desc: 'Most-cited CBD, Fitzroy & Collingwood coffee, pastries, ramen & wine bars.', author: '@wheresgood', vis: 'public', upvotes: 9, ids: [] }
+        ]
+      }
+    };
+    const initUrlParams = new URLSearchParams(window.location.search);
+    const initialCityParam = initUrlParams.get('city');
+    let activeCityKey = initialCityParam === 'melbourne' ? 'melbourne' : 'sydney';
+    let VENUES = DATASETS[activeCityKey].venues;
+    let TRAILS = DATASETS[activeCityKey].trails;
+    let EVENTS_SEED = DATASETS[activeCityKey].events;
+    let SEED_LISTS = CITY_META[activeCityKey].seedLists;
 
     const STYLE_URLS = {
       positron: 'https://tiles.openfreemap.org/styles/positron',
@@ -1616,6 +1740,7 @@
     const DIET_LABELS = { vegetarian:'Veg', halal_friendly:'Halal', gluten_free:'GF', walk_in:'Walk-in', groups_6_plus:'Groups 6+' };
 
     const state = {
+      city: activeCityKey,
       tab: 'timeline',
       socialSub: 'meetups',
       exploreView: 'time',
@@ -1658,11 +1783,6 @@
       refs: JSON.parse(localStorage.getItem('st_refs_v5') || '{"ft":"https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426","ec":"https://links.eatclub.com.au/385HlFmjq3b"}')
     };
 
-    const SEED_LISTS = [
-      { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
-      { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] }
-    ];
-
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function safeHttpUrl(raw) {
       try {
@@ -1672,17 +1792,21 @@
       return null;
     }
     function safeEmbedUrl(raw) {
-      const safe = safeHttpUrl(raw);
-      if (!safe) return null;
-      return /^https:\/\/(?:www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}|www\.tiktok\.com\/embed\/v2\/\d{10,24}|www\.instagram\.com\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?)(?:[?#]|$)/.test(safe)
-        ? safe
-        : null;
+      try {
+        const u = new URL(String(raw ?? '').trim());
+        if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash) return null;
+        const host = u.hostname.toLowerCase();
+        if (host === 'www.youtube-nocookie.com' && /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) return u.toString();
+        if (host === 'www.tiktok.com' && /^\/embed\/v2\/\d{10,24}$/.test(u.pathname)) return u.toString();
+        if (host === 'www.instagram.com' && /^\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?$/.test(u.pathname)) return u.toString();
+      } catch {}
+      return null;
     }
     function safePhotoSrc(raw) {
       const s = String(raw ?? '').trim();
       return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
     }
-    const byId = new Map(VENUES.map(v => [v.id, v]));
+    let byId = new Map(VENUES.map(v => [v.id, v]));
 
     /* Sonner-Style Toast Manager */
     let toastIdSeq = 0;
@@ -1763,13 +1887,14 @@
     }
 
     function getSydneyClock() {
+      const m = CITY_META[state.city];
       try {
-        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: m.tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
         const wd = (parts.find(p => p.type === 'weekday') || {}).value || 'Sun';
         const hr = Number((parts.find(p => p.type === 'hour') || {}).value || 12) % 24;
         const mn = Number((parts.find(p => p.type === 'minute') || {}).value || 0);
         const idx = Math.max(0, DAY_NAMES.findIndex(d => wd.startsWith(d)));
-        return { dayIndex: idx, hourFloat: hr + mn / 60, hourInt: hr, label: `${fmtHour(hr + mn/60)} AEDT` };
+        return { dayIndex: idx, hourFloat: hr + mn / 60, hourInt: hr, label: `${fmtHour(hr + mn/60)} ${m.tzShort}` };
       } catch {
         const d = new Date();
         return { dayIndex: d.getDay(), hourFloat: d.getHours() + d.getMinutes()/60, hourInt: d.getHours(), label: fmtHour(d.getHours()) };
@@ -1876,18 +2001,20 @@
       if (!u) return false;
       const safe = safeHttpUrl(u);
       if (!safe) return false;
-      return !safe.endsWith('firsttable.com.au/sydney') && !safe.endsWith('eatclub.com.au/sydney');
+      return !safe.endsWith('firsttable.com.au/sydney') && !safe.endsWith('eatclub.com.au/sydney') &&
+        !safe.endsWith('firsttable.com.au/melbourne') && !safe.endsWith('eatclub.com.au/melbourne');
     }
     function dealUrl(platform, hubUrl) {
-      const fallbackDefault = platform === 'first_table' ? DEFAULT_FT_REF : DEFAULT_EC_REF;
-      const custom = platform === 'first_table' ? (state.refs.ft || DEFAULT_FT_REF) : (state.refs.ec || DEFAULT_EC_REF);
+      const m = CITY_META[state.city];
+      const fallbackDefault = platform === 'first_table' ? (state.city === 'melbourne' ? m.ftBase : DEFAULT_FT_REF) : (state.city === 'melbourne' ? m.ecBase : DEFAULT_EC_REF);
+      const custom = platform === 'first_table' ? (state.refs.ft || fallbackDefault) : (state.refs.ec || fallbackDefault);
       if (isCustomRef(custom)) return { url: safeHttpUrl(custom) || fallbackDefault, isRef: true };
       return { url: safeHttpUrl(hubUrl) || fallbackDefault, isRef: true };
     }
 
     function getFiltered() {
       const q = state.search.trim().toLowerCase();
-      const origin = state.userLoc || { lat: -33.8752, lng: 151.1997 };
+      const origin = state.userLoc || CITY_META[state.city].hub;
       return VENUES.filter(v => {
         if (v.tier === 'hq') return state.tab === 'map';
         if (state.activeListIds && !state.activeListIds.includes(v.id)) return false;
@@ -1918,7 +2045,7 @@
     }
 
     function cardHtml(v, idx = 0) {
-      const origin = state.userLoc || { lat: -33.8752, lng: 151.1997 };
+      const origin = state.userLoc || CITY_META[state.city].hub;
       const km = haversineKm(origin.lat, origin.lng, v.lat, v.lng);
       const distLbl = km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
       const isSaved = state.saved.has(v.id);
@@ -1926,6 +2053,7 @@
       const os = openStatusFor(v);
       const bench = computeBench(v);
       const handles = (v.handles || []).slice(0, 3);
+      const videoCount = (v.youtube_videos || []).length + (v.tiktok_videos || []).length + (v.instagram_reels || []).length + (state.userMedia[v.id] || []).length;
       const photoBadge = isClosed
         ? '<span class="badge badge-closed">Closed</span>'
         : v.deal
@@ -1961,6 +2089,7 @@
             <div class="vmetrics">
               ${!isClosed && (bench.tier === 'Must Visit' || bench.tier === 'Need to Try') ? `<span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : 'badge-accent'}">${bench.score} · ${bench.grade}</span>` : ''}
               ${v.citations > 0 ? `<span class="badge badge-neutral">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
+              ${videoCount > 0 ? `<span class="badge badge-accent">${videoCount} video${videoCount > 1 ? 's' : ''}</span>` : ''}
               ${v.google_rating ? `<span class="badge badge-honey"><span style="color:var(--honey);display:inline-flex;">${starSvg}</span> ${Number(v.google_rating).toFixed(1)}</span>` : ''}
               <button type="button" data-tried-venue="${esc(v.id)}" class="badge pop-trigger" style="border:1px solid ${state.tried[v.id] ? 'var(--matcha-border)' : 'var(--line)'};background:${state.tried[v.id] ? 'var(--matcha-soft)' : 'var(--surface)'};color:${state.tried[v.id] ? 'var(--matcha-ink)' : 'var(--muted)'};border-radius:6px;padding:2px 7px;cursor:pointer;">${state.tried[v.id] ? '✓ Tried' : '+ Tried'}</button>
             </div>
@@ -1982,23 +2111,83 @@
         </article>`;
     }
 
-    const cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
-    const creatorMap = new Map();
-    VENUES.forEach(v => (v.handles || []).forEach(h => {
-      const list = creatorMap.get(h.handle) || [];
-      if (!list.some(x => x.id === v.id)) list.push(v);
-      creatorMap.set(h.handle, list);
-    }));
-    const sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
+    let cuisines = [];
+    let creatorMap = new Map();
+    let sortedCreators = [];
 
-    const creatorOpts = '<option value="all">Any recommender</option>' + sortedCreators.map(([h, list]) => `<option value="${esc(h)}">${esc(h)} (${list.length})</option>`).join('');
-    document.getElementById('fCreator').innerHTML = creatorOpts;
-    document.getElementById('mfCreator').innerHTML = creatorOpts;
-    document.getElementById('benchCuisineFilter').innerHTML = '<option value="All">All Cuisines</option>' + cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    document.getElementById('tmCuisine').innerHTML = cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    const venueOpts = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`).join('');
-    document.getElementById('mVenue').innerHTML = venueOpts;
-    document.getElementById('impVenue').innerHTML = venueOpts;
+    function rebuildCityIndexes(city) {
+      VENUES = DATASETS[city].venues || [];
+      TRAILS = DATASETS[city].trails || [];
+      EVENTS_SEED = DATASETS[city].events || [];
+      SEED_LISTS = CITY_META[city].seedLists || [];
+      byId = new Map(VENUES.map(v => [v.id, v]));
+      cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
+      creatorMap = new Map();
+      VENUES.forEach(v => (v.handles || []).forEach(h => {
+        const list = creatorMap.get(h.handle) || [];
+        if (!list.some(x => x.id === v.id)) list.push(v);
+        creatorMap.set(h.handle, list);
+      }));
+      sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
+
+      const creatorOpts = '<option value="all">Any recommender</option>' + sortedCreators.map(([h, list]) => `<option value="${esc(h)}">${esc(h)} (${list.length})</option>`).join('');
+      document.getElementById('fCreator').innerHTML = creatorOpts;
+      document.getElementById('mfCreator').innerHTML = creatorOpts;
+      document.getElementById('benchCuisineFilter').innerHTML = '<option value="All">All Cuisines</option>' + cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      document.getElementById('tmCuisine').innerHTML = cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      document.getElementById('tmArea').innerHTML = (CITY_META[city].areas || []).map(a => `<option>${esc(a)}</option>`).join('');
+      const venueOpts = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`).join('');
+      document.getElementById('mVenue').innerHTML = venueOpts;
+      document.getElementById('impVenue').innerHTML = venueOpts;
+    }
+
+    function setCity(nextCity, isInit = false) {
+      const target = CITY_META[nextCity] ? nextCity : 'sydney';
+      state.city = target;
+      if (!isInit) {
+        state.cuisine = 'All';
+        state.creator = 'all';
+        state.activeListIds = null;
+        state.roulettePickId = null;
+        state.azLetter = 'All';
+        try {
+          const u = new URL(window.location.href);
+          if (target === 'melbourne') u.searchParams.set('city', 'melbourne');
+          else u.searchParams.delete('city');
+          window.history.replaceState({}, '', u.toString());
+        } catch {}
+      }
+      rebuildCityIndexes(target);
+      const m = CITY_META[target];
+      document.querySelectorAll('#citySwitcher .city-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.city === target);
+      });
+      document.getElementById('telemetryChip').textContent = m.chip;
+      document.getElementById('heroKickerText').textContent = m.kicker;
+      document.getElementById('heroTitle').textContent = m.title;
+      document.getElementById('heroCopy').textContent = m.copy;
+      document.getElementById('telTotal').textContent = String(m.totalCount);
+      document.getElementById('telMulti').textContent = String(m.multiCount);
+      document.getElementById('benchHeading').textContent = m.benchHeading;
+      document.getElementById('dealPartnerCityLbl').textContent = m.dealPartnerCityLbl;
+      document.getElementById('dealsHeading').textContent = m.dealsHeading;
+      document.getElementById('footerTitle').textContent = m.footerTitle;
+      document.getElementById('footerMetaCounts').textContent = m.footerMeta;
+      document.getElementById('footerSubcopy').textContent = m.footerSubcopy;
+      document.getElementById('footerKmlFull').href = m.exports.fullKml;
+      document.getElementById('footerKmlTop10').href = m.exports.top10Kml;
+      document.getElementById('footerCsv').href = m.exports.csv;
+      document.getElementById('footerGeo').href = m.exports.geo;
+
+      if (map) {
+        map.easeTo({ center: m.center, zoom: 13.1, duration: isInit ? 0 : 480 });
+        updateMapData(getFiltered());
+      }
+      if (!isInit) {
+        renderAll();
+        showToast(`Switched to ${m.name} Atlas`);
+      }
+    }
 
     function renderCuisineStrip() {
       const el = document.getElementById('cuisineStrip');
@@ -2010,6 +2199,7 @@
     let map = null, mapLoaded = false;
 
     function buildGeoJson(list) {
+      const hubShort = CITY_META[state.city].hubShort;
       return {
         type: 'FeatureCollection',
         features: list.map(v => ({
@@ -2019,7 +2209,7 @@
             hot_30d: v.hot_30d ? 1 : 0, is_hq: v.tier === 'hq' ? 1 : 0,
             is_closed: v.business_status === 'CLOSED_PERMANENTLY' ? 1 : 0,
             has_deal: v.deal ? 1 : 0,
-            label: v.tier === 'hq' ? 'ICC' : (v.citations > 0 ? `${v.citations}x` : (v.google_rating ? Number(v.google_rating).toFixed(1) : '1'))
+            label: v.tier === 'hq' ? hubShort : (v.citations > 0 ? `${v.citations}x` : (v.google_rating ? Number(v.google_rating).toFixed(1) : '1'))
           },
           geometry: { type: 'Point', coordinates: [v.lng, v.lat] }
         }))
@@ -2087,7 +2277,7 @@
       map = new maplibregl.Map({
         container: 'vectorMap',
         style: STYLE_URLS[state.mapStyle],
-        center: [151.204, -33.8752],
+        center: CITY_META[state.city].center,
         zoom: 13.1,
         attributionControl: false
       });
@@ -2150,7 +2340,7 @@
             <strong style="font-size:13.5px;">${esc(v.name)}</strong>
           </div>
           <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">
-            ${esc(v.neighborhood)} · ${v.walk_min}m from ICC · <span style="color:${os.open ? 'var(--matcha-ink)' : 'var(--muted)'};font-weight:600;">${esc(os.label)}</span>
+            ${esc(v.neighborhood)} · ${v.walk_min}m from ${esc(CITY_META[state.city].hubShort)} · <span style="color:${os.open ? 'var(--matcha-ink)' : 'var(--muted)'};font-weight:600;">${esc(os.label)}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;">
@@ -2196,8 +2386,10 @@
       const clk = getSydneyClock();
       const bench = computeBench(v);
       const ytVids = v.youtube_videos || [];
+      const ttVids = v.tiktok_videos || [];
+      const igReels = v.instagram_reels || [];
       const customMedia = state.userMedia[v.id] || [];
-      const totalVids = ytVids.length + customMedia.length;
+      const totalVids = ytVids.length + ttVids.length + igReels.length + customMedia.length;
       const reviews = v.featured_reviews || [];
       const verif = state.verifications[v.id];
 
@@ -2322,7 +2514,23 @@
                   <span style="color:var(--muted);white-space:nowrap;">${esc(yt.author)}</span>
                 </div>
               </div>`).join('')}
-            ${customMedia.filter(m => safeEmbedUrl(m.embedUrl)).map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" referrerpolicy="no-referrer" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
+            ${ttVids.filter(tt => safeEmbedUrl(tt.embedUrl)).map(tt => `
+              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);">
+                <iframe src="${esc(safeEmbedUrl(tt.embedUrl))}" title="${esc(tt.caption || v.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <div style="padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;border-top:1px solid var(--line);">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(tt.caption || 'TikTok food pick')}</span>
+                  ${safeHttpUrl(tt.url) ? `<a href="${esc(safeHttpUrl(tt.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;white-space:nowrap;">${esc(tt.author || '@tiktok')} ↗</a>` : `<span style="color:var(--muted);white-space:nowrap;">${esc(tt.author || '@tiktok')}</span>`}
+                </div>
+              </div>`).join('')}
+            ${igReels.filter(ig => safeEmbedUrl(ig.embedUrl)).map(ig => `
+              <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);">
+                <iframe src="${esc(safeEmbedUrl(ig.embedUrl))}" title="${esc(ig.caption || v.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:0;display:block;" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <div style="padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;border-top:1px solid var(--line);">
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(ig.caption || 'Instagram Reel')}</span>
+                  ${safeHttpUrl(ig.url) ? `<a href="${esc(safeHttpUrl(ig.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;white-space:nowrap;">${esc(ig.author || 'Instagram')} ↗</a>` : `<span style="color:var(--muted);white-space:nowrap;">${esc(ig.author || 'Instagram')}</span>`}
+                </div>
+              </div>`).join('')}
+            ${customMedia.filter(m => safeEmbedUrl(m.embedUrl)).map(m => `<iframe src="${esc(safeEmbedUrl(m.embedUrl))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:460px;border:1px solid var(--line);border-radius:12px;" allow="encrypted-media; picture-in-picture"></iframe>`).join('')}
             <form id="sheetEmbedForm" style="display:flex;gap:6px;">
               <input id="sheetEmbedUrl" type="url" required class="search-input" placeholder="Paste TikTok /video/ID or IG /reel/CODE..." />
               <button type="submit" class="btn btn-dark btn-rect">Embed</button>
@@ -2617,22 +2825,22 @@
       document.getElementById('dealPartnerCount').textContent = dealVenues.length;
       document.getElementById('matchSummary').textContent = `${nonHq.length} / ${totalNonHq}`;
       document.getElementById('matchSummaryMob').textContent = `${nonHq.length} spots`;
-      document.getElementById('applyMobFiltersBtn').textContent = `Show ${nonHq.length} Sydney Spots`;
+      document.getElementById('applyMobFiltersBtn').textContent = `Show ${nonHq.length} ${CITY_META[state.city].name} Spots`;
 
       // Animated Telemetry Strip & Map HUD Clock
       document.getElementById('telOpenNow').textContent = openNowCount;
       document.getElementById('telDeals').textContent = dealVenues.length;
       const pct = Math.max(0.08, Math.min(1, openNowCount / Math.max(1, totalVenues.length)));
       document.getElementById('telOpenBar').style.transform = `scaleX(${pct.toFixed(3)})`;
-      document.getElementById('mapHudClock').textContent = `33.8752°S 151.1997°E · ${getSydneyClock().label}`;
+      document.getElementById('mapHudClock').textContent = `${CITY_META[state.city].coordStr} · ${getSydneyClock().label}`;
 
       const ftMain = dealUrl('first_table');
       const ecMain = dealUrl('eatclub');
       document.getElementById('ftMeetupRefBtn').href = ftMain.url;
       document.getElementById('ftDealBtn').href = ftMain.url;
-      document.getElementById('ftDealBtn').textContent = ftMain.isRef ? 'First Table · Host Referral Active' : 'Browse First Table Sydney';
+      document.getElementById('ftDealBtn').textContent = ftMain.isRef ? 'First Table · Host Referral Active' : `Browse First Table ${CITY_META[state.city].name}`;
       document.getElementById('ecDealBtn').href = ecMain.url;
-      document.getElementById('ecDealBtn').textContent = ecMain.isRef ? 'EatClub · Host Referral Active' : 'Browse EatClub Sydney';
+      document.getElementById('ecDealBtn').textContent = ecMain.isRef ? 'EatClub · Host Referral Active' : `Browse EatClub ${CITY_META[state.city].name}`;
       const refBadge = document.getElementById('refStatusBadge');
       if (ftMain.isRef || ecMain.isRef) {
         refBadge.textContent = 'Host Referral Active';
@@ -2694,14 +2902,15 @@
           ctxEl.textContent = `Showing all ${nonHq.length} matching spots`;
           document.getElementById('timelineBuckets').innerHTML = nonHq.length
             ? `<div class="grid-3">${nonHq.map((v, i) => cardHtml(v, i)).join('')}</div>`
-            : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters. Try turning off Open Now or resetting filters.</div>';
+            : `<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No ${CITY_META[state.city].name} spots match your active filters. Try turning off Open Now or resetting filters.</div>`;
         } else {
-          ctxEl.textContent = 'Curated by Sydney dining window';
+          ctxEl.textContent = `Curated by ${CITY_META[state.city].name} dining window`;
+          const hubShort = CITY_META[state.city].hubShort;
           const buckets = [
-            { tag: '07:00 – 11:00 AEDT', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & flaky croissants before keynotes', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
-            { tag: '11:30 – 15:00 AEDT', title: 'Quick Lunch Walk (<18m from ICC)', sub: 'Fast dumplings, pork rolls, laksa & seafood', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts'].includes(v.cuisine)).slice(0, 6) },
-            { tag: '18:00 – 22:30 AEDT', title: 'Dinner, Steakhouses & Group Banquets', sub: 'Book-ahead icons & 50% off First Table sittings', items: dining.filter(v => ['Steakhouse & Grill','French & Italian','Chinese & Cantonese','Korean','Japanese'].includes(v.cuisine)).slice(0, 6) },
-            { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Post-poster sweet runs & basement bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) }
+            { tag: '07:00 – 11:00 AEDT', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & flaky croissants', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
+            { tag: '11:30 – 15:00 AEDT', title: `Quick Lunch Walk (<18m from ${hubShort})`, sub: 'Fast dumplings, banh mi, laksa & casual plates', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts'].includes(v.cuisine)).slice(0, 6) },
+            { tag: '18:00 – 22:30 AEDT', title: 'Dinner, Steakhouses & Group Banquets', sub: 'Book-ahead icons & evening favourites', items: dining.filter(v => ['Steakhouse & Grill','French & Italian','Chinese & Cantonese','Korean','Japanese'].includes(v.cuisine)).slice(0, 6) },
+            { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Late sweet runs & cocktail/wine bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) }
           ].filter(b => b.items.length > 0);
           document.getElementById('timelineBuckets').innerHTML = buckets.length ? buckets.map(b => `
             <div>
@@ -2710,7 +2919,7 @@
                 <span style="font-size:12px;color:var(--muted);">${b.sub}</span>
               </div>
               <div class="grid-3">${b.items.map((v, i) => cardHtml(v, i)).join('')}</div>
-            </div>`).join('') : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters.</div>';
+            </div>`).join('') : `<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No ${CITY_META[state.city].name} spots match your active filters.</div>`;
         }
       }
 
@@ -2924,9 +3133,10 @@
 
     function triggerGps() {
       if (!navigator.geolocation) return;
+      const m = CITY_META[state.city];
       navigator.geolocation.getCurrentPosition(
         (p) => { state.userLoc = { lat: p.coords.latitude, lng: p.coords.longitude }; document.getElementById('gpsBtn').classList.add('active'); document.getElementById('gpsBtn').textContent = 'GPS On'; document.getElementById('gpsBtnMob').classList.add('active'); document.getElementById('gpsBtnMob').textContent = 'GPS On'; renderAll(); showToast('Sorting distance from your GPS'); },
-        () => { state.userLoc = { lat: -33.8752, lng: 151.1997 }; renderAll(); showToast('Centered on ICC Sydney'); }
+        () => { state.userLoc = { lat: m.hub.lat, lng: m.hub.lng }; renderAll(); showToast(`Centered on ${m.name} ${m.hubShort}`); }
       );
     }
 
@@ -3346,12 +3556,67 @@
       showToast('Joined NeurIPS Week Table Drop');
     };
 
+    function extractStaticExportEntries(text) {
+      const data = JSON.parse(text);
+      const out = [];
+      const walk = (node) => {
+        if (!node) return;
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (typeof node === 'object') {
+          const url = node.Link || node.link || node.url || node.href || node.value;
+          const note = node.Title || node.title || node.name || node.Name || node.caption || '';
+          if (typeof url === 'string' && /tiktok\.com|instagram\.com/i.test(url)) out.push({ url, note });
+          Object.values(node).forEach(walk);
+        }
+      };
+      walk(data);
+      return out.slice(0, 60);
+    }
+
+    function applyStaticSocialBatch(entries) {
+      let matched = 0, cols = 0;
+      const names = [];
+      for (const entry of entries) {
+        const u = (entry.url || '').trim();
+        if (/\/@[^/]+\/collection\//i.test(u) || /vt\.tiktok\.com|vm\.tiktok\.com/i.test(u)) cols += 1;
+        const hay = `${entry.note || ''} ${u}`.toLowerCase();
+        const hit = VENUES.find(v => v.tier !== 'hq' && (
+          hay.includes(v.name.toLowerCase()) ||
+          (v.instagram_handle && hay.includes(v.instagram_handle.replace(/^@/, '').toLowerCase()))
+        ));
+        if (!hit) continue;
+        matched += 1;
+        names.push(hit.name);
+        state.saved.add(hit.id);
+        const emb = parseEmbedUrl(u);
+        if (emb && !(state.userMedia[hit.id] || []).some(m => m.embedUrl === emb.embedUrl)) {
+          state.userMedia[hit.id] = [emb, ...(state.userMedia[hit.id] || [])];
+        }
+      }
+      localStorage.setItem('st_media_v4', JSON.stringify(state.userMedia));
+      localStorage.setItem('st_saved_v4', JSON.stringify(Array.from(state.saved)));
+      document.getElementById('impStatus').textContent = matched
+        ? `Matched & saved ${matched} spots (${names.slice(0, 5).join(', ')}${names.length > 5 ? '...' : ''}).`
+        : (cols ? 'Collection/short links need TikTok user_data_tiktok.json export or Next.js /api/parse-social to resolve.' : 'No venue names matched — add "| Venue Name" after any URL.');
+      renderAll();
+    }
+
+    document.getElementById('citySwitcher').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-city]');
+      if (b) setCity(b.dataset.city);
+    });
+
     document.getElementById('openImportBtn').onclick = () => document.getElementById('importModal').classList.add('open');
     document.getElementById('closeImportModal').onclick = () => document.getElementById('importModal').classList.remove('open');
     document.getElementById('importForm').onsubmit = (e) => {
       e.preventDefault();
+      const rawUrl = document.getElementById('impUrl').value.trim();
       const vid = document.getElementById('impVenue').value;
-      const emb = parseEmbedUrl(document.getElementById('impUrl').value.trim());
+      if (/\/@[^/]+\/collection\//i.test(rawUrl)) {
+        document.getElementById('impStatus').textContent = 'TikTok collections gate their video list behind login — upload your user_data_tiktok.json export below or run scripts/sync_from_social.py --collection.';
+        return;
+      }
+      const emb = parseEmbedUrl(rawUrl);
       if (!emb) { document.getElementById('impStatus').textContent = 'Paste a direct TikTok /video/ID or Instagram /reel/CODE link.'; return; }
       state.userMedia[vid] = [emb, ...(state.userMedia[vid] || [])];
       state.saved.add(vid);
@@ -3362,6 +3627,22 @@
       renderAll();
       showToast('Embedded video & saved spot');
     };
+    document.getElementById('impBulkBtn').onclick = () => {
+      const entries = document.getElementById('impBulk').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
+        const parts = line.split('|');
+        return { url: (parts[0] || '').trim(), note: (parts[1] || '').trim() };
+      });
+      applyStaticSocialBatch(entries);
+    };
+    document.getElementById('impJsonFile').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        applyStaticSocialBatch(extractStaticExportEntries(await f.text()));
+      } catch {
+        document.getElementById('impStatus').textContent = 'Could not parse JSON export. Use user_data_tiktok.json or Instagram saved_collections.json.';
+      }
+    };
 
     document.getElementById('openAccountBtn').onclick = () => {
       document.getElementById('refFT').value = state.refs.ft || '';
@@ -3371,9 +3652,10 @@
     document.getElementById('closeAccountModal').onclick = () => document.getElementById('accountModal').classList.remove('open');
     document.getElementById('refForm').onsubmit = (e) => {
       e.preventDefault();
+      const m = CITY_META[state.city];
       state.refs = {
-        ft: document.getElementById('refFT').value.trim() || 'https://www.firsttable.com.au/sydney',
-        ec: document.getElementById('refEC').value.trim() || 'https://eatclub.com.au/sydney'
+        ft: document.getElementById('refFT').value.trim() || m.ftBase,
+        ec: document.getElementById('refEC').value.trim() || m.ecBase
       };
       localStorage.setItem('st_refs_v5', JSON.stringify(state.refs));
       document.getElementById('refSavedMsg').textContent = 'Saved!';
@@ -3402,14 +3684,14 @@
       showToast('Copied UX test summary');
     };
 
-    // Deep-link support for ?creator=@handle shareable lists
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('creator')) {
-      state.creator = urlParams.get('creator');
+    // Deep-link support for ?city=melbourne and ?creator=@handle shareable lists
+    if (initUrlParams.get('creator')) {
+      state.creator = initUrlParams.get('creator');
       state.exploreView = 'az';
       state.tab = 'timeline';
     }
 
+    setCity(state.city, true);
     initMap();
     setTab(state.tab);
   })();

@@ -1,6 +1,7 @@
+import type { CitySlug } from "./cities";
 import type { Venue } from "./types";
 
-export interface SydneyOpenStatus {
+export interface CityOpenStatus {
   isOpenNow: boolean;
   label: string;
   sublabel: string;
@@ -8,6 +9,8 @@ export interface SydneyOpenStatus {
   dayName: string;
   isVerifiedHours: boolean;
 }
+
+export type SydneyOpenStatus = CityOpenStatus;
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -90,16 +93,21 @@ export function formatHourFloat(h: number): string {
   return mins === 0 ? `${h12}:00 ${ampm}` : `${h12}:${String(mins).padStart(2, "0")} ${ampm}`;
 }
 
-export function getSydneyClock(now: Date = new Date()): {
+export function getCityClock(
+  city: CitySlug = "sydney",
+  now: Date = new Date()
+): {
   dayIndex: number;
   hourFloat: number;
   hourInt: number;
   formattedTime: string;
   dayName: string;
 } {
+  const timeZone = city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
+  const cityLabel = city === "melbourne" ? "Melbourne" : "Sydney";
   try {
     const parts = new Intl.DateTimeFormat("en-AU", {
-      timeZone: "Australia/Sydney",
+      timeZone,
       weekday: "short",
       hour: "2-digit",
       minute: "2-digit",
@@ -113,7 +121,7 @@ export function getSydneyClock(now: Date = new Date()): {
       dayIndex,
       hourFloat: hr + min / 60,
       hourInt: hr,
-      formattedTime: `${formatHourFloat(hr + min / 60)} Sydney`,
+      formattedTime: `${formatHourFloat(hr + min / 60)} ${cityLabel}`,
       dayName: DAY_NAMES[dayIndex]
     };
   } catch {
@@ -123,10 +131,14 @@ export function getSydneyClock(now: Date = new Date()): {
       dayIndex: now.getDay(),
       hourFloat: hr + min / 60,
       hourInt: hr,
-      formattedTime: `${formatHourFloat(hr + min / 60)}`,
+      formattedTime: `${formatHourFloat(hr + min / 60)} ${cityLabel}`,
       dayName: DAY_NAMES[now.getDay()]
     };
   }
+}
+
+export function getSydneyClock(now: Date = new Date()) {
+  return getCityClock("sydney", now);
 }
 
 export function getVenueHoursMeta(venue: Venue) {
@@ -144,11 +156,11 @@ export function getVenueHoursMeta(venue: Venue) {
   return { ...fb, verified: false };
 }
 
-export function getSydneyOpenStatus(
+export function getCityOpenStatus(
   venue: Venue,
   now: Date = new Date()
-): SydneyOpenStatus {
-  const clock = getSydneyClock(now);
+): CityOpenStatus {
+  const clock = getCityClock(venue.city || "sydney", now);
   if (venue.business_status === "CLOSED_PERMANENTLY") {
     return {
       isOpenNow: false,
@@ -220,4 +232,11 @@ export function getSydneyOpenStatus(
     dayName: clock.dayName,
     isVerifiedHours: meta.verified
   };
+}
+
+export function getSydneyOpenStatus(
+  venue: Venue,
+  now: Date = new Date()
+): SydneyOpenStatus {
+  return getCityOpenStatus(venue, now);
 }

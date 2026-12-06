@@ -28,33 +28,33 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://wheresgood.food"),
   title: {
-    default: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
+    default: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     template: "%s | wheresgood.food"
   },
   description:
-    "Find where's actually good in Sydney right now: 156 verified spots, RestaurantBench 0-100 ratings, live opening & busy hours, auto-pulled video reviews, Tried passport, upvotable lists, calendar sync, and 14 First Table & EatClub deals.",
+    "Find where's actually good in Sydney & Melbourne right now: verified restaurants, cafes & bars, RestaurantBench 0-100 ratings, live opening & busy hours, TikTok & YouTube video reviews, Tried passport, upvotable lists, and First Table & EatClub deals.",
   applicationName: "wheresgood.food",
   openGraph: {
     type: "website",
     url: "https://wheresgood.food",
     siteName: "wheresgood.food",
-    title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
+    title: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     description:
-      "156 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
+      "Verified Sydney & Melbourne restaurants, cafes & bars: RestaurantBench scores, live hours, TikTok & YouTube video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
     images: [
       {
         url: "/api/og",
         width: 1200,
         height: 630,
-        alt: "wheresgood.food live Sydney open-now radar preview"
+        alt: "wheresgood.food live Sydney & Melbourne open-now radar preview"
       }
     ]
   },
   twitter: {
     card: "summary_large_image",
-    title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
+    title: "wheresgood.food | Sydney & Melbourne Live Food Atlas · NeurIPS 2026",
     description:
-      "156 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
+      "Verified Sydney & Melbourne spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
     images: ["/api/og"]
   },
   appleWebApp: {

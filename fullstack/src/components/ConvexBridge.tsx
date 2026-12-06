@@ -5,6 +5,8 @@ import { useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import type { CitySlug } from "@/lib/cities";
+import type { CityAtlasBundle } from "@/lib/venues-data";
 import type {
   MeetupItem,
   SnapshotItem,
@@ -12,7 +14,6 @@ import type {
   TriedEntry,
   UserListItem,
   UserProfile,
-  Venue,
   VenueInstagramReel,
   VenueTikTokVideo
 } from "@/lib/types";
@@ -52,10 +53,10 @@ export interface ConvexRuntimeBridge {
   liveRsvpCounts: Record<string, { going: number; interested: number }>;
   liveSnapshots: SnapshotItem[];
   liveTableDrops: TableMatchProfile[];
-  liveTrends: TrendingDiscoveryItem[];
+  liveTrendsByCity: Record<CitySlug, TrendingDiscoveryItem[]>;
   liveCronRuns: CronRunSummary[];
   liveCityVotes: CityVoteSummary;
-  liveCommunityVenues: CommunityVenueRow[];
+  liveCommunityVenuesByCity: Record<CitySlug, CommunityVenueRow[]>;
   onVoteNextCity: (args: {
     citySlug: string;
     clientVoterId?: string;
@@ -119,6 +120,14 @@ export interface ConvexRuntimeBridge {
   onSignOut: () => Promise<boolean>;
 }
 
+export interface ShellProps {
+  datasetsByCity: Record<CitySlug, CityAtlasBundle>;
+  initialCity?: CitySlug;
+  initialSnapshotsByCity: Record<CitySlug, SnapshotItem[]>;
+  initialMatches: TableMatchProfile[];
+  lastSyncedLabel: string;
+}
+
 class QueryErrorBoundary extends React.Component<
   { label: string; children: React.ReactNode },
   { hasError: boolean }
@@ -159,11 +168,13 @@ function AuthProvidersProbe({
 }
 
 function CommunityVenuesProbe({
+  city,
   onChange
 }: {
+  city: CitySlug;
   onChange: (rows: CommunityVenueRow[]) => void;
 }) {
-  const data = useQuery(api.venues.listCommunityVenues, { city: "sydney" });
+  const data = useQuery(api.venues.listCommunityVenues, { city });
   useEffect(() => {
     if (data !== undefined) {
       onChange(data as CommunityVenueRow[]);
@@ -172,18 +183,14 @@ function CommunityVenuesProbe({
   return null;
 }
 
-function ConvexConnectedShell(props: {
-  initialVenues: Venue[];
-  initialMeetups: MeetupItem[];
-  initialSnapshots: SnapshotItem[];
-  initialMatches: TableMatchProfile[];
-  lastSyncedLabel: string;
-}) {
+function ConvexConnectedShell(props: ShellProps) {
   const { signIn, signOut } = useAuthActions();
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
-  const [liveCommunityVenues, setLiveCommunityVenues] = useState<
+  const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
+  const [liveMelbourneCommunityVenues, setLiveMelbourneCommunityVenues] =
+    useState<CommunityVenueRow[]>([]);
 
   const currentUser = useQuery(api.social.currentUser);
   const mySaved = useQuery(api.saved.listMine);
@@ -192,8 +199,11 @@ function ConvexConnectedShell(props: {
   const liveMeetupData = useQuery(api.meetups.listLive);
   const liveSnapshots = useQuery(api.social.listSnapshots);
   const liveDrops = useQuery(api.social.listTableDrops);
-  const liveTrends = useQuery(api.venues.listTrendingDiscoveries, {
+  const liveSydneyTrends = useQuery(api.venues.listTrendingDiscoveries, {
     city: "sydney"
+  });
+  const liveMelbourneTrends = useQuery(api.venues.listTrendingDiscoveries, {
+    city: "melbourne"
   });
   const liveCronRuns = useQuery(api.venues.latestCronRuns);
   const liveCityVotes = useQuery(api.venues.listCityVotes);
@@ -224,13 +234,20 @@ function ConvexConnectedShell(props: {
     liveRsvpCounts: liveMeetupData?.countsByKey ?? {},
     liveSnapshots: (liveSnapshots as SnapshotItem[] | undefined) ?? [],
     liveTableDrops: (liveDrops as TableMatchProfile[] | undefined) ?? [],
-    liveTrends: (liveTrends as TrendingDiscoveryItem[] | undefined) ?? [],
+    liveTrendsByCity: {
+      sydney: (liveSydneyTrends as TrendingDiscoveryItem[] | undefined) ?? [],
+      melbourne:
+        (liveMelbourneTrends as TrendingDiscoveryItem[] | undefined) ?? []
+    },
     liveCronRuns: (liveCronRuns as CronRunSummary[] | undefined) ?? [],
     liveCityVotes: (liveCityVotes as CityVoteSummary | undefined) ?? {
       counts: {},
       nominations: {}
     },
-    liveCommunityVenues,
+    liveCommunityVenuesByCity: {
+      sydney: liveSydneyCommunityVenues,
+      melbourne: liveMelbourneCommunityVenues
+    },
     onVoteNextCity: async (args) => {
       await voteNextCityMut(args);
     },
@@ -375,8 +392,17 @@ function ConvexConnectedShell(props: {
       <QueryErrorBoundary label="social:authProviders">
         <AuthProvidersProbe onChange={setGoogleAuthEnabled} />
       </QueryErrorBoundary>
-      <QueryErrorBoundary label="venues:listCommunityVenues">
-        <CommunityVenuesProbe onChange={setLiveCommunityVenues} />
+      <QueryErrorBoundary label="venues:listCommunityVenues:sydney">
+        <CommunityVenuesProbe
+          city="sydney"
+          onChange={setLiveSydneyCommunityVenues}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="venues:listCommunityVenues:melbourne">
+        <CommunityVenuesProbe
+          city="melbourne"
+          onChange={setLiveMelbourneCommunityVenues}
+        />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>
@@ -384,13 +410,7 @@ function ConvexConnectedShell(props: {
 }
 
 interface ConvexErrorBoundaryProps {
-  fallbackProps: {
-    initialVenues: Venue[];
-    initialMeetups: MeetupItem[];
-    initialSnapshots: SnapshotItem[];
-    initialMatches: TableMatchProfile[];
-    lastSyncedLabel: string;
-  };
+  fallbackProps: ShellProps;
   children: React.ReactNode;
 }
 
@@ -425,7 +445,7 @@ class ConvexErrorBoundary extends React.Component<
           {!this.state.bannerDismissed && (
             <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-3">
               <span>
-                Live cloud sync hit an interruption — showing cached offline Sydney Food Atlas mode.
+                Live cloud sync hit an interruption — showing cached offline Food Atlas mode.
               </span>
               <button
                 type="button"
@@ -444,13 +464,7 @@ class ConvexErrorBoundary extends React.Component<
   }
 }
 
-export function SydneyTableShell(props: {
-  initialVenues: Venue[];
-  initialMeetups: MeetupItem[];
-  initialSnapshots: SnapshotItem[];
-  initialMatches: TableMatchProfile[];
-  lastSyncedLabel: string;
-}) {
+export function SydneyTableShell(props: ShellProps) {
   if (isConvexConfigured()) {
     return (
       <ConvexErrorBoundary fallbackProps={props}>
