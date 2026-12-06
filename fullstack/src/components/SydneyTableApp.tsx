@@ -5,7 +5,9 @@ import type {
   FilterState,
   MeetupItem,
   SnapshotItem,
+  SocialLinks,
   TableMatchProfile,
+  TableMatchState,
   TriedEntry,
   UserListItem,
   UserProfile,
@@ -17,6 +19,8 @@ import type {
 import type { ConvexRuntimeBridge } from "./ConvexBridge";
 import { getSydneyOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
+import { formMatchedTables } from "@/lib/matching";
+import { normalizeSocialLinks } from "@/lib/socials";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
@@ -126,6 +130,9 @@ export function SydneyTableApp({
   const [localSnapshots, setLocalSnapshots] = useState<SnapshotItem[]>([]);
   const [localMatches, setLocalMatches] =
     useState<TableMatchProfile[]>(initialMatches);
+  const [localMatchStates, setLocalMatchStates] = useState<
+    Record<string, TableMatchState>
+  >({});
   const [localTried, setLocalTried] = useState<Record<string, TriedEntry>>({});
   const [localLists, setLocalLists] = useState<UserListItem[]>([]);
   const [localUpvotedIds, setLocalUpvotedIds] = useState<Set<string>>(
@@ -148,6 +155,7 @@ export function SydneyTableApp({
     Record<string, "going" | "interested">
   >({});
   const [localUser, setLocalUser] = useState<UserProfile | null>(null);
+  const [localSocials, setLocalSocials] = useState<SocialLinks>({});
   const [authOpen, setAuthOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -177,6 +185,10 @@ export function SydneyTableApp({
   });
 
   const user = convex?.isLive ? convex.user : localUser;
+  const effectiveSocials = useMemo(
+    () => user?.socials || localSocials,
+    [user, localSocials]
+  );
   const savedIds = useMemo(
     () =>
       convex?.isLive && convex.user ? new Set(convex.savedIds) : localSavedIds,
@@ -225,6 +237,18 @@ export function SydneyTableApp({
     [convex, localMatches]
   );
 
+  const matchStates = useMemo(
+    () => (convex?.isLive ? convex.liveTableMatchStates : localMatchStates),
+    [convex, localMatchStates]
+  );
+
+  const matchedTablesCount = useMemo(
+    () =>
+      formMatchedTables(matches, venues, { persistedStates: matchStates })
+        .tables.length,
+    [matches, venues, matchStates]
+  );
+
   const allLists = useMemo(() => {
     const base = convex?.isLive
       ? [...convex.liveLists, ...SEED_PUBLIC_LISTS]
@@ -263,12 +287,53 @@ export function SydneyTableApp({
       if (rawRefs) setReferralOverrides(JSON.parse(rawRefs));
       const rawRsvp = localStorage.getItem("wg_rsvps");
       if (rawRsvp) setLocalRsvpState(JSON.parse(rawRsvp));
+      const rawMatches = localStorage.getItem("wg_matches_v1");
+      if (rawMatches) setLocalMatches(JSON.parse(rawMatches));
+      const rawMatchStates = localStorage.getItem("wg_match_states_v1");
+      if (rawMatchStates) setLocalMatchStates(JSON.parse(rawMatchStates));
       const rawUser = localStorage.getItem("wg_user");
       if (rawUser) setLocalUser(JSON.parse(rawUser));
+      const rawSocials = localStorage.getItem("wg_profile_socials");
+      if (rawSocials) setLocalSocials(JSON.parse(rawSocials));
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  const handleUpdateProfile = async (updates: {
+    displayName?: string;
+    socials: SocialLinks;
+  }) => {
+    const cleanSocials = normalizeSocialLinks(updates.socials) || {};
+    if (convex?.isLive && convex.user) {
+      await convex.onUpdateProfile({
+        displayName: updates.displayName,
+        socials: cleanSocials
+      });
+      return;
+    }
+    setLocalSocials(cleanSocials);
+    try {
+      localStorage.setItem("wg_profile_socials", JSON.stringify(cleanSocials));
+    } catch {
+      // Ignore
+    }
+    if (localUser) {
+      const nextName = updates.displayName?.trim() || localUser.displayName;
+      const nextUser: UserProfile = {
+        ...localUser,
+        displayName: nextName,
+        handle: `@${nextName.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`,
+        socials: cleanSocials
+      };
+      setLocalUser(nextUser);
+      try {
+        localStorage.setItem("wg_user", JSON.stringify(nextUser));
+      } catch {
+        // Ignore
+      }
+    }
+  };
 
   const persistSaved = (next: Set<string>) => {
     setLocalSavedIds(next);
@@ -598,7 +663,11 @@ export function SydneyTableApp({
     { id: "map", label: "Map", count: filteredVenues.length },
     { id: "bench", label: "Bench" },
     { id: "lists", label: "Lists", count: allLists.length },
-    { id: "match", label: "Drops" },
+    {
+      id: "match",
+      label: "Drops",
+      count: matchedTablesCount > 0 ? matchedTablesCount : undefined
+    },
     { id: "meetups", label: "Meetups", count: meetups.length },
     {
       id: "deals",
@@ -982,15 +1051,82 @@ export function SydneyTableApp({
         {tab === "match" && (
           <TableMatchView
             matches={matches}
+            venues={venues}
             cuisines={cuisines}
+            matchStates={matchStates}
+            calendarEvents={calendarEvents}
+            referralOverrides={referralOverrides}
+            userDisplayName={user?.displayName || "NeurIPS Diner"}
+            userHandle={user?.handle}
+            userSocials={effectiveSocials}
+            onSaveUserSocials={(socials) =>
+              handleUpdateProfile({
+                displayName: user?.displayName,
+                socials
+              })
+            }
+            onOpenProfile={() => setAuthOpen(true)}
             onJoinMatch={async (m) => {
               if (convex?.isLive) {
                 await convex.onJoinTableDrop(m);
               } else {
-                setLocalMatches((prev) => [m, ...prev]);
+                setLocalMatches((prev) => {
+                  const next = [m, ...prev];
+                  try {
+                    localStorage.setItem("wg_matches_v1", JSON.stringify(next));
+                  } catch {
+                    // Ignore
+                  }
+                  return next;
+                });
               }
             }}
-            userDisplayName={user?.displayName || "NeurIPS Diner"}
+            onLeaveMatch={async (profileId) => {
+              if (convex?.isLive) {
+                await convex.onLeaveTableDrop(profileId);
+              } else {
+                setLocalMatches((prev) => {
+                  const next = prev.filter((p) => p.id !== profileId);
+                  try {
+                    localStorage.setItem("wg_matches_v1", JSON.stringify(next));
+                  } catch {
+                    // Ignore
+                  }
+                  return next;
+                });
+              }
+            }}
+            onUpdateMatchState={async (nextState) => {
+              if (convex?.isLive) {
+                await convex.onUpsertTableMatchState(nextState);
+              } else {
+                setLocalMatchStates((prev) => {
+                  const next = { ...prev, [nextState.matchKey]: nextState };
+                  try {
+                    localStorage.setItem(
+                      "wg_match_states_v1",
+                      JSON.stringify(next)
+                    );
+                  } catch {
+                    // Ignore
+                  }
+                  return next;
+                });
+              }
+            }}
+            onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onPublishToMeetups={async (meetup) => {
+              if (convex?.isLive && convex.user) {
+                await convex.onCreateMeetup(meetup);
+              } else {
+                setLocalMeetups((prev) => {
+                  if (prev.some((m) => m.id === meetup.id)) {
+                    return prev.map((m) => (m.id === meetup.id ? meetup : m));
+                  }
+                  return [meetup, ...prev];
+                });
+              }
+            }}
           />
         )}
 
@@ -1126,9 +1262,22 @@ export function SydneyTableApp({
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
+        socials={effectiveSocials}
         onPasswordAuth={convex?.onPasswordAuth}
+        onUpdateProfile={handleUpdateProfile}
         onLocalSignIn={(profile) => {
           setLocalUser(profile);
+          if (profile.socials) {
+            setLocalSocials(profile.socials);
+            try {
+              localStorage.setItem(
+                "wg_profile_socials",
+                JSON.stringify(profile.socials)
+              );
+            } catch {
+              // Ignore
+            }
+          }
           try {
             localStorage.setItem("wg_user", JSON.stringify(profile));
           } catch {

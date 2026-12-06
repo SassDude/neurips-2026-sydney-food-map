@@ -7,8 +7,11 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type {
   MeetupItem,
+  SeatRsvpStatus,
   SnapshotItem,
+  SocialLinks,
   TableMatchProfile,
+  TableMatchState,
   TriedEntry,
   UserListItem,
   UserProfile,
@@ -30,6 +33,7 @@ export interface ConvexRuntimeBridge {
   liveRsvpCounts: Record<string, { going: number; interested: number }>;
   liveSnapshots: SnapshotItem[];
   liveTableDrops: TableMatchProfile[];
+  liveTableMatchStates: Record<string, TableMatchState>;
   onToggleSave: (venueId: string) => Promise<void>;
   onUpsertTried: (entry: {
     venueId: string;
@@ -53,6 +57,8 @@ export interface ConvexRuntimeBridge {
   ) => Promise<void>;
   onAddSnapshot: (s: SnapshotItem) => Promise<void>;
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
+  onLeaveTableDrop: (dropId: string) => Promise<void>;
+  onUpsertTableMatchState: (state: TableMatchState) => Promise<void>;
   onAttachMedia: (
     venueId: string,
     payload: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
@@ -69,6 +75,10 @@ export interface ConvexRuntimeBridge {
     password: string;
     displayName?: string;
     flow: "signIn" | "signUp";
+  }) => Promise<void>;
+  onUpdateProfile: (updates: {
+    displayName?: string;
+    socials: SocialLinks;
   }) => Promise<void>;
   onSignOut: () => Promise<void>;
 }
@@ -89,6 +99,7 @@ function ConvexConnectedShell(props: {
   const liveMeetupData = useQuery(api.meetups.listLive);
   const liveSnapshots = useQuery(api.social.listSnapshots);
   const liveDrops = useQuery(api.social.listTableDrops);
+  const liveMatchStatesRaw = useQuery(api.social.listTableMatchStates);
 
   const toggleSaveMut = useMutation(api.saved.toggle);
   const upsertTriedMut = useMutation(api.social.upsertTried);
@@ -98,8 +109,33 @@ function ConvexConnectedShell(props: {
   const toggleRsvpMut = useMutation(api.meetups.toggleRsvp);
   const addSnapshotMut = useMutation(api.social.addSnapshot);
   const joinDropMut = useMutation(api.social.joinTableDrop);
+  const leaveDropMut = useMutation(api.social.leaveTableDrop);
+  const upsertMatchStateMut = useMutation(api.social.upsertTableMatchState);
+  const updateProfileMut = useMutation(api.social.updateMyProfile);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
+
+  const liveTableMatchStates: Record<string, TableMatchState> = {};
+  if (Array.isArray(liveMatchStatesRaw)) {
+    for (const row of liveMatchStatesRaw) {
+      const confirmations: Record<string, SeatRsvpStatus> = {};
+      for (const item of row.confirmations || []) {
+        confirmations[item.profileId] = item.status;
+      }
+      liveTableMatchStates[row.matchKey] = {
+        matchKey: row.matchKey,
+        timeWindow: row.timeWindow,
+        venueId: row.venueId,
+        captainHandle: row.captainHandle,
+        bookingStatus: row.bookingStatus,
+        bookingNote: row.bookingNote,
+        revealedEarly: row.revealedEarly,
+        confirmations,
+        messages: row.messages || [],
+        updatedAt: row.updatedAt
+      };
+    }
+  }
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
@@ -112,6 +148,7 @@ function ConvexConnectedShell(props: {
     liveRsvpCounts: liveMeetupData?.countsByKey ?? {},
     liveSnapshots: (liveSnapshots as SnapshotItem[] | undefined) ?? [],
     liveTableDrops: (liveDrops as TableMatchProfile[] | undefined) ?? [],
+    liveTableMatchStates,
     onToggleSave: async (venueId) => {
       await toggleSaveMut({ venueId });
     },
@@ -173,7 +210,30 @@ function ConvexConnectedShell(props: {
         budgetTier: budget,
         dietary: m.dietary,
         firstTableOptIn: m.firstTableOptIn,
-        vibeNote: m.vibeNote
+        vibeNote: m.vibeNote,
+        socials: m.socials
+      });
+    },
+    onLeaveTableDrop: async (dropId) => {
+      await leaveDropMut({ dropId: dropId as Id<"tableDrops"> });
+    },
+    onUpsertTableMatchState: async (state) => {
+      await upsertMatchStateMut({
+        matchKey: state.matchKey,
+        timeWindow: state.timeWindow,
+        venueId: state.venueId,
+        captainHandle: state.captainHandle,
+        bookingStatus: state.bookingStatus,
+        bookingNote: state.bookingNote,
+        revealedEarly: Boolean(state.revealedEarly),
+        confirmations: Object.entries(state.confirmations).map(
+          ([profileId, status]) => ({
+            profileId,
+            status,
+            updatedAt: state.updatedAt
+          })
+        ),
+        messages: state.messages.slice(-50)
       });
     },
     onAttachMedia: async (venueId, payload) => {
@@ -210,6 +270,12 @@ function ConvexConnectedShell(props: {
         password,
         name: displayName || "",
         flow
+      });
+    },
+    onUpdateProfile: async ({ displayName, socials }) => {
+      await updateProfileMut({
+        displayName,
+        socials
       });
     },
     onSignOut: async () => {

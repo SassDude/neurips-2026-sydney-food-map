@@ -427,7 +427,7 @@
           <button class="nav-btn" data-tab="map" type="button">Map <span class="nav-count" id="cntMap">0</span></button>
           <button class="nav-btn" data-tab="bench" type="button">Bench</button>
           <button class="nav-btn" data-tab="lists" type="button">Lists <span class="nav-count" id="cntLists">0</span></button>
-          <button class="nav-btn" data-tab="match" type="button">Drops</button>
+          <button class="nav-btn" data-tab="match" type="button">Drops <span class="nav-count" id="cntDrops">0</span></button>
           <button class="nav-btn" data-tab="meetups" type="button">Meetups <span class="nav-count" id="cntMeetups">0</span></button>
           <button class="nav-btn" data-tab="deals" type="button">Deals <span class="nav-count" id="cntDeals">0</span></button>
           <button class="nav-btn" data-tab="curators" type="button">Curators <span class="nav-count" id="cntCurators">0</span></button>
@@ -721,11 +721,39 @@
     <!-- VIEW: TIMELEFT-STYLE NEURIPS WEEK TABLE DROPS -->
     <section id="view-match" class="stack hidden">
       <div class="panel">
-        <div style="font-size:11px;font-weight:700;color:var(--rose);">Timeleft-style Conference Drops · Mon Dec 7 - Sat Dec 12 · Secret table revealed 2h prior</div>
-        <h2 style="margin:6px 0 4px;font-size:24px;font-weight:800;">NeurIPS Week Table Drops</h2>
-        <p style="margin:0 0 14px;font-size:12px;color:var(--muted);max-width:650px;line-height:1.5;">
-          Built for 1-week conference visitors: drops run 3 times daily (Coffee, Lunch, Dinner). Tell us what area you are staying in and what you are looking for, and get matched with 3-5 compatible attendees nearby.
-        </p>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--rose);">Timeleft-style Conference Drops · Mon Dec 7 - Sat Dec 12 · Secret table revealed 2h prior</div>
+            <h2 style="margin:6px 0 4px;font-size:24px;font-weight:800;">NeurIPS Week Table Drops</h2>
+            <p style="margin:0 0 12px;font-size:12px;color:var(--muted);max-width:650px;line-height:1.5;">
+              Drops run 3 times daily (Coffee, Lunch, Dinner). Join a slot with your area, cuisines, budget, and dietary needs — compatible attendees group into tables automatically, unlock a matched open Sydney restaurant 2h prior, and coordinate seats, First Table bookings, and check-ins.
+            </p>
+          </div>
+          <button type="button" id="toggleLabBtn" class="btn btn-rect">Test Matching Lab</button>
+        </div>
+
+        <div id="matchLabPanel" class="panel hidden" style="background:#FFFBEB;border-color:#FCD34D;margin-bottom:14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <span class="badge" style="background:#FEF3C7;color:#78350F;border:1px solid #F59E0B;">Sandbox Mode — Local simulation only (live pool untouched)</span>
+              <p style="margin:6px 0 0;font-size:12px;color:#78350F;">Load realistic NeurIPS diner groups to test compatibility grouping, real Sydney venue picks, 2h secret reveals, and dropouts + backfill.</p>
+            </div>
+            <div id="labActiveActions" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="labInjectBtn" class="btn btn-dark btn-rect">+ Simulate Compatible Diner</button>
+              <button type="button" id="labExitBtn" class="btn btn-rect">Exit Sandbox</button>
+            </div>
+          </div>
+          <div id="labScenarioGrid" class="grid-3"></div>
+          <div id="labClockBar" class="hidden" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #FDE68A;font-size:11px;">
+            <strong style="color:#78350F;">Simulated Sydney Clock (for 2h Secret Reveal):</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" data-lab-clock="t4" class="btn">T-4h Sealed</button>
+              <button type="button" data-lab-clock="t1" class="btn">T-1h Auto-Revealed</button>
+              <button type="button" data-lab-clock="now" class="btn">Drop Time</button>
+            </div>
+          </div>
+        </div>
+
         <form id="matchForm" style="display:flex;flex-direction:column;gap:10px;">
           <div class="action-2">
             <input id="tmName" class="search-input" required placeholder="Your name or @handle" />
@@ -741,7 +769,7 @@
             <select id="tmLooking" class="search-input">
               <option>Casual research chat (no pitch decks)</option>
               <option>Founders, AI infra &amp; engineering</option>
-              <option>Foodie deep-dive (split best dishes)</option>
+              <option>Foodie deep-dive (split the best dishes)</option>
               <option>Solo traveller friendly table</option>
               <option>Post-poster late-night bite &amp; drinks</option>
               <option>Quiet 1-on-1 specialty coffee</option>
@@ -776,13 +804,44 @@
               <option>Gluten-free</option>
             </select>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+              <input id="tmFirstTable" type="checkbox" checked />
+              <span>Prefer 50% off First Table / EatClub group booking when available</span>
+            </label>
+            <span id="matchDraftHint" style="font-size:11px;font-weight:600;color:var(--muted);"></span>
+          </div>
+          <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:12px;">Socials &amp; Research Scholar Page (optional · shared with your matched table)</strong>
+              <button type="button" id="toggleDropSocialsBtn" class="btn" style="min-height:26px;padding:3px 9px;font-size:11px;">Add Socials / Scholar Page</button>
+            </div>
+            <div id="dropSocialsFields" class="action-2 hidden">
+              <input id="tmAffil" class="search-input" style="background:#fff;" placeholder="Affiliation / Lab (e.g. Stanford AI Lab)" />
+              <input id="tmScholar" class="search-input" style="background:#fff;" placeholder="Research Scholar URL (Google Scholar / ORCID / OpenReview)" />
+              <input id="tmX" class="search-input" style="background:#fff;" placeholder="X / Twitter handle (@handle)" />
+              <input id="tmGithub" class="search-input" style="background:#fff;" placeholder="GitHub (github.com/handle or @handle)" />
+              <input id="tmLinkedin" class="search-input" style="background:#fff;" placeholder="LinkedIn (linkedin.com/in/handle)" />
+              <input id="tmWeb" class="search-input" style="background:#fff;" placeholder="Website / Hugging Face / Bluesky" />
+            </div>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <input id="tmNote" class="search-input" placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)" />
-            <button type="submit" class="btn btn-dark btn-rect">Join This Drop</button>
+            <button type="submit" id="tmSubmitBtn" class="btn btn-dark btn-rect">Join This Drop</button>
           </div>
         </form>
       </div>
-      <div id="matchList" class="grid-3"></div>
+      <div id="matchedTablesSection" class="stack hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;font-size:16px;font-weight:800;">Matched Dinner &amp; Coffee Tables (<span id="matchedTablesCount">0</span>)</h3>
+          <span id="sandboxModeBadge" class="badge hidden" style="background:#FEF3C7;color:#78350F;">Sandbox Simulation</span>
+        </div>
+        <div id="matchedTablesList" class="stack"></div>
+      </div>
+      <div class="stack">
+        <h3 style="margin:0;font-size:14px;font-weight:800;">Waiting Pool &amp; Open Drop Requests (<span id="waitPoolCount">0</span>)</h3>
+        <div id="matchList" class="grid-3"></div>
+      </div>
     </section>
 
     <!-- VIEW: DEALS -->
@@ -924,20 +983,38 @@
     </div>
   </div>
 
-  <!-- Saved & Referral Settings Modal -->
+  <!-- Saved & Profile Socials + Referral Settings Modal -->
   <div class="modal-wrap" id="accountModal" role="dialog" aria-modal="true">
-    <div class="modal-box">
+    <div class="modal-box" style="max-height:90vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
         <div>
           <span class="script-logo" style="font-size:24px;">wheres.good</span>
-          <h3 style="margin:2px 0 0;font-size:18px;font-weight:800;">Saved Places &amp; Host Referral Links</h3>
+          <h3 style="margin:2px 0 0;font-size:18px;font-weight:800;">Profile Socials, Scholar Page &amp; Referrals</h3>
         </div>
         <button type="button" id="closeAccountModal" class="btn" style="padding:4px 10px;">x</button>
       </div>
       <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;">
-        Saved Places and embeds persist on this device. For cross-device login sync, deploy the Next.js + Supabase app in <code>fullstack/</code>. Configure your personal First Table / EatClub referral links below:
+        Saved Places, profile socials, and research links persist on this device and auto-fill your Table Drops. For cross-device Convex Auth sync, deploy the Next.js app in <code>fullstack/</code>.
       </p>
+      <form id="profileForm" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line);">
+        <strong style="font-size:13px;">Your Profile, Socials &amp; Research Scholar Page</strong>
+        <div class="action-2">
+          <input id="profName" class="search-input" placeholder="Display name" />
+          <input id="profAffil" class="search-input" placeholder="Affiliation / Lab / Company" />
+          <input id="profScholar" class="search-input" placeholder="Google Scholar / Semantic Scholar / ORCID URL" />
+          <input id="profX" class="search-input" placeholder="X / Twitter (@handle)" />
+          <input id="profGithub" class="search-input" placeholder="GitHub (github.com/handle)" />
+          <input id="profLinkedin" class="search-input" placeholder="LinkedIn (linkedin.com/in/handle)" />
+        </div>
+        <input id="profWeb" class="search-input" placeholder="Personal / Lab website, Hugging Face, or Bluesky URL" />
+        <div id="profPreview" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="profSavedMsg" style="font-size:11px;font-weight:600;color:var(--sage);"></span>
+          <button type="submit" class="btn btn-dark btn-rect">Save Profile &amp; Socials</button>
+        </div>
+      </form>
       <form id="refForm" style="display:flex;flex-direction:column;gap:8px;">
+        <strong style="font-size:13px;">Host First Table / EatClub Referral Links</strong>
         <label style="font-size:11px;font-weight:700;">First Table Referral URL
           <input id="refFT" type="url" class="search-input" style="width:100%;margin-top:4px;" placeholder="https://www.firsttable.com.au/invite/your-code" />
         </label>
@@ -999,8 +1076,12 @@
       rsvps: JSON.parse(localStorage.getItem('st_rsvps_v4') || '{}'),
       userMeetups: JSON.parse(localStorage.getItem('st_meetups_v4') || '[]'),
       userMatches: JSON.parse(localStorage.getItem('st_matches_v5') || '[]'),
+      matchStates: JSON.parse(localStorage.getItem('st_match_states_v6') || '{}'),
+      labOpen: false,
+      sandbox: { active: false, scenarioId: null, profiles: [], states: {}, queue: [], nowMs: null },
       userMedia: JSON.parse(localStorage.getItem('st_media_v4') || '{}'),
-      refs: JSON.parse(localStorage.getItem('st_refs_v4') || '{"ft":"","ec":""}')
+      refs: JSON.parse(localStorage.getItem('st_refs_v4') || '{"ft":"","ec":""}'),
+      profile: JSON.parse(localStorage.getItem('wg_profile_v6') || '{"name":"","socials":{}}')
     };
 
     const SEED_LISTS = [
@@ -1058,6 +1139,85 @@
     }
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const socialUtil = (() => {
+      const safeUrl = (raw) => {
+        if (!raw) return '';
+        const t = String(raw).trim();
+        if (!t) return '';
+        const sm = t.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+        if (sm && sm[1].toLowerCase() !== 'http' && sm[1].toLowerCase() !== 'https') return '';
+        if (!sm && (!t.includes('.') || /\s/.test(t))) return '';
+        try {
+          const u = new URL(sm ? t : 'https://' + t);
+          return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') ? u.toString() : '';
+        } catch { return ''; }
+      };
+      const normX = (raw) => {
+        if (!raw) return '';
+        let t = String(raw).trim();
+        if (/^(https?:\/\/)?(www\.)?(x\.com|twitter\.com)\//i.test(t)) {
+          const u = safeUrl(t); if (!u) return '';
+          t = (new URL(u).pathname.split('/').filter(Boolean)[0]) || '';
+        }
+        const c = t.replace(/^@+/, '');
+        return /^[A-Za-z0-9_]{1,20}$/.test(c) ? '@' + c : '';
+      };
+      const normGh = (raw) => {
+        if (!raw) return '';
+        const t = String(raw).trim();
+        if (/^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(t)) return 'https://github.com/' + t.replace(/^@+/, '');
+        const u = safeUrl(t); if (!u) return '';
+        const h = new URL(u).hostname;
+        return (h === 'github.com' || h.endsWith('.github.com')) ? u : '';
+      };
+      const normLi = (raw) => {
+        if (!raw) return '';
+        const t = String(raw).trim();
+        const m = t.match(/^(?:\/?(?:in|company)\/)?@?([A-Za-z0-9_-]{2,100})\/?$/);
+        if (m && !t.includes('.')) return 'https://www.linkedin.com/' + (t.replace(/^\/+/,'').startsWith('company/') ? 'company' : 'in') + '/' + m[1];
+        const u = safeUrl(t); if (!u) return '';
+        const h = new URL(u).hostname;
+        return (h === 'linkedin.com' || h.endsWith('.linkedin.com')) ? u : '';
+      };
+      const normalize = (raw) => {
+        if (!raw) return undefined;
+        const out = {};
+        const aff = String(raw.affiliation || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+        const xh = normX(raw.xHandle);
+        const sch = safeUrl(raw.scholarUrl);
+        const gh = normGh(raw.githubUrl);
+        const li = normLi(raw.linkedinUrl);
+        const web = safeUrl(raw.websiteUrl);
+        if (aff) out.affiliation = aff;
+        if (xh) out.xHandle = xh;
+        if (sch) out.scholarUrl = sch;
+        if (gh) out.githubUrl = gh;
+        if (li) out.linkedinUrl = li;
+        if (web) out.websiteUrl = web;
+        return Object.keys(out).length ? out : undefined;
+      };
+      const badgesHtml = (raw) => {
+        const s = normalize(raw);
+        if (!s) return '';
+        const pills = [];
+        if (s.affiliation) pills.push(`<span class="badge badge-sent">${esc(s.affiliation)}</span>`);
+        if (s.scholarUrl) {
+          const sl = s.scholarUrl.toLowerCase();
+          const lbl = sl.includes('scholar.google.') ? 'Google Scholar' : sl.includes('semanticscholar.org') ? 'Semantic Scholar' : sl.includes('orcid.org') ? 'ORCID' : sl.includes('openreview.net') ? 'OpenReview' : sl.includes('arxiv.org') ? 'arXiv' : 'Scholar';
+          pills.push(`<a href="${esc(s.scholarUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="badge" style="background:#EEF2FF;border:1px solid #C7D2FE;color:#312E81;text-decoration:none;">🎓 ${esc(lbl)}</a>`);
+        }
+        if (s.xHandle) pills.push(`<a href="${esc('https://x.com/' + encodeURIComponent(s.xHandle.slice(1)))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="badge badge-ink" style="text-decoration:none;">${esc(s.xHandle)}</a>`);
+        if (s.githubUrl) pills.push(`<a href="${esc(s.githubUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="badge badge-sent" style="text-decoration:none;">GitHub</a>`);
+        if (s.linkedinUrl) pills.push(`<a href="${esc(s.linkedinUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="badge badge-sent" style="text-decoration:none;">LinkedIn</a>`);
+        if (s.websiteUrl) {
+          const wl = s.websiteUrl.toLowerCase();
+          const wlbl = wl.includes('huggingface.co') ? 'Hugging Face' : wl.includes('bsky.app') ? 'Bluesky' : wl.includes('instagram.com') ? 'Instagram' : 'Website';
+          pills.push(`<a href="${esc(s.websiteUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="badge badge-sent" style="text-decoration:none;">${esc(wlbl)}</a>`);
+        }
+        return pills.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">${pills.join('')}</div>` : '';
+      };
+      return { normalize, badgesHtml };
+    })();
     const byId = new Map(VENUES.map(v => [v.id, v]));
 
     function fmtHour(h) {
@@ -1066,16 +1226,17 @@
       return mn === 0 ? `${h12}:00 ${ap}` : `${h12}:${String(mn).padStart(2,'0')} ${ap}`;
     }
 
-    function getSydneyClock() {
+    function getSydneyClock(atDate) {
+      const target = atDate || new Date();
       try {
-        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+        const parts = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(target);
         const wd = (parts.find(p => p.type === 'weekday') || {}).value || 'Sun';
         const hr = Number((parts.find(p => p.type === 'hour') || {}).value || 12) % 24;
         const mn = Number((parts.find(p => p.type === 'minute') || {}).value || 0);
         const idx = Math.max(0, DAY_NAMES.findIndex(d => wd.startsWith(d)));
         return { dayIndex: idx, hourFloat: hr + mn / 60, hourInt: hr, label: `${fmtHour(hr + mn/60)} Sydney` };
       } catch {
-        const d = new Date();
+        const d = target;
         return { dayIndex: d.getDay(), hourFloat: d.getHours() + d.getMinutes()/60, hourInt: d.getHours(), label: fmtHour(d.getHours()) };
       }
     }
@@ -1122,9 +1283,9 @@
       };
     }
 
-    function openStatusFor(v) {
+    function openStatusFor(v, atDate) {
       if (v.business_status === 'CLOSED_PERMANENTLY') return { open: false, label: 'Permanently closed' };
-      const clk = getSydneyClock(), meta = hoursMetaFor(v);
+      const clk = getSydneyClock(atDate), meta = hoursMetaFor(v);
       const today = meta.schedule[String(clk.dayIndex)] || [];
       const prev = meta.schedule[String((clk.dayIndex + 6) % 7)] || [];
       for (const [s, e] of prev) {
@@ -1871,18 +2032,360 @@
           </div>
         </article>`).join('');
 
-      document.getElementById('matchList').innerHTML = state.userMatches.length ? state.userMatches.map(m => `
-        <div class="panel">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-            <strong>${esc(m.name)}</strong><span class="mono" style="color:var(--rose);">${esc(m.window)}</span>
+      const dropEngine = (() => {
+        const SLOT_ISO = {
+          'Mon Dec 7 · 8:00 AM Coffee Drop': ['2026-12-07T08:00:00+11:00', 'coffee', 60, false],
+          'Mon Dec 7 · 7:00 PM Dinner Drop': ['2026-12-07T19:00:00+11:00', 'dinner', 120, false],
+          'Tue Dec 8 · 12:30 PM Lunch Drop': ['2026-12-08T12:30:00+11:00', 'lunch', 90, false],
+          'Tue Dec 8 · 7:00 PM Dinner Drop': ['2026-12-08T19:00:00+11:00', 'dinner', 120, false],
+          'Wed Dec 9 · 12:30 PM Lunch Drop': ['2026-12-09T12:30:00+11:00', 'lunch', 90, false],
+          'Wed Dec 9 · 7:00 PM Dinner Drop': ['2026-12-09T19:00:00+11:00', 'dinner', 120, false],
+          'Thu Dec 10 · 7:30 PM Late Dinner Drop': ['2026-12-10T19:30:00+11:00', 'dinner', 120, false],
+          'Fri Dec 11 · 5:30 PM First Table 50% Drop': ['2026-12-11T17:30:00+11:00', 'dinner', 120, true],
+          'Sat Dec 12 · 10:00 AM Post-NeurIPS Brunch Drop': ['2026-12-12T10:00:00+11:00', 'brunch', 90, false]
+        };
+        const AREAS = {
+          'Darling Harbour / ICC Sydney': { short: 'Darling Harbour', lat: -33.8752, lng: 151.1997, kw: ['darling harbour','darling square','icc','barangaroo'], adj: ['Haymarket / Chinatown / Ultimo','CBD / Barangaroo / Circular Quay','Pyrmont / Glebe'] },
+          'CBD / Barangaroo / Circular Quay': { short: 'CBD & Barangaroo', lat: -33.8665, lng: 151.2065, kw: ['cbd','barangaroo','circular quay','wynyard','martin place','the rocks'], adj: ['Darling Harbour / ICC Sydney','Haymarket / Chinatown / Ultimo','Surry Hills / Darlinghurst','Pyrmont / Glebe'] },
+          'Haymarket / Chinatown / Ultimo': { short: 'Haymarket / Chinatown', lat: -33.8792, lng: 151.2043, kw: ['haymarket','chinatown','ultimo','darling square','thai town'], adj: ['Darling Harbour / ICC Sydney','CBD / Barangaroo / Circular Quay','Surry Hills / Darlinghurst','Pyrmont / Glebe'] },
+          'Surry Hills / Darlinghurst': { short: 'Surry Hills', lat: -33.8832, lng: 151.2135, kw: ['surry hills','darlinghurst','potts point','paddington','chippendale'], adj: ['CBD / Barangaroo / Circular Quay','Haymarket / Chinatown / Ultimo','Newtown / Marrickville / Inner West'] },
+          'Pyrmont / Glebe': { short: 'Pyrmont / Glebe', lat: -33.8725, lng: 151.1912, kw: ['pyrmont','glebe','blackwattle bay','stanmore'], adj: ['Darling Harbour / ICC Sydney','Haymarket / Chinatown / Ultimo','CBD / Barangaroo / Circular Quay','Newtown / Marrickville / Inner West'] },
+          'Newtown / Marrickville / Inner West': { short: 'Inner West', lat: -33.8981, lng: 151.1782, kw: ['newtown','marrickville','chippendale','stanmore','alexandria'], adj: ['Pyrmont / Glebe','Surry Hills / Darlinghurst'] },
+          'Bondi / Coogee / Eastern Suburbs': { short: 'Eastern Suburbs', lat: -33.8908, lng: 151.2743, kw: ['bondi','north bondi','coogee','paddington','woolloomooloo'], adj: ['Surry Hills / Darlinghurst'] }
+        };
+        const COMP_VIBES = new Set([
+          'Casual research chat (no pitch decks)::Solo traveller friendly table',
+          'Casual research chat (no pitch decks)::Founders, AI infra & engineering',
+          'Foodie deep-dive (split the best dishes)::Post-poster late-night bite & drinks',
+          'Foodie deep-dive (split the best dishes)::Solo traveller friendly table'
+        ]);
+        const budgetLv = (t) => t === '$' ? 1 : t === '$$$' ? 3 : t === '$$$$' ? 4 : 2;
+        const parseSlot = (win) => {
+          const r = SLOT_ISO[win] || ['2026-12-08T19:00:00+11:00', 'dinner', 120, false];
+          const ms = Date.parse(r[0]);
+          const parts = (win || '').split('·');
+          return { timeWindow: win, startsAtIso: r[0], startsAtMs: ms, revealAtMs: ms - 7200000, dateGroup: (parts[0]||'NeurIPS').trim(), timeLabel: (parts[1]||'7:00 PM').replace(/(Coffee|Lunch|Dinner|Late Dinner|First Table 50%|Post-NeurIPS Brunch) Drop/,'').trim() || '7:00 PM', mealType: r[1], duration: r[2], firstTablePref: r[3] };
+        };
+        const normalize = (m, idx) => {
+          const name = m.displayName || m.name || 'Diner';
+          const cuisines = Array.isArray(m.preferredCuisines) ? m.preferredCuisines : (m.cuisine ? [m.cuisine] : ['Malaysian & SE Asian']);
+          return {
+            id: m.id || ('st-' + idx + '-' + name.toLowerCase().replace(/[^a-z0-9]/g,'')),
+            displayName: name,
+            handle: m.handle || ('@' + (name.toLowerCase().replace(/[^a-z0-9]/g,'') || 'diner')),
+            area: m.area || 'Haymarket / Chinatown / Ultimo',
+            lookingFor: m.lookingFor || m.looking || 'Casual research chat (no pitch decks)',
+            preferredCuisines: cuisines,
+            timeWindow: m.timeWindow || m.window || 'Tue Dec 8 · 7:00 PM Dinner Drop',
+            groupSize: Number(m.groupSize || m.size || 4),
+            budgetTier: m.budgetTier || m.budget || '$$',
+            dietary: m.dietary || 'No restrictions',
+            firstTableOptIn: m.firstTableOptIn !== undefined ? Boolean(m.firstTableOptIn) : true,
+            vibeNote: m.vibeNote || m.note || 'In Sydney for NeurIPS week!',
+            socials: socialUtil.normalize(m.socials),
+            createdAt: m.createdAt || (1796500000000 + idx)
+          };
+        };
+        const scorePair = (a, b) => {
+          if (a.id === b.id) return { ok: false, score: 0, blocker: 'Same attendee' };
+          if (a.timeWindow !== b.timeWindow) return { ok: false, score: 0, blocker: 'Different drop time slot' };
+          if (Math.abs(budgetLv(a.budgetTier) - budgetLv(b.budgetTier)) >= 2) return { ok: false, score: 0, blocker: `Budget mismatch (${a.budgetTier} vs ${b.budgetTier})` };
+          if ((a.groupSize === 2) !== (b.groupSize === 2)) return { ok: false, score: 0, blocker: '1-on-1 vs group table preference' };
+          let s = 25;
+          const am = AREAS[a.area];
+          if (a.area === b.area) s += 25; else if (am && am.adj.includes(b.area)) s += 14; else s += 4;
+          const ov = a.preferredCuisines.filter(c => b.preferredCuisines.includes(c)).length;
+          s += ov >= 2 ? 20 : ov === 1 ? 14 : 0;
+          if (a.lookingFor === b.lookingFor) s += 15;
+          else if (COMP_VIBES.has(`${a.lookingFor}::${b.lookingFor}`) || COMP_VIBES.has(`${b.lookingFor}::${a.lookingFor}`)) s += 9;
+          else s += 4;
+          s += budgetLv(a.budgetTier) === budgetLv(b.budgetTier) ? 8 : 3;
+          const dA = a.dietary || 'No restrictions', dB = b.dietary || 'No restrictions';
+          s += (dA === dB || dA === 'No restrictions' || dB === 'No restrictions') ? 5 : ((dA==='Vegan'&&dB==='Vegetarian')||(dA==='Vegetarian'&&dB==='Vegan')) ? 4 : 2;
+          s += (a.firstTableOptIn && b.firstTableOptIn) ? 2 : (!a.firstTableOptIn && !b.firstTableOptIn) ? 1 : 0;
+          const score = Math.min(99, s);
+          return { ok: score >= 55, score, blocker: score < 55 ? `Score ${score}% < 55%` : null };
+        };
+        const pickVenues = (members, timeWindow, limit = 3) => {
+          const spec = parseSlot(timeWindow);
+          const slotDate = new Date(spec.startsAtMs);
+          const areaCounts = new Map();
+          members.forEach(m => areaCounts.set(m.area, (areaCounts.get(m.area) || 0) + 1));
+          const consArea = Array.from(areaCounts.entries()).sort((a,b)=>b[1]-a[1])[0]?.[0] || members[0].area;
+          const am = AREAS[consArea] || AREAS['Darling Harbour / ICC Sydney'];
+          const cCounts = new Map();
+          members.forEach(m => new Set(m.preferredCuisines).forEach(c => cCounts.set(c, (cCounts.get(c)||0)+1)));
+          const rest = Array.from(new Set(members.map(m => m.dietary).filter(d => d && d !== 'No restrictions')));
+          const hasVeg = rest.includes('Vegetarian') || rest.includes('Vegan'), hasHalal = rest.includes('Halal-friendly'), hasGf = rest.includes('Gluten-free');
+          const minB = Math.min(...members.map(m => budgetLv(m.budgetTier)));
+          const ftOk = members.length <= 4 && (members.filter(m => m.firstTableOptIn).length > members.length / 2 || spec.firstTablePref);
+          const cands = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && v.business_status !== 'CLOSED_PERMANENTLY' && v.business_status !== 'CLOSED_TEMPORARILY');
+          return cands.map(v => {
+            let fs = 0, reasons = [], dietSafe = true;
+            const os = openStatusFor(v, slotDate);
+            if (os.open) { fs += 25; reasons.push(`Open at ${spec.timeLabel}`); } else fs -= 40;
+            const morn = v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants';
+            if ((spec.mealType === 'coffee' || spec.mealType === 'brunch') && morn) fs += 5;
+            else if ((spec.mealType === 'coffee' || spec.mealType === 'brunch') && (v.cuisine === 'Steakhouse & Grill' || v.cuisine === 'Pubs & Wine Bars')) fs -= 25;
+            else if (spec.mealType === 'dinner' && (morn || v.cuisine === 'Gelato & Desserts')) fs -= 20;
+            else fs += 5;
+            const cc = cCounts.get(v.cuisine) || 0;
+            if (cc >= 2) { fs += 25; reasons.push(v.cuisine); } else if (cc === 1) { fs += 15; reasons.push(v.cuisine); }
+            const hood = `${v.neighborhood} ${v.address}`.toLowerCase();
+            const dKm = haversineKm(am.lat, am.lng, v.lat, v.lng);
+            if (am.kw.some(k => hood.includes(k)) || dKm <= 1.2) { fs += 20; reasons.push(am.short); }
+            else if (dKm <= 2.5) fs += 12; else fs += 4;
+            const tags = v.dietary_tags || [], hay = `${v.name} ${v.tips || ''}`.toLowerCase();
+            if (hasVeg) { if (tags.includes('vegetarian')) { fs += 20; reasons.push('Veg-friendly'); } else { fs -= (v.cuisine==='Steakhouse & Grill'||v.cuisine==='Seafood & Oysters') ? 35 : 15; dietSafe = false; } }
+            if (hasHalal) { if (tags.includes('halal_friendly')) { fs += 20; reasons.push('Halal-friendly'); } else { fs -= /\b(pork|bacon|ham|prosciutto)\b/.test(hay) ? 25 : 12; dietSafe = false; } }
+            if (hasGf) { if (tags.includes('gluten_free')) { fs += 15; reasons.push('GF'); } else { fs -= 10; dietSafe = false; } }
+            const diff = budgetLv(v.price) - minB;
+            const hasFT = (v.deal?.platforms || []).includes('first_table'), hasEC = (v.deal?.platforms || []).includes('eatclub');
+            if (diff <= 0) fs += diff === 0 ? 15 : 12; else if (diff === 1) fs += (ftOk && hasFT) ? 12 : 2; else fs -= 25;
+            if (ftOk) { if (hasFT) { fs += 15; reasons.push(v.deal.badge); } else if (hasEC) { fs += 12; reasons.push(v.deal.badge); } }
+            if (members.length >= 6 && tags.includes('groups_6_plus')) fs += 8;
+            const benchScore = computeBench(v).score;
+            fs += Math.round(benchScore / 10);
+            return { venue: v, fitScore: fs, benchScore, openAtSlot: os.open, openLabel: os.label, dietarySafe: dietSafe, reasons: reasons.slice(0, 3) };
+          }).sort((a,b) => b.fitScore - a.fitScore || b.benchScore - a.benchScore || a.venue.id.localeCompare(b.venue.id)).slice(0, limit);
+        };
+        const run = (rawProfiles, states, nowMs) => {
+          const profiles = rawProfiles.map(normalize).sort((a,b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+          const buckets = new Map();
+          profiles.forEach(p => { const k = `${p.timeWindow}::${p.groupSize===2?'1':'g'}`; const arr = buckets.get(k) || []; arr.push(p); buckets.set(k, arr); });
+          const tables = [], waiting = [];
+          buckets.forEach((bList) => {
+            const win = bList[0].timeWindow, is1 = bList[0].groupSize === 2, spec = parseSlot(win);
+            const byPId = new Map(bList.map(p => [p.id, p])), assigned = new Set();
+            const statesW = Object.values(states || {}).filter(s => s.timeWindow === win);
+            const decMap = new Map(), avoidPairs = new Set();
+            statesW.forEach(st => {
+              const ents = Object.entries(st.confirmations || {});
+              const ids = ents.map(([id]) => id);
+              ents.forEach(([pid, r]) => {
+                if (r === 'declined') {
+                  const set = decMap.get(pid) || new Set(); set.add(st.matchKey); decMap.set(pid, set);
+                  ids.forEach(oid => { if (oid !== pid) { avoidPairs.add(`${pid}::${oid}`); avoidPairs.add(`${oid}::${pid}`); } });
+                }
+              });
+            });
+            const canJoin = (cand, cur, mKey) => {
+              if (assigned.has(cand.id) || (mKey && decMap.get(cand.id)?.has(mKey))) return { ok: false, avg: 0 };
+              let sum = 0;
+              for (const m of cur) {
+                if (avoidPairs.has(`${cand.id}::${m.id}`)) return { ok: false, avg: 0 };
+                const c = scorePair(m, cand); if (!c.ok) return { ok: false, avg: 0 }; sum += c.score;
+              }
+              return { ok: true, avg: sum / cur.length };
+            };
+            const fill = (init, target, mKey) => {
+              const cur = [...init];
+              while (cur.length < target) {
+                let best = null, bestAvg = -1;
+                for (const c of bList) { const chk = canJoin(c, cur, mKey); if (chk.ok && chk.avg > bestAvg) { bestAvg = chk.avg; best = c; } }
+                if (!best) break;
+                cur.push(best); assigned.add(best.id);
+              }
+              return cur;
+            };
+            const finalize = (members, target, ftCap, mKey, st) => {
+              if (members.length < 2) { members.forEach(m => assigned.delete(m.id)); return; }
+              const picks = pickVenues(members, win, 3);
+              let sel = picks[0] || null;
+              if (st?.venueId) sel = picks.find(p => p.venue.id === st.venueId) || sel;
+              const confs = st?.confirmations || {};
+              const mObjs = members.map((p, idx) => {
+                let sum = 0, cnt = 0;
+                members.forEach(o => { if (o.id !== p.id) { sum += scorePair(p, o).score; cnt++; } });
+                return { profile: p, seat: idx + 1, status: confs[p.id] === 'confirmed' ? 'confirmed' : 'pending', fit: cnt ? Math.round(sum / cnt) : 0 };
+              });
+              const confCount = mObjs.filter(m => m.status === 'confirmed').length;
+              const allConf = mObjs.length >= (is1 ? 2 : 3) && confCount === mObjs.length;
+              const isRevealed = nowMs >= spec.revealAtMs || allConf || Boolean(st?.revealedEarly);
+              const cal = checkCalFree(spec.startsAtMs, spec.duration);
+              const areaCounts = new Map();
+              members.forEach(m => areaCounts.set(m.area, (areaCounts.get(m.area)||0)+1));
+              const consArea = Array.from(areaCounts.entries()).sort((a,b)=>b[1]-a[1])[0][0];
+              const ftApplied = members.length <= 4 && (ftCap || Boolean(sel?.venue.deal?.platforms?.includes('first_table')));
+              const status = st?.bookingStatus === 'booked' ? 'booked' : (confCount >= 2 || allConf) ? 'confirmed' : members.length >= target ? 'full' : members.length >= (is1 ? 2 : 3) ? 'ready' : 'forming';
+              tables.push({ matchKey: mKey, timeWindow: win, spec, targetSeats: target, ftCap, ftApplied, status, members: mObjs, confCount, allConf, isRevealed, selectedVenue: sel, venuePicks: picks, areaShort: AREAS[consArea]?.short || consArea, captainHandle: st?.captainHandle, bookingStatus: st?.bookingStatus || 'unbooked', bookingNote: st?.bookingNote, messages: st?.messages || [], cal, avgFit: Math.round(mObjs.reduce((a,m)=>a+m.fit,0)/mObjs.length) });
+            };
+            statesW.forEach(st => {
+              const active = Object.entries(st.confirmations || {}).filter(([pid, r]) => r !== 'declined' && byPId.has(pid) && !assigned.has(pid)).map(([pid]) => byPId.get(pid)).filter(p => (p.groupSize === 2) === is1);
+              if (!active.length) return;
+              const seed = active[0], ftCap = !is1 && (seed.firstTableOptIn || spec.firstTablePref), target = is1 ? 2 : ftCap ? Math.min(4, Math.max(2, seed.groupSize)) : seed.groupSize >= 6 ? 6 : 4;
+              const ret = [seed]; assigned.add(seed.id);
+              active.slice(1).forEach(x => { if (ret.length < target && canJoin(x, ret, st.matchKey).ok) { ret.push(x); assigned.add(x.id); } });
+              finalize(fill(ret, target, st.matchKey), target, ftCap, st.matchKey, st);
+            });
+            bList.forEach(seed => {
+              if (assigned.has(seed.id)) return;
+              const mKey = `${win}::${seed.id}`;
+              if (decMap.get(seed.id)?.has(mKey)) return;
+              assigned.add(seed.id);
+              const ftCap = !is1 && (seed.firstTableOptIn || spec.firstTablePref), target = is1 ? 2 : ftCap ? Math.min(4, Math.max(2, seed.groupSize)) : seed.groupSize >= 6 ? 6 : 4;
+              finalize(fill([seed], target, mKey), target, ftCap, mKey, states[mKey]);
+            });
+            bList.forEach(p => {
+              if (assigned.has(p.id)) return;
+              const peers = bList.filter(o => o.id !== p.id);
+              let reason = peers.length ? 'All compatible tables full or preference mismatch' : 'First in slot — waiting for 1+ match';
+              if (decMap.get(p.id)?.size) reason = 'Declined / left previous table';
+              else if (peers.length) {
+                const blockers = peers.map(o => scorePair(p, o).blocker).filter(Boolean);
+                if (blockers.length) reason = blockers[0];
+              }
+              waiting.push({ profile: p, reason });
+            });
+          });
+          return { tables, waiting };
+        };
+        const SCENARIOS = [
+          { id: 'haymarket-4', label: '4-Person First Table Dinner', badge: '4/4 Full', nowMs: Date.parse('2026-12-08T15:00:00+11:00'), profiles: [
+            { id: 's1-you', displayName: 'You (Demo)', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Chinese & Cantonese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'RL & agents track — down for laksa.' },
+            { id: 's1-priya', displayName: 'Priya Nair', area: 'Darling Harbour / ICC Sydney', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Japanese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'Safety researcher staying by ICC.' },
+            { id: 's1-marcus', displayName: 'Marcus Chen', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Solo traveller friendly table', preferredCuisines: ['Chinese & Cantonese','Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'Keen to split dumplings & roti.' },
+            { id: 's1-elena', displayName: 'Elena Rostova', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Vietnamese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'Down for early 50% First Table.' }
+          ] },
+          { id: 'forming-waitlist', label: 'Forming + Waitlist Backfill', badge: '2/4 + Waitlist', nowMs: Date.parse('2026-12-08T15:00:00+11:00'), profiles: [
+            { id: 's2-you', displayName: 'You (Demo)', area: 'Surry Hills / Darlinghurst', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['French & Italian','Japanese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's2-mei', displayName: 'Mei Lin', area: 'Surry Hills / Darlinghurst', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['French & Italian','Chinese & Cantonese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: false },
+            { id: 's2-a', displayName: 'Sora Takahashi', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-b', displayName: 'Liam OConnor', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-c', displayName: 'Amina Yusuf', area: 'Darling Harbour / ICC Sydney', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-d', displayName: 'Noah Kim', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+            { id: 's2-wl', displayName: 'Chloe Park (Waitlist)', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true, vibeNote: 'Waitlist ready to backfill any dropout!' }
+          ] },
+          { id: 'dietary-stress', label: 'Dietary & Budget Stress Test', badge: 'Veg/Halal/$$$', nowMs: Date.parse('2026-12-10T18:15:00+11:00'), profiles: [
+            { id: 's3-v1', displayName: 'Tessa Bloom', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Vietnamese','Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$', dietary: 'Vegan', firstTableOptIn: false },
+            { id: 's3-v2', displayName: 'Arjun Mehta', area: 'CBD / Barangaroo / Circular Quay', preferredCuisines: ['Vietnamese','Chinese & Cantonese'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$', dietary: 'Vegetarian', firstTableOptIn: false },
+            { id: 's3-h1', displayName: 'Zayd Al-Mansoor', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'Halal-friendly', firstTableOptIn: true },
+            { id: 's3-h2', displayName: 'Fatima Hassan', area: 'Darling Harbour / ICC Sydney', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'Halal-friendly', firstTableOptIn: true },
+            { id: 's3-st', displayName: 'Victor Sterling', area: 'Bondi / Coogee / Eastern Suburbs', preferredCuisines: ['Steakhouse & Grill'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false }
+          ] }
+        ];
+        return { normalize, scorePair, parseSlot, run, SCENARIOS };
+      })();
+
+      const activeDropProfiles = state.sandbox.active ? state.sandbox.profiles : state.userMatches;
+      const activeDropStates = state.sandbox.active ? state.sandbox.states : state.matchStates;
+      const dropNowMs = (state.sandbox.active && state.sandbox.nowMs) ? state.sandbox.nowMs : Date.now();
+      const matchRun = dropEngine.run(activeDropProfiles, activeDropStates, dropNowMs);
+
+      document.getElementById('cntDrops').textContent = matchRun.tables.length;
+      document.getElementById('toggleLabBtn').textContent = state.sandbox.active ? 'Match Test Lab (Sandbox Active)' : state.labOpen ? 'Close Test Matching Lab' : 'Test Matching Lab';
+      document.getElementById('matchLabPanel').classList.toggle('hidden', !state.labOpen);
+      document.getElementById('labActiveActions').classList.toggle('hidden', !state.sandbox.active);
+      document.getElementById('labClockBar').classList.toggle('hidden', !state.sandbox.active);
+      document.getElementById('tmSubmitBtn').textContent = state.sandbox.active ? 'Add to Sandbox Pool' : 'Join This Drop';
+      document.getElementById('labScenarioGrid').innerHTML = dropEngine.SCENARIOS.map(sc => {
+        const active = state.sandbox.active && state.sandbox.scenarioId === sc.id;
+        return `<button type="button" data-lab-scenario="${esc(sc.id)}" class="panel" style="text-align:left;cursor:pointer;${active ? 'background:var(--ink);color:#fff;border-color:var(--ink);' : 'background:#fff;'}">
+          <div style="font-size:10px;font-weight:800;color:${active ? '#FDE68A' : 'var(--rose)'};">${esc(sc.badge)}</div>
+          <div style="font-size:13px;font-weight:800;margin-top:3px;">${esc(sc.label)}</div>
+        </button>`;
+      }).join('');
+
+      // Draft compatibility preview hint
+      const draftObj = dropEngine.normalize({
+        id: '__draft__',
+        displayName: document.getElementById('tmName').value || 'You',
+        area: document.getElementById('tmArea').value,
+        lookingFor: document.getElementById('tmLooking').value,
+        preferredCuisines: [document.getElementById('tmCuisine').value || 'Malaysian & SE Asian'],
+        timeWindow: document.getElementById('tmWindow').value,
+        groupSize: Number(document.getElementById('tmSize').value || 4),
+        budgetTier: document.getElementById('tmBudget').value,
+        dietary: document.getElementById('tmDietary').value,
+        firstTableOptIn: document.getElementById('tmFirstTable').checked
+      }, 0);
+      const compatCnt = activeDropProfiles.map((p,i)=>dropEngine.normalize(p,i)).filter(p => dropEngine.scorePair(draftObj, p).ok).length;
+      document.getElementById('matchDraftHint').textContent = compatCnt > 0 ? `${compatCnt} compatible attendee(s) in ${draftObj.timeWindow}` : `Open slot — you will seed ${draftObj.timeWindow}`;
+
+      document.getElementById('matchedTablesSection').classList.toggle('hidden', matchRun.tables.length === 0);
+      document.getElementById('matchedTablesCount').textContent = matchRun.tables.length;
+      document.getElementById('sandboxModeBadge').classList.toggle('hidden', !state.sandbox.active);
+      document.getElementById('matchedTablesList').innerHTML = matchRun.tables.map(t => {
+        const v = t.selectedVenue?.venue;
+        const canBookUrl = (t.isRevealed && v) ? (t.ftApplied ? dealUrl('first_table', v.deal?.url).url : (v.booking_url || v.urls.google_maps)) : dealUrl('first_table').url;
+        return `<article class="panel" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:flex-start;">
+            <div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <span class="mono" style="font-size:11px;font-weight:700;color:var(--rose);">${esc(t.timeWindow)}</span>
+                <span class="badge badge-ink">${esc(t.status.toUpperCase())} · ${t.members.length}/${t.targetSeats} seats</span>
+                <span class="badge badge-sage">${t.avgFit}% group match</span>
+                ${state.calEvents.length ? `<span class="badge ${t.cal.free?'badge-sage':'badge-flame-soft'}">${t.cal.free?'Calendar Free':'Busy: '+esc(t.cal.title)}</span>` : ''}
+              </div>
+              <h4 style="margin:4px 0 0;font-size:17px;font-weight:800;">${t.targetSeats===2 ? '1-on-1 '+esc(t.areaShort) : esc(t.areaShort)+' Table for '+t.targetSeats}${t.ftApplied ? ' · 50% First Table Eligible' : ''}</h4>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn" data-tm-captain="${esc(t.matchKey)}">${t.captainHandle ? 'Captain: ' + esc(t.captainHandle) : 'Volunteer Captain'}</button>
+              <a href="${esc(canBookUrl)}" target="_blank" rel="noopener" class="btn btn-sage">${t.ftApplied ? 'Book First Table' : 'Book Venue'}</a>
+              <button type="button" class="btn" data-tm-book="${esc(t.matchKey)}">${t.bookingStatus === 'booked' ? '✓ Booked' : 'Mark Booked'}</button>
+              <button type="button" class="btn" data-tm-ics="${esc(t.matchKey)}">.ics Invite</button>
+              <button type="button" class="btn" data-tm-publish="${esc(t.matchKey)}">Publish to Meetups</button>
+            </div>
           </div>
-          <div style="font-size:11px;margin-bottom:6px;"><strong>Area:</strong> ${esc(m.area)} · <strong>Vibe:</strong> ${esc(m.looking)}</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
-            <span class="badge badge-sent">${esc(m.cuisine)}</span>
-            <span class="badge badge-ink">${esc(m.size)} seats · ${esc(m.budget)} · ${esc(m.dietary)}</span>
+          <div class="action-2">
+            <div class="panel" style="background:var(--paper);display:flex;flex-direction:column;gap:8px;">
+              <strong style="font-size:12px;">Seated Attendees (${t.members.length}/${t.targetSeats})</strong>
+              ${t.members.map(m => `<div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;font-size:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div><strong>${m.seat}. ${esc(m.profile.displayName)}</strong> <span style="color:var(--muted);">(${m.fit}% · ${esc(m.profile.dietary)})</span></div>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn ${m.status==='confirmed'?'btn-sage':''}" style="min-height:28px;padding:3px 8px;font-size:11px;" data-tm-confirm="${esc(t.matchKey)}|${esc(m.profile.id)}">${m.status==='confirmed'?'✓ Confirmed':'Confirm'}</button>
+                    <button type="button" class="btn" style="min-height:28px;padding:3px 8px;font-size:11px;" data-tm-decline="${esc(t.matchKey)}|${esc(m.profile.id)}">Dropout</button>
+                  </div>
+                </div>
+                ${socialUtil.badgesHtml(m.profile.socials)}
+              </div>`).join('')}
+            </div>
+            <div class="panel" style="background:var(--paper);display:flex;flex-direction:column;gap:8px;">
+              ${!t.isRevealed ? `
+                <span class="badge badge-flame-soft">Secret Restaurant Sealed (2h prior lock)</span>
+                <div style="font-size:13px;font-weight:700;">Matched Spot Locked in ${esc(t.areaShort)}</div>
+                ${v ? `<div style="font-size:12px;color:var(--muted);">${esc(v.cuisine)} · ${esc(v.price||'$$')} · Bench ${t.selectedVenue.benchScore}/100 · ${v.walk_min}m from ICC</div>` : ''}
+                <button type="button" class="btn btn-rose btn-rect" data-tm-reveal="${esc(t.matchKey)}">Reveal Secret Table Now</button>
+              ` : v ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge badge-sage">Secret Table Revealed</span><strong style="font-size:11px;">Bench ${t.selectedVenue.benchScore}/100</strong></div>
+                <div style="font-size:16px;font-weight:800;cursor:pointer;color:var(--rose);" data-open-venue="${esc(v.id)}">${esc(v.name)}</div>
+                <div style="font-size:11px;color:var(--muted);">${esc(v.address)} · ${esc(t.selectedVenue.openLabel)}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${t.venuePicks.map((vp, idx) => `<button type="button" class="btn ${vp.venue.id===v.id?'btn-dark':''}" style="font-size:11px;padding:4px 9px;min-height:28px;" data-tm-switch="${esc(t.matchKey)}|${esc(vp.venue.id)}">#${idx+1} ${esc(vp.venue.name)}</button>`).join('')}
+                </div>
+              ` : '<div style="font-size:12px;color:var(--muted);">No venue match found.</div>'}
+            </div>
           </div>
-          <p style="margin:0;font-size:12px;color:var(--muted);">${esc(m.note)}</p>
-        </div>`).join('') : '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;">Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group!</div>';
+          <form data-tm-chat="${esc(t.matchKey)}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <input type="text" class="search-input" style="flex:1;" placeholder="Drop a table check-in note..." />
+            <button type="submit" class="btn btn-dark btn-rect">Send</button>
+            ${t.messages.map(ms => `<span class="badge badge-sent">${esc(ms.authorName)}: ${esc(ms.text)}</span>`).join('')}
+          </form>
+        </article>`;
+      }).join('');
+
+      document.getElementById('waitPoolCount').textContent = matchRun.waiting.length;
+      document.getElementById('matchList').innerHTML = activeDropProfiles.length === 0
+        ? '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;">Zero fake profiles are seeded here. Join a NeurIPS Week Drop above or open Test Matching Lab to simulate multi-person dinner matches!</div>'
+        : matchRun.waiting.length === 0
+          ? '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--sage);font-size:12px;font-weight:700;">Everyone in this pool is currently seated at a matched table!</div>'
+          : matchRun.waiting.map(({ profile: m, reason }) => `
+            <div class="panel">
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                <strong>${esc(m.displayName)}</strong><span class="mono" style="color:var(--rose);">${esc(m.timeWindow)}</span>
+              </div>
+              <div style="font-size:11px;margin-bottom:6px;"><strong>Area:</strong> ${esc(m.area)} · <strong>Vibe:</strong> ${esc(m.lookingFor)}</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+                <span class="badge badge-sent">${esc(m.preferredCuisines.join(', '))}</span>
+                <span class="badge badge-ink">${esc(m.groupSize)} seats · ${esc(m.budgetTier)} · ${esc(m.dietary)}</span>
+              </div>
+              ${socialUtil.badgesHtml(m.socials)}
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:6px 8px;font-size:11px;color:#78350F;">
+                <span><strong>Wait status:</strong> ${esc(reason)}</span>
+                <button type="button" class="btn" style="min-height:24px;padding:2px 7px;font-size:10px;" data-tm-remove="${esc(m.id)}">Remove</button>
+              </div>
+            </div>`).join('');
 
       document.getElementById('dealsGrid').innerHTML = dealVenues.map(v => `
         <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
@@ -2124,21 +2627,214 @@
       renderAll();
     };
 
+    function mutateDropState(matchKey, timeWindow, mutator) {
+      const store = state.sandbox.active ? state.sandbox.states : state.matchStates;
+      const base = store[matchKey] || { matchKey, timeWindow, bookingStatus: 'unbooked', revealedEarly: false, confirmations: {}, messages: [], updatedAt: Date.now() };
+      const next = mutator({ ...base, confirmations: { ...(base.confirmations || {}) }, messages: [...(base.messages || [])] });
+      next.updatedAt = Date.now();
+      store[matchKey] = next;
+      if (!state.sandbox.active) localStorage.setItem('st_match_states_v6', JSON.stringify(state.matchStates));
+      renderAll();
+    }
+
+    document.getElementById('toggleLabBtn').onclick = () => { state.labOpen = !state.labOpen; renderAll(); };
+    document.getElementById('labExitBtn').onclick = () => { state.sandbox = { active: false, scenarioId: null, profiles: [], states: {}, queue: [], nowMs: null }; renderAll(); };
+    document.getElementById('labInjectBtn').onclick = () => {
+      if (!state.sandbox.active) return;
+      const seed = state.sandbox.profiles[0] || {};
+      const n = state.sandbox.profiles.length + 1;
+      state.sandbox.profiles.push({
+        id: 'sim-dyn-' + Date.now() + '-' + n,
+        displayName: 'Diner #' + n,
+        area: seed.area || 'Surry Hills / Darlinghurst',
+        lookingFor: seed.lookingFor || 'Foodie deep-dive (split the best dishes)',
+        preferredCuisines: seed.preferredCuisines || ['French & Italian'],
+        timeWindow: seed.timeWindow || 'Wed Dec 9 · 7:00 PM Dinner Drop',
+        groupSize: seed.groupSize || 4,
+        budgetTier: seed.budgetTier || '$$',
+        dietary: seed.dietary || 'No restrictions',
+        firstTableOptIn: Boolean(seed.firstTableOptIn),
+        createdAt: Date.now()
+      });
+      renderAll();
+    };
+    document.getElementById('labScenarioGrid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lab-scenario]');
+      if (!b) return;
+      const sid = b.dataset.labScenario;
+      if (sid === 'haymarket-4') {
+        state.sandbox = { active: true, scenarioId: sid, nowMs: Date.parse('2026-12-08T15:00:00+11:00'), states: {}, queue: [], profiles: [
+          { id: 's1-you', displayName: 'You (Demo)', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Chinese & Cantonese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'RL & agents track.' },
+          { id: 's1-priya', displayName: 'Priya Nair', area: 'Darling Harbour / ICC Sydney', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Japanese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'Safety researcher.', socials: { affiliation: 'Mila / Montreal', xHandle: '@priyanair_ai', scholarUrl: 'https://scholar.google.com/citations?user=priyanair_demo', githubUrl: 'https://github.com/priyanair-ml' } },
+          { id: 's1-marcus', displayName: 'Marcus Chen', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Solo traveller friendly table', preferredCuisines: ['Chinese & Cantonese','Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'Split dumplings.', socials: { affiliation: 'NUS AI Lab', scholarUrl: 'https://www.semanticscholar.org/author/Marcus-Chen-Demo', linkedinUrl: 'https://www.linkedin.com/in/marcus-chen-ai' } },
+          { id: 's1-elena', displayName: 'Elena Rostova', area: 'Haymarket / Chinatown / Ultimo', lookingFor: 'Casual research chat (no pitch decks)', preferredCuisines: ['Malaysian & SE Asian','Vietnamese'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: true, vibeNote: 'Early First Table.', socials: { affiliation: 'ETH Zurich', scholarUrl: 'https://openreview.net/profile?id=~Elena_Rostova_Demo', xHandle: '@erostova_ml' } }
+        ] };
+      } else if (sid === 'forming-waitlist') {
+        state.sandbox = { active: true, scenarioId: sid, nowMs: Date.parse('2026-12-08T15:00:00+11:00'), states: {}, queue: [], profiles: [
+          { id: 's2-you', displayName: 'You (Demo)', area: 'Surry Hills / Darlinghurst', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['French & Italian','Japanese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: false },
+          { id: 's2-mei', displayName: 'Mei Lin', area: 'Surry Hills / Darlinghurst', lookingFor: 'Foodie deep-dive (split the best dishes)', preferredCuisines: ['French & Italian','Chinese & Cantonese'], timeWindow: 'Wed Dec 9 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'No restrictions', firstTableOptIn: false },
+          { id: 's2-a', displayName: 'Sora Takahashi', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+          { id: 's2-b', displayName: 'Liam OConnor', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+          { id: 's2-c', displayName: 'Amina Yusuf', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+          { id: 's2-d', displayName: 'Noah Kim', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true },
+          { id: 's2-wl', displayName: 'Chloe Park (Waitlist)', area: 'Darling Harbour / ICC Sydney', lookingFor: 'Solo traveller friendly table', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Tue Dec 8 · 7:00 PM Dinner Drop', groupSize: 4, budgetTier: '$$', firstTableOptIn: true, vibeNote: 'Waitlist backfill ready!' }
+        ] };
+      } else {
+        state.sandbox = { active: true, scenarioId: sid, nowMs: Date.parse('2026-12-10T18:15:00+11:00'), states: {}, queue: [], profiles: [
+          { id: 's3-v1', displayName: 'Tessa Bloom', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Vietnamese','Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$', dietary: 'Vegan', firstTableOptIn: false },
+          { id: 's3-v2', displayName: 'Arjun Mehta', area: 'CBD / Barangaroo / Circular Quay', preferredCuisines: ['Vietnamese','Chinese & Cantonese'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$', dietary: 'Vegetarian', firstTableOptIn: false },
+          { id: 's3-h1', displayName: 'Zayd Al-Mansoor', area: 'Haymarket / Chinatown / Ultimo', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'Halal-friendly', firstTableOptIn: true },
+          { id: 's3-h2', displayName: 'Fatima Hassan', area: 'Darling Harbour / ICC Sydney', preferredCuisines: ['Malaysian & SE Asian'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$', dietary: 'Halal-friendly', firstTableOptIn: true },
+          { id: 's3-st', displayName: 'Victor Sterling', area: 'Bondi / Coogee / Eastern Suburbs', preferredCuisines: ['Steakhouse & Grill'], timeWindow: 'Thu Dec 10 · 7:30 PM Late Dinner Drop', groupSize: 4, budgetTier: '$$$', dietary: 'No restrictions', firstTableOptIn: false }
+        ] };
+      }
+      renderAll();
+    });
+    document.getElementById('labClockBar').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lab-clock]');
+      if (!b || !state.sandbox.active) return;
+      const base = Date.parse('2026-12-08T19:00:00+11:00');
+      state.sandbox.nowMs = b.dataset.labClock === 't4' ? base - 4 * 3600000 : b.dataset.labClock === 't1' ? base - 3600000 : base;
+      renderAll();
+    });
+    document.getElementById('view-match').addEventListener('click', (e) => {
+      const conf = e.target.closest('[data-tm-confirm]');
+      if (conf) {
+        const [mk, pid] = conf.dataset.tmConfirm.split('|');
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.confirmations[pid] = st.confirmations[pid] === 'confirmed' ? 'pending' : 'confirmed'; return st; });
+        return;
+      }
+      const dec = e.target.closest('[data-tm-decline]');
+      if (dec) {
+        const [mk, pid] = dec.dataset.tmDecline.split('|');
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.confirmations[pid] = 'declined'; return st; });
+        return;
+      }
+      const rev = e.target.closest('[data-tm-reveal]');
+      if (rev) {
+        const mk = rev.dataset.tmReveal;
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.revealedEarly = true; return st; });
+        return;
+      }
+      const sw = e.target.closest('[data-tm-switch]');
+      if (sw) {
+        const [mk, vid] = sw.dataset.tmSwitch.split('|');
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.venueId = vid; return st; });
+        return;
+      }
+      const cap = e.target.closest('[data-tm-captain]');
+      if (cap) {
+        const mk = cap.dataset.tmCaptain;
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.captainHandle = st.captainHandle ? undefined : '@you'; return st; });
+        return;
+      }
+      const bk = e.target.closest('[data-tm-book]');
+      if (bk) {
+        const mk = bk.dataset.tmBook;
+        mutateDropState(mk, mk.split('::')[0], (st) => { st.bookingStatus = st.bookingStatus === 'booked' ? 'unbooked' : 'booked'; st.captainHandle = st.captainHandle || '@you'; return st; });
+        return;
+      }
+      const icsBtn = e.target.closest('[data-tm-ics]');
+      if (icsBtn) {
+        const mk = icsBtn.dataset.tmIcs;
+        const win = mk.split('::')[0];
+        const ts = Date.parse('2026-12-08T19:00:00+11:00');
+        const fmt = (ms) => new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
+        const txt = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART:${fmt(ts)}\r\nDTEND:${fmt(ts+7200000)}\r\nSUMMARY:NeurIPS Table (${win})\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt],{type:'text/calendar'})); a.download = 'neurips-table.ics'; a.click();
+        return;
+      }
+      const pub = e.target.closest('[data-tm-publish]');
+      if (pub) {
+        const mk = pub.dataset.tmPublish;
+        const win = mk.split('::')[0];
+        state.userMeetups.unshift({ id: 'drop-' + Date.now(), title: 'NeurIPS Matched Table (' + win + ')', venueName: 'Matched Sydney Spot', neighborhood: 'Sydney', dateGroup: win.split('·')[0] || 'NeurIPS', timeLabel: win.split('·')[1] || '7:00 PM', hostName: 'You', sourceLabel: 'Drop Match · Open Table', description: 'Published from NeurIPS Week Table Drops.' });
+        localStorage.setItem('st_meetups_v4', JSON.stringify(state.userMeetups));
+        pub.textContent = 'Published!';
+        renderAll();
+        return;
+      }
+      const rem = e.target.closest('[data-tm-remove]');
+      if (rem) {
+        const pid = rem.dataset.tmRemove;
+        if (state.sandbox.active) state.sandbox.profiles = state.sandbox.profiles.filter(p => p.id !== pid);
+        else {
+          state.userMatches = state.userMatches.filter((p, i) => (p.id || ('st-'+i+'-'+(p.name||'').toLowerCase().replace(/[^a-z0-9]/g,''))) !== pid);
+          localStorage.setItem('st_matches_v5', JSON.stringify(state.userMatches));
+        }
+        renderAll();
+      }
+    });
+    document.getElementById('view-match').addEventListener('submit', (e) => {
+      const chatForm = e.target.closest('[data-tm-chat]');
+      if (!chatForm) return;
+      e.preventDefault();
+      const inp = chatForm.querySelector('input');
+      const txt = inp?.value.trim();
+      if (!txt) return;
+      const mk = chatForm.dataset.tmChat;
+      mutateDropState(mk, mk.split('::')[0], (st) => { st.messages.push({ authorName: 'You', text: txt }); return st; });
+    });
+    ['tmArea','tmLooking','tmWindow','tmCuisine','tmSize','tmBudget','tmDietary','tmFirstTable'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.onchange = () => renderAll();
+    });
+
+    document.getElementById('toggleDropSocialsBtn').onclick = () => {
+      const box = document.getElementById('dropSocialsFields');
+      box.classList.toggle('hidden');
+      document.getElementById('toggleDropSocialsBtn').textContent = box.classList.contains('hidden') ? 'Add Socials / Scholar Page' : 'Hide Socials';
+    };
+
+    const syncProfileSocialInputs = () => {
+      const ps = (state.profile && state.profile.socials) || {};
+      if (state.profile?.name && !document.getElementById('tmName').value) document.getElementById('tmName').value = state.profile.name;
+      document.getElementById('tmAffil').value = ps.affiliation || '';
+      document.getElementById('tmScholar').value = ps.scholarUrl || '';
+      document.getElementById('tmX').value = ps.xHandle || '';
+      document.getElementById('tmGithub').value = ps.githubUrl || '';
+      document.getElementById('tmLinkedin').value = ps.linkedinUrl || '';
+      document.getElementById('tmWeb').value = ps.websiteUrl || '';
+    };
+    syncProfileSocialInputs();
+
     document.getElementById('matchForm').onsubmit = (e) => {
       e.preventDefault();
-      state.userMatches.unshift({
-        name: document.getElementById('tmName').value.trim(),
-        area: document.getElementById('tmArea').value,
-        looking: document.getElementById('tmLooking').value,
-        cuisine: document.getElementById('tmCuisine').value,
-        window: document.getElementById('tmWindow').value,
-        size: document.getElementById('tmSize').value,
-        budget: document.getElementById('tmBudget').value,
-        dietary: document.getElementById('tmDietary').value,
-        note: document.getElementById('tmNote').value.trim() || 'In Sydney for NeurIPS week!'
+      const formSocials = socialUtil.normalize({
+        affiliation: document.getElementById('tmAffil').value,
+        scholarUrl: document.getElementById('tmScholar').value,
+        xHandle: document.getElementById('tmX').value,
+        githubUrl: document.getElementById('tmGithub').value,
+        linkedinUrl: document.getElementById('tmLinkedin').value,
+        websiteUrl: document.getElementById('tmWeb').value
       });
-      localStorage.setItem('st_matches_v5', JSON.stringify(state.userMatches));
+      const item = {
+        id: (state.sandbox.active ? 'sim-' : 'st-') + Date.now(),
+        displayName: document.getElementById('tmName').value.trim(),
+        area: document.getElementById('tmArea').value,
+        lookingFor: document.getElementById('tmLooking').value,
+        preferredCuisines: [document.getElementById('tmCuisine').value],
+        timeWindow: document.getElementById('tmWindow').value,
+        groupSize: Number(document.getElementById('tmSize').value),
+        budgetTier: document.getElementById('tmBudget').value,
+        dietary: document.getElementById('tmDietary').value,
+        firstTableOptIn: document.getElementById('tmFirstTable').checked,
+        vibeNote: document.getElementById('tmNote').value.trim() || 'In Sydney for NeurIPS week!',
+        socials: formSocials,
+        createdAt: Date.now()
+      };
+      if (state.sandbox.active) {
+        state.sandbox.profiles.push(item);
+      } else {
+        if (formSocials) {
+          state.profile = { name: item.displayName || state.profile?.name || '', socials: formSocials };
+          localStorage.setItem('wg_profile_v6', JSON.stringify(state.profile));
+        }
+        state.userMatches.unshift(item);
+        localStorage.setItem('st_matches_v5', JSON.stringify(state.userMatches));
+      }
       e.target.reset();
+      syncProfileSocialInputs();
       renderAll();
     };
 
@@ -2159,11 +2855,38 @@
     };
 
     document.getElementById('openAccountBtn').onclick = () => {
+      const ps = (state.profile && state.profile.socials) || {};
+      document.getElementById('profName').value = state.profile?.name || '';
+      document.getElementById('profAffil').value = ps.affiliation || '';
+      document.getElementById('profScholar').value = ps.scholarUrl || '';
+      document.getElementById('profX').value = ps.xHandle || '';
+      document.getElementById('profGithub').value = ps.githubUrl || '';
+      document.getElementById('profLinkedin').value = ps.linkedinUrl || '';
+      document.getElementById('profWeb').value = ps.websiteUrl || '';
+      document.getElementById('profPreview').innerHTML = socialUtil.badgesHtml(ps);
+      document.getElementById('profSavedMsg').textContent = '';
       document.getElementById('refFT').value = state.refs.ft || '';
       document.getElementById('refEC').value = state.refs.ec || '';
       document.getElementById('accountModal').classList.add('open');
     };
     document.getElementById('closeAccountModal').onclick = () => document.getElementById('accountModal').classList.remove('open');
+    document.getElementById('profileForm').onsubmit = (e) => {
+      e.preventDefault();
+      const socials = socialUtil.normalize({
+        affiliation: document.getElementById('profAffil').value,
+        scholarUrl: document.getElementById('profScholar').value,
+        xHandle: document.getElementById('profX').value,
+        githubUrl: document.getElementById('profGithub').value,
+        linkedinUrl: document.getElementById('profLinkedin').value,
+        websiteUrl: document.getElementById('profWeb').value
+      }) || {};
+      state.profile = { name: document.getElementById('profName').value.trim(), socials };
+      localStorage.setItem('wg_profile_v6', JSON.stringify(state.profile));
+      document.getElementById('profPreview').innerHTML = socialUtil.badgesHtml(socials);
+      document.getElementById('profSavedMsg').textContent = 'Profile socials saved!';
+      syncProfileSocialInputs();
+      renderAll();
+    };
     document.getElementById('refForm').onsubmit = (e) => {
       e.preventDefault();
       state.refs = {

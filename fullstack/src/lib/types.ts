@@ -161,6 +161,15 @@ export interface SnapshotItem {
   createdAtLabel: string;
 }
 
+export interface SocialLinks {
+  xHandle?: string;
+  scholarUrl?: string;
+  githubUrl?: string;
+  linkedinUrl?: string;
+  websiteUrl?: string;
+  affiliation?: string;
+}
+
 export interface TableMatchProfile {
   id: string;
   displayName: string;
@@ -175,6 +184,132 @@ export interface TableMatchProfile {
   firstTableOptIn: boolean;
   vibeNote: string;
   neuripsTrack: string;
+  createdAt?: number;
+  socials?: SocialLinks;
+}
+
+export type SeatRsvpStatus = "pending" | "confirmed" | "declined";
+
+export interface TableMessage {
+  id: string;
+  authorName: string;
+  authorHandle: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface TableMatchState {
+  matchKey: string;
+  timeWindow: string;
+  venueId?: string;
+  captainHandle?: string;
+  bookingStatus: "unbooked" | "booked";
+  bookingNote?: string;
+  revealedEarly?: boolean;
+  confirmations: Record<string, SeatRsvpStatus>;
+  messages: TableMessage[];
+  updatedAt: number;
+}
+
+export type DropMealType = "coffee" | "lunch" | "dinner" | "brunch";
+
+export interface DropWindowSpec {
+  timeWindow: string;
+  startsAtIso: string;
+  startsAtMs: number;
+  revealAtIso: string;
+  revealAtMs: number;
+  dateGroup: string;
+  timeLabel: string;
+  mealType: DropMealType;
+  durationMinutes: number;
+  firstTablePreferred: boolean;
+}
+
+export interface PairCompatibility {
+  compatible: boolean;
+  score: number;
+  hardBlocker?: string;
+  reasons: string[];
+  warnings: string[];
+}
+
+export interface VenueRecommendation {
+  venue: Venue;
+  fitScore: number;
+  benchScore: number;
+  openAtSlot: boolean;
+  openLabel: string;
+  dietarySafe: boolean;
+  reasons: string[];
+  warnings: string[];
+}
+
+export type MatchedTableStatus =
+  | "forming"
+  | "ready"
+  | "full"
+  | "confirmed"
+  | "booked";
+
+export type SecretRevealReason =
+  | "time_window"
+  | "all_confirmed"
+  | "early_preview"
+  | null;
+
+export interface MatchedTableMember {
+  profile: TableMatchProfile;
+  seatNumber: number;
+  rsvpStatus: SeatRsvpStatus;
+  avgCompatibility: number;
+  isSeed: boolean;
+}
+
+export interface MatchedTable {
+  matchKey: string;
+  timeWindow: string;
+  slot: DropWindowSpec;
+  targetSeats: number;
+  minReadySeats: number;
+  firstTableCapped: boolean;
+  firstTableApplied: boolean;
+  status: MatchedTableStatus;
+  avgCompatibility: number;
+  consensusArea: string;
+  sharedCuisines: string[];
+  budgetLabel: string;
+  dietarySummary: string[];
+  members: MatchedTableMember[];
+  openSeats: number;
+  confirmedCount: number;
+  allConfirmed: boolean;
+  isRevealed: boolean;
+  revealReason: SecretRevealReason;
+  countdownLabel: string;
+  selectedVenue: VenueRecommendation | null;
+  venuePicks: VenueRecommendation[];
+  captainHandle?: string;
+  bookingStatus: "unbooked" | "booked";
+  bookingNote?: string;
+  messages: TableMessage[];
+  calendarCheck: { free: boolean; conflictTitle?: string };
+  icebreakers: string[];
+  shareSummary: string;
+}
+
+export interface WaitingPoolEntry {
+  profile: TableMatchProfile;
+  waitReason: string;
+  topBlockers: string[];
+  bestPotentialScore: number;
+  compatibilityWithViewer: PairCompatibility | null;
+}
+
+export interface MatchingRunResult {
+  tables: MatchedTable[];
+  waitingPool: WaitingPoolEntry[];
+  nowMs: number;
 }
 
 export interface UserProfile {
@@ -183,6 +318,7 @@ export interface UserProfile {
   displayName: string;
   handle: string;
   avatarUrl?: string;
+  socials?: SocialLinks;
 }
 
 export interface TriedEntry {

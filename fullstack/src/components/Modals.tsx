@@ -1,26 +1,40 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { isConvexConfigured } from "./ConvexClientProvider";
-import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
+import type {
+  SocialLinks,
+  UserProfile,
+  VenueInstagramReel,
+  VenueTikTokVideo
+} from "@/lib/types";
+import { normalizeSocialLinks } from "@/lib/socials";
+import { SocialLinksBadges } from "./SocialLinksBadges";
 
 export function AuthModal({
   open,
   onClose,
   user,
+  socials,
   onPasswordAuth,
+  onUpdateProfile,
   onLocalSignIn,
   onSignOut
 }: {
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  socials?: SocialLinks;
   onPasswordAuth?: (args: {
     email: string;
     password: string;
     displayName?: string;
     flow: "signIn" | "signUp";
   }) => Promise<void>;
+  onUpdateProfile?: (updates: {
+    displayName?: string;
+    socials: SocialLinks;
+  }) => Promise<void> | void;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void;
 }) {
@@ -28,12 +42,65 @@ export function AuthModal({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [editName, setEditName] = useState("");
+  const [affiliation, setAffiliation] = useState("");
+  const [xHandle, setXHandle] = useState("");
+  const [scholarUrl, setScholarUrl] = useState("");
+  const [githubUrl, setGithubUrl] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [showSignupSocials, setShowSignupSocials] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const resolvedSocials = user?.socials || socials;
+
+  useEffect(() => {
+    if (!open) return;
+    setEditName(user?.displayName || "");
+    setAffiliation(resolvedSocials?.affiliation || "");
+    setXHandle(resolvedSocials?.xHandle || "");
+    setScholarUrl(resolvedSocials?.scholarUrl || "");
+    setGithubUrl(resolvedSocials?.githubUrl || "");
+    setLinkedinUrl(resolvedSocials?.linkedinUrl || "");
+    setWebsiteUrl(resolvedSocials?.websiteUrl || "");
+    setProfileSavedMsg(null);
+  }, [open, user, resolvedSocials]);
 
   if (!open) return null;
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
+
+  const previewSocials = normalizeSocialLinks({
+    affiliation,
+    xHandle,
+    scholarUrl,
+    githubUrl,
+    linkedinUrl,
+    websiteUrl
+  });
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateProfile) return;
+    setSavingProfile(true);
+    setProfileSavedMsg(null);
+    try {
+      await onUpdateProfile({
+        displayName: editName.trim() || user?.displayName,
+        socials: previewSocials || {}
+      });
+      setProfileSavedMsg("Profile socials & research page saved!");
+    } catch (err) {
+      setProfileSavedMsg(
+        err instanceof Error ? err.message : "Could not save profile links."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +116,12 @@ export function AuthModal({
           displayName: displayName.trim() || undefined,
           flow
         });
+        if (previewSocials && onUpdateProfile) {
+          await onUpdateProfile({
+            displayName: displayName.trim() || undefined,
+            socials: previewSocials
+          });
+        }
         setLoading(false);
         onClose();
       } catch (err) {
@@ -67,11 +140,86 @@ export function AuthModal({
       id: `local-${email.trim().toLowerCase()}`,
       email: email.trim(),
       displayName: fallbackName,
-      handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
+      handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+      socials: previewSocials
     });
     setLoading(false);
     onClose();
   };
+
+  const socialFieldsGrid = (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <label className="block space-y-1 text-xs sm:col-span-2">
+        <span className="font-semibold text-ink">
+          Affiliation / Lab / Company
+        </span>
+        <input
+          type="text"
+          value={affiliation}
+          onChange={(e) => setAffiliation(e.target.value)}
+          placeholder="e.g. Stanford AI Lab, Mila, Google DeepMind"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs sm:col-span-2">
+        <span className="font-semibold text-ink">
+          Research Scholar Page (Google Scholar / Semantic Scholar / ORCID / OpenReview)
+        </span>
+        <input
+          type="text"
+          value={scholarUrl}
+          onChange={(e) => setScholarUrl(e.target.value)}
+          placeholder="https://scholar.google.com/citations?user=..."
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">X / Twitter Handle</span>
+        <input
+          type="text"
+          value={xHandle}
+          onChange={(e) => setXHandle(e.target.value)}
+          placeholder="@yourhandle"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">GitHub</span>
+        <input
+          type="text"
+          value={githubUrl}
+          onChange={(e) => setGithubUrl(e.target.value)}
+          placeholder="github.com/handle or @handle"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">LinkedIn</span>
+        <input
+          type="text"
+          value={linkedinUrl}
+          onChange={(e) => setLinkedinUrl(e.target.value)}
+          placeholder="linkedin.com/in/handle"
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">Website / Bluesky / HF</span>
+        <input
+          type="text"
+          value={websiteUrl}
+          onChange={(e) => setWebsiteUrl(e.target.value)}
+          placeholder="https://yourlab.org or bsky.app/..."
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        />
+      </label>
+    </div>
+  );
 
   return (
     <div
@@ -82,14 +230,14 @@ export function AuthModal({
       aria-label="Account sign in"
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-line bg-white p-6 shadow-2xl space-y-4"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-line bg-white p-6 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
           <div>
             <span className="font-script text-2xl text-rose-maple">wheres.good</span>
             <h2 className="text-lg font-bold text-ink">
-              {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
+              {user ? "Your Profile & Socials" : "Sign In & Sync Live via Convex"}
             </h2>
           </div>
           <button
@@ -109,18 +257,51 @@ export function AuthModal({
           }`}
         >
           {cloudReady
-            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Snapshots, and Table Drops sync instantaneously across phone & laptop."
+            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Profile Socials, and Table Drops sync instantaneously across phone & laptop."
             : "Preview Mode: Run `npx convex dev` + `npx @convex-dev/auth` to activate live Convex Auth & cross-device sync."}
         </div>
 
         {user ? (
-          <div className="space-y-3">
-            <div className="rounded-xl border border-line bg-paper p-3.5 text-xs">
+          <div className="space-y-4">
+            <div className="rounded-xl border border-line bg-paper p-3.5 text-xs space-y-1">
               <div className="font-bold text-ink">{user.displayName}</div>
               <div className="text-muted">
                 {user.handle} · {user.email}
               </div>
+              <SocialLinksBadges socials={previewSocials} showAffiliation />
             </div>
+
+            <form onSubmit={handleSaveProfile} className="space-y-3">
+              <div className="text-xs font-bold text-ink">
+                Socials &amp; Research Scholar Page
+              </div>
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">Display Name</span>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Your name"
+                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                />
+              </label>
+
+              {socialFieldsGrid}
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+              >
+                {savingProfile ? "Saving..." : "Save Profile Links"}
+              </button>
+              {profileSavedMsg && (
+                <p className="text-xs font-semibold text-sage">
+                  {profileSavedMsg}
+                </p>
+              )}
+            </form>
+
             <button
               type="button"
               onClick={() => {
@@ -197,6 +378,28 @@ export function AuthModal({
                 />
               </label>
             )}
+
+            {(flow === "signUp" || !cloudReady) && (
+              <div className="rounded-xl border border-line bg-paper/50 p-3 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSignupSocials((v) => !v)}
+                  className="w-full flex items-center justify-between text-xs font-semibold text-ink"
+                >
+                  <span>Add Socials &amp; Research Scholar Page (optional)</span>
+                  <span className="text-rose-maple">
+                    {showSignupSocials ? "Hide" : "Add links"}
+                  </span>
+                </button>
+                {showSignupSocials && (
+                  <div className="space-y-2">
+                    {socialFieldsGrid}
+                    <SocialLinksBadges socials={previewSocials} showAffiliation />
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={loading}

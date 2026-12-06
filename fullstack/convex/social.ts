@@ -2,6 +2,15 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
+const socialsValidator = v.object({
+  affiliation: v.optional(v.string()),
+  xHandle: v.optional(v.string()),
+  scholarUrl: v.optional(v.string()),
+  githubUrl: v.optional(v.string()),
+  linkedinUrl: v.optional(v.string()),
+  websiteUrl: v.optional(v.string())
+});
+
 export const currentUser = query({
   args: {},
   handler: async (ctx) => {
@@ -9,17 +18,71 @@ export const currentUser = query({
     if (!userId) return null;
     const user = await ctx.db.get(userId);
     if (!user) return null;
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
     const email = typeof user.email === "string" ? user.email : "";
     const name =
-      typeof user.name === "string" && user.name.trim()
+      profile?.displayName?.trim() ||
+      (typeof user.name === "string" && user.name.trim()
         ? user.name.trim()
-        : email.split("@")[0] || "Member";
+        : email.split("@")[0] || "Member");
+    const socials = profile
+      ? {
+          affiliation: profile.affiliation,
+          xHandle: profile.xHandle,
+          scholarUrl: profile.scholarUrl,
+          githubUrl: profile.githubUrl,
+          linkedinUrl: profile.linkedinUrl,
+          websiteUrl: profile.websiteUrl
+        }
+      : undefined;
     return {
       id: userId,
       email,
       displayName: name,
-      handle: `@${name.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`
+      handle: `@${name.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`,
+      socials
     };
+  }
+});
+
+export const updateMyProfile = mutation({
+  args: {
+    displayName: v.optional(v.string()),
+    socials: socialsValidator
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to save your profile links across devices.");
+    }
+    const existing = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+
+    const payload = {
+      displayName: args.displayName?.trim() || existing?.displayName,
+      affiliation: args.socials.affiliation,
+      xHandle: args.socials.xHandle,
+      scholarUrl: args.socials.scholarUrl,
+      githubUrl: args.socials.githubUrl,
+      linkedinUrl: args.socials.linkedinUrl,
+      websiteUrl: args.socials.websiteUrl,
+      updatedAt: Date.now()
+    };
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return existing._id;
+    }
+
+    return await ctx.db.insert("userProfiles", {
+      userId,
+      ...payload
+    });
   }
 });
 
@@ -92,7 +155,9 @@ export const listTableDrops = query({
       dietary: d.dietary,
       firstTableOptIn: d.firstTableOptIn,
       vibeNote: d.vibeNote,
-      neuripsTrack: "Live Drop"
+      socials: d.socials,
+      neuripsTrack: "Live Drop",
+      createdAt: d.createdAt
     }));
   }
 });
@@ -109,7 +174,8 @@ export const joinTableDrop = mutation({
     budgetTier: v.union(v.literal("$"), v.literal("$$"), v.literal("$$$")),
     dietary: v.string(),
     firstTableOptIn: v.boolean(),
-    vibeNote: v.string()
+    vibeNote: v.string(),
+    socials: v.optional(socialsValidator)
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -117,6 +183,106 @@ export const joinTableDrop = mutation({
       userId: userId ?? undefined,
       ...args,
       createdAt: Date.now()
+    });
+  }
+});
+
+export const leaveTableDrop = mutation({
+  args: { dropId: v.id("tableDrops") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    const existing = await ctx.db.get(args.dropId);
+    if (!existing) return { deleted: false };
+    if (existing.userId && existing.userId !== userId) {
+      throw new Error("Only the attendee who created this drop can remove it.");
+    }
+    await ctx.db.delete(args.dropId);
+    return { deleted: true };
+  }
+});
+
+export const listTableMatchStates = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("tableMatches").take(80);
+    return rows.map((row) => ({
+      matchKey: row.matchKey,
+      timeWindow: row.timeWindow,
+      venueId: row.venueId,
+      captainHandle: row.captainHandle,
+      bookingStatus: row.bookingStatus,
+      bookingNote: row.bookingNote,
+      revealedEarly: row.revealedEarly,
+      confirmations: row.confirmations,
+      messages: row.messages,
+      updatedAt: row.updatedAt
+    }));
+  }
+});
+
+export const upsertTableMatchState = mutation({
+  args: {
+    matchKey: v.string(),
+    timeWindow: v.string(),
+    venueId: v.optional(v.string()),
+    captainHandle: v.optional(v.string()),
+    bookingStatus: v.union(v.literal("unbooked"), v.literal("booked")),
+    bookingNote: v.optional(v.string()),
+    revealedEarly: v.boolean(),
+    confirmations: v.array(
+      v.object({
+        profileId: v.string(),
+        status: v.union(
+          v.literal("pending"),
+          v.literal("confirmed"),
+          v.literal("declined")
+        ),
+        updatedAt: v.number()
+      })
+    ),
+    messages: v.array(
+      v.object({
+        id: v.string(),
+        authorName: v.string(),
+        authorHandle: v.string(),
+        text: v.string(),
+        createdAt: v.number()
+      })
+    )
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("tableMatches")
+      .withIndex("by_matchKey", (q) => q.eq("matchKey", args.matchKey))
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        timeWindow: args.timeWindow,
+        venueId: args.venueId,
+        captainHandle: args.captainHandle,
+        bookingStatus: args.bookingStatus,
+        bookingNote: args.bookingNote,
+        revealedEarly: args.revealedEarly,
+        confirmations: args.confirmations,
+        messages: args.messages.slice(-50),
+        updatedAt: now
+      });
+      return existing._id;
+    }
+
+    return await ctx.db.insert("tableMatches", {
+      matchKey: args.matchKey,
+      timeWindow: args.timeWindow,
+      venueId: args.venueId,
+      captainHandle: args.captainHandle,
+      bookingStatus: args.bookingStatus,
+      bookingNote: args.bookingNote,
+      revealedEarly: args.revealedEarly,
+      confirmations: args.confirmations,
+      messages: args.messages.slice(-50),
+      updatedAt: now
     });
   }
 });
