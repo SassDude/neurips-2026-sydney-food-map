@@ -14,7 +14,7 @@
     "@convex-dev/auth": "^0.0.99",
     "@vercel/analytics": "^2.0.1",
     "convex": "^1.51.1",
-    "maplibre-gl": "^5.24.1",
+    "maplibre-gl": "^6.20.0",
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
