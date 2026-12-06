@@ -5,10 +5,13 @@ import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readRequestTextBounded, readStreamTextBounded } from "@/lib/ssrf";
 import {
   isAllowedTikTokThumbnailUrl,
+  parseDiningPlatformUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
+  type DiningPlatform,
   type SocialPlatform
 } from "@/lib/url-safety";
+import { isLikelyVenueMatch } from "@/lib/integrations";
 import { loadMultiCityAtlasData } from "@/lib/venues-data";
 
 export const runtime = "nodejs";
@@ -20,7 +23,7 @@ const BodySchema = z.object({
 });
 
 interface ParsedSocialResult {
-  platform: SocialPlatform;
+  platform: SocialPlatform | DiningPlatform;
   sourceUrl: string;
   videoId?: string;
   reelShortcode?: string;
@@ -143,7 +146,10 @@ export async function POST(request: Request) {
     const parsed = BodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Please paste a valid TikTok, Instagram, or X URL." },
+        {
+          error:
+            "Please paste a valid TikTok, Instagram, X, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL."
+        },
         { status: 400 }
       );
     }
@@ -167,22 +173,24 @@ export async function POST(request: Request) {
     }
 
     const post = parseSupportedSocialPost(parsed.data.url);
-    if (!post) {
+    const diningPost = post ? null : parseDiningPlatformUrl(parsed.data.url);
+    if (!post && !diningPost) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid https:// post URL from TikTok, Instagram, or X."
+            "Please paste a valid https:// post or venue URL from TikTok, Instagram, X, Yelp, OpenTable, Zomato, SevenRooms, Resy, TripAdvisor, or Foursquare."
         },
         { status: 400 }
       );
     }
 
+    const effectiveNote = note || diningPost?.extractedNameHint;
     const result: ParsedSocialResult = {
-      platform: post.platform,
+      platform: post ? post.platform : diningPost!.platform,
       sourceUrl: ""
     };
 
-    if (post.platform === "tiktok") {
+    if (post && post.platform === "tiktok") {
       const cacheKey = post.oembedTargetUrl;
       let ttMeta = getBoundedCache(tiktokCache, cacheKey);
 
@@ -249,17 +257,20 @@ export async function POST(request: Request) {
       result.caption = ttMeta?.caption || note || "";
       result.authorName = ttMeta?.authorName;
       result.thumbnailUrl = ttMeta?.thumbnailUrl;
-    } else if (post.platform === "instagram") {
+    } else if (post && post.platform === "instagram") {
       result.reelShortcode = post.shortcode;
       result.sourceUrl = post.sourceUrl;
       result.embedUrl = post.embedUrl;
       result.caption = note || "";
-    } else {
+    } else if (post) {
       result.sourceUrl = post.sourceUrl;
       result.caption = note || "";
+    } else if (diningPost) {
+      result.sourceUrl = diningPost.sourceUrl;
+      result.caption = effectiveNote || "";
     }
 
-    const haystack = `${result.caption || ""} ${note || ""} ${result.sourceUrl}`.toLowerCase();
+    const haystack = `${result.caption || ""} ${effectiveNote || ""} ${result.sourceUrl}`.toLowerCase();
     const inferredCity = parsed.data.city
       ? preferredCity
       : resolveTargetCity(preferredCity, haystack);
@@ -274,23 +285,26 @@ export async function POST(request: Request) {
       const igHit =
         v.instagram_handle &&
         haystack.includes(v.instagram_handle.replace(/^@/, "").toLowerCase());
-      return nameHit || Boolean(igHit);
+      const hintHit =
+        Boolean(effectiveNote && effectiveNote.length >= 3) &&
+        isLikelyVenueMatch(v.name, effectiveNote!);
+      return nameHit || Boolean(igHit) || hintHit;
     });
 
     if (matched) {
       result.matchedVenueId = matched.id;
       result.matchedVenueName = matched.name;
       result.matchedVenueCity = matched.city;
-    } else if (note && note.length >= 3) {
+    } else if (effectiveNote && effectiveNote.length >= 3) {
       const cfg = CITY_CONFIGS[inferredCity];
-      const geoKey = `${inferredCity}:${note.toLowerCase()}`;
+      const geoKey = `${inferredCity}:${effectiveNote.toLowerCase()}`;
       let cachedGeo = getBoundedCache(photonCache, geoKey);
       if (cachedGeo === undefined) {
         cachedGeo = null;
         try {
           const arcgisParams = new URLSearchParams({
             f: "json",
-            singleLine: `${note} ${cfg.name} Australia`,
+            singleLine: `${effectiveNote} ${cfg.name} Australia`,
             category: "Food,Nightlife Spot",
             countryCode: "AUS",
             location: `${cfg.center.lng},${cfg.center.lat}`,
@@ -324,7 +338,7 @@ export async function POST(request: Request) {
               const attrs = cand?.attributes || {};
               cachedGeo = {
                 city: inferredCity,
-                name: String(attrs.PlaceName || note).slice(0, 120),
+                name: String(attrs.PlaceName || effectiveNote || "Discovered Spot").slice(0, 120),
                 address: String(attrs.Place_addr || attrs.Match_addr || cand?.address || cfg.defaultAddress).slice(0, 160),
                 lat,
                 lng
@@ -337,7 +351,7 @@ export async function POST(request: Request) {
 
         if (!cachedGeo) {
           try {
-            const q = `${note} ${cfg.name} Australia`;
+            const q = `${effectiveNote} ${cfg.name} Australia`;
             const geoResp = await fetch(
               `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${cfg.center.lat}&lon=${cfg.center.lng}&limit=1`,
               { signal: AbortSignal.timeout(5000) }
@@ -367,7 +381,7 @@ export async function POST(request: Request) {
                 const p = feat.properties || {};
                 cachedGeo = {
                   city: inferredCity,
-                  name: String(p.name || note).slice(0, 120),
+                  name: String(p.name || effectiveNote || "Discovered Spot").slice(0, 120),
                   address: [p.street, p.suburb || p.city || cfg.defaultAddress]
                     .filter(Boolean)
                     .join(", ")

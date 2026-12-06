@@ -2,6 +2,7 @@ import { z } from "zod";
 import { computeBench, type BenchResult } from "./bench";
 import { resolveCatalogCuisine } from "./catalog-filters";
 import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
+import { buildAllVenuePlatformUrls } from "./integrations";
 import {
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
@@ -636,6 +637,13 @@ export function mergeLiveOverlay(
         }
       ],
       urls: {
+        ...buildAllVenuePlatformUrls({
+          name: c.name,
+          neighborhood: c.neighborhood,
+          address: c.address,
+          lat: c.lat,
+          lng: c.lng
+        }),
         google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
         directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
         directions_from_icc: buildDirectDirectionsUrl(
