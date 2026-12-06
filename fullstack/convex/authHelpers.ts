@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import {
   internalMutation,
+  internalQuery,
   type MutationCtx,
   type QueryCtx
 } from "./_generated/server";
@@ -110,7 +111,7 @@ export const consumeAuthEmailRateLimit = internalMutation({
     const email = validateEmail(args.email);
     const now = Date.now();
     const cutoff = now - AUTH_EMAIL_WINDOW_MS;
-    const emailBucketKey = `email:${email}`;
+    const emailBucketKey = `email:${args.purpose}:${email}`;
     const globalBucketKey = `global:${args.purpose}`;
     const globalMax =
       args.purpose === "reset"
@@ -199,5 +200,28 @@ export const consumeAuthEmailRateLimit = internalMutation({
     }
 
     return { allowed: true, retryAfterSec: 0 };
+  }
+});
+
+/**
+ * Inspect whether a password provider account exists and has verified its email.
+ */
+export const inspectPasswordAccount = internalQuery({
+  args: { email: v.string() },
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ accountExists: boolean; emailVerified: boolean }> => {
+    const email = validateEmail(args.email);
+    const account = await ctx.db
+      .query("authAccounts")
+      .withIndex("providerAndAccountId", (q) =>
+        q.eq("provider", "password").eq("providerAccountId", email)
+      )
+      .unique();
+    return {
+      accountExists: account !== null,
+      emailVerified: Boolean(account?.emailVerified)
+    };
   }
 });

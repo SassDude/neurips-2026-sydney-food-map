@@ -80,12 +80,14 @@ import {
   generateNumericOtp,
   isBackfillRowAccountedFor,
   isValidCommunityCoords,
+  isValidResendApiKey,
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
   mapGoogleOAuthProfile,
   normalizeOtpCode,
   resolveResendFromAddress,
   sanitizeCommunitySourceUrl,
+  sanitizePasswordFlowParams,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
@@ -93,6 +95,7 @@ import {
   validateSnapshotImageUrl,
   validateStartsAtIso,
   validateVenueIds,
+  verifyCredentialsSafely,
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
@@ -1213,6 +1216,35 @@ test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signU
   assert.equal(patched[0].value.name, undefined);
   assert.equal(typeof patched[0].value.emailVerificationTime, "number");
 
+  // Email/verification lifecycle guards in createOrUpdateIsolatedUser
+  await assert.rejects(
+    () =>
+      createOrUpdateIsolatedUser(fakeCtx, {
+        existingUserId: null,
+        type: "email",
+        profile: { email: "orphan@uni.edu" }
+      }),
+    /InvalidAccountId/
+  );
+  await assert.rejects(
+    () =>
+      createOrUpdateIsolatedUser(fakeCtx, {
+        existingUserId: null,
+        type: "verification",
+        profile: { email: "orphan@uni.edu", emailVerified: true }
+      }),
+    /InvalidAccountId/
+  );
+  assert.equal(
+    await createOrUpdateIsolatedUser(fakeCtx, {
+      existingUserId: "u_pw",
+      type: "email",
+      profile: { email: "member@uni.edu", name: "ShouldNotPatch" }
+    }),
+    "u_pw"
+  );
+  assert.equal(patched.length, 1);
+
   const fullstackDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     ".."
@@ -1225,18 +1257,29 @@ test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signU
   assert.match(authSrc, /createOrUpdateIsolatedUser\s*\(/);
 });
 
-test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumeration bypasses", async () => {
+test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status-oracle, redirectTo, and OTP-004/005 gaps", async () => {
   const seenParams = [];
+  let accountState = { accountExists: true, emailVerified: false };
+  let globalAllowed = true;
+  let bothAllowed = true;
+  let resendConfigured = true;
+  let credOk = true;
+  let deliveryError = null;
+  const quotaCalls = [];
+
   const fakeProvider = {
     authorize: async (params, ctx) => {
       seenParams.push({ ...params });
-      if (params.flow === "reset" && "code" in params && params.code !== undefined) {
-        throw new Error("Should have stripped code on reset flow");
+      if (ctx.throwInvalidCode) {
+        throw new Error("Could not verify code");
+      }
+      if (deliveryError) {
+        throw deliveryError;
       }
       if (ctx.unknownAccount) {
         throw new Error("InvalidAccountId");
       }
-      return null;
+      return { userId: "u_1" };
     },
     options: {}
   };
@@ -1245,36 +1288,187 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumera
   const preCheckedResetCtx = new WeakSet();
   const preCheckedVerifyCtx = new WeakSet();
   const wrapped = wrapUniformResetAuthorize(fakeProvider, {
-    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    consumeRateLimit: async (email, purpose) => {
+      quotaCalls.push({ scope: "recipient", email, purpose });
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    consumeGlobalRateLimit: async (email, purpose) => {
+      quotaCalls.push({ scope: "global", email, purpose });
+      return { allowed: globalAllowed, retryAfterSec: 60 };
+    },
+    consumeBothRateLimit: async (email, purpose) => {
+      quotaCalls.push({ scope: "both", email, purpose });
+      return { allowed: bothAllowed, retryAfterSec: 60 };
+    },
+    inspectAccount: async () => accountState,
+    verifyPasswordCredentials: async () => credOk,
+    isResendConfigured: () => resendConfigured,
+    validatePassword: (pw) => {
+      if (typeof pw !== "string" || pw.length < 10) {
+        throw new Error("Password must be between 10 and 128 characters.");
+      }
+    },
     preCheckedResetCtx,
     preCheckedVerifyCtx,
     unknownEmailPaddingMs: 0
   });
 
-  // 1. flow: "reset" with injected params.code strips code and hides InvalidAccountId
-  const resetRes = await wrapped.authorize(
-    { flow: "reset", email: "Nobody@Example.com", code: "00000000" },
-    { unknownAccount: true }
-  );
-  assert.equal(resetRes, null);
-  assert.equal("code" in seenParams[0], false);
-
-  // 2. flow: "email-verification" with undefined/null/empty/whitespace code treats as resend
-  for (const blank of [undefined, null, "", "   "]) {
-    const idxBefore = seenParams.length;
-    const res = await wrapped.authorize(
-      { flow: "email-verification", email: "Nobody@Example.com", code: blank },
-      { unknownAccount: true }
+  // 1. EMAIL-VERIFY-UNAUTH-RESEND: blank/missing/malformed code on email-verification ALWAYS rejects before precheck/realAuthorize
+  const ctxBlank = {};
+  for (const blank of [undefined, null, "", "   ", "1234", "1234abcd"]) {
+    const callsBefore = seenParams.length;
+    await assert.rejects(
+      () =>
+        wrapped.authorize(
+          { flow: "email-verification", email: "Nobody@Example.com", code: blank },
+          ctxBlank
+        ),
+      /^Error: Could not verify code$/
     );
-    assert.equal(res, null);
-    assert.equal("code" in seenParams[idxBefore], false);
+    assert.equal(seenParams.length, callsBefore);
+  }
+  assert.equal(quotaCalls.length, 0);
+
+  // 2. EMAIL-VERIFY-STATUS-ORACLE: missing account, verified account, AND unverified wrong-code all reject identically with "Could not verify code"
+  accountState = { accountExists: false, emailVerified: false };
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "email-verification", email: "nobody@example.com", code: "00000000" }, {}),
+    /^Error: Could not verify code$/
+  );
+  accountState = { accountExists: true, emailVerified: true };
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "email-verification", email: "verified@example.com", code: "00000000" }, {}),
+    /^Error: Could not verify code$/
+  );
+  accountState = { accountExists: true, emailVerified: false };
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "email-verification", email: "unverified@example.com", code: "00000000" },
+        { throwInvalidCode: true }
+      ),
+    /^Error: Could not verify code$/
+  );
+
+  // 3. flow: "reset" strips code + redirectTo, skips global charge for unknown accounts, and suppresses global cap + delivery failures BEFORE realAuthorize
+  accountState = { accountExists: false, emailVerified: false };
+  quotaCalls.length = 0;
+  const resetUnknown = await wrapped.authorize(
+    { flow: "reset", email: "Nobody@Example.com", code: "00000000", redirectTo: "https://evil.example" },
+    {}
+  );
+  assert.equal(resetUnknown, null);
+  assert.equal(quotaCalls.some((c) => c.scope === "global"), false);
+
+  accountState = { accountExists: true, emailVerified: true };
+  globalAllowed = false;
+  const callsBeforeCap = seenParams.length;
+  assert.equal(
+    await wrapped.authorize(
+      { flow: "reset", email: "user@example.com", redirectTo: "https://evil.example" },
+      {}
+    ),
+    null
+  );
+  assert.equal(seenParams.length, callsBeforeCap);
+  globalAllowed = true;
+
+  deliveryError = new Error("Unable to send verification email right now. Please try again shortly.");
+  const resetCtx = {};
+  assert.equal(
+    await wrapped.authorize(
+      { flow: "reset", email: "User@Example.com", redirectTo: "https://evil.example", phone: "+61400" },
+      resetCtx
+    ),
+    null
+  );
+  assert.equal(preCheckedResetCtx.has(resetCtx), false);
+  assert.deepEqual(seenParams[seenParams.length - 1], { flow: "reset", email: "user@example.com" });
+  deliveryError = null;
+
+  // 4. OTP-005 + OTP-004 + SIGNUP-QUOTA: code rejected on signIn/signUp; missing signIn rejected early; wrong password cannot burn quota; 1-token concurrent unverified signIn race prevented
+  for (const flow of ["signIn", "signUp"]) {
+    await assert.rejects(
+      () =>
+        wrapped.authorize(
+          { flow, email: "user@example.com", password: "ValidPassword10!", code: "12345678" },
+          {}
+        ),
+      /Invalid code/
+    );
   }
 
-  // 3. Code verification flows normalize InvalidAccountId into "Could not verify code"
+  quotaCalls.length = 0;
+  accountState = { accountExists: false, emailVerified: false };
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "signIn", email: "missing@example.com", password: "ValidPassword10!" }, {}),
+    /Invalid credentials/
+  );
+  assert.equal(quotaCalls.length, 0);
+
+  accountState = { accountExists: true, emailVerified: false };
+  credOk = false;
+  const baseCountBeforeBadCred = seenParams.length;
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" }, {}),
+    /^Error: Account already exists$/
+  );
+  await assert.rejects(
+    () => wrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "WrongPassword10!" }, {}),
+    /^Error: Invalid credentials$/
+  );
+  assert.equal(quotaCalls.length, 0);
+  assert.equal(seenParams.length, baseCountBeforeBadCred);
+  credOk = true;
+
+  // Overlapping concurrent unverified sign-ins sharing 1 token
+  let tokensLeft = 1;
+  const raceWrapped = wrapUniformResetAuthorize(fakeProvider, {
+    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    consumeBothRateLimit: async () => {
+      if (tokensLeft < 1) return { allowed: false, retryAfterSec: 60 };
+      tokensLeft -= 1;
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    inspectAccount: async () => ({ accountExists: true, emailVerified: false }),
+    verifyPasswordCredentials: async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      return true;
+    },
+    isResendConfigured: () => true,
+    preCheckedResetCtx,
+    preCheckedVerifyCtx,
+    unknownEmailPaddingMs: 0
+  });
+  const [r1, r2] = await Promise.allSettled([
+    raceWrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "ValidPassword10!" }, {}),
+    raceWrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "ValidPassword10!" }, {})
+  ]);
+  assert.equal([r1, r2].filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal([r1, r2].filter((r) => r.status === "rejected").length, 1);
+
+  // 5. AUTH-PARAM-REDIRECTTO: sanitizePasswordFlowParams strips redirectTo/phone/extra keys across all 5 flows
+  assert.deepEqual(
+    sanitizePasswordFlowParams(
+      { flow: "signUp", password: "ValidPassword10!", name: "Alice", redirectTo: "https://evil.example", phone: "123" },
+      "alice@example.com"
+    ),
+    { flow: "signUp", email: "alice@example.com", password: "ValidPassword10!", name: "Alice" }
+  );
+  assert.deepEqual(
+    sanitizePasswordFlowParams(
+      { flow: "reset-verification", code: " 1234 5678 ", newPassword: "NewStrongPassword10!", redirectTo: "https://evil.example" },
+      "alice@example.com"
+    ),
+    { flow: "reset-verification", email: "alice@example.com", code: "12345678", newPassword: "NewStrongPassword10!" }
+  );
+
+  // 6. Code verification normalizes InvalidAccountId on reset-verification into "Could not verify code"
+  accountState = { accountExists: false, emailVerified: false };
   await assert.rejects(
     () =>
       wrapped.authorize(
-        { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000" },
+        { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000", newPassword: "ValidPassword10!" },
         { unknownAccount: true }
       ),
     /^Error: Could not verify code$/
@@ -1282,22 +1476,217 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumera
   await assert.rejects(
     () =>
       wrapped.authorize(
-        { flow: "email-verification", email: "Nobody@Example.com", code: "00000000" },
-        { unknownAccount: true }
-      ),
-    /^Error: Could not verify code$/
-  );
-  await assert.rejects(
-    () =>
-      wrapped.authorize(
-        { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678 },
+        { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678, newPassword: "ValidPassword10!" },
         { unknownAccount: false }
       ),
     /^Error: Could not verify code$/
   );
 });
 
-test("convex/auth.ts and authHelpers.ts isolate recipient throttling from global send quota", () => {
+test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-STATUS-ORACLE across all account states", async () => {
+  let state = { accountExists: false, emailVerified: false };
+  let authorizeMode = "invalid_code";
+  let resetQuotaCalls = 0;
+
+  const mockProvider = {
+    authorize: async (params) => {
+      if (authorizeMode === "too_many") {
+        throw new Error("TooManyFailedAttempts");
+      }
+      if (authorizeMode === "create_account_too_many") {
+        throw new Error(
+          `Sign-up refused for existing account ${params.email}: too many failed attempts`
+        );
+      }
+      if (authorizeMode === "missing_env") {
+        throw new Error("Missing environment variable `SITE_URL`");
+      }
+      if (params.flow === "signIn") {
+        throw new Error("InvalidSecret");
+      }
+      if (params.flow === "signUp") {
+        throw new Error(`Account ${params.email} already exists`);
+      }
+      if (authorizeMode === "null") {
+        return null;
+      }
+      throw new Error("Could not verify code");
+    },
+    options: {}
+  };
+  mockProvider.options.authorize = mockProvider.authorize;
+
+  const wrappedPadded = wrapUniformResetAuthorize(mockProvider, {
+    consumeRateLimit: async () => {
+      resetQuotaCalls += 1;
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    consumeBothRateLimit: async () => {
+      resetQuotaCalls += 1;
+      return { allowed: true, retryAfterSec: 0 };
+    },
+    inspectAccount: async () => state,
+    verifyPasswordCredentials: async () => false,
+    isResendConfigured: () => true,
+    validatePassword: (pw) => {
+      if (typeof pw !== "string" || pw.length < 10) {
+        throw new Error("Password must be between 10 and 128 characters.");
+      }
+    },
+    preCheckedResetCtx: new WeakSet(),
+    preCheckedVerifyCtx: new WeakSet(),
+    unknownEmailPaddingMs: 60
+  });
+
+  // OTP-VERIFY-TIMING-ORACLE: missing, verified, and unverified wrong-code all wait >= 45ms and reject with "Could not verify code"
+  for (const flow of ["email-verification", "reset-verification"]) {
+    const cases =
+      flow === "email-verification"
+        ? [
+            { accountExists: false, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: true, mode: "invalid_code" },
+            { accountExists: true, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: false, mode: "null" }
+          ]
+        : [
+            { accountExists: false, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: false, mode: "invalid_code" },
+            { accountExists: true, emailVerified: true, mode: "invalid_code" }
+          ];
+    for (const c of cases) {
+      state = { accountExists: c.accountExists, emailVerified: c.emailVerified };
+      authorizeMode = c.mode;
+      const start = Date.now();
+      await assert.rejects(
+        () =>
+          wrappedPadded.authorize(
+            {
+              flow,
+              email: "probe@example.com",
+              code: "12345678",
+              ...(flow === "reset-verification" ? { newPassword: "StrongPassword10!" } : {})
+            },
+            {}
+          ),
+        /^Error: Could not verify code$/
+      );
+      const elapsed = Date.now() - start;
+      assert.ok(elapsed >= 45, `Expected ${flow} timing floor >=45ms, saw ${elapsed}ms`);
+    }
+  }
+
+  // AUTH-FLOW-STATUS-ORACLE (signIn): omitted/non-string or wrong password yields exact "Invalid credentials" across missing, unverified, and verified accounts
+  authorizeMode = "invalid_secret";
+  for (const s of [
+    { accountExists: false, emailVerified: false },
+    { accountExists: true, emailVerified: false },
+    { accountExists: true, emailVerified: true }
+  ]) {
+    state = s;
+    await assert.rejects(
+      () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com" }, {}),
+      /^Error: Invalid credentials$/
+    );
+    await assert.rejects(
+      () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com", password: "WrongPassword10!" }, {}),
+      /^Error: Invalid credentials$/
+    );
+  }
+  state = { accountExists: true, emailVerified: true };
+  authorizeMode = "too_many";
+  await assert.rejects(
+    () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com", password: "WrongPassword10!" }, {}),
+    /^Error: TooManyFailedAttempts$/
+  );
+
+  // AUTH-FLOW-STATUS-ORACLE (signUp): wrong password yields exact "Account already exists" for both unverified and verified accounts without burning quota
+  resetQuotaCalls = 0;
+  authorizeMode = "already_exists";
+  for (const verified of [false, true]) {
+    state = { accountExists: true, emailVerified: verified };
+    await assert.rejects(
+      () => wrappedPadded.authorize({ flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" }, {}),
+      /^Error: Account already exists$/
+    );
+  }
+  assert.equal(resetQuotaCalls, 0);
+
+  // AUTH-FLOW-SIGNUP-LOCKOUT-ORACLE: createAccount's verbose lockout string on verified / concurrent signUp normalizes to exact "TooManyFailedAttempts" (no email echo, identical formatAuthError)
+  for (const accState of [
+    { accountExists: true, emailVerified: true },
+    { accountExists: false, emailVerified: false }
+  ]) {
+    state = accState;
+    authorizeMode = "create_account_too_many";
+    let caughtCreateLockout = null;
+    await assert.rejects(
+      async () => {
+        try {
+          await wrappedPadded.authorize(
+            { flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" },
+            {}
+          );
+        } catch (err) {
+          caughtCreateLockout = err;
+          throw err;
+        }
+      },
+      /^Error: TooManyFailedAttempts$/
+    );
+    assert.equal(caughtCreateLockout.message.includes("victim@example.com"), false);
+    assert.equal(
+      formatAuthError(caughtCreateLockout, "signUp"),
+      "Too many failed attempts. Please wait a few minutes or reset your password."
+    );
+  }
+
+  // Unverified signUp hitting retrieveAccount("TooManyFailedAttempts") inside verifyPasswordCredentials matches identically
+  const unverifiedLockoutWrapped = wrapUniformResetAuthorize(mockProvider, {
+    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    consumeBothRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    inspectAccount: async () => ({ accountExists: true, emailVerified: false }),
+    verifyPasswordCredentials: async () => {
+      throw new Error("TooManyFailedAttempts");
+    },
+    isResendConfigured: () => true,
+    validatePassword: () => {},
+    preCheckedResetCtx: new WeakSet(),
+    preCheckedVerifyCtx: new WeakSet(),
+    unknownEmailPaddingMs: 0
+  });
+  let caughtRetrieveLockout = null;
+  await assert.rejects(
+    async () => {
+      try {
+        await unverifiedLockoutWrapped.authorize(
+          { flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" },
+          {}
+        );
+      } catch (err) {
+        caughtRetrieveLockout = err;
+        throw err;
+      }
+    },
+    /^Error: TooManyFailedAttempts$/
+  );
+  assert.equal(
+    formatAuthError(caughtRetrieveLockout, "signUp"),
+    "Too many failed attempts. Please wait a few minutes or reset your password."
+  );
+
+  // reset config_error (Missing environment variable) and null return honor >= 45ms padding and return null
+  state = { accountExists: true, emailVerified: true };
+  for (const mode of ["missing_env", "null"]) {
+    authorizeMode = mode;
+    const start = Date.now();
+    const res = await wrappedPadded.authorize({ flow: "reset", email: "user@example.com" }, {});
+    const elapsed = Date.now() - start;
+    assert.equal(res, null);
+    assert.ok(elapsed >= 45, `Expected reset(${mode}) timing floor >=45ms, saw ${elapsed}ms`);
+  }
+});
+
+test("convex/auth.ts, authHelpers.ts, and Modals.tsx enforce purpose-split quotas, fail-closed checks, and key/credential hygiene", async () => {
   const fullstackDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     ".."
@@ -1310,11 +1699,130 @@ test("convex/auth.ts and authHelpers.ts isolate recipient throttling from global
     path.join(fullstackDir, "convex", "auth.ts"),
     "utf8"
   );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
   assert.match(helpersSrc, /v\.literal\("recipient"\)[\s\S]*v\.literal\("global"\)[\s\S]*v\.literal\("both"\)/);
+  assert.match(helpersSrc, /email:\$\{args\.purpose\}:\$\{email\}/);
+  assert.match(helpersSrc, /export const inspectPasswordAccount = internalQuery\(/);
   assert.match(authSrc, /scope:\s*"recipient"/);
-  assert.match(authSrc, /preCheckedSet\.has\(ctx\)[\s\S]*scope:\s*"global"/);
-  assert.match(authSrc, /global cap reached; suppressing uniform send/);
+  assert.match(authSrc, /scope:\s*"global"/);
   assert.match(authSrc, /scope:\s*"both"/);
+  assert.match(authSrc, /inspectPasswordAccount/);
+  assert.match(authSrc, /verifyCredentialsSafely/);
+  assert.match(authSrc, /isValidResendApiKey/);
+  assert.match(modalsSrc, /mode !== "reset-verification"/);
+  assert.doesNotMatch(modalsSrc, /handleResend\([\s\S]*"email-verification"/);
+
+  assert.equal(isValidResendApiKey("re_valid"), true);
+  assert.equal(isValidResendApiKey(""), false);
+  assert.equal(isValidResendApiKey("re_abc\r\n"), false);
+
+  // RETRIEVE-ACCOUNT-THROW: map InvalidSecret/InvalidAccountId to false, rethrow TooManyFailedAttempts
+  assert.equal(await verifyCredentialsSafely(async () => ({ account: { _id: "a" } })), true);
+  assert.equal(await verifyCredentialsSafely(async () => null), false);
+  assert.equal(
+    await verifyCredentialsSafely(async () => {
+      throw new Error("InvalidSecret");
+    }),
+    false
+  );
+  assert.equal(
+    await verifyCredentialsSafely(async () => {
+      throw new Error("InvalidAccountId");
+    }),
+    false
+  );
+  await assert.rejects(
+    () =>
+      verifyCredentialsSafely(async () => {
+        throw new Error("TooManyFailedAttempts");
+      }),
+    /TooManyFailedAttempts/
+  );
+});
+
+test("rate-limit.ts rejects invalid IP headers, VERCEL='0', untrusted Redis origins, empty env shadowing, and PEXPIRE errors", async () => {
+  const badReq = new Request("https://wheresgood.food/api/parse-ics", {
+    headers: {
+      "x-vercel-forwarded-for": "not-an-ip-spoof/value",
+      "x-forwarded-for": "198.51.100.42"
+    }
+  });
+  assert.equal(getClientIp(badReq, { vercel: true, trustProxy: false }), "198.51.100.42");
+
+  const savedVercel = process.env.VERCEL;
+  try {
+    process.env.VERCEL = "0";
+    assert.equal(
+      getClientIp(
+        new Request("https://wheresgood.food/api/parse-ics", {
+          headers: { "x-vercel-forwarded-for": "203.0.113.55" }
+        })
+      ),
+      "anonymous"
+    );
+  } finally {
+    if (savedVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = savedVercel;
+  }
+
+  let evilFetchCalled = false;
+  for (const badUrl of ["http://insecure.local", "https://user:pass@evil.local", ""]) {
+    const fb = await checkRateLimitDistributed(`bad-url:${badUrl}:${Date.now()}`, 2, 60_000, {
+      kvUrl: badUrl,
+      kvToken: "tok",
+      fetchImpl: async () => {
+        evilFetchCalled = true;
+        throw new Error("must not call fetch");
+      }
+    });
+    assert.equal(fb.backend, "memory");
+    assert.equal(fb.allowed, true);
+  }
+  assert.equal(evilFetchCalled, false);
+
+  const pexpireErr = await checkRateLimitDistributed(`pexpire-err:${Date.now()}`, 1, 60_000, {
+    kvUrl: "https://kv.example.test",
+    kvToken: "tok",
+    fetchImpl: async () =>
+      new Response(JSON.stringify([{ result: 1 }, { error: "ERR syntax" }]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      })
+  });
+  assert.equal(pexpireErr.backend, "memory");
+
+  const savedEnv = {
+    KV_REST_API_URL: process.env.KV_REST_API_URL,
+    KV_REST_API_TOKEN: process.env.KV_REST_API_TOKEN,
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN
+  };
+  try {
+    process.env.KV_REST_API_URL = "";
+    process.env.KV_REST_API_TOKEN = "";
+    process.env.UPSTASH_REDIS_REST_URL = "https://upstash-fallback.example.test";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "upstash_tok";
+    let calledUrl = "";
+    const fbRes = await checkRateLimitDistributed(`upstash-env:${Date.now()}`, 5, 60_000, {
+      fetchImpl: async (url) => {
+        calledUrl = String(url);
+        return new Response(JSON.stringify([{ result: 1 }, { result: 1 }]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+    });
+    assert.equal(fbRes.backend, "redis");
+    assert.equal(calledUrl, "https://upstash-fallback.example.test/pipeline");
+  } finally {
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
 
 test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId enumeration across modes", () => {

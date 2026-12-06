@@ -1,4 +1,4 @@
-import { convexAuth } from "@convex-dev/auth/server";
+import { convexAuth, retrieveAccount } from "@convex-dev/auth/server";
 import Google from "@auth/core/providers/google";
 import { Email } from "@convex-dev/auth/providers/Email";
 import { Password } from "@convex-dev/auth/providers/Password";
@@ -10,12 +10,25 @@ import {
   createOrUpdateIsolatedUser,
   escapeHtmlBasic,
   generateNumericOtp,
+  isValidResendApiKey,
   mapGoogleOAuthProfile,
   normalizeOtpCode,
   resolveResendFromAddress,
   validateEmail,
+  verifyCredentialsSafely,
   wrapUniformResetAuthorize
 } from "./validation";
+
+function validatePasswordStrength(password: unknown): void {
+  if (
+    typeof password !== "string" ||
+    password.trim().length === 0 ||
+    password.length < 10 ||
+    password.length > 128
+  ) {
+    throw new ConvexError("Password must be between 10 and 128 characters.");
+  }
+}
 
 const OTP_MAX_AGE_SECONDS = 15 * 60;
 const RESEND_TIMEOUT_MS = 10_000;
@@ -73,40 +86,32 @@ function createResendOtpProvider(kind: "verify" | "reset") {
     async sendVerificationRequest(params, ...extra: unknown[]) {
       const to = validateEmail(params.identifier);
       const ctx = extra[0] as ActionCtx | undefined;
-      if (ctx && typeof ctx.runMutation === "function") {
-        if (preCheckedSet.has(ctx)) {
-          const globalRl = await ctx.runMutation(
-            internal.authHelpers.consumeAuthEmailRateLimit,
-            { email: to, purpose: kind, scope: "global" }
-          );
-          if (!globalRl.allowed) {
-            console.warn(
-              "[auth-email-rl] global cap reached; suppressing uniform send:",
-              kind
-            );
-            await new Promise((resolve) =>
-              setTimeout(resolve, UNKNOWN_EMAIL_PADDING_MS)
-            );
-            return;
-          }
-        } else {
-          const rl = await ctx.runMutation(
-            internal.authHelpers.consumeAuthEmailRateLimit,
-            { email: to, purpose: kind, scope: "both" }
-          );
-          if (!rl.allowed) {
-            throw new Error(
-              `Please wait ${rl.retryAfterSec}s before requesting another code.`
-            );
-          }
-        }
-      }
-
-      const apiKey = process.env.RESEND_API_KEY?.trim();
-      if (!apiKey) {
+      if (
+        !ctx ||
+        typeof ctx !== "object" ||
+        typeof ctx.runMutation !== "function"
+      ) {
         throw new Error(
           "Email delivery is temporarily unavailable. Please try again shortly."
         );
+      }
+      if (!isValidResendApiKey(process.env.RESEND_API_KEY)) {
+        throw new Error(
+          "Email delivery is temporarily unavailable. Please try again shortly."
+        );
+      }
+      const apiKey = process.env.RESEND_API_KEY!.trim();
+
+      if (!preCheckedSet.has(ctx)) {
+        const rl = await ctx.runMutation(
+          internal.authHelpers.consumeAuthEmailRateLimit,
+          { email: to, purpose: kind, scope: "both" }
+        );
+        if (!rl.allowed) {
+          throw new Error(
+            `Please wait ${rl.retryAfterSec}s before requesting another code.`
+          );
+        }
       }
 
       const from = resolveResendFromAddress(process.env.RESEND_EMAIL_DOMAIN);
@@ -183,16 +188,7 @@ const basePassword = Password({
     return { email, name };
   },
   validatePasswordRequirements(password: string) {
-    if (
-      typeof password !== "string" ||
-      password.trim().length === 0 ||
-      password.length < 10 ||
-      password.length > 128
-    ) {
-      throw new ConvexError(
-        "Password must be between 10 and 128 characters."
-      );
-    }
+    validatePasswordStrength(password);
   },
   verify: createResendOtpProvider("verify"),
   reset: createResendOtpProvider("reset")
@@ -205,6 +201,29 @@ const passwordProvider = wrapUniformResetAuthorize(basePassword, {
       purpose,
       scope: "recipient"
     }),
+  consumeGlobalRateLimit: async (email, purpose, ctx) =>
+    await ctx.runMutation(internal.authHelpers.consumeAuthEmailRateLimit, {
+      email,
+      purpose,
+      scope: "global"
+    }),
+  consumeBothRateLimit: async (email, purpose, ctx) =>
+    await ctx.runMutation(internal.authHelpers.consumeAuthEmailRateLimit, {
+      email,
+      purpose,
+      scope: "both"
+    }),
+  inspectAccount: async (email, ctx) =>
+    await ctx.runQuery(internal.authHelpers.inspectPasswordAccount, { email }),
+  verifyPasswordCredentials: async (email, secret, ctx) =>
+    await verifyCredentialsSafely(() =>
+      retrieveAccount(ctx as never, {
+        provider: "password",
+        account: { id: email, secret }
+      })
+    ),
+  isResendConfigured: () => isValidResendApiKey(process.env.RESEND_API_KEY),
+  validatePassword: validatePasswordStrength,
   preCheckedResetCtx,
   preCheckedVerifyCtx,
   unknownEmailPaddingMs: UNKNOWN_EMAIL_PADDING_MS
