@@ -1,0 +1,61 @@
+name: Publish CLI to npm
+
+on:
+  push:
+    tags:
+      - "cli-v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run npm publish --dry-run instead of publishing"
+        required: false
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: publish-cli-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js (npm 11+ for OIDC Trusted Publishing)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Run CLI unit tests
+        run: node --test cli/test/cli.test.mjs
+
+      - name: Verify tag matches cli/package.json version
+        if: github.ref_type == 'tag'
+        run: |
+          EXPECTED="${GITHUB_REF_NAME#cli-v}"
+          ACTUAL="$(node -p "require('./cli/package.json').version")"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "Tag version ($EXPECTED) does not match cli/package.json ($ACTUAL)" >&2
+            exit 1
+          fi
+
+      - name: Dry-run npm publish
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        working-directory: cli
+        run: npm publish --dry-run
+
+      - name: Publish CLI to npm via OIDC Trusted Publishing
+        if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
+        working-directory: cli
+        run: npm publish --provenance --access public

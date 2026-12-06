@@ -51,7 +51,7 @@ test("cli: help, version, and skill commands work offline with exit code 0", asy
 
   const skillIo = makeIo(failFetch, { isTTY: false });
   assert.equal(await runCli(["skill"], skillIo), 0);
-  assert.match(skillIo.getOut(), /^---\s*\nname: wheresgood/);
+  assert.match(skillIo.getOut(), /^---\s*\nname: wheresgood-food\b/);
 });
 
 test("cli: non-TTY auto-JSON vs TTY human text and explicit --json/--text overrides", async () => {
