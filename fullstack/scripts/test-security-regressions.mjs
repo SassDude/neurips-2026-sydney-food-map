@@ -81,23 +81,28 @@ import {
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
   computeMeetupDeltaForTransition,
+  computeNextTableMatchState,
   createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
   escapeHtmlBasic,
   generateNumericOtp,
   isBackfillRowAccountedFor,
+  isDropCompatibleWithSeed,
   isValidCommunityCoords,
   isValidResendApiKey,
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
   mapGoogleOAuthProfile,
+  NEURIPS_RESEARCH_TRACKS,
   normalizeOtpCode,
   resolveResendFromAddress,
   sanitizeCommunitySourceUrl,
   sanitizePasswordFlowParams,
+  sanitizeProfileSocials,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
+  validateResearchTrack,
   validateSeatsTotal,
   validateSnapshotImageUrl,
   validateStartsAtIso,
@@ -1458,6 +1463,493 @@ test("vercel-build.mjs fails fast on Vercel production without CONVEX_DEPLOY_KEY
   }
 });
 
+test("convex/validation.ts & convex/social.ts harden profile socials, researchTrack, leaveTableDrop, and upsertTableMatchState", () => {
+  assert.ok(NEURIPS_RESEARCH_TRACKS.includes("RL & Agents"));
+  assert.equal(validateResearchTrack("RL & Agents"), "RL & Agents");
+  assert.equal(validateResearchTrack("javascript:alert(1)"), undefined);
+  assert.equal(validateResearchTrack("Untrusted Custom Track"), undefined);
+
+  const sanitized = sanitizeProfileSocials({
+    affiliation: "  Mila\nMontreal  ",
+    researchTrack: "LLM Safety & Alignment",
+    xHandle: "https://x.com/alice_ai?s=20",
+    scholarUrl: "https://scholar.google.com/citations?user=alice",
+    githubUrl: "@alice-ml",
+    linkedinUrl: "/in/alice-ml",
+    websiteUrl: "https://alice.ai"
+  });
+  assert.deepEqual(sanitized, {
+    affiliation: "Mila Montreal",
+    researchTrack: "LLM Safety & Alignment",
+    xHandle: "@alice_ai",
+    scholarUrl: "https://scholar.google.com/citations?user=alice",
+    githubUrl: "https://github.com/alice-ml",
+    linkedinUrl: "https://www.linkedin.com/in/alice-ml",
+    websiteUrl: "https://alice.ai/"
+  });
+
+  // Block dangerous schemes, credentials, loopback/metadata/private IPs, and host spoofing
+  assert.equal(
+    sanitizeProfileSocials({
+      scholarUrl: "javascript:alert(1)",
+      websiteUrl: "http://169.254.169.254/latest/meta-data/",
+      githubUrl: "https://evil.com/octocat",
+      linkedinUrl: "https://user:pass@linkedin.com/in/alice",
+      xHandle: "https://evil.com/alice"
+    }),
+    undefined
+  );
+  assert.equal(
+    sanitizeProfileSocials({ websiteUrl: "http://127.0.0.1:8080/admin" }),
+    undefined
+  );
+  assert.equal(
+    sanitizeProfileSocials({ websiteUrl: "https://localhost./profile" }),
+    undefined
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const socialSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "social.ts"),
+    "utf8"
+  );
+
+  const extractExport = (name) =>
+    socialSrc.match(
+      new RegExp(`export const ${name} = mutation\\(\\{[\\s\\S]*?\\n\\}\\);`)
+    )?.[0] ?? "";
+
+  // leaveTableDrop must require authenticated user and exact creator ownership
+  const leaveBlock = extractExport("leaveTableDrop");
+  assert.match(
+    leaveBlock,
+    /getActiveAuthUserId\(ctx\)[\s\S]*?if \(!userId\)[\s\S]*?if \(!existing\.userId \|\| existing\.userId !== userId\)/
+  );
+
+  // joinTableDrop must derive savedVenueIds/triedVenueIds server-side from savedPlaces/triedPlaces
+  const joinBlock = extractExport("joinTableDrop");
+  assert.match(
+    joinBlock,
+    /getActiveAuthUserId\(ctx\)[\s\S]*?sanitizeProfileSocials\([\s\S]*?\.query\("savedPlaces"\)[\s\S]*?\.query\("triedPlaces"\)[\s\S]*?CLAIMABLE_VENUE_IDS\.has\(id\)/
+  );
+
+  // upsertTableMatchState must require auth, by_timeWindow lookup, and delegate to computeNextTableMatchState
+  const matchStateBlock = extractExport("upsertTableMatchState");
+  assert.match(
+    matchStateBlock,
+    /getActiveAuthUserId\(ctx\)[\s\S]*?\.withIndex\("by_timeWindow"[\s\S]*?computeNextTableMatchState\(/
+  );
+
+  // Also verify schema has tableMatches.captainUserId and by_timeWindow index
+  const schemaSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "schema.ts"),
+    "utf8"
+  );
+  assert.match(
+    schemaSrc,
+    /tableMatches:\s*defineTable\(\{[\s\S]*?captainUserId:\s*v\.optional\(v\.id\("users"\)\)[\s\S]*?\.index\("by_timeWindow",\s*\["timeWindow"\]\)/
+  );
+
+  // Multi-user execution checks on computeNextTableMatchState & isDropCompatibleWithSeed
+  const slot = "Tue Dec 8 · 7:00 PM Dinner Drop";
+  const seedDrop = {
+    _id: "drop-seed",
+    timeWindow: slot,
+    area: "Haymarket / Chinatown / Ultimo",
+    lookingFor: "Casual research chat (no pitch decks)",
+    preferredCuisines: ["Malaysian & SE Asian", "Chinese & Cantonese"],
+    groupSize: 4,
+    budgetTier: "$$",
+    dietary: "No restrictions",
+    firstTableOptIn: true,
+    researchTrack: "RL & Agents"
+  };
+  const compatBobDrop = {
+    ...seedDrop,
+    _id: "drop-bob"
+  };
+  const compatCaraDrop = { ...seedDrop, _id: "drop-cara" };
+  const compatDanDrop = { ...seedDrop, _id: "drop-dan" };
+  const compatEveDrop = { ...seedDrop, _id: "drop-eve" };
+  const incompatBudgetDrop = {
+    ...seedDrop,
+    _id: "drop-waitlist",
+    budgetTier: "$"
+  };
+  const incompatLuxDrop = {
+    ...seedDrop,
+    _id: "drop-lux",
+    area: "Bondi / Coogee / Eastern Suburbs",
+    preferredCuisines: ["Modern Australian"],
+    lookingFor: "Quiet 1-on-1 specialty coffee",
+    budgetTier: "$$$",
+    dietary: "Halal",
+    firstTableOptIn: false
+  };
+  assert.equal(isDropCompatibleWithSeed(compatBobDrop, seedDrop), true);
+  assert.equal(isDropCompatibleWithSeed(incompatLuxDrop, seedDrop), false);
+  // $ vs $$$ hard budget mismatch
+  assert.equal(
+    isDropCompatibleWithSeed(incompatBudgetDrop, {
+      ...seedDrop,
+      budgetTier: "$$$"
+    }),
+    false
+  );
+
+  const matchKey = `${slot}::drop-seed`;
+  // 1. Seed user claims captaincy and books venue
+  const tableV1 = computeNextTableMatchState({
+    userId: "user_alice",
+    callerName: "Alice",
+    callerHandle: "@alice",
+    myDrop: seedDrop,
+    seedRow: seedDrop,
+    matchKey,
+    timeWindow: slot,
+    sameWindowMatches: [],
+    existing: null,
+    args: {
+      venueId: "chat-thai-haymarket",
+      captainHandle: "@alice",
+      bookingStatus: "booked",
+      bookingNote: "Table under Alice",
+      revealedEarly: true,
+      confirmations: [
+        { profileId: "drop-seed", status: "confirmed", updatedAt: 1000 }
+      ],
+      messages: [
+        {
+          id: "client-1",
+          authorName: "Spoof",
+          authorHandle: "@spoof",
+          text: "See you at 7pm!",
+          createdAt: 1000
+        }
+      ]
+    },
+    now: 2000
+  });
+  assert.equal(tableV1.captainUserId, "user_alice");
+  assert.equal(tableV1.captainHandle, "@alice");
+  assert.equal(tableV1.bookingStatus, "booked");
+  assert.equal(tableV1.messages[0].authorHandle, "@alice");
+
+  // (a) Incompatible waiting-pool user rejected
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_mallory",
+        callerName: "Mallory",
+        callerHandle: "@mallory",
+        myDrop: incompatLuxDrop,
+        seedRow: seedDrop,
+        matchKey,
+        timeWindow: slot,
+        sameWindowMatches: [tableV1],
+        existing: tableV1,
+        args: {
+          venueId: "mr-wong",
+          captainHandle: "@mallory",
+          bookingStatus: "unbooked",
+          revealedEarly: true,
+          confirmations: [
+            { profileId: "drop-lux", status: "confirmed", updatedAt: 2100 }
+          ],
+          messages: []
+        },
+        now: 2100
+      }),
+    /not compatible/i
+  );
+
+  // (b) Compatible user already active on another table in the same slot rejected
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_bob",
+        callerName: "Bob",
+        callerHandle: "@bob",
+        myDrop: compatBobDrop,
+        seedRow: seedDrop,
+        matchKey,
+        timeWindow: slot,
+        sameWindowMatches: [
+          tableV1,
+          {
+            matchKey: `${slot}::drop-other`,
+            timeWindow: slot,
+            bookingStatus: "unbooked",
+            revealedEarly: false,
+            confirmations: [
+              { profileId: "drop-bob", status: "confirmed", updatedAt: 1500 }
+            ],
+            messages: []
+          }
+        ],
+        existing: tableV1,
+        args: {
+          bookingStatus: "unbooked",
+          revealedEarly: false,
+          confirmations: [
+            { profileId: "drop-bob", status: "confirmed", updatedAt: 2200 }
+          ],
+          messages: []
+        },
+        now: 2200
+      }),
+    /already active on another matched table/i
+  );
+
+  // (f) Non-captain user with colliding @alice callerHandle cannot revoke captaincy or alter booking
+  const tableV2 = computeNextTableMatchState({
+    userId: "user_bob",
+    callerName: "Alice",
+    callerHandle: "@alice",
+    myDrop: compatBobDrop,
+    seedRow: seedDrop,
+    matchKey,
+    timeWindow: slot,
+    sameWindowMatches: [tableV1],
+    existing: tableV1,
+    args: {
+      venueId: "chat-thai-haymarket",
+      captainHandle: undefined,
+      bookingStatus: "unbooked",
+      bookingNote: "HIJACKED",
+      revealedEarly: true,
+      confirmations: [
+        { profileId: "drop-bob", status: "confirmed", updatedAt: 2300 }
+      ],
+      messages: []
+    },
+    now: 2300
+  });
+  assert.equal(tableV2.captainUserId, "user_alice");
+  assert.equal(tableV2.captainHandle, "@alice");
+  assert.equal(tableV2.bookingStatus, "booked");
+  assert.equal(tableV2.bookingNote, "Table under Alice");
+
+  // (c) Full table (4 seats filled: seed + bob + cara + dan) rejects compatible 5th newcomer eve
+  const fullTable = {
+    ...tableV2,
+    confirmations: [
+      { profileId: "drop-seed", status: "confirmed", updatedAt: 1000 },
+      { profileId: "drop-bob", status: "confirmed", updatedAt: 2300 },
+      { profileId: "drop-cara", status: "confirmed", updatedAt: 2400 },
+      { profileId: "drop-dan", status: "pending", updatedAt: 2500 }
+    ]
+  };
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_eve",
+        callerName: "Eve",
+        callerHandle: "@eve",
+        myDrop: compatEveDrop,
+        seedRow: seedDrop,
+        matchKey,
+        timeWindow: slot,
+        sameWindowMatches: [fullTable],
+        existing: fullTable,
+        args: {
+          bookingStatus: "unbooked",
+          revealedEarly: false,
+          confirmations: [
+            { profileId: "drop-eve", status: "confirmed", updatedAt: 2600 }
+          ],
+          messages: []
+        },
+        now: 2600
+      }),
+    /already full/i
+  );
+
+  // (e) Declining call cannot post chat and preserves existing venueId/booking/reveal verbatim
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_bob",
+        callerName: "Bob",
+        callerHandle: "@bob",
+        myDrop: compatBobDrop,
+        seedRow: seedDrop,
+        matchKey,
+        timeWindow: slot,
+        sameWindowMatches: [fullTable],
+        existing: fullTable,
+        args: {
+          bookingStatus: "unbooked",
+          revealedEarly: false,
+          confirmations: [
+            { profileId: "drop-bob", status: "declined", updatedAt: 2700 }
+          ],
+          messages: [
+            {
+              id: "msg-bad",
+              authorName: "Bob",
+              authorHandle: "@bob",
+              text: "Leaving now!",
+              createdAt: 2700
+            }
+          ]
+        },
+        now: 2700
+      }),
+    /declined.*chat/i
+  );
+
+  const afterBobDecline = computeNextTableMatchState({
+    userId: "user_bob",
+    callerName: "Bob",
+    callerHandle: "@bob",
+    myDrop: compatBobDrop,
+    seedRow: seedDrop,
+    matchKey,
+    timeWindow: slot,
+    sameWindowMatches: [
+      { ...tableV2, revealedEarly: false, venueId: "chat-thai-haymarket" }
+    ],
+    existing: { ...tableV2, revealedEarly: false, venueId: "chat-thai-haymarket" },
+    args: {
+      venueId: "auvers-haymarket",
+      bookingStatus: "unbooked",
+      bookingNote: "tampered",
+      revealedEarly: true,
+      confirmations: [
+        { profileId: "drop-bob", status: "declined", updatedAt: 2750 }
+      ],
+      messages: []
+    },
+    now: 2750
+  });
+  assert.equal(afterBobDecline.venueId, "chat-thai-haymarket");
+  assert.equal(afterBobDecline.revealedEarly, false);
+  assert.equal(afterBobDecline.bookingStatus, "booked");
+  assert.equal(afterBobDecline.bookingNote, "Table under Alice");
+  assert.equal(afterBobDecline.captainUserId, "user_alice");
+
+  // (d) Previously declined user cannot un-decline, mutate venue/reveal/booking, or post chat
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_bob",
+        callerName: "Bob",
+        callerHandle: "@bob",
+        myDrop: compatBobDrop,
+        seedRow: seedDrop,
+        matchKey,
+        timeWindow: slot,
+        sameWindowMatches: [afterBobDecline],
+        existing: afterBobDecline,
+        args: {
+          bookingStatus: "booked",
+          revealedEarly: true,
+          confirmations: [
+            { profileId: "drop-bob", status: "confirmed", updatedAt: 2800 }
+          ],
+          messages: [
+            {
+              id: "msg-ndecline",
+              authorName: "Bob",
+              authorHandle: "@bob",
+              text: "I am back",
+              createdAt: 2800
+            }
+          ]
+        },
+        now: 2800
+      }),
+    /declined this table/i
+  );
+
+  // (g) Newcomer omitting myDropId in args.confirmations still gets persisted as pending and counts toward targetCap
+  const threeSeatTable = {
+    ...tableV2,
+    confirmations: [
+      { profileId: "drop-seed", status: "confirmed", updatedAt: 1000 },
+      { profileId: "drop-bob", status: "confirmed", updatedAt: 2300 },
+      { profileId: "drop-cara", status: "confirmed", updatedAt: 2400 }
+    ]
+  };
+  const fourSeatAfterEmptyArgs = computeNextTableMatchState({
+    userId: "user_dan",
+    callerName: "Dan",
+    callerHandle: "@dan",
+    myDrop: compatDanDrop,
+    seedRow: seedDrop,
+    matchKey,
+    timeWindow: slot,
+    sameWindowMatches: [threeSeatTable],
+    existing: threeSeatTable,
+    args: {
+      bookingStatus: "unbooked",
+      revealedEarly: false,
+      confirmations: [],
+      messages: []
+    },
+    now: 2900
+  });
+  assert.equal(
+    fourSeatAfterEmptyArgs.confirmations.find((c) => c.profileId === "drop-dan")?.status,
+    "pending"
+  );
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_eve",
+        callerName: "Eve",
+        callerHandle: "@eve",
+        myDrop: compatEveDrop,
+        seedRow: seedDrop,
+        matchKey,
+        timeWindow: slot,
+        sameWindowMatches: [fourSeatAfterEmptyArgs],
+        existing: fourSeatAfterEmptyArgs,
+        args: {
+          bookingStatus: "unbooked",
+          revealedEarly: false,
+          confirmations: [],
+          messages: []
+        },
+        now: 2950
+      }),
+    /already full/i
+  );
+
+  // (h) Cross-table captainUserId blocks caller on another table even if confirmations omitted their dropId
+  assert.throws(
+    () =>
+      computeNextTableMatchState({
+        userId: "user_alice",
+        callerName: "Alice",
+        callerHandle: "@alice",
+        myDrop: seedDrop,
+        seedRow: compatEveDrop,
+        matchKey: `${slot}::drop-eve`,
+        timeWindow: slot,
+        sameWindowMatches: [
+          {
+            ...tableV1,
+            confirmations: []
+          }
+        ],
+        existing: null,
+        args: {
+          bookingStatus: "unbooked",
+          revealedEarly: false,
+          confirmations: [],
+          messages: []
+        },
+        now: 3000
+      }),
+    /already active on another matched table/i
+  );
+});
+
 test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signUp from verified OAuth users", async () => {
   const patched = [];
   const inserted = [];
@@ -2557,7 +3049,7 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
   const authModalSrc = authModalMatch[0];
 
   const authInputs = [...authModalSrc.matchAll(/<input\b[\s\S]*?\/>/g)];
-  assert.equal(authInputs.length, 5, "AuthModal should render 5 form inputs across modes");
+  assert.equal(authInputs.length, 12, "AuthModal should render 12 form inputs across auth and profile/social fields");
   for (const [inputTag] of authInputs) {
     assert.match(inputTag, /\btext-base\b/);
     assert.doesNotMatch(inputTag, /\btext-xs\b/);
