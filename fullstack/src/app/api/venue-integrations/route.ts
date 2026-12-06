@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readStreamTextBounded, validatePublicHttpTarget } from "@/lib/ssrf";
 import { isSafeProviderUrl } from "@/lib/url-safety";
 import {
@@ -853,7 +853,7 @@ async function resolveStaticIntegrations(
 
 export async function GET(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`venue-integrations:${clientIp}`, 25, 60_000);
+  const rl = await checkRateLimitDistributed(`venue-integrations:${clientIp}`, 25, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many integration requests. Try again shortly." },

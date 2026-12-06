@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readRequestTextBounded, readStreamTextBounded } from "@/lib/ssrf";
 import {
   isAllowedTikTokThumbnailUrl,
@@ -88,7 +88,7 @@ function sanitizeTikTokHandle(raw: string | undefined): string | undefined {
 
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`parse-social:${clientIp}`, 20, 60_000);
+  const rl = await checkRateLimitDistributed(`parse-social:${clientIp}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many social import requests. Try again shortly." },

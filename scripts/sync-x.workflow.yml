@@ -35,6 +35,7 @@ jobs:
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
         run: |
           python scripts/sync_from_x.py
+          python scripts/sync_from_x.py --audit --strict
 
       - name: Open PR with updated map if changed
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
@@ -50,6 +51,8 @@ jobs:
           add-paths: |
             index.html
             data/venues_master.json
+            data/watch_conversations.json
+            data/sync_state.json
             fullstack/data/venues_master.json
             neurips_2026_sydney_food.csv
             neurips_2026_sydney_food.geojson

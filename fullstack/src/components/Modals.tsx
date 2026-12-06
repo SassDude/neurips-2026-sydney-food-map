@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
+import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
+import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
 
 export function AuthModal({
@@ -19,21 +22,21 @@ export function AuthModal({
   user: UserProfile | null;
   googleAuthEnabled?: boolean;
   onGoogleSignIn?: () => Promise<void>;
-  onPasswordAuth?: (args: {
-    email: string;
-    password: string;
-    displayName?: string;
-    flow: "signIn" | "signUp";
-  }) => Promise<void>;
+  onPasswordAuth?: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void;
 }) {
-  const [flow, setFlow] = useState<"signIn" | "signUp">("signUp");
+  const [mode, setMode] = useState<AuthModalMode>("signUp");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [code, setCode] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
+  const openEpochRef = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -44,47 +47,205 @@ export function AuthModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open || resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [open, resendCooldown]);
+
+  useEffect(() => {
+    openEpochRef.current += 1;
+    if (open) return;
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setNewPassword("");
+    setCode("");
+    setStatusMsg(null);
+    setInfoMsg(null);
+    setResendCooldown(0);
+    setMode("signUp");
+    setLoading(false);
+  }, [open]);
+
   if (!open) return null;
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
+  const switchMode = (nextMode: AuthModalMode, nextInfo: string | null = null) => {
+    openEpochRef.current += 1;
+    setLoading(false);
+    setMode(nextMode);
+    setStatusMsg(null);
+    setInfoMsg(nextInfo);
+    setCode("");
+    setNewPassword("");
+  };
+
+  const handleResend = async (targetFlow: "email-verification" | "reset") => {
+    if (!cloudReady || !onPasswordAuth || resendCooldown > 0 || loading) return;
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) return;
+    const reqEpoch = openEpochRef.current;
     setLoading(true);
     setStatusMsg(null);
+    try {
+      await onPasswordAuth({ flow: targetFlow, email: trimmedEmail });
+      if (openEpochRef.current !== reqEpoch) return;
+      setLoading(false);
+      setResendCooldown(30);
+      setInfoMsg(
+        targetFlow === "email-verification"
+          ? `Sent a fresh 8-digit verification code to ${trimmedEmail}.`
+          : `If an account exists for ${trimmedEmail}, we sent a fresh 8-digit reset code.`
+      );
+    } catch (err) {
+      if (openEpochRef.current !== reqEpoch) return;
+      setLoading(false);
+      setStatusMsg(formatAuthError(err, mode));
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) return;
+    const reqEpoch = openEpochRef.current;
+    setLoading(true);
+    setStatusMsg(null);
+    setInfoMsg(null);
 
     if (cloudReady && onPasswordAuth) {
       try {
+        if (mode === "signUp") {
+          const res = await onPasswordAuth({
+            flow: "signUp",
+            email: trimmedEmail,
+            password,
+            displayName: displayName.trim() || undefined
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          if (res.signingIn) {
+            onClose();
+          } else {
+            setResendCooldown(30);
+            switchMode(
+              "verify-email",
+              `We sent an 8-digit verification code to ${trimmedEmail}. Enter it below (expires in 15 minutes).`
+            );
+          }
+          return;
+        }
+
+        if (mode === "signIn") {
+          const res = await onPasswordAuth({
+            flow: "signIn",
+            email: trimmedEmail,
+            password
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          if (res.signingIn) {
+            onClose();
+          } else {
+            setResendCooldown(30);
+            switchMode(
+              "verify-email",
+              `Please verify your email before signing in. We sent an 8-digit code to ${trimmedEmail} (expires in 15 minutes).`
+            );
+          }
+          return;
+        }
+
+        if (mode === "verify-email") {
+          const cleanedCode = code.replace(/\s+/g, "");
+          if (!/^\d{8}$/.test(cleanedCode)) {
+            setLoading(false);
+            setStatusMsg("Please enter the 8-digit code from your email.");
+            return;
+          }
+          await onPasswordAuth({
+            flow: "email-verification",
+            email: trimmedEmail,
+            code: cleanedCode
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          onClose();
+          return;
+        }
+
+        if (mode === "forgot-password") {
+          await onPasswordAuth({
+            flow: "reset",
+            email: trimmedEmail
+          });
+          if (openEpochRef.current !== reqEpoch) return;
+          setLoading(false);
+          setResendCooldown(30);
+          switchMode(
+            "reset-verification",
+            `If an account exists for ${trimmedEmail}, we sent an 8-digit reset code. Enter it below with your new password.`
+          );
+          return;
+        }
+
+        const cleanedCode = code.replace(/\s+/g, "");
+        if (!/^\d{8}$/.test(cleanedCode)) {
+          setLoading(false);
+          setStatusMsg("Please enter the 8-digit reset code from your email.");
+          return;
+        }
         await onPasswordAuth({
-          email: email.trim(),
-          password,
-          displayName: displayName.trim() || undefined,
-          flow
+          flow: "reset-verification",
+          email: trimmedEmail,
+          code: cleanedCode,
+          newPassword
         });
+        if (openEpochRef.current !== reqEpoch) return;
+        setEmail("");
+        setPassword("");
+        setNewPassword("");
+        setCode("");
+        setDisplayName("");
+        setStatusMsg(null);
         setLoading(false);
         onClose();
-      } catch {
+      } catch (err) {
+        if (openEpochRef.current !== reqEpoch) return;
         setLoading(false);
-        setStatusMsg(
-          flow === "signIn"
-            ? "Invalid email or password. Please try again."
-            : "Unable to create account. Use a valid email and a password of at least 10 characters."
-        );
+        setStatusMsg(formatAuthError(err, mode));
       }
       return;
     }
 
-    const fallbackName = displayName.trim() || email.split("@")[0];
+    const fallbackName = displayName.trim() || trimmedEmail.split("@")[0];
     onLocalSignIn({
-      id: `local-${email.trim().toLowerCase()}`,
-      email: email.trim(),
+      id: `local-${trimmedEmail}`,
+      email: trimmedEmail,
       displayName: fallbackName,
       handle: `@${fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "")}`
     });
+    setEmail("");
+    setPassword("");
+    setDisplayName("");
+    setStatusMsg(null);
     setLoading(false);
     onClose();
   };
+
+  const headingText = user
+    ? "Your Convex Synced Account"
+    : mode === "verify-email"
+      ? "Verify Your Email"
+      : mode === "forgot-password"
+        ? "Reset Your Password"
+        : mode === "reset-verification"
+          ? "Enter 8-Digit Reset Code"
+          : "Sign In & Sync Live via Convex";
 
   return (
     <div
@@ -100,11 +261,9 @@ export function AuthModal({
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
+            <BrandLogo size="sm" />
+            <h2 className="font-display text-lg font-bold text-ink mt-1">
+              {headingText}
             </h2>
           </div>
           <button
@@ -150,42 +309,50 @@ export function AuthModal({
           </div>
         ) : (
           <div className="space-y-3">
-            {cloudReady && googleAuthEnabled && onGoogleSignIn && (
-              <>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={async () => {
-                    setLoading(true);
-                    setStatusMsg(null);
-                    try {
-                      await onGoogleSignIn();
-                    } catch {
-                      setLoading(false);
-                      setStatusMsg(
-                        "Unable to sign in with Google right now. Please try again."
-                      );
-                    }
-                  }}
-                  className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition"
-                >
-                  <span>Continue with Google</span>
-                </button>
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
-                  <span className="h-px flex-1 bg-line" />
-                  <span>or email</span>
-                  <span className="h-px flex-1 bg-line" />
-                </div>
-              </>
-            )}
+            {cloudReady &&
+              googleAuthEnabled &&
+              onGoogleSignIn &&
+              (mode === "signUp" || mode === "signIn") && (
+                <>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={async () => {
+                      const reqEpoch = openEpochRef.current;
+                      setLoading(true);
+                      setStatusMsg(null);
+                      try {
+                        await onGoogleSignIn();
+                        if (openEpochRef.current !== reqEpoch) return;
+                        setLoading(false);
+                      } catch {
+                        if (openEpochRef.current !== reqEpoch) return;
+                        setLoading(false);
+                        setStatusMsg(
+                          "Unable to sign in with Google right now. Please try again."
+                        );
+                      }
+                    }}
+                    className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition"
+                  >
+                    <span>Continue with Google</span>
+                  </button>
+                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
+                    <span className="h-px flex-1 bg-line" />
+                    <span>or email</span>
+                    <span className="h-px flex-1 bg-line" />
+                  </div>
+                </>
+              )}
             <form onSubmit={handleSubmit} className="space-y-3">
-            {cloudReady && (
+              {cloudReady && (mode === "signUp" || mode === "signIn") && (
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => setFlow("signUp")}
-                  className={`rounded-lg py-1.5 transition ${
-                    flow === "signUp"
+                  disabled={loading}
+                  onClick={() => switchMode("signUp")}
+                  className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
+                    mode === "signUp"
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink"
                   }`}
@@ -194,9 +361,10 @@ export function AuthModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFlow("signIn")}
-                  className={`rounded-lg py-1.5 transition ${
-                    flow === "signIn"
+                  disabled={loading}
+                  onClick={() => switchMode("signIn")}
+                  className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
+                    mode === "signIn"
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink"
                   }`}
@@ -205,7 +373,14 @@ export function AuthModal({
                 </button>
               </div>
             )}
-            {(flow === "signUp" || !cloudReady) && (
+
+            {infoMsg && (
+              <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-medium text-matcha-ink">
+                {infoMsg}
+              </div>
+            )}
+
+            {(mode === "signUp" || !cloudReady) && (
               <label className="block space-y-1 text-xs">
                 <span className="font-semibold text-ink">Display Name</span>
                 <input
@@ -217,19 +392,25 @@ export function AuthModal({
                 />
               </label>
             )}
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Email Address</span>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@university.edu"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
-              />
-            </label>
-            {cloudReady && (
+            {(mode === "signUp" ||
+              mode === "signIn" ||
+              mode === "forgot-password" ||
+              !cloudReady) && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">Email Address</span>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@university.edu"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                />
+              </label>
+            )}
+
+            {cloudReady && (mode === "signUp" || mode === "signIn") && (
               <label className="block space-y-1 text-xs">
                 <span className="font-semibold text-ink">Password</span>
                 <input
@@ -237,7 +418,7 @@ export function AuthModal({
                   required
                   minLength={10}
                   maxLength={128}
-                  autoComplete={flow === "signIn" ? "current-password" : "new-password"}
+                  autoComplete={mode === "signIn" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 10 characters"
@@ -245,6 +426,52 @@ export function AuthModal({
                 />
               </label>
             )}
+
+            {cloudReady &&
+              (mode === "verify-email" || mode === "reset-verification") && (
+                <>
+                  <div className="rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-muted">
+                    Email:{" "}
+                    <span className="font-semibold text-ink">
+                      {email.trim().toLowerCase()}
+                    </span>
+                  </div>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-ink">
+                      8-Digit Code
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={12}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      placeholder="12345678"
+                      className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-sm font-mono tracking-widest text-ink"
+                    />
+                  </label>
+                </>
+              )}
+
+            {cloudReady && mode === "reset-verification" && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">New Password</span>
+                <input
+                  type="password"
+                  required
+                  minLength={10}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 10 characters"
+                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                />
+              </label>
+            )}
+
             <button
               type="submit"
               disabled={loading}
@@ -252,12 +479,79 @@ export function AuthModal({
             >
               {loading
                 ? "Connecting..."
-                : cloudReady
-                  ? flow === "signUp"
+                : !cloudReady
+                  ? "Continue with Local Profile"
+                  : mode === "signUp"
                     ? "Create Convex Account"
-                    : "Sign In with Convex"
-                  : "Continue with Local Profile"}
+                    : mode === "signIn"
+                      ? "Sign In with Convex"
+                      : mode === "verify-email"
+                        ? "Verify & Sign In"
+                        : mode === "forgot-password"
+                          ? "Send 8-Digit Reset Code"
+                          : "Reset Password & Sign In"}
             </button>
+
+            {cloudReady && mode === "signIn" && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => switchMode("forgot-password")}
+                  className="text-xs font-semibold text-accent hover:underline disabled:opacity-50"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+
+            {cloudReady &&
+              (mode === "verify-email" || mode === "reset-verification") && (
+                <div className="flex items-center justify-between text-xs">
+                  <button
+                    type="button"
+                    disabled={loading || resendCooldown > 0}
+                    onClick={() =>
+                      handleResend(
+                        mode === "verify-email"
+                          ? "email-verification"
+                          : "reset"
+                      )
+                    }
+                    className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
+                  >
+                    {resendCooldown > 0
+                      ? `Resend code (${resendCooldown}s)`
+                      : "Resend code"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() =>
+                      switchMode(mode === "verify-email" ? "signUp" : "signIn")
+                    }
+                    className="font-semibold text-muted hover:text-ink disabled:opacity-50"
+                  >
+                    {mode === "verify-email"
+                      ? "Use a different email"
+                      : "Back to Sign In"}
+                  </button>
+                </div>
+              )}
+
+            {cloudReady && mode === "forgot-password" && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => switchMode("signIn")}
+                  className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
+                >
+                  Back to Sign In
+                </button>
+              </div>
+            )}
+
             {statusMsg && (
               <p className="text-xs font-semibold text-accent-ink">{statusMsg}</p>
             )}
@@ -294,6 +588,14 @@ export function SocialImportModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (open) return;
+    setUrl("");
+    setNote("");
+    setResultMsg(null);
+    setLoading(false);
+  }, [open]);
 
   if (!open) return null;
 

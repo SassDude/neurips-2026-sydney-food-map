@@ -1,0 +1,339 @@
+{
+  "conversations": {
+    "2126519618986787311": {
+      "id": "2126519618986787311",
+      "conversation_id": "2126519618986787311",
+      "handle": "@Joannaayou",
+      "url": "https://x.com/Joannaayou/status/2126519618986787311",
+      "text": "i shall ungatekeep my sydney food + bar spots for everyone flying in for neurips 2026! see in comments. u can thank me later",
+      "reason": "comments_or_thread_teaser",
+      "external_urls": [],
+      "status": "expanded",
+      "discovered_utc": "2026-12-06T06:30:00Z",
+      "last_checked_utc": "2026-12-06T07:22:00Z",
+      "expanded_reply_count": 5,
+      "note": "Expanded from user screenshots (5 self-reply recommendation posts covering 17 venues)."
+    },
+    "2125857933292662878": {
+      "id": "2125857933292662878",
+      "conversation_id": "2125857933292662878",
+      "handle": "@blackbirdvc",
+      "url": "https://x.com/blackbirdvc/status/2125857933292662878",
+      "text": "Heading to @NeurIPSConf 2026 in Sydney? Blackbird's Sydney Guide: NeurIPS Edition — Recs, restaurants, discounts and coffee spots straight from the Blackbird team.",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://blackbirdfoundersuccess.notion.site/blackbird-sydney-guide-neurips-2026"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-01T07:43:22Z",
+      "last_checked_utc": "2026-12-06T16:35:33Z",
+      "expanded_reply_count": 69,
+      "note": "Expanded via official Blackbird Sydney Guide public Google My Maps (https://www.google.com/maps/d/viewer?mid=1m863DSwzY90t-Uwxxd7uWGZ_76_8_LY): 69 food/drink spots ingested (24 credited to existing venues + 45 newly geocoded Sydney spots); 25 non-food sightseeing/bathhouse pins skipped."
+    },
+    "2125924124199669761": {
+      "id": "2125924124199669761",
+      "conversation_id": "2125924124199669761",
+      "handle": "@adammbq",
+      "url": "https://x.com/adammbq/status/2125924124199669761",
+      "text": "G'day, If you're coming to Sydney for NeurIPS 2026, check out this awesome guide Blackbird Ventures has put together.",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://blackbirdfoundersuccess.notion.site/blackbird-sydney-guide-neurips-2026"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-01T07:43:22Z",
+      "last_checked_utc": "2026-12-06T16:35:33Z",
+      "expanded_reply_count": 69,
+      "note": "Expanded via official Blackbird Sydney Guide public Google My Maps (https://www.google.com/maps/d/viewer?mid=1m863DSwzY90t-Uwxxd7uWGZ_76_8_LY): 69 food/drink spots ingested (24 credited to existing venues + 45 newly geocoded Sydney spots); 25 non-food sightseeing/bathhouse pins skipped."
+    },
+    "2127493573486788797": {
+      "id": "2127493573486788797",
+      "conversation_id": "2127493573486788797",
+      "handle": "@lillian_ma_",
+      "url": "https://x.com/lillian_ma_/status/2127493573486788797",
+      "text": "NeurIPS Sydney 2026 attendee & food guide (Eat section: 31 ICC-area food, coffee, quiet 1:1, and late-night spots).",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://neurips-sydney-2026.netlify.app/"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-01T07:43:22Z",
+      "last_checked_utc": "2026-12-06T06:42:00Z",
+      "expanded_reply_count": 31
+    },
+    "2124945515142160427": {
+      "id": "2124945515142160427",
+      "conversation_id": "2124945515142160427",
+      "handle": "@lillian_ma_",
+      "url": "https://x.com/lillian_ma_/status/2124945515142160427",
+      "text": "Updated NeurIPS Sydney guide with coffee spots for 1:1s and food recommendations.",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://neurips-sydney-2026.netlify.app/"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-01T07:43:22Z",
+      "last_checked_utc": "2026-12-06T06:42:00Z",
+      "expanded_reply_count": 31
+    },
+    "2123216545069563973": {
+      "id": "2123216545069563973",
+      "conversation_id": "2123216545069563973",
+      "handle": "@lillian_ma_",
+      "url": "https://x.com/lillian_ma_/status/2123216545069563973",
+      "text": "Heading to NeurIPS Sydney 2026? I built a guide to quiet cafés, lunch and dinner spots near ICC Sydney.",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://neurips-sydney-2026.netlify.app/"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-01T07:43:22Z",
+      "last_checked_utc": "2026-12-06T06:42:00Z",
+      "expanded_reply_count": 31
+    },
+    "2127149508714955203": {
+      "id": "2127149508714955203",
+      "conversation_id": "2127149508714955203",
+      "handle": "@Eamagai",
+      "url": "https://x.com/Eamagai/status/2127149508714955203",
+      "text": "Found this awesome guide https://qrsntu.org/service/neurips26/",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://qrsntu.org/service/neurips26/"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-01T07:43:22Z",
+      "last_checked_utc": "2026-12-06T06:42:00Z",
+      "expanded_reply_count": 0,
+      "note": "Checked guide/sydney/: covers ICC kiosks and card-only payment guidance, no named off-site restaurant list."
+    },
+    "2129493187635110265": {
+      "id": "2129493187635110265",
+      "conversation_id": "2129493187635110265",
+      "handle": "@rene3zhang",
+      "url": "https://x.com/rene3zhang/status/2129493187635110265",
+      "text": "curated a list of my favorite coffee spots in sydney for neurips folks you're welcome -> https://sydney.renee.wiki",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://sydney.renee.wiki"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-06T15:03:00Z",
+      "last_checked_utc": "2026-12-06T15:08:00Z",
+      "expanded_reply_count": 30,
+      "note": "Extracted all 30 Sydney coffee/bakery entries from sydney.renee.wiki."
+    }
+  },
+  "classified_non_venue_tweets": {
+    "2124739619669544967": {
+      "id": "2124739619669544967",
+      "handle": "@stableshaman",
+      "url": "https://x.com/stableshaman/status/2124739619669544967",
+      "classification": "meta",
+      "note": "Reply mentioning chicken salt; no specific venue named."
+    },
+    "2126324372030058719": {
+      "id": "2126324372030058719",
+      "handle": "@jerrydotxyz",
+      "url": "https://x.com/jerrydotxyz/status/2126324372030058719",
+      "classification": "meta",
+      "note": "Sydney food appreciation + homemade steak meme; no venue named."
+    },
+    "2126360408764395729": {
+      "id": "2126360408764395729",
+      "handle": "@SenpieEth",
+      "url": "https://x.com/SenpieEth/status/2126360408764395729",
+      "classification": "meta",
+      "note": "Request for lamington recommendations."
+    },
+    "2126369478279573578": {
+      "id": "2126369478279573578",
+      "handle": "@mhui1109",
+      "url": "https://x.com/mhui1109/status/2126369478279573578",
+      "classification": "side_event",
+      "note": "Hosted NeurIPS harbourside lunch Luma event."
+    },
+    "2126452228739489819": {
+      "id": "2126452228739489819",
+      "handle": "@tomaszbednarz",
+      "url": "https://x.com/tomaszbednarz/status/2126452228739489819",
+      "classification": "meta",
+      "note": "General comment praising Australian breakfast culture."
+    },
+    "2126504154935988463": {
+      "id": "2126504154935988463",
+      "handle": "@SenpieEth",
+      "url": "https://x.com/SenpieEth/status/2126504154935988463",
+      "classification": "meta",
+      "note": "Question asking where to get lamingtons."
+    },
+    "2126506666783105473": {
+      "id": "2126506666783105473",
+      "handle": "@ptuls",
+      "url": "https://x.com/ptuls/status/2126506666783105473",
+      "classification": "meta",
+      "note": "Offer to DM for coffee spots; venue recs in separate tweet 2126974570330780089."
+    },
+    "2127476214885756956": {
+      "id": "2127476214885756956",
+      "handle": "@iismallcombe",
+      "url": "https://x.com/iismallcombe/status/2127476214885756956",
+      "classification": "meta",
+      "note": "Sightseeing tip (Manly ferry, Taronga Zoo); no food venue."
+    },
+    "2127551985507594269": {
+      "id": "2127551985507594269",
+      "handle": "@nickmihailou",
+      "url": "https://x.com/nickmihailou/status/2127551985507594269",
+      "classification": "satire",
+      "note": "Satire post (Mount Druitt / Redfern houso's)."
+    },
+    "2127557059017372090": {
+      "id": "2127557059017372090",
+      "handle": "@nafisazizir",
+      "url": "https://x.com/nafisazizir/status/2127557059017372090",
+      "classification": "meta",
+      "note": "Meta reaction about timeline full of NeurIPS recs."
+    },
+    "2127561743941734800": {
+      "id": "2127561743941734800",
+      "handle": "@k_pac_",
+      "url": "https://x.com/k_pac_/status/2127561743941734800",
+      "classification": "satire",
+      "note": "Satire post (Lakemba / Punchbowl / Auburn)."
+    },
+    "2127573119061705096": {
+      "id": "2127573119061705096",
+      "handle": "@GeoffreyHuntley",
+      "url": "https://x.com/GeoffreyHuntley/status/2127573119061705096",
+      "classification": "satire",
+      "note": "Satire post (Coogee Bay Hotel chocolate ice cream)."
+    },
+    "2127583743460478985": {
+      "id": "2127583743460478985",
+      "handle": "@adam_chal",
+      "url": "https://x.com/adam_chal/status/2127583743460478985",
+      "classification": "meta",
+      "note": "General joke about Australian country town bakeries."
+    },
+    "2127593693209403636": {
+      "id": "2127593693209403636",
+      "handle": "@imShrey1411",
+      "url": "https://x.com/imShrey1411/status/2127593693209403636",
+      "classification": "meta",
+      "note": "Meta take on Australian cafe culture."
+    },
+    "2127598761375392238": {
+      "id": "2127598761375392238",
+      "handle": "@spencermateega",
+      "url": "https://x.com/spencermateega/status/2127598761375392238",
+      "classification": "side_event",
+      "note": "AfterQuery aquarium private party invite."
+    },
+    "2127622945170399345": {
+      "id": "2127622945170399345",
+      "handle": "@HugoMacdermott",
+      "url": "https://x.com/HugoMacdermott/status/2127622945170399345",
+      "classification": "meta",
+      "note": "OpenADMET coffee/food meetup callout."
+    },
+    "2127640145415516237": {
+      "id": "2127640145415516237",
+      "handle": "@bcog55",
+      "url": "https://x.com/bcog55/status/2127640145415516237",
+      "classification": "side_event",
+      "note": "Luma matcha meetup invite."
+    },
+    "2127641044259131705": {
+      "id": "2127641044259131705",
+      "handle": "@rayzhudev",
+      "url": "https://x.com/rayzhudev/status/2127641044259131705",
+      "classification": "meta",
+      "note": "General Sydney survival tips (sunscreen + 9pm kitchens)."
+    },
+    "2127645587449471307": {
+      "id": "2127645587449471307",
+      "handle": "@darcydouglas_",
+      "url": "https://x.com/darcydouglas_/status/2127645587449471307",
+      "classification": "satire",
+      "note": "Satire rant against Sydney recs."
+    },
+    "2127648604114546718": {
+      "id": "2127648604114546718",
+      "handle": "@Jia__Guo",
+      "url": "https://x.com/Jia__Guo/status/2127648604114546718",
+      "classification": "side_event",
+      "note": "Private booked cafe side event."
+    },
+    "2127651379410026995": {
+      "id": "2127651379410026995",
+      "handle": "@the_road_beyond",
+      "url": "https://x.com/the_road_beyond/status/2127651379410026995",
+      "classification": "meta",
+      "note": "Dish reply ('bun cha gio'); no venue named."
+    },
+    "2127669908796543417": {
+      "id": "2127669908796543417",
+      "handle": "@cosmicteee",
+      "url": "https://x.com/cosmicteee/status/2127669908796543417",
+      "classification": "meta",
+      "note": "Dish shoutout (HSP); no venue named."
+    },
+    "2128016097408598202": {
+      "id": "2128016097408598202",
+      "handle": "@jrmyyee",
+      "url": "https://x.com/jrmyyee/status/2128016097408598202",
+      "classification": "side_event",
+      "note": "5-part NeurIPS side-events thread (board games at PARKROYAL)."
+    },
+    "2128515996159758648": {
+      "id": "2128515996159758648",
+      "handle": "@CaptainCKeth",
+      "url": "https://x.com/CaptainCKeth/status/2128515996159758648",
+      "classification": "meta",
+      "note": "Tall-card UI design reference tweet."
+    },
+    "2128646573060243864": {
+      "id": "2128646573060243864",
+      "handle": "@cyphrunknown",
+      "url": "https://x.com/cyphrunknown/status/2128646573060243864",
+      "classification": "satire",
+      "note": "Satire joke about ungatekeeping Tim Tams."
+    },
+    "2128644827109888473": {
+      "id": "2128644827109888473",
+      "handle": "@JonoManickam",
+      "url": "https://x.com/JonoManickam/status/2128644827109888473",
+      "classification": "meta",
+      "note": "Offer to DM for coffee recs & Lime bike ride; no venue named."
+    },
+    "2129182618558378494": {
+      "id": "2129182618558378494",
+      "handle": "@mouryapo",
+      "url": "https://x.com/mouryapo/status/2129182618558378494",
+      "classification": "meta",
+      "note": "Local offering informal dinner/coffee catchup; no venue named."
+    },
+    "2128631603501154379": {
+      "id": "2128631603501154379",
+      "handle": "@gulsher_q",
+      "url": "https://x.com/gulsher_q/status/2128631603501154379",
+      "classification": "meta",
+      "note": "Aussie local offering coffee catchup; no venue named."
+    },
+    "2128347494870561174": {
+      "id": "2128347494870561174",
+      "handle": "@justiinqin",
+      "url": "https://x.com/justiinqin/status/2128347494870561174",
+      "classification": "meta",
+      "note": "Returning to Sydney post praising Australian coffee; no venue named."
+    },
+    "2129083586326491589": {
+      "id": "2129083586326491589",
+      "handle": "@AbhishekIDream",
+      "url": "https://x.com/AbhishekIDream/status/2129083586326491589",
+      "classification": "meta",
+      "note": "Barangaroo/CBD coffee meetup callout; no specific venue named in this post."
+    }
+  }
+}

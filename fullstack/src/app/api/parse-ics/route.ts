@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { MAX_ICS_CHARS, parseIcsText } from "@/lib/ics";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readRequestTextBounded, safeFetchPublicText } from "@/lib/ssrf";
 
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ const GENERIC_ERROR = "Unable to fetch or parse calendar .ics feed.";
 
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`parse-ics:${clientIp}`, 20, 60_000);
+  const rl = await checkRateLimitDistributed(`parse-ics:${clientIp}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many calendar import requests. Try again shortly." },

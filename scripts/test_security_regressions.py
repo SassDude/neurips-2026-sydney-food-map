@@ -412,9 +412,26 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertIsNone(daily_review_indexer.sanitize_path_segment_id("a/b"))
         self.assertEqual(daily_review_indexer.sanitize_path_segment_id("abc_123-xyz"), "abc_123-xyz")
 
-        # Malformed URLs and control chars must not raise ValueError or survive validation
+        # Malformed URLs, backslash authority confusion, obfuscated IPv4, and control chars must be rejected
         self.assertIsNone(daily_review_indexer.validate_https_url("https://[bad"))
         self.assertIsNone(daily_review_indexer.validate_https_url("https://evil.com\nfoo"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(daily_review_indexer.validate_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",), "fallback"),
+            "fallback",
+        )
+        self.assertEqual(
+            daily_review_indexer.safe_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",), "fallback"),
+            "fallback",
+        )
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://2130706433/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f000001/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0177.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://0x7f.0.0.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base("https://127.1/api"))
+        self.assertIsNone(daily_review_indexer.is_safe_env_https_base(r"https://evil.com\@api.example.com/v1"))
+        self.assertEqual(daily_review_indexer.is_safe_env_https_base("https://api.example.com/v1/"), "https://api.example.com/v1")
         self.assertIsNone(daily_review_indexer.clean_phone_number("+61 2\n9999 0000"))
         malformed_osm = daily_review_indexer.parse_osm_elements(
             [
@@ -429,6 +446,16 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertIsNone(malformed_osm["website"])
 
         # build_site.sanitize_integrations drops unpinned provider hosts & bad OSM URLs cleanly
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@www.yelp.com/biz/x", ("yelp.com",)),
+            "",
+        )
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@singleo.com.au"))
+        self.assertIsNone(build_site._safe_osm_https_url(r"https://evil.com\@www.yelp.com/biz/x"))
+        self.assertEqual(
+            build_site.safe_https_provider_url(r"https://evil.com\@singleo.com.au", ("singleo.com.au",)),
+            "",
+        )
         self.assertEqual(
             build_site.sanitize_integrations({"yelp": {"url": "https://evil.example/fake"}}),
             {},

@@ -80,7 +80,11 @@ def safe_https_provider_url(raw_url: str | None, allowed_hosts: tuple[str, ...])
     if not raw_url:
         return ""
     trimmed = str(raw_url).strip()
-    if len(trimmed) > 600 or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed):
+    if (
+        len(trimmed) > 600
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
         return ""
     try:
         parsed = urllib.parse.urlparse(trimmed)
@@ -102,7 +106,12 @@ def _safe_osm_https_url(raw_url: Any) -> str | None:
     if not isinstance(raw_url, str):
         return None
     trimmed = raw_url.strip()
-    if not trimmed or len(trimmed) > 500 or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed):
+    if (
+        not trimmed
+        or len(trimmed) > 500
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
         return None
     try:
         p = urllib.parse.urlparse(trimmed)

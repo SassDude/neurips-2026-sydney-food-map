@@ -146,7 +146,7 @@ export async function GET(req: NextRequest) {
     !areaParam &&
     ipLat.isCustom &&
     ipLng.isCustom;
-  const hasCustomGps = hasExplicitGps || hasSydneyIp;
+  const hasCustomGps = !matchedVenue && (hasExplicitGps || hasSydneyIp);
 
   if (hasSydneyIp) {
     anchorLat = ipLat.value;

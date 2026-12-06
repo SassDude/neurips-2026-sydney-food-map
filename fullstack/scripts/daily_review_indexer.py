@@ -136,7 +136,11 @@ def validate_https_url(raw: Any, max_len: int = 500) -> str | None:
     if not isinstance(raw, str) or not raw.strip():
         return None
     trimmed = raw.strip()
-    if len(trimmed) > max_len or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed):
+    if (
+        len(trimmed) > max_len
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
         return None
     try:
         parsed = urllib.parse.urlparse(trimmed)
@@ -156,7 +160,7 @@ def clean_phone_number(raw: Any) -> str | None:
     if not isinstance(raw, str):
         return None
     trimmed = raw.strip()
-    if not re.match(r"^\+?[0-9(][0-9 (). -]{5,24}$".replace(" .", "."), trimmed):
+    if not re.match(r"^\+?[0-9(][0-9 ().-]{5,24}$", trimmed):
         return None
     digits = re.sub(r"[^0-9]", "", trimmed)
     if len(digits) < 6 or len(digits) > 20:
@@ -193,8 +197,10 @@ def _safe_int(val: Any) -> int | None:
 
 
 def is_safe_env_https_base(raw: str) -> str | None:
-    raw = (raw or "").strip()
-    if not raw:
+    if not isinstance(raw, str):
+        return None
+    raw = raw.strip()
+    if not raw or "\\" in raw or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in raw):
         return None
     try:
         parsed = urllib.parse.urlparse(raw)
@@ -233,7 +239,9 @@ def is_safe_env_https_base(raw: str) -> str | None:
             if isinstance(ip, ipaddress.IPv6Address) and ip in ipaddress.IPv6Network("64:ff9b::/96"):
                 return None
         except ValueError:
-            pass
+            labels = host.split(".")
+            if labels and all(re.match(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)$", lbl) for lbl in labels):
+                return None
         base = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, parsed.path, "", "", ""))
         return base.rstrip("/")
     except Exception:
@@ -241,10 +249,17 @@ def is_safe_env_https_base(raw: str) -> str | None:
 
 
 def safe_provider_url(raw: str | None, allowed_hosts: tuple[str, ...], fallback: str) -> str:
-    if not raw:
+    if not isinstance(raw, str) or not raw.strip():
+        return fallback
+    trimmed = raw.strip()
+    if (
+        len(trimmed) > 600
+        or "\\" in trimmed
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in trimmed)
+    ):
         return fallback
     try:
-        p = urllib.parse.urlparse(str(raw).strip())
+        p = urllib.parse.urlparse(trimmed)
         host = (p.hostname or "").lower()
         if (
             p.scheme == "https"
@@ -253,7 +268,7 @@ def safe_provider_url(raw: str | None, allowed_hosts: tuple[str, ...], fallback:
             and any(host == h or host.endswith(f".{h}") for h in allowed_hosts)
         ):
             return p.geturl()
-    except Exception:
+    except ValueError:
         pass
     return fallback
 
