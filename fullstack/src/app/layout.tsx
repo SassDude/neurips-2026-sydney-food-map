@@ -5,20 +5,17 @@ import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-jakarta",
-  weight: ["400", "500", "600", "700"]
+  variable: "--font-jakarta"
 });
 
 const display = Space_Grotesk({
   subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["500", "600", "700"]
+  variable: "--font-display"
 });
 
 const mono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["500", "600", "700"]
+  variable: "--font-mono"
 });
 
 export const viewport: Viewport = {
