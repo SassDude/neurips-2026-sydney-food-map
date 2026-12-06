@@ -884,18 +884,26 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(len(tt), 1)
         self.assertEqual(tt[0]["videoId"], "7456123456789012345")
-        self.assertEqual(tt[0]["embedUrl"], "https://www.tiktok.com/embed/v2/7456123456789012345")
+        self.assertEqual(
+            tt[0]["embedUrl"],
+            "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1",
+        )
 
         ig = build_site.sanitize_embed_videos(
             [
                 {"embedUrl": "https://www.instagram.com/reel/C5YyXcuxKHM/embed/", "author": "@melb"},
+                {"embedUrl": "https://www.instagram.com/p/D1PostCode9/embed/", "author": "@post_author"},
                 {"embedUrl": "https://evil.example/reel/C5YyXcuxKHM/embed/"},
                 {"embedUrl": "https://www.instagram.com/p/C5YyXcuxKHM/"},
             ],
             "instagram",
         )
-        self.assertEqual(len(ig), 1)
+        self.assertEqual(len(ig), 2)
         self.assertEqual(ig[0]["shortcode"], "C5YyXcuxKHM")
+        self.assertEqual(ig[0]["kind"], "reel")
+        self.assertEqual(ig[1]["shortcode"], "D1PostCode9")
+        self.assertEqual(ig[1]["kind"], "post")
+        self.assertEqual(ig[1]["embedUrl"], "https://www.instagram.com/p/D1PostCode9/embed/")
 
     def test_multicity_build_outputs_and_melbourne_csv_neutralization(self):
         melb_csv = ROOT / "melbourne_food_atlas.csv"
@@ -917,7 +925,10 @@ class SecurityRegressionTests(unittest.TestCase):
         index_html = ROOT / "index.html"
         content = index_html.read_text(encoding="utf-8")
         self.assertIn("MEL//26", content)
-        self.assertIn("u.search || u.hash", content)
+        self.assertIn("u.port || u.hash", content)
+        self.assertIn("!u.search", content)
+        self.assertIn("?description=1&music_info=1", content)
+        self.assertIn("^\\/(?:reel|p)\\/", content)
         self.assertNotIn("__MELBOURNE_VENUES_JSON__", content)
         self.assertNotIn("__VENUES_JSON__", content)
 
@@ -1037,6 +1048,92 @@ class SecurityRegressionTests(unittest.TestCase):
                 summary = sync_from_social.ingest_items([{"url": col_url, "city": "melbourne"}], dry_run=True)
                 self.assertEqual(calls, 1)
                 self.assertEqual(len(summary["collections_expanded"]), 1)
+
+    def test_sync_social_media_validation_caps_and_workflow_pins(self):
+        import sync_social_media
+
+        # parse_social_url supports TikTok, IG /reel/ & /p/, YouTube, and blocks spoofs
+        tt = sync_social_media.parse_social_url("https://www.tiktok.com/@food/video/7456123456789012345?foo=1")
+        self.assertEqual(tt["platform"], "tiktok")
+        self.assertEqual(tt["videoId"], "7456123456789012345")
+        ig_post = sync_social_media.parse_social_url("https://www.instagram.com/p/D1PostCode9/")
+        self.assertEqual(ig_post["platform"], "instagram")
+        self.assertEqual(ig_post["kind"], "post")
+        self.assertEqual(ig_post["embedUrl"], "https://www.instagram.com/p/D1PostCode9/embed/")
+        ig_reel = sync_social_media.parse_social_url("https://www.instagram.com/reel/C5YyXcuxKHM/")
+        self.assertEqual(ig_reel["kind"], "reel")
+        yt = sync_social_media.parse_social_url("https://youtu.be/dQw4w9WgXcQ")
+        self.assertEqual(yt["platform"], "youtube")
+        self.assertIsNone(sync_social_media.parse_social_url("javascript:alert(1)"))
+        self.assertIsNone(sync_social_media.parse_social_url("https://evil.example/@food/video/7456123456789012345"))
+
+        # validate_enriched_media accepts canonical player/v1, legacy embed/v2, and IG post, rejects bad hosts/IDs
+        ok_data = {
+            "venues": {
+                "single-o": {
+                    "tiktok_videos": [
+                        {
+                            "videoId": "7456123456789012345",
+                            "url": "https://www.tiktok.com/@a/video/7456123456789012345",
+                            "embedUrl": "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1",
+                        },
+                        {
+                            "videoId": "7456123456789012346",
+                            "url": "https://www.tiktok.com/@b/video/7456123456789012346",
+                            "embedUrl": "https://www.tiktok.com/embed/v2/7456123456789012346",
+                        },
+                    ],
+                    "instagram_reels": [
+                        {
+                            "shortcode": "D1PostCode9",
+                            "kind": "post",
+                            "url": "https://www.instagram.com/p/D1PostCode9/",
+                            "embedUrl": "https://www.instagram.com/p/D1PostCode9/embed/",
+                        }
+                    ],
+                }
+            }
+        }
+        self.assertEqual(sync_social_media.validate_enriched_media(ok_data, {"single-o"}), [])
+        bad_data = {
+            "venues": {
+                "unknown-venue": {
+                    "tiktok_videos": [
+                        {
+                            "videoId": "7456123456789012345",
+                            "url": "https://evil.example/@a/video/7456123456789012345",
+                            "embedUrl": "https://www.tiktok.com/player/v1/7456123456789012345?autoplay=1",
+                        }
+                    ]
+                }
+            }
+        }
+        errs = sync_social_media.validate_enriched_media(bad_data, {"single-o"})
+        self.assertGreaterEqual(len(errs), 3)
+
+        # load_ingest_file enforces MAX_INGEST_BYTES on bounded handle read
+        with tempfile.TemporaryDirectory() as tmpdir:
+            oversized = pathlib.Path(tmpdir) / "big.json"
+            oversized.write_bytes(b"[" + b" " * (sync_social_media.MAX_INGEST_BYTES + 10) + b"]")
+            with self.assertRaises(ValueError):
+                sync_social_media.load_ingest_file(oversized)
+
+        # cmd_discover invokes validate_enriched_media before writing and sync-media.workflow.yml uses 40-char SHAs
+        ssm_src = (ROOT / "scripts" / "sync_social_media.py").read_text(encoding="utf-8")
+        self.assertRegex(ssm_src, r"def cmd_discover[\s\S]*validate_enriched_media\(")
+
+        wf_path = ROOT / "scripts" / "sync-media.workflow.yml"
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("persist-credentials: false", wf)
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 3)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
 
 
 if __name__ == "__main__":

@@ -456,7 +456,10 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     "7456123456789012345",
     "https://evil.example/thumb.jpg"
   );
-  assert.equal(canonical.embedUrl, "https://www.tiktok.com/embed/v2/7456123456789012345");
+  assert.equal(
+    canonical.embedUrl,
+    "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1"
+  );
   assert.equal(canonical.thumbnailUrl, undefined);
 
   assert.equal(isValidSnapshotImageUrl("https://evil.convex.site/pixel.png"), false);
@@ -3629,4 +3632,74 @@ test("Convex sign-out is idempotent on backend and gated with useConvexAuth + sk
   assert.match(appSrc, /max-w-\[118px\] sm:max-w-none truncate/);
   assert.match(shareClientSrc, /clearedForUserIdRef/);
   assert.match(shareClientSrc, /Signed out locally — server session revocation could not be verified\./);
+});
+
+test("multi-platform TikTok player/v1, IG /p/ posts, venue-media LRU/no-store, and Convex/client media invariants hold", () => {
+  // 1. isSafeEmbedUrl supports TikTok player/v1 (bare or description/music_info) & IG /p/ while blocking spoof/ports/hashes
+  assert.equal(isSafeEmbedUrl("https://www.tiktok.com/player/v1/7456123456789012345"), true);
+  assert.equal(
+    isSafeEmbedUrl(
+      "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeEmbedUrl("https://www.tiktok.com/player/v1/7456123456789012345?autoplay=1"),
+    false
+  );
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/p/D1PostCode9/embed/"), true);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/explore/D1PostCode9/embed/"), false);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com:8443/p/D1PostCode9/embed/"), false);
+  assert.equal(isSafeEmbedUrl("https://www.instagram.com/p/D1PostCode9/embed/#frag"), false);
+
+  // 2. parseSupportedSocialPost distinguishes IG /p/ posts vs /reel/ reels
+  const igPostItem = parseSupportedSocialPost("https://www.instagram.com/p/D1PostCode9/?igsh=xyz");
+  assert.equal(igPostItem?.platform, "instagram");
+  assert.equal(igPostItem?.kind, "post");
+  assert.equal(igPostItem?.sourceUrl, "https://www.instagram.com/p/D1PostCode9/");
+  assert.equal(igPostItem?.embedUrl, "https://www.instagram.com/p/D1PostCode9/embed/");
+
+  const igReelItem = parseSupportedSocialPost("https://www.instagram.com/reel/C5YyXcuxKHM/");
+  assert.equal(igReelItem?.platform, "instagram");
+  assert.equal(igReelItem?.kind, "reel");
+  assert.equal(igReelItem?.embedUrl, "https://www.instagram.com/reel/C5YyXcuxKHM/embed/");
+
+  // 3. buildCanonicalVenueMedia supports instagram_post
+  const canonicalPost = buildCanonicalVenueMedia("instagram_post", "D1PostCode9");
+  assert.equal(canonicalPost.url, "https://www.instagram.com/p/D1PostCode9/");
+  assert.equal(canonicalPost.embedUrl, "https://www.instagram.com/p/D1PostCode9/embed/");
+
+  // 4. Source invariants for Convex listAllVenueMedia, venue-media route, VenueSheet, and SydneyTableApp
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const socialSrc = fs.readFileSync(path.join(fullstackDir, "convex", "social.ts"), "utf8");
+  const venueMediaRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "venue-media", "route.ts"),
+    "utf8"
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  const listAllBlock =
+    socialSrc.split("export const listAllVenueMedia = query(")[1]?.split("export const attachVenueMedia")[0] || "";
+  assert.ok(listAllBlock.length > 0, "listAllVenueMedia query must exist");
+  assert.match(listAllBlock, /\.withIndex\("by_createdAt"\)/);
+  assert.match(listAllBlock, /buildCanonicalVenueMedia\(/);
+  assert.doesNotMatch(listAllBlock, /addedByUserId/);
+
+  assert.match(venueMediaRouteSrc, /MAX_CACHE_ENTRIES\s*=\s*600/);
+  assert.match(venueMediaRouteSrc, /ERROR_CACHE_TTL_MS\s*=\s*60_000/);
+  assert.match(venueMediaRouteSrc, /no-store/);
+  assert.match(venueMediaRouteSrc, /redirect:\s*"error"/);
+
+  assert.match(sheetSrc, /persist:\s*false/);
+  assert.match(sheetSrc, /referrerPolicy="no-referrer"/);
+
+  assert.match(appSrc, /WG_STORAGE_KEYS\s*=\s*\[[\s\S]*"wg_venue_media_v1"/);
+  assert.match(appSrc, /persistUserStorage\("wg_venue_media_v1"/);
 });

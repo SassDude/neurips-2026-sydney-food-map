@@ -30,6 +30,7 @@ export interface VenueTikTokVideo {
 
 export interface VenueInstagramReel {
   shortcode: string;
+  kind?: "reel" | "post";
   url: string;
   embedUrl: string;
   author: string;
@@ -43,6 +44,30 @@ export interface VenueYouTubeVideo {
   url: string;
   embedUrl: string;
   thumbnailUrl: string;
+}
+
+export interface ConvexVenueMediaRecord {
+  venueId: string;
+  mediaType:
+    | "tiktok_video"
+    | "instagram_reel"
+    | "instagram_post"
+    | "youtube_video";
+  externalId: string;
+  url: string;
+  embedUrl: string;
+  author: string;
+  caption: string;
+  thumbnailUrl?: string;
+  createdAt: number;
+}
+
+export interface VenueMediaAttachPayload {
+  tiktok?: VenueTikTokVideo;
+  tiktoks?: VenueTikTokVideo[];
+  reel?: VenueInstagramReel;
+  reels?: VenueInstagramReel[];
+  youtube?: VenueYouTubeVideo[];
 }
 
 export interface VenueFoodPhoto {

@@ -67,7 +67,14 @@ export function computeBench(venue: Venue): BenchResult {
   if (venue.hot_30d) buzz += 4;
   if (venue.sources.includes("tiktok")) buzz += 2;
   if (venue.sources.includes("instagram") || venue.instagram_handle) buzz += 1;
-  if (venue.youtube_videos.length > 0) buzz += 1;
+  if (
+    venue.youtube_videos.length +
+      venue.tiktok_videos.length +
+      venue.instagram_reels.length >
+    0
+  ) {
+    buzz += 1;
+  }
   buzz = Math.min(10, buzz);
 
   // 5. ICC Walkability & Deal Value (0-10 pts)

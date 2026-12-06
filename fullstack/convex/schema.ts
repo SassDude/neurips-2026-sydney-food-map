@@ -29,12 +29,13 @@ export default defineSchema({
     .index("by_venueId", ["venueId"])
     .index("by_status", ["businessStatus"]),
 
-  // Embedded TikToks, Instagram Reels, and YouTube food reviews attached to venues
+  // Embedded TikToks, Instagram Reels/Posts, and YouTube food reviews attached to venues
   venueMedia: defineTable({
     venueId: v.string(),
     mediaType: v.union(
       v.literal("tiktok_video"),
       v.literal("instagram_reel"),
+      v.literal("instagram_post"),
       v.literal("youtube_video")
     ),
     externalId: v.string(),
@@ -49,7 +50,8 @@ export default defineSchema({
     .index("by_venueId", ["venueId"])
     .index("by_venue_external", ["venueId", "externalId"])
     .index("by_venue_user", ["venueId", "addedByUserId"])
-    .index("by_user_created", ["addedByUserId", "createdAt"]),
+    .index("by_user_created", ["addedByUserId", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
 
   // Daily indexed best reviews for still-open venues
   venueReviews: defineTable({

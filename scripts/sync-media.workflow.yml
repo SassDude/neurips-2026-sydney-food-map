@@ -1,0 +1,59 @@
+name: Sync Social Media Embeds for Sydney Atlas
+
+on:
+  schedule:
+    # Run once daily at 19:15 UTC (06:15 AEDT)
+    - cron: "15 19 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-social-media
+  cancel-in-progress: false
+
+jobs:
+  sync-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Discover and verify curated social media embeds
+        env:
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+        run: |
+          python scripts/sync_social_media.py --discover --limit 25
+          python scripts/sync_social_media.py --verify
+
+      - name: Open PR with updated media embeds if changed
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: bot/sync-social-media
+          delete-branch: true
+          commit-message: "chore: sync curated TikTok & Instagram embeds"
+          title: "chore: sync curated TikTok & Instagram embeds"
+          body: "Automated daily social media verification and discovery sync for curated Sydney atlas venues."
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          add-paths: |
+            data/enriched_media_and_events.json
+            fullstack/data/enriched_media_and_events.json
+            index.html
+            neurips_2026_sydney_food.csv
+            neurips_2026_sydney_food.geojson
+            neurips_2026_sydney_food_google_mymaps.kml
+            neurips_2026_sydney_food_top10.kml
