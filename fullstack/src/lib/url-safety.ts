@@ -232,3 +232,35 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
 
   return null;
 }
+
+const X_CITATION_HOSTS = new Set([
+  "x.com",
+  "www.x.com",
+  "twitter.com",
+  "www.twitter.com"
+]);
+
+export function isSafeXCitationUrl(
+  handle: string | undefined | null,
+  rawUrl: string | undefined | null
+): boolean {
+  const uname = (handle || "").trim().replace(/^@+/, "");
+  if (!uname || !rawUrl) return false;
+  try {
+    const u = new URL(rawUrl.trim());
+    if (
+      (u.protocol !== "https:" && u.protocol !== "http:") ||
+      u.username ||
+      u.password
+    ) {
+      return false;
+    }
+    if (!X_CITATION_HOSTS.has(u.hostname.toLowerCase())) return false;
+    const m = u.pathname.match(
+      /^\/([A-Za-z0-9_]{1,15})(?:\/status\/\d{1,25})?\/?$/
+    );
+    return Boolean(m && m[1].toLowerCase() === uname.toLowerCase());
+  } catch {
+    return false;
+  }
+}

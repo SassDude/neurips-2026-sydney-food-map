@@ -17,7 +17,7 @@ import {
   getSydneyOpenStatus,
   getVenueHoursMeta
 } from "@/lib/hours";
-import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
+import { isSafeEmbedUrl, isSafeHttpUrl, isSafeXCitationUrl } from "@/lib/url-safety";
 import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -994,7 +994,7 @@ export function VenueSheet({
                     >
                       {h.handle}
                     </button>
-                    {isSafeHttpUrl(h.url) && (
+                    {isSafeXCitationUrl(h.handle, h.url) && (
                       <a
                         href={h.url}
                         target="_blank"

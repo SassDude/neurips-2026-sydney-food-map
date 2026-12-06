@@ -91,19 +91,23 @@ export async function GET(req: NextRequest) {
   const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
   const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
 
-  // Also check Vercel edge IP geolocation when no explicit query coords/area were provided
-  const ipLat = clampCoord(
-    req.headers.get("x-vercel-ip-latitude"),
-    -34.15,
-    -33.55,
-    ICC_LAT
-  );
-  const ipLng = clampCoord(
-    req.headers.get("x-vercel-ip-longitude"),
-    150.85,
-    151.45,
-    ICC_LNG
-  );
+  // Only read Vercel edge IP geolocation headers when running on Vercel
+  const ipLat = process.env.VERCEL
+    ? clampCoord(
+        req.headers.get("x-vercel-ip-latitude"),
+        -34.15,
+        -33.55,
+        ICC_LAT
+      )
+    : { value: ICC_LAT, isCustom: false };
+  const ipLng = process.env.VERCEL
+    ? clampCoord(
+        req.headers.get("x-vercel-ip-longitude"),
+        150.85,
+        151.45,
+        ICC_LNG
+      )
+    : { value: ICC_LNG, isCustom: false };
 
   const { venues } = loadAtlasData();
   const dining = venues.filter(
@@ -128,14 +132,20 @@ export async function GET(req: NextRequest) {
   const cuisineParam = matchedCuisine?.label || "";
 
   // Anchor resolution priority:
-  // 1. Explicit ?lat & ?lng (Share Near Me link)
-  // 2. Explicit ?area=<neighborhood> centroid
-  // 3. Vercel IP geolocation if request is inside Sydney
-  // 4. Default ICC Sydney / Darling Harbour anchor
+  // 1. Focused ?venue=<id>
+  // 2. Explicit ?lat & ?lng (Share Near Me link)
+  // 3. Explicit ?area=<neighborhood> centroid
+  // 4. Vercel IP geolocation if request is inside Sydney
+  // 5. Default ICC Sydney / Darling Harbour anchor
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
   const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
-  const hasSydneyIp = !hasExplicitGps && !areaParam && ipLat.isCustom && ipLng.isCustom;
+  const hasSydneyIp =
+    !matchedVenue &&
+    !hasExplicitGps &&
+    !areaParam &&
+    ipLat.isCustom &&
+    ipLng.isCustom;
   const hasCustomGps = hasExplicitGps || hasSydneyIp;
 
   if (hasSydneyIp) {
@@ -154,7 +164,7 @@ export async function GET(req: NextRequest) {
       anchorLng =
         areaMatches.reduce((acc, v) => acc + v.lng, 0) / areaMatches.length;
     }
-  } else if (!resolvedArea && hasCustomGps) {
+  } else if (!matchedVenue && !resolvedArea && hasCustomGps) {
     let bestD = Infinity;
     for (const v of dining) {
       const d = haversineKm(anchorLat, anchorLng, v.lat, v.lng);
@@ -165,7 +175,13 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Enrich with live Sydney open status, RestaurantBench, and distance from anchor
+  if (matchedVenue) {
+    anchorLat = matchedVenue.lat;
+    anchorLng = matchedVenue.lng;
+    resolvedArea = matchedVenue.neighborhood;
+  }
+
+  // Enrich with live Sydney open status, RestaurantBench, and distance from final anchor
   const enriched = dining.map((v) => {
     const open = getSydneyOpenStatus(v);
     const bench = computeBench(v);
@@ -178,11 +194,6 @@ export async function GET(req: NextRequest) {
     ? enriched.find((e) => e.venue.id === matchedVenue.id)
     : undefined;
 
-  if (focused) {
-    anchorLat = focused.venue.lat;
-    anchorLng = focused.venue.lng;
-  }
-
   // Apply validated cuisine or creator filter
   let pool = enriched;
   if (matchedCuisine) {
@@ -190,8 +201,10 @@ export async function GET(req: NextRequest) {
     const filtered = enriched.filter(
       (e) =>
         e.venue.cuisine.toLowerCase() === cLow ||
+        e.venue.category.toLowerCase() === cLow ||
         (matchedCuisine.isBarFilter &&
-          e.venue.cuisine.toLowerCase().includes("bar"))
+          (e.venue.cuisine.toLowerCase().includes("bar") ||
+            e.venue.category.toLowerCase().includes("bar")))
     );
     if (filtered.length > 0) pool = filtered;
   } else if (creatorParam) {

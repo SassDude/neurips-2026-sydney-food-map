@@ -14,6 +14,7 @@ import {
   isSafeEmbedUrl,
   isSafeHttpUrl,
   isSafeSnapshotImageUrl,
+  isSafeXCitationUrl,
   parseSocialUrl,
   parseSupportedSocialPost
 } from "../src/lib/url-safety.ts";
@@ -115,14 +116,24 @@ test("ssrf.ts blocks private, loopback, metadata, NAT64, and IPv4-mapped IPv6 ad
   );
 });
 
-test("rate-limit.ts prefers trusted proxy headers and enforces sliding window", () => {
-  const req = new Request("https://wheresgood.food/api/parse-ics", {
+test("rate-limit.ts gates proxy headers by environment and enforces sliding-window LRU", () => {
+  const vercelReq = new Request("https://wheresgood.food/api/parse-ics", {
     headers: {
       "x-forwarded-for": "1.2.3.4",
       "x-vercel-forwarded-for": "203.0.113.9, 10.0.0.1"
     }
   });
-  assert.equal(getClientIp(req), "203.0.113.9");
+  assert.equal(getClientIp(vercelReq, { vercel: true, trustProxy: false }), "203.0.113.9");
+
+  const proxyReq = new Request("https://wheresgood.food/api/parse-ics", {
+    headers: {
+      "cf-connecting-ip": "198.51.100.7",
+      "x-forwarded-for": "1.2.3.4"
+    }
+  });
+  assert.equal(getClientIp(proxyReq, { vercel: false, trustProxy: true }), "198.51.100.7");
+  assert.equal(getClientIp(proxyReq, { vercel: false, trustProxy: false }), "anonymous");
+  assert.equal(getClientIp(vercelReq, { vercel: false, trustProxy: false }), "anonymous");
 
   const key = `sliding-${Date.now()}`;
   assert.equal(checkRateLimit(key, 2, 1000, 100).allowed, true);
@@ -131,6 +142,20 @@ test("rate-limit.ts prefers trusted proxy headers and enforces sliding window", 
   assert.equal(checkRateLimit(key, 2, 1000, 1050).allowed, false);
   // After t=1100 (1000ms past t=100), one slot opens
   assert.equal(checkRateLimit(key, 2, 1000, 1101).allowed, true);
+
+  // Verify LRU eviction refreshes recently accessed keys
+  const base = Date.now();
+  const kA = `lru-a-${base}`;
+  const kB = `lru-b-${base}`;
+  const kC = `lru-c-${base}`;
+  assert.equal(checkRateLimit(kA, 2, 1000, 10, 2).allowed, true);
+  assert.equal(checkRateLimit(kB, 2, 1000, 20, 2).allowed, true);
+  // Touch kA again so kB becomes least recently used
+  assert.equal(checkRateLimit(kA, 2, 1000, 30, 2).allowed, true);
+  // Adding kC with maxKeys=2 evicts kB, while kA retains its 2/2 count and rejects next hit
+  assert.equal(checkRateLimit(kC, 2, 1000, 40, 2).allowed, true);
+  assert.equal(checkRateLimit(kA, 2, 1000, 50, 2).allowed, false);
+  assert.equal(checkRateLimit(kB, 2, 1000, 60, 2).allowed, true);
 });
 
 test("ssrf.ts readStreamTextBounded rejects oversized streamed responses", async () => {
@@ -205,6 +230,12 @@ test("url-safety.ts rejects script URIs, spoofed social hosts, and unapproved sn
   const ttPost = parseSupportedSocialPost("https://www.tiktok.com/@food/video/7456123456789012345?is_from_webapp=1");
   assert.equal(ttPost?.platform, "tiktok");
   assert.equal(ttPost?.sourceUrl, "https://www.tiktok.com/@food/video/7456123456789012345");
+
+  assert.equal(isSafeXCitationUrl("@alice", "https://x.com/Alice/status/12345"), true);
+  assert.equal(isSafeXCitationUrl("@p0stmanpat_", "https://x.com/p0stmanpat_"), true);
+  assert.equal(isSafeXCitationUrl("@alice", "https://x.com/bob/status/12345"), false);
+  assert.equal(isSafeXCitationUrl("@alice", "https://evil.example/alice/status/12345"), false);
+  assert.equal(isSafeXCitationUrl("@alice", "https://x.com/alice/likes"), false);
 });
 
 test("catalog-filters.ts rejects unknown creators and substring matches", () => {

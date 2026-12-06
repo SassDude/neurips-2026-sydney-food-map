@@ -231,6 +231,10 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_atlas_template_security_hardening(self):
         tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        built_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl, built_html):
+            self.assertIn('<meta http-equiv="Content-Security-Policy"', doc)
+            self.assertIn('<meta name="referrer" content="strict-origin-when-cross-origin"', doc)
         self.assertNotIn("<!-- Curated Walking Trails (from __TRAILS_JSON__) -->", tpl)
         self.assertIn("maplibre-gl@5.24.1/dist/maplibre-gl.css", tpl)
         self.assertIn("maplibre-gl@5.24.1/dist/maplibre-gl.js", tpl)

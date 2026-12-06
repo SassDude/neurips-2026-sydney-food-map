@@ -165,7 +165,7 @@ export const listLive = query({
         timeLabel: m.timeLabel,
         hostName: m.hostName,
         seatsTotal: m.seatsTotal,
-        rsvpCount: countsByKey[m._id]?.going ?? 1,
+        rsvpCount: countsByKey[m._id]?.going ?? 0,
         interestedCount: countsByKey[m._id]?.interested ?? 0,
         bookingMode: m.bookingMode,
         dealNote: m.dealNote,
