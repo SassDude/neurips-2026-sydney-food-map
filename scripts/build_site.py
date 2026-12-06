@@ -323,7 +323,9 @@ def _sync_venue_creators_and_urls(
 
         if v.get("tier") != "hq":
             x_handles = [h for h in handles if not h["url"] or "x.com/" in h["url"]]
-            if not v.get("citations"):
+            if city == "sydney":
+                v["citations"] = len(handles)
+            elif not v.get("citations"):
                 v["citations"] = max(len(handles), len(creators))
             elif x_handles and len(handles) > 0 and len(x_handles) == len(handles):
                 v["citations"] = len(handles)

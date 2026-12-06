@@ -43,6 +43,12 @@ jobs:
       - name: Run Python security regressions
         run: python scripts/test_security_regressions.py -v
 
+      - name: Run X sync pipeline unit tests
+        run: python -m unittest scripts/test_sync_from_x.py -v
+
+      - name: Run dataset and sync audit
+        run: python scripts/sync_from_x.py --audit --strict
+
       - name: Install fullstack dependencies cleanly
         run: npm --prefix fullstack ci
 

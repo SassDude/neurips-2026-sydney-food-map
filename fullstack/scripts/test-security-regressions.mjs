@@ -418,10 +418,12 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     Object.values(STATIC_MEETUP_CAPACITIES).every((cap) => cap === 120),
     true
   );
-  assert.equal(CLAIMABLE_VENUE_IDS.size, 145);
+  assert.equal(CLAIMABLE_VENUE_IDS.size, 218);
   assert.equal(CLAIMABLE_VENUE_IDS.has("single-o"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("banh-mi-district"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
+  assert.equal(CLAIMABLE_VENUE_IDS.has("leible-coffee"), true);
+  assert.equal(CLAIMABLE_VENUE_IDS.has("babas-place"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
 
