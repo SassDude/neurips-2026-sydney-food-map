@@ -132,14 +132,30 @@ export default defineSchema({
     ),
     dealNote: v.optional(v.string()),
     externalUrl: v.optional(v.string()),
+    lumaUrl: v.optional(v.string()),
+    guestNote: v.optional(v.string()),
     sourceLabel: v.string(),
     isOfficialSideEvent: v.boolean(),
     status: v.optional(v.union(v.literal("active"), v.literal("cancelled"))),
     cancelledAt: v.optional(v.number()),
+    reminderSentAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_startsAt", ["startsAtIso"])
     .index("by_hostUserId", ["hostUserId"]),
+
+  // Lightweight confirmed-guests-only coordination messages for a live table
+  meetupMessages: defineTable({
+    meetupId: v.id("meetups"),
+    userId: v.id("users"),
+    authorName: v.string(),
+    authorHandle: v.string(),
+    isHost: v.boolean(),
+    body: v.string(),
+    createdAt: v.number()
+  })
+    .index("by_meetup_created", ["meetupId", "createdAt"])
+    .index("by_user_created", ["userId", "createdAt"]),
 
   // Real-time multi-user RSVPs (supports both signed-in users and live meetup IDs)
   meetupRsvps: defineTable({

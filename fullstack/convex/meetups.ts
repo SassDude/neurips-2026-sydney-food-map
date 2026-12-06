@@ -24,6 +24,34 @@ const MEETUP_BATCH_SIZE = 50;
 const LIST_LIVE_FALLBACK_READ_BUDGET = 10_000;
 const BASE_RELIABILITY_SCORE = 75;
 
+function validateOptionalLumaUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 240) {
+    throw new Error("Luma URL is too long.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Enter a valid https://lu.ma/ or https://luma.com/ URL.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    (host !== "lu.ma" &&
+      host !== "www.lu.ma" &&
+      host !== "luma.com" &&
+      host !== "www.luma.com")
+  ) {
+    throw new Error("Luma link must start with https://lu.ma/ or https://luma.com/.");
+  }
+  return parsed.toString();
+}
+
 type ReliabilityField =
   | "attendedCount"
   | "noShowCount"
@@ -545,29 +573,35 @@ export const listLive = query({
     }
 
     return {
-      meetups: meetups.map((m) => ({
-        id: m._id,
-        title: m.title,
-        venueId: m.venueId,
-        venueName: m.venueName,
-        neighborhood: m.neighborhood,
-        startsAtIso: m.startsAtIso,
-        dateGroup: m.dateGroup,
-        timeLabel: m.timeLabel,
-        hostName: m.hostName,
-        seatsTotal: m.seatsTotal,
-        rsvpCount: countsByKey[m._id]?.going ?? 0,
-        interestedCount: countsByKey[m._id]?.interested ?? 0,
-        countsPending: pendingSet.has(String(m._id)),
-        bookingMode: m.bookingMode,
-        dealNote: m.dealNote,
-        externalUrl: m.externalUrl,
-        sourceLabel: m.sourceLabel,
-        description: m.description,
-        isOfficialSideEvent: m.isOfficialSideEvent,
-        isHost: Boolean(userId && m.hostUserId === userId),
-        attendeeHandles: [] as string[]
-      })),
+      meetups: meetups.map((m) => {
+        const isHost = Boolean(userId && m.hostUserId === userId);
+        const isConfirmedGuest = myRsvps[String(m._id)] === "going";
+        return {
+          id: m._id,
+          title: m.title,
+          venueId: m.venueId,
+          venueName: m.venueName,
+          neighborhood: m.neighborhood,
+          startsAtIso: m.startsAtIso,
+          dateGroup: m.dateGroup,
+          timeLabel: m.timeLabel,
+          hostName: m.hostName,
+          seatsTotal: m.seatsTotal,
+          rsvpCount: countsByKey[m._id]?.going ?? 0,
+          interestedCount: countsByKey[m._id]?.interested ?? 0,
+          countsPending: pendingSet.has(String(m._id)),
+          bookingMode: m.bookingMode,
+          dealNote: m.dealNote,
+          externalUrl: m.externalUrl,
+          lumaUrl: m.lumaUrl,
+          guestNote: isHost || isConfirmedGuest ? m.guestNote : undefined,
+          sourceLabel: m.sourceLabel,
+          description: m.description,
+          isOfficialSideEvent: m.isOfficialSideEvent,
+          isHost,
+          attendeeHandles: [] as string[]
+        };
+      }),
       countsByKey,
       myRsvps,
       pendingKeys
@@ -591,6 +625,8 @@ export const create = mutation({
       v.literal("host_eatclub")
     ),
     dealNote: v.optional(v.string()),
+    lumaUrl: v.optional(v.string()),
+    guestNote: v.optional(v.string()),
     description: v.string(),
     hostName: v.optional(v.string())
   },
@@ -623,6 +659,10 @@ export const create = mutation({
     const dealNote = args.dealNote
       ? cleanBoundedText(args.dealNote, 120, "Deal note", 0)
       : undefined;
+    const lumaUrl = validateOptionalLumaUrl(args.lumaUrl);
+    const guestNote = args.guestNote
+      ? cleanBoundedText(args.guestNote, 240, "Guest arrival note", 0)
+      : undefined;
     const venueId = args.venueId
       ? cleanBoundedText(args.venueId, 80, "venueId", 1)
       : undefined;
@@ -649,6 +689,8 @@ export const create = mutation({
       seatsTotal,
       bookingMode: args.bookingMode,
       dealNote,
+      lumaUrl,
+      guestNote,
       sourceLabel,
       isOfficialSideEvent: false,
       status: "active",
@@ -674,6 +716,90 @@ export const create = mutation({
     });
 
     return meetupId;
+  }
+});
+
+export const updateMeetup = mutation({
+  args: {
+    meetupId: v.id("meetups"),
+    title: v.string(),
+    startsAtIso: v.string(),
+    dateGroup: v.string(),
+    timeLabel: v.string(),
+    seatsTotal: v.number(),
+    bookingMode: v.union(
+      v.literal("standard"),
+      v.literal("host_first_table"),
+      v.literal("host_eatclub")
+    ),
+    description: v.string(),
+    lumaUrl: v.optional(v.string()),
+    guestNote: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to edit your table.");
+    }
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.status === "cancelled") {
+      throw new Error("Table not found.");
+    }
+    if (meetup.hostUserId !== userId) {
+      throw new Error("Only the host can edit this table.");
+    }
+
+    const startsAtIso = validateStartsAtIso(args.startsAtIso);
+    const seatsTotal = validateSeatsTotal(args.seatsTotal);
+    const counter = await ctx.db
+      .query("meetupCounts")
+      .withIndex("by_meetupKey", (q) => q.eq("meetupKey", String(args.meetupId)))
+      .first();
+    const currentGoing = counter?.goingCount ?? 1;
+    if (seatsTotal < currentGoing) {
+      throw new Error(
+        `Seats cannot be lower than current confirmed guests (${currentGoing}).`
+      );
+    }
+
+    const title = cleanBoundedText(args.title, 100, "Title");
+    const dateGroup = cleanBoundedText(args.dateGroup, 40, "Date group");
+    const timeLabel = cleanBoundedText(args.timeLabel, 40, "Time label");
+    const description = args.description
+      ? cleanBoundedText(args.description, 400, "Description", 0)
+      : "";
+    const lumaUrl = validateOptionalLumaUrl(args.lumaUrl);
+    const guestNote = args.guestNote
+      ? cleanBoundedText(args.guestNote, 240, "Guest arrival note", 0)
+      : undefined;
+    const sourceLabel =
+      args.bookingMode === "host_first_table"
+        ? "Host First Table · 50% Off"
+        : args.bookingMode === "host_eatclub"
+          ? "Host EatClub Table"
+          : "Community Table";
+    const dealNote =
+      args.bookingMode === "host_first_table"
+        ? "Host booked a First Table (50% off food for up to 4 guests; host attends the table)."
+        : args.bookingMode === "host_eatclub"
+          ? "Host unlocked an EatClub off-peak discount table; join via host booking."
+          : undefined;
+
+    await ctx.db.patch(args.meetupId, {
+      title,
+      startsAtIso,
+      dateGroup,
+      timeLabel,
+      seatsTotal,
+      bookingMode: args.bookingMode,
+      sourceLabel,
+      dealNote,
+      description,
+      lumaUrl,
+      guestNote
+    });
+
+    return { updated: true };
   }
 });
 
@@ -707,8 +833,8 @@ export const cancelMeetup = mutation({
         q.eq("meetupKey", String(args.meetupId)).eq("status", "going")
       )
       .take(30);
-    const otherGuestsCount = goingRows.filter((r) => r.userId !== userId).length;
-    if (otherGuestsCount > 0) {
+    const otherGuests = goingRows.filter((r) => r.userId !== userId);
+    if (otherGuests.length > 0) {
       const startMs = Date.parse(meetup.startsAtIso);
       const hoursUntilStart = Number.isFinite(startMs)
         ? (startMs - now) / 3600_000
@@ -717,9 +843,237 @@ export const cancelMeetup = mutation({
       await adjustPrivateReliability(ctx, userId, penalty, {
         hostCancelCount: 1
       });
+
+      const recipientEmails: string[] = [];
+      for (const r of otherGuests) {
+        const u = await ctx.db.get(r.userId);
+        if (u && typeof u.email === "string" && u.email.includes("@")) {
+          recipientEmails.push(u.email.trim().toLowerCase());
+        }
+      }
+      if (recipientEmails.length > 0) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.meetupEmails.sendTableCancelledEmails,
+          {
+            meetupId: String(args.meetupId),
+            title: meetup.title,
+            venueName: meetup.venueName,
+            neighborhood: meetup.neighborhood,
+            dateGroup: meetup.dateGroup,
+            timeLabel: meetup.timeLabel,
+            hostName: meetup.hostName,
+            recipientEmails
+          }
+        );
+      }
     }
 
     return { cancelled: true };
+  }
+});
+
+// Confirmed-guests-only lightweight coordination chat for a live table
+export const listTableMessages = query({
+  args: { meetupId: v.id("meetups") },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      return { authorized: false, messages: [] as Array<{
+        id: string;
+        authorName: string;
+        authorHandle: string;
+        isHost: boolean;
+        body: string;
+        createdAt: number;
+      }> };
+    }
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.status === "cancelled") {
+      return { authorized: false, messages: [] };
+    }
+    const isHost = meetup.hostUserId === userId;
+    if (!isHost) {
+      const rsvp = await ctx.db
+        .query("meetupRsvps")
+        .withIndex("by_meetup_user", (q) =>
+          q.eq("meetupKey", String(args.meetupId)).eq("userId", userId)
+        )
+        .unique();
+      if (!rsvp || rsvp.status !== "going") {
+        return { authorized: false, messages: [] };
+      }
+    }
+
+    const rows = await ctx.db
+      .query("meetupMessages")
+      .withIndex("by_meetup_created", (q) => q.eq("meetupId", args.meetupId))
+      .order("desc")
+      .take(50);
+
+    return {
+      authorized: true,
+      messages: rows.reverse().map((msg) => ({
+        id: String(msg._id),
+        authorName: msg.authorName,
+        authorHandle: msg.authorHandle,
+        isHost: msg.isHost,
+        body: msg.body,
+        createdAt: msg.createdAt
+      }))
+    };
+  }
+});
+
+export const postTableMessage = mutation({
+  args: {
+    meetupId: v.id("meetups"),
+    body: v.string()
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to message this table.");
+    }
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.status === "cancelled") {
+      throw new Error("Table not found or was cancelled.");
+    }
+    const isHost = meetup.hostUserId === userId;
+    if (!isHost) {
+      const rsvp = await ctx.db
+        .query("meetupRsvps")
+        .withIndex("by_meetup_user", (q) =>
+          q.eq("meetupKey", String(args.meetupId)).eq("userId", userId)
+        )
+        .unique();
+      if (!rsvp || rsvp.status !== "going") {
+        throw new Error("RSVP Going to join this table's coordination chat.");
+      }
+    }
+
+    const body = cleanBoundedText(args.body, 280, "Message", 1);
+    const now = Date.now();
+    const recentMine = await ctx.db
+      .query("meetupMessages")
+      .withIndex("by_user_created", (q) =>
+        q.eq("userId", userId).gt("createdAt", now - 5 * 60_000)
+      )
+      .take(11);
+    if (recentMine.length >= 10) {
+      throw new Error("Please wait a moment before sending more messages.");
+    }
+
+    const existingCount = await ctx.db
+      .query("meetupMessages")
+      .withIndex("by_meetup_created", (q) => q.eq("meetupId", args.meetupId))
+      .take(101);
+    if (existingCount.length >= 100) {
+      throw new Error("This table chat has reached its 100-message limit.");
+    }
+
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    await ctx.db.insert("meetupMessages", {
+      meetupId: args.meetupId,
+      userId,
+      authorName: identity.displayName,
+      authorHandle: identity.handle,
+      isHost,
+      body,
+      createdAt: now
+    });
+    return { sent: true };
+  }
+});
+
+export const getRsvpEmailContext = internalQuery({
+  args: {
+    meetupId: v.id("meetups"),
+    userId: v.id("users")
+  },
+  handler: async (ctx, args) => {
+    const [meetup, user] = await Promise.all([
+      ctx.db.get(args.meetupId),
+      ctx.db.get(args.userId)
+    ]);
+    if (!meetup || meetup.status === "cancelled" || !user) return null;
+    const recipientEmail =
+      typeof user.email === "string" && user.email.includes("@")
+        ? user.email.trim().toLowerCase()
+        : null;
+    if (!recipientEmail) return null;
+    return {
+      recipientEmail,
+      title: meetup.title,
+      venueId: meetup.venueId,
+      venueName: meetup.venueName,
+      neighborhood: meetup.neighborhood,
+      dateGroup: meetup.dateGroup,
+      timeLabel: meetup.timeLabel,
+      hostName: meetup.hostName,
+      sourceLabel: meetup.sourceLabel,
+      guestNote: meetup.guestNote
+    };
+  }
+});
+
+export const listMeetupsDueForReminder = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const windowStartIso = new Date(now + 15 * 60_000).toISOString();
+    const windowEndIso = new Date(now + 150 * 60_000).toISOString();
+    const candidates = await ctx.db
+      .query("meetups")
+      .withIndex("by_startsAt", (q) =>
+        q.gte("startsAtIso", windowStartIso).lte("startsAtIso", windowEndIso)
+      )
+      .take(30);
+
+    const results = [];
+    for (const m of candidates) {
+      if (m.status === "cancelled" || m.reminderSentAt) continue;
+      const goingRows = await ctx.db
+        .query("meetupRsvps")
+        .withIndex("by_meetup_status", (q) =>
+          q.eq("meetupKey", String(m._id)).eq("status", "going")
+        )
+        .take(30);
+      const emails = new Set<string>();
+      for (const r of goingRows) {
+        const u = await ctx.db.get(r.userId);
+        if (u && typeof u.email === "string" && u.email.includes("@")) {
+          emails.add(u.email.trim().toLowerCase());
+        }
+      }
+      if (emails.size === 0) continue;
+      results.push({
+        meetupId: m._id,
+        title: m.title,
+        venueId: m.venueId,
+        venueName: m.venueName,
+        neighborhood: m.neighborhood,
+        dateGroup: m.dateGroup,
+        timeLabel: m.timeLabel,
+        hostName: m.hostName,
+        sourceLabel: m.sourceLabel,
+        guestNote: m.guestNote,
+        recipientEmails: Array.from(emails)
+      });
+    }
+    return results;
+  }
+});
+
+export const markMeetupReminderSent = internalMutation({
+  args: { meetupId: v.id("meetups") },
+  handler: async (ctx, args) => {
+    const meetup = await ctx.db.get(args.meetupId);
+    if (!meetup || meetup.status === "cancelled" || meetup.reminderSentAt) {
+      return { marked: false };
+    }
+    await ctx.db.patch(args.meetupId, { reminderSentAt: Date.now() });
+    return { marked: true };
   }
 });
 
@@ -853,6 +1207,7 @@ export const toggleRsvp = mutation({
     const meetupKey = cleanBoundedText(args.meetupKey, 100, "meetupKey");
     let capacityLimit: number;
     let meetupDoc: {
+      _id: Id<"meetups">;
       hostUserId?: Id<"users">;
       startsAtIso: string;
       seatsTotal: number;
@@ -1049,6 +1404,17 @@ export const toggleRsvp = mutation({
       });
       if (existing.status === "going" && args.status !== "going") {
         await recordGuestDropPenalty(ctx, userId, meetupDoc, now);
+      } else if (
+        existing.status !== "going" &&
+        args.status === "going" &&
+        meetupDoc &&
+        meetupDoc.hostUserId !== userId
+      ) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.meetupEmails.sendRsvpConfirmationEmail,
+          { meetupId: meetupDoc._id, userId }
+        );
       }
       return { status: args.status };
     }
@@ -1074,6 +1440,17 @@ export const toggleRsvp = mutation({
         counter.interestedCount + (args.status === "interested" ? 1 : 0),
       updatedAt: now
     });
+    if (
+      args.status === "going" &&
+      meetupDoc &&
+      meetupDoc.hostUserId !== userId
+    ) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.meetupEmails.sendRsvpConfirmationEmail,
+        { meetupId: meetupDoc._id, userId }
+      );
+    }
     return { status: args.status };
   }
 });

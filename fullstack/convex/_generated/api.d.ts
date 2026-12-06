@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as authHelpers from "../authHelpers.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
+import type * as meetupEmails from "../meetupEmails.js";
 import type * as meetups from "../meetups.js";
 import type * as refreshActions from "../refreshActions.js";
 import type * as saved from "../saved.js";
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   authHelpers: typeof authHelpers;
   crons: typeof crons;
   http: typeof http;
+  meetupEmails: typeof meetupEmails;
   meetups: typeof meetups;
   refreshActions: typeof refreshActions;
   saved: typeof saved;

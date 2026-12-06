@@ -47,6 +47,7 @@ export async function generateMetadata({
     venues,
     pickParam(resolved, "creator")
   );
+  const tableParam = pickParam(resolved, "table")?.trim() || "";
   const latRaw = pickParam(resolved, "lat");
   const lngRaw = pickParam(resolved, "lng");
   const latNum = latRaw ? Number(latRaw) : NaN;
@@ -75,7 +76,10 @@ export async function generateMetadata({
   let title = `wheresgood.food | ${cfg.name} · Open Right Now`;
   let description = `Live ${cfg.name} open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
 
-  if (matchedVenue) {
+  if (tableParam && matchedVenue) {
+    title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
+    description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;
+  } else if (matchedVenue) {
     title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `${matchedVenue.cuisine} in ${matchedVenue.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;
   } else if (matchedCuisine?.isBarFilter) {

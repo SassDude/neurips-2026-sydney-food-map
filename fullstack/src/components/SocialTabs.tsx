@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { track } from "@vercel/analytics";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { SnapshotItem, TableMatchProfile, Venue } from "@/lib/types";
+import { computeBench } from "@/lib/bench";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { CuisineIcon } from "./CuisineIcon";
+import type { HostTablePreset } from "./MeetupsView";
 
 const SYDNEY_AREAS = [
   "Darling Harbour / ICC Sydney",
@@ -408,19 +410,87 @@ export function SnapshotsView({
   );
 }
 
+function pickBestVenueForDrops(
+  drops: TableMatchProfile[],
+  venues: Venue[]
+): Venue | null {
+  const candidates = venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  );
+  if (candidates.length === 0) return null;
+
+  const cuisineCounts = new Map<string, number>();
+  let ftVotes = 0;
+  const areaTokens = new Set<string>();
+  for (const d of drops) {
+    if (d.firstTableOptIn) ftVotes += 1;
+    for (const c of d.preferredCuisines) {
+      cuisineCounts.set(c, (cuisineCounts.get(c) || 0) + 1);
+    }
+    d.area
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter((t) => t.length >= 3)
+      .forEach((t) => areaTokens.add(t));
+  }
+  const preferDeal = ftVotes >= Math.ceil(drops.length / 2);
+
+  let best: Venue = candidates[0];
+  let bestScore = -1;
+  for (const v of candidates) {
+    let score = computeBench(v).score;
+    const cWeight = cuisineCounts.get(v.cuisine) || 0;
+    if (cWeight > 0) score += 22 + Math.min(12, cWeight * 4);
+    const nb = v.neighborhood.toLowerCase();
+    for (const tok of areaTokens) {
+      if (nb.includes(tok)) {
+        score += 14;
+        break;
+      }
+    }
+    if (preferDeal && v.deal) score += 12;
+    if (score > bestScore) {
+      bestScore = score;
+      best = v;
+    }
+  }
+  return best;
+}
+
+function parseDropWindowToDateTime(windowLabel: string): string {
+  const dayMatch = windowLabel.match(/Dec\s+(\d{1,2})/i);
+  const timeMatch = windowLabel.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  const day = dayMatch ? String(Number(dayMatch[1])).padStart(2, "0") : "08";
+  let hour = 19;
+  let minute = "00";
+  if (timeMatch) {
+    hour = Number(timeMatch[1]) % 12;
+    if (timeMatch[3].toUpperCase() === "PM") hour += 12;
+    minute = timeMatch[2];
+  }
+  return `2026-12-${day}T${String(hour).padStart(2, "0")}:${minute}`;
+}
+
 export function TableMatchView({
   city = "sydney",
+  venues = [],
   matches,
   cuisines,
   onJoinMatch,
   onCancelTableDrop,
+  onLaunchTableFromDrop,
   userDisplayName
 }: {
   city?: CitySlug;
+  venues?: Venue[];
   matches: TableMatchProfile[];
   cuisines: string[];
   onJoinMatch: (m: TableMatchProfile) => Promise<boolean> | boolean | void;
   onCancelTableDrop?: (dropId: string) => Promise<void> | void;
+  onLaunchTableFromDrop?: (preset: HostTablePreset) => void;
   userDisplayName: string;
 }) {
   const cfg = CITY_CONFIGS[city];
@@ -460,6 +530,44 @@ export function TableMatchView({
     }
     return Math.min(99, score);
   };
+
+  const dropClusters = useMemo(() => {
+    const groups = new Map<string, TableMatchProfile[]>();
+    for (const m of matches) {
+      const key = `${m.timeWindow}__${m.area}`;
+      const list = groups.get(key) || [];
+      list.push(m);
+      groups.set(key, list);
+    }
+    return Array.from(groups.entries())
+      .map(([key, drops]) => {
+        const venue = pickBestVenueForDrops(drops, venues);
+        const targetSeats = Math.max(
+          4,
+          Math.min(
+            8,
+            Math.max(...drops.map((d) => d.groupSize || 4), drops.length + 1)
+          )
+        );
+        const preferFirstTable = drops.some((d) => d.firstTableOptIn);
+        const bookingMode: HostTablePreset["bookingMode"] =
+          preferFirstTable && venue?.deal?.platforms.includes("first_table")
+            ? "host_first_table"
+            : venue?.deal?.platforms.includes("eatclub")
+              ? "host_eatclub"
+              : "standard";
+        return {
+          key,
+          timeWindow: drops[0].timeWindow,
+          area: drops[0].area,
+          drops,
+          venue,
+          targetSeats,
+          bookingMode
+        };
+      })
+      .sort((a, b) => b.drops.length - a.drops.length);
+  }, [matches, venues]);
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -664,6 +772,67 @@ export function TableMatchView({
           )}
         </form>
       </div>
+
+      {onLaunchTableFromDrop && dropClusters.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
+              Matched Drop Groups Ready to Host ({dropClusters.length})
+            </h3>
+            <span className="text-[11px] text-muted">
+              Turn any drop group into a live confirmed table at the highest-matched open spot.
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {dropClusters.slice(0, 4).map((cluster) => {
+              if (!cluster.venue) return null;
+              const v = cluster.venue;
+              const bench = computeBench(v);
+              return (
+                <div
+                  key={cluster.key}
+                  className="rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-mono font-bold text-accent">
+                        {cluster.timeWindow}
+                      </span>
+                      <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-bold text-matcha-ink">
+                        {cluster.drops.length} diner
+                        {cluster.drops.length === 1 ? "" : "s"} in pool
+                      </span>
+                    </div>
+                    <div className="font-display text-sm font-bold text-ink">
+                      Matched Spot: {v.name} ({v.neighborhood})
+                    </div>
+                    <div className="text-[11px] text-muted">
+                      {v.cuisine} · Bench {bench.score} ({bench.grade})
+                      {v.deal ? ` · ${v.deal.badge}` : ""}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onLaunchTableFromDrop({
+                        venue: v,
+                        title: `${cluster.timeWindow.split("·")[0].trim()} Drop Table at ${v.name}`,
+                        seats: cluster.targetSeats,
+                        bookingMode: cluster.bookingMode,
+                        dateTime: parseDropWindowToDateTime(cluster.timeWindow),
+                        description: `Matched from Table Drops (${cluster.area}). Vibe: ${cluster.drops[0].lookingFor}.`
+                      })
+                    }
+                    className="btn-press w-full rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+                  >
+                    Turn Into Live Group Table
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3">
         <h3 className="font-display text-sm font-bold text-ink">

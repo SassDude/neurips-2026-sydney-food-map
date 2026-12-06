@@ -35,4 +35,12 @@ crons.daily(
   {}
 );
 
+// Runs every 30 minutes to send 2-hour-before Resend reminders for upcoming group tables
+crons.interval(
+  "meetup-2h-reminders",
+  { minutes: 30 },
+  internal.meetupEmails.sendUpcomingTableReminders,
+  {}
+);
+
 export default crons;
