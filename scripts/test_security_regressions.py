@@ -246,24 +246,52 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_sync_x_workflow_hardening(self):
         import re
-        wf = (ROOT / "scripts" / "sync-x.workflow.yml").read_text(encoding="utf-8")
-        self.assertIn("permissions: {}", wf)
-        self.assertIn("persist-credentials: false", wf)
-        self.assertNotIn("git push", wf)
-        self.assertIn("peter-evans/create-pull-request@", wf)
-        self.assertNotRegex(
-            wf,
-            r"^\s+data/pending_review\.json\s*$",
-            "pending_review.json must not be staged automatically",
+        tpl_path = ROOT / "scripts" / "sync-x.workflow.yml"
+        active_path = ROOT / ".github" / "workflows" / "sync-x.yml"
+        self.assertTrue(tpl_path.exists(), "sync-x.workflow.yml template is missing")
+        self.assertTrue(active_path.exists(), ".github/workflows/sync-x.yml must be enabled")
+        self.assertEqual(
+            active_path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            tpl_path.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            ".github/workflows/sync-x.yml must match scripts/sync-x.workflow.yml",
         )
-        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
-        self.assertGreaterEqual(len(uses_lines), 3)
-        for line in uses_lines:
-            self.assertRegex(
-                line,
-                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
-                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+        for path in (tpl_path, active_path):
+            wf = path.read_text(encoding="utf-8")
+            self.assertIn("permissions: {}", wf)
+            self.assertIn("persist-credentials: false", wf)
+            self.assertIn("sync_from_x.py --audit --strict", wf)
+            self.assertNotIn("git push", wf)
+            self.assertIn("peter-evans/create-pull-request@", wf)
+            self.assertNotRegex(
+                wf,
+                r"^\s+data/pending_review\.json\s*$",
+                "pending_review.json must not be staged automatically",
             )
+            uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+            self.assertGreaterEqual(len(uses_lines), 3)
+            for line in uses_lines:
+                self.assertRegex(
+                    line,
+                    r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                    f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+                )
+
+    def test_build_site_inline_json_and_url_hardening(self):
+        payload = {"note": "</script><!--evil-->\u2028\u2029"}
+        rendered = build_site.safe_inline_json(payload)
+        self.assertNotIn("</", rendered)
+        self.assertNotIn("<!--", rendered)
+        self.assertNotIn("\u2028", rendered)
+        self.assertNotIn("\u2029", rendered)
+        self.assertIsNone(build_site.safe_http_url("javascript:alert(1)"))
+        self.assertIsNone(build_site.safe_http_url("https://user:pass@example.com/"))
+        self.assertIsNone(build_site.safe_http_url("https://@example.com/"))
+        self.assertIsNone(build_site.safe_http_url("https://example.com\\evil"))
+        self.assertIsNone(build_site.safe_http_url("https://example.com/\x00bad"))
+        self.assertEqual(
+            build_site.safe_http_url("https://www.sevenrooms.com/reservations/barcopains"),
+            "https://www.sevenrooms.com/reservations/barcopains",
+        )
 
     def test_daily_review_indexer_no_redirect_and_url_checks(self):
         import http.server

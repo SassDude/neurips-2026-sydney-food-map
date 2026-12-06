@@ -34,8 +34,8 @@ SOCIAL_HOST_ALLOWLIST = {
 }
 TIKTOK_EMBED_RE = re.compile(r"^https://www\.tiktok\.com/embed/v2/(\d{10,24})$")
 IG_EMBED_RE = re.compile(r"^https://www\.instagram\.com/reel/([A-Za-z0-9_-]{5,20})/embed/$")
-X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d{1,25})/?$")
-X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$")
+X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/([0-9]{1,20})/?$", re.ASCII)
+X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$", re.ASCII)
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
@@ -83,6 +83,41 @@ def safe_social_url(raw_url: str | None) -> str:
     except Exception:
         pass
     return ""
+
+
+def safe_http_url(raw_url: str | None) -> str | None:
+    """Allow only clean http(s) URLs without control chars, credentials, or authority backslashes."""
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
+        return None
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme.lower() in ("http", "https")
+            and host
+            and not parsed.username
+            and not parsed.password
+            and "@" not in (parsed.netloc or "")
+            and "\\" not in (parsed.netloc or "")
+        ):
+            return cleaned
+    except Exception:
+        return None
+    return None
+
+
+def safe_inline_json(obj) -> str:
+    """Serialize JSON for inline <script> blocks, escaping </, HTML comment starts, and U+2028/U+2029."""
+    return (
+        json.dumps(obj, ensure_ascii=False)
+        .replace("</", "<\\/")
+        .replace("<!--", "\\u003c!--")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
@@ -541,7 +576,17 @@ def merge_enriched_html(
         )
         item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
         item["featured_reviews"] = extra.get("featured_reviews") or []
-        item["youtube_videos"] = extra.get("youtube_videos") or []
+        yt_out = []
+        for yt in extra.get("youtube_videos") or []:
+            if not isinstance(yt, dict):
+                continue
+            yt_copy = dict(yt)
+            yt_copy["url"] = safe_http_url(yt.get("url")) or ""
+            yt_copy["embedUrl"] = safe_http_url(yt.get("embedUrl")) or ""
+            yt_copy["thumbnailUrl"] = safe_http_url(yt.get("thumbnailUrl")) or ""
+            if yt_copy["url"] and yt_copy["embedUrl"]:
+                yt_out.append(yt_copy)
+        item["youtube_videos"] = yt_out
         item["hours_summary"] = extra.get("hours_summary")
         item["hours_schedule"] = extra.get("hours_schedule")
         item["hours_verified"] = bool(extra.get("hours_verified", False))
@@ -549,8 +594,13 @@ def merge_enriched_html(
         item["quiet_window"] = extra.get("quiet_window")
         item["busy_bars"] = extra.get("busy_bars")
         item["dietary_tags"] = extra.get("dietary_tags") or []
-        item["booking_url"] = extra.get("booking_url") or item.get("booking_url")
+        item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
         item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+        if isinstance(item.get("deal"), dict):
+            deal_copy = dict(item["deal"])
+            if deal_copy.get("url"):
+                deal_copy["url"] = safe_http_url(deal_copy.get("url")) or ""
+            item["deal"] = deal_copy
         item["photo_b64"] = thumbs.get(v["id"])
 
         lat_s = f"{float(item['lat']):.6f}"
@@ -768,12 +818,12 @@ def build():
             "__MELBOURNE_VENUE_COUNT__": str(melb_venue_count),
             "__MELBOURNE_MULTI_COUNT__": str(melb_multi_count),
             "__MELBOURNE_TOTAL_PINS__": str(len(melb_venues)),
-            "__VENUES_JSON__": json.dumps(venues_for_html, ensure_ascii=False).replace("</", "<\\/"),
-            "__MELBOURNE_VENUES_JSON__": json.dumps(melb_venues_html, ensure_ascii=False).replace("</", "<\\/"),
-            "__TRAILS_JSON__": json.dumps(trails, ensure_ascii=False).replace("</", "<\\/"),
-            "__MELBOURNE_TRAILS_JSON__": json.dumps(melb_trails, ensure_ascii=False).replace("</", "<\\/"),
-            "__EVENTS_JSON__": json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"),
-            "__MELBOURNE_EVENTS_JSON__": json.dumps(melb_events, ensure_ascii=False).replace("</", "<\\/"),
+            "__VENUES_JSON__": safe_inline_json(venues_for_html),
+            "__MELBOURNE_VENUES_JSON__": safe_inline_json(melb_venues_html),
+            "__TRAILS_JSON__": safe_inline_json(trails),
+            "__MELBOURNE_TRAILS_JSON__": safe_inline_json(melb_trails),
+            "__EVENTS_JSON__": safe_inline_json(real_events),
+            "__MELBOURNE_EVENTS_JSON__": safe_inline_json(melb_events),
         },
     )
     (ROOT / "index.html").write_text(rendered, encoding="utf-8")

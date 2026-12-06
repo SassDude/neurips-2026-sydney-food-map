@@ -419,7 +419,31 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
     Object.values(STATIC_MEETUP_CAPACITIES).every((cap) => cap === 120),
     true
   );
-  assert.equal(CLAIMABLE_VENUE_IDS.size, 218);
+  const fullstackDirForClaim = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const sydneyMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDirForClaim, "data", "venues_master.json"), "utf8")
+  );
+  const expectedPhysIds = new Set(
+    sydneyMaster.venues
+      .filter((v) => v.tier === "top10" || v.tier === "multi" || v.tier === "single")
+      .map((v) => v.id)
+  );
+  const precinctIds = sydneyMaster.venues
+    .filter((v) => v.tier === "precinct" || v.tier === "hq")
+    .map((v) => v.id);
+  assert.equal(CLAIMABLE_VENUE_IDS.size, expectedPhysIds.size);
+  for (const vid of expectedPhysIds) {
+    assert.equal(CLAIMABLE_VENUE_IDS.has(vid), true, `Missing physical venue in CLAIMABLE_VENUE_IDS: ${vid}`);
+  }
+  for (const cid of CLAIMABLE_VENUE_IDS) {
+    assert.equal(expectedPhysIds.has(cid), true, `Unexpected ID in CLAIMABLE_VENUE_IDS: ${cid}`);
+  }
+  for (const nonVenueId of precinctIds) {
+    assert.equal(CLAIMABLE_VENUE_IDS.has(nonVenueId), false, `Precinct/HQ must not be claimable: ${nonVenueId}`);
+  }
   assert.equal(CLAIMABLE_VENUE_IDS.has("single-o"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("banh-mi-district"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("ooshman-waterloo"), true);
@@ -427,6 +451,13 @@ test("convex/validation.ts enforces auth, meetup, media, and identity bounds", (
   assert.equal(CLAIMABLE_VENUE_IDS.has("babas-place"), true);
   assert.equal(CLAIMABLE_VENUE_IDS.has("icc-sydney"), false);
   assert.equal(CLAIMABLE_VENUE_IDS.has("invented-venue"), false);
+
+  const venuesConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "venues.ts"), "utf8");
+  const savedConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "saved.ts"), "utf8");
+  const socialConvexSrc = fs.readFileSync(path.join(fullstackDirForClaim, "convex", "social.ts"), "utf8");
+  assert.match(venuesConvexSrc, /listLiveStatuses[\s\S]*?\.take\(500\)/);
+  assert.match(savedConvexSrc, /listMine[\s\S]*?\.take\(500\)/);
+  assert.match(socialConvexSrc, /listMyTried[\s\S]*?\.take\(500\)/);
 
   const otp = generateNumericOtp(8);
   assert.match(otp, /^\d{8}$/);
