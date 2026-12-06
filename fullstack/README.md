@@ -5,7 +5,7 @@ Real-time full-stack social food atlas for NeurIPS 2026 Sydney powered by **Conv
 ## Architecture
 - **Frontend:** Next.js 15 App Router, React 19, Tailwind CSS, MapLibre GL JS (OpenFreeMap Positron vector tiles).
 - **Real-Time Backend:** **Convex** (`convex/schema.ts`, `convex/saved.ts`, `convex/meetups.ts`, `convex/social.ts`, `convex/venues.ts`).
-- **Authentication:** **Convex Auth** (`@convex-dev/auth` with Password + Resend 8-digit OTP email verification and password reset).
+- **Authentication:** **Convex Auth** (`@convex-dev/auth` with Password + Resend 8-digit OTP email verification and password reset, plus optional 1-tap Google Sign-In).
 - **Daily Open-Status & Best-Review Cron:** `convex/crons.ts` + `convex/refreshActions.ts` (`"use node";`), scheduled daily at 5:00 AM Sydney AEDT (`18:00 UTC`).
 - **Auto-Pulled Restaurant Video Embeds:** `/api/venue-media` & `/api/parse-social`.
 
@@ -29,6 +29,7 @@ npm run dev
    - `RESEND_API_KEY` (required in production for auth OTP email verification & password reset)
    - `RESEND_EMAIL_DOMAIN` (verified Resend sending domain, e.g. `wheresgood.food`; sends from `auth@<domain>`)
    - `SITE_URL` (your Vercel domain)
+   - `AUTH_GOOGLE_ID` & `AUTH_GOOGLE_SECRET` (optional; enables 1-tap Google Sign-In)
    - `GOOGLE_PLACES_API_KEY` (optional; activates the daily 5am AEDT open-status & review cron)
 3. In Vercel Environment Variables, add:
    - `NEXT_PUBLIC_CONVEX_URL` (your Convex production URL)

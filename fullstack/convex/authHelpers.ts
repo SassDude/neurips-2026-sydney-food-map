@@ -95,12 +95,18 @@ export async function getServerAuthorIdentity(
 export const consumeAuthEmailRateLimit = internalMutation({
   args: {
     email: v.string(),
-    purpose: v.union(v.literal("verify"), v.literal("reset"))
+    purpose: v.union(v.literal("verify"), v.literal("reset")),
+    scope: v.optional(
+      v.union(v.literal("recipient"), v.literal("global"), v.literal("both"))
+    )
   },
   handler: async (
     ctx,
     args
   ): Promise<{ allowed: boolean; retryAfterSec: number }> => {
+    const scope = args.scope ?? "both";
+    const checkRecipient = scope === "recipient" || scope === "both";
+    const checkGlobal = scope === "global" || scope === "both";
     const email = validateEmail(args.email);
     const now = Date.now();
     const cutoff = now - AUTH_EMAIL_WINDOW_MS;
@@ -112,20 +118,24 @@ export const consumeAuthEmailRateLimit = internalMutation({
         : AUTH_EMAIL_VERIFY_GLOBAL_MAX;
 
     const [emailRows, globalRows] = await Promise.all([
-      ctx.db
-        .query("authEmailRateLimits")
-        .withIndex("by_bucketKey", (q) => q.eq("bucketKey", emailBucketKey))
-        .take(10),
-      ctx.db
-        .query("authEmailRateLimits")
-        .withIndex("by_bucketKey", (q) => q.eq("bucketKey", globalBucketKey))
-        .take(10)
+      checkRecipient
+        ? ctx.db
+            .query("authEmailRateLimits")
+            .withIndex("by_bucketKey", (q) => q.eq("bucketKey", emailBucketKey))
+            .take(10)
+        : Promise.resolve([]),
+      checkGlobal
+        ? ctx.db
+            .query("authEmailRateLimits")
+            .withIndex("by_bucketKey", (q) => q.eq("bucketKey", globalBucketKey))
+            .take(10)
+        : Promise.resolve([])
     ]);
 
-    const emailTs = mergeActiveTimestamps(emailRows, cutoff);
-    const globalTs = mergeActiveTimestamps(globalRows, cutoff);
+    const emailTs = checkRecipient ? mergeActiveTimestamps(emailRows, cutoff) : [];
+    const globalTs = checkGlobal ? mergeActiveTimestamps(globalRows, cutoff) : [];
 
-    if (emailTs.length > 0) {
+    if (checkRecipient && emailTs.length > 0) {
       const latest = emailTs[emailTs.length - 1];
       if (now - latest < AUTH_EMAIL_COOLDOWN_MS) {
         return {
@@ -138,7 +148,7 @@ export const consumeAuthEmailRateLimit = internalMutation({
       }
     }
 
-    if (emailTs.length >= AUTH_EMAIL_PER_RECIPIENT_MAX) {
+    if (checkRecipient && emailTs.length >= AUTH_EMAIL_PER_RECIPIENT_MAX) {
       return {
         allowed: false,
         retryAfterSec: Math.max(
@@ -148,7 +158,7 @@ export const consumeAuthEmailRateLimit = internalMutation({
       };
     }
 
-    if (globalTs.length >= globalMax) {
+    if (checkGlobal && globalTs.length >= globalMax) {
       console.warn("[auth-email-rl] global cap reached:", globalBucketKey);
       return {
         allowed: false,
@@ -159,22 +169,32 @@ export const consumeAuthEmailRateLimit = internalMutation({
       };
     }
 
-    await Promise.all([
-      upsertBucketRows(ctx, emailBucketKey, emailRows, [...emailTs, now], now),
-      upsertBucketRows(ctx, globalBucketKey, globalRows, [...globalTs, now], now)
-    ]);
+    const writes: Promise<void>[] = [];
+    if (checkRecipient) {
+      writes.push(
+        upsertBucketRows(ctx, emailBucketKey, emailRows, [...emailTs, now], now)
+      );
+    }
+    if (checkGlobal) {
+      writes.push(
+        upsertBucketRows(ctx, globalBucketKey, globalRows, [...globalTs, now], now)
+      );
+    }
+    await Promise.all(writes);
 
-    const staleRows = await ctx.db
-      .query("authEmailRateLimits")
-      .withIndex("by_updatedAt", (q) => q.lt("updatedAt", now - AUTH_EMAIL_STALE_MS))
-      .take(5);
-    for (const row of staleRows) {
-      if (
-        row.bucketKey !== "global:verify" &&
-        row.bucketKey !== "global:reset" &&
-        row.bucketKey !== emailBucketKey
-      ) {
-        await ctx.db.delete(row._id);
+    if (checkRecipient) {
+      const staleRows = await ctx.db
+        .query("authEmailRateLimits")
+        .withIndex("by_updatedAt", (q) => q.lt("updatedAt", now - AUTH_EMAIL_STALE_MS))
+        .take(5);
+      for (const row of staleRows) {
+        if (
+          row.bucketKey !== "global:verify" &&
+          row.bucketKey !== "global:reset" &&
+          row.bucketKey !== emailBucketKey
+        ) {
+          await ctx.db.delete(row._id);
+        }
       }
     }
 

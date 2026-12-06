@@ -38,6 +38,7 @@ import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
+  createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
   escapeHtmlBasic,
   generateNumericOtp,
@@ -56,6 +57,7 @@ import {
   validateVenueIds,
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
+import { formatAuthError } from "../src/lib/auth-errors.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -142,7 +144,7 @@ test("ssrf.ts blocks private, loopback, metadata, NAT64, and IPv4-mapped IPv6 ad
   );
 });
 
-test("rate-limit.ts gates proxy headers by environment and enforces sliding-window LRU + KV pipeline", async () => {
+test("rate-limit.ts gates proxy headers by environment and enforces sliding-window LRU + KV fixed-window pipeline", async () => {
   resetRateLimitBucketsForTests();
 
   const vercelReq = new Request("https://wheresgood.food/api/parse-ics", {
@@ -745,4 +747,196 @@ test("vercel-build.mjs fails fast on Vercel production without CONVEX_DEPLOY_KEY
       /Refusing Vercel production build without CONVEX_DEPLOY_KEY/
     );
   }
+});
+
+test("convex/validation.ts createOrUpdateIsolatedUser isolates credentials signUp from verified OAuth users", async () => {
+  const patched = [];
+  const inserted = [];
+  const fakeCtx = {
+    db: {
+      patch: async (id, value) => {
+        patched.push({ id, value });
+      },
+      insert: async (table, value) => {
+        inserted.push({ table, value });
+        return `user-${inserted.length}`;
+      }
+    }
+  };
+
+  // Unverified credentials signUp must always insert a new user without emailVerificationTime
+  // and must never patch or link into an existing verified Google user by email.
+  const credUserId = await createOrUpdateIsolatedUser(fakeCtx, {
+    existingUserId: null,
+    type: "credentials",
+    profile: {
+      id: "spoof-id",
+      email: "victim@google.com",
+      name: "Attacker",
+      emailVerified: true,
+      phoneVerified: true
+    }
+  });
+  assert.equal(credUserId, "user-1");
+  assert.equal(patched.length, 0);
+  assert.deepEqual(inserted[0], {
+    table: "users",
+    value: { email: "victim@google.com", name: "Attacker" }
+  });
+
+  // New OAuth user sets emailVerificationTime when verified and isolates from existing password users.
+  const oauthUserId = await createOrUpdateIsolatedUser(fakeCtx, {
+    existingUserId: null,
+    type: "oauth",
+    profile: {
+      email: "victim@google.com",
+      name: "Real Victim",
+      emailVerified: true
+    }
+  });
+  assert.equal(oauthUserId, "user-2");
+  assert.equal(inserted[1].value.email, "victim@google.com");
+  assert.equal(typeof inserted[1].value.emailVerificationTime, "number");
+
+  // OTP verification updates ONLY the password account's own existingUserId.
+  const verifiedId = await createOrUpdateIsolatedUser(fakeCtx, {
+    existingUserId: "u_pw",
+    type: "verification",
+    profile: {
+      email: "member@uni.edu",
+      emailVerified: true
+    }
+  });
+  assert.equal(verifiedId, "u_pw");
+  assert.equal(patched.length, 1);
+  assert.equal(patched[0].id, "u_pw");
+  assert.equal(patched[0].value.email, "member@uni.edu");
+  assert.equal(patched[0].value.name, undefined);
+  assert.equal(typeof patched[0].value.emailVerificationTime, "number");
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const authSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "auth.ts"),
+    "utf8"
+  );
+  assert.match(authSrc, /createOrUpdateUser\s*\(/);
+  assert.match(authSrc, /createOrUpdateIsolatedUser\s*\(/);
+});
+
+test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing enumeration bypasses", async () => {
+  const seenParams = [];
+  const fakeProvider = {
+    authorize: async (params, ctx) => {
+      seenParams.push({ ...params });
+      if (params.flow === "reset" && "code" in params && params.code !== undefined) {
+        throw new Error("Should have stripped code on reset flow");
+      }
+      if (ctx.unknownAccount) {
+        throw new Error("InvalidAccountId");
+      }
+      return null;
+    },
+    options: {}
+  };
+  fakeProvider.options.authorize = fakeProvider.authorize;
+
+  const preCheckedResetCtx = new WeakSet();
+  const preCheckedVerifyCtx = new WeakSet();
+  const wrapped = wrapUniformResetAuthorize(fakeProvider, {
+    consumeRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
+    preCheckedResetCtx,
+    preCheckedVerifyCtx,
+    unknownEmailPaddingMs: 0
+  });
+
+  // 1. flow: "reset" with injected params.code strips code and hides InvalidAccountId
+  const resetRes = await wrapped.authorize(
+    { flow: "reset", email: "Nobody@Example.com", code: "00000000" },
+    { unknownAccount: true }
+  );
+  assert.equal(resetRes, null);
+  assert.equal("code" in seenParams[0], false);
+
+  // 2. flow: "email-verification" with undefined/null/empty/whitespace code treats as resend
+  for (const blank of [undefined, null, "", "   "]) {
+    const idxBefore = seenParams.length;
+    const res = await wrapped.authorize(
+      { flow: "email-verification", email: "Nobody@Example.com", code: blank },
+      { unknownAccount: true }
+    );
+    assert.equal(res, null);
+    assert.equal("code" in seenParams[idxBefore], false);
+  }
+
+  // 3. Code verification flows normalize InvalidAccountId into "Could not verify code"
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000" },
+        { unknownAccount: true }
+      ),
+    /^Error: Could not verify code$/
+  );
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "email-verification", email: "Nobody@Example.com", code: "00000000" },
+        { unknownAccount: true }
+      ),
+    /^Error: Could not verify code$/
+  );
+  await assert.rejects(
+    () =>
+      wrapped.authorize(
+        { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678 },
+        { unknownAccount: false }
+      ),
+    /^Error: Could not verify code$/
+  );
+});
+
+test("convex/auth.ts and authHelpers.ts isolate recipient throttling from global send quota", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const helpersSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "authHelpers.ts"),
+    "utf8"
+  );
+  const authSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "auth.ts"),
+    "utf8"
+  );
+  assert.match(helpersSrc, /v\.literal\("recipient"\)[\s\S]*v\.literal\("global"\)[\s\S]*v\.literal\("both"\)/);
+  assert.match(authSrc, /scope:\s*"recipient"/);
+  assert.match(authSrc, /preCheckedSet\.has\(ctx\)[\s\S]*scope:\s*"global"/);
+  assert.match(authSrc, /global cap reached; suppressing uniform send/);
+  assert.match(authSrc, /scope:\s*"both"/);
+});
+
+test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId enumeration across modes", () => {
+  assert.equal(
+    formatAuthError({ data: "Password must be between 10 and 128 characters." }, "signUp"),
+    "Password must be between 10 and 128 characters."
+  );
+  assert.equal(
+    formatAuthError(
+      new Error(
+        '[CONVEX A(auth:signIn)] [Request ID: req123] Server Error\nUncaught ConvexError: "Password must be between 10 and 128 characters." Called by client\n    at handler (convex/auth.ts:175:13)'
+      ),
+      "reset-verification"
+    ),
+    "Password must be between 10 and 128 characters."
+  );
+
+  const invalidAccErr = new Error("Uncaught Error: InvalidAccountId Called by client");
+  assert.match(formatAuthError(invalidAccErr, "verify-email"), /verification code is invalid or expired/i);
+  assert.match(formatAuthError(invalidAccErr, "reset-verification"), /reset code is invalid or expired/i);
+  assert.match(formatAuthError(invalidAccErr, "forgot-password"), /Unable to send a reset code right now/i);
+  assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
+  assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
 });

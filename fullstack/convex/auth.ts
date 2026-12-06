@@ -7,6 +7,7 @@ import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
 import {
   cleanBoundedText,
+  createOrUpdateIsolatedUser,
   escapeHtmlBasic,
   generateNumericOtp,
   mapGoogleOAuthProfile,
@@ -72,15 +73,32 @@ function createResendOtpProvider(kind: "verify" | "reset") {
     async sendVerificationRequest(params, ...extra: unknown[]) {
       const to = validateEmail(params.identifier);
       const ctx = extra[0] as ActionCtx | undefined;
-      if (ctx && typeof ctx.runMutation === "function" && !preCheckedSet.has(ctx)) {
-        const rl = await ctx.runMutation(
-          internal.authHelpers.consumeAuthEmailRateLimit,
-          { email: to, purpose: kind }
-        );
-        if (!rl.allowed) {
-          throw new Error(
-            `Please wait ${rl.retryAfterSec}s before requesting another code.`
+      if (ctx && typeof ctx.runMutation === "function") {
+        if (preCheckedSet.has(ctx)) {
+          const globalRl = await ctx.runMutation(
+            internal.authHelpers.consumeAuthEmailRateLimit,
+            { email: to, purpose: kind, scope: "global" }
           );
+          if (!globalRl.allowed) {
+            console.warn(
+              "[auth-email-rl] global cap reached; suppressing uniform send:",
+              kind
+            );
+            await new Promise((resolve) =>
+              setTimeout(resolve, UNKNOWN_EMAIL_PADDING_MS)
+            );
+            return;
+          }
+        } else {
+          const rl = await ctx.runMutation(
+            internal.authHelpers.consumeAuthEmailRateLimit,
+            { email: to, purpose: kind, scope: "both" }
+          );
+          if (!rl.allowed) {
+            throw new Error(
+              `Please wait ${rl.retryAfterSec}s before requesting another code.`
+            );
+          }
         }
       }
 
@@ -185,7 +203,8 @@ const passwordProvider = wrapUniformResetAuthorize(basePassword, {
   consumeRateLimit: async (email, purpose, ctx) =>
     await ctx.runMutation(internal.authHelpers.consumeAuthEmailRateLimit, {
       email,
-      purpose
+      purpose,
+      scope: "recipient"
     }),
   preCheckedResetCtx,
   preCheckedVerifyCtx,
@@ -204,5 +223,10 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         return mapGoogleOAuthProfile(profile);
       }
     })
-  ]
+  ],
+  callbacks: {
+    async createOrUpdateUser(ctx, args) {
+      return await createOrUpdateIsolatedUser(ctx, args);
+    }
+  }
 });

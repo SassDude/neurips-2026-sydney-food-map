@@ -518,6 +518,12 @@ export function wrapUniformResetAuthorize<
   }
 ): TProvider {
   const paddingMs = deps.unknownEmailPaddingMs ?? 250;
+  const padRemaining = async (startedAt: number) => {
+    const remainingMs = paddingMs - (Date.now() - startedAt);
+    if (remainingMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, remainingMs));
+    }
+  };
   type AuthorizeFn = TProvider["authorize"];
   type Ctx = Parameters<AuthorizeFn>[1];
   return wrapPasswordAuthorize<AuthorizeFn, TProvider>(
@@ -529,11 +535,38 @@ export function wrapUniformResetAuthorize<
       ) => {
         const flow = params.flow;
         const isResetRequest = flow === "reset";
-        const isVerifyResend =
-          flow === "email-verification" && params.code === undefined;
+        const isBlankCode =
+          params.code === undefined ||
+          params.code === null ||
+          (typeof params.code === "string" && params.code.trim().length === 0);
+        const isVerifyResend = flow === "email-verification" && isBlankCode;
+        const isCodeVerification =
+          flow === "reset-verification" ||
+          (flow === "email-verification" && !isBlankCode);
+
+        if (isCodeVerification) {
+          if (typeof params.code !== "string" || params.code.trim().length === 0) {
+            throw new Error("Could not verify code");
+          }
+          const startedAt = Date.now();
+          try {
+            return await realAuthorize(params, ctx);
+          } catch (err) {
+            if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
+              await padRemaining(startedAt);
+              throw new Error("Could not verify code");
+            }
+            throw err;
+          }
+        }
+
         if (!isResetRequest && !isVerifyResend) {
           return await realAuthorize(params, ctx);
         }
+
+        // Prevent injected `code` on `reset` or blank `code` on `email-verification`
+        // from routing signInViaProvider() into code verification instead of send.
+        delete params.code;
 
         const email = validateEmail(params.email);
         params.email = email;
@@ -554,10 +587,7 @@ export function wrapUniformResetAuthorize<
           return await realAuthorize(params, ctx);
         } catch (err) {
           if (err instanceof Error && /InvalidAccountId/i.test(err.message)) {
-            const remainingMs = paddingMs - (Date.now() - startedAt);
-            if (remainingMs > 0) {
-              await new Promise((resolve) => setTimeout(resolve, remainingMs));
-            }
+            await padRemaining(startedAt);
             return null;
           }
           throw err;
@@ -707,4 +737,56 @@ export function cleanInstagramHandle(
     throw new Error("Instagram handle contains invalid characters.");
   }
   return stripped;
+}
+
+/**
+ * Custom Convex Auth `createOrUpdateUser` callback helper that strictly isolates
+ * accounts across providers (matching `allowDangerousEmailAccountLinking: false`)
+ * so unverified credentials sign-ups can never link to or overwrite an existing
+ * verified OAuth user's profile or attach unverified credentials to that userId.
+ */
+export async function createOrUpdateIsolatedUser<TUserId extends string>(
+  ctx: {
+    db: {
+      patch: (id: TUserId, value: Record<string, unknown>) => Promise<void>;
+      insert: (
+        table: "users",
+        value: Record<string, unknown>
+      ) => Promise<string>;
+    };
+  },
+  args: {
+    existingUserId: TUserId | null;
+    type: "oauth" | "credentials" | "email" | "phone" | "verification";
+    profile: Record<string, unknown> & {
+      email?: string;
+      phone?: string;
+      emailVerified?: boolean;
+      phoneVerified?: boolean;
+    };
+  }
+): Promise<TUserId> {
+  const {
+    emailVerified: rawEmailVerified,
+    phoneVerified: rawPhoneVerified,
+    ...restProfile
+  } = args.profile;
+  const emailVerified =
+    args.type !== "credentials" && rawEmailVerified === true;
+  const phoneVerified =
+    args.type !== "credentials" && rawPhoneVerified === true;
+
+  const userData: Record<string, unknown> = {
+    ...restProfile,
+    ...(emailVerified ? { emailVerificationTime: Date.now() } : {}),
+    ...(phoneVerified ? { phoneVerificationTime: Date.now() } : {})
+  };
+  delete userData.id;
+
+  if (args.existingUserId !== null) {
+    await ctx.db.patch(args.existingUserId, userData);
+    return args.existingUserId;
+  }
+
+  return (await ctx.db.insert("users", userData)) as TUserId;
 }

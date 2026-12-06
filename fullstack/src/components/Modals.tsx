@@ -4,49 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
+import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
-
-type AuthModalMode =
-  | "signUp"
-  | "signIn"
-  | "verify-email"
-  | "forgot-password"
-  | "reset-verification";
-
-function formatAuthError(err: unknown, mode: AuthModalMode): string {
-  const raw = err instanceof Error ? err.message : "";
-  const cleaned = raw
-    .replace(/^\[CONVEX[^\]]*\]\s*/i, "")
-    .replace(/^Uncaught Error:\s*/i, "")
-    .split(/\s+at\s+(?:async\s+)?[A-Za-z0-9_$.[\]<>]+\s*\(/)[0]
-    .trim();
-
-  if (/InvalidSecret|InvalidAccountId|Invalid credentials/i.test(cleaned)) {
-    return "Incorrect email or password.";
-  }
-  if (/TooManyFailedAttempts/i.test(cleaned)) {
-    return "Too many failed attempts. Please wait a few minutes or reset your password.";
-  }
-  if (/already exists/i.test(cleaned)) {
-    return "An account with that email already exists. Try Sign In or Forgot password.";
-  }
-  if (/Could not verify code|Invalid code|Expired verification code/i.test(cleaned)) {
-    return mode === "verify-email"
-      ? "That verification code is invalid or expired. Check the 8 digits or request a new code."
-      : "That reset code is invalid or expired. Request a new code if needed.";
-  }
-  if (/Please wait \d+s/i.test(cleaned)) {
-    return cleaned;
-  }
-  if (
-    /valid email|Display name|Invalid password|between 10 and 128 characters|8-digit|Verification code does not match|temporarily unavailable|Unable to send verification email/i.test(
-      cleaned
-    )
-  ) {
-    return cleaned;
-  }
-  return "Authentication failed. Please check your details and try again.";
-}
 
 export function AuthModal({
   open,
@@ -116,6 +75,8 @@ export function AuthModal({
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
 
   const switchMode = (nextMode: AuthModalMode, nextInfo: string | null = null) => {
+    openEpochRef.current += 1;
+    setLoading(false);
     setMode(nextMode);
     setStatusMsg(null);
     setInfoMsg(nextInfo);
@@ -362,6 +323,8 @@ export function AuthModal({
                       setStatusMsg(null);
                       try {
                         await onGoogleSignIn();
+                        if (openEpochRef.current !== reqEpoch) return;
+                        setLoading(false);
                       } catch {
                         if (openEpochRef.current !== reqEpoch) return;
                         setLoading(false);
@@ -386,8 +349,9 @@ export function AuthModal({
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => switchMode("signUp")}
-                  className={`rounded-lg py-1.5 transition ${
+                  className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
                     mode === "signUp"
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink"
@@ -397,8 +361,9 @@ export function AuthModal({
                 </button>
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => switchMode("signIn")}
-                  className={`rounded-lg py-1.5 transition ${
+                  className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
                     mode === "signIn"
                       ? "bg-ink text-white"
                       : "text-muted hover:text-ink"
@@ -531,8 +496,9 @@ export function AuthModal({
               <div className="flex justify-end">
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => switchMode("forgot-password")}
-                  className="text-xs font-semibold text-accent hover:underline"
+                  className="text-xs font-semibold text-accent hover:underline disabled:opacity-50"
                 >
                   Forgot password?
                 </button>
@@ -560,10 +526,11 @@ export function AuthModal({
                   </button>
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() =>
                       switchMode(mode === "verify-email" ? "signUp" : "signIn")
                     }
-                    className="font-semibold text-muted hover:text-ink"
+                    className="font-semibold text-muted hover:text-ink disabled:opacity-50"
                   >
                     {mode === "verify-email"
                       ? "Use a different email"
@@ -576,8 +543,9 @@ export function AuthModal({
               <div className="flex justify-end">
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => switchMode("signIn")}
-                  className="text-xs font-semibold text-muted hover:text-ink"
+                  className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
                 >
                   Back to Sign In
                 </button>
