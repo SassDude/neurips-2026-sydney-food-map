@@ -1,17 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
+import { track } from "@vercel/analytics";
 import type { SnapshotItem, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
+import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
 export { TableMatchView } from "./TableMatchView";
 
 export function CuratorsView({
   venues,
-  onSelectCreator
+  onSelectCreator,
+  onShareCreator
 }: {
   venues: Venue[];
   onSelectCreator: (handle: string) => void;
+  onShareCreator?: (handle: string) => void;
 }) {
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
@@ -58,20 +62,21 @@ export function CuratorsView({
     url.searchParams.set("creator", handle);
     navigator.clipboard?.writeText(url.toString()).catch(() => {});
     setCopiedHandle(handle);
+    onShareCreator?.(handle);
     setTimeout(() => setCopiedHandle(null), 2000);
   };
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+      <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
           Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
-        <h2 className="mt-1 text-xl font-bold text-ink">
+        <h2 className="font-display mt-1 text-xl font-bold text-ink">
           Top NeurIPS &amp; Sydney Food Recommenders ({sorted.length})
         </h2>
         <p className="mt-1 text-xs text-muted">
-          Tap any recommender to isolate their exact Sydney picks on the map, or copy a shareable link to their curated list. Profile photos load live from X via Unavatar.
+          Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
         </p>
       </div>
 
@@ -85,7 +90,7 @@ export function CuratorsView({
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") onSelectCreator(c.handle);
             }}
-            className="text-left rounded-2xl border border-line bg-white p-4 shadow-card hover:border-ink/40 hover:-translate-y-0.5 transition flex flex-col justify-between gap-3 cursor-pointer"
+            className="hover-lift btn-press text-left rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3 cursor-pointer"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -99,7 +104,7 @@ export function CuratorsView({
                     className={`absolute -left-1.5 -top-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
                       idx < 3
                         ? "bg-ink text-white"
-                        : "bg-paper text-muted border border-line"
+                        : "bg-surface text-muted border border-line"
                     }`}
                   >
                     #{idx + 1}
@@ -118,7 +123,7 @@ export function CuratorsView({
               <button
                 type="button"
                 onClick={(e) => copyListLink(e, c.handle)}
-                className="shrink-0 rounded-full border border-line bg-paper px-2.5 py-1 text-[10px] font-semibold text-ink hover:border-ink"
+                className="shrink-0 rounded-full border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
               >
                 {copiedHandle === c.handle ? "Copied" : "Share List"}
               </button>
@@ -127,7 +132,7 @@ export function CuratorsView({
               {c.venues.slice(0, 4).map((v) => (
                 <span
                   key={v.id}
-                  className="rounded-full bg-paper border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink"
+                  className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink"
                 >
                   {v.name}
                 </span>
@@ -154,7 +159,7 @@ export function SnapshotsView({
 }: {
   snapshots: SnapshotItem[];
   venues: Venue[];
-  onAddSnapshot: (s: SnapshotItem) => void;
+  onAddSnapshot: (s: SnapshotItem) => Promise<boolean> | boolean | void;
   onOpenVenue: (venueId: string) => void;
   userDisplayName: string;
 }) {
@@ -162,10 +167,23 @@ export function SnapshotsView({
   const [venueId, setVenueId] = useState("single-o");
   const [imageUrl, setImageUrl] = useState("");
   const [caption, setCaption] = useState("");
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const venueThumbById = new Map(venues.map((v) => [v.id, v.thumbnail || ""]));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const v = venues.find((x) => x.id === venueId);
+    const trimmed = imageUrl.trim();
+    if (trimmed && !isSafeSnapshotImageUrl(trimmed)) {
+      setPhotoError(
+        "Use a verified https:// CDN photo URL or leave blank to use the venue's cover photo."
+      );
+      return;
+    }
+    setPhotoError(null);
+    const resolvedImageUrl = trimmed || v?.thumbnail || "";
+    if (!resolvedImageUrl) return;
     const item: SnapshotItem = {
       id: `snap-${Date.now()}`,
       authorName: userDisplayName || "Sydney Diner",
@@ -173,13 +191,15 @@ export function SnapshotsView({
       venueId,
       venueName: v?.name || "Sydney Spot",
       neighborhood: v?.neighborhood || "Sydney",
-      imageUrl: imageUrl.trim() || v?.thumbnail || "",
+      imageUrl: resolvedImageUrl,
       caption: caption.trim(),
       vibeTag: "IRL Drop",
       createdAtLabel: "Just now"
     };
-    if (!item.imageUrl) return;
-    onAddSnapshot(item);
+    const ok = await onAddSnapshot(item);
+    if (ok === false) {
+      return;
+    }
     setShowDrop(false);
     setCaption("");
     setImageUrl("");
@@ -187,20 +207,22 @@ export function SnapshotsView({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl border border-line bg-surface p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="font-script text-xl text-rose-maple">maple style</span>
-          <h2 className="text-xl font-bold text-ink">
-            IRL Food &amp; Table Snapshots
+          <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
+            IRL Table Archive
+          </span>
+          <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
+            Sydney Food &amp; Table Snapshots
           </h2>
           <p className="mt-1 text-xs text-muted max-w-xl">
-            Candid food photos and table moments dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card, opening hours, and walking route.
+            Candid food photos dropped by NeurIPS diners across Sydney. Tap any snapshot to open the venue card and walking route.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowDrop((v) => !v)}
-          className="rounded-full bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
+          className="btn-press rounded-full bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
         >
           {showDrop ? "Close" : "+ Drop a Snapshot"}
         </button>
@@ -209,14 +231,14 @@ export function SnapshotsView({
       {showDrop && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-line bg-white p-5 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-3"
+          className="anim-arc-in rounded-2xl border border-line bg-surface p-5 shadow-card grid grid-cols-1 sm:grid-cols-2 gap-3"
         >
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-ink">Venue</span>
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -236,7 +258,7 @@ export function SnapshotsView({
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs sm:col-span-2">
@@ -247,13 +269,18 @@ export function SnapshotsView({
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="e.g. Char Kway Teow + kopi ice before afternoon workshops"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
-          <div className="sm:col-span-2 flex justify-end">
+          <div className="sm:col-span-2 flex items-center justify-between gap-2">
+            {photoError ? (
+              <span className="text-xs font-medium text-closed">{photoError}</span>
+            ) : (
+              <span />
+            )}
             <button
               type="submit"
-              className="rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
+              className="btn-press rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
             >
               Post Snapshot
             </button>
@@ -262,26 +289,42 @@ export function SnapshotsView({
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {snapshots.map((s) => (
+        {snapshots.map((s) => {
+          const safeImageSrc = isSafeSnapshotImageUrl(s.imageUrl)
+            ? s.imageUrl
+            : venueThumbById.get(s.venueId) || "";
+          return (
           <article
             key={s.id}
             onClick={() => onOpenVenue(s.venueId)}
-            className="group cursor-pointer overflow-hidden rounded-2xl border border-line bg-white shadow-card hover:-translate-y-0.5 transition"
+            className="hover-lift group cursor-pointer overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
           >
-            <div className="relative h-56 w-full bg-stone-100 overflow-hidden">
-              <img
-                src={s.imageUrl}
-                alt={s.venueName}
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-              />
-              <span className="absolute left-3 top-3 rounded-full bg-white/90 backdrop-blur px-2.5 py-0.5 text-[10px] font-semibold text-ink">
+            <div className="relative h-56 w-full bg-muted-soft overflow-hidden">
+              {safeImageSrc ? (
+                <img
+                  src={safeImageSrc}
+                  alt={s.venueName}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover transition duration-300 ease-out group-hover:scale-[1.03]"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-xs font-medium text-muted">
+                  Venue photo
+                </div>
+              )}
+              <span className="absolute left-3 top-3 rounded-full bg-surface/92 backdrop-blur px-2.5 py-0.5 text-[10px] font-bold text-ink">
                 {s.vibeTag}
               </span>
             </div>
             <div className="p-4 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-ink">{s.venueName}</span>
-                <span className="text-muted">{s.neighborhood}</span>
+                <span className="font-display font-bold text-ink">
+                  {s.venueName}
+                </span>
+                <span className="font-mono text-[10.5px] text-muted">
+                  {s.neighborhood}
+                </span>
               </div>
               <p className="text-xs leading-relaxed text-muted">{s.caption}</p>
               <div className="pt-1 flex items-center justify-between text-[11px] text-muted">
@@ -293,7 +336,8 @@ export function SnapshotsView({
               </div>
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -318,7 +362,7 @@ export function DealsView({
     contactName: string;
     couponTitle: string;
     couponCode: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
 }) {
   const dealVenues = venues.filter((v) => Boolean(v.deal));
   const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
@@ -327,6 +371,8 @@ export function DealsView({
   const [couponTitle, setCouponTitle] = useState("");
   const [couponCode, setCouponCode] = useState("NEURIPS26");
   const [submitted, setSubmitted] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
   const [ftInput, setFtInput] = useState(referralOverrides.ft);
   const [ecInput, setEcInput] = useState(referralOverrides.ec);
   const [refSaved, setRefSaved] = useState(false);
@@ -353,49 +399,60 @@ export function DealsView({
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();
+    setClaimError(null);
+    setSubmitted(false);
+    setClaiming(true);
     try {
-      if (onSubmitClaim) {
-        await onSubmitClaim({
-          venueId,
-          ownerEmail,
-          contactName,
-          couponTitle,
-          couponCode
-        });
+      const ok = onSubmitClaim
+        ? await onSubmitClaim({
+            venueId,
+            ownerEmail,
+            contactName,
+            couponTitle,
+            couponCode
+          })
+        : true;
+      if (ok) {
+        setSubmitted(true);
       }
-    } catch {
-      // Safe fallback
+    } catch (err) {
+      setClaimError(
+        err instanceof Error ? err.message : "Could not submit claim right now."
+      );
+    } finally {
+      setClaiming(false);
     }
-    setSubmitted(true);
   };
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-card space-y-3">
+      <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-matcha">
             {dealVenues.length} Verified Sydney EatClub &amp; First Table Partners
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
               ftHeader.isReferralActive || ecHeader.isReferralActive
-                ? "bg-sage text-white"
-                : "bg-amber-100 text-amber-950"
+                ? "bg-matcha text-white"
+                : "bg-subtle text-ink border border-line"
             }`}
           >
             {ftHeader.isReferralActive || ecHeader.isReferralActive
               ? "Host Referral Active"
-              : "Paste Your Referral Link Below to Activate"}
+              : "Paste Your Referral Link Below"}
           </span>
         </div>
-        <h2 className="text-xl font-bold text-ink">
+        <h2 className="font-display text-xl font-bold text-ink">
           50% Off First Table &amp; Up to 40% Off EatClub in Sydney
         </h2>
-        <p className="text-xs text-emerald-950/90 max-w-2xl leading-relaxed">
-          Without your personal invite link, buttons open the exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills). Paste your real First Table invite link (<code>firsttable.com.au/invite/...</code>) or EatClub link below — or set <code>NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL</code> in Vercel — so every booking button credits your account.
+        <p className="text-xs text-muted max-w-2xl leading-relaxed">
+          {ftHeader.isReferralActive && ecHeader.isReferralActive
+            ? "Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across Sydney."
+            : "Paste your First Table or EatClub invite URL below so every booking credits your account."}
         </p>
 
-        {onSaveReferrals && (
+        {onSaveReferrals && !(ftHeader.isReferralActive && ecHeader.isReferralActive) && (
           <form
             onSubmit={handleSaveRefs}
             className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1"
@@ -404,19 +461,19 @@ export function DealsView({
               type="url"
               value={ftInput}
               onChange={(e) => setFtInput(e.target.value)}
-              placeholder="Your First Table invite URL (https://www.firsttable.com.au/invite/...)"
-              className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
+              placeholder="Your First Table invite URL (https://www.firsttable.com.au/sign-up/promo?...)"
+              className="sm:col-span-5 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
             <input
               type="url"
               value={ecInput}
               onChange={(e) => setEcInput(e.target.value)}
-              placeholder="Your EatClub referral URL (https://eatclub.app.link/...)"
-              className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
+              placeholder="Your EatClub referral URL (https://links.eatclub.com.au/...)"
+              className="sm:col-span-5 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
             <button
               type="submit"
-              className="sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-black"
+              className="btn-press sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
               {refSaved ? "Activated!" : "Save Links"}
             </button>
@@ -428,7 +485,8 @@ export function DealsView({
             href={ftHeader.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl bg-sage px-4 py-2.5 text-xs font-semibold text-white"
+            onClick={() => track("referral_first_table", { source: "deals_header" })}
+            className="btn-press rounded-xl bg-matcha px-4 py-2.5 text-xs font-semibold text-white hover:bg-matcha-hover"
           >
             {ftHeader.isReferralActive
               ? `First Table · ${HOST_REFERRAL_LABEL}`
@@ -438,7 +496,8 @@ export function DealsView({
             href={ecHeader.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-semibold text-emerald-900"
+            onClick={() => track("referral_eatclub", { source: "deals_header" })}
+            className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-4 py-2.5 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
           >
             {ecHeader.isReferralActive
               ? `EatClub · ${HOST_REFERRAL_LABEL}`
@@ -451,26 +510,26 @@ export function DealsView({
         {dealVenues.map((v) => (
           <article
             key={v.id}
-            className="rounded-2xl border border-line bg-white p-4 shadow-card flex flex-col justify-between gap-3"
+            className="hover-lift rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
           >
             <div>
-              <span className="inline-block rounded-full bg-emerald-100 text-emerald-900 px-2.5 py-0.5 text-[11px] font-bold">
+              <span className="inline-block rounded-full bg-matcha-soft border-[1.5px] border-matcha text-matcha-ink px-2.5 py-0.5 text-[11px] font-bold">
                 {v.deal?.badge}
               </span>
               <h3
                 onClick={() => onOpenVenue(v)}
-                className="mt-2 text-base font-bold text-ink hover:text-rose-maple cursor-pointer"
+                className="font-display mt-2 text-base font-bold text-ink hover:text-accent cursor-pointer"
               >
                 {v.name}
               </h3>
               <p className="text-xs text-muted">
                 {v.cuisine} · {v.neighborhood} · {v.walk_min}m from ICC
               </p>
-              <p className="mt-2 text-xs text-ink/90 leading-relaxed">
+              <p className="mt-2 text-xs text-ink leading-relaxed">
                 {v.deal?.detail}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-line/70">
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
               {v.deal?.platforms.map((p) => {
                 const res = getDealReferralUrl(
                   p,
@@ -486,7 +545,11 @@ export function DealsView({
                     href={res.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white"
+                    className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold ${
+                      p === "first_table"
+                        ? "bg-matcha text-white hover:bg-matcha-hover"
+                        : "bg-matcha-soft text-matcha-ink border-[1.5px] border-matcha"
+                    }`}
                   >
                     {p === "first_table"
                       ? res.isReferralActive
@@ -501,7 +564,7 @@ export function DealsView({
               <button
                 type="button"
                 onClick={() => onHostAtVenue(v)}
-                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
               >
                 Host Group Table
               </button>
@@ -510,16 +573,15 @@ export function DealsView({
         ))}
       </div>
 
-      {/* Restaurant Claim & Loyalty Coupon Program */}
       <form
         onSubmit={handleClaim}
-        className="rounded-2xl border border-line bg-white p-5 shadow-card space-y-4"
+        className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4"
       >
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
             For Sydney Venues
           </span>
-          <h3 className="mt-1 text-lg font-bold text-ink">
+          <h3 className="font-display mt-1 text-lg font-bold text-ink">
             Claim Your Restaurant &amp; Offer a NeurIPS Loyalty Coupon
           </h3>
           <p className="text-xs text-muted">
@@ -533,7 +595,7 @@ export function DealsView({
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -552,7 +614,7 @@ export function DealsView({
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
               placeholder="Alex Chen"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs">
@@ -563,7 +625,7 @@ export function DealsView({
               value={ownerEmail}
               onChange={(e) => setOwnerEmail(e.target.value)}
               placeholder="bookings@yourvenue.com.au"
-              className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
             />
           </label>
           <label className="block space-y-1 text-xs">
@@ -575,22 +637,24 @@ export function DealsView({
                 value={couponTitle}
                 onChange={(e) => setCouponTitle(e.target.value)}
                 placeholder="Free pastry with batch brew"
-                className="flex-1 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
               />
               <input
                 type="text"
                 required
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
-                className="w-28 rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-mono uppercase"
+                className="w-28 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-mono uppercase"
               />
             </div>
           </label>
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          {submitted ? (
-            <span className="text-xs font-semibold text-sage">
+          {claimError ? (
+            <span className="text-xs font-medium text-closed">{claimError}</span>
+          ) : submitted ? (
+            <span className="text-xs font-semibold text-accent-ink">
               Claim submitted for verification.
             </span>
           ) : (
@@ -600,9 +664,10 @@ export function DealsView({
           )}
           <button
             type="submit"
-            className="rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-black"
+            disabled={claiming}
+            className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
           >
-            Submit Claim
+            {claiming ? "Submitting..." : "Submit Claim"}
           </button>
         </div>
       </form>

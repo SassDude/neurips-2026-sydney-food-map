@@ -1,8 +1,81 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+const securityHeaders = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(self)"
+  },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload"
+  },
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' data: blob: https:",
+      "connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site https://tiles.openfreemap.org https://*.openfreemap.org https://photon.komoot.io https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+      "worker-src 'self' blob:",
+      "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com https://www.instagram.com",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'"
+    ].join("; ")
+  }
+];
+
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: securityHeaders
+      }
+    ];
+  },
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.wheresgood.food" }],
+        destination: "https://wheresgood.food/:path*",
+        permanent: true
+      },
+      {
+        source: "/",
+        has: [{ type: "host", value: "wheresgood.bar" }],
+        destination: "https://wheresgood.food/?cuisine=Pubs%20%26%20Wine%20Bars",
+        permanent: false
+      },
+      {
+        source: "/:path+",
+        has: [{ type: "host", value: "wheresgood.bar" }],
+        destination: "https://wheresgood.food/:path+",
+        permanent: false
+      },
+      {
+        source: "/",
+        has: [{ type: "host", value: "www.wheresgood.bar" }],
+        destination: "https://wheresgood.food/?cuisine=Pubs%20%26%20Wine%20Bars",
+        permanent: false
+      },
+      {
+        source: "/:path+",
+        has: [{ type: "host", value: "www.wheresgood.bar" }],
+        destination: "https://wheresgood.food/:path+",
+        permanent: false
+      }
+    ];
+  },
   images: {
     unoptimized: true,
     remotePatterns: [

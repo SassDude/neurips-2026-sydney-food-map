@@ -1,11 +1,13 @@
 /**
- * Deep-Link & Configurable Host Referral Builders for wheres.good
+ * Deep-Link & Configurable Host Referral Builders for wheresgood.food
  * - Google Maps: exact coordinates (zero disambiguation screen)
  * - Instagram: direct verified venue @handle (opens native IG app)
  * - TikTok: direct /tag/<slug> hashtag video feed (opens playable videos on mobile & web)
- * - First Table / EatClub: uses configured host referral URL when set, otherwise links
+ * - First Table / EatClub: uses configured host referral URL verbatim when set, otherwise links
  *   to the venue's exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills).
  */
+
+import { isSafeHttpUrl } from "./url-safety";
 
 export const DEFAULT_FIRST_TABLE_BASE = "https://www.firsttable.com.au/sydney";
 export const DEFAULT_EATCLUB_BASE = "https://eatclub.com.au/sydney";
@@ -22,7 +24,7 @@ export const HOST_REFERRAL_LABEL =
 export function isCustomReferralUrl(url: string | undefined): boolean {
   if (!url) return false;
   const trimmed = url.trim();
-  if (!trimmed) return false;
+  if (!trimmed || !isSafeHttpUrl(trimmed)) return false;
   return (
     trimmed !== DEFAULT_FIRST_TABLE_BASE &&
     trimmed !== DEFAULT_EATCLUB_BASE &&
@@ -45,23 +47,15 @@ export function getDealReferralUrl(
       : "") || (isCustomReferralUrl(envUrl) ? envUrl : "");
 
   if (candidate) {
-    try {
-      const parsed = new URL(candidate);
-      if (venueName && !parsed.searchParams.has("utm_content")) {
-        parsed.searchParams.set(
-          "utm_content",
-          venueName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
-        );
-      }
-      return { url: parsed.toString(), isReferralActive: true };
-    } catch {
-      return { url: candidate, isReferralActive: true };
-    }
+    // Preserve exact referral shortlinks (EatClub links.eatclub.com.au) and promo query params
+    // (First Table ?code=...&city=...) untouched so partner attribution always tracks cleanly.
+    return { url: candidate.trim(), isReferralActive: true };
   }
 
   // Fallback to exact Sydney suburb hub when no custom host invite URL is set yet
+  const safeHub = venueHubUrl && isSafeHttpUrl(venueHubUrl) ? venueHubUrl.trim() : "";
   const fallback =
-    venueHubUrl ||
+    safeHub ||
     (platform === "first_table"
       ? DEFAULT_FIRST_TABLE_BASE
       : DEFAULT_EATCLUB_BASE);

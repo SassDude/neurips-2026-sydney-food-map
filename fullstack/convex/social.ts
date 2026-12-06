@@ -1,6 +1,53 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getAuthSessionId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { getActiveAuthUserId, getServerAuthorIdentity } from "./authHelpers";
+import {
+  buildCanonicalVenueMedia,
+  CLAIMABLE_VENUE_IDS,
+  cleanBoundedText,
+  isValidSnapshotImageUrl,
+  validateEmail,
+  validateSnapshotImageUrl,
+  validateVenueIds
+} from "./validation";
+
+export const authProviders = query({
+  args: {},
+  handler: async () => {
+    return {
+      password: true,
+      google: Boolean(
+        process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
+      )
+    };
+  }
+});
+
+export const revokeCurrentSession = mutation({
+  args: {},
+  returns: v.object({ revoked: v.boolean() }),
+  handler: async (ctx) => {
+    const sessionId = await getAuthSessionId(ctx);
+    if (!sessionId) return { revoked: false };
+
+    const refreshTokens = await ctx.db
+      .query("authRefreshTokens")
+      .withIndex("sessionIdAndParentRefreshTokenId", (q) =>
+        q.eq("sessionId", sessionId)
+      )
+      .collect();
+    for (const rt of refreshTokens) {
+      await ctx.db.delete(rt._id);
+    }
+
+    const session = await ctx.db.get(sessionId);
+    if (session) {
+      await ctx.db.delete(session._id);
+    }
+    return { revoked: Boolean(session) };
+  }
+});
 
 const socialsValidator = v.object({
   affiliation: v.optional(v.string()),
@@ -14,7 +61,7 @@ const socialsValidator = v.object({
 export const currentUser = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) return null;
     const user = await ctx.db.get(userId);
     if (!user) return null;
@@ -23,11 +70,8 @@ export const currentUser = query({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .unique();
     const email = typeof user.email === "string" ? user.email : "";
-    const name =
-      profile?.displayName?.trim() ||
-      (typeof user.name === "string" && user.name.trim()
-        ? user.name.trim()
-        : email.split("@")[0] || "Member");
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    const name = profile?.displayName?.trim() || identity.displayName;
     const socials = profile
       ? {
           affiliation: profile.affiliation,
@@ -42,7 +86,9 @@ export const currentUser = query({
       id: userId,
       email,
       displayName: name,
-      handle: `@${name.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`,
+      handle: profile?.displayName?.trim()
+        ? `@${name.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`
+        : identity.handle,
       socials
     };
   }
@@ -54,7 +100,7 @@ export const updateMyProfile = mutation({
     socials: socialsValidator
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) {
       throw new Error("Sign in to save your profile links across devices.");
     }
@@ -101,7 +147,7 @@ export const listSnapshots = query({
       venueId: s.venueId,
       venueName: s.venueName,
       neighborhood: s.neighborhood,
-      imageUrl: s.imageUrl,
+      imageUrl: isValidSnapshotImageUrl(s.imageUrl) ? s.imageUrl : "",
       caption: s.caption,
       vibeTag: s.vibeTag,
       createdAtLabel: new Date(s.createdAt).toLocaleDateString("en-AU", {
@@ -120,16 +166,53 @@ export const addSnapshot = mutation({
     imageUrl: v.string(),
     caption: v.string(),
     vibeTag: v.string(),
-    authorName: v.string(),
-    authorHandle: v.string()
+    authorName: v.optional(v.string()),
+    authorHandle: v.optional(v.string())
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) throw new Error("Sign in to drop a live IRL Snapshot.");
+    const user = await ctx.db.get(userId);
+    if (!user) throw new Error("Account not found. Please sign in again.");
+    const identity = await getServerAuthorIdentity(ctx, userId);
+
+    const now = Date.now();
+    const recentMine = await ctx.db
+      .query("snapshots")
+      .withIndex("by_user_created", (q) =>
+        q.eq("userId", userId).gt("createdAt", now - 3600_000)
+      )
+      .take(5);
+    if (recentMine.length >= 4) {
+      throw new Error("Rate limit reached. You can share up to 4 snapshots per hour.");
+    }
+
+    const totalMine = await ctx.db
+      .query("snapshots")
+      .withIndex("by_user_created", (q) => q.eq("userId", userId))
+      .take(16);
+    if (totalMine.length >= 15) {
+      throw new Error("Snapshot limit reached for this account.");
+    }
+
+    const venueId = cleanBoundedText(args.venueId, 80, "venueId");
+    const venueName = cleanBoundedText(args.venueName, 120, "venueName");
+    const neighborhood = cleanBoundedText(args.neighborhood, 80, "neighborhood");
+    const caption = cleanBoundedText(args.caption, 280, "caption");
+    const vibeTag = cleanBoundedText(args.vibeTag, 40, "vibeTag");
+    const imageUrl = validateSnapshotImageUrl(args.imageUrl);
+
     return await ctx.db.insert("snapshots", {
       userId,
-      ...args,
-      createdAt: Date.now()
+      authorName: identity.displayName,
+      authorHandle: identity.handle,
+      venueId,
+      venueName,
+      neighborhood,
+      imageUrl,
+      caption,
+      vibeTag,
+      createdAt: now
     });
   }
 });
@@ -164,8 +247,8 @@ export const listTableDrops = query({
 
 export const joinTableDrop = mutation({
   args: {
-    displayName: v.string(),
-    handle: v.string(),
+    displayName: v.optional(v.string()),
+    handle: v.optional(v.string()),
     area: v.string(),
     lookingFor: v.string(),
     preferredCuisines: v.array(v.string()),
@@ -178,22 +261,62 @@ export const joinTableDrop = mutation({
     socials: v.optional(socialsValidator)
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    return await ctx.db.insert("tableDrops", {
-      userId: userId ?? undefined,
-      ...args,
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to publish a live NeurIPS Table Drop.");
+    }
+    const identity = await getServerAuthorIdentity(ctx, userId);
+
+    if (!Number.isInteger(args.groupSize) || args.groupSize < 2 || args.groupSize > 12) {
+      throw new Error("Group size must be an integer between 2 and 12.");
+    }
+
+    const preferredCuisines = args.preferredCuisines
+      .slice(0, 8)
+      .map((c) => cleanBoundedText(c, 40, "cuisine", 1));
+
+    const payload = {
+      userId,
+      displayName: identity.displayName,
+      handle: identity.handle,
+      area: cleanBoundedText(args.area, 80, "area"),
+      lookingFor: cleanBoundedText(args.lookingFor, 100, "lookingFor"),
+      preferredCuisines,
+      timeWindow: cleanBoundedText(args.timeWindow, 80, "timeWindow"),
+      groupSize: args.groupSize,
+      budgetTier: args.budgetTier,
+      dietary: cleanBoundedText(args.dietary, 80, "dietary"),
+      firstTableOptIn: Boolean(args.firstTableOptIn),
+      vibeNote: args.vibeNote
+        ? cleanBoundedText(args.vibeNote, 240, "vibeNote", 0)
+        : "",
       createdAt: Date.now()
-    });
+    };
+
+    const existing = await ctx.db
+      .query("tableDrops")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .first();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return existing._id;
+    }
+
+    return await ctx.db.insert("tableDrops", payload);
   }
 });
 
 export const leaveTableDrop = mutation({
   args: { dropId: v.id("tableDrops") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to remove your Table Drop.");
+    }
     const existing = await ctx.db.get(args.dropId);
     if (!existing) return { deleted: false };
-    if (existing.userId && existing.userId !== userId) {
+    if (!existing.userId || existing.userId !== userId) {
       throw new Error("Only the attendee who created this drop can remove it.");
     }
     await ctx.db.delete(args.dropId);
@@ -289,11 +412,57 @@ export const upsertTableMatchState = mutation({
 
 export const listVenueMedia = query({
   args: { venueId: v.string() },
+  returns: v.array(
+    v.object({
+      _id: v.id("venueMedia"),
+      _creationTime: v.number(),
+      venueId: v.string(),
+      mediaType: v.union(
+        v.literal("tiktok_video"),
+        v.literal("instagram_reel"),
+        v.literal("youtube_video")
+      ),
+      externalId: v.string(),
+      url: v.string(),
+      embedUrl: v.string(),
+      author: v.string(),
+      caption: v.string(),
+      thumbnailUrl: v.optional(v.string()),
+      createdAt: v.number()
+    })
+  ),
   handler: async (ctx, args) => {
-    return await ctx.db
+    const venueId = cleanBoundedText(args.venueId, 80, "venueId");
+    const rows = await ctx.db
       .query("venueMedia")
-      .withIndex("by_venueId", (q) => q.eq("venueId", args.venueId))
-      .collect();
+      .withIndex("by_venueId", (q) => q.eq("venueId", venueId))
+      .take(30);
+    const sanitized = [];
+    for (const row of rows) {
+      try {
+        const canonical = buildCanonicalVenueMedia(
+          row.mediaType,
+          row.externalId,
+          row.thumbnailUrl
+        );
+        sanitized.push({
+          _id: row._id,
+          _creationTime: row._creationTime,
+          venueId: row.venueId,
+          mediaType: row.mediaType,
+          externalId: canonical.externalId,
+          url: canonical.url,
+          embedUrl: canonical.embedUrl,
+          author: row.author,
+          caption: row.caption,
+          thumbnailUrl: canonical.thumbnailUrl,
+          createdAt: row.createdAt
+        });
+      } catch {
+        // Omit invalid legacy rows whose IDs fail canonical validation
+      }
+    }
+    return sanitized;
   }
 });
 
@@ -306,25 +475,94 @@ export const attachVenueMedia = mutation({
       v.literal("youtube_video")
     ),
     externalId: v.string(),
-    url: v.string(),
-    embedUrl: v.string(),
+    url: v.optional(v.string()),
+    embedUrl: v.optional(v.string()),
     author: v.string(),
     caption: v.string(),
     thumbnailUrl: v.optional(v.string())
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to attach live social videos to venues.");
+    }
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("Account not found. Please sign in again.");
+    }
+
+    const venueId = cleanBoundedText(args.venueId, 80, "venueId");
+    if (!CLAIMABLE_VENUE_IDS.has(venueId)) {
+      const normalizedCommunityId = venueId.startsWith("community-")
+        ? ctx.db.normalizeId(
+            "communityVenues",
+            venueId.slice("community-".length)
+          )
+        : null;
+      const communityDoc = normalizedCommunityId
+        ? await ctx.db.get(normalizedCommunityId)
+        : null;
+      if (!communityDoc || communityDoc.status === "rejected") {
+        throw new Error("Please select a valid atlas venue.");
+      }
+    }
+
+    const canonical = buildCanonicalVenueMedia(
+      args.mediaType,
+      args.externalId,
+      args.thumbnailUrl
+    );
+    const author = cleanBoundedText(args.author, 80, "author");
+    const caption = cleanBoundedText(args.caption, 280, "caption");
+
     const existing = await ctx.db
       .query("venueMedia")
       .withIndex("by_venue_external", (q) =>
-        q.eq("venueId", args.venueId).eq("externalId", args.externalId)
+        q.eq("venueId", venueId).eq("externalId", canonical.externalId)
       )
       .unique();
     if (existing) return existing._id;
+
+    const now = Date.now();
+    const myVenueMedia = await ctx.db
+      .query("venueMedia")
+      .withIndex("by_venue_user", (q) =>
+        q.eq("venueId", venueId).eq("addedByUserId", userId)
+      )
+      .take(6);
+    if (myVenueMedia.length >= 5) {
+      throw new Error("You can attach up to 5 videos per venue.");
+    }
+
+    const recentMine = await ctx.db
+      .query("venueMedia")
+      .withIndex("by_user_created", (q) =>
+        q.eq("addedByUserId", userId).gt("createdAt", now - 3600_000)
+      )
+      .take(11);
+    if (recentMine.length >= 10) {
+      throw new Error("Rate limit reached. You can attach up to 10 videos per hour.");
+    }
+
+    const existingForVenue = await ctx.db
+      .query("venueMedia")
+      .withIndex("by_venueId", (q) => q.eq("venueId", venueId))
+      .take(31);
+    if (existingForVenue.length >= 30) {
+      throw new Error("Media attachment limit reached for this venue.");
+    }
+
     return await ctx.db.insert("venueMedia", {
-      ...args,
-      addedByUserId: userId ?? undefined,
-      createdAt: Date.now()
+      venueId,
+      mediaType: args.mediaType,
+      externalId: canonical.externalId,
+      url: canonical.url,
+      embedUrl: canonical.embedUrl,
+      author,
+      caption,
+      thumbnailUrl: canonical.thumbnailUrl,
+      addedByUserId: userId,
+      createdAt: now
     });
   }
 });
@@ -338,9 +576,94 @@ export const submitClaim = mutation({
     couponCode: v.string()
   },
   handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to submit a restaurant claim.");
+    }
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new Error("Account not found. Please sign in again.");
+    }
+
+    const venueId = cleanBoundedText(args.venueId, 80, "venueId");
+    if (!CLAIMABLE_VENUE_IDS.has(venueId)) {
+      throw new Error("Please select a valid Sydney atlas venue.");
+    }
+
+    const ownerEmail = validateEmail(args.ownerEmail);
+    const contactName = cleanBoundedText(args.contactName, 80, "contactName");
+    const couponTitle = cleanBoundedText(args.couponTitle, 120, "couponTitle");
+    const couponCode = cleanBoundedText(args.couponCode, 32, "couponCode").toUpperCase();
+
+    const existingEmailClaim = await ctx.db
+      .query("restaurantClaims")
+      .withIndex("by_venue_email", (q) =>
+        q.eq("venueId", venueId).eq("ownerEmail", ownerEmail)
+      )
+      .collect();
+    for (const row of existingEmailClaim) {
+      if (row.submittedByUserId === userId) {
+        if (row.status === "pending") {
+          await ctx.db.patch(row._id, {
+            contactName,
+            couponTitle,
+            couponCode
+          });
+          return row._id;
+        }
+        throw new Error("This claim has already been reviewed.");
+      }
+      if (row.status === "verified") {
+        throw new Error("A verified claim for this venue is already on file.");
+      }
+    }
+
+    const myVenueClaim = await ctx.db
+      .query("restaurantClaims")
+      .withIndex("by_venue_user", (q) =>
+        q.eq("venueId", venueId).eq("submittedByUserId", userId)
+      )
+      .first();
+    if (myVenueClaim) {
+      if (myVenueClaim.status === "pending") {
+        await ctx.db.patch(myVenueClaim._id, {
+          ownerEmail,
+          contactName,
+          couponTitle,
+          couponCode
+        });
+        return myVenueClaim._id;
+      }
+      throw new Error("You already have a reviewed claim on file for this venue.");
+    }
+
+    const myClaims = await ctx.db
+      .query("restaurantClaims")
+      .withIndex("by_userId", (q) => q.eq("submittedByUserId", userId))
+      .take(6);
+    if (myClaims.length >= 5) {
+      throw new Error("Claim submission limit reached for this account.");
+    }
+
+    const pendingForVenue = await ctx.db
+      .query("restaurantClaims")
+      .withIndex("by_venue_status", (q) =>
+        q.eq("venueId", venueId).eq("status", "pending")
+      )
+      .take(5);
+    if (pendingForVenue.length >= 5) {
+      throw new Error(
+        "The pending claim queue for this venue is full. Contact the atlas maintainers directly to verify ownership."
+      );
+    }
+
     return await ctx.db.insert("restaurantClaims", {
-      ...args,
-      couponCode: args.couponCode.toUpperCase(),
+      venueId,
+      ownerEmail,
+      contactName,
+      couponTitle,
+      couponCode,
+      submittedByUserId: userId,
       status: "pending",
       createdAt: Date.now()
     });
@@ -351,12 +674,12 @@ export const submitClaim = mutation({
 export const listMyTried = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) return [];
     const rows = await ctx.db
       .query("triedPlaces")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .collect();
+      .take(200);
     return rows.map((r) => ({
       venueId: r.venueId,
       rating: r.rating,
@@ -377,31 +700,39 @@ export const upsertTried = mutation({
     remove: v.optional(v.boolean())
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) throw new Error("Sign in to sync Tried places across devices.");
+
+    const venueId = cleanBoundedText(args.venueId, 80, "venueId");
     const existing = await ctx.db
       .query("triedPlaces")
       .withIndex("by_user_venue", (q) =>
-        q.eq("userId", userId).eq("venueId", args.venueId)
+        q.eq("userId", userId).eq("venueId", venueId)
       )
       .unique();
     if (args.remove) {
       if (existing) await ctx.db.delete(existing._id);
       return { removed: true };
     }
+
+    const rating = Number.isInteger(args.rating)
+      ? Math.max(1, Math.min(5, args.rating))
+      : 5;
+    const note = args.note ? cleanBoundedText(args.note, 280, "note", 0) : "";
+
     if (existing) {
       await ctx.db.patch(existing._id, {
-        rating: args.rating,
-        note: args.note,
+        rating,
+        note,
         triedAt: Date.now()
       });
       return { updated: true };
     }
     await ctx.db.insert("triedPlaces", {
       userId,
-      venueId: args.venueId,
-      rating: args.rating,
-      note: args.note,
+      venueId,
+      rating,
+      note,
       triedAt: Date.now()
     });
     return { created: true };
@@ -412,24 +743,34 @@ export const upsertTried = mutation({
 export const listCustomLists = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    const all = await ctx.db
+    const userId = await getActiveAuthUserId(ctx);
+
+    const publicRows = await ctx.db
       .query("userLists")
-      .withIndex("by_createdAt")
+      .withIndex("by_public", (q) => q.eq("isPublic", true))
       .order("desc")
-      .take(80);
-    const visible = all.filter(
-      (l) => l.isPublic || (userId && l.userId === userId)
-    );
+      .take(60);
+
+    const myRows = userId
+      ? await ctx.db
+          .query("userLists")
+          .withIndex("by_userId", (q) => q.eq("userId", userId))
+          .take(40)
+      : [];
+
+    const mergedById = new Map<string, (typeof publicRows)[number]>();
+    for (const row of publicRows) mergedById.set(row._id, row);
+    for (const row of myRows) mergedById.set(row._id, row);
+
     const myVotes = userId
       ? await ctx.db
           .query("listUpvotes")
           .withIndex("by_userId", (q) => q.eq("userId", userId))
-          .collect()
+          .take(200)
       : [];
     const votedSet = new Set(myVotes.map((v) => v.listId));
 
-    return visible
+    return Array.from(mergedById.values())
       .map((l) => ({
         id: l._id,
         title: l.title,
@@ -453,16 +794,40 @@ export const createUserList = mutation({
   args: {
     title: v.string(),
     description: v.string(),
-    authorName: v.string(),
-    authorHandle: v.string(),
+    authorName: v.optional(v.string()),
+    authorHandle: v.optional(v.string()),
     venueIds: v.array(v.string()),
     isPublic: v.boolean()
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to publish or save custom live lists.");
+    }
+    const identity = await getServerAuthorIdentity(ctx, userId);
+
+    const title = cleanBoundedText(args.title, 80, "List title");
+    const description = args.description
+      ? cleanBoundedText(args.description, 280, "List description", 0)
+      : "";
+    const venueIds = validateVenueIds(args.venueIds, 100);
+
+    const existingMine = await ctx.db
+      .query("userLists")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .take(26);
+    if (existingMine.length >= 25) {
+      throw new Error("Custom list limit reached (25 lists per account).");
+    }
+
     return await ctx.db.insert("userLists", {
-      userId: userId ?? undefined,
-      ...args,
+      userId,
+      authorName: identity.displayName,
+      authorHandle: identity.handle,
+      title,
+      description,
+      venueIds,
+      isPublic: Boolean(args.isPublic),
       upvoteCount: 1,
       createdAt: Date.now()
     });
@@ -472,10 +837,12 @@ export const createUserList = mutation({
 export const toggleListUpvote = mutation({
   args: { listId: v.id("userLists") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActiveAuthUserId(ctx);
     if (!userId) throw new Error("Sign in to upvote community lists.");
     const list = await ctx.db.get(args.listId);
-    if (!list) throw new Error("List not found");
+    if (!list || (!list.isPublic && list.userId !== userId)) {
+      throw new Error("List not found");
+    }
 
     const existing = await ctx.db
       .query("listUpvotes")

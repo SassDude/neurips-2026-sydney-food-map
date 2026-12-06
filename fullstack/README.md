@@ -11,7 +11,7 @@ Real-time full-stack social food atlas for NeurIPS 2026 Sydney powered by **Conv
 
 ## Local Setup (2 Commands)
 ```bash
-npm install --legacy-peer-deps
+npm ci
 npx convex dev
 ```
 Then initialize Convex Auth keys once against your Convex deployment:
@@ -31,4 +31,4 @@ npm run dev
 3. In Vercel Environment Variables, add:
    - `NEXT_PUBLIC_CONVEX_URL` (your Convex production URL)
    - `NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL` & `NEXT_PUBLIC_EATCLUB_REFERRAL_URL`
-   - Set Vercel Build Command to `npx convex deploy --cmd 'npm run build'` (with `CONVEX_DEPLOY_KEY`).
+   - `CONVEX_DEPLOY_KEY` (required for Vercel Production; `vercel.json` runs `scripts/vercel-build.mjs` to deploy Convex together with Next.js via `convex deploy --cmd 'npm run build'` and fails fast on production if `CONVEX_DEPLOY_KEY` is missing).

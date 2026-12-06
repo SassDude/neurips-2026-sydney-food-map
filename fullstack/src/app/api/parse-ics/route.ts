@@ -1,45 +1,57 @@
 import { NextResponse } from "next/server";
-import { parseIcsText } from "@/lib/ics";
+import { z } from "zod";
+import { MAX_ICS_CHARS, parseIcsText } from "@/lib/ics";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { readRequestTextBounded, safeFetchPublicText } from "@/lib/ssrf";
+
+export const runtime = "nodejs";
+
+const BodySchema = z.object({
+  url: z.string().trim().max(2048).optional(),
+  text: z.string().max(MAX_ICS_CHARS).optional()
+});
+
+const GENERIC_ERROR = "Unable to fetch or parse calendar .ics feed.";
 
 export async function POST(request: Request) {
-  try {
-    const body = (await request.json()) as { url?: string; text?: string };
-    let raw = body.text || "";
+  const clientIp = getClientIp(request);
+  const rl = checkRateLimit(`parse-ics:${clientIp}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many calendar import requests. Try again shortly." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
 
-    if (!raw && body.url) {
-      const parsedUrl = new URL(body.url);
-      if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-        return NextResponse.json(
-          { error: "Calendar URL must start with http:// or https://." },
-          { status: 400 }
-        );
-      }
-      const resp = await fetch(parsedUrl.toString(), {
-        headers: { "User-Agent": "WheresGoodCalendarSync/1.0" },
-        signal: AbortSignal.timeout(8000)
+  try {
+    const rawBody = await readRequestTextBounded(request, MAX_ICS_CHARS + 4096);
+    const parsedJson = JSON.parse(rawBody);
+    const parsed = BodySchema.safeParse(parsedJson);
+    if (!parsed.success) {
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 400 });
+    }
+
+    let raw = parsed.data.text || "";
+    if (!raw && parsed.data.url) {
+      const resp = await safeFetchPublicText(parsed.data.url, {
+        timeoutMs: 8000,
+        maxBytes: MAX_ICS_CHARS,
+        maxRedirects: 3,
+        userAgent: "WheresGoodCalendarSync/1.0"
       });
-      if (!resp.ok) {
-        return NextResponse.json(
-          { error: `Calendar feed returned HTTP ${resp.status}.` },
-          { status: 400 }
-        );
+      if (resp.status < 200 || resp.status >= 300) {
+        return NextResponse.json({ error: GENERIC_ERROR }, { status: 400 });
       }
-      raw = await resp.text();
+      raw = resp.text;
     }
 
     if (!raw.includes("BEGIN:VCALENDAR") && !raw.includes("BEGIN:VEVENT")) {
-      return NextResponse.json(
-        { error: "Not a valid .ics calendar feed." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 400 });
     }
 
     const events = parseIcsText(raw);
     return NextResponse.json({ events });
   } catch {
-    return NextResponse.json(
-      { error: "Unable to fetch or parse calendar .ics feed." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 400 });
   }
 }

@@ -42,7 +42,7 @@ export interface TableMatchViewProps {
   userSocials?: SocialLinks;
   onSaveUserSocials?: (socials: SocialLinks) => void;
   onOpenProfile?: () => void;
-  onJoinMatch: (m: TableMatchProfile) => Promise<void> | void;
+  onJoinMatch: (m: TableMatchProfile) => Promise<boolean | void> | boolean | void;
   onLeaveMatch?: (profileId: string) => Promise<void> | void;
   onUpdateMatchState?: (next: TableMatchState) => Promise<void> | void;
   onOpenVenue?: (venue: Venue) => void;
@@ -322,7 +322,10 @@ export function TableMatchView({
       if (formSocials && onSaveUserSocials) {
         onSaveUserSocials(formSocials);
       }
-      await onJoinMatch(item);
+      const ok = await onJoinMatch(item);
+      if (ok === false) {
+        return;
+      }
       setJoinedNotice(
         "Added to the NeurIPS Week Drop pool! Live matches & table updates sync automatically."
       );

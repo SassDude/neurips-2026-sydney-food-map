@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Venue } from "@/lib/types";
-import { FlameIcon } from "./CuisineIcon";
+import { getSydneyClock } from "@/lib/hours";
 
 type MapStyleId = "positron" | "liberty" | "dark";
 
@@ -76,7 +76,7 @@ export function VectorClusterMap({
         properties: {
           id: v.id,
           name: v.name,
-          citations: v.citations,
+          citations: v.citations || 0,
           hot_30d: v.hot_30d ? 1 : 0,
           is_hq: v.tier === "hq" ? 1 : 0,
           is_closed: v.business_status === "CLOSED_PERMANENTLY" ? 1 : 0,
@@ -84,7 +84,7 @@ export function VectorClusterMap({
           rating: v.google_rating ?? 0,
           label:
             v.tier === "hq"
-              ? "ICC HQ"
+              ? "ICC"
               : v.citations > 0
                 ? `${v.citations}x`
                 : v.google_rating
@@ -114,7 +114,6 @@ export function VectorClusterMap({
       }
     });
 
-    // Optional GPS radius ring source
     map.addSource("gps-radius", {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] }
@@ -125,7 +124,7 @@ export function VectorClusterMap({
       type: "fill",
       source: "gps-radius",
       paint: {
-        "fill-color": "#E84B8A",
+        "fill-color": "#C8286B",
         "fill-opacity": 0.08
       }
     });
@@ -134,13 +133,12 @@ export function VectorClusterMap({
       type: "line",
       source: "gps-radius",
       paint: {
-        "line-color": "#E84B8A",
+        "line-color": "#C8286B",
         "line-width": 1.5,
         "line-dasharray": [3, 3]
       }
     });
 
-    // Cluster bubbles: unmistakably show "14 spots" so users know multiple places sit inside
     map.addLayer({
       id: "clusters",
       type: "circle",
@@ -150,8 +148,8 @@ export function VectorClusterMap({
         "circle-color": [
           "case",
           [">", ["get", "hot_count"], 0],
-          "#151412",
-          "#3B3732"
+          "#141B17",
+          "#33433B"
         ],
         "circle-radius": [
           "step",
@@ -183,7 +181,6 @@ export function VectorClusterMap({
       }
     });
 
-    // Individual venue pins
     map.addLayer({
       id: "unclustered-point",
       type: "circle",
@@ -193,14 +190,14 @@ export function VectorClusterMap({
         "circle-color": [
           "case",
           ["==", ["get", "is_hq"], 1],
-          "#151412",
+          "#141B17",
           ["==", ["get", "is_closed"], 1],
-          "#9CA3AF",
+          "#B91C1C",
           ["==", ["get", "hot_30d"], 1],
-          "#EA580C",
+          "#C8286B",
           ["==", ["get", "has_deal"], 1],
-          "#166534",
-          "#E84B8A"
+          "#157347",
+          "#33433B"
         ],
         "circle-radius": [
           "case",
@@ -246,13 +243,12 @@ export function VectorClusterMap({
         "text-max-width": 12
       },
       paint: {
-        "text-color": "#151412",
+        "text-color": "#141B17",
         "text-halo-color": "#FFFFFF",
         "text-halo-width": 1.8
       }
     });
 
-    // Click cluster -> smooth zoom into it
     map.on("click", "clusters", async (e) => {
       const features = map.queryRenderedFeatures(e.point, {
         layers: ["clusters"]
@@ -311,10 +307,12 @@ export function VectorClusterMap({
       "bottom-left"
     );
 
-    map.on("load", () => {
+    const mountLayers = () => {
       addDataLayers(map);
       setMapReady(true);
-    });
+    };
+    map.on("style.load", mountLayers);
+    map.on("load", mountLayers);
 
     mapRef.current = map;
     return () => {
@@ -327,17 +325,13 @@ export function VectorClusterMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapStyle]);
 
-  // Keep GeoJSON synced with active filters
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const src = map.getSource("venues") as maplibregl.GeoJSONSource | undefined;
-    if (src) {
-      src.setData(geojson);
-    }
+    if (src) src.setData(geojson);
   }, [geojson, mapReady]);
 
-  // Fly to selected venue
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !selectedVenueId) return;
@@ -351,7 +345,6 @@ export function VectorClusterMap({
     }
   }, [selectedVenueId, venuesById, mapReady]);
 
-  // Sync user GPS pin & radius circle
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -366,7 +359,7 @@ export function VectorClusterMap({
     if (userLocation) {
       const el = document.createElement("div");
       el.className =
-        "w-4 h-4 rounded-full bg-sky-500 border-2 border-white shadow-md ring-4 ring-sky-400/30";
+        "w-4 h-4 rounded-full bg-accent border-2 border-white shadow-md ring-4 ring-accent/30";
       userMarkerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([userLocation.lng, userLocation.lat])
         .addTo(map);
@@ -383,22 +376,52 @@ export function VectorClusterMap({
     }
   }, [userLocation, maxDistanceKm, mapReady]);
 
+  const clk = getSydneyClock();
+
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-line bg-[#EFECE6] ${
-        fullHeight ? "h-[calc(100vh-14.5rem)] min-h-[520px]" : "h-[420px]"
+      className={`relative w-full overflow-hidden rounded-2xl border border-line bg-[#E3EAE5] shadow-card ${
+        fullHeight
+          ? "h-[520px] sm:h-[660px]"
+          : "h-[300px] sm:h-full sm:min-h-[410px]"
       }`}
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Clean Map Style Switcher (Bottom-Left above attribution) */}
-      <div className="absolute left-3 bottom-9 z-10 flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-1.5 py-1 shadow-pill border border-line text-[11px] font-medium">
+      {/* Top tDR HUD Bar */}
+      <div className="absolute left-2.5 right-2.5 top-2.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto hidden sm:inline-flex items-center gap-2.5 rounded-full bg-surface/90 backdrop-blur-md px-3 py-1 shadow-pill border border-line text-[10.5px] font-semibold text-ink">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-accent inline-block" />
+            Hot 30d
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-matcha inline-block" />
+            Deal
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#33433B] inline-block" />
+            Curated
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-ink inline-block" />
+            Cluster
+          </span>
+        </div>
+
+        <div className="pointer-events-auto rounded-full bg-surface/90 backdrop-blur-md px-2.5 py-1 shadow-pill border border-line font-mono text-[10px] font-semibold text-muted tabular">
+          33.8752°S 151.1997°E · {clk.formattedTime}
+        </div>
+      </div>
+
+      {/* Style Switcher */}
+      <div className="absolute left-2.5 bottom-11 sm:bottom-8 z-10 flex items-center gap-1 rounded-full bg-surface/92 backdrop-blur-md px-1.5 py-1 shadow-pill border border-line text-[11px] font-semibold">
         {(["positron", "liberty", "dark"] as MapStyleId[]).map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => setMapStyle(s)}
-            className={`px-2.5 py-1 rounded-full capitalize transition ${
+            className={`px-2.5 py-1 rounded-full transition ${
               mapStyle === s
                 ? "bg-ink text-white"
                 : "text-muted hover:text-ink"
@@ -407,27 +430,6 @@ export function VectorClusterMap({
             {s === "positron" ? "Minimal" : s === "liberty" ? "Street" : "Dark"}
           </button>
         ))}
-      </div>
-
-      {/* Compact Legend Pill (Top-Left over harbour water, keeping CBD clusters unobstructed) */}
-      <div className="absolute left-3 top-3 z-10 hidden sm:flex items-center gap-2.5 rounded-full bg-white/92 backdrop-blur px-3 py-1 shadow-pill border border-line text-[10.5px] font-medium text-ink">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-flame inline-block" />
-          <FlameIcon className="w-3 h-3 text-flame" />
-          Hot 30d
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-maple inline-block" />
-          Recommended
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-sage inline-block" />
-          Deal
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-ink inline-block" />
-          Multi-spot cluster
-        </span>
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { FilterState } from "@/lib/types";
-import { CuisineIcon, FlameIcon, StarIcon } from "./CuisineIcon";
+import { CuisineIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
 interface CommandFilterBarProps {
@@ -14,6 +14,7 @@ interface CommandFilterBarProps {
   totalVenues: number;
   gpsActive: boolean;
   onRequestGps: () => void;
+  onOpenCommandPalette?: () => void;
   compact?: boolean;
 }
 
@@ -26,6 +27,14 @@ const DIETARY_OPTIONS = [
   { id: "groups_6_plus", label: "Groups 6+" }
 ];
 
+const DIET_LABELS: Record<string, string> = {
+  vegetarian: "Veg",
+  halal_friendly: "Halal",
+  gluten_free: "GF",
+  walk_in: "Walk-in",
+  groups_6_plus: "Groups 6+"
+};
+
 export function CommandFilterBar({
   filters,
   onChange,
@@ -35,12 +44,35 @@ export function CommandFilterBar({
   totalVenues,
   gpsActive,
   onRequestGps,
+  onOpenCommandPalette,
   compact = false
 }: CommandFilterBarProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement | null>(null);
 
   const update = (patch: Partial<FilterState>) =>
     onChange({ ...filters, ...patch });
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) {
+        setPopoverOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPopoverOpen(false);
+        setMobileDrawerOpen(false);
+      }
+    };
+    document.addEventListener("click", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   const activeAdvancedCount =
     (filters.minRating > 0 ? 1 : 0) +
@@ -51,17 +83,9 @@ export function CommandFilterBar({
     (filters.creator !== "all" ? 1 : 0) +
     (filters.dietary !== "all" ? 1 : 0) +
     (filters.benchTier !== "all" ? 1 : 0) +
-    (filters.hot30dOnly ? 1 : 0) +
-    (filters.dealsOnly ? 1 : 0) +
-    (filters.openNowOnly ? 1 : 0) +
+    (!filters.openOnly ? 1 : 0) +
     (filters.savedOnly ? 1 : 0) +
     (filters.triedOnly ? 1 : 0);
-
-  const hasAnyFilter =
-    Boolean(filters.search) ||
-    filters.cuisine !== "All" ||
-    !filters.openOnly ||
-    activeAdvancedCount > 0;
 
   const resetAll = () =>
     onChange({
@@ -83,20 +107,108 @@ export function CommandFilterBar({
       triedOnly: false
     });
 
-  const activePill = (isActive: boolean) =>
-    isActive
-      ? "bg-ink text-white border-ink shadow-sm"
-      : "bg-paper/70 text-ink border-line hover:border-ink/40";
+  const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (filters.creator !== "all") {
+    activeChips.push({
+      key: "creator",
+      label: `Curator ${filters.creator}`,
+      clear: () => update({ creator: "all" })
+    });
+  }
+  if (filters.cuisine !== "All") {
+    activeChips.push({
+      key: "cuisine",
+      label: filters.cuisine,
+      clear: () => update({ cuisine: "All" })
+    });
+  }
+  if (filters.minRating > 0) {
+    activeChips.push({
+      key: "rating",
+      label: `${filters.minRating}+★`,
+      clear: () => update({ minRating: 0 })
+    });
+  }
+  if (filters.minSentiment > 0) {
+    activeChips.push({
+      key: "sent",
+      label: `${filters.minSentiment}%+`,
+      clear: () => update({ minSentiment: 0 })
+    });
+  }
+  if (filters.minRecs > 0) {
+    activeChips.push({
+      key: "recs",
+      label: `${filters.minRecs}+ recs`,
+      clear: () => update({ minRecs: 0 })
+    });
+  }
+  if (filters.benchTier !== "all") {
+    activeChips.push({
+      key: "bench",
+      label: filters.benchTier,
+      clear: () => update({ benchTier: "all" })
+    });
+  }
+  if (filters.maxDistanceKm !== null) {
+    activeChips.push({
+      key: "dist",
+      label: `<=${filters.maxDistanceKm}km`,
+      clear: () => update({ maxDistanceKm: null })
+    });
+  }
+  if (filters.dietary !== "all") {
+    activeChips.push({
+      key: "diet",
+      label: DIET_LABELS[filters.dietary] || filters.dietary,
+      clear: () => update({ dietary: "all" })
+    });
+  }
+  if (filters.source !== "all") {
+    activeChips.push({
+      key: "src",
+      label: `Source: ${filters.source.toUpperCase()}`,
+      clear: () => update({ source: "all" })
+    });
+  }
+  if (filters.savedOnly) {
+    activeChips.push({
+      key: "saved",
+      label: "Saved Only",
+      clear: () => update({ savedOnly: false })
+    });
+  }
+  if (filters.triedOnly) {
+    activeChips.push({
+      key: "tried",
+      label: "Tried Only",
+      clear: () => update({ triedOnly: false })
+    });
+  }
+  if (!filters.openOnly) {
+    activeChips.push({
+      key: "open",
+      label: "Including Closed",
+      clear: () => update({ openOnly: true })
+    });
+  }
+
+  const selectCls = (active: boolean) =>
+    `w-full rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer focus:outline-none ${
+      active
+        ? "bg-accent-soft border-accent text-accent-ink"
+        : "bg-subtle border-line text-ink"
+    }`;
 
   return (
     <>
       <section
         aria-label="Atlas filters"
-        className={`w-full mx-auto rounded-2xl border border-line bg-white/95 backdrop-blur shadow-card ${
-          compact ? "p-2.5 sm:p-3" : "p-3 sm:p-4"
+        className={`relative z-20 w-full mx-auto rounded-2xl border border-line bg-surface/85 backdrop-blur-md shadow-card ${
+          compact ? "p-2.5 sm:p-3" : "p-3 sm:p-3.5"
         }`}
       >
-        {/* MOBILE COMPACT BAR (< 768px): 1 clean row + Cuisine strip so map/cards stay above the fold */}
+        {/* MOBILE COMPACT BAR (< 768px) */}
         <div className="md:hidden space-y-2">
           <div className="flex items-center gap-1.5">
             <input
@@ -104,15 +216,15 @@ export function CommandFilterBar({
               value={filters.search}
               onChange={(e) => update({ search: e.target.value })}
               placeholder="Search spots, dishes, @handles..."
-              className="flex-1 min-w-0 rounded-xl border border-line bg-paper/80 px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-ink focus:bg-white focus:outline-none"
+              className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
             />
             <button
               type="button"
               onClick={() => update({ openNowOnly: !filters.openNowOnly })}
-              className={`shrink-0 rounded-xl px-2.5 py-2.5 text-xs font-semibold border transition ${
+              className={`btn-press shrink-0 rounded-xl px-2.5 py-2.5 text-xs font-semibold border ${
                 filters.openNowOnly
-                  ? "bg-emerald-700 text-white border-emerald-700"
-                  : "bg-paper text-ink border-line"
+                  ? "bg-matcha text-white border-matcha"
+                  : "bg-surface text-ink border-line"
               }`}
             >
               Open Now
@@ -120,25 +232,15 @@ export function CommandFilterBar({
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border transition ${
+              className={`btn-press shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border ${
                 activeAdvancedCount > 0
                   ? "bg-ink text-white border-ink"
-                  : "bg-white text-ink border-line"
+                  : "bg-surface text-ink border-line"
               }`}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                className="w-3.5 h-3.5"
-                aria-hidden="true"
-              >
-                <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
-              </svg>
               <span>Filters</span>
               {activeAdvancedCount > 0 && (
-                <span className="rounded-full bg-rose-maple px-1.5 text-[10px] text-white">
+                <span className="rounded-full bg-accent px-1.5 text-[10px] text-white tabular">
                   {activeAdvancedCount}
                 </span>
               )}
@@ -150,10 +252,10 @@ export function CommandFilterBar({
               <button
                 type="button"
                 onClick={onRequestGps}
-                className={`shrink-0 rounded-full px-2.5 py-1 font-semibold border ${
+                className={`btn-press shrink-0 rounded-full px-2.5 py-1 font-semibold border ${
                   gpsActive
-                    ? "bg-sky-600 text-white border-sky-600"
-                    : "bg-paper text-ink border-line"
+                    ? "bg-ink text-white border-ink"
+                    : "bg-surface text-ink border-line"
                 }`}
               >
                 {gpsActive ? "GPS On" : "Near Me"}
@@ -161,301 +263,371 @@ export function CommandFilterBar({
               <button
                 type="button"
                 onClick={() => update({ hot30dOnly: !filters.hot30dOnly })}
-                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold border ${
+                className={`btn-press shrink-0 rounded-full px-2.5 py-1 font-semibold border ${
                   filters.hot30dOnly
-                    ? "bg-flame text-white border-flame"
-                    : "bg-orange-50 text-orange-900 border-orange-200"
+                    ? "bg-accent text-white border-accent"
+                    : "bg-surface text-ink border-line"
                 }`}
               >
-                <FlameIcon className="w-3 h-3" />
                 Hot 30d
               </button>
               <button
                 type="button"
                 onClick={() => update({ dealsOnly: !filters.dealsOnly })}
-                className={`shrink-0 rounded-full px-2.5 py-1 font-semibold border ${
+                className={`btn-press shrink-0 rounded-full px-2.5 py-1 font-semibold ${
                   filters.dealsOnly
-                    ? "bg-sage text-white border-sage"
-                    : "bg-emerald-50 text-emerald-900 border-emerald-200"
+                    ? "bg-matcha text-white border border-matcha"
+                    : "bg-surface text-matcha-ink border-[1.5px] border-matcha"
                 }`}
               >
                 50% Deals
               </button>
             </div>
-            <span className="shrink-0 pl-2 font-semibold text-ink">
+            <span className="shrink-0 pl-2 font-mono font-bold text-ink tabular">
               {totalMatching} spots
             </span>
           </div>
         </div>
 
-        {/* DESKTOP FULL BAR (>= 768px) */}
+        {/* DESKTOP STREAMLINED PRIMARY ROW (>= 768px) */}
         <div className="hidden md:block">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="relative flex-1 min-w-[160px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[220px] flex items-center">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                className="w-4 h-4 text-muted absolute left-3 pointer-events-none"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
+              </svg>
               <input
                 type="search"
                 value={filters.search}
                 onChange={(e) => update({ search: e.target.value })}
-                placeholder="Search spots, dishes, @handles..."
-                className="w-full rounded-xl border border-line bg-paper/70 px-3 py-1.5 text-xs text-ink placeholder:text-muted focus:border-ink focus:bg-white focus:outline-none"
+                placeholder="Search venues, dishes, suburbs, or @handles..."
+                className="w-full rounded-xl border border-line bg-subtle pl-9 pr-16 py-2 text-[13px] text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
               />
+              <div className="absolute right-2 flex items-center gap-1">
+                {filters.search && (
+                  <button
+                    type="button"
+                    onClick={() => update({ search: "" })}
+                    aria-label="Clear search"
+                    className="w-5 h-5 rounded-full bg-muted-soft text-ink text-[11px] font-bold flex items-center justify-center"
+                  >
+                    ×
+                  </button>
+                )}
+                {onOpenCommandPalette && (
+                  <button
+                    type="button"
+                    onClick={onOpenCommandPalette}
+                    title="Open Command Palette"
+                    className="font-mono text-[10px] font-semibold text-muted bg-surface border border-line rounded px-1.5 py-0.5 hover:border-ink"
+                  >
+                    /
+                  </button>
+                )}
+              </div>
             </div>
 
-            <label
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${activePill(filters.minRating > 0)}`}
+            <button
+              type="button"
+              onClick={() => update({ openNowOnly: !filters.openNowOnly })}
+              className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+                filters.openNowOnly
+                  ? "bg-matcha text-white border-matcha"
+                  : "bg-surface text-ink border-line hover:border-ink"
+              }`}
             >
-              <StarIcon className="w-3.5 h-3.5 text-amber-400" />
-              <select
-                aria-label="Minimum Google rating"
-                value={filters.minRating}
-                onChange={(e) => update({ minRating: Number(e.target.value) })}
-                className="bg-transparent focus:outline-none cursor-pointer"
-              >
-                <option value={0} className="text-ink bg-white">Rating</option>
-                <option value={4.0} className="text-ink bg-white">4.0+</option>
-                <option value={4.5} className="text-ink bg-white">4.5+</option>
-                <option value={4.7} className="text-ink bg-white">4.7+</option>
-              </select>
-            </label>
+              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              Open Now
+            </button>
 
-            <label
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${activePill(filters.minSentiment > 0)}`}
+            <button
+              type="button"
+              onClick={onRequestGps}
+              className={`btn-press rounded-full px-3.5 py-2 text-xs font-semibold border ${
+                gpsActive
+                  ? "bg-ink text-white border-ink"
+                  : "bg-surface text-ink border-line hover:border-ink"
+              }`}
             >
-              <select
-                aria-label="Minimum sentiment score"
-                value={filters.minSentiment}
-                onChange={(e) =>
-                  update({ minSentiment: Number(e.target.value) })
-                }
-                className="bg-transparent focus:outline-none cursor-pointer"
-              >
-                <option value={0} className="text-ink bg-white">Sentiment</option>
-                <option value={80} className="text-ink bg-white">80%+</option>
-                <option value={88} className="text-ink bg-white">88%+</option>
-                <option value={92} className="text-ink bg-white">92%+</option>
-              </select>
-            </label>
+              {gpsActive ? "GPS On" : "Near Me"}
+            </button>
 
-            <label
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${activePill(filters.minRecs > 0)}`}
+            <button
+              type="button"
+              onClick={() => update({ hot30dOnly: !filters.hot30dOnly })}
+              className={`btn-press rounded-full px-3.5 py-2 text-xs font-semibold border ${
+                filters.hot30dOnly
+                  ? "bg-accent text-white border-accent"
+                  : "bg-surface text-ink border-line hover:border-ink"
+              }`}
             >
-              <select
-                aria-label="Minimum recommendations"
-                value={filters.minRecs}
-                onChange={(e) => update({ minRecs: Number(e.target.value) })}
-                className="bg-transparent focus:outline-none cursor-pointer"
-              >
-                <option value={0} className="text-ink bg-white">Recs</option>
-                <option value={2} className="text-ink bg-white">2+ recs</option>
-                <option value={3} className="text-ink bg-white">3+ recs</option>
-                <option value={5} className="text-ink bg-white">5+ recs</option>
-              </select>
-            </label>
+              Hot 30d
+            </button>
 
-            <select
-              aria-label="RestaurantBench tier"
-              value={filters.benchTier}
-              onChange={(e) => update({ benchTier: e.target.value })}
-              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer transition ${activePill(filters.benchTier !== "all")}`}
+            <button
+              type="button"
+              onClick={() => update({ dealsOnly: !filters.dealsOnly })}
+              className={`btn-press rounded-full px-3.5 py-2 text-xs font-semibold ${
+                filters.dealsOnly
+                  ? "bg-matcha text-white border-[1.5px] border-matcha"
+                  : "bg-surface text-matcha-ink border-[1.5px] border-matcha hover:bg-matcha-soft"
+              }`}
             >
-              <option value="all" className="text-ink bg-white">Bench Tier</option>
-              <option value="Must Visit" className="text-ink bg-white">S · Must Visit</option>
-              <option value="Need to Try" className="text-ink bg-white">A · Need to Try</option>
-              <option value="Strong Pick" className="text-ink bg-white">B · Strong Pick</option>
-            </select>
+              50% Deals
+            </button>
 
-            <div
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-semibold transition ${activePill(filters.maxDistanceKm !== null)}`}
-            >
+            {/* Origin-Aware More Filters Popover */}
+            <div className="relative" ref={anchorRef}>
               <button
                 type="button"
-                onClick={onRequestGps}
-                className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition ${
-                  gpsActive
-                    ? "bg-sky-600 text-white"
-                    : "bg-white text-ink border border-line hover:border-ink"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPopoverOpen((v) => !v);
+                }}
+                aria-expanded={popoverOpen}
+                className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                <span>More Filters</span>
+                {activeAdvancedCount > 0 && (
+                  <span className="rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-bold text-white tabular">
+                    {activeAdvancedCount}
+                  </span>
+                )}
+              </button>
+
+              <div
+                role="dialog"
+                aria-label="Additional filters"
+                style={{ transformOrigin: "top right" }}
+                className={`absolute right-0 top-[calc(100%+8px)] z-40 w-[min(520px,calc(100vw-32px))] rounded-2xl border border-line-strong bg-surface/95 backdrop-blur-xl p-4 shadow-float transition duration-150 ease-out ${
+                  popoverOpen
+                    ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
+                    : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
                 }`}
               >
-                {gpsActive ? "GPS" : "Near Me"}
-              </button>
-              <select
-                aria-label="Maximum distance"
-                value={filters.maxDistanceKm ?? ""}
-                onChange={(e) =>
-                  update({
-                    maxDistanceKm: e.target.value ? Number(e.target.value) : null
-                  })
-                }
-                className="bg-transparent focus:outline-none cursor-pointer"
-              >
-                <option value="" className="text-ink bg-white">Dist</option>
-                <option value="0.8" className="text-ink bg-white">800m</option>
-                <option value="1.5" className="text-ink bg-white">1.5 km</option>
-                <option value="3" className="text-ink bg-white">3 km</option>
-                <option value="5" className="text-ink bg-white">5 km</option>
-              </select>
+                <div className="flex items-center justify-between mb-3">
+                  <strong className="text-xs font-bold text-ink">
+                    Refine Sydney Atlas
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="text-[11.5px] font-bold text-accent hover:underline"
+                  >
+                    Reset all
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Google Rating</span>
+                    <select
+                      value={filters.minRating}
+                      onChange={(e) => update({ minRating: Number(e.target.value) })}
+                      className={selectCls(filters.minRating > 0)}
+                    >
+                      <option value={0}>Any rating</option>
+                      <option value={4.0}>4.0+ Google</option>
+                      <option value={4.5}>4.5+ Google</option>
+                      <option value={4.7}>4.7+ Elite</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Sentiment Score</span>
+                    <select
+                      value={filters.minSentiment}
+                      onChange={(e) => update({ minSentiment: Number(e.target.value) })}
+                      className={selectCls(filters.minSentiment > 0)}
+                    >
+                      <option value={0}>Any sentiment</option>
+                      <option value={80}>80%+ positive</option>
+                      <option value={88}>88%+ beloved</option>
+                      <option value={92}>92%+ cult tier</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Recommendations</span>
+                    <select
+                      value={filters.minRecs}
+                      onChange={(e) => update({ minRecs: Number(e.target.value) })}
+                      className={selectCls(filters.minRecs > 0)}
+                    >
+                      <option value={0}>Any recs</option>
+                      <option value={2}>2+ recs</option>
+                      <option value={3}>3+ recs</option>
+                      <option value={5}>5+ recs</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Bench Tier</span>
+                    <select
+                      value={filters.benchTier}
+                      onChange={(e) => update({ benchTier: e.target.value })}
+                      className={selectCls(filters.benchTier !== "all")}
+                    >
+                      <option value="all">Any tier</option>
+                      <option value="Must Visit">S · Must Visit</option>
+                      <option value="Need to Try">A · Need to Try</option>
+                      <option value="Strong Pick">B · Strong Pick</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Max Distance</span>
+                    <select
+                      value={filters.maxDistanceKm ?? ""}
+                      onChange={(e) =>
+                        update({
+                          maxDistanceKm: e.target.value ? Number(e.target.value) : null
+                        })
+                      }
+                      className={selectCls(filters.maxDistanceKm !== null)}
+                    >
+                      <option value="">Any distance</option>
+                      <option value="0.8">Within 800m</option>
+                      <option value="1.5">Within 1.5 km</option>
+                      <option value="3">Within 3 km</option>
+                      <option value="5">Within 5 km</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Dietary &amp; Groups</span>
+                    <select
+                      value={filters.dietary}
+                      onChange={(e) => update({ dietary: e.target.value })}
+                      className={selectCls(filters.dietary !== "all")}
+                    >
+                      {DIETARY_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Source Platform</span>
+                    <select
+                      value={filters.source}
+                      onChange={(e) => update({ source: e.target.value })}
+                      className={selectCls(filters.source !== "all")}
+                    >
+                      <option value="all">All sources</option>
+                      <option value="x">X / Twitter</option>
+                      <option value="tiktok">TikTok</option>
+                      <option value="instagram">Instagram</option>
+                      <option value="deal">EatClub / First Table</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Recommender</span>
+                    <select
+                      value={filters.creator}
+                      onChange={(e) => update({ creator: e.target.value })}
+                      className={selectCls(filters.creator !== "all")}
+                    >
+                      <option value="all">Any recommender</option>
+                      {topCreators.map((c) => (
+                        <option key={c.handle} value={c.handle}>
+                          {c.handle} ({c.count})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-line">
+                  <button
+                    type="button"
+                    onClick={() => update({ openOnly: !filters.openOnly })}
+                    className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                      filters.openOnly
+                        ? "bg-ink text-white border-ink"
+                        : "bg-surface text-ink border-line"
+                    }`}
+                  >
+                    {filters.openOnly ? "Still Trading Only" : "Including Closed"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update({ savedOnly: !filters.savedOnly })}
+                    className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                      filters.savedOnly
+                        ? "bg-accent text-white border-accent"
+                        : "bg-surface text-ink border-line"
+                    }`}
+                  >
+                    Saved Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update({ triedOnly: !filters.triedOnly })}
+                    className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                      filters.triedOnly
+                        ? "bg-matcha text-white border-matcha"
+                        : "bg-surface text-ink border-line"
+                    }`}
+                  >
+                    Tried Only
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <select
-              aria-label="Dietary and group tags"
-              value={filters.dietary}
-              onChange={(e) => update({ dietary: e.target.value })}
-              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer transition ${activePill(filters.dietary !== "all")}`}
-            >
-              {DIETARY_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id} className="text-ink bg-white">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by source platform"
-              value={filters.source}
-              onChange={(e) => update({ source: e.target.value })}
-              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer transition ${activePill(filters.source !== "all")}`}
-            >
-              <option value="all" className="text-ink bg-white">Source</option>
-              <option value="x" className="text-ink bg-white">X / Twitter</option>
-              <option value="tiktok" className="text-ink bg-white">TikTok</option>
-              <option value="instagram" className="text-ink bg-white">Instagram</option>
-              <option value="deal" className="text-ink bg-white">EatClub / First Table</option>
-            </select>
-
-            <select
-              aria-label="Filter by person"
-              value={filters.creator}
-              onChange={(e) => update({ creator: e.target.value })}
-              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer max-w-[130px] transition ${activePill(filters.creator !== "all")}`}
-            >
-              <option value="all" className="text-ink bg-white">Person</option>
-              {topCreators.map((c) => (
-                <option key={c.handle} value={c.handle} className="text-ink bg-white">
-                  {c.handle} ({c.count})
-                </option>
-              ))}
-            </select>
+            <span className="ml-auto font-mono text-xs font-bold text-ink tabular">
+              {totalMatching} / {totalVenues}
+            </span>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => update({ openNowOnly: !filters.openNowOnly })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
-                  filters.openNowOnly
-                    ? "bg-emerald-700 text-white border-emerald-700"
-                    : "bg-emerald-50 text-emerald-900 border-emerald-200 hover:border-emerald-400"
-                }`}
-              >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    filters.openNowOnly ? "bg-emerald-300" : "bg-emerald-500"
-                  }`}
-                />
-                Open Right Now (Sydney)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => update({ hot30dOnly: !filters.hot30dOnly })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
-                  filters.hot30dOnly
-                    ? "bg-flame text-white border-flame"
-                    : "bg-orange-50 text-orange-800 border-orange-200 hover:border-orange-400"
-                }`}
-              >
-                <FlameIcon className="w-3.5 h-3.5" />
-                Hot 30d
-              </button>
-
-              <button
-                type="button"
-                onClick={() => update({ dealsOnly: !filters.dealsOnly })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
-                  filters.dealsOnly
-                    ? "bg-sage text-white border-sage"
-                    : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400"
-                }`}
-              >
-                50% First Table &amp; EatClub
-              </button>
-
-              <button
-                type="button"
-                onClick={() => update({ openOnly: !filters.openOnly })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
-                  filters.openOnly
-                    ? "bg-ink text-white border-ink"
-                    : "bg-paper text-muted border-line hover:text-ink"
-                }`}
-              >
-                {filters.openOnly ? "Still Trading Only" : "Including Closed"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => update({ savedOnly: !filters.savedOnly })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
-                  filters.savedOnly
-                    ? "bg-rose-maple text-white border-rose-maple"
-                    : "bg-paper text-ink border-line hover:border-ink"
-                }`}
-              >
-                Saved Only
-              </button>
-
-              <button
-                type="button"
-                onClick={() => update({ triedOnly: !filters.triedOnly })}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
-                  filters.triedOnly
-                    ? "bg-sage text-white border-sage"
-                    : "bg-paper text-ink border-line hover:border-ink"
-                }`}
-              >
-                Tried Only
-              </button>
-
-              {filters.creator !== "all" && (
+          {/* Active Filter Chips Bar */}
+          {activeChips.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {activeChips.map((chip) => (
                 <button
+                  key={chip.key}
                   type="button"
-                  onClick={() => update({ creator: "all" })}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-soft text-ink pl-1 pr-2.5 py-0.5 text-xs font-semibold border border-rose-200"
+                  onClick={chip.clear}
+                  className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink hover:border-accent"
                 >
-                  <CreatorAvatar handle={filters.creator} size="xs" />
-                  <span>{filters.creator}</span>
-                  <span className="text-muted">x</span>
+                  {chip.key === "creator" && (
+                    <CreatorAvatar handle={filters.creator} size="xs" />
+                  )}
+                  <span>{chip.label} ×</span>
                 </button>
-              )}
+              ))}
+              <button
+                type="button"
+                onClick={resetAll}
+                className="text-[11px] font-bold text-muted underline hover:text-ink ml-1"
+              >
+                Reset all
+              </button>
             </div>
-
-            <div className="flex items-center gap-2.5 text-xs text-muted">
-              <span className="font-medium text-ink">
-                {totalMatching} of {totalVenues} places
-              </span>
-              {hasAnyFilter && (
-                <button
-                  type="button"
-                  onClick={resetAll}
-                  className="underline hover:text-ink font-medium"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Shared Horizontal Cuisine Strip with Custom Inline SVG Icons */}
-        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+        {/* Shared Horizontal Cuisine Strip */}
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar overscroll-x-contain">
           <button
             type="button"
             onClick={() => update({ cuisine: "All" })}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition ${
+            className={`btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border ${
               filters.cuisine === "All"
                 ? "bg-ink text-white border-ink"
-                : "bg-paper/80 text-ink border-line hover:border-ink/40"
+                : "bg-subtle text-ink border-line hover:border-ink"
             }`}
           >
             All Cuisines
@@ -467,13 +639,16 @@ export function CommandFilterBar({
                 key={c}
                 type="button"
                 onClick={() => update({ cuisine: active ? "All" : c })}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition ${
+                className={`btn-press inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold border ${
                   active
                     ? "bg-ink text-white border-ink"
-                    : "bg-paper/80 text-ink border-line hover:border-ink/40"
+                    : "bg-subtle text-ink border-line hover:border-ink"
                 }`}
               >
-                <CuisineIcon cuisine={c} className="w-3.5 h-3.5" />
+                <CuisineIcon
+                  cuisine={c}
+                  className={`w-3.5 h-3.5 ${active ? "text-white" : "text-accent"}`}
+                />
                 <span>{c}</span>
               </button>
             );
@@ -484,23 +659,25 @@ export function CommandFilterBar({
       {/* MOBILE BOTTOM-SHEET FILTER DRAWER */}
       {mobileDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 md:hidden flex items-end bg-black/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 md:hidden flex items-end bg-ink/45 backdrop-blur-[2px]"
           onClick={() => setMobileDrawerOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-label="Mobile filters"
         >
           <div
-            className="w-full max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-8 shadow-2xl space-y-4"
+            className="w-full max-h-[85%] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 shadow-float space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto h-1 w-10 rounded-full bg-stone-300" />
+            <div className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-ink">Filter Sydney Spots</h3>
+              <h3 className="font-display text-base font-bold text-ink">
+                Filter Sydney Spots
+              </h3>
               <button
                 type="button"
                 onClick={resetAll}
-                className="text-xs font-semibold text-rose-maple underline"
+                className="text-xs font-bold text-accent underline"
               >
                 Reset all
               </button>
@@ -512,7 +689,7 @@ export function CommandFilterBar({
                 <select
                   value={filters.minRating}
                   onChange={(e) => update({ minRating: Number(e.target.value) })}
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                  className={selectCls(filters.minRating > 0)}
                 >
                   <option value={0}>Any rating</option>
                   <option value={4.0}>4.0+ Google</option>
@@ -525,10 +702,8 @@ export function CommandFilterBar({
                 <span className="font-semibold text-muted">Sentiment</span>
                 <select
                   value={filters.minSentiment}
-                  onChange={(e) =>
-                    update({ minSentiment: Number(e.target.value) })
-                  }
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                  onChange={(e) => update({ minSentiment: Number(e.target.value) })}
+                  className={selectCls(filters.minSentiment > 0)}
                 >
                   <option value={0}>Any sentiment</option>
                   <option value={80}>80%+ positive</option>
@@ -542,7 +717,7 @@ export function CommandFilterBar({
                 <select
                   value={filters.minRecs}
                   onChange={(e) => update({ minRecs: Number(e.target.value) })}
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                  className={selectCls(filters.minRecs > 0)}
                 >
                   <option value={0}>Any recs</option>
                   <option value={2}>2+ recs</option>
@@ -560,7 +735,7 @@ export function CommandFilterBar({
                       maxDistanceKm: e.target.value ? Number(e.target.value) : null
                     })
                   }
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                  className={selectCls(filters.maxDistanceKm !== null)}
                 >
                   <option value="">Any distance</option>
                   <option value="0.8">Within 800m</option>
@@ -575,7 +750,7 @@ export function CommandFilterBar({
                 <select
                   value={filters.dietary}
                   onChange={(e) => update({ dietary: e.target.value })}
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                  className={selectCls(filters.dietary !== "all")}
                 >
                   {DIETARY_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -590,7 +765,7 @@ export function CommandFilterBar({
                 <select
                   value={filters.source}
                   onChange={(e) => update({ source: e.target.value })}
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                  className={selectCls(filters.source !== "all")}
                 >
                   <option value="all">All sources</option>
                   <option value="x">X / Twitter</option>
@@ -606,7 +781,7 @@ export function CommandFilterBar({
               <select
                 value={filters.creator}
                 onChange={(e) => update({ creator: e.target.value })}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-semibold"
+                className={selectCls(filters.creator !== "all")}
               >
                 <option value="all">Any recommender</option>
                 {topCreators.map((c) => (
@@ -624,7 +799,7 @@ export function CommandFilterBar({
                 className={`rounded-full px-3 py-2 text-xs font-semibold border ${
                   filters.openOnly
                     ? "bg-ink text-white border-ink"
-                    : "bg-paper text-ink border-line"
+                    : "bg-subtle text-ink border-line"
                 }`}
               >
                 {filters.openOnly ? "Still Trading Only" : "Including Closed"}
@@ -634,11 +809,22 @@ export function CommandFilterBar({
                 onClick={() => update({ savedOnly: !filters.savedOnly })}
                 className={`rounded-full px-3 py-2 text-xs font-semibold border ${
                   filters.savedOnly
-                    ? "bg-rose-maple text-white border-rose-maple"
-                    : "bg-paper text-ink border-line"
+                    ? "bg-accent text-white border-accent"
+                    : "bg-subtle text-ink border-line"
                 }`}
               >
                 Saved Only
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ triedOnly: !filters.triedOnly })}
+                className={`rounded-full px-3 py-2 text-xs font-semibold border ${
+                  filters.triedOnly
+                    ? "bg-matcha text-white border-matcha"
+                    : "bg-subtle text-ink border-line"
+                }`}
+              >
+                Tried Only
               </button>
             </div>
 

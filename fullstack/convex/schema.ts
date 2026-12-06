@@ -47,7 +47,9 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_venueId", ["venueId"])
-    .index("by_venue_external", ["venueId", "externalId"]),
+    .index("by_venue_external", ["venueId", "externalId"])
+    .index("by_venue_user", ["venueId", "addedByUserId"])
+    .index("by_user_created", ["addedByUserId", "createdAt"]),
 
   // Daily indexed best reviews for still-open venues
   venueReviews: defineTable({
@@ -103,7 +105,9 @@ export default defineSchema({
     sourceLabel: v.string(),
     isOfficialSideEvent: v.boolean(),
     createdAt: v.number()
-  }).index("by_startsAt", ["startsAtIso"]),
+  })
+    .index("by_startsAt", ["startsAtIso"])
+    .index("by_hostUserId", ["hostUserId"]),
 
   // Real-time multi-user RSVPs (supports both signed-in users and live meetup IDs)
   meetupRsvps: defineTable({
@@ -113,8 +117,16 @@ export default defineSchema({
     updatedAt: v.number()
   })
     .index("by_meetupKey", ["meetupKey"])
+    .index("by_meetup_status", ["meetupKey", "status"])
     .index("by_userId", ["userId"])
     .index("by_meetup_user", ["meetupKey", "userId"]),
+
+  meetupCounts: defineTable({
+    meetupKey: v.string(),
+    goingCount: v.number(),
+    interestedCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_meetupKey", ["meetupKey"]),
 
   // Maple-style candid IRL food & table Snapshots
   snapshots: defineTable({
@@ -128,7 +140,9 @@ export default defineSchema({
     caption: v.string(),
     vibeTag: v.string(),
     createdAt: v.number()
-  }).index("by_createdAt", ["createdAt"]),
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_user_created", ["userId", "createdAt"]),
 
   // Timeleft-style NeurIPS Week Table Drops
   tableDrops: defineTable({
@@ -157,7 +171,8 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
-    .index("by_timeWindow", ["timeWindow"]),
+    .index("by_timeWindow", ["timeWindow"])
+    .index("by_userId", ["userId"]),
 
   // Extended attendee profile: socials, research scholar link & affiliation
   userProfiles: defineTable({
@@ -211,13 +226,19 @@ export default defineSchema({
     contactName: v.string(),
     couponTitle: v.string(),
     couponCode: v.string(),
+    submittedByUserId: v.optional(v.id("users")),
     status: v.union(
       v.literal("pending"),
       v.literal("verified"),
       v.literal("rejected")
     ),
     createdAt: v.number()
-  }).index("by_venueId", ["venueId"]),
+  })
+    .index("by_venueId", ["venueId"])
+    .index("by_venue_status", ["venueId", "status"])
+    .index("by_venue_email", ["venueId", "ownerEmail"])
+    .index("by_venue_user", ["venueId", "submittedByUserId"])
+    .index("by_userId", ["submittedByUserId"]),
 
   // Personal Tried Passport (track every spot you have tried with 1-5 rating & note)
   triedPlaces: defineTable({
@@ -243,7 +264,8 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
-    .index("by_public", ["isPublic", "upvoteCount"]),
+    .index("by_public", ["isPublic", "upvoteCount"])
+    .index("by_userId", ["userId"]),
 
   listUpvotes: defineTable({
     listId: v.id("userLists"),
@@ -260,6 +282,87 @@ export default defineSchema({
     startMs: v.number(),
     endMs: v.number()
   }).index("by_userId", ["userId"]),
+
+  // Daily auto-discovered trending food posts (Reddit r/FoodSydney, YouTube, social)
+  trendingDiscoveries: defineTable({
+    externalId: v.string(),
+    city: v.string(),
+    source: v.union(
+      v.literal("reddit"),
+      v.literal("youtube"),
+      v.literal("tiktok"),
+      v.literal("x")
+    ),
+    title: v.string(),
+    url: v.string(),
+    author: v.string(),
+    score: v.number(),
+    snippet: v.string(),
+    matchedVenueId: v.optional(v.string()),
+    publishedAt: v.string(),
+    discoveredAt: v.number()
+  })
+    .index("by_city_discovered", ["city", "discoveredAt"])
+    .index("by_externalId", ["externalId"]),
+
+  // Multi-city expansion demand votes & crowd-submitted spot leads
+  cityVotes: defineTable({
+    citySlug: v.string(),
+    voterKey: v.string(),
+    spotSuggestion: v.optional(v.string()),
+    socialUrl: v.optional(v.string()),
+    createdAt: v.number()
+  })
+    .index("by_city", ["citySlug"])
+    .index("by_city_voter", ["citySlug", "voterKey"]),
+
+  cityVoteCounts: defineTable({
+    citySlug: v.string(),
+    verifiedCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_city", ["citySlug"]),
+
+  // Community-submitted venues (live user expansion across Sydney & upcoming cities)
+  communityVenues: defineTable({
+    city: v.string(),
+    name: v.string(),
+    neighborhood: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    price: v.string(),
+    tips: v.string(),
+    instagramHandle: v.optional(v.string()),
+    sourceUrl: v.optional(v.string()),
+    status: v.optional(
+      v.union(
+        v.literal("pending"),
+        v.literal("approved"),
+        v.literal("rejected")
+      )
+    ),
+    submittedByUserId: v.id("users"),
+    submittedByName: v.string(),
+    createdAt: v.number()
+  })
+    .index("by_city_created", ["city", "createdAt"])
+    .index("by_city_status_created", ["city", "status", "createdAt"])
+    .index("by_user", ["submittedByUserId", "createdAt"]),
+
+  // Privacy-safe outbound referral & spot click telemetry (zero PII)
+  clickEvents: defineTable({
+    eventType: v.union(
+      v.literal("referral_first_table"),
+      v.literal("referral_eatclub"),
+      v.literal("booking_click"),
+      v.literal("share_near_me"),
+      v.literal("venue_open")
+    ),
+    targetId: v.string(),
+    label: v.string(),
+    createdAt: v.number()
+  }).index("by_type_created", ["eventType", "createdAt"]),
 
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({

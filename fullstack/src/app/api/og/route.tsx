@@ -1,0 +1,987 @@
+import { ImageResponse } from "next/og";
+import type { NextRequest } from "next/server";
+import { loadAtlasData } from "@/lib/venues-data";
+import {
+  resolveCatalogArea,
+  resolveCatalogCreator,
+  resolveCatalogCuisine,
+  resolveCatalogVenue
+} from "@/lib/catalog-filters";
+import { computeBench } from "@/lib/bench";
+import { getSydneyClock, getSydneyOpenStatus } from "@/lib/hours";
+import type { Venue } from "@/lib/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const ICC_LAT = -33.8752;
+const ICC_LNG = 151.1997;
+
+function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatDist(km: number): string {
+  if (km < 1) return `${Math.max(40, Math.round(km * 1000))}m`;
+  return `${km.toFixed(1)}km`;
+}
+
+function formatSydneyClockLabel(): string {
+  const clk = getSydneyClock();
+  const h24 = Math.floor(clk.hourFloat);
+  const mins = Math.floor((clk.hourFloat - h24) * 60);
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(mins).padStart(2, "0")} ${suffix} SYD`;
+}
+
+function cleanText(val: string | null, maxLen: number): string {
+  if (!val) return "";
+  return val
+    .replace(/[\r\n\t<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function clampCoord(
+  raw: string | null,
+  min: number,
+  max: number,
+  fallback: number
+): { value: number; isCustom: boolean } {
+  if (!raw) return { value: fallback, isCustom: false };
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < min || n > max) {
+    return { value: fallback, isCustom: false };
+  }
+  return { value: n, isCustom: true };
+}
+
+function formatCompactOpenLabel(raw: string): string {
+  return raw
+    .replace(/^Open now\s*·\s*until\s*/i, "Open til ")
+    .replace(/^Open now\s*·\s*/i, "")
+    .replace(/^Closed\s*·\s*/i, "")
+    .replace(/:00\s*(AM|PM)/gi, (_, ap: string) => ap.toLowerCase())
+    .replace(/\s+(AM|PM)/gi, (_, ap: string) => ap.toLowerCase());
+}
+
+function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}...`;
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+
+  const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
+  const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
+
+  // Only read Vercel edge IP geolocation headers when running on Vercel
+  const ipLat = process.env.VERCEL
+    ? clampCoord(
+        req.headers.get("x-vercel-ip-latitude"),
+        -34.15,
+        -33.55,
+        ICC_LAT
+      )
+    : { value: ICC_LAT, isCustom: false };
+  const ipLng = process.env.VERCEL
+    ? clampCoord(
+        req.headers.get("x-vercel-ip-longitude"),
+        150.85,
+        151.45,
+        ICC_LNG
+      )
+    : { value: ICC_LNG, isCustom: false };
+
+  const { venues } = loadAtlasData();
+  const dining = venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  );
+
+  const matchedCuisine = resolveCatalogCuisine(
+    dining,
+    cleanText(searchParams.get("cuisine"), 40)
+  );
+  const areaParam =
+    resolveCatalogArea(dining, cleanText(searchParams.get("area"), 32)) || "";
+  const matchedVenue = resolveCatalogVenue(
+    dining,
+    cleanText(searchParams.get("venue"), 64)
+  );
+  const creatorParam =
+    resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
+  const cuisineParam = matchedCuisine?.label || "";
+
+  // Anchor resolution priority:
+  // 1. Focused ?venue=<id>
+  // 2. Explicit ?lat & ?lng (Share Near Me link)
+  // 3. Explicit ?area=<neighborhood> centroid
+  // 4. Vercel IP geolocation if request is inside Sydney
+  // 5. Default ICC Sydney / Darling Harbour anchor
+  let anchorLat = latParsed.value;
+  let anchorLng = lngParsed.value;
+  const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
+  const hasSydneyIp =
+    !matchedVenue &&
+    !hasExplicitGps &&
+    !areaParam &&
+    ipLat.isCustom &&
+    ipLng.isCustom;
+  const hasCustomGps = hasExplicitGps || hasSydneyIp;
+
+  if (hasSydneyIp) {
+    anchorLat = ipLat.value;
+    anchorLng = ipLng.value;
+  }
+
+  let resolvedArea = areaParam;
+  if (!hasExplicitGps && areaParam) {
+    const areaMatches = dining.filter(
+      (v) => v.neighborhood.toLowerCase() === areaParam.toLowerCase()
+    );
+    if (areaMatches.length > 0) {
+      anchorLat =
+        areaMatches.reduce((acc, v) => acc + v.lat, 0) / areaMatches.length;
+      anchorLng =
+        areaMatches.reduce((acc, v) => acc + v.lng, 0) / areaMatches.length;
+    }
+  } else if (!matchedVenue && !resolvedArea && hasCustomGps) {
+    let bestD = Infinity;
+    for (const v of dining) {
+      const d = haversineKm(anchorLat, anchorLng, v.lat, v.lng);
+      if (d < bestD) {
+        bestD = d;
+        resolvedArea = v.neighborhood;
+      }
+    }
+  }
+
+  if (matchedVenue) {
+    anchorLat = matchedVenue.lat;
+    anchorLng = matchedVenue.lng;
+    resolvedArea = matchedVenue.neighborhood;
+  }
+
+  // Enrich with live Sydney open status, RestaurantBench, and distance from final anchor
+  const enriched = dining.map((v) => {
+    const open = getSydneyOpenStatus(v);
+    const bench = computeBench(v);
+    const distKm = haversineKm(anchorLat, anchorLng, v.lat, v.lng);
+    return { venue: v, open, bench, distKm };
+  });
+
+  // Single-venue focus mode if ?venue=<id>
+  const focused = matchedVenue
+    ? enriched.find((e) => e.venue.id === matchedVenue.id)
+    : undefined;
+
+  // Apply validated cuisine or creator filter
+  let pool = enriched;
+  if (matchedCuisine) {
+    const cLow = cuisineParam.toLowerCase();
+    const filtered = enriched.filter(
+      (e) =>
+        e.venue.cuisine.toLowerCase() === cLow ||
+        e.venue.category.toLowerCase() === cLow ||
+        (matchedCuisine.isBarFilter &&
+          (e.venue.cuisine.toLowerCase().includes("bar") ||
+            e.venue.category.toLowerCase().includes("bar")))
+    );
+    if (filtered.length > 0) pool = filtered;
+  } else if (creatorParam) {
+    const targetHandle = creatorParam.replace(/^@+/, "").toLowerCase();
+    const filtered = enriched.filter(
+      (e) =>
+        e.venue.handles.some(
+          (h) => h.handle.replace(/^@+/, "").toLowerCase() === targetHandle
+        ) ||
+        e.venue.creators.some(
+          (c) => c.handle.replace(/^@+/, "").toLowerCase() === targetHandle
+        )
+    );
+    if (filtered.length > 0) pool = filtered;
+  }
+
+  const openCountNow = pool.filter((e) => e.open.isOpenNow).length;
+
+  // Rank candidates: open right now first, then combine proximity + RestaurantBench score
+  const ranked = [...pool].sort((a, b) => {
+    if (focused) {
+      if (a.venue.id === focused.venue.id) return -1;
+      if (b.venue.id === focused.venue.id) return 1;
+    }
+    if (a.open.isOpenNow !== b.open.isOpenNow) return a.open.isOpenNow ? -1 : 1;
+    const areaBonusA =
+      resolvedArea &&
+      a.venue.neighborhood.toLowerCase().includes(resolvedArea.toLowerCase())
+        ? 18
+        : 0;
+    const areaBonusB =
+      resolvedArea &&
+      b.venue.neighborhood.toLowerCase().includes(resolvedArea.toLowerCase())
+        ? 18
+        : 0;
+    const distWeight = hasCustomGps || resolvedArea ? 28 : 22;
+    const scoreA = a.bench.score + areaBonusA - a.distKm * distWeight;
+    const scoreB = b.bench.score + areaBonusB - b.distKm * distWeight;
+    return scoreB - scoreA;
+  });
+
+  const topThree = ranked.slice(0, 3);
+  const mapDots = ranked.slice(0, 12);
+
+  // Project real Sydney lat/lng onto the 470x215 radar map canvas
+  const mapW = 470;
+  const mapH = 215;
+  const maxDist = Math.max(
+    1.1,
+    ...topThree.map((t) => t.distKm * 1.35)
+  );
+  // 1 deg lat ~= 111km, 1 deg lng at -33.87 ~= 92km
+  const projectPoint = (lat: number, lng: number) => {
+    const dyKm = (lat - anchorLat) * 111;
+    const dxKm = (lng - anchorLng) * 92;
+    const scaleX = (mapW * 0.4) / maxDist;
+    const scaleY = (mapH * 0.39) / maxDist;
+    const x = Math.max(28, Math.min(mapW - 28, mapW / 2 + dxKm * scaleX));
+    const y = Math.max(26, Math.min(mapH - 26, mapH / 2 - dyKm * scaleY));
+    return { x, y };
+  };
+
+  // De-overlap Top 3 pin coordinates so adjacent spots (e.g. Haymarket neighbours) never hide each other
+  const topThreePts = topThree.map((item) =>
+    projectPoint(item.venue.lat, item.venue.lng)
+  );
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < topThreePts.length; i++) {
+      for (let j = i + 1; j < topThreePts.length; j++) {
+        const dx = topThreePts[j].x - topThreePts[i].x;
+        const dy = topThreePts[j].y - topThreePts[i].y;
+        const dist = Math.hypot(dx, dy);
+        const minGap = 32;
+        if (dist < minGap) {
+          const angle = dist > 0.1 ? Math.atan2(dy, dx) : (j * 2.1);
+          const push = (minGap - dist) / 2 + 2;
+          topThreePts[i].x = Math.max(28, Math.min(mapW - 28, topThreePts[i].x - Math.cos(angle) * push));
+          topThreePts[i].y = Math.max(26, Math.min(mapH - 26, topThreePts[i].y - Math.sin(angle) * push));
+          topThreePts[j].x = Math.max(28, Math.min(mapW - 28, topThreePts[j].x + Math.cos(angle) * push));
+          topThreePts[j].y = Math.max(26, Math.min(mapH - 26, topThreePts[j].y + Math.sin(angle) * push));
+        }
+      }
+    }
+  }
+
+  // Dynamic editorial copy (Style #2: tight local open-now radar look across all links)
+  const clockLabel = formatSydneyClockLabel();
+  const isBarMode = Boolean(matchedCuisine?.isBarFilter);
+  const brandLabel = isBarMode ? "wheresgood.bar" : "wheresgood.food";
+
+  const displayArea = resolvedArea || "ICC Sydney";
+  let headline =
+    openCountNow > 0
+      ? `Open near ${truncate(displayArea, 18)} right now.`
+      : `Top spots near ${truncate(displayArea, 18)}.`;
+  let subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+  let radarLabel = `NEAR ${displayArea.toUpperCase()}`;
+
+  if (focused) {
+    headline = truncate(focused.venue.name, 34);
+    subline = `${focused.venue.neighborhood} · ${focused.venue.cuisine} · Bench ${focused.bench.grade} (${focused.bench.score}/100)`;
+    radarLabel = focused.venue.neighborhood.toUpperCase();
+  } else if (isBarMode) {
+    headline =
+      openCountNow > 0
+        ? "Sydney bars open right now."
+        : "Sydney's best bars & late-night dens.";
+    subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+    radarLabel = resolvedArea
+      ? `BARS · ${resolvedArea.toUpperCase()}`
+      : "BARS · SYDNEY CBD";
+  } else if (creatorParam) {
+    headline = `${truncate(creatorParam, 22)}'s Sydney picks.`;
+    subline = `Curated creator radar · ${openCountNow} open right now · ${clockLabel}`;
+    radarLabel = "CREATOR MAP";
+  } else if (cuisineParam && cuisineParam.toLowerCase() !== "all") {
+    headline = `Best ${truncate(cuisineParam, 22)} open now.`;
+    subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+    radarLabel = cuisineParam.toUpperCase();
+  }
+
+  const coordsText = `${Math.abs(anchorLat).toFixed(3)}° S  ${anchorLng.toFixed(3)}° E`;
+  const dealCount = dining.filter((v: Venue) => Boolean(v.deal)).length;
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "1200px",
+          height: "630px",
+          display: "flex",
+          flexDirection: "row",
+          backgroundColor: "#F8F3EC",
+          color: "#161413",
+          fontFamily:
+            "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+          position: "relative",
+          overflow: "hidden"
+        }}
+      >
+        {/* Subtle dot-matrix paper texture on left */}
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "650px",
+            height: "630px",
+            display: "flex",
+            backgroundImage:
+              "radial-gradient(#D9CFC3 1.25px, transparent 1.25px)",
+            backgroundSize: "26px 26px",
+            opacity: 0.55
+          }}
+        />
+
+        {/* LEFT COLUMN: Editorial Typographic Poster */}
+        <div
+          style={{
+            width: "630px",
+            height: "630px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            padding: "46px 48px 44px 54px",
+            position: "relative"
+          }}
+        >
+          {/* Top live pulse pill + open counter */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: "100%"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                backgroundColor: "#FFFFFF",
+                border: "1.5px solid #E2D7CA",
+                borderRadius: "999px",
+                padding: "8px 16px"
+              }}
+            >
+              <div
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "999px",
+                  backgroundColor: openCountNow > 0 ? "#10B981" : "#F59E0B",
+                  display: "flex"
+                }}
+              />
+              <span
+                style={{
+                  fontSize: "15px",
+                  fontWeight: 700,
+                  color: "#161413",
+                  letterSpacing: "0.04em"
+                }}
+              >
+                LIVE · {clockLabel}
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                backgroundColor: openCountNow > 0 ? "#ECFDF5" : "#FEF3C7",
+                border:
+                  openCountNow > 0
+                    ? "1.5px solid #A7F3D0"
+                    : "1.5px solid #FDE68A",
+                borderRadius: "999px",
+                padding: "8px 16px",
+                fontSize: "14px",
+                fontWeight: 800,
+                color: openCountNow > 0 ? "#065F46" : "#92400E",
+                letterSpacing: "0.03em"
+              }}
+            >
+              {openCountNow > 0
+                ? `${openCountNow} OPEN NOW`
+                : "NEXT OPEN SOON"}
+            </div>
+          </div>
+
+          {/* Middle Brand + Headline */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "16px"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px"
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "30px",
+                  fontWeight: 800,
+                  color: "#C83E5B",
+                  letterSpacing: "-0.03em"
+                }}
+              >
+                {brandLabel}
+              </span>
+              <span
+                style={{
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  color: "#78716C",
+                  backgroundColor: "#EFE7DD",
+                  padding: "4px 12px",
+                  borderRadius: "999px",
+                  letterSpacing: "0.05em",
+                  textTransform: "uppercase"
+                }}
+              >
+                SYDNEY · NEURIPS 26
+              </span>
+            </div>
+
+            <h1
+              style={{
+                margin: 0,
+                fontSize: "52px",
+                fontWeight: 800,
+                lineHeight: 1.06,
+                letterSpacing: "-0.04em",
+                color: "#161413"
+              }}
+            >
+              {headline}
+            </h1>
+
+            <p
+              style={{
+                margin: 0,
+                fontSize: "19px",
+                lineHeight: 1.4,
+                color: "#57534E",
+                maxWidth: "510px"
+              }}
+            >
+              {subline}
+            </p>
+          </div>
+
+          {/* Bottom Editorial Metadata Footer */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderTop: "1.5px solid #E2D7CA",
+              paddingTop: "20px"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px"
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  color: "#78716C",
+                  letterSpacing: "0.08em",
+                  fontFamily: "monospace"
+                }}
+              >
+                {coordsText}
+              </span>
+              <span
+                style={{
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  color: "#161413"
+                }}
+              >
+                {venues.length} Verified Pins · RestaurantBench
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                backgroundColor: "#161413",
+                color: "#F8F3EC",
+                borderRadius: "999px",
+                padding: "9px 18px",
+                fontSize: "14px",
+                fontWeight: 700
+              }}
+            >
+              {dealCount} Deals · 50% Off
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: Dark Architectural Radar Card + Live Top 3 Open Nearby */}
+        <div
+          style={{
+            width: "570px",
+            height: "630px",
+            display: "flex",
+            padding: "26px 28px 26px 0px"
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              backgroundColor: "#151413",
+              borderRadius: "28px",
+              border: "1.5px solid #2A2725",
+              padding: "24px",
+              color: "#FAF7F2"
+            }}
+          >
+            {/* Top Radar Mini-Map Graphic */}
+            <div
+              style={{
+                width: "100%",
+                height: "248px",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                backgroundColor: "#1D1B1A",
+                borderRadius: "20px",
+                border: "1px solid #2D2A28",
+                padding: "14px 16px",
+                position: "relative",
+                overflow: "hidden"
+              }}
+            >
+              {/* Crisp SVG Radar Grid + Concentric Distance Rings + Real Projected Pins */}
+              <svg
+                width={mapW}
+                height={mapH}
+                viewBox={`0 0 ${mapW} ${mapH}`}
+                style={{
+                  position: "absolute",
+                  top: "16px",
+                  left: "12px"
+                }}
+              >
+                {/* Architectural grid lines */}
+                {[94, 188, 282, 376].map((x) => (
+                  <line
+                    key={`vx-${x}`}
+                    x1={x}
+                    y1={0}
+                    x2={x}
+                    y2={mapH}
+                    stroke="#292624"
+                    strokeWidth="1"
+                  />
+                ))}
+                {[54, 108, 162].map((y) => (
+                  <line
+                    key={`hy-${y}`}
+                    x1={0}
+                    y1={y}
+                    x2={mapW}
+                    y2={y}
+                    stroke="#292624"
+                    strokeWidth="1"
+                  />
+                ))}
+
+                {/* Concentric proximity radar rings */}
+                <circle
+                  cx={mapW / 2}
+                  cy={mapH / 2}
+                  r={46}
+                  fill="none"
+                  stroke="#36322F"
+                  strokeDasharray="4 4"
+                  strokeWidth="1.2"
+                />
+                <circle
+                  cx={mapW / 2}
+                  cy={mapH / 2}
+                  r={92}
+                  fill="none"
+                  stroke="#2E2A27"
+                  strokeDasharray="4 6"
+                  strokeWidth="1.2"
+                />
+                <circle
+                  cx={mapW / 2}
+                  cy={mapH / 2}
+                  r={142}
+                  fill="none"
+                  stroke="#252220"
+                  strokeWidth="1"
+                />
+
+                {/* Surrounding background venue dots */}
+                {mapDots.slice(3).map((item) => {
+                  const pt = projectPoint(item.venue.lat, item.venue.lng);
+                  return (
+                    <circle
+                      key={item.venue.id}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={4}
+                      fill={item.open.isOpenNow ? "#78716C" : "#44403C"}
+                    />
+                  );
+                })}
+
+                {/* Anchor / User GPS beacon at center */}
+                <circle
+                  cx={mapW / 2}
+                  cy={mapH / 2}
+                  r={15}
+                  fill="#38BDF8"
+                  fillOpacity="0.18"
+                />
+                <circle
+                  cx={mapW / 2}
+                  cy={mapH / 2}
+                  r={6.5}
+                  fill="#38BDF8"
+                  stroke="#FAF7F2"
+                  strokeWidth="2.2"
+                />
+
+                {/* Top 3 dashed radar vectors + subtle halos */}
+                {topThree.map((item, idx) => {
+                  const pt = topThreePts[idx];
+                  return (
+                    <g key={item.venue.id}>
+                      <line
+                        x1={mapW / 2}
+                        y1={mapH / 2}
+                        x2={pt.x}
+                        y2={pt.y}
+                        stroke="#E14B68"
+                        strokeOpacity="0.4"
+                        strokeWidth="1.5"
+                        strokeDasharray="3 3"
+                      />
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={18}
+                        fill="#E14B68"
+                        fillOpacity="0.24"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+
+              {/* Satori-crisp numbered pin badges positioned over de-overlapped coords (draw #1 last on top) */}
+              {[...topThree]
+                .map((item, idx) => ({ item, idx, pt: topThreePts[idx] }))
+                .reverse()
+                .map(({ item, idx, pt }) => (
+                  <div
+                    key={`pin-${item.venue.id}`}
+                    style={{
+                      position: "absolute",
+                      left: `${Math.round(12 + pt.x - 13)}px`,
+                      top: `${Math.round(16 + pt.y - 13)}px`,
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "999px",
+                      backgroundColor: idx === 0 ? "#E14B68" : "#B83550",
+                      border: "2.5px solid #FAF7F2",
+                      color: "#FFFFFF",
+                      fontSize: "13px",
+                      fontWeight: 800,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center"
+                    }}
+                  >
+                    {idx + 1}
+                  </div>
+                ))}
+
+              {/* Radar header pills */}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  position: "relative"
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    color: "#D6D3D1",
+                    backgroundColor: "rgba(21,20,19,0.82)",
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    border: "1px solid #35312E",
+                    letterSpacing: "0.08em",
+                    fontFamily: "monospace"
+                  }}
+                >
+                  {truncate(radarLabel, 24)}
+                </span>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    color: "#38BDF8",
+                    backgroundColor: "rgba(21,20,19,0.82)",
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    border: "1px solid #2C3E4A",
+                    fontFamily: "monospace"
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "7px",
+                      height: "7px",
+                      borderRadius: "999px",
+                      backgroundColor: "#38BDF8",
+                      display: "flex"
+                    }}
+                  />
+                  <span>{hasCustomGps ? "YOU" : "ANCHOR"}</span>
+                </div>
+              </div>
+
+              {/* Radar bottom distance scale */}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  position: "relative"
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "11px",
+                    color: "#A8A29E",
+                    fontFamily: "monospace"
+                  }}
+                >
+                  RADIUS · {maxDist.toFixed(1)} KM
+                </span>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    color: "#F4A4B4",
+                    fontWeight: 700,
+                    fontFamily: "monospace"
+                  }}
+                >
+                  TOP 3 CLOSEST OPEN
+                </span>
+              </div>
+            </div>
+
+            {/* Bottom Stacked List: Top 3 Real Open-Now Spots */}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "10px",
+                marginTop: "14px"
+              }}
+            >
+              {topThree.map((item, idx) => (
+                <div
+                  key={item.venue.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    backgroundColor: "#1F1D1B",
+                    border:
+                      idx === 0
+                        ? "1.5px solid #592732"
+                        : "1px solid #2D2A28",
+                    borderRadius: "16px",
+                    padding: "13px 16px"
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "13px",
+                      maxWidth: "330px"
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "30px",
+                        height: "30px",
+                        borderRadius: "999px",
+                        backgroundColor: idx === 0 ? "#E14B68" : "#2D2A28",
+                        color: "#FFFFFF",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "14px",
+                        fontWeight: 800,
+                        flexShrink: 0
+                      }}
+                    >
+                      {idx + 1}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "3px"
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "18px",
+                          fontWeight: 700,
+                          color: "#FAF7F2",
+                          lineHeight: 1.15
+                        }}
+                      >
+                        {truncate(item.venue.name, 26)}
+                      </span>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "7px",
+                          fontSize: "13px",
+                          color: "#A8A29E"
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "7px",
+                            height: "7px",
+                            borderRadius: "999px",
+                            backgroundColor: item.open.isOpenNow
+                              ? "#34D399"
+                              : "#FBBF24",
+                            display: "flex"
+                          }}
+                        />
+                        <span>
+                          {truncate(item.venue.neighborhood, 16)} ·{" "}
+                          {truncate(formatCompactOpenLabel(item.open.label), 24)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexShrink: 0
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        color: "#D6D3D1",
+                        fontFamily: "monospace"
+                      }}
+                    >
+                      {formatDist(item.distKm)}
+                    </span>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        backgroundColor: item.venue.deal
+                          ? "#064E3B"
+                          : "#2B2224",
+                        border: item.venue.deal
+                          ? "1px solid #10B981"
+                          : "1px solid #592732",
+                        color: item.venue.deal ? "#6EE7B7" : "#FDA4AF",
+                        borderRadius: "999px",
+                        padding: "4px 10px",
+                        fontSize: "13px",
+                        fontWeight: 800
+                      }}
+                    >
+                      {item.venue.deal
+                        ? "50% DEAL"
+                        : `${item.bench.grade} · ${item.bench.score}`}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    ),
+    {
+      width: 1200,
+      height: 630,
+      headers: {
+        // Never cache IP-personalized radar images in shared CDN caches
+        "Cache-Control": hasSydneyIp
+          ? "private, no-store"
+          : "public, s-maxage=300, stale-while-revalidate=600"
+      }
+    }
+  );
+}
