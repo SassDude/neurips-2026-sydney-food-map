@@ -71,13 +71,39 @@ function clampCoord(
   return { value: n, isCustom: true };
 }
 
+function formatCompactOpenLabel(raw: string): string {
+  return raw
+    .replace(/^Open now\s*·\s*until\s*/i, "Open til ")
+    .replace(/^Open now\s*·\s*/i, "")
+    .replace(/^Closed\s*·\s*/i, "")
+    .replace(/:00\s*(AM|PM)/gi, (_, ap: string) => ap.toLowerCase())
+    .replace(/\s+(AM|PM)/gi, (_, ap: string) => ap.toLowerCase());
+}
+
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
-  return `${text.slice(0, max - 1).trimEnd()}…`;
+  return `${text.slice(0, max - 1).trimEnd()}...`;
 }
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+
+  const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
+  const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
+
+  // Also check Vercel edge IP geolocation when no explicit query coords/area were provided
+  const ipLat = clampCoord(
+    req.headers.get("x-vercel-ip-latitude"),
+    -34.15,
+    -33.55,
+    ICC_LAT
+  );
+  const ipLng = clampCoord(
+    req.headers.get("x-vercel-ip-longitude"),
+    150.85,
+    151.45,
+    ICC_LNG
+  );
 
   const { venues } = loadAtlasData();
   const dining = venues.filter(
@@ -100,15 +126,25 @@ export async function GET(req: NextRequest) {
   const creatorParam =
     resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
   const cuisineParam = matchedCuisine?.label || "";
-  const latParsed = clampCoord(searchParams.get("lat"), -34.2, -33.5, ICC_LAT);
-  const lngParsed = clampCoord(searchParams.get("lng"), 150.8, 151.5, ICC_LNG);
 
-  // If a specific neighborhood/area was passed without coordinates, anchor on that area's centroid
+  // Anchor resolution priority:
+  // 1. Explicit ?lat & ?lng (Share Near Me link)
+  // 2. Explicit ?area=<neighborhood> centroid
+  // 3. Vercel IP geolocation if request is inside Sydney
+  // 4. Default ICC Sydney / Darling Harbour anchor
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
-  const hasCustomGps = latParsed.isCustom && lngParsed.isCustom;
+  const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
+  const hasSydneyIp = !hasExplicitGps && !areaParam && ipLat.isCustom && ipLng.isCustom;
+  const hasCustomGps = hasExplicitGps || hasSydneyIp;
 
-  if (!hasCustomGps && areaParam) {
+  if (hasSydneyIp) {
+    anchorLat = ipLat.value;
+    anchorLng = ipLng.value;
+  }
+
+  let resolvedArea = areaParam;
+  if (!hasExplicitGps && areaParam) {
     const areaMatches = dining.filter(
       (v) => v.neighborhood.toLowerCase() === areaParam.toLowerCase()
     );
@@ -117,6 +153,15 @@ export async function GET(req: NextRequest) {
         areaMatches.reduce((acc, v) => acc + v.lat, 0) / areaMatches.length;
       anchorLng =
         areaMatches.reduce((acc, v) => acc + v.lng, 0) / areaMatches.length;
+    }
+  } else if (!resolvedArea && hasCustomGps) {
+    let bestD = Infinity;
+    for (const v of dining) {
+      const d = haversineKm(anchorLat, anchorLng, v.lat, v.lng);
+      if (d < bestD) {
+        bestD = d;
+        resolvedArea = v.neighborhood;
+      }
     }
   }
 
@@ -172,8 +217,19 @@ export async function GET(req: NextRequest) {
       if (b.venue.id === focused.venue.id) return 1;
     }
     if (a.open.isOpenNow !== b.open.isOpenNow) return a.open.isOpenNow ? -1 : 1;
-    const scoreA = a.bench.score - a.distKm * (hasCustomGps || areaParam ? 14 : 6);
-    const scoreB = b.bench.score - b.distKm * (hasCustomGps || areaParam ? 14 : 6);
+    const areaBonusA =
+      resolvedArea &&
+      a.venue.neighborhood.toLowerCase().includes(resolvedArea.toLowerCase())
+        ? 18
+        : 0;
+    const areaBonusB =
+      resolvedArea &&
+      b.venue.neighborhood.toLowerCase().includes(resolvedArea.toLowerCase())
+        ? 18
+        : 0;
+    const distWeight = hasCustomGps || resolvedArea ? 28 : 22;
+    const scoreA = a.bench.score + areaBonusA - a.distKm * distWeight;
+    const scoreB = b.bench.score + areaBonusB - b.distKm * distWeight;
     return scoreB - scoreA;
   });
 
@@ -193,20 +249,46 @@ export async function GET(req: NextRequest) {
     const dxKm = (lng - anchorLng) * 92;
     const scaleX = (mapW * 0.4) / maxDist;
     const scaleY = (mapH * 0.39) / maxDist;
-    const x = Math.max(24, Math.min(mapW - 24, mapW / 2 + dxKm * scaleX));
-    const y = Math.max(22, Math.min(mapH - 22, mapH / 2 - dyKm * scaleY));
+    const x = Math.max(28, Math.min(mapW - 28, mapW / 2 + dxKm * scaleX));
+    const y = Math.max(26, Math.min(mapH - 26, mapH / 2 - dyKm * scaleY));
     return { x, y };
   };
 
-  // Dynamic editorial copy
+  // De-overlap Top 3 pin coordinates so adjacent spots (e.g. Haymarket neighbours) never hide each other
+  const topThreePts = topThree.map((item) =>
+    projectPoint(item.venue.lat, item.venue.lng)
+  );
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < topThreePts.length; i++) {
+      for (let j = i + 1; j < topThreePts.length; j++) {
+        const dx = topThreePts[j].x - topThreePts[i].x;
+        const dy = topThreePts[j].y - topThreePts[i].y;
+        const dist = Math.hypot(dx, dy);
+        const minGap = 32;
+        if (dist < minGap) {
+          const angle = dist > 0.1 ? Math.atan2(dy, dx) : (j * 2.1);
+          const push = (minGap - dist) / 2 + 2;
+          topThreePts[i].x = Math.max(28, Math.min(mapW - 28, topThreePts[i].x - Math.cos(angle) * push));
+          topThreePts[i].y = Math.max(26, Math.min(mapH - 26, topThreePts[i].y - Math.sin(angle) * push));
+          topThreePts[j].x = Math.max(28, Math.min(mapW - 28, topThreePts[j].x + Math.cos(angle) * push));
+          topThreePts[j].y = Math.max(26, Math.min(mapH - 26, topThreePts[j].y + Math.sin(angle) * push));
+        }
+      }
+    }
+  }
+
+  // Dynamic editorial copy (Style #2: tight local open-now radar look across all links)
   const clockLabel = formatSydneyClockLabel();
-  const isBarMode = cuisineParam.toLowerCase().includes("bar");
+  const isBarMode = Boolean(matchedCuisine?.isBarFilter);
   const brandLabel = isBarMode ? "wheresgood.bar" : "wheresgood.food";
 
-  let headline = "What's actually good & open right now.";
-  let subline =
-    "Live Sydney opening hours, RestaurantBench rankings, video reviews & 50% deals.";
-  let radarLabel = "NEAR ICC SYDNEY";
+  const displayArea = resolvedArea || "ICC Sydney";
+  let headline =
+    openCountNow > 0
+      ? `Open near ${truncate(displayArea, 18)} right now.`
+      : `Top spots near ${truncate(displayArea, 18)}.`;
+  let subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+  let radarLabel = `NEAR ${displayArea.toUpperCase()}`;
 
   if (focused) {
     headline = truncate(focused.venue.name, 34);
@@ -217,32 +299,17 @@ export async function GET(req: NextRequest) {
       openCountNow > 0
         ? "Sydney bars open right now."
         : "Sydney's best bars & late-night dens.";
-    subline =
-      "Basement whisky bars, mezcal dens, natural wine rooms & walk-in cocktails.";
-    radarLabel = areaParam
-      ? `BARS · ${areaParam.toUpperCase()}`
+    subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
+    radarLabel = resolvedArea
+      ? `BARS · ${resolvedArea.toUpperCase()}`
       : "BARS · SYDNEY CBD";
-  } else if (areaParam) {
-    headline =
-      openCountNow > 0
-        ? `Open near ${truncate(areaParam, 18)} right now.`
-        : `Top spots around ${truncate(areaParam, 18)}.`;
-    subline = `Sorted by live distance & RestaurantBench score · ${clockLabel}`;
-    radarLabel = `NEAR ${areaParam.toUpperCase()}`;
-  } else if (hasCustomGps) {
-    headline =
-      openCountNow > 0
-        ? "Open right near you in Sydney."
-        : "Closest top-rated spots near you.";
-    subline = `Live GPS radar (${anchorLat.toFixed(3)}°S, ${anchorLng.toFixed(3)}°E) · Ranked by RestaurantBench`;
-    radarLabel = "LIVE GPS RADAR";
   } else if (creatorParam) {
     headline = `${truncate(creatorParam, 22)}'s Sydney picks.`;
-    subline = `Curated creator map on wheresgood.food · ${openCountNow} open right now.`;
+    subline = `Curated creator radar · ${openCountNow} open right now · ${clockLabel}`;
     radarLabel = "CREATOR MAP";
   } else if (cuisineParam && cuisineParam.toLowerCase() !== "all") {
-    headline = `Best ${truncate(cuisineParam, 22)} in Sydney.`;
-    subline = `${openCountNow} open right now · Ranked by RestaurantBench & proximity.`;
+    headline = `Best ${truncate(cuisineParam, 22)} open now.`;
+    subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
     radarLabel = cuisineParam.toUpperCase();
   }
 
@@ -614,8 +681,8 @@ export async function GET(req: NextRequest) {
                 />
 
                 {/* Top 3 dashed radar vectors + subtle halos */}
-                {topThree.map((item) => {
-                  const pt = projectPoint(item.venue.lat, item.venue.lng);
+                {topThree.map((item, idx) => {
+                  const pt = topThreePts[idx];
                   return (
                     <g key={item.venue.id}>
                       <line
@@ -640,10 +707,11 @@ export async function GET(req: NextRequest) {
                 })}
               </svg>
 
-              {/* Satori-crisp numbered pin badges positioned exactly over projected SVG coords */}
-              {topThree.map((item, idx) => {
-                const pt = projectPoint(item.venue.lat, item.venue.lng);
-                return (
+              {/* Satori-crisp numbered pin badges positioned over de-overlapped coords (draw #1 last on top) */}
+              {[...topThree]
+                .map((item, idx) => ({ item, idx, pt: topThreePts[idx] }))
+                .reverse()
+                .map(({ item, idx, pt }) => (
                   <div
                     key={`pin-${item.venue.id}`}
                     style={{
@@ -653,7 +721,7 @@ export async function GET(req: NextRequest) {
                       width: "26px",
                       height: "26px",
                       borderRadius: "999px",
-                      backgroundColor: "#E14B68",
+                      backgroundColor: idx === 0 ? "#E14B68" : "#B83550",
                       border: "2.5px solid #FAF7F2",
                       color: "#FFFFFF",
                       fontSize: "13px",
@@ -665,8 +733,7 @@ export async function GET(req: NextRequest) {
                   >
                     {idx + 1}
                   </div>
-                );
-              })}
+                ))}
 
               {/* Radar header pills */}
               <div
@@ -692,8 +759,11 @@ export async function GET(req: NextRequest) {
                 >
                   {truncate(radarLabel, 24)}
                 </span>
-                <span
+                <div
                   style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
                     fontSize: "11px",
                     fontWeight: 700,
                     color: "#38BDF8",
@@ -704,8 +774,17 @@ export async function GET(req: NextRequest) {
                     fontFamily: "monospace"
                   }}
                 >
-                  {hasCustomGps ? "● YOU" : "● ANCHOR"}
-                </span>
+                  <div
+                    style={{
+                      width: "7px",
+                      height: "7px",
+                      borderRadius: "999px",
+                      backgroundColor: "#38BDF8",
+                      display: "flex"
+                    }}
+                  />
+                  <span>{hasCustomGps ? "YOU" : "ANCHOR"}</span>
+                </div>
               </div>
 
               {/* Radar bottom distance scale */}
@@ -828,7 +907,7 @@ export async function GET(req: NextRequest) {
                         />
                         <span>
                           {truncate(item.venue.neighborhood, 16)} ·{" "}
-                          {truncate(item.open.label, 20)}
+                          {truncate(formatCompactOpenLabel(item.open.label), 24)}
                         </span>
                       </div>
                     </div>
@@ -885,8 +964,10 @@ export async function GET(req: NextRequest) {
       width: 1200,
       height: 630,
       headers: {
-        // Short 5-minute edge cache so "Open Now" stays live across Sydney meal windows
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"
+        // Never cache IP-personalized radar images in shared CDN caches
+        "Cache-Control": hasSydneyIp
+          ? "private, no-store"
+          : "public, s-maxage=300, stale-while-revalidate=600"
       }
     }
   );
