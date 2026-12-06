@@ -1058,7 +1058,13 @@ export function SydneyTableApp({
     }
   };
 
+  const prevConvexUserIdRef = useRef<string | null>(null);
+  const clearedForUserIdRef = useRef<string | null>(null);
+
   const clearSessionStorageAndState = useCallback(() => {
+    if (prevConvexUserIdRef.current !== null) {
+      clearedForUserIdRef.current = prevConvexUserIdRef.current;
+    }
     sessionEpochRef.current += 1;
     if (
       radarWatchIdRef.current !== null &&
@@ -1215,15 +1221,23 @@ export function SydneyTableApp({
     [convex, persistUserStorage]
   );
 
-  const prevConvexUserIdRef = useRef<string | null>(null);
   useEffect(() => {
     const curId = convex?.user?.id ?? null;
     if (
       prevConvexUserIdRef.current !== null &&
       prevConvexUserIdRef.current !== curId
     ) {
-      clearSessionStorageAndState();
+      if (
+        curId === null &&
+        clearedForUserIdRef.current === prevConvexUserIdRef.current
+      ) {
+        clearedForUserIdRef.current = null;
+      } else {
+        clearedForUserIdRef.current = null;
+        clearSessionStorageAndState();
+      }
     } else if (curId !== null) {
+      clearedForUserIdRef.current = null;
       try {
         const owner = localStorage.getItem("wg_storage_owner");
         if (owner && owner !== curId) {

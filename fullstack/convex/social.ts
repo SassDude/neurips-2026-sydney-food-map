@@ -71,7 +71,10 @@ export const revokeCurrentSession = mutation({
   args: {},
   returns: v.object({ revoked: v.boolean() }),
   handler: async (ctx) => {
-    const sessionId = await getAuthSessionId(ctx);
+    const rawSessionId = await getAuthSessionId(ctx);
+    if (!rawSessionId) return { revoked: false };
+
+    const sessionId = ctx.db.normalizeId("authSessions", rawSessionId);
     if (!sessionId) return { revoked: false };
 
     const refreshTokens = await ctx.db
@@ -88,7 +91,7 @@ export const revokeCurrentSession = mutation({
     if (session) {
       await ctx.db.delete(session._id);
     }
-    return { revoked: Boolean(session) };
+    return { revoked: true };
   }
 });
 

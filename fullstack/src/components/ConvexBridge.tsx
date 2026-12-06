@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { CitySlug } from "@/lib/cities";
+import {
+  detachBrowserPushSubscription,
+  performConvexSignOut
+} from "@/lib/convex-signout";
 import type { CityAtlasBundle } from "@/lib/venues-data";
 import type {
   BusinessStatus,
@@ -433,29 +437,43 @@ function VenueIntegrationsProbe({
 }
 
 function PushConfigProbe({
+  authenticated,
   onVapidChange,
   onStatusChange
 }: {
+  authenticated: boolean;
   onVapidChange: (key: string | null) => void;
   onStatusChange: (enabled: boolean) => void;
 }) {
   const vapid = useQuery(api.push.vapidPublicKey);
-  const status = useQuery(api.push.myPushStatus);
+  const status = useQuery(
+    api.push.myPushStatus,
+    authenticated ? {} : "skip"
+  );
   useEffect(() => {
     if (vapid !== undefined) {
       onVapidChange(vapid.configured ? vapid.publicKey : null);
     }
   }, [vapid, onVapidChange]);
   useEffect(() => {
+    if (!authenticated) {
+      onStatusChange(false);
+      return;
+    }
     if (status !== undefined) {
       onStatusChange(Boolean(status.enabled));
     }
-  }, [status, onStatusChange]);
+  }, [authenticated, status, onStatusChange]);
   return null;
 }
 
 function ConvexConnectedShell(props: ShellProps) {
+  const convexClient = useConvex();
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
   const { signIn, signOut } = useAuthActions();
+  const [signingOut, setSigningOut] = useState(false);
+  const [locallySignedOut, setLocallySignedOut] = useState(false);
+  const signOutInFlightRef = useRef<Promise<boolean> | null>(null);
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
   const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -489,9 +507,27 @@ function ConvexConnectedShell(props: ShellProps) {
     setActiveVenueId(venueId);
   }, []);
 
-  const currentUser = useQuery(api.social.currentUser);
-  const mySaved = useQuery(api.saved.listMine);
-  const myTried = useQuery(api.social.listMyTried);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLocallySignedOut(false);
+    }
+  }, [isAuthenticated]);
+
+  const effectiveAuthenticated =
+    isAuthenticated && !signingOut && !locallySignedOut;
+
+  const currentUser = useQuery(
+    api.social.currentUser,
+    effectiveAuthenticated ? {} : "skip"
+  );
+  const mySaved = useQuery(
+    api.saved.listMine,
+    effectiveAuthenticated ? {} : "skip"
+  );
+  const myTried = useQuery(
+    api.social.listMyTried,
+    effectiveAuthenticated ? {} : "skip"
+  );
   const liveLists = useQuery(api.social.listCustomLists);
   const liveMeetupData = useQuery(api.meetups.listLive);
   const liveSnapshots = useQuery(api.social.listSnapshots);
@@ -558,21 +594,48 @@ function ConvexConnectedShell(props: ShellProps) {
     }
   }
 
+  const sanitizedLiveLists: UserListItem[] = effectiveAuthenticated
+    ? ((liveLists as UserListItem[] | undefined) ?? [])
+    : ((liveLists as UserListItem[] | undefined) ?? [])
+        .filter((l) => l.isPublic)
+        .map((l) => ({ ...l, upvotedByMe: false }));
+
+  const sanitizedLiveMeetups: MeetupItem[] = effectiveAuthenticated
+    ? ((liveMeetupData?.meetups as MeetupItem[] | undefined) ?? [])
+    : ((liveMeetupData?.meetups as MeetupItem[] | undefined) ?? []).map((m) => ({
+        ...m,
+        isHost: false,
+        guestNote: undefined
+      }));
+
+  const sanitizedLiveDrops: TableMatchProfile[] = effectiveAuthenticated
+    ? ((liveDrops as TableMatchProfile[] | undefined) ?? [])
+    : ((liveDrops as TableMatchProfile[] | undefined) ?? []).map((d) => ({
+        ...d,
+        isMine: false
+      }));
+
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
-    authResolved: currentUser !== undefined,
-    savedLoaded: mySaved !== undefined,
-    user: currentUser ?? null,
+    authResolved:
+      !authLoading && (!effectiveAuthenticated || currentUser !== undefined),
+    savedLoaded:
+      !authLoading && (!effectiveAuthenticated || mySaved !== undefined),
+    user: effectiveAuthenticated ? (currentUser ?? null) : null,
     googleAuthEnabled,
-    savedIds: mySaved ?? [],
-    triedEntries: (myTried as TriedEntry[] | undefined) ?? [],
-    liveLists: (liveLists as UserListItem[] | undefined) ?? [],
-    liveMeetups: (liveMeetupData?.meetups as MeetupItem[] | undefined) ?? [],
-    liveRsvpState: liveMeetupData?.myRsvps ?? {},
+    savedIds: effectiveAuthenticated ? (mySaved ?? []) : [],
+    triedEntries: effectiveAuthenticated
+      ? ((myTried as TriedEntry[] | undefined) ?? [])
+      : [],
+    liveLists: sanitizedLiveLists,
+    liveMeetups: sanitizedLiveMeetups,
+    liveRsvpState: effectiveAuthenticated
+      ? (liveMeetupData?.myRsvps ?? {})
+      : {},
     liveRsvpCounts: liveMeetupData?.countsByKey ?? {},
     liveRsvpPendingKeys: liveMeetupData?.pendingKeys ?? [],
     liveSnapshots: (liveSnapshots as SnapshotItem[] | undefined) ?? [],
-    liveTableDrops: (liveDrops as TableMatchProfile[] | undefined) ?? [],
+    liveTableDrops: sanitizedLiveDrops,
     liveTableMatchStates,
     liveTrendsByCity: {
       sydney: (liveSydneyTrends as TrendingDiscoveryItem[] | undefined) ?? [],
@@ -669,6 +732,7 @@ function ConvexConnectedShell(props: ShellProps) {
       }
     },
     onGoogleSignIn: async () => {
+      setLocallySignedOut(false);
       await signIn("google");
     },
     onToggleSave: async (venueId, meta) => {
@@ -886,6 +950,7 @@ function ConvexConnectedShell(props: ShellProps) {
       await submitClaimMut(claim);
     },
     onPasswordAuth: async (args) => {
+      setLocallySignedOut(false);
       const normalizedEmail = args.email.trim().toLowerCase();
       let payload: Record<string, string>;
       if (args.flow === "signUp") {
@@ -932,7 +997,7 @@ function ConvexConnectedShell(props: ShellProps) {
       });
     },
     vapidPublicKey,
-    pushEnabled,
+    pushEnabled: effectiveAuthenticated ? pushEnabled : false,
     onSavePushSubscription: async (sub) => {
       const userAgent = sub.userAgent ?? sub.userAgentLabel;
       await savePushSubMut({
@@ -946,19 +1011,34 @@ function ConvexConnectedShell(props: ShellProps) {
       await removePushSubMut({ endpoint });
     },
     onSignOut: async () => {
-      let revokedServer = false;
-      try {
-        const res = await revokeSessionMut({});
-        revokedServer = Boolean(res?.revoked);
-      } catch {
-        revokedServer = false;
+      if (signOutInFlightRef.current) {
+        return await signOutInFlightRef.current;
       }
-      try {
-        await signOut();
-      } catch {
-        // React client still clears localStorage tokens even if server call fails
-      }
-      return revokedServer;
+      setSigningOut(true);
+      const task = (async () => {
+        try {
+          const result = await performConvexSignOut({
+            beforeRevoke: () =>
+              detachBrowserPushSubscription({
+                removeServerSubscription: (endpoint) =>
+                  removePushSubMut({ endpoint })
+              }),
+            revokeServerSession: () => revokeSessionMut({}),
+            clientSignOut: () => signOut(),
+            clearClientAuth: () => convexClient.clearAuth(),
+            storageNamespace: convexClient.url
+          });
+          if (!result.localSignOutCompleted) {
+            setLocallySignedOut(true);
+          }
+          return result.revokedServer;
+        } finally {
+          setSigningOut(false);
+          signOutInFlightRef.current = null;
+        }
+      })();
+      signOutInFlightRef.current = task;
+      return await task;
     }
   };
 
@@ -987,6 +1067,7 @@ function ConvexConnectedShell(props: ShellProps) {
       </QueryErrorBoundary>
       <QueryErrorBoundary label="push:config">
         <PushConfigProbe
+          authenticated={effectiveAuthenticated}
           onVapidChange={setVapidPublicKey}
           onStatusChange={setPushEnabled}
         />
