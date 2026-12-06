@@ -17,10 +17,11 @@ import type {
 } from "@/lib/types";
 import type { ConvexRuntimeBridge } from "./ConvexBridge";
 import {
+  ICC_SYDNEY_PLACE_QUERY,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokDirectTagUrl
+  buildTikTokPlaceUrl
 } from "@/lib/referrals";
 import { getSydneyOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
@@ -230,13 +231,45 @@ export function SydneyTableApp({
             }
           ],
           urls: {
-            google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
-            directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
-            directions_from_icc: buildDirectDirectionsUrl(c.lat, c.lng, -33.8752, 151.1997),
+            google_maps_exact: buildExactGoogleMapsUrl(
+              c.lat,
+              c.lng,
+              c.name,
+              undefined,
+              c.address,
+              c.neighborhood
+            ),
+            directions_from_here: buildDirectDirectionsUrl(
+              c.lat,
+              c.lng,
+              undefined,
+              undefined,
+              c.name,
+              c.address,
+              c.neighborhood
+            ),
+            directions_from_icc: buildDirectDirectionsUrl(
+              c.lat,
+              c.lng,
+              -33.8752,
+              151.1997,
+              c.name,
+              c.address,
+              c.neighborhood,
+              undefined,
+              ICC_SYDNEY_PLACE_QUERY
+            ),
             apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
-            tiktok_search: buildTikTokDirectTagUrl(c.name),
+            tiktok_search: buildTikTokPlaceUrl(c.name, c.neighborhood),
             instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle),
-            google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
+            google_reviews: buildExactGoogleMapsUrl(
+              c.lat,
+              c.lng,
+              c.name,
+              undefined,
+              c.address,
+              c.neighborhood
+            )
           }
         };
       });

@@ -19,6 +19,11 @@ X_HOST_ALLOWLIST = {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}
 X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d{1,25})/?$")
 X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$")
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+ICC_SYDNEY_PLACE_QUERY = "ICC Sydney, 14 Darling Dr, Sydney NSW 2000"
+TIKTOK_PLACE_HOST_ALLOWLIST = {"tiktok.com", "www.tiktok.com"}
+TIKTOK_PLACE_PATH_RE = re.compile(r"^/place/[A-Za-z0-9._%-]+-\d{10,24}/?$")
+TIKTOK_PLACE_ID_RE = re.compile(r"^\d{10,24}$")
+GENERIC_LOCALITIES = {"cbd", "sydney cbd", "sydney", "multiple locations"}
 
 
 def safe_x_status_url(handle: str, raw_url: str | None) -> str:
@@ -45,6 +50,147 @@ def safe_x_status_url(handle: str, raw_url: str | None) -> str:
     except Exception:
         pass
     return ""
+
+
+def clean_venue_name(name: str) -> str:
+    """Remove parenthetical qualifiers from a venue name for cleaner place searches."""
+    raw = str(name or "").strip()
+    cleaned = re.sub(r"\s+", " ", re.sub(r"\s*\([^)]*\)", "", raw)).strip()
+    return cleaned or raw
+
+
+def clean_venue_address(address: str | None) -> str:
+    """Remove parenthetical street hints from a venue address."""
+    raw = str(address or "").strip()
+    cleaned = re.sub(r"\s*\([^)]*\)", "", raw)
+    cleaned = re.sub(r"\s+,", ",", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip(" ,")
+
+
+def build_google_maps_place_query(
+    name: str, address: str | None = None, neighborhood: str | None = None
+) -> str:
+    """Build a restaurant/venue place query string instead of raw lat,lng coordinates."""
+    clean_name = clean_venue_name(name)
+    clean_addr = clean_venue_address(address)
+    if clean_name and clean_addr:
+        if clean_addr.lower().startswith(clean_name.lower()):
+            return clean_addr
+        return f"{clean_name}, {clean_addr}"
+    if clean_name:
+        locality = str(neighborhood or "").split("/")[0].strip()
+        parts = [clean_name]
+        if (
+            locality
+            and locality.lower() not in GENERIC_LOCALITIES
+            and locality.lower() not in clean_name.lower()
+        ):
+            parts.append(locality)
+        joined = ", ".join(parts)
+        if "sydney" not in joined.lower():
+            joined = f"{joined}, Sydney"
+        return joined
+    return clean_addr
+
+
+def build_google_maps_place_url(
+    name: str,
+    address: str | None,
+    neighborhood: str | None,
+    lat: float,
+    lng: float,
+    place_id: str | None = None,
+) -> str:
+    """Build a Google Maps URL that opens the restaurant/place listing rather than a bare coordinate pin."""
+    query = build_google_maps_place_query(name, address, neighborhood)
+    if query:
+        q = urllib.parse.quote(query, safe="")
+        pid = str(place_id or "").strip()
+        if pid:
+            return f"https://www.google.com/maps/search/?api=1&query={q}&query_place_id={urllib.parse.quote(pid, safe='')}"
+        return f"https://www.google.com/maps/search/?api=1&query={q}"
+    return f"https://www.google.com/maps/search/?api=1&query={float(lat):.6f},{float(lng):.6f}"
+
+
+def build_google_maps_directions_url(
+    name: str,
+    address: str | None,
+    neighborhood: str | None,
+    lat: float,
+    lng: float,
+    origin_query: str | None = None,
+    place_id: str | None = None,
+) -> str:
+    """Build a Google Maps walking directions URL targeting the restaurant/place listing."""
+    dest_query = build_google_maps_place_query(name, address, neighborhood)
+    dest = (
+        urllib.parse.quote(dest_query, safe="")
+        if dest_query
+        else f"{float(lat):.6f},{float(lng):.6f}"
+    )
+    pid = str(place_id or "").strip()
+    place_param = (
+        f"&destination_place_id={urllib.parse.quote(pid, safe='')}"
+        if (dest_query and pid)
+        else ""
+    )
+    if origin_query and origin_query.strip():
+        origin = urllib.parse.quote(origin_query.strip(), safe="")
+        return f"https://www.google.com/maps/dir/?api=1&origin={origin}&destination={dest}{place_param}&travelmode=walking"
+    return f"https://www.google.com/maps/dir/?api=1&destination={dest}{place_param}&travelmode=walking"
+
+
+def safe_tiktok_place_url(raw_url: str | None) -> str:
+    """Validate a canonical TikTok /place/<slug>-<poi_id> URL, returning '' if invalid."""
+    if not raw_url:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(str(raw_url).strip())
+        host = (parsed.hostname or "").lower()
+        path = parsed.path or ""
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and host in TIKTOK_PLACE_HOST_ALLOWLIST
+            and not parsed.query
+            and not parsed.fragment
+            and TIKTOK_PLACE_PATH_RE.fullmatch(path)
+        ):
+            return f"https://www.tiktok.com{path.rstrip('/')}"
+    except Exception:
+        pass
+    return ""
+
+
+def build_tiktok_place_url(
+    name: str,
+    neighborhood: str | None = None,
+    tiktok_place_url: str | None = None,
+    tiktok_place_id: str | None = None,
+) -> str:
+    """Build a TikTok tagged-place URL (/place/ when POI ID exists, else Top/Place /search?q=)."""
+    direct = safe_tiktok_place_url(tiktok_place_url)
+    if direct:
+        return direct
+    pid = str(tiktok_place_id or "").strip()
+    if TIKTOK_PLACE_ID_RE.fullmatch(pid):
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", clean_venue_name(name)).strip("-") or "Sydney-Place"
+        return f"https://www.tiktok.com/place/{urllib.parse.quote(slug, safe='-')}-{pid}"
+    clean_name = clean_venue_name(name)
+    locality = str(neighborhood or "").split("/")[0].strip()
+    if (
+        not locality
+        or locality.lower() in GENERIC_LOCALITIES
+        or locality.lower() in clean_name.lower()
+        or "sydney" in clean_name.lower()
+    ):
+        locality = ""
+    parts = [p for p in (clean_name, locality) if p]
+    query = " ".join(parts).strip() or "Sydney food"
+    if "sydney" not in query.lower():
+        query = f"{query} Sydney"
+    return f"https://www.tiktok.com/search?q={urllib.parse.quote(query, safe='')}"
 
 
 def neutralize_csv_cell(val):
@@ -196,8 +342,73 @@ def recompute_tiers(venues):
     return hq + physical + precincts
 
 
-def _sync_venue_creators_and_urls(venues):
-    """Sanitize X URLs, keep citations/creators/sources synced, and normalize exact map coordinates."""
+def _apply_venue_external_urls(
+    venue: dict,
+    extra: dict | None = None,
+    include_instagram_direct: bool = False,
+    ig_handle: str | None = None,
+) -> dict:
+    """Populate place-based Google Maps, Apple Maps, TikTok Places, and optional Instagram URLs."""
+    extra_dict = extra or {}
+    place_id = extra_dict.get("google_place_id") or venue.get("google_place_id")
+    tt_place_url = extra_dict.get("tiktok_place_url") or venue.get("tiktok_place_url")
+    tt_place_id = extra_dict.get("tiktok_place_id") or venue.get("tiktok_place_id")
+
+    lat_f = float(venue["lat"])
+    lng_f = float(venue["lng"])
+    lat_s = f"{lat_f:.6f}"
+    lng_s = f"{lng_f:.6f}"
+    gmaps_url = build_google_maps_place_url(
+        venue["name"],
+        venue.get("address"),
+        venue.get("neighborhood"),
+        lat_f,
+        lng_f,
+        place_id,
+    )
+    urls = dict(venue.get("urls") or {})
+    urls["google_maps"] = gmaps_url
+    urls["google_reviews"] = gmaps_url
+    urls["directions_from_here"] = build_google_maps_directions_url(
+        venue["name"],
+        venue.get("address"),
+        venue.get("neighborhood"),
+        lat_f,
+        lng_f,
+        place_id=place_id,
+    )
+    urls["directions_from_icc"] = build_google_maps_directions_url(
+        venue["name"],
+        venue.get("address"),
+        venue.get("neighborhood"),
+        lat_f,
+        lng_f,
+        origin_query=ICC_SYDNEY_PLACE_QUERY,
+        place_id=place_id,
+    )
+    urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(venue['name'])}"
+    urls["tiktok_search"] = build_tiktok_place_url(
+        venue["name"], venue.get("neighborhood"), tt_place_url, tt_place_id
+    )
+    if include_instagram_direct:
+        ig_slug = "".join(ch for ch in venue["name"].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
+        urls["instagram_direct"] = (
+            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
+            if ig_handle
+            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+        )
+    venue["urls"] = urls
+    booking_url = str(venue.get("booking_url") or "").strip()
+    if re.match(
+        r"^https?://(?:www\.)?google\.com/maps/search/\?api=1&",
+        booking_url,
+    ):
+        venue["booking_url"] = gmaps_url
+    return urls
+
+
+def _sync_venue_creators_and_urls(venues, enriched_venues: dict | None = None):
+    """Sanitize X URLs, keep citations/creators/sources synced, and build place-based Google Maps & TikTok URLs."""
     for v in venues:
         handles = [
             {
@@ -232,20 +443,23 @@ def _sync_venue_creators_and_urls(venues):
         v["creators"] = creators
         v["sources"] = sources
 
-        lat_s = f"{float(v['lat']):.6f}"
-        lng_s = f"{float(v['lng']):.6f}"
-        u = dict(v.get("urls") or {})
-        u["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
-        u["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
-        u["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
-        u["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(v['name'])}"
-        v["urls"] = u
+        extra = (enriched_venues or {}).get(v["id"]) or {}
+        _apply_venue_external_urls(v, extra)
 
 
 def build():
     master = json.loads((DATA_DIR / "venues_master.json").read_text(encoding="utf-8"))
     thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
-    _sync_venue_creators_and_urls(master["venues"])
+    enriched_path = DATA_DIR / "enriched_media_and_events.json"
+    enriched = (
+        json.loads(enriched_path.read_text(encoding="utf-8"))
+        if enriched_path.exists()
+        else {"venues": {}, "real_neurips_events": []}
+    )
+    enriched_venues = enriched.get("venues") or {}
+    real_events = enriched.get("real_neurips_events") or []
+
+    _sync_venue_creators_and_urls(master["venues"], enriched_venues)
     venues = recompute_tiers(master["venues"])
     master["venues"] = venues
     master_json_text = json.dumps(master, indent=2, ensure_ascii=False)
@@ -420,25 +634,25 @@ def build():
     ]
     for tr in trails:
         stop_objs = [by_id[sid] for sid in tr["stops"] if sid in by_id]
-        origin = urllib.parse.quote(f"{stop_objs[0]['name']}, {stop_objs[0]['address']}")
-        dest = urllib.parse.quote(f"{stop_objs[-1]['name']}, {stop_objs[-1]['address']}")
-        wps = "|".join(f"{s['name']}, {s['address']}" for s in stop_objs[1:-1])
+        origin_q = build_google_maps_place_query(
+            stop_objs[0]["name"], stop_objs[0].get("address"), stop_objs[0].get("neighborhood")
+        )
+        dest_q = build_google_maps_place_query(
+            stop_objs[-1]["name"], stop_objs[-1].get("address"), stop_objs[-1].get("neighborhood")
+        )
+        origin = urllib.parse.quote(origin_q, safe="")
+        dest = urllib.parse.quote(dest_q, safe="")
+        wps = "|".join(
+            build_google_maps_place_query(s["name"], s.get("address"), s.get("neighborhood"))
+            for s in stop_objs[1:-1]
+        )
         tr["google_route_url"] = (
             f"https://www.google.com/maps/dir/?api=1&origin={origin}&destination={dest}"
-            + (f"&waypoints={urllib.parse.quote(wps)}" if wps else "")
+            + (f"&waypoints={urllib.parse.quote(wps, safe='')}" if wps else "")
             + f"&travelmode={tr['mode']}"
         )
 
     # 5. Merge enriched media, open status, verified IG handles, fixed deep links & real NeurIPS events
-    enriched_path = DATA_DIR / "enriched_media_and_events.json"
-    enriched = (
-        json.loads(enriched_path.read_text(encoding="utf-8"))
-        if enriched_path.exists()
-        else {"venues": {}, "real_neurips_events": []}
-    )
-    enriched_venues = enriched.get("venues") or {}
-    real_events = enriched.get("real_neurips_events") or []
-
     venues_for_html = []
     for v in venues:
         item = {k: val for k, val in v.items() if k != "match_terms"}
@@ -467,24 +681,9 @@ def build():
         item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
         item["photo_b64"] = thumbs.get(v["id"])
 
-        # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok /tag/ video feed
-        lat_s = f"{float(item['lat']):.6f}"
-        lng_s = f"{float(item['lng']):.6f}"
-        ig_slug = "".join(ch for ch in item["name"].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
-        tt_base = "".join(ch for ch in item["name"].split("(")[0].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
-        tt_tag = tt_base if "sydney" in tt_base else f"{tt_base}sydney"
-        urls = dict(item.get("urls") or {})
-        urls["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
-        urls["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
-        urls["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
-        urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(item['name'])}"
-        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag)}"
-        urls["instagram_direct"] = (
-            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
-            if ig_handle
-            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+        _apply_venue_external_urls(
+            item, extra, include_instagram_direct=True, ig_handle=ig_handle
         )
-        item["urls"] = urls
         venues_for_html.append(item)
 
     tpl = (SCRIPTS_DIR / "atlas_template.html").read_text(encoding="utf-8")

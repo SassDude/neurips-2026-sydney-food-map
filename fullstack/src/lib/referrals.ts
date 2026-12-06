@@ -1,13 +1,24 @@
 /**
  * Deep-Link & Configurable Host Referral Builders for wheresgood.food
- * - Google Maps: exact coordinates (zero disambiguation screen)
+ * - Google Maps: restaurant/venue place query (and query_place_id when available)
  * - Instagram: direct verified venue @handle (opens native IG app)
- * - TikTok: direct /tag/<slug> hashtag video feed (opens playable videos on mobile & web)
+ * - TikTok: verified /place/<slug>-<id> tagged place page or Top/Place /search?q= discovery
  * - First Table / EatClub: uses configured host referral URL verbatim when set, otherwise links
  *   to the venue's exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills).
  */
 
 import { isSafeHttpUrl } from "./url-safety";
+export {
+  ICC_SYDNEY_PLACE_QUERY,
+  cleanVenueName,
+  cleanVenueAddress,
+  buildGoogleMapsPlaceQuery,
+  buildExactGoogleMapsUrl,
+  buildDirectDirectionsUrl,
+  sanitizeTikTokPlaceUrl,
+  buildTikTokPlaceUrl,
+  buildTikTokDirectTagUrl
+} from "./external-links";
 
 export const DEFAULT_FIRST_TABLE_BASE = "https://www.firsttable.com.au/sydney";
 export const DEFAULT_EATCLUB_BASE = "https://eatclub.com.au/sydney";
@@ -62,31 +73,6 @@ export function getDealReferralUrl(
   return { url: fallback, isReferralActive: false };
 }
 
-export function buildExactGoogleMapsUrl(
-  lat: number,
-  lng: number,
-  name: string,
-  placeId?: string
-): string {
-  if (placeId) {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}&query_place_id=${encodeURIComponent(placeId)}`;
-  }
-  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
-}
-
-export function buildDirectDirectionsUrl(
-  lat: number,
-  lng: number,
-  originLat?: number,
-  originLng?: number
-): string {
-  const dest = `${lat.toFixed(6)},${lng.toFixed(6)}`;
-  if (typeof originLat === "number" && typeof originLng === "number") {
-    return `https://www.google.com/maps/dir/?api=1&origin=${originLat.toFixed(6)},${originLng.toFixed(6)}&destination=${dest}&travelmode=walking`;
-  }
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=walking`;
-}
-
 export function buildNativeInstagramUrl(
   venueName: string,
   instagramHandle?: string
@@ -102,18 +88,6 @@ export function buildNativeInstagramUrl(
     .replace(/&/g, "and")
     .replace(/[^a-z0-9]/g, "");
   return `https://www.instagram.com/explore/tags/${encodeURIComponent(slug || "sydneyfood")}/`;
-}
-
-export function buildTikTokDirectTagUrl(venueName: string): string {
-  // TikTok /tag/<slug> loads playable hashtag videos directly on mobile & desktop
-  // (unlike /search?q= which drops the query into the generic home feed on mobile).
-  const base = venueName
-    .toLowerCase()
-    .replace(/\(.*?\)/g, "")
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]/g, "");
-  const tag = base.includes("sydney") ? base : `${base}sydney`;
-  return `https://www.tiktok.com/tag/${encodeURIComponent(tag || "sydneyfood")}`;
 }
 
 export function getCreatorAvatarUrl(

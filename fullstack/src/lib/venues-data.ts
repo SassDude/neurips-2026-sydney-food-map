@@ -14,10 +14,11 @@ import type {
   VenueYouTubeVideo
 } from "./types";
 import {
+  ICC_SYDNEY_PLACE_QUERY,
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokDirectTagUrl
+  buildTikTokPlaceUrl
 } from "./referrals";
 
 interface RawVenue {
@@ -52,6 +53,8 @@ interface RawVenue {
   watch_out?: string;
   recent_review_summary?: string;
   tiktok_buzz?: string;
+  tiktok_place_url?: string;
+  tiktok_place_id?: string;
   instagram_handle?: string;
   sources?: string[];
   handles?: Array<{ handle: string; url: string }>;
@@ -73,6 +76,9 @@ interface EnrichedMediaPayload {
   venues?: Record<
     string,
     {
+      google_place_id?: string;
+      tiktok_place_url?: string;
+      tiktok_place_id?: string;
       instagram_handle?: string;
       business_status?: BusinessStatus;
       still_open_note?: string;
@@ -185,6 +191,15 @@ export function loadAtlasData(): {
     const deal = v.deal ? { ...v.deal } : undefined;
     const rawBookingUrl = extra.booking_url || (v as unknown as { booking_url?: string }).booking_url;
     const rawBookingProvider = extra.booking_provider || (v as unknown as { booking_provider?: string }).booking_provider;
+    const placeId = extra.google_place_id || v.google_place_id;
+    const googleMapsPlaceUrl = buildExactGoogleMapsUrl(
+      v.lat,
+      v.lng,
+      v.name,
+      placeId,
+      v.address,
+      v.neighborhood
+    );
 
     return {
       id: v.id,
@@ -238,28 +253,37 @@ export function loadAtlasData(): {
       youtube_videos: extra.youtube_videos || [],
       featured_reviews: reviews,
       urls: {
-        google_maps_exact: buildExactGoogleMapsUrl(
+        google_maps_exact: googleMapsPlaceUrl,
+        directions_from_here: buildDirectDirectionsUrl(
           v.lat,
           v.lng,
+          undefined,
+          undefined,
           v.name,
-          v.google_place_id
+          v.address,
+          v.neighborhood,
+          placeId
         ),
-        directions_from_here: buildDirectDirectionsUrl(v.lat, v.lng),
         directions_from_icc: buildDirectDirectionsUrl(
           v.lat,
           v.lng,
           ICC_LAT,
-          ICC_LNG
+          ICC_LNG,
+          v.name,
+          v.address,
+          v.neighborhood,
+          placeId,
+          ICC_SYDNEY_PLACE_QUERY
         ),
         apple_maps: `https://maps.apple.com/?daddr=${v.lat.toFixed(6)},${v.lng.toFixed(6)}&q=${encodeURIComponent(v.name)}`,
-        tiktok_search: buildTikTokDirectTagUrl(v.name),
-        instagram_direct: buildNativeInstagramUrl(v.name, igHandle),
-        google_reviews: buildExactGoogleMapsUrl(
-          v.lat,
-          v.lng,
+        tiktok_search: buildTikTokPlaceUrl(
           v.name,
-          v.google_place_id
-        )
+          v.neighborhood,
+          extra.tiktok_place_url || v.tiktok_place_url,
+          extra.tiktok_place_id || v.tiktok_place_id
+        ),
+        instagram_direct: buildNativeInstagramUrl(v.name, igHandle),
+        google_reviews: googleMapsPlaceUrl
       }
     };
   });
