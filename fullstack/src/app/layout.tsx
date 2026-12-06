@@ -42,13 +42,22 @@ export const metadata: Metadata = {
     siteName: "wheresgood.food",
     title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
     description:
-      "112 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals."
+      "112 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
+    images: [
+      {
+        url: "/api/og",
+        width: 1200,
+        height: 630,
+        alt: "wheresgood.food live Sydney open-now radar preview"
+      }
+    ]
   },
   twitter: {
     card: "summary_large_image",
     title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
     description:
-      "112 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals."
+      "112 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
+    images: ["/api/og"]
   },
   appleWebApp: {
     capable: true,

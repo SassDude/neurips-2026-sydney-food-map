@@ -148,6 +148,7 @@ export function SydneyTableApp({
     null
   );
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [shareNearMsg, setShareNearMsg] = useState<string | null>(null);
   const [localCityVotes, setLocalCityVotes] = useState<CityVoteSummary>({
     counts: {},
     nominations: {}
@@ -263,6 +264,23 @@ export function SydneyTableApp({
       if (sharedCuisine) {
         setFilters((f) => ({ ...f, cuisine: sharedCuisine }));
         setTab("timeline");
+      }
+      const sharedVenue = params.get("venue");
+      if (sharedVenue) {
+        setSelectedVenueId(sharedVenue);
+      }
+      const sharedLat = Number(params.get("lat"));
+      const sharedLng = Number(params.get("lng"));
+      if (
+        Number.isFinite(sharedLat) &&
+        Number.isFinite(sharedLng) &&
+        sharedLat > -34.2 &&
+        sharedLat < -33.5 &&
+        sharedLng > 150.8 &&
+        sharedLng < 151.5
+      ) {
+        setUserLocation({ lat: sharedLat, lng: sharedLng });
+        setFilters((f) => ({ ...f, openNowOnly: true }));
       }
       const sharedTab = params.get("tab") as TabId | null;
       if (
@@ -654,6 +672,76 @@ export function SydneyTableApp({
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
   };
 
+  const handleShareNearMe = async () => {
+    const buildAndShare = async (lat: number, lng: number, isGps: boolean) => {
+      const dining = venues.filter(
+        (v) => v.tier !== "hq" && v.tier !== "precinct"
+      );
+      let closestArea = "Sydney CBD";
+      let bestDist = Infinity;
+      for (const v of dining) {
+        const d = haversineKm(lat, lng, v.lat, v.lng);
+        if (d < bestDist) {
+          bestDist = d;
+          closestArea = v.neighborhood;
+        }
+      }
+      const qs = new URLSearchParams();
+      if (isGps) {
+        qs.set("lat", lat.toFixed(4));
+        qs.set("lng", lng.toFixed(4));
+      }
+      qs.set("area", closestArea);
+      if (filters.cuisine !== "all") {
+        qs.set("cuisine", filters.cuisine);
+      }
+      const shareUrl = `${window.location.origin}/?${qs.toString()}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: `Open near ${closestArea} right now | wheresgood.food`,
+            text: `Live open spots near ${closestArea} on wheresgood.food`,
+            url: shareUrl
+          });
+          setShareNearMsg(`Shared ${closestArea} radar!`);
+        } else {
+          await navigator.clipboard.writeText(shareUrl);
+          setShareNearMsg(`Copied ${closestArea} live card link!`);
+        }
+      } catch {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          setShareNearMsg(`Copied ${closestArea} live card link!`);
+        } catch {
+          setShareNearMsg(shareUrl);
+        }
+      }
+      setTimeout(() => setShareNearMsg(null), 3500);
+    };
+
+    if (userLocation) {
+      await buildAndShare(userLocation.lat, userLocation.lng, true);
+      return;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setUserLocation({ lat, lng });
+          void buildAndShare(lat, lng, true);
+        },
+        () => {
+          void buildAndShare(-33.8752, 151.1997, false);
+        },
+        { timeout: 4500 }
+      );
+    } else {
+      await buildAndShare(-33.8752, 151.1997, false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-paper text-ink pb-20 md:pb-10">
       {/* Top Bar: wheresgood.food (whosin.town style food discovery wordmark) */}
@@ -826,6 +914,13 @@ export function SydneyTableApp({
                     className="rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                   >
                     Tried ({Object.keys(triedMap).length}) &amp; Lists
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShareNearMe}
+                    className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition"
+                  >
+                    {shareNearMsg || "Share Near Me Card"}
                   </button>
                 </div>
               </div>
