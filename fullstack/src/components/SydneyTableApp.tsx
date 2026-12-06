@@ -10,6 +10,11 @@ import {
 } from "@/lib/cities";
 import type {
   FilterState,
+  ListAttachedVideo,
+  ListCustomPlace,
+  ListExportFormat,
+  ListExportLogEntry,
+  ListExportStat,
   LiveWaitSummary,
   MeetupItem,
   SnapshotItem,
@@ -98,6 +103,7 @@ import {
   ListsView
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
+import { ListCollabModal } from "./ListCollabModal";
 import { SubmitSpotModal, type SubmitSpotPrefill } from "./SubmitSpotModal";
 import {
   appendLocalImportedMedia,
@@ -126,6 +132,8 @@ const WG_STORAGE_KEYS = [
   "wg_wait_reports",
   "wg_lists",
   "wg_votes",
+  "wg_list_exports",
+  "wg_export_history",
   "wg_calendar",
   "wg_refs",
   "wg_rsvps",
@@ -261,6 +269,139 @@ function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function generateLocalInviteHex(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return `${Math.random().toString(16).slice(2)}${Date.now().toString(16)}`.padEnd(24, "0").slice(0, 24);
+}
+
+function customPlaceToVenue(
+  place: ListCustomPlace,
+  index: number,
+  authorName: string,
+  city: CitySlug = "sydney"
+): Venue {
+  const cityCfg = CITY_CONFIGS[city];
+  const hasCoords =
+    typeof place.lat === "number" &&
+    typeof place.lng === "number" &&
+    Number.isFinite(place.lat) &&
+    Number.isFinite(place.lng);
+  const lat = hasCoords ? place.lat! : cityCfg.center.lat;
+  const lng = hasCoords ? place.lng! : cityCfg.center.lng;
+  const distKm = hasCoords
+    ? Number(haversineKm(cityCfg.center.lat, cityCfg.center.lng, lat, lng).toFixed(2))
+    : 0;
+  const walkMin = hasCoords ? Math.max(3, Math.round((distKm / 4.8) * 60)) : 0;
+  const safeSourceUrl = isSafeHttpUrl(place.sourceUrl)
+    ? place.sourceUrl
+    : undefined;
+  const resolvedNeighborhood = place.neighborhood || cityCfg.name;
+  const resolvedAddress =
+    place.address ||
+    (place.neighborhood ? `${place.neighborhood}, ${cityCfg.defaultAddress}` : cityCfg.defaultAddress);
+  const mapsQuery = `${place.name} ${resolvedAddress}`;
+  const googleMapsUrl = hasCoords
+    ? buildExactGoogleMapsUrl(lat, lng, place.name, undefined, resolvedAddress, resolvedNeighborhood, city)
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
+
+  return {
+    id: place.id,
+    city,
+    canonical_name: place.name,
+    name: place.name,
+    rank: 9000 + index,
+    tier: "custom",
+    citations: 1,
+    recent_30d_mentions: 0,
+    hot_30d: false,
+    business_status: "OPERATIONAL",
+    last_verified_label: hasCoords
+      ? "Custom List Spot"
+      : "List Spot (No Map Pin)",
+    category: place.cuisine || "Custom Spot",
+    cuisine: place.cuisine || "Modern Australian",
+    neighborhood: resolvedNeighborhood,
+    address: resolvedAddress,
+    lat,
+    lng,
+    dist_km: distKm,
+    walk_min: walkMin,
+    transit_label: hasCoords
+      ? `${walkMin}m walk from ${cityCfg.hubShort}`
+      : "Imported custom list spot",
+    tips: place.note || `Added to custom list by ${authorName}.`,
+    pros: [`Added by ${authorName}`],
+    dietary_tags: [],
+    sources: [place.sourcePlatform || "custom"],
+    handles: safeSourceUrl
+      ? [
+          {
+            handle: `@${authorName.toLowerCase().replace(/[^a-z0-9]/g, "") || "list"}`,
+            url: safeSourceUrl
+          }
+        ]
+      : [],
+    creators: [],
+    photos: [],
+    tiktok_videos: [],
+    instagram_reels: [],
+    youtube_videos: [],
+    featured_reviews:
+      place.note || safeSourceUrl
+        ? [
+            {
+              source: "user",
+              author: authorName,
+              snippet: place.note || `Imported from ${place.sourcePlatform || "custom list"}.`,
+              dateLabel: "Custom List",
+              ...(safeSourceUrl ? { url: safeSourceUrl } : {})
+            }
+          ]
+        : [],
+    urls: {
+      ...buildAllVenuePlatformUrls({
+        name: place.name,
+        neighborhood: resolvedNeighborhood,
+        address: resolvedAddress,
+        lat,
+        lng
+      }),
+      google_maps_exact: googleMapsUrl,
+      directions_from_here: buildDirectDirectionsUrl(
+        lat,
+        lng,
+        undefined,
+        undefined,
+        place.name,
+        resolvedAddress,
+        resolvedNeighborhood,
+        undefined,
+        undefined,
+        city
+      ),
+      directions_from_icc: buildDirectDirectionsUrl(
+        lat,
+        lng,
+        cityCfg.center.lat,
+        cityCfg.center.lng,
+        place.name,
+        resolvedAddress,
+        resolvedNeighborhood,
+        undefined,
+        CITY_HUB_PLACE_QUERIES[city],
+        city
+      ),
+      apple_maps: `https://maps.apple.com/?ll=${lat.toFixed(6)},${lng.toFixed(6)}&q=${encodeURIComponent(place.name)}`,
+      tiktok_search: buildTikTokPlaceUrl(place.name, resolvedNeighborhood, city),
+      instagram_direct: buildNativeInstagramUrl(place.name, undefined, city),
+      google_reviews: googleMapsUrl
+    }
+  };
+}
 const MOODS: Array<{ id: RouletteMood; label: string }> = [
   { id: "open_close", label: "Open & Close" },
   { id: "coffee", label: "Coffee & Pastry" },
@@ -633,6 +774,13 @@ export function SydneyTableApp({
   const [localUpvotedIds, setLocalUpvotedIds] = useState<Set<string>>(
     new Set()
   );
+  const [localListExportStats, setLocalListExportStats] = useState<
+    Record<string, ListExportStat>
+  >({});
+  const [localExportHistory, setLocalExportHistory] = useState<
+    ListExportLogEntry[]
+  >([]);
+  const sessionExportKeyRef = useRef<string | null>(null);
   const [radarActive, setRadarActive] = useState(false);
   const [radarStatus, setRadarStatus] = useState<string | null>(null);
   const [radarCoords, setRadarCoords] = useState<{
@@ -688,6 +836,9 @@ export function SydneyTableApp({
   const [uxPulseSavedLabel, setUxPulseSavedLabel] = useState("");
 
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
+  const [selectedCustomVenue, setSelectedCustomVenue] = useState<Venue | null>(
+    null
+  );
   const [hostTargetVenue, setHostTargetVenue] = useState<Venue | null>(null);
   const [hostTablePreset, setHostTablePreset] =
     useState<HostTablePreset | null>(null);
@@ -695,6 +846,21 @@ export function SydneyTableApp({
     null
   );
   const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
+    null
+  );
+  const [activeListCustomPlaces, setActiveListCustomPlaces] = useState<
+    ListCustomPlace[]
+  >([]);
+  const [activeListAuthorName, setActiveListAuthorName] =
+    useState<string>("Sydney Diner");
+  const [sharedListId, setSharedListId] = useState<string | null>(null);
+  const [autoWatchSharedList, setAutoWatchSharedList] = useState(false);
+  const [pendingJoinInvite, setPendingJoinInvite] = useState<{
+    listId: string;
+    inviteCode: string;
+  } | null>(null);
+  const [collabModalListId, setCollabModalListId] = useState<string | null>(null);
+  const [externalEditList, setExternalEditList] = useState<UserListItem | null>(
     null
   );
   const [cityModalOpen, setCityModalOpen] = useState(false);
@@ -894,22 +1060,84 @@ export function SydneyTableApp({
     [matches, venues, matchStates]
   );
 
+  useEffect(() => {
+    convex?.onSharedListIdChange(sharedListId);
+  }, [convex, sharedListId]);
+
   const allLists = useMemo(() => {
-    const base = convex?.isLive
+    const base: UserListItem[] = convex?.isLive
       ? [...convex.liveLists, ...cfg.seedPublicLists]
       : [...localLists, ...cfg.seedPublicLists];
+    if (
+      convex?.isLive &&
+      convex.resolvedSharedList &&
+      !base.some((l) => l.id === convex.resolvedSharedList!.id)
+    ) {
+      base.unshift(convex.resolvedSharedList);
+    }
     return base.map((l) => {
-      if (convex?.isLive && !l.id.startsWith("seed-")) return l;
+      const liveStat = convex?.liveListExportStats?.[l.id];
+      const localStat = localListExportStats[l.id];
+      const exportCount = Math.max(
+        l.exportCount ?? 0,
+        liveStat?.exportCount ?? 0,
+        localStat?.exportCount ?? 0
+      );
+      const candidates: Array<{ at: number; label?: string } | null> = [
+        l.lastExportedAt
+          ? { at: l.lastExportedAt, label: l.lastExportedLabel }
+          : null,
+        liveStat?.lastExportedAt
+          ? { at: liveStat.lastExportedAt, label: liveStat.lastExportedLabel }
+          : null,
+        localStat?.lastExportedAt
+          ? { at: localStat.lastExportedAt, label: localStat.lastExportedLabel }
+          : null
+      ];
+      const bestLast = candidates
+        .filter((x): x is { at: number; label?: string } => x !== null)
+        .sort((a, b) => b.at - a.at)[0];
+
+      const exportFields = {
+        exportCount,
+        ...(bestLast
+          ? {
+              lastExportedAt: bestLast.at,
+              lastExportedLabel: bestLast.label
+            }
+          : {})
+      };
+
+      if (convex?.isLive && !l.id.startsWith("seed-")) {
+        return {
+          ...l,
+          ...exportFields
+        };
+      }
       const voted = localUpvotedIds.has(l.id);
+      const localIsOwner = !l.id.startsWith("seed-") && l.id.startsWith("list-");
       const ownerFlag = "isOwner" in l ? Boolean(l.isOwner) : false;
+      const isOwner = localIsOwner ? (l.isOwner ?? true) : ownerFlag;
       return {
         ...l,
-        isOwner: !convex?.isLive && !l.id.startsWith("seed-") ? true : ownerFlag,
+        ...exportFields,
+        isOwner,
+        ...(localIsOwner
+          ? {
+              canEdit: l.canEdit ?? true
+            }
+          : {}),
         upvotes: l.upvotes + (voted ? 1 : 0),
         upvotedByMe: voted
       };
     });
-  }, [convex, localLists, localUpvotedIds, cfg.seedPublicLists]);
+  }, [
+    convex,
+    localLists,
+    localUpvotedIds,
+    localListExportStats,
+    cfg.seedPublicLists
+  ]);
 
   const editableLists = useMemo(
     () => allLists.filter((l) => "isOwner" in l && Boolean(l.isOwner)),
@@ -1012,6 +1240,28 @@ export function SydneyTableApp({
           : window.location.pathname;
         window.history.replaceState(null, "", nextUrl);
       }
+      const sharedList = params.get("list");
+      const joinCode = params.get("join");
+      if (sharedList) {
+        setSharedListId(sharedList);
+        setTab("lists");
+        if (params.get("watch") === "1") {
+          setAutoWatchSharedList(true);
+        }
+        if (joinCode && joinCode.trim()) {
+          setPendingJoinInvite({
+            listId: sharedList,
+            inviteCode: joinCode.trim()
+          });
+          // Scrub secret invite code from the address bar / browser history immediately
+          params.delete("join");
+          const cleanedQs = params.toString();
+          const nextUrl = cleanedQs
+            ? `${window.location.pathname}?${cleanedQs}`
+            : window.location.pathname;
+          window.history.replaceState(null, "", nextUrl);
+        }
+      }
       if (typeof Notification !== "undefined") {
         setNotifPermission(Notification.permission);
       } else {
@@ -1097,6 +1347,16 @@ export function SydneyTableApp({
         if (Array.isArray(rawLists)) setLocalLists(rawLists);
         const rawVotes = safeReadStorageJson<string[]>("wg_votes");
         if (Array.isArray(rawVotes)) setLocalUpvotedIds(new Set(rawVotes));
+        const rawExports =
+          safeReadStorageJson<Record<string, ListExportStat>>("wg_list_exports");
+        if (rawExports && typeof rawExports === "object") {
+          setLocalListExportStats(rawExports);
+        }
+        const rawExportHistory =
+          safeReadStorageJson<ListExportLogEntry[]>("wg_export_history");
+        if (Array.isArray(rawExportHistory)) {
+          setLocalExportHistory(rawExportHistory);
+        }
         const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
         if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
         const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
@@ -1281,6 +1541,8 @@ export function SydneyTableApp({
     setPendingSharedMeal(null);
     setLocalLists([]);
     setLocalUpvotedIds(new Set());
+    setLocalListExportStats({});
+    setLocalExportHistory([]);
     setCalendarEvents([]);
     setReferralOverrides({ ft: "", ec: "" });
     setLocalRsvpState({});
@@ -1288,8 +1550,14 @@ export function SydneyTableApp({
     setUxPulse({ rating: 0, note: "" });
     setUxPulseSavedLabel("");
     setActiveListVenueIds(null);
+    setActiveListCustomPlaces([]);
+    setSharedListId(null);
+    setAutoWatchSharedList(false);
+    setCollabModalListId(null);
+    setExternalEditList(null);
     setUserLocation(null);
     setSelectedVenueId(null);
+    setSelectedCustomVenue(null);
     setHostTargetVenue(null);
     setLocalMeetups([]);
     setLocalSnapshots([]);
@@ -1458,6 +1726,152 @@ export function SydneyTableApp({
     setLocalSavedIds(next);
     persistUserStorage("wg_saved", Array.from(next));
   };
+
+  const handleTrackListExport = useCallback(
+    async (
+      list: UserListItem,
+      format: ListExportFormat,
+      spotCount: number
+    ) => {
+      try {
+        track("export_list_google_maps", {
+          listId: list.id,
+          format,
+          spotCount,
+          isPublic: list.isPublic,
+          isSeed: list.id.startsWith("seed-")
+        });
+      } catch {
+        // Ignore analytics errors
+      }
+
+      const now = Date.now();
+      const label = new Date(now).toLocaleDateString("en-AU", {
+        month: "short",
+        day: "numeric"
+      });
+      const timeLabel = `${new Date(now).toLocaleTimeString("en-AU", {
+        hour: "2-digit",
+        minute: "2-digit"
+      })} · ${label}`;
+
+      setLocalListExportStats((prev) => {
+        const currentCount = Math.max(
+          list.exportCount ?? 0,
+          prev[list.id]?.exportCount ?? 0
+        );
+        const next: Record<string, ListExportStat> = {
+          ...prev,
+          [list.id]: {
+            exportCount: currentCount + 1,
+            lastExportedAt: now,
+            lastExportedLabel: label
+          }
+        };
+        persistUserStorage("wg_list_exports", next);
+        return next;
+      });
+
+      setLocalExportHistory((prev) => {
+        const entry: ListExportLogEntry = {
+          id: `exp-${now}-${Math.random().toString(36).slice(2, 7)}`,
+          listId: list.id,
+          listTitle: list.title,
+          format,
+          spotCount,
+          exportedAt: now,
+          exportedAtLabel: timeLabel
+        };
+        const next = [entry, ...prev].slice(0, 50);
+        persistUserStorage("wg_export_history", next);
+        return next;
+      });
+
+      const isConvexTrackable =
+        Boolean(convex?.isLive) &&
+        list.id !== "saved-want-to-try" &&
+        !list.id.startsWith("list-");
+
+      if (isConvexTrackable && convex) {
+        if (!sessionExportKeyRef.current) {
+          sessionExportKeyRef.current =
+            typeof crypto !== "undefined" &&
+            typeof crypto.randomUUID === "function"
+              ? crypto.randomUUID()
+              : `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        }
+        try {
+          const res = await convex.onRecordListExport({
+            listKey: list.id,
+            format,
+            clientSessionKey: sessionExportKeyRef.current
+          });
+          if (res && res.exportCount > 0) {
+            setLocalListExportStats((prev) => {
+              const next: Record<string, ListExportStat> = {
+                ...prev,
+                [list.id]: {
+                  exportCount: Math.max(
+                    res.exportCount,
+                    prev[list.id]?.exportCount ?? 0
+                  ),
+                  lastExportedAt: res.lastExportedAt ?? now,
+                  lastExportedLabel: label
+                }
+              };
+              persistUserStorage("wg_list_exports", next);
+              return next;
+            });
+          }
+        } catch {
+          // Non-fatal: local + analytics tracking already persisted
+        }
+      }
+
+      pushToast(`Exported "${list.title}" to Google Maps`);
+    },
+    [convex, persistUserStorage, pushToast]
+  );
+
+  const handleShareList = useCallback(
+    async (list: UserListItem) => {
+      if (typeof window === "undefined") return;
+      const shareUrl = `${window.location.origin}/?list=${encodeURIComponent(list.id)}`;
+      const spotCount =
+        list.venueIds.length + (list.customPlaces?.length ?? 0);
+      try {
+        track("share_list_link", {
+          listId: list.id,
+          isSeed: list.id.startsWith("seed-"),
+          spotCount
+        });
+      } catch {
+        // Ignore analytics errors
+      }
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: list.title,
+            text: `${list.title} — ${spotCount} curated Sydney dining spots`,
+            url: shareUrl
+          });
+          pushToast("Shared list link");
+          return;
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        pushToast("Copied shareable list link");
+      } catch {
+        pushToast(`Share link: ${shareUrl}`);
+      }
+    },
+    [pushToast]
+  );
 
   const toggleSave = async (venueId: string) => {
     const venueName = venues.find((v) => v.id === venueId)?.name || "venue";
@@ -1815,19 +2229,25 @@ export function SydneyTableApp({
     title,
     description,
     venueIds,
-    isPublic
+    customPlaces = [],
+    attachedVideos = [],
+    isPublic,
+    collaborative = false
   }: {
     title: string;
     description: string;
     venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
     isPublic: boolean;
+    collaborative?: boolean;
   }): Promise<boolean> => {
     const authorName = user?.displayName || `${cfg.name} Diner`;
     const authorHandle = user?.handle || "@diner";
     if (convex?.isLive) {
       if (!convex.user) {
         setAuthOpen(true);
-        pushToast("Sign in to publish live to Sydney Table");
+        pushToast("Sign in to publish live to wheresgood.food");
         return false;
       }
       try {
@@ -1837,7 +2257,10 @@ export function SydneyTableApp({
           authorName,
           authorHandle,
           venueIds,
-          isPublic
+          ...(customPlaces.length > 0 ? { customPlaces } : {}),
+          ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
+          isPublic,
+          collaborative
         });
       } catch (err) {
         pushToast(err instanceof Error ? err.message : "Could not save list");
@@ -1851,10 +2274,16 @@ export function SydneyTableApp({
         authorName,
         authorHandle,
         venueIds,
+        ...(customPlaces.length > 0 ? { customPlaces } : {}),
+        ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
         isPublic,
         isOwner: true,
+        canEdit: true,
+        collaborative,
+        ...(collaborative ? { inviteCode: generateLocalInviteHex() } : {}),
         upvotes: 1,
         upvotedByMe: true,
+        createdAt: Date.now(),
         createdAtLabel: "Just now"
       };
       const updated = [next, ...localLists];
@@ -1969,8 +2398,10 @@ export function SydneyTableApp({
       if (normalized === activeCity) return;
       setActiveCity(normalized);
       setSelectedVenueId(null);
+      setSelectedCustomVenue(null);
       setHostTargetVenue(null);
       setActiveListVenueIds(null);
+      setActiveListCustomPlaces([]);
       setRoulettePickId(null);
       setUserLocation(null);
       setAzLetter("All");
@@ -2119,6 +2550,75 @@ export function SydneyTableApp({
     }
   };
 
+  const handleAttachVenueYoutube = useCallback(
+    (venueId: string, videos: VenueYouTubeVideo[]) => {
+      attachMediaToVenue(venueId, { youtube: videos });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeCity, allMultiCityVenues]
+  );
+
+  const handleAcceptJoinInvite = useCallback(async () => {
+    if (!pendingJoinInvite) return;
+    if (convex?.isLive && !pendingJoinInvite.listId.startsWith("list-")) {
+      if (!convex.user) {
+        setAuthOpen(true);
+        pushToast("Sign in to join this collaborative list as co-editor");
+        return;
+      }
+      try {
+        const res = await convex.onJoinCollaborativeList(pendingJoinInvite);
+        setSharedListId(pendingJoinInvite.listId);
+        setPendingJoinInvite(null);
+        pushToast(
+          res.alreadyOwner
+            ? `You own "${res.listTitle || "this list"}"`
+            : res.alreadyMember
+              ? `Already a co-editor on "${res.listTitle || "this list"}"`
+              : `Joined "${res.listTitle || "collaborative list"}" as co-editor!`
+        );
+      } catch (err) {
+        pushToast(
+          err instanceof Error
+            ? err.message
+            : "Invalid or expired collaborative invite link"
+        );
+      }
+      return;
+    }
+
+    // Local demo mode fallback
+    const updated = localLists.map((item) => {
+      if (item.id !== pendingJoinInvite.listId) return item;
+      const existingCollabs = item.collaborators ?? [];
+      const meHandle = user?.handle || "@diner";
+      const alreadyIn = existingCollabs.some(
+        (c) => c.handle.toLowerCase() === meHandle.toLowerCase()
+      );
+      return {
+        ...item,
+        collaborative: true,
+        isCollaborator: true,
+        canEdit: true,
+        collaborators: alreadyIn
+          ? existingCollabs
+          : [
+              ...existingCollabs,
+              {
+                handle: meHandle,
+                displayName: user?.displayName || `${cfg.name} Diner`,
+                role: "editor" as const,
+                joinedAtLabel: "Just now"
+              }
+            ]
+      };
+    });
+    setLocalLists(updated);
+    persistUserStorage("wg_lists", updated);
+    setPendingJoinInvite(null);
+    pushToast("Joined collaborative list as co-editor (local preview)");
+  }, [pendingJoinInvite, convex, localLists, user, cfg.name, persistUserStorage, pushToast]);
+
   const cuisines = useMemo(() => {
     const set = new Set<string>();
     venues.forEach((v) => {
@@ -2148,11 +2648,39 @@ export function SydneyTableApp({
 
   const distanceOrigin = userLocation || cfg.center;
 
+  const activeListCustomVenues = useMemo<Venue[]>(() => {
+    if (!activeListVenueIds || activeListCustomPlaces.length === 0) return [];
+    const existingIds = new Set(venues.map((v) => v.id));
+    return activeListCustomPlaces
+      .filter(
+        (p) =>
+          typeof p.lat === "number" &&
+          typeof p.lng === "number" &&
+          Number.isFinite(p.lat) &&
+          Number.isFinite(p.lng) &&
+          !existingIds.has(p.id)
+      )
+      .map((p, idx) => customPlaceToVenue(p, idx, activeListAuthorName));
+  }, [
+    activeListVenueIds,
+    activeListCustomPlaces,
+    activeListAuthorName,
+    venues
+  ]);
+
   const filteredVenues = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
-    return venues.filter((v) => {
+    const pool =
+      activeListVenueIds && activeListCustomVenues.length > 0
+        ? [...venues, ...activeListCustomVenues]
+        : venues;
+    return pool.filter((v) => {
       if (v.tier === "hq") return tab === "map";
-      if (activeListVenueIds && !activeListVenueIds.includes(v.id)) {
+      if (
+        activeListVenueIds &&
+        v.tier !== "custom" &&
+        !activeListVenueIds.includes(v.id)
+      ) {
         return false;
       }
       if (filters.openOnly && v.business_status === "CLOSED_PERMANENTLY") {
@@ -2245,6 +2773,7 @@ export function SydneyTableApp({
     savedIds,
     triedMap,
     activeListVenueIds,
+    activeListCustomVenues,
     tab,
     distanceOrigin,
     reviewStatsByVenue
@@ -2983,6 +3512,7 @@ export function SydneyTableApp({
 
   const selectNavTab = (nextTab: TabId) => {
     setActiveListVenueIds(null);
+    setActiveListCustomPlaces([]);
     if (nextTab === "timeline") {
       setFilters((f) => ({ ...f, savedOnly: false }));
     }
@@ -3278,6 +3808,8 @@ export function SydneyTableApp({
           <button
             type="button"
             onClick={() => {
+              setActiveListVenueIds(null);
+              setActiveListCustomPlaces([]);
               setFilters((f) => ({ ...f, cuisine: "All" }));
               selectNavTab("timeline");
             }}
@@ -3456,7 +3988,11 @@ export function SydneyTableApp({
                     navBtnRefs.current[item.id] = el;
                   }}
                   type="button"
-                  onClick={() => selectNavTab(item.id)}
+                  onClick={() => {
+                    setActiveListVenueIds(null);
+                    setActiveListCustomPlaces([]);
+                    selectNavTab(item.id);
+                  }}
                   className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                     active ? "text-white" : "text-muted hover:text-ink"
                   }`}
@@ -3694,11 +4230,21 @@ export function SydneyTableApp({
           )}
 
         {activeListVenueIds && (
-          <div className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-accent-ink">
-            <span>Viewing custom list ({activeListVenueIds.length} spots)</span>
+          <div className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-accent-ink">
+            <span>
+              Viewing custom list (
+              {activeListVenueIds.length + activeListCustomPlaces.length} spots
+              {activeListCustomPlaces.length > activeListCustomVenues.length
+                ? ` · ${activeListCustomPlaces.length - activeListCustomVenues.length} without map pins`
+                : ""}
+              )
+            </span>
             <button
               type="button"
-              onClick={() => setActiveListVenueIds(null)}
+              onClick={() => {
+                setActiveListVenueIds(null);
+                setActiveListCustomPlaces([]);
+              }}
               className="underline"
             >
               Show all spots
@@ -3938,8 +4484,16 @@ export function SydneyTableApp({
                 <VectorClusterMap
                   city={activeCity}
                   venues={filteredVenues}
-                  selectedVenueId={selectedVenueId}
-                  onSelectVenue={(v) => setSelectedVenueId(v.id)}
+                  selectedVenueId={selectedVenueId || selectedCustomVenue?.id || null}
+                  onSelectVenue={(v) => {
+                    if (v.tier === "custom") {
+                      setSelectedVenueId(null);
+                      setSelectedCustomVenue(v);
+                    } else {
+                      setSelectedCustomVenue(null);
+                      setSelectedVenueId(v.id);
+                    }
+                  }}
                   userLocation={userLocation}
                   maxDistanceKm={filters.maxDistanceKm}
                 />
@@ -4410,8 +4964,16 @@ export function SydneyTableApp({
           <VectorClusterMap
             city={activeCity}
             venues={filteredVenues}
-            selectedVenueId={selectedVenueId}
-            onSelectVenue={(v) => setSelectedVenueId(v.id)}
+            selectedVenueId={selectedVenueId || selectedCustomVenue?.id || null}
+            onSelectVenue={(v) => {
+              if (v.tier === "custom") {
+                setSelectedVenueId(null);
+                setSelectedCustomVenue(v);
+              } else {
+                setSelectedCustomVenue(null);
+                setSelectedVenueId(v.id);
+              }
+            }}
             userLocation={userLocation}
             maxDistanceKm={filters.maxDistanceKm}
             fullHeight
@@ -4437,6 +4999,21 @@ export function SydneyTableApp({
             savedIds={savedIds}
             triedMap={triedMap}
             lists={allLists}
+            exportHistory={localExportHistory}
+            calendarEvents={calendarEvents}
+            onOpenCalendarSync={() => setCalendarOpen(true)}
+            onOpenCollabList={(list) => setCollabModalListId(list.id)}
+            pendingJoinInvite={pendingJoinInvite}
+            onAcceptJoinInvite={handleAcceptJoinInvite}
+            onDismissJoinInvite={() => setPendingJoinInvite(null)}
+            externalEditList={externalEditList}
+            onConsumeExternalEdit={() => setExternalEditList(null)}
+            sharedListId={sharedListId}
+            autoWatchSharedList={autoWatchSharedList}
+            onDismissSharedList={() => {
+              setSharedListId(null);
+              setAutoWatchSharedList(false);
+            }}
             intents={allIntents}
             radarActive={radarActive}
             radarStatus={radarStatus}
@@ -4457,6 +5034,96 @@ export function SydneyTableApp({
             onUpdateTriedQuick={quickUpdateTried}
             onToggleVenueInList={handleToggleVenueInList}
             onCreateList={handleCreateCustomList}
+            onUpdateList={async (
+              listId,
+              {
+                title,
+                description,
+                venueIds,
+                customPlaces,
+                attachedVideos,
+                isPublic,
+                collaborative
+              }
+            ) => {
+              if (convex?.isLive && !listId.startsWith("list-")) {
+                if (!convex.user) {
+                  setAuthOpen(true);
+                  pushToast("Sign in to save changes");
+                  return false;
+                }
+                try {
+                  await convex.onUpdateList({
+                    listId,
+                    title,
+                    description,
+                    venueIds,
+                    ...(customPlaces.length > 0 ? { customPlaces } : {}),
+                    ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
+                    isPublic,
+                    collaborative
+                  });
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not update list"
+                  );
+                  return false;
+                }
+              } else {
+                const updated = localLists.map((item) =>
+                  item.id === listId
+                    ? {
+                        ...item,
+                        title,
+                        description,
+                        venueIds,
+                        customPlaces:
+                          customPlaces.length > 0 ? customPlaces : undefined,
+                        attachedVideos:
+                          attachedVideos.length > 0 ? attachedVideos : undefined,
+                        isPublic,
+                        collaborative,
+                        ...(collaborative && !item.inviteCode
+                          ? { inviteCode: generateLocalInviteHex() }
+                          : {}),
+                        lastEditedByHandle: user?.handle || item.authorHandle,
+                        lastEditedAtLabel: "Just now"
+                      }
+                    : item
+                );
+                setLocalLists(updated);
+                persistUserStorage("wg_lists", updated);
+              }
+              pushToast(`Updated "${title}"`);
+              return true;
+            }}
+            onDeleteList={async (listId) => {
+              if (convex?.isLive && !listId.startsWith("list-")) {
+                if (!convex.user) {
+                  setAuthOpen(true);
+                  return false;
+                }
+                try {
+                  await convex.onDeleteList(listId);
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not delete list"
+                  );
+                  return false;
+                }
+              } else {
+                const updated = localLists.filter((item) => item.id !== listId);
+                setLocalLists(updated);
+                persistUserStorage("wg_lists", updated);
+              }
+              if (sharedListId === listId) {
+                setSharedListId(null);
+              }
+              pushToast("Deleted list");
+              return true;
+            }}
+            onToggleSave={toggleSave}
+            onToggleTried={quickToggleTried}
             onUpvoteList={async (listId) => {
               if (convex?.isLive && convex.user && !listId.startsWith("seed-")) {
                 await convex.onUpvoteList(listId);
@@ -4468,15 +5135,40 @@ export function SydneyTableApp({
               setLocalUpvotedIds(next);
               persistUserStorage("wg_votes", Array.from(next));
             }}
+            onTrackListExport={handleTrackListExport}
+            onShareList={handleShareList}
+            onAttachVenueYoutube={handleAttachVenueYoutube}
             onOpenVenue={(v) => {
+              setSelectedCustomVenue(null);
               setFocusReviewOnOpen(false);
               setPromptPresetRating(null);
               setSelectedVenueId(v.id);
             }}
+            onOpenCustomPlace={(place, author) => {
+              setSelectedVenueId(null);
+              setFocusReviewOnOpen(false);
+              setPromptPresetRating(null);
+              setSelectedCustomVenue(
+                customPlaceToVenue(place, 0, author, activeCity)
+              );
+            }}
             onHostTable={handleInstaHost}
-            onViewListOnMap={(ids) => {
+            onViewListOnMap={(ids, custom) => {
+              const listCustom = custom ?? [];
               setActiveListVenueIds(ids);
+              setActiveListCustomPlaces(listCustom);
+              setActiveListAuthorName(user?.displayName || `${cfg.name} Diner`);
               setTab("map");
+              const unpinned = listCustom.filter(
+                (p) => typeof p.lat !== "number" || typeof p.lng !== "number"
+              ).length;
+              if (unpinned > 0) {
+                pushToast(
+                  `Showing pinned spots on map (${unpinned} custom spot${
+                    unpinned === 1 ? "" : "s"
+                  } without coordinates)`
+                );
+              }
             }}
             onViewAllVisitedOnMap={(ids) => {
               setActiveListVenueIds(ids);
@@ -5169,17 +5861,29 @@ export function SydneyTableApp({
       )}
 
       <VenueSheet
-        venue={selectedVenue}
-        saved={selectedVenue ? savedIds.has(selectedVenue.id) : false}
-        triedEntry={selectedVenue ? triedMap[selectedVenue.id] : undefined}
-        userReviews={selectedVenueUserReviews}
+        venue={selectedVenue || selectedCustomVenue}
+        saved={
+          (selectedVenue || selectedCustomVenue)
+            ? savedIds.has((selectedVenue || selectedCustomVenue)!.id)
+            : false
+        }
+        triedEntry={
+          (selectedVenue || selectedCustomVenue)
+            ? triedMap[(selectedVenue || selectedCustomVenue)!.id]
+            : undefined
+        }
+        userReviews={selectedVenue ? selectedVenueUserReviews : []}
         reviewStats={
           selectedVenue ? reviewStatsByVenue[selectedVenue.id] : undefined
         }
         isSignedIn={Boolean(user)}
         isConvexLive={Boolean(convex?.isLive)}
         onOpenAuth={() => setAuthOpen(true)}
-        verification={selectedVenue ? verifications[selectedVenue.id] : undefined}
+        verification={
+          (selectedVenue || selectedCustomVenue)
+            ? verifications[(selectedVenue || selectedCustomVenue)!.id]
+            : undefined
+        }
         calendarEvents={calendarEvents}
         referralOverrides={referralOverrides}
         myLists={editableLists}
@@ -5189,15 +5893,17 @@ export function SydneyTableApp({
         liveWaitSummary={
           selectedVenue ? liveWaitByVenue[selectedVenue.id] : undefined
         }
-        userDisplayName={user?.displayName || "Sydney Diner"}
-        similarVenues={selectedVenueSimilar}
+        userDisplayName={user?.displayName || `${cfg.name} Diner`}
+        similarVenues={selectedVenue ? selectedVenueSimilar : []}
         onSelectSimilarVenue={(v) => {
+          setSelectedCustomVenue(null);
           setFocusReviewOnOpen(false);
           setPromptPresetRating(null);
           setSelectedVenueId(v.id);
         }}
         onClose={() => {
           setSelectedVenueId(null);
+          setSelectedCustomVenue(null);
           setFocusReviewOnOpen(false);
           setPromptPresetRating(null);
         }}
@@ -5250,6 +5956,7 @@ export function SydneyTableApp({
         }}
         onHostMeetupAtVenue={(v) => {
           setSelectedVenueId(null);
+          setSelectedCustomVenue(null);
           setHostTargetVenue(v);
           setSocialSub("meetups");
           setTab("social");
@@ -5405,6 +6112,128 @@ export function SydneyTableApp({
             `Submitted ${spot.name} for review — it will appear on the ${CITY_CONFIGS[spot.city].name} map once approved.`
           );
         }}
+      />
+
+      <ListCollabModal
+        open={Boolean(collabModalListId)}
+        onClose={() => setCollabModalListId(null)}
+        list={allLists.find((l) => l.id === collabModalListId) ?? null}
+        venues={venues}
+        isSignedIn={Boolean(user)}
+        onRequireAuth={() => setAuthOpen(true)}
+        onManageCollab={async ({ listId, action }) => {
+          if (convex?.isLive && !listId.startsWith("list-")) {
+            if (!convex.user) {
+              setAuthOpen(true);
+              return;
+            }
+            const res = await convex.onManageListCollab({ listId, action });
+            pushToast(
+              action === "disable"
+                ? "Co-editing paused"
+                : action === "rotate_invite"
+                  ? "Generated a fresh invite link"
+                  : "Co-editing enabled — share the invite link!"
+            );
+            return res;
+          }
+          let resultState: { collaborative: boolean; inviteCode?: string } = {
+            collaborative: action !== "disable"
+          };
+          const updated = localLists.map((item) => {
+            if (item.id !== listId) return item;
+            if (action === "disable") {
+              resultState = { collaborative: false };
+              return { ...item, collaborative: false };
+            }
+            const nextCode =
+              action === "rotate_invite" || !item.inviteCode
+                ? generateLocalInviteHex()
+                : item.inviteCode;
+            resultState = { collaborative: true, inviteCode: nextCode };
+            return { ...item, collaborative: true, inviteCode: nextCode };
+          });
+          setLocalLists(updated);
+          persistUserStorage("wg_lists", updated);
+          pushToast(
+            action === "disable"
+              ? "Co-editing paused"
+              : action === "rotate_invite"
+                ? "Rotated invite link"
+                : "Co-editing enabled"
+          );
+          return resultState;
+        }}
+        onRemoveCollaborator={async ({ listId, handle }) => {
+          if (convex?.isLive && !listId.startsWith("list-")) {
+            const res = await convex.onRemoveListCollaborator({
+              listId,
+              handle
+            });
+            pushToast(
+              handle
+                ? `Removed ${handle} from co-editors`
+                : "Left collaborative list"
+            );
+            return res.removed;
+          }
+          const updated = localLists.map((item) => {
+            if (item.id !== listId) return item;
+            if (!handle) {
+              return { ...item, isCollaborator: false };
+            }
+            return {
+              ...item,
+              collaborators: (item.collaborators ?? []).filter(
+                (c) => c.handle.toLowerCase() !== handle.toLowerCase()
+              )
+            };
+          });
+          setLocalLists(updated);
+          persistUserStorage("wg_lists", updated);
+          pushToast(handle ? `Removed ${handle}` : "Left list");
+          return true;
+        }}
+        onAddSpotToList={async ({ listId, venueId }) => {
+          if (convex?.isLive && !listId.startsWith("list-")) {
+            if (!convex.user) {
+              setAuthOpen(true);
+              return false;
+            }
+            try {
+              await convex.onAddSpotToList({ listId, venueId });
+              const vName =
+                venues.find((v) => v.id === venueId)?.name || "spot";
+              pushToast(`Added ${vName} to shared list`);
+              return true;
+            } catch (err) {
+              pushToast(
+                err instanceof Error ? err.message : "Could not add spot"
+              );
+              return false;
+            }
+          }
+          const updated = localLists.map((item) => {
+            if (item.id !== listId) return item;
+            if (item.venueIds.includes(venueId)) return item;
+            return {
+              ...item,
+              venueIds: [...item.venueIds, venueId],
+              lastEditedByHandle: user?.handle || item.authorHandle,
+              lastEditedAtLabel: "Just now"
+            };
+          });
+          setLocalLists(updated);
+          persistUserStorage("wg_lists", updated);
+          const vName = venues.find((v) => v.id === venueId)?.name || "spot";
+          pushToast(`Added ${vName}`);
+          return true;
+        }}
+        onOpenFullEditor={(targetList) => {
+          setExternalEditList(targetList);
+          setTab("lists");
+        }}
+        onToast={pushToast}
       />
 
       <CitySwitcherModal

@@ -208,7 +208,15 @@ export function isAllowedTikTokThumbnailUrl(raw: string | undefined | null): boo
   }
 }
 
-export type SocialPlatform = "tiktok" | "instagram" | "x" | "youtube";
+export type SocialPlatform = "tiktok" | "instagram" | "youtube" | "x";
+
+const YOUTUBE_SHORT_AND_VIDEO_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtu.be"
+]);
 
 export function isAllowedTikTokRedirectHost(hostname: string): boolean {
   const host = hostname.replace(/\.+$/, "").toLowerCase();
@@ -264,6 +272,9 @@ export function parseSocialUrl(raw: string): {
     ) {
       return { platform: "instagram", parsed };
     }
+    if (YOUTUBE_SHORT_AND_VIDEO_HOSTS.has(host) || host.endsWith(".youtube.com")) {
+      return { platform: "youtube", parsed };
+    }
     if (
       host === "x.com" ||
       host.endsWith(".x.com") ||
@@ -271,13 +282,6 @@ export function parseSocialUrl(raw: string): {
       host.endsWith(".twitter.com")
     ) {
       return { platform: "x", parsed };
-    }
-    if (
-      host === "youtube.com" ||
-      host.endsWith(".youtube.com") ||
-      host === "youtu.be"
-    ) {
-      return { platform: "youtube", parsed };
     }
     return null;
   } catch {
@@ -309,17 +313,19 @@ export type SupportedSocialPost =
       sourceUrl?: undefined;
     }
   | {
+      platform: "youtube";
+      videoId: string;
+      isShort: boolean;
+      oembedTargetUrl: string;
+      sourceUrl: string;
+      embedUrl: string;
+      thumbnailUrl: string;
+    }
+  | {
       platform: "x";
       handle: string;
       statusId: string;
       sourceUrl: string;
-    }
-  | {
-      platform: "youtube";
-      videoId: string;
-      sourceUrl: string;
-      embedUrl: string;
-      thumbnailUrl: string;
     };
 
 export function parseSupportedSocialPost(raw: string): SupportedSocialPost | null {
@@ -329,6 +335,41 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   const { platform, parsed } = social;
   const host = parsed.hostname.toLowerCase();
   const pathname = parsed.pathname;
+
+  if (platform === "youtube") {
+    let videoId: string | undefined;
+    let isShort = false;
+    if (host === "youtu.be") {
+      const m = pathname.match(/^\/([A-Za-z0-9_-]{11})\/?$/);
+      videoId = m?.[1];
+    } else if (YOUTUBE_SHORT_AND_VIDEO_HOSTS.has(host)) {
+      const pathMatch = pathname.match(
+        /^\/(shorts|embed|live)\/([A-Za-z0-9_-]{11})\/?$/
+      );
+      if (pathMatch) {
+        videoId = pathMatch[2];
+        isShort = pathMatch[1] === "shorts";
+      } else if (pathname === "/watch" || pathname === "/watch/") {
+        const vParam = parsed.searchParams.get("v")?.trim() ?? "";
+        if (/^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+          videoId = vParam;
+        }
+      }
+    }
+    if (!videoId) return null;
+    const sourceUrl = isShort
+      ? `https://www.youtube.com/shorts/${videoId}`
+      : `https://www.youtube.com/watch?v=${videoId}`;
+    return {
+      platform: "youtube",
+      videoId,
+      isShort,
+      oembedTargetUrl: sourceUrl,
+      sourceUrl,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+    };
+  }
 
   if (platform === "instagram") {
     const shareMatch = pathname.match(
@@ -371,39 +412,6 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
       handle,
       statusId,
       sourceUrl: `https://x.com/${handle}/status/${statusId}`
-    };
-  }
-
-  if (platform === "youtube") {
-    let videoId: string | null = null;
-    if (host === "youtu.be") {
-      const m = pathname.match(/^\/([A-Za-z0-9_-]{11})\/?$/);
-      if (m) videoId = m[1];
-    } else if (
-      host === "youtube.com" ||
-      host === "www.youtube.com" ||
-      host === "m.youtube.com" ||
-      host === "music.youtube.com"
-    ) {
-      const pathMatch = pathname.match(
-        /^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})\/?$/
-      );
-      if (pathMatch) {
-        videoId = pathMatch[1];
-      } else if (pathname === "/watch") {
-        const vParam = parsed.searchParams.get("v")?.trim() ?? "";
-        if (/^[A-Za-z0-9_-]{11}$/.test(vParam)) {
-          videoId = vParam;
-        }
-      }
-    }
-    if (!videoId) return null;
-    return {
-      platform: "youtube",
-      videoId,
-      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
-      embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
-      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
     };
   }
 

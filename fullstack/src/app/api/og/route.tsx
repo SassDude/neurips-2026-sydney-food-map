@@ -1,13 +1,14 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { CITY_CONFIGS, parseCitySlug, type CitySlug } from "@/lib/cities";
-import { loadAtlasData } from "@/lib/venues-data";
+import { loadAtlasData, loadMultiCityAtlasData } from "@/lib/venues-data";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
   resolveCatalogCuisine,
   resolveCatalogVenue
 } from "@/lib/catalog-filters";
+import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { computeBench } from "@/lib/bench";
 import { getCityClock, getCityOpenStatus } from "@/lib/hours";
 import type { Venue } from "@/lib/types";
@@ -390,7 +391,14 @@ export async function GET(req: NextRequest) {
     : { value: defaultLng, isCustom: false };
 
   const { venues } = loadAtlasData(city);
+  const { allVenues } = loadMultiCityAtlasData();
   const dining = venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  );
+  const allDining = allVenues.filter(
     (v) =>
       v.tier !== "hq" &&
       v.tier !== "precinct" &&
@@ -409,19 +417,100 @@ export async function GET(req: NextRequest) {
   );
   const creatorParam =
     resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
+  const matchedList = await resolvePublicListForShare(
+    cleanText(searchParams.get("list"), 64)
+  );
   const cuisineParam = matchedCuisine?.label || "";
+
+  const listCustomVenues: Venue[] = matchedList
+    ? matchedList.customPlaces
+        .filter(
+          (p) =>
+            typeof p.lat === "number" &&
+            typeof p.lng === "number" &&
+            Number.isFinite(p.lat) &&
+            Number.isFinite(p.lng)
+        )
+        .map((p, idx) => ({
+          id: p.id,
+          city,
+          canonical_name: p.name,
+          name: p.name,
+          rank: 9000 + idx,
+          tier: "custom",
+          citations: 1,
+          recent_30d_mentions: 0,
+          hot_30d: false,
+          business_status: "OPERATIONAL",
+          last_verified_label: "Custom List Spot",
+          category: p.cuisine || "Custom Spot",
+          cuisine: p.cuisine || "Modern Australian",
+          neighborhood: p.neighborhood || cfg.name,
+          address: p.address || `${cfg.name} Australia`,
+          lat: p.lat!,
+          lng: p.lng!,
+          dist_km: 0,
+          walk_min: 0,
+          transit_label: "List spot",
+          tips: p.note || "",
+          pros: [],
+          dietary_tags: [],
+          sources: ["custom"],
+          handles: [],
+          creators: [],
+          photos: [],
+          tiktok_videos: [],
+          instagram_reels: [],
+          youtube_videos: [],
+          featured_reviews: [],
+          urls: {
+            google_maps_exact: "https://wheresgood.food",
+            directions_from_here: "https://wheresgood.food",
+            directions_from_icc: "https://wheresgood.food",
+            apple_maps: "https://wheresgood.food",
+            tiktok_search: "https://wheresgood.food",
+            instagram_direct: "https://wheresgood.food",
+            google_reviews: "https://wheresgood.food",
+            opentable_search: "https://wheresgood.food",
+            yelp_search: "https://wheresgood.food",
+            zomato_search: "https://wheresgood.food",
+            tripadvisor_search: "https://wheresgood.food",
+            foursquare_search: "https://wheresgood.food",
+            resy_search: "https://wheresgood.food",
+            broadsheet_search: "https://wheresgood.food",
+            goodfood_search: "https://wheresgood.food",
+            timeout_search: "https://wheresgood.food",
+            concrete_playground_search: "https://wheresgood.food",
+            ubereats_search: "https://wheresgood.food",
+            doordash_search: "https://wheresgood.food",
+            uber_ride: "https://wheresgood.food",
+            osm_map: "https://wheresgood.food"
+          }
+        }))
+    : [];
+
+  const listMatchedVenues: Venue[] = matchedList
+    ? [
+        ...matchedList.venueIds
+          .map((id) => allDining.find((v) => v.id === id))
+          .filter((v): v is Venue => Boolean(v)),
+        ...listCustomVenues
+      ]
+    : [];
 
   // Anchor resolution priority:
   // 1. Focused ?venue=<id>
-  // 2. Explicit ?lat & ?lng (Share Near Me link)
-  // 3. Explicit ?area=<neighborhood> centroid
-  // 4. Vercel IP geolocation if request is inside active city bounds
-  // 5. Default city hub anchor
+  // 2. Shared ?list=<id> centroid
+  // 3. Explicit ?lat & ?lng (Share Near Me link)
+  // 4. Explicit ?area=<neighborhood> centroid
+  // 5. Vercel IP geolocation if request is inside active city bounds
+  // 6. Default city hub anchor
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
   const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
   const hasCityIp =
     !matchedVenue &&
+    !matchedList &&
     !hasExplicitGps &&
     !areaParam &&
     ipLat.isCustom &&
@@ -434,7 +523,15 @@ export async function GET(req: NextRequest) {
   }
 
   let resolvedArea = areaParam;
-  if (!hasExplicitGps && areaParam) {
+  if (matchedList && listMatchedVenues.length > 0) {
+    anchorLat =
+      listMatchedVenues.reduce((acc, v) => acc + v.lat, 0) /
+      listMatchedVenues.length;
+    anchorLng =
+      listMatchedVenues.reduce((acc, v) => acc + v.lng, 0) /
+      listMatchedVenues.length;
+    resolvedArea = listMatchedVenues[0].neighborhood;
+  } else if (!hasExplicitGps && areaParam) {
     const areaMatches = dining.filter(
       (v) => v.neighborhood.toLowerCase() === areaParam.toLowerCase()
     );
@@ -474,9 +571,16 @@ export async function GET(req: NextRequest) {
     ? enriched.find((e) => e.venue.id === matchedVenue.id)
     : undefined;
 
-  // Apply validated cuisine or creator filter
+  // Apply validated list, cuisine, or creator filter
   let pool = enriched;
-  if (matchedCuisine) {
+  if (matchedList && listMatchedVenues.length > 0) {
+    pool = listMatchedVenues.map((v) => ({
+      venue: v,
+      open: getCityOpenStatus(v),
+      bench: computeBench(v),
+      distKm: haversineKm(anchorLat, anchorLng, v.lat, v.lng)
+    }));
+  } else if (matchedCuisine) {
     const cLow = cuisineParam.toLowerCase();
     const filtered = enriched.filter(
       (e) =>
@@ -588,6 +692,23 @@ export async function GET(req: NextRequest) {
     headline = truncate(focused.venue.name, 34);
     subline = `${focused.venue.neighborhood} · ${focused.venue.cuisine} · Bench ${focused.bench.grade} (${focused.bench.score}/100)`;
     radarLabel = focused.venue.neighborhood.toUpperCase();
+  } else if (matchedList) {
+    const totalSpots =
+      matchedList.venueIds.length + matchedList.customPlaces.length;
+    headline = truncate(matchedList.title, 34);
+    subline = [
+      `Curated by ${matchedList.authorHandle}`,
+      `${totalSpots} spots`,
+      matchedList.attachedVideos.length > 0
+        ? `${matchedList.attachedVideos.length} reels`
+        : "",
+      matchedList.exportCount > 0
+        ? `${matchedList.exportCount} Maps exports`
+        : ""
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    radarLabel = "CURATED LIST";
   } else if (isBarMode) {
     headline =
       openCountNow > 0

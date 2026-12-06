@@ -1405,7 +1405,7 @@ export function SocialImportModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Sync TikTok or Instagram Save"
+      aria-label="Sync TikTok, Instagram Reel, or YouTube Short"
     >
       <div
         className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
@@ -1417,7 +1417,7 @@ export function SocialImportModal({
               Rodeo / Corner Style Import
             </span>
             <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Drop a Reel, TikTok, X, YouTube or Maps Pin
+              Drop a Reel, TikTok, X, YouTube Short or Maps Pin
             </h2>
           </div>
           <button
@@ -1452,7 +1452,7 @@ export function SocialImportModal({
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onFocus={handleFieldFocus}
-                placeholder="https://www.tiktok.com/... or maps.app.goo.gl/... or yelp.com.au/biz/..."
+                placeholder="https://www.tiktok.com/... or youtube.com/shorts/... or maps.app.goo.gl/..."
                 className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
               />
               <button

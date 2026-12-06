@@ -13,6 +13,10 @@ import {
 import type { CityAtlasBundle } from "@/lib/venues-data";
 import type {
   BusinessStatus,
+  ListAttachedVideo,
+  ListCustomPlace,
+  ListExportFormat,
+  ListExportStat,
   LiveWaitSummary,
   MeetupItem,
   SeatRsvpStatus,
@@ -133,6 +137,19 @@ export interface ConvexRuntimeBridge {
   liveCommunityVenuesByCity: Record<CitySlug, CommunityVenueRow[]>;
   liveVenueStatuses: LiveVenueStatusRow[];
   liveVenueIntegrations: LiveVenueIntegrationsBundle;
+  liveListExportStats: Record<string, ListExportStat>;
+  resolvedSharedList: UserListItem | null;
+  onSharedListIdChange: (listId: string | null) => void;
+  onRecordListExport: (args: {
+    listKey: string;
+    format: ListExportFormat;
+    clientSessionKey?: string;
+  }) => Promise<{
+    tracked: boolean;
+    throttled: boolean;
+    exportCount: number;
+    lastExportedAt?: number;
+  }>;
   liveVenueMedia: ConvexVenueMediaRecord[];
   liveReviewStats: Record<string, VenueReviewStats>;
   liveVenueReviews: { venueId: string | null; items: UserVenueReview[] };
@@ -197,8 +214,45 @@ export interface ConvexRuntimeBridge {
     authorName: string;
     authorHandle: string;
     venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
     isPublic: boolean;
+    collaborative?: boolean;
   }) => Promise<void>;
+  onUpdateList: (list: {
+    listId: string;
+    title: string;
+    description: string;
+    venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
+    isPublic: boolean;
+    collaborative?: boolean;
+  }) => Promise<void>;
+  onDeleteList: (listId: string) => Promise<void>;
+  onManageListCollab: (args: {
+    listId: string;
+    action: "enable" | "disable" | "rotate_invite";
+  }) => Promise<{ collaborative: boolean; inviteCode?: string }>;
+  onJoinCollaborativeList: (args: {
+    listId: string;
+    inviteCode: string;
+  }) => Promise<{
+    joined: boolean;
+    alreadyOwner?: boolean;
+    alreadyMember?: boolean;
+    listTitle?: string;
+  }>;
+  onRemoveListCollaborator: (args: {
+    listId: string;
+    handle?: string;
+  }) => Promise<{ removed: boolean }>;
+  onAddSpotToList: (args: {
+    listId: string;
+    venueId?: string;
+    customPlace?: ListCustomPlace;
+    attachedVideo?: ListAttachedVideo;
+  }) => Promise<{ added: boolean; spotCount: number }>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
   onUpdateMeetup: (args: {
@@ -439,6 +493,52 @@ function CommunityVenuesProbe({
   return null;
 }
 
+function ListExportStatsProbe({
+  onChange
+}: {
+  onChange: (stats: Record<string, ListExportStat>) => void;
+}) {
+  const data = useQuery(api.social.listExportStats);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as Record<string, ListExportStat>);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function SharedPublicListProbe({
+  listId,
+  alreadyLoaded,
+  onResolved
+}: {
+  listId: string | null;
+  alreadyLoaded: boolean;
+  onResolved: (list: UserListItem | null) => void;
+}) {
+  const shouldFetch = Boolean(
+    listId &&
+      !listId.startsWith("seed-") &&
+      !listId.startsWith("local-") &&
+      !listId.startsWith("list-") &&
+      !alreadyLoaded
+  );
+  const data = useQuery(
+    api.social.getPublicListById,
+    shouldFetch && listId ? { listId } : "skip"
+  );
+  useEffect(() => {
+    if (!shouldFetch) {
+      onResolved(null);
+      return;
+    }
+    if (data !== undefined) {
+      onResolved((data as UserListItem | null) ?? null);
+    }
+  }, [shouldFetch, data, onResolved]);
+  return null;
+}
+
 function VenueReviewStatsProbe({
   onChange
 }: {
@@ -620,6 +720,12 @@ function ConvexConnectedShell(props: ShellProps) {
   const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
+  const [liveListExportStats, setLiveListExportStats] = useState<
+    Record<string, ListExportStat>
+  >({});
+  const [sharedListId, setSharedListId] = useState<string | null>(null);
+  const [resolvedSharedList, setResolvedSharedList] =
+    useState<UserListItem | null>(null);
   const [liveMelbourneCommunityVenues, setLiveMelbourneCommunityVenues] =
     useState<CommunityVenueRow[]>([]);
   const [liveVenueStatuses, setLiveVenueStatuses] = useState<
@@ -645,6 +751,10 @@ function ConvexConnectedShell(props: ShellProps) {
   const [liveWaitByVenue, setLiveWaitByVenue] = useState<
     Record<string, LiveWaitSummary>
   >({});
+
+  const handleSharedListResolved = useCallback((item: UserListItem | null) => {
+    setResolvedSharedList(item);
+  }, []);
 
   const handleSelectActiveVenue = useCallback((venueId: string | null) => {
     setActiveVenueId(venueId);
@@ -728,6 +838,12 @@ function ConvexConnectedShell(props: ShellProps) {
   );
   const recordVenueIntentMut = useMutation(api.social.recordVenueIntent);
   const createListMut = useMutation(api.social.createUserList);
+  const updateListMut = useMutation(api.social.updateUserList);
+  const deleteListMut = useMutation(api.social.deleteUserList);
+  const manageListCollabMut = useMutation(api.social.manageListCollaboration);
+  const joinCollabListMut = useMutation(api.social.joinCollaborativeList);
+  const removeListCollabMut = useMutation(api.social.removeListCollaborator);
+  const addSpotToListMut = useMutation(api.social.addSpotToCollaborativeList);
   const toggleVenueInListMut = useMutation(api.social.toggleVenueInList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
@@ -746,6 +862,7 @@ function ConvexConnectedShell(props: ShellProps) {
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
+  const recordListExportMut = useMutation(api.social.recordListExport);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
   const savePushSubMut = useMutation(api.push.saveSubscription);
   const removePushSubMut = useMutation(api.push.removeSubscription);
@@ -831,6 +948,20 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     liveVenueStatuses,
     liveVenueIntegrations,
+    liveListExportStats,
+    resolvedSharedList,
+    onSharedListIdChange: setSharedListId,
+    onRecordListExport: async (args) => {
+      try {
+        return await recordListExportMut(args);
+      } catch {
+        return {
+          tracked: false,
+          throttled: false,
+          exportCount: 0
+        };
+      }
+    },
     liveVenueMedia,
     liveReviewStats,
     liveVenueReviews,
@@ -973,6 +1104,41 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     onCreateList: async (list) => {
       await createListMut(list);
+    },
+    onUpdateList: async (list) => {
+      await updateListMut({
+        ...list,
+        listId: list.listId as Id<"userLists">
+      });
+    },
+    onDeleteList: async (listId) => {
+      await deleteListMut({ listId: listId as Id<"userLists"> });
+    },
+    onManageListCollab: async ({ listId, action }) => {
+      return await manageListCollabMut({
+        listId: listId as Id<"userLists">,
+        action
+      });
+    },
+    onJoinCollaborativeList: async ({ listId, inviteCode }) => {
+      return await joinCollabListMut({
+        listId: listId as Id<"userLists">,
+        inviteCode
+      });
+    },
+    onRemoveListCollaborator: async ({ listId, handle }) => {
+      return await removeListCollabMut({
+        listId: listId as Id<"userLists">,
+        ...(handle ? { handle } : {})
+      });
+    },
+    onAddSpotToList: async ({ listId, venueId, customPlace, attachedVideo }) => {
+      return await addSpotToListMut({
+        listId: listId as Id<"userLists">,
+        ...(venueId ? { venueId } : {}),
+        ...(customPlace ? { customPlace } : {}),
+        ...(attachedVideo ? { attachedVideo } : {})
+      });
     },
     onUpvoteList: async (listId) => {
       await upvoteListMut({ listId: listId as Id<"userLists"> });
@@ -1291,6 +1457,20 @@ function ConvexConnectedShell(props: ShellProps) {
         onErrorReset={resetLiveVenueIntegrations}
       >
         <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="social:listExportStats">
+        <ListExportStatsProbe onChange={setLiveListExportStats} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="social:getPublicListById">
+        <SharedPublicListProbe
+          listId={sharedListId}
+          alreadyLoaded={Boolean(
+            sharedListId &&
+              Array.isArray(liveLists) &&
+              liveLists.some((l) => l.id === sharedListId)
+          )}
+          onResolved={handleSharedListResolved}
+        />
       </QueryErrorBoundary>
       <QueryErrorBoundary
         label="social:listAllVenueMedia"

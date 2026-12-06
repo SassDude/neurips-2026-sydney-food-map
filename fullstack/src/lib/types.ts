@@ -44,6 +44,7 @@ export interface VenueYouTubeVideo {
   url: string;
   embedUrl: string;
   thumbnailUrl: string;
+  isShort?: boolean;
 }
 
 export interface ConvexVenueMediaRecord {
@@ -572,6 +573,68 @@ export interface TriedEntry {
   triedAtLabel: string;
 }
 
+export type ListPlaceSourcePlatform =
+  | "manual"
+  | "csv"
+  | "google_maps"
+  | "tiktok"
+  | "instagram"
+  | "youtube";
+
+export interface ListCustomPlace {
+  id: string;
+  name: string;
+  neighborhood?: string;
+  cuisine?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  note?: string;
+  sourceUrl?: string;
+  sourcePlatform?: ListPlaceSourcePlatform;
+}
+
+export type ListExportFormat =
+  | "kml"
+  | "csv"
+  | "google_maps_route"
+  | "google_maps_links";
+
+export interface ListExportStat {
+  exportCount: number;
+  lastExportedAt?: number;
+  lastExportedLabel?: string;
+}
+
+export interface ListExportLogEntry {
+  id: string;
+  listId: string;
+  listTitle: string;
+  format: ListExportFormat;
+  spotCount: number;
+  exportedAt: number;
+  exportedAtLabel: string;
+}
+
+export interface ListAttachedVideo {
+  venueId?: string;
+  placeName: string;
+  platform: "tiktok" | "instagram" | "youtube";
+  externalId: string;
+  url: string;
+  embedUrl: string;
+  author?: string;
+  caption?: string;
+  thumbnailUrl?: string;
+}
+
+export interface ListCollaborator {
+  handle: string;
+  displayName: string;
+  role: "editor";
+  joinedAtLabel: string;
+}
+
 export interface UserListItem {
   id: string;
   city?: CitySlug;
@@ -580,11 +643,24 @@ export interface UserListItem {
   authorName: string;
   authorHandle: string;
   venueIds: string[];
+  customPlaces?: ListCustomPlace[];
+  attachedVideos?: ListAttachedVideo[];
   isPublic: boolean;
+  isOwner?: boolean;
+  canEdit?: boolean;
+  isCollaborator?: boolean;
+  collaborative?: boolean;
+  inviteCode?: string;
+  collaborators?: ListCollaborator[];
+  lastEditedByHandle?: string;
+  lastEditedAtLabel?: string;
   upvotes: number;
   upvotedByMe?: boolean;
-  isOwner?: boolean;
+  createdAt?: number;
   createdAtLabel: string;
+  exportCount?: number;
+  lastExportedAt?: number;
+  lastExportedLabel?: string;
 }
 
 export interface FilterState {

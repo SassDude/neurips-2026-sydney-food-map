@@ -27,6 +27,7 @@ export interface ParsedSocialApiResponse {
   reelShortcode?: string;
   instagramKind?: "reel" | "post";
   youtubeVideoId?: string;
+  isShort?: boolean;
   isCollection?: boolean;
   collectionOwner?: string;
   collectionName?: string;
@@ -195,7 +196,8 @@ export function buildMediaEmbedFromParsed(
       embedUrl: data.embedUrl,
       thumbnailUrl:
         data.thumbnailUrl ||
-        `https://i.ytimg.com/vi/${data.youtubeVideoId}/hqdefault.jpg`
+        `https://i.ytimg.com/vi/${data.youtubeVideoId}/hqdefault.jpg`,
+      ...(data.isShort ? { isShort: true } : {})
     };
   }
   return embed;

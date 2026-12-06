@@ -48,6 +48,7 @@ export interface ParsedSocialResult {
   platform: SocialPlatform | DiningPlatform | "maps" | "web" | "place";
   sourceUrl?: string;
   videoId?: string;
+  isShort?: boolean;
   reelShortcode?: string;
   instagramKind?: "reel" | "post";
   youtubeVideoId?: string;
@@ -103,6 +104,7 @@ const youtubeCache = new Map<
   CacheEntry<{
     caption?: string;
     authorName?: string;
+    isShort?: boolean;
   }>
 >();
 
@@ -115,7 +117,6 @@ const xCache = new Map<
 >();
 
 const redirectCache = new Map<string, CacheEntry<string>>();
-
 const photonCache = new Map<
   string,
   CacheEntry<ParsedSocialResult["geocodedCandidate"] | null>
@@ -263,7 +264,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please paste a valid TikTok, Instagram, X, YouTube, Maps, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare link, or enter a venue name."
+            "Please paste a valid TikTok, Instagram, X, YouTube Shorts, Maps, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare link, or enter a venue name."
         },
         { status: 400 }
       );
@@ -450,15 +451,14 @@ export async function POST(request: Request) {
     } else if (post?.platform === "youtube") {
       result.platform = "youtube";
       result.youtubeVideoId = post.videoId;
-      result.sourceUrl = post.sourceUrl;
       result.embedUrl = post.embedUrl;
       result.thumbnailUrl = post.thumbnailUrl;
 
-      let ytMeta = getBoundedCache(youtubeCache, post.sourceUrl);
+      let ytMeta = getBoundedCache(youtubeCache, post.oembedTargetUrl);
       if (!ytMeta) {
         try {
           const ytResp = await fetch(
-            `https://www.youtube.com/oembed?url=${encodeURIComponent(post.sourceUrl)}&format=json`,
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(post.oembedTargetUrl)}&format=json`,
             {
               headers: { "User-Agent": "SydneyTableBot/1.0" },
               signal: AbortSignal.timeout(5000)
@@ -472,24 +472,46 @@ export async function POST(request: Request) {
             const ytJson = JSON.parse(ytText) as {
               title?: string;
               author_name?: string;
+              width?: number;
+              height?: number;
             };
+            const ytTitle =
+              typeof ytJson.title === "string"
+                ? ytJson.title.slice(0, 300)
+                : undefined;
+            const portrait =
+              Number(ytJson.height) > 0 &&
+              Number(ytJson.width) > 0 &&
+              Number(ytJson.height) > Number(ytJson.width);
             ytMeta = {
-              caption:
-                typeof ytJson.title === "string"
-                  ? ytJson.title.slice(0, 300)
-                  : undefined,
+              caption: ytTitle,
               authorName:
                 typeof ytJson.author_name === "string"
                   ? ytJson.author_name.slice(0, 80)
-                  : undefined
+                  : undefined,
+              isShort: Boolean(
+                post.isShort ||
+                  portrait ||
+                  (ytTitle && /#shorts?\b/i.test(ytTitle))
+              )
             };
-            setBoundedCache(youtubeCache, post.sourceUrl, ytMeta);
+            setBoundedCache(youtubeCache, post.oembedTargetUrl, ytMeta);
           }
         } catch {
           // Non-fatal YouTube oEmbed lookup
         }
       }
-      result.caption = ytMeta?.caption || fallbackHint;
+      const resolvedCaption = ytMeta?.caption || fallbackHint;
+      const finalIsShort = Boolean(
+        post.isShort ||
+          ytMeta?.isShort ||
+          (resolvedCaption && /#shorts?\b/i.test(resolvedCaption))
+      );
+      result.isShort = finalIsShort;
+      result.sourceUrl = finalIsShort
+        ? `https://www.youtube.com/shorts/${post.videoId}`
+        : post.sourceUrl;
+      result.caption = resolvedCaption;
       result.authorName = ytMeta?.authorName;
     } else if (post?.platform === "x") {
       result.platform = "x";

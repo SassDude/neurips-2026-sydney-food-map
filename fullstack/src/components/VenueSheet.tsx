@@ -894,13 +894,18 @@ export function VenueSheet({
               embedUrl: data.embedUrl,
               thumbnailUrl:
                 data.thumbnailUrl ||
-                `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
+                `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
+              ...(data.isShort ? { isShort: true } : {})
             }
           ]
         });
         setSocialUrl("");
         setMediaFilter("all");
-        setEmbedMessage("YouTube video embedded right on this venue card.");
+        setEmbedMessage(
+          data.isShort
+            ? "YouTube Short embedded right on this venue card."
+            : "YouTube video embedded right on this venue card."
+        );
       } else if (data.reelShortcode && data.embedUrl) {
         const kind = data.instagramKind === "post" ? "post" : "reel";
         onAttachMedia(venue.id, {
@@ -2956,34 +2961,59 @@ export function VenueSheet({
 
                   {showYt && safeYt.length > 0 && (
                     <div className="space-y-3">
-                      {safeYt.map((v) => (
-                        <div
-                          key={v.videoId}
-                          className="overflow-hidden rounded-xl border border-line bg-ink"
-                        >
-                          <iframe
-                            src={v.embedUrl}
-                            title={v.title}
-                            loading="lazy"
-                            sandbox="allow-scripts allow-same-origin allow-presentation"
-                            referrerPolicy="strict-origin-when-cross-origin"
-                            className="w-full aspect-video"
-                            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                          />
-                          <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-ink truncate">
-                              <span className="rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-ink shrink-0">
-                                YouTube
+                      {safeYt.map((v) => {
+                        const isShort = Boolean(
+                          v.isShort ||
+                            v.url.includes("/shorts/") ||
+                            /#shorts?\b/i.test(v.title)
+                        );
+                        return (
+                          <div
+                            key={v.videoId}
+                            className="overflow-hidden rounded-xl border border-line bg-ink"
+                          >
+                            <div
+                              className={
+                                isShort
+                                  ? "bg-black flex justify-center py-2"
+                                  : "bg-black"
+                              }
+                            >
+                              <iframe
+                                src={v.embedUrl}
+                                title={v.title}
+                                loading="lazy"
+                                sandbox="allow-scripts allow-same-origin allow-presentation"
+                                referrerPolicy="strict-origin-when-cross-origin"
+                                className={
+                                  isShort
+                                    ? "w-full max-w-[300px] aspect-[9/16] rounded-lg"
+                                    : "w-full aspect-video"
+                                }
+                                allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                              />
+                            </div>
+                            <div className="bg-surface px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-ink truncate">
+                                <span
+                                  className={
+                                    isShort
+                                      ? "shrink-0 rounded-full bg-accent-soft border border-accent/25 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-accent-ink"
+                                      : "rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-ink shrink-0"
+                                  }
+                                >
+                                  {isShort ? "YT Short" : "YouTube"}
+                                </span>
+                                <span className="truncate">{v.title}</span>
                               </span>
-                              <span className="truncate">{v.title}</span>
-                            </span>
-                            <span className="text-muted shrink-0">
-                              {v.author}
-                            </span>
+                              <span className="text-muted shrink-0">
+                                {v.author}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </>
@@ -2992,7 +3022,7 @@ export function VenueSheet({
 
             <form onSubmit={handleEmbedSubmit} className="space-y-2 pt-1">
               <label className="block text-[11px] font-semibold text-ink">
-                Add a TikTok, Instagram Reel / Post, or YouTube video for{" "}
+                Add a TikTok, Instagram Reel / Post, or YouTube Short for{" "}
                 {venue.name}
               </label>
               <div className="flex gap-2">
@@ -3000,7 +3030,7 @@ export function VenueSheet({
                   type="url"
                   value={socialUrl}
                   onChange={(e) => setSocialUrl(e.target.value)}
-                  placeholder="https://tiktok.com/@.../video/... or instagram.com/reel/... or /p/..."
+                  placeholder="https://youtube.com/shorts/... or tiktok.com/... or instagram.com/reel/..."
                   className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
                 />
                 <button

@@ -3,11 +3,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
+  ListAttachedVideo,
+  ListCustomPlace,
+  ListExportFormat,
+  ListExportLogEntry,
   TriedEntry,
   UserListItem,
   Venue,
   VenueIntentItem,
   VenueReviewStats,
+  VenueYouTubeVideo,
   WouldReturnChoice
 } from "@/lib/types";
 import type { TasteProfile } from "@/lib/taste";
@@ -21,6 +26,9 @@ import {
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
 import { isSafeHttpUrl, isSafeReviewPhotoUrl } from "@/lib/url-safety";
 import { CameraIcon, CuisineIcon, StarIcon } from "./CuisineIcon";
+import { ListBuilder } from "./ListBuilder";
+import { ListExportModal } from "./ListExportModal";
+import { WatchListModal } from "./WatchListModal";
 
 export function BenchView({
   cityName = "Sydney",
@@ -312,6 +320,10 @@ export function ListsView({
   savedIds,
   triedMap,
   lists,
+  exportHistory,
+  sharedListId,
+  autoWatchSharedList,
+  onDismissSharedList,
   intents = [],
   radarActive = false,
   radarStatus = null,
@@ -329,18 +341,38 @@ export function ListsView({
   onUpdateTriedQuick,
   onToggleVenueInList,
   onCreateList,
+  onUpdateList,
+  onDeleteList,
   onUpvoteList,
+  onTrackListExport,
+  onShareList,
+  onAttachVenueYoutube,
+  onToggleSave,
+  onToggleTried,
   onOpenVenue,
+  onOpenCustomPlace,
   onHostTable,
   onViewListOnMap,
   onViewAllVisitedOnMap,
-  userDisplayName
+  userDisplayName,
+  calendarEvents = [],
+  onOpenCalendarSync,
+  onOpenCollabList,
+  pendingJoinInvite,
+  onAcceptJoinInvite,
+  onDismissJoinInvite,
+  externalEditList,
+  onConsumeExternalEdit
 }: {
   cityName?: string;
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
   lists: UserListItem[];
+  exportHistory: ListExportLogEntry[];
+  sharedListId?: string | null;
+  autoWatchSharedList?: boolean;
+  onDismissSharedList?: () => void;
   intents?: VenueIntentItem[];
   radarActive?: boolean;
   radarStatus?: string | null;
@@ -376,22 +408,85 @@ export function ListsView({
     title: string;
     description: string;
     venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
     isPublic: boolean;
+    collaborative?: boolean;
   }) => Promise<boolean> | boolean | void;
+  onUpdateList?: (
+    listId: string,
+    list: {
+      title: string;
+      description: string;
+      venueIds: string[];
+      customPlaces: ListCustomPlace[];
+      attachedVideos: ListAttachedVideo[];
+      isPublic: boolean;
+      collaborative: boolean;
+    }
+  ) => Promise<boolean> | boolean | void;
+  onDeleteList?: (listId: string) => Promise<boolean> | boolean | void;
   onUpvoteList: (listId: string) => void;
+  onTrackListExport: (
+    list: UserListItem,
+    format: ListExportFormat,
+    spotCount: number
+  ) => Promise<void> | void;
+  onShareList?: (list: UserListItem) => void;
+  onAttachVenueYoutube?: (
+    venueId: string,
+    videos: VenueYouTubeVideo[]
+  ) => void;
+  onToggleSave?: (venueId: string) => void;
+  onToggleTried?: (venueId: string) => void;
   onOpenVenue: (v: Venue) => void;
+  onOpenCustomPlace?: (place: ListCustomPlace, authorName: string) => void;
   onHostTable?: (v: Venue) => void;
-  onViewListOnMap: (venueIds: string[]) => void;
+  onViewListOnMap: (
+    venueIds: string[],
+    customPlaces?: ListCustomPlace[]
+  ) => void;
   onViewAllVisitedOnMap?: (venueIds: string[]) => void;
   userDisplayName: string;
+  calendarEvents?: CalendarBusyEvent[];
+  onOpenCalendarSync?: () => void;
+  onOpenCollabList?: (list: UserListItem) => void;
+  pendingJoinInvite?: { listId: string; inviteCode: string } | null;
+  onAcceptJoinInvite?: () => Promise<void> | void;
+  onDismissJoinInvite?: () => void;
+  externalEditList?: UserListItem | null;
+  onConsumeExternalEdit?: () => void;
 }) {
-  const [showBuilder, setShowBuilder] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [isPublic, setIsPublic] = useState(true);
-  const [pickedIds, setPickedIds] = useState<string[]>([]);
-  const [pickSearch, setPickSearch] = useState("");
-  const [formErr, setFormErr] = useState<string | null>(null);
+  const [builderSession, setBuilderSession] = useState<{
+    mode: "create" | "edit" | "fork";
+    list?: UserListItem;
+  } | null>(null);
+  const [joiningInvite, setJoiningInvite] = useState(false);
+
+  useEffect(() => {
+    if (externalEditList) {
+      setBuilderSession({ mode: "edit", list: externalEditList });
+      onConsumeExternalEdit?.();
+    }
+  }, [externalEditList, onConsumeExternalEdit]);
+  const [exportTargetId, setExportTargetId] = useState<string | null>(null);
+  const [exportModalTab, setExportModalTab] = useState<"export" | "itinerary">(
+    "export"
+  );
+  const [watchTargetId, setWatchTargetId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<"upvotes" | "most_exported" | "newest">(
+    "upvotes"
+  );
+  const autoWatchAppliedRef = useRef<string | null>(null);
+
+  const openExportModal = (
+    listId: string,
+    initialTab: "export" | "itinerary" = "export"
+  ) => {
+    setExportModalTab(initialTab);
+    setExportTargetId(listId);
+  };
   const [visitFilter, setVisitFilter] = useState<
     "all" | "yes" | "maybe" | "no" | "gps" | "converted"
   >("all");
@@ -524,49 +619,93 @@ export function ListsView({
     });
   }, [triedEntries, visitFilter, crewFilter, conversion.convertedVenueIds]);
 
-  const searchableVenues = useMemo(() => {
-    const q = pickSearch.trim().toLowerCase();
-    return venues
-      .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
-      .filter(
-        (v) =>
-          !q ||
-          v.name.toLowerCase().includes(q) ||
-          v.neighborhood.toLowerCase().includes(q)
-      )
-      .slice(0, 24);
-  }, [venues, pickSearch]);
-
-  const togglePick = (id: string) => {
-    setFormErr(null);
-    setPickedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  const savedAdHocList = useMemo<UserListItem | null>(() => {
+    if (savedIds.size === 0) return null;
+    const savedLogs = exportHistory.filter(
+      (e) => e.listId === "saved-want-to-try"
     );
-  };
+    return {
+      id: "saved-want-to-try",
+      title: "Saved Want-to-Try",
+      description: "Your saved Sydney spots from wheresgood.food.",
+      authorName: userDisplayName || "Sydney Diner",
+      authorHandle: "@you",
+      venueIds: Array.from(savedIds),
+      isPublic: false,
+      upvotes: 0,
+      createdAtLabel: "Saved",
+      exportCount: savedLogs.length,
+      ...(savedLogs[0]
+        ? {
+            lastExportedAt: savedLogs[0].exportedAt,
+            lastExportedLabel: savedLogs[0].exportedAtLabel
+          }
+        : {})
+    };
+  }, [savedIds, userDisplayName, exportHistory]);
 
-  const handlePublish = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || pickedIds.length === 0) {
-      setFormErr("Enter a title and pick at least 1 restaurant below.");
-      return;
+  const exportTarget =
+    exportTargetId === "saved-want-to-try"
+      ? savedAdHocList
+      : lists.find((l) => l.id === exportTargetId) ?? null;
+
+  const sharedList = useMemo(
+    () =>
+      sharedListId
+        ? lists.find((l) => l.id === sharedListId) ?? null
+        : null,
+    [lists, sharedListId]
+  );
+
+  useEffect(() => {
+    if (
+      autoWatchSharedList &&
+      sharedList &&
+      autoWatchAppliedRef.current !== sharedList.id
+    ) {
+      autoWatchAppliedRef.current = sharedList.id;
+      setWatchTargetId(sharedList.id);
     }
-    setFormErr(null);
-    const res = await onCreateList({
-      title: title.trim(),
-      description:
-        description.trim() ||
-        `Curated ${cityName} food list by ${userDisplayName || "a diner"}.`,
-      venueIds: pickedIds,
-      isPublic
-    });
-    if (res === false) {
-      return;
+  }, [autoWatchSharedList, sharedList]);
+
+  const watchTarget =
+    watchTargetId === "saved-want-to-try"
+      ? savedAdHocList
+      : lists.find((l) => l.id === watchTargetId) ?? null;
+
+  const sortedLists = useMemo(() => {
+    const copy = [...lists];
+    if (sortBy === "most_exported") {
+      copy.sort(
+        (a, b) =>
+          (b.exportCount ?? 0) - (a.exportCount ?? 0) || b.upvotes - a.upvotes
+      );
+    } else if (sortBy === "newest") {
+      copy.sort(
+        (a, b) =>
+          (b.createdAt ?? 0) - (a.createdAt ?? 0) || b.upvotes - a.upvotes
+      );
+    } else {
+      copy.sort(
+        (a, b) =>
+          b.upvotes - a.upvotes || (b.exportCount ?? 0) - (a.exportCount ?? 0)
+      );
     }
-    setTitle("");
-    setDescription("");
-    setPickedIds([]);
-    setShowBuilder(false);
-  };
+    return copy;
+  }, [lists, sortBy]);
+
+  const trendingIds = useMemo(() => {
+    const ranked = lists
+      .filter((l) => (l.exportCount ?? 0) >= 3 || l.upvotes >= 10)
+      .sort(
+        (a, b) =>
+          (b.exportCount ?? 0) * 2 +
+          b.upvotes -
+          ((a.exportCount ?? 0) * 2 + a.upvotes)
+      )
+      .slice(0, 2);
+    return new Set(ranked.map((l) => l.id));
+  }, [lists]);
 
   const handleCreateQuickList = async (venueIdsToAdd: string[]) => {
     if (venueIdsToAdd.length === 0) return;
@@ -754,21 +893,47 @@ export function ListsView({
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Keep private revisit lists or publish recommendations.
+              Import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (pickedIds.length === 0 && savedIds.size > 0) {
-                setPickedIds(Array.from(savedIds).slice(0, 8));
+          <div className="space-y-1.5">
+            {savedIds.size > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setWatchTargetId("saved-want-to-try")}
+                  className="btn-press rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-[10.5px] font-semibold text-accent-ink hover:border-accent"
+                >
+                  ▶ Watch Saved
+                </button>
+                {savedIds.size >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => openExportModal("saved-want-to-try", "itinerary")}
+                    className="btn-press rounded-lg border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                  >
+                    Plan Days
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openExportModal("saved-want-to-try", "export")}
+                  className="btn-press rounded-lg border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                >
+                  Export Saved
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setBuilderSession((prev) => (prev ? null : { mode: "create" }))
               }
-              setShowBuilder((v) => !v);
-            }}
-            className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
-          >
-            {showBuilder ? "Close List Builder" : "+ Create New List"}
-          </button>
+              className="btn-press w-full rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+            >
+              {builderSession ? "Close List Builder" : "+ Create New List"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -873,112 +1038,169 @@ export function ListsView({
         </div>
       )}
 
-      {showBuilder && (
-        <form
-          onSubmit={handlePublish}
-          className="anim-arc-in rounded-2xl border border-line-strong bg-surface p-5 shadow-card space-y-4"
+      {builderSession && (
+        <ListBuilder
+          venues={venues}
+          savedIds={savedIds}
+          triedMap={triedMap}
+          userDisplayName={userDisplayName}
+          mode={builderSession.mode}
+          initialList={builderSession.list ?? null}
+          onCreateList={async (payload) => {
+            if (
+              builderSession.mode === "edit" &&
+              builderSession.list &&
+              onUpdateList
+            ) {
+              return onUpdateList(builderSession.list.id, payload);
+            }
+            return onCreateList(payload);
+          }}
+          onClose={() => setBuilderSession(null)}
+        />
+      )}
+
+      {pendingJoinInvite && (
+        <section
+          aria-label="Collaborative list invitation"
+          className="rounded-2xl border-2 border-matcha bg-matcha-soft/75 p-4 sm:p-5 shadow-card flex flex-wrap items-center justify-between gap-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-matcha px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+              👥 Collaborative Invite
+            </div>
             <h3 className="font-display text-base font-bold text-ink">
-              Create &amp; Publish a Custom Food List
+              {sharedList
+                ? `You've been invited to co-edit "${sharedList.title}"`
+                : "You've been invited to co-edit a collaborative food list"}
             </h3>
-            <div className="inline-flex rounded-full bg-subtle p-1 border border-line text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setIsPublic(true)}
-                className={`rounded-full px-3 py-1 transition ${
-                  isPublic ? "bg-ink text-white" : "text-muted"
-                }`}
-              >
-                Public (Upvotable)
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsPublic(false)}
-                className={`rounded-full px-3 py-1 transition ${
-                  !isPublic ? "bg-ink text-white" : "text-muted"
-                }`}
-              >
-                Private (Only You)
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="List title (e.g. Best Post-Poster Late Bites Near ICC)"
-              className="rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink"
-            />
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short description / vibe"
-              className="rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-ink">
-                Pick spots ({pickedIds.length} selected)
-              </span>
-              <input
-                type="search"
-                value={pickSearch}
-                onChange={(e) => setPickSearch(e.target.value)}
-                placeholder="Filter venues..."
-                className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs"
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-1">
-              {searchableVenues.map((v) => {
-                const picked = pickedIds.includes(v.id);
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => togglePick(v.id)}
-                    className={`btn-press rounded-full px-3 py-1 text-xs font-medium border ${
-                      picked
-                        ? "bg-accent text-white border-accent"
-                        : "bg-subtle text-ink border-line hover:border-ink"
-                    }`}
-                  >
-                    {picked ? "✓ " : "+ "}
-                    {v.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {formErr && (
-            <p className="rounded-xl bg-accent-soft border border-accent/25 px-3 py-2 text-xs font-semibold text-accent-ink">
-              {formErr}
+            <p className="text-xs text-muted">
+              {sharedList
+                ? `Created by ${sharedList.authorHandle} · Join to add & curate spots together.`
+                : "Accept the invite to join as a co-editor and collaborate on spots together."}
             </p>
-          )}
-
-          <div className="flex justify-end gap-2">
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setShowBuilder(false)}
-              className="rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted"
+              disabled={joiningInvite}
+              onClick={async () => {
+                if (!onAcceptJoinInvite) return;
+                setJoiningInvite(true);
+                try {
+                  await onAcceptJoinInvite();
+                } finally {
+                  setJoiningInvite(false);
+                }
+              }}
+              className="btn-press rounded-xl bg-matcha px-4 py-2 text-xs font-bold text-white hover:bg-matcha/90 disabled:opacity-50"
             >
-              Cancel
+              {joiningInvite ? "Joining..." : "Join as Co-Editor"}
+            </button>
+            {onDismissJoinInvite && (
+              <button
+                type="button"
+                disabled={joiningInvite}
+                onClick={onDismissJoinInvite}
+                className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-muted hover:text-ink"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {sharedList && (
+        <section
+          aria-label="Shared list spotlight"
+          className="rounded-2xl border-2 border-accent/40 bg-accent-soft/35 p-4 sm:p-5 shadow-card space-y-3"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                  Shared List Spotlight
+                </span>
+                <span className="text-[11px] font-semibold text-muted">
+                  by {sharedList.authorHandle} ·{" "}
+                  {sharedList.venueIds.length +
+                    (sharedList.customPlaces?.length ?? 0)}{" "}
+                  spots
+                </span>
+              </div>
+              <h3 className="font-display text-lg font-bold text-ink">
+                {sharedList.title}
+              </h3>
+              <p className="text-xs text-muted">{sharedList.description}</p>
+            </div>
+            {onDismissSharedList && (
+              <button
+                type="button"
+                onClick={onDismissSharedList}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:text-ink"
+              >
+                Dismiss ×
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWatchTargetId(sharedList.id)}
+              className="btn-press rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+            >
+              ▶ Watch Video Tour
             </button>
             <button
-              type="submit"
-              className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white"
+              type="button"
+              onClick={() =>
+                onViewListOnMap(sharedList.venueIds, sharedList.customPlaces)
+              }
+              className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
-              {isPublic ? "Publish Public List" : "Save Private List"}
+              View{" "}
+              {sharedList.venueIds.length +
+                (sharedList.customPlaces?.length ?? 0)}{" "}
+              Spots on Map
             </button>
+            <button
+              type="button"
+              onClick={() => openExportModal(sharedList.id, "export")}
+              className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              Export to Google Maps
+            </button>
+            {sharedList.venueIds.length + (sharedList.customPlaces?.length ?? 0) >=
+              2 && (
+              <button
+                type="button"
+                onClick={() => openExportModal(sharedList.id, "itinerary")}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Plan Days
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setBuilderSession({ mode: "fork", list: sharedList })
+              }
+              className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              Remix
+            </button>
+            {onShareList && sharedList.isPublic && (
+              <button
+                type="button"
+                onClick={() => onShareList(sharedList)}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Copy Share Link
+              </button>
+            )}
           </div>
-        </form>
+        </section>
       )}
 
       {(intents.length > 0 ||
@@ -1560,86 +1782,310 @@ export function ListsView({
       )}
 
       <div className="space-y-3">
-        <h3 className="font-display text-sm font-bold text-ink">
-          Community &amp; Personal Lists ({lists.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm font-bold text-ink">
+            Community &amp; Personal Lists ({sortedLists.length})
+          </h3>
+          <div className="inline-flex flex-wrap rounded-xl bg-subtle p-1 border border-line text-[11px] font-semibold">
+            {(
+              [
+                { id: "upvotes", label: "Most Upvoted" },
+                { id: "most_exported", label: "Most Exported" },
+                { id: "newest", label: "Newest" }
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSortBy(opt.id)}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  sortBy === opt.id
+                    ? "bg-ink text-white"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {lists.map((list) => (
-            <article
-              key={list.id}
-              className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase">
-                    <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        list.isPublic
-                          ? "bg-accent-soft text-accent-ink border border-accent/25"
-                          : "bg-subtle text-muted border border-line"
-                      }`}
-                    >
-                      {list.isPublic ? "Public List" : "Private"}
-                    </span>
-                    <span className="text-muted">
-                      by {list.authorHandle} · {list.venueIds.length} spots
-                    </span>
+          {sortedLists.map((list) => {
+            const customList = list.customPlaces ?? [];
+            const totalSpots = list.venueIds.length + customList.length;
+            const isOwned =
+              Boolean(list.isOwner) ||
+              (!list.id.startsWith("seed-") && list.id.startsWith("list-"));
+            const canEdit = Boolean(list.canEdit ?? isOwned);
+            const collabCount = list.collaborators?.length ?? 0;
+            const isTrending = trendingIds.has(list.id);
+            const attachedCount = list.attachedVideos?.length ?? 0;
+            const atlasVideoCount = list.venueIds.reduce((acc, vid) => {
+              const v = venueMap.get(vid);
+              if (!v) return acc;
+              return (
+                acc +
+                v.tiktok_videos.length +
+                v.instagram_reels.length +
+                v.youtube_videos.length
+              );
+            }, 0);
+            const totalVideos = attachedCount + atlasVideoCount;
+            const visibleAtlas = list.venueIds.slice(0, 6);
+            const visibleCustom = customList.slice(
+              0,
+              Math.max(0, 6 - visibleAtlas.length)
+            );
+            const overflowCount = Math.max(
+              0,
+              totalSpots - visibleAtlas.length - visibleCustom.length
+            );
+
+            return (
+              <article
+                key={list.id}
+                className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase">
+                      <span
+                        className={`rounded-full px-2 py-0.5 ${
+                          list.isPublic
+                            ? "bg-accent-soft text-accent-ink border border-accent/25"
+                            : "bg-subtle text-muted border border-line"
+                        }`}
+                      >
+                        {list.isPublic ? "Public List" : "Private"}
+                      </span>
+                      {list.collaborative && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 tabular">
+                          👥 Collab{collabCount > 0 ? ` (${collabCount + 1})` : ""}
+                        </span>
+                      )}
+                      {isTrending && (
+                        <span className="rounded-full bg-honey-soft text-honey-ink border border-honey-border px-2 py-0.5">
+                          🔥 Trending
+                        </span>
+                      )}
+                      {customList.length > 0 && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5">
+                          +{customList.length} custom
+                        </span>
+                      )}
+                      {totalVideos > 0 && (
+                        <span className="rounded-full bg-accent-soft/80 border border-accent/25 px-2 py-0.5 text-accent-ink tabular">
+                          ▶ {totalVideos}{" "}
+                          {totalVideos === 1 ? "video" : "videos"}
+                        </span>
+                      )}
+                      {(list.exportCount ?? 0) > 0 && (
+                        <span
+                          title={
+                            list.lastExportedLabel
+                              ? `Last exported ${list.lastExportedLabel}`
+                              : undefined
+                          }
+                          className="rounded-full bg-subtle border border-line px-2 py-0.5 text-ink tabular"
+                        >
+                          ↗ {list.exportCount}{" "}
+                          {list.exportCount === 1 ? "export" : "exports"}
+                        </span>
+                      )}
+                      <span className="text-muted">
+                        by {list.authorHandle} · {totalSpots} spots
+                      </span>
+                      {list.lastEditedByHandle &&
+                        list.lastEditedByHandle !== list.authorHandle && (
+                          <span className="text-muted/85 lowercase font-medium">
+                            · edited by {list.lastEditedByHandle}
+                            {list.lastEditedAtLabel
+                              ? ` (${list.lastEditedAtLabel})`
+                              : ""}
+                          </span>
+                        )}
+                    </div>
+                    <h4 className="font-display text-base font-bold text-ink">
+                      {list.title}
+                    </h4>
+                    <p className="text-xs text-muted">{list.description}</p>
                   </div>
-                  <h4 className="font-display text-base font-bold text-ink">
-                    {list.title}
-                  </h4>
-                  <p className="text-xs text-muted">{list.description}</p>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpvoteList(list.id)}
+                    className={`btn-press shrink-0 flex flex-col items-center justify-center w-12 h-12 rounded-xl border text-xs font-extrabold ${
+                      list.upvotedByMe
+                        ? "bg-accent text-white border-accent"
+                        : "bg-subtle text-ink border-line hover:border-ink"
+                    }`}
+                    aria-label={`Upvote ${list.title}`}
+                  >
+                    <span className="leading-none text-[10px]">▲</span>
+                    <span className="tabular">{list.upvotes}</span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onUpvoteList(list.id)}
-                  className={`btn-press shrink-0 flex flex-col items-center justify-center w-12 h-12 rounded-xl border text-xs font-extrabold ${
-                    list.upvotedByMe
-                      ? "bg-accent text-white border-accent"
-                      : "bg-subtle text-ink border-line hover:border-ink"
-                  }`}
-                  aria-label={`Upvote ${list.title}`}
-                >
-                  <span className="leading-none text-[10px]">▲</span>
-                  <span className="tabular">{list.upvotes}</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {list.venueIds.slice(0, 5).map((vid) => {
-                  const v = venueMap.get(vid);
-                  if (!v) return null;
-                  return (
+                <div className="flex flex-wrap gap-1.5">
+                  {visibleAtlas.map((vid) => {
+                    const v = venueMap.get(vid);
+                    if (!v) return null;
+                    return (
+                      <button
+                        key={vid}
+                        type="button"
+                        onClick={() => onOpenVenue(v)}
+                        title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
+                        className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
+                      >
+                        {v.name}
+                      </button>
+                    );
+                  })}
+                  {visibleCustom.map((cp) => (
                     <button
-                      key={vid}
+                      key={cp.id}
                       type="button"
-                      onClick={() => onOpenVenue(v)}
-                      title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
-                      className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
+                      onClick={() => onOpenCustomPlace?.(cp, list.authorName)}
+                      className="rounded-full bg-matcha-soft/60 border border-matcha-border px-2.5 py-0.5 text-[11px] font-medium text-matcha-ink hover:border-matcha"
                     >
-                      {v.name}{" "}
-                      <span className="text-[10px] text-muted font-normal">
-                        · {v.cuisine}
-                      </span>
+                      {cp.name}
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                  {overflowCount > 0 && (
+                    <span className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+                      +{overflowCount} more
+                    </span>
+                  )}
+                </div>
 
-              <div className="pt-2 border-t border-line flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => onViewListOnMap(list.venueIds)}
-                  className="btn-press rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
-                >
-                  View {list.venueIds.length} Spots on Map
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="pt-2 border-t border-line flex flex-wrap items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setWatchTargetId(list.id)}
+                    className="btn-press rounded-xl border border-accent/30 bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink hover:border-accent"
+                  >
+                    ▶ Watch
+                  </button>
+                  {totalSpots >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => openExportModal(list.id, "itinerary")}
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Plan Days
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBuilderSession({ mode: "fork", list })
+                    }
+                    className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    Remix
+                  </button>
+                  {(isOwned || list.isCollaborator) && onOpenCollabList && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCollabList(list)}
+                      className="btn-press rounded-xl border border-matcha-border bg-matcha-soft/70 px-2.5 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                    >
+                      Collaborate
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBuilderSession({ mode: "edit", list })
+                      }
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {isOwned && (
+                    <>
+                      {confirmDeleteId === list.id ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onDeleteList?.(list.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="btn-press rounded-xl border border-accent bg-accent px-2.5 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Confirm Delete?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(list.id)}
+                          className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-accent hover:border-accent"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {onShareList && list.isPublic && (
+                    <button
+                      type="button"
+                      onClick={() => onShareList(list)}
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Share
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openExportModal(list.id, "export")}
+                    className="btn-press rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    Export to Google Maps
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onViewListOnMap(list.venueIds, list.customPlaces)
+                    }
+                    className="btn-press rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
+                  >
+                    View {totalSpots} {totalSpots === 1 ? "Spot" : "Spots"} on Map
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
+
+      <ListExportModal
+        list={exportTarget}
+        venues={venues}
+        exportHistory={exportHistory}
+        calendarEvents={calendarEvents}
+        onOpenCalendarSync={onOpenCalendarSync}
+        initialTab={exportModalTab}
+        onClose={() => setExportTargetId(null)}
+        onExportTracked={onTrackListExport}
+      />
+
+      <WatchListModal
+        list={watchTarget}
+        venues={venues}
+        savedIds={savedIds}
+        triedMap={triedMap}
+        onToggleSave={onToggleSave}
+        onToggleTried={onToggleTried}
+        onClose={() => setWatchTargetId(null)}
+        onOpenVenue={onOpenVenue}
+        onOpenCustomPlace={onOpenCustomPlace}
+        onExportList={(l) => openExportModal(l.id, "export")}
+        onShareList={onShareList}
+        onAttachVenueYoutube={onAttachVenueYoutube}
+      />
     </div>
   );
 }

@@ -82,6 +82,68 @@ function matchAtlasVenue(city: CitySlug, venueIdParam: string, nameParam: string
   );
 }
 
+function extractYouTubeCandidatesFromHtml(html: string): {
+  shortIds: string[];
+  standardIds: string[];
+} {
+  const shortIds: string[] = [];
+  const shortSet = new Set<string>();
+  const addShort = (id: string) => {
+    if (!shortSet.has(id)) {
+      shortSet.add(id);
+      shortIds.push(id);
+    }
+  };
+
+  for (const re of [
+    /\/shorts\/([A-Za-z0-9_-]{11})/g,
+    /"reelWatchEndpoint":\{"videoId":"([A-Za-z0-9_-]{11})"/g
+  ]) {
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      addShort(m[1]);
+      if (shortIds.length >= 8) break;
+    }
+  }
+
+  const standardIds: string[] = [];
+  const vidRe = /"videoId":"([A-Za-z0-9_-]{11})"/g;
+  let vm: RegExpExecArray | null;
+  while ((vm = vidRe.exec(html)) !== null) {
+    const id = vm[1];
+    if (!shortSet.has(id) && !standardIds.includes(id)) {
+      standardIds.push(id);
+      if (standardIds.length >= 6) break;
+    }
+  }
+
+  return { shortIds, standardIds };
+}
+
+async function searchYouTubeHtml(
+  query: string
+): Promise<{ html: string; status: number }> {
+  try {
+    const resp = await fetch(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "en-AU,en;q=0.9"
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(6500)
+      }
+    );
+    if (!resp.ok) return { html: "", status: resp.status };
+    const html = await readStreamTextBounded(resp, MAX_SEARCH_HTML_BYTES);
+    return { html, status: resp.status };
+  } catch {
+    return { html: "", status: 0 };
+  }
+}
+
 interface SearchHit {
   url: string;
   title?: string;
@@ -180,82 +242,108 @@ async function fetchYouTubeVideosForVenue(
 ): Promise<{ videos: VenueYouTubeVideo[]; status: string }> {
   const deadline = Date.now() + 10_000;
   const cityName = CITY_CONFIGS[city].name;
-  const cleanName = canonicalName.replace(/\(.*?\)/g, "").trim() || canonicalName;
-  const query = `${cleanName} ${neighborhood} ${cityName} food review`;
-  try {
-    const resp = await fetch(
-      `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
-      {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        },
-        redirect: "error",
-        signal: AbortSignal.timeout(6500)
-      }
-    );
-    if (resp.status === 429) return { videos: [], status: "http_429" };
-    if (!resp.ok) return { videos: [], status: `http_${resp.status}` };
+  const cleanName =
+    canonicalName.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim() ||
+    canonicalName;
+  const firstNeighborhood = neighborhood.split("/")[0].trim() || cityName;
+  const shortsQuery = `${cleanName} ${firstNeighborhood} ${cityName} shorts`;
+  const reviewQuery = `${cleanName} ${firstNeighborhood} ${cityName} food review`;
 
-    const html = await readStreamTextBounded(resp, MAX_SEARCH_HTML_BYTES);
-    const candidates: string[] = [];
-    const regex = /"videoId":"([A-Za-z0-9_-]{11})"/g;
-    let m: RegExpExecArray | null;
-    while ((m = regex.exec(html)) !== null) {
-      if (!candidates.includes(m[1])) candidates.push(m[1]);
-      if (candidates.length >= 5) break;
+  const [shortsOut, reviewOut] = await Promise.all([
+    searchYouTubeHtml(shortsQuery),
+    searchYouTubeHtml(reviewQuery)
+  ]);
+
+  if (!shortsOut.html && !reviewOut.html) {
+    if (shortsOut.status === 429 || reviewOut.status === 429) {
+      return { videos: [], status: "http_429" };
     }
-
-    const matchTokens = buildVenueMatchTokens(canonicalName);
-    const videos: VenueYouTubeVideo[] = [];
-
-    for (const vid of candidates) {
-      const remaining = deadline - Date.now();
-      if (remaining <= 500) break;
-      try {
-        const oResp = await fetch(
-          `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${vid}`)}&format=json`,
-          {
-            redirect: "error",
-            signal: AbortSignal.timeout(Math.min(3500, remaining))
-          }
-        );
-        if (!oResp.ok) continue;
-        const oText = await readStreamTextBounded(oResp, MAX_OEMBED_BYTES);
-        const meta = JSON.parse(oText) as {
-          title?: string;
-          author_name?: string;
-        };
-        const title = (meta.title || "").trim();
-        const low = title.toLowerCase();
-        if (matchTokens.some((tok) => low.includes(tok))) {
-          const embedUrl = `https://www.youtube-nocookie.com/embed/${vid}`;
-          if (!isSafeEmbedUrl(embedUrl)) continue;
-          videos.push({
-            videoId: vid,
-            title: title
-              .replace(/\u2014/g, " - ")
-              .replace(/\u2013/g, "-")
-              .slice(0, 140),
-            author: (meta.author_name || "YouTube Creator").slice(0, 80),
-            url: `https://www.youtube.com/watch?v=${vid}`,
-            embedUrl,
-            thumbnailUrl: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`
-          });
-          if (videos.length >= 2) break;
-        }
-      } catch {
-        continue;
-      }
-    }
-
-    return {
-      videos,
-      status: videos.length > 0 ? "found" : "no_matches"
-    };
-  } catch {
-    return { videos: [], status: "error" };
+    const errStatus = reviewOut.status || shortsOut.status;
+    return { videos: [], status: errStatus > 0 ? `http_${errStatus}` : "error" };
   }
+
+  const shortsParsed = extractYouTubeCandidatesFromHtml(shortsOut.html);
+  const reviewParsed = extractYouTubeCandidatesFromHtml(reviewOut.html);
+
+  const candidates: Array<{ videoId: string; isShort: boolean }> = [];
+  const seenIds = new Set<string>();
+  const addCandidate = (videoId: string, isShort: boolean) => {
+    if (seenIds.has(videoId)) return;
+    seenIds.add(videoId);
+    candidates.push({ videoId, isShort });
+  };
+
+  for (const id of [...shortsParsed.shortIds, ...reviewParsed.shortIds].slice(0, 4)) {
+    addCandidate(id, true);
+  }
+  for (const id of [...reviewParsed.standardIds, ...shortsParsed.standardIds].slice(0, 4)) {
+    addCandidate(id, false);
+  }
+
+  const matchTokens = buildVenueMatchTokens(canonicalName);
+  const videos: VenueYouTubeVideo[] = [];
+  const seenTitles = new Set<string>();
+
+  for (const cand of candidates) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 500) break;
+    try {
+      const targetUrl = cand.isShort
+        ? `https://www.youtube.com/shorts/${cand.videoId}`
+        : `https://www.youtube.com/watch?v=${cand.videoId}`;
+      const oResp = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`,
+        {
+          redirect: "error",
+          signal: AbortSignal.timeout(Math.min(4000, remaining))
+        }
+      );
+      if (!oResp.ok) continue;
+      const oText = await readStreamTextBounded(oResp, MAX_OEMBED_BYTES);
+      const meta = JSON.parse(oText) as {
+        title?: string;
+        author_name?: string;
+        width?: number;
+        height?: number;
+      };
+      const title = (meta.title || "").trim();
+      const low = title.toLowerCase();
+      if (!title || seenTitles.has(low)) continue;
+      if (matchTokens.some((tok) => low.includes(tok))) {
+        const embedUrl = `https://www.youtube-nocookie.com/embed/${cand.videoId}`;
+        if (!isSafeEmbedUrl(embedUrl)) continue;
+        seenTitles.add(low);
+        const finalIsShort =
+          cand.isShort ||
+          (Number(meta.height) > 0 &&
+            Number(meta.width) > 0 &&
+            Number(meta.height) > Number(meta.width)) ||
+          /#shorts?\b/i.test(title);
+        videos.push({
+          videoId: cand.videoId,
+          title: title
+            .replace(/\u2014/g, " - ")
+            .replace(/\u2013/g, "-")
+            .slice(0, 140),
+          author: (meta.author_name || "YouTube Creator").slice(0, 80),
+          url: finalIsShort
+            ? `https://www.youtube.com/shorts/${cand.videoId}`
+            : `https://www.youtube.com/watch?v=${cand.videoId}`,
+          embedUrl,
+          thumbnailUrl: `https://i.ytimg.com/vi/${cand.videoId}/hqdefault.jpg`,
+          ...(finalIsShort ? { isShort: true } : {})
+        });
+        if (videos.length >= 3) break;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return {
+    videos,
+    status: videos.length > 0 ? "found" : "no_matches"
+  };
 }
 
 async function fetchTikTokVideosForVenue(

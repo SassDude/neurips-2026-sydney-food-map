@@ -13,12 +13,23 @@ import {
   CLAIMABLE_VENUE_IDS,
   cleanBoundedText,
   computeNextTableMatchState,
+  constantTimeStringEqual,
+  generateInviteCodeHex,
   isValidSnapshotImageUrl,
+  KNOWN_SEED_LISTS,
+  KNOWN_SEED_LIST_KEYS,
+  MAX_COLLABORATORS_PER_LIST,
+  sanitizeClientExportKey,
+  sanitizeListInviteCode,
+  sanitizeListPlaceSourceUrl,
   sanitizeProfileSocials,
+  validateCustomPlaces,
   validateCompanions,
   validateDishes,
   validateDistanceMeters,
   validateEmail,
+  validateListAttachedVideos,
+  validateListExportFormat,
   validateResearchTrack,
   validateReviewPhotoMetadata,
   validateReviewRating,
@@ -1557,6 +1568,162 @@ export const upsertTried = mutation({
   }
 });
 
+function sanitizeStoredCustomPlaces(
+  rawPlaces:
+    | Array<{
+        id: string;
+        name: string;
+        neighborhood?: string;
+        cuisine?: string;
+        address?: string;
+        lat?: number;
+        lng?: number;
+        note?: string;
+        sourceUrl?: string;
+        sourcePlatform?:
+          | "manual"
+          | "csv"
+          | "google_maps"
+          | "tiktok"
+          | "instagram"
+          | "youtube";
+      }>
+    | undefined
+) {
+  return (rawPlaces ?? []).map((p) => {
+    const safeUrl = sanitizeListPlaceSourceUrl(p.sourceUrl);
+    return {
+      id: p.id,
+      name: p.name,
+      ...(p.neighborhood ? { neighborhood: p.neighborhood } : {}),
+      ...(p.cuisine ? { cuisine: p.cuisine } : {}),
+      ...(p.address ? { address: p.address } : {}),
+      ...(typeof p.lat === "number" && typeof p.lng === "number"
+        ? { lat: p.lat, lng: p.lng }
+        : {}),
+      ...(p.note ? { note: p.note } : {}),
+      ...(safeUrl ? { sourceUrl: safeUrl } : {}),
+      ...(p.sourcePlatform ? { sourcePlatform: p.sourcePlatform } : {})
+    };
+  });
+}
+
+function sanitizeStoredAttachedVideos(
+  rawVideos:
+    | Array<{
+        venueId?: string;
+        placeName: string;
+        platform: "tiktok" | "instagram" | "youtube";
+        externalId: string;
+        url: string;
+        embedUrl: string;
+        author?: string;
+        caption?: string;
+        thumbnailUrl?: string;
+      }>
+    | undefined
+) {
+  const clean = [];
+  for (const vid of rawVideos ?? []) {
+    try {
+      const mediaType =
+        vid.platform === "tiktok"
+          ? "tiktok_video"
+          : vid.platform === "instagram"
+            ? "instagram_reel"
+            : "youtube_video";
+      const canonical = buildCanonicalVenueMedia(
+        mediaType,
+        vid.externalId,
+        vid.thumbnailUrl
+      );
+      const canonicalUrl =
+        vid.platform === "youtube" &&
+        typeof vid.url === "string" &&
+        vid.url.includes("/shorts/")
+          ? `https://www.youtube.com/shorts/${canonical.externalId}`
+          : canonical.url;
+      clean.push({
+        ...(vid.venueId ? { venueId: vid.venueId } : {}),
+        placeName: vid.placeName,
+        platform: vid.platform,
+        externalId: canonical.externalId,
+        url: canonicalUrl,
+        embedUrl: canonical.embedUrl,
+        ...(vid.author ? { author: vid.author } : {}),
+        ...(vid.caption ? { caption: vid.caption } : {}),
+        ...(canonical.thumbnailUrl
+          ? { thumbnailUrl: canonical.thumbnailUrl }
+          : {})
+      });
+    } catch {
+      // Omit invalid legacy attached video rows
+    }
+  }
+  return clean;
+}
+
+function formatShortAuDate(ts: number): string {
+  return new Date(ts).toLocaleDateString("en-AU", {
+    month: "short",
+    day: "numeric"
+  });
+}
+
+function formatCollaborators(
+  rows: Array<{
+    handle: string;
+    displayName: string;
+    role: "editor";
+    joinedAt: number;
+  }>
+) {
+  return rows.map((r) => ({
+    handle: r.handle,
+    displayName: r.displayName,
+    role: r.role,
+    joinedAtLabel: formatShortAuDate(r.joinedAt)
+  }));
+}
+
+const customPlaceValidator = v.object({
+  id: v.string(),
+  name: v.string(),
+  neighborhood: v.optional(v.string()),
+  cuisine: v.optional(v.string()),
+  address: v.optional(v.string()),
+  lat: v.optional(v.number()),
+  lng: v.optional(v.number()),
+  note: v.optional(v.string()),
+  sourceUrl: v.optional(v.string()),
+  sourcePlatform: v.optional(
+    v.union(
+      v.literal("manual"),
+      v.literal("csv"),
+      v.literal("google_maps"),
+      v.literal("tiktok"),
+      v.literal("instagram"),
+      v.literal("youtube")
+    )
+  )
+});
+
+const attachedVideoValidator = v.object({
+  venueId: v.optional(v.string()),
+  placeName: v.string(),
+  platform: v.union(
+    v.literal("tiktok"),
+    v.literal("instagram"),
+    v.literal("youtube")
+  ),
+  externalId: v.string(),
+  url: v.string(),
+  embedUrl: v.string(),
+  author: v.optional(v.string()),
+  caption: v.optional(v.string()),
+  thumbnailUrl: v.optional(v.string())
+});
+
 // Private per-user Venue Intents (saved, directions, booking, deal, roulette)
 export const listMyIntents = query({
   args: {},
@@ -1640,7 +1807,7 @@ export const recordVenueIntent = mutation({
   }
 });
 
-// Custom Public / Private Lists + Community Upvoting
+// Custom Public / Private & Collaborative Lists + Community Upvoting
 export const listCustomLists = query({
   args: {},
   handler: async (ctx) => {
@@ -1659,9 +1826,28 @@ export const listCustomLists = query({
           .take(40)
       : [];
 
+    const myCollabMemberships = userId
+      ? await ctx.db
+          .query("listCollaborators")
+          .withIndex("by_userId", (q) => q.eq("userId", userId))
+          .take(40)
+      : [];
+
+    const myCollabListIds = new Set(myCollabMemberships.map((m) => m.listId));
+
     const mergedById = new Map<string, (typeof publicRows)[number]>();
     for (const row of publicRows) mergedById.set(row._id, row);
     for (const row of myRows) mergedById.set(row._id, row);
+
+    // Fetch collaborated lists (including private group lists or older lists outside top 60)
+    for (const membership of myCollabMemberships) {
+      if (!mergedById.has(membership.listId)) {
+        const collabDoc = await ctx.db.get(membership.listId);
+        if (collabDoc) {
+          mergedById.set(collabDoc._id, collabDoc);
+        }
+      }
+    }
 
     const myVotes = userId
       ? await ctx.db
@@ -1671,24 +1857,133 @@ export const listCustomLists = query({
       : [];
     const votedSet = new Set(myVotes.map((v) => v.listId));
 
-    return Array.from(mergedById.values())
-      .map((l) => ({
-        id: l._id,
-        title: l.title,
-        description: l.description,
-        authorName: l.authorName,
-        authorHandle: l.authorHandle,
-        venueIds: l.venueIds,
-        isPublic: l.isPublic,
-        upvotes: l.upvoteCount,
-        upvotedByMe: votedSet.has(l._id),
-        isOwner: Boolean(userId && l.userId === userId),
-        createdAtLabel: new Date(l.createdAt).toLocaleDateString("en-AU", {
-          month: "short",
-          day: "numeric"
-        })
-      }))
-      .sort((a, b) => b.upvotes - a.upvotes);
+    const visibleDocs = Array.from(mergedById.values()).filter(
+      (l) =>
+        l.isPublic ||
+        Boolean(userId && l.userId === userId) ||
+        myCollabListIds.has(l._id)
+    );
+
+    const items = await Promise.all(
+      visibleDocs.map(async (l) => {
+        const cleanedCustomPlaces = sanitizeStoredCustomPlaces(l.customPlaces);
+        const cleanedAttachedVideos = sanitizeStoredAttachedVideos(
+          l.attachedVideos
+        );
+        const isOwner = Boolean(userId && l.userId === userId);
+        const isCollaborator = Boolean(
+          userId && !isOwner && myCollabListIds.has(l._id)
+        );
+        const collaborative = Boolean(l.collaborative);
+        const canEdit = isOwner || (isCollaborator && collaborative);
+
+        const collabRows = await ctx.db
+          .query("listCollaborators")
+          .withIndex("by_listId", (q) => q.eq("listId", l._id))
+          .take(MAX_COLLABORATORS_PER_LIST);
+        const collaborators = formatCollaborators(collabRows);
+
+        return {
+          id: l._id,
+          title: l.title,
+          description: l.description,
+          authorName: l.authorName,
+          authorHandle: l.authorHandle,
+          venueIds: l.venueIds,
+          ...(cleanedCustomPlaces.length > 0
+            ? { customPlaces: cleanedCustomPlaces }
+            : {}),
+          ...(cleanedAttachedVideos.length > 0
+            ? { attachedVideos: cleanedAttachedVideos }
+            : {}),
+          isPublic: l.isPublic,
+          isOwner,
+          isCollaborator,
+          canEdit,
+          collaborative,
+          ...(isOwner && l.inviteCode ? { inviteCode: l.inviteCode } : {}),
+          ...(collaborators.length > 0 ? { collaborators } : {}),
+          ...(l.lastEditedByHandle
+            ? { lastEditedByHandle: l.lastEditedByHandle }
+            : {}),
+          ...(typeof l.lastEditedAt === "number"
+            ? { lastEditedAtLabel: formatShortAuDate(l.lastEditedAt) }
+            : {}),
+          upvotes: l.upvoteCount,
+          upvotedByMe: votedSet.has(l._id),
+          exportCount: l.exportCount ?? 0,
+          ...(typeof l.lastExportedAt === "number"
+            ? {
+                lastExportedAt: l.lastExportedAt,
+                lastExportedLabel: formatShortAuDate(l.lastExportedAt)
+              }
+            : {}),
+          createdAt: l.createdAt,
+          createdAtLabel: formatShortAuDate(l.createdAt)
+        };
+      })
+    );
+
+    return items.sort((a, b) => b.upvotes - a.upvotes);
+  }
+});
+
+export const getPublicListById = query({
+  args: { listId: v.string() },
+  handler: async (ctx, args) => {
+    const cleanId = args.listId.trim();
+    if (!cleanId) return null;
+    const normalizedId = ctx.db.normalizeId("userLists", cleanId);
+    const doc = normalizedId ? await ctx.db.get(normalizedId) : null;
+    if (!doc || !doc.isPublic) return null;
+
+    const cleanedCustomPlaces = sanitizeStoredCustomPlaces(doc.customPlaces);
+    const cleanedAttachedVideos = sanitizeStoredAttachedVideos(
+      doc.attachedVideos
+    );
+    const exportCountRow = await ctx.db
+      .query("listExportCounts")
+      .withIndex("by_listKey", (q) => q.eq("listKey", doc._id))
+      .unique();
+    const collabRows = await ctx.db
+      .query("listCollaborators")
+      .withIndex("by_listId", (q) => q.eq("listId", doc._id))
+      .take(MAX_COLLABORATORS_PER_LIST);
+    const collaborators = formatCollaborators(collabRows);
+
+    return {
+      id: doc._id,
+      title: doc.title,
+      description: doc.description,
+      authorName: doc.authorName,
+      authorHandle: doc.authorHandle,
+      venueIds: doc.venueIds,
+      customPlaces: cleanedCustomPlaces,
+      attachedVideos: cleanedAttachedVideos,
+      collaborative: Boolean(doc.collaborative),
+      collaborators,
+      isPublic: true,
+      ...(doc.lastEditedByHandle
+        ? { lastEditedByHandle: doc.lastEditedByHandle }
+        : {}),
+      ...(typeof doc.lastEditedAt === "number"
+        ? { lastEditedAtLabel: formatShortAuDate(doc.lastEditedAt) }
+        : {}),
+      isOwner: false,
+      isCollaborator: false,
+      canEdit: false,
+      upvotes: doc.upvoteCount,
+      createdAt: doc.createdAt,
+      createdAtLabel: formatShortAuDate(doc.createdAt),
+      exportCount: exportCountRow?.exportCount ?? doc.exportCount ?? 0,
+      ...(typeof (exportCountRow?.lastExportedAt ?? doc.lastExportedAt) ===
+      "number"
+        ? {
+            lastExportedAt:
+              exportCountRow?.lastExportedAt ?? doc.lastExportedAt
+          }
+        : {})
+    };
   }
 });
 
@@ -1735,7 +2030,10 @@ export const createUserList = mutation({
     authorName: v.optional(v.string()),
     authorHandle: v.optional(v.string()),
     venueIds: v.array(v.string()),
-    isPublic: v.boolean()
+    customPlaces: v.optional(v.array(customPlaceValidator)),
+    attachedVideos: v.optional(v.array(attachedVideoValidator)),
+    isPublic: v.boolean(),
+    collaborative: v.optional(v.boolean())
   },
   handler: async (ctx, args) => {
     const userId = await getActiveAuthUserId(ctx);
@@ -1748,7 +2046,15 @@ export const createUserList = mutation({
     const description = args.description
       ? cleanBoundedText(args.description, 280, "List description", 0)
       : "";
-    const venueIds = validateVenueIds(args.venueIds, 100);
+    const venueIds = validateVenueIds(args.venueIds, 150, true);
+    const customPlaces = validateCustomPlaces(args.customPlaces, 150);
+    const attachedVideos = validateListAttachedVideos(args.attachedVideos, 60);
+    if (venueIds.length + customPlaces.length === 0) {
+      throw new Error("Please select or import at least one place.");
+    }
+    if (venueIds.length + customPlaces.length > 200) {
+      throw new Error("A custom list can contain at most 200 places.");
+    }
 
     const existingMine = await ctx.db
       .query("userLists")
@@ -1758,6 +2064,8 @@ export const createUserList = mutation({
       throw new Error("Custom list limit reached (25 lists per account).");
     }
 
+    const isCollab = Boolean(args.collaborative);
+    const now = Date.now();
     return await ctx.db.insert("userLists", {
       userId,
       authorName: identity.displayName,
@@ -1765,10 +2073,364 @@ export const createUserList = mutation({
       title,
       description,
       venueIds,
+      ...(customPlaces.length > 0 ? { customPlaces } : {}),
+      ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
       isPublic: Boolean(args.isPublic),
+      ...(isCollab
+        ? { collaborative: true, inviteCode: generateInviteCodeHex() }
+        : { collaborative: false }),
+      lastEditedByName: identity.displayName,
+      lastEditedByHandle: identity.handle,
+      lastEditedAt: now,
       upvoteCount: 1,
-      createdAt: Date.now()
+      createdAt: now
     });
+  }
+});
+
+export const updateUserList = mutation({
+  args: {
+    listId: v.id("userLists"),
+    title: v.string(),
+    description: v.string(),
+    venueIds: v.array(v.string()),
+    customPlaces: v.optional(v.array(customPlaceValidator)),
+    attachedVideos: v.optional(v.array(attachedVideoValidator)),
+    isPublic: v.boolean(),
+    collaborative: v.optional(v.boolean())
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to edit lists.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc) {
+      throw new Error("List not found.");
+    }
+    const isOwner = doc.userId === userId;
+    if (!isOwner) {
+      if (!doc.collaborative) {
+        throw new Error("You can only edit your own lists.");
+      }
+      const collabRow = await ctx.db
+        .query("listCollaborators")
+        .withIndex("by_list_user", (q) =>
+          q.eq("listId", args.listId).eq("userId", userId)
+        )
+        .unique();
+      if (!collabRow) {
+        throw new Error("You do not have edit permission on this list.");
+      }
+    }
+
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    const title = cleanBoundedText(args.title, 80, "List title");
+    const description = args.description
+      ? cleanBoundedText(args.description, 280, "List description", 0)
+      : "";
+    const venueIds = validateVenueIds(args.venueIds, 150, true);
+    const customPlaces = validateCustomPlaces(args.customPlaces, 150);
+    const attachedVideos = validateListAttachedVideos(args.attachedVideos, 60);
+    if (venueIds.length + customPlaces.length === 0) {
+      throw new Error("Please select or import at least one place.");
+    }
+    if (venueIds.length + customPlaces.length > 200) {
+      throw new Error("A custom list can contain at most 200 places.");
+    }
+
+    const nextCollaborative = isOwner
+      ? typeof args.collaborative === "boolean"
+        ? args.collaborative
+        : Boolean(doc.collaborative)
+      : Boolean(doc.collaborative);
+
+    await ctx.db.patch(args.listId, {
+      title,
+      description,
+      venueIds,
+      customPlaces: customPlaces.length > 0 ? customPlaces : undefined,
+      attachedVideos: attachedVideos.length > 0 ? attachedVideos : undefined,
+      isPublic: isOwner ? Boolean(args.isPublic) : doc.isPublic,
+      collaborative: nextCollaborative,
+      ...(isOwner && nextCollaborative && !doc.inviteCode
+        ? { inviteCode: generateInviteCodeHex() }
+        : {}),
+      lastEditedByName: identity.displayName,
+      lastEditedByHandle: identity.handle,
+      lastEditedAt: Date.now()
+    });
+    return args.listId;
+  }
+});
+
+export const addSpotToCollaborativeList = mutation({
+  args: {
+    listId: v.id("userLists"),
+    venueId: v.optional(v.string()),
+    customPlace: v.optional(customPlaceValidator),
+    attachedVideo: v.optional(attachedVideoValidator)
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to add spots to a collaborative list.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc) {
+      throw new Error("List not found.");
+    }
+    const isOwner = doc.userId === userId;
+    if (!isOwner) {
+      if (!doc.collaborative) {
+        throw new Error("Co-editing is disabled for this list.");
+      }
+      const collabRow = await ctx.db
+        .query("listCollaborators")
+        .withIndex("by_list_user", (q) =>
+          q.eq("listId", args.listId).eq("userId", userId)
+        )
+        .unique();
+      if (!collabRow) {
+        throw new Error("Only the owner or joined co-editors can add spots.");
+      }
+    }
+
+    let nextVenueIds = [...doc.venueIds];
+    let nextCustomPlaces = sanitizeStoredCustomPlaces(doc.customPlaces);
+
+    if (args.venueId && args.venueId.trim()) {
+      const cleanedIds = validateVenueIds(
+        [...nextVenueIds, args.venueId.trim()],
+        150,
+        false
+      );
+      nextVenueIds = cleanedIds;
+    } else if (args.customPlace) {
+      const validatedIncoming = validateCustomPlaces([args.customPlace], 1);
+      if (validatedIncoming.length === 0) {
+        throw new Error("Invalid custom place details.");
+      }
+      const place = validatedIncoming[0];
+      const dup = nextCustomPlaces.some(
+        (p) =>
+          p.id === place.id ||
+          p.name.toLowerCase() === place.name.toLowerCase()
+      );
+      if (!dup) {
+        nextCustomPlaces = validateCustomPlaces(
+          [...nextCustomPlaces, place],
+          150
+        );
+      }
+    } else {
+      throw new Error("Provide an Atlas venueId or customPlace to add.");
+    }
+
+    if (nextVenueIds.length + nextCustomPlaces.length > 200) {
+      throw new Error("This list has reached the 200-place limit.");
+    }
+
+    let nextVideos = sanitizeStoredAttachedVideos(doc.attachedVideos);
+    if (args.attachedVideo) {
+      nextVideos = validateListAttachedVideos(
+        [...nextVideos, args.attachedVideo],
+        60
+      );
+    }
+
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    await ctx.db.patch(args.listId, {
+      venueIds: nextVenueIds,
+      customPlaces: nextCustomPlaces.length > 0 ? nextCustomPlaces : undefined,
+      attachedVideos: nextVideos.length > 0 ? nextVideos : undefined,
+      lastEditedByName: identity.displayName,
+      lastEditedByHandle: identity.handle,
+      lastEditedAt: Date.now()
+    });
+
+    return {
+      added: true,
+      spotCount: nextVenueIds.length + nextCustomPlaces.length
+    };
+  }
+});
+
+export const manageListCollaboration = mutation({
+  args: {
+    listId: v.id("userLists"),
+    action: v.union(
+      v.literal("enable"),
+      v.literal("disable"),
+      v.literal("rotate_invite")
+    )
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to manage list collaboration.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc || doc.userId !== userId) {
+      throw new Error("Only the list owner can manage co-editor settings.");
+    }
+
+    if (args.action === "disable") {
+      await ctx.db.patch(args.listId, { collaborative: false });
+      return { collaborative: false, inviteCode: undefined };
+    }
+
+    const inviteCode =
+      args.action === "rotate_invite" || !doc.inviteCode
+        ? generateInviteCodeHex()
+        : doc.inviteCode;
+
+    await ctx.db.patch(args.listId, {
+      collaborative: true,
+      inviteCode
+    });
+    return { collaborative: true, inviteCode };
+  }
+});
+
+export const joinCollaborativeList = mutation({
+  args: {
+    listId: v.id("userLists"),
+    inviteCode: v.string()
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to join this collaborative list.");
+    }
+    const cleanCode = sanitizeListInviteCode(args.inviteCode);
+    if (!cleanCode) {
+      throw new Error("Invalid or expired invite link.");
+    }
+
+    const doc = await ctx.db.get(args.listId);
+    if (
+      !doc ||
+      doc.collaborative !== true ||
+      typeof doc.inviteCode !== "string" ||
+      !constantTimeStringEqual(doc.inviteCode, cleanCode)
+    ) {
+      throw new Error("Invalid or expired invite link.");
+    }
+
+    if (doc.userId === userId) {
+      return { joined: true, alreadyOwner: true, listTitle: doc.title };
+    }
+
+    const existing = await ctx.db
+      .query("listCollaborators")
+      .withIndex("by_list_user", (q) =>
+        q.eq("listId", args.listId).eq("userId", userId)
+      )
+      .unique();
+    if (existing) {
+      return { joined: true, alreadyMember: true, listTitle: doc.title };
+    }
+
+    const currentCollabs = await ctx.db
+      .query("listCollaborators")
+      .withIndex("by_listId", (q) => q.eq("listId", args.listId))
+      .take(MAX_COLLABORATORS_PER_LIST + 1);
+    if (currentCollabs.length >= MAX_COLLABORATORS_PER_LIST) {
+      throw new Error(
+        `This collaborative list is full (max ${MAX_COLLABORATORS_PER_LIST} co-editors).`
+      );
+    }
+
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    await ctx.db.insert("listCollaborators", {
+      listId: args.listId,
+      userId,
+      displayName: identity.displayName,
+      handle: identity.handle,
+      role: "editor",
+      joinedAt: Date.now()
+    });
+
+    return { joined: true, listTitle: doc.title };
+  }
+});
+
+export const removeListCollaborator = mutation({
+  args: {
+    listId: v.id("userLists"),
+    handle: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to update collaborators.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc) {
+      return { removed: false };
+    }
+
+    const targetHandle = args.handle?.trim();
+    if (!targetHandle) {
+      const selfRow = await ctx.db
+        .query("listCollaborators")
+        .withIndex("by_list_user", (q) =>
+          q.eq("listId", args.listId).eq("userId", userId)
+        )
+        .unique();
+      if (!selfRow) return { removed: false };
+      await ctx.db.delete(selfRow._id);
+      return { removed: true };
+    }
+
+    if (doc.userId !== userId) {
+      throw new Error("Only the list owner can remove co-editors.");
+    }
+    const normalizedTarget = targetHandle.toLowerCase();
+    const rows = await ctx.db
+      .query("listCollaborators")
+      .withIndex("by_listId", (q) => q.eq("listId", args.listId))
+      .take(MAX_COLLABORATORS_PER_LIST);
+    const match = rows.find(
+      (r) => r.handle.toLowerCase() === normalizedTarget
+    );
+    if (!match) return { removed: false };
+    await ctx.db.delete(match._id);
+    return { removed: true };
+  }
+});
+
+export const deleteUserList = mutation({
+  args: { listId: v.id("userLists") },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to delete your custom lists.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc || doc.userId !== userId) {
+      throw new Error("You can only delete your own lists.");
+    }
+
+    const upvotes = await ctx.db
+      .query("listUpvotes")
+      .withIndex("by_list_user", (q) => q.eq("listId", args.listId))
+      .take(500);
+    for (const row of upvotes) {
+      await ctx.db.delete(row._id);
+    }
+
+    const collabs = await ctx.db
+      .query("listCollaborators")
+      .withIndex("by_listId", (q) => q.eq("listId", args.listId))
+      .take(100);
+    for (const row of collabs) {
+      await ctx.db.delete(row._id);
+    }
+
+    await ctx.db.delete(args.listId);
+    return { deleted: true };
   }
 });
 
@@ -1778,8 +2440,19 @@ export const toggleListUpvote = mutation({
     const userId = await getActiveAuthUserId(ctx);
     if (!userId) throw new Error("Sign in to upvote community lists.");
     const list = await ctx.db.get(args.listId);
-    if (!list || (!list.isPublic && list.userId !== userId)) {
+    if (!list) {
       throw new Error("List not found");
+    }
+    if (!list.isPublic && list.userId !== userId) {
+      const collabRow = await ctx.db
+        .query("listCollaborators")
+        .withIndex("by_list_user", (q) =>
+          q.eq("listId", args.listId).eq("userId", userId)
+        )
+        .unique();
+      if (!collabRow) {
+        throw new Error("List not found");
+      }
     }
 
     const existing = await ctx.db
@@ -1806,6 +2479,213 @@ export const toggleListUpvote = mutation({
       upvoteCount: list.upvoteCount + 1
     });
     return { upvoted: true };
+  }
+});
+
+export const listExportStats = query({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db.query("listExportCounts").take(200);
+    const stats: Record<
+      string,
+      {
+        exportCount: number;
+        lastExportedAt: number;
+        lastExportedLabel: string;
+      }
+    > = {};
+    for (const row of rows) {
+      stats[row.listKey] = {
+        exportCount: row.exportCount,
+        lastExportedAt: row.lastExportedAt,
+        lastExportedLabel: new Date(row.lastExportedAt).toLocaleDateString(
+          "en-AU",
+          {
+            month: "short",
+            day: "numeric"
+          }
+        )
+      };
+    }
+    return stats;
+  }
+});
+
+export const recordListExport = mutation({
+  args: {
+    listKey: v.string(),
+    format: v.union(
+      v.literal("kml"),
+      v.literal("csv"),
+      v.literal("google_maps_route"),
+      v.literal("google_maps_links")
+    ),
+    clientSessionKey: v.optional(v.string())
+  },
+  returns: v.object({
+    tracked: v.boolean(),
+    throttled: v.boolean(),
+    exportCount: v.number(),
+    lastExportedAt: v.optional(v.number())
+  }),
+  handler: async (ctx, args) => {
+    const authUserId = await getActiveAuthUserId(ctx);
+    const listKey = cleanBoundedText(args.listKey, 80, "listKey", 1);
+    const format = validateListExportFormat(args.format);
+
+    let serverTitle: string;
+    let serverSpotCount: number;
+    let userListDoc = null;
+
+    if (KNOWN_SEED_LIST_KEYS.has(listKey)) {
+      const seed = KNOWN_SEED_LISTS[listKey];
+      serverTitle = seed.title;
+      serverSpotCount = seed.spotCount;
+    } else {
+      const normalizedId = ctx.db.normalizeId("userLists", listKey);
+      const doc = normalizedId ? await ctx.db.get(normalizedId) : null;
+      if (!doc) {
+        throw new Error("List not found");
+      }
+      if (!doc.isPublic && doc.userId !== authUserId) {
+        const collabRow = authUserId
+          ? await ctx.db
+              .query("listCollaborators")
+              .withIndex("by_list_user", (q) =>
+                q.eq("listId", doc._id).eq("userId", authUserId)
+              )
+              .unique()
+          : null;
+        if (!collabRow) {
+          throw new Error("List not found");
+        }
+      }
+      userListDoc = doc;
+      serverTitle = doc.title;
+      serverSpotCount = doc.venueIds.length + (doc.customPlaces?.length ?? 0);
+    }
+
+    const existingCountRow = await ctx.db
+      .query("listExportCounts")
+      .withIndex("by_listKey", (q) => q.eq("listKey", listKey))
+      .unique();
+    const currentCount =
+      existingCountRow?.exportCount ?? userListDoc?.exportCount ?? 0;
+    const currentLast =
+      existingCountRow?.lastExportedAt ?? userListDoc?.lastExportedAt;
+
+    const now = Date.now();
+    const hourAgo = now - 3600_000;
+    const exporterKey = authUserId
+      ? `user:${authUserId}`
+      : `anon:${sanitizeClientExportKey(args.clientSessionKey)}`;
+
+    if (authUserId) {
+      const myRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_exporter_exportedAt", (q) =>
+          q.eq("exporterKey", exporterKey).gt("exportedAt", hourAgo)
+        )
+        .take(31);
+      if (myRecent.length >= 30) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+    } else {
+      const sessionRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_exporter_exportedAt", (q) =>
+          q.eq("exporterKey", exporterKey).gt("exportedAt", hourAgo)
+        )
+        .take(16);
+      if (sessionRecent.length >= 15) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+
+      const listRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_listKey_exportedAt", (q) =>
+          q.eq("listKey", listKey).gt("exportedAt", hourAgo)
+        )
+        .take(31);
+      if (listRecent.length >= 30) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+
+      const globalRecent = await ctx.db
+        .query("listExports")
+        .withIndex("by_exportedAt", (q) => q.gt("exportedAt", hourAgo))
+        .take(121);
+      if (globalRecent.length >= 120) {
+        return {
+          tracked: false,
+          throttled: true,
+          exportCount: currentCount,
+          ...(typeof currentLast === "number"
+            ? { lastExportedAt: currentLast }
+            : {})
+        };
+      }
+    }
+
+    const nextCount = currentCount + 1;
+
+    await ctx.db.insert("listExports", {
+      listKey,
+      listTitle: serverTitle,
+      format,
+      spotCount: serverSpotCount,
+      ...(authUserId ? { exportedByUserId: authUserId } : {}),
+      exporterKey,
+      exportedAt: now
+    });
+
+    if (existingCountRow) {
+      await ctx.db.patch(existingCountRow._id, {
+        exportCount: nextCount,
+        lastExportedAt: now
+      });
+    } else {
+      await ctx.db.insert("listExportCounts", {
+        listKey,
+        exportCount: nextCount,
+        lastExportedAt: now
+      });
+    }
+
+    if (userListDoc) {
+      await ctx.db.patch(userListDoc._id, {
+        exportCount: nextCount,
+        lastExportedAt: now
+      });
+    }
+
+    return {
+      tracked: true,
+      throttled: false,
+      exportCount: nextCount,
+      lastExportedAt: now
+    };
   }
 });
 

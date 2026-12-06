@@ -12,6 +12,7 @@ import {
   resolveCatalogCuisine,
   resolveCatalogVenue
 } from "@/lib/catalog-filters";
+import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { SydneyTableShell } from "@/components/ConvexBridge";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,9 @@ export async function generateMetadata({
     venues,
     pickParam(resolved, "creator")
   );
+  const matchedList = await resolvePublicListForShare(
+    pickParam(resolved, "list")
+  );
   const tableParam = pickParam(resolved, "table")?.trim() || "";
   const latRaw = pickParam(resolved, "lat");
   const lngRaw = pickParam(resolved, "lng");
@@ -61,6 +65,7 @@ export async function generateMetadata({
     lngNum <= cfg.bounds.maxLng + 0.1;
 
   const qs = new URLSearchParams();
+  if (matchedList) qs.set("list", matchedList.id);
   if (city !== "sydney") qs.set("city", city);
   if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
   if (matchedArea) qs.set("area", matchedArea);
@@ -75,8 +80,22 @@ export async function generateMetadata({
 
   let title = `wheresgood.food | ${cfg.name} · Open Right Now`;
   let description = `Live ${cfg.name} open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
+  let canonicalShareUrl =
+    city === "melbourne"
+      ? "https://wheresgood.food/melbourne"
+      : "https://wheresgood.food";
 
-  if (tableParam && matchedVenue) {
+  if (matchedList) {
+    const totalSpots =
+      matchedList.venueIds.length + matchedList.customPlaces.length;
+    title = `${matchedList.title} (${totalSpots} spots) | wheresgood.food`;
+    description = `Curated by ${matchedList.authorHandle} · ${totalSpots} ${cfg.name} spots${
+      matchedList.attachedVideos.length > 0
+        ? ` · ${matchedList.attachedVideos.length} video reels`
+        : ""
+    } · watch clips & export to Google Maps on wheresgood.food.`;
+    canonicalShareUrl = `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
+  } else if (tableParam && matchedVenue) {
     title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;
   } else if (matchedVenue) {
@@ -101,10 +120,7 @@ export async function generateMetadata({
     description,
     openGraph: {
       type: "website",
-      url:
-        city === "melbourne"
-          ? "https://wheresgood.food/melbourne"
-          : "https://wheresgood.food",
+      url: canonicalShareUrl,
       siteName: "wheresgood.food",
       title,
       description,
