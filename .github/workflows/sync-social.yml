@@ -29,7 +29,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install hash-pinned yt-dlp for public collection extraction
-        run: python -m pip install --no-cache-dir --require-hashes --only-binary :all: --no-deps -r scripts/requirements-sync.txt
+        run: |
+          python -m pip install --no-cache-dir --require-hashes --only-binary :all: --no-deps -r scripts/requirements-sync.txt
 
       - name: Sync public AU food feeds and public TikTok collections
         run: |
