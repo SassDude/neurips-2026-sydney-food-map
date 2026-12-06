@@ -1001,7 +1001,7 @@ export function VenueSheet({
                         rel="noopener noreferrer"
                         className="text-[10px] text-accent underline"
                       >
-                        post
+                        {h.url.includes("/status/") ? "post" : "profile"}
                       </a>
                     )}
                   </div>

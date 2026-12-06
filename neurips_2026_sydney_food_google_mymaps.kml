@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>NeurIPS 2026 Sydney Food Guide (39 X Threads)</name>
-    <description>All 101 physical Sydney food spots + 10 food precincts + ICC Sydney HQ sourced from 39 audited NeurIPS 2026 X threads (synced Dec 6, 2026).</description>
+    <name>NeurIPS 2026 Sydney Food Guide (43 X Threads)</name>
+    <description>All 145 physical Sydney food spots + 10 food precincts + ICC Sydney HQ sourced from 43 audited NeurIPS 2026 X threads (synced Dec 6, 2026).</description>
     <Style id="style_hq">
       <IconStyle>
         <color>ff1f1a17</color>
@@ -92,88 +92,80 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>#02 Sydney Fish Market</name>
-        <description><![CDATA[<b>Casual &amp; Seafood · Pyrmont / Blackwattle Bay</b><br/><b>Status:</b> Top 10 Consensus (#02 · 3 citations)<br/><b>Address:</b> 1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037<br/><b>From ICC Sydney:</b> 10m L1 / 16m walk (0.84 km)<br/><br/>Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters.<br/><br/><b>Cited by:</b> @cminehan, @poetential, @xingsthatmatter<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.874380,151.190668&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.874380,151.190668&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.874380,151.190668">Open Place in Google Maps</a>]]></description>
+        <name>#02 Restaurant Hubert</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#02 · 4 citations)<br/><b>Address:</b> Basement, 15 Bligh St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.47 km)<br/><br/>Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @lillian_ma_, @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.865440,151.210480&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.865440,151.210480&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.865440,151.210480">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_top10</styleUrl>
+        <Point>
+          <coordinates>151.21048,-33.86544,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>#03 Sydney Fish Market</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Pyrmont / Blackwattle Bay</b><br/><b>Status:</b> Top 10 Consensus (#03 · 3 citations)<br/><b>Address:</b> 1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037<br/><b>From ICC Sydney:</b> 10m L1 / 16m walk (0.84 km)<br/><br/>Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters.<br/><br/><b>Cited by:</b> @cminehan, @poetential, @xingsthatmatter<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.874380,151.190668&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.874380,151.190668&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.874380,151.190668">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.190668,-33.87438,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#03 Ho Jiak Haymarket</name>
-        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket</b><br/><b>Status:</b> Top 10 Consensus (#03 · 3 citations)<br/><b>Address:</b> 92 Hay St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 12m walk from ICC (0.59 km)<br/><br/>92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @xingsthatmatter<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.879300,151.203676&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.879300,151.203676&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.879300,151.203676">Open Place in Google Maps</a>]]></description>
+        <name>#04 Ho Jiak Haymarket</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket</b><br/><b>Status:</b> Top 10 Consensus (#04 · 3 citations)<br/><b>Address:</b> 92 Hay St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 12m walk from ICC (0.59 km)<br/><br/>92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @xingsthatmatter<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.879300,151.203676&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.879300,151.203676&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.879300,151.203676">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.203676,-33.8793,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#04 Bistecca</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#04 · 3 citations)<br/><b>Address:</b> 3 Dalley St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.44 km)<br/><br/>Dalley St, CBD. Serves one cut: Tuscan-style T-bone. Extremely hard to get a table in December: book as early as possible.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864150,151.207800">Open Place in Google Maps</a>]]></description>
+        <name>#05 Bistecca</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#05 · 3 citations)<br/><b>Address:</b> 3 Dalley St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.44 km)<br/><br/>Dalley St, CBD. Serves one cut: Tuscan-style T-bone. Extremely hard to get a table in December: book as early as possible.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864150,151.207800&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864150,151.207800">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.2078,-33.86415,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#05 Paramount Coffee Project</name>
-        <description><![CDATA[<b>Coffee &amp; Cafes · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#05 · 3 citations)<br/><b>Address:</b> 80 Commonwealth St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 8m Uber / 12m L1 / 17m walk (1.15 km)<br/><br/>Visit Paramount Coffee Project (PCP) downstairs for coffee and head upstairs to A.P House rooftop bakery for city views and the egg &amp; cheese sando.<br/><br/><b>Cited by:</b> @nscully, @theperryecom, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.879463,151.211107&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.879463,151.211107&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.879463,151.211107">Open Place in Google Maps</a>]]></description>
+        <name>#06 Paramount Coffee Project</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#06 · 3 citations)<br/><b>Address:</b> 80 Commonwealth St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 8m Uber / 12m L1 / 17m walk (1.15 km)<br/><br/>Visit Paramount Coffee Project (PCP) downstairs for coffee and head upstairs to A.P House rooftop bakery for city views and the egg &amp; cheese sando.<br/><br/><b>Cited by:</b> @nscully, @theperryecom, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.879463,151.211107&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.879463,151.211107&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.879463,151.211107">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.211107,-33.879463,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#06 Firedoor</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#06 · 3 citations)<br/><b>Address:</b> 23-33 Mary St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 10m Uber / 20m L1 (1.18 km)<br/><br/>Wood-fired dining in Surry Hills (No. 2 in Australia on World&#x27;s 101 Best Steak list). Nearly fully booked in December: reserve well ahead or watch cancellations.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.881561,151.209892&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.881561,151.209892&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.881561,151.209892">Open Place in Google Maps</a>]]></description>
+        <name>#07 Firedoor</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Surry Hills</b><br/><b>Status:</b> Top 10 Consensus (#07 · 3 citations)<br/><b>Address:</b> 23-33 Mary St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 10m Uber / 20m L1 (1.18 km)<br/><br/>Wood-fired dining in Surry Hills (No. 2 in Australia on World&#x27;s 101 Best Steak list). Nearly fully booked in December: reserve well ahead or watch cancellations.<br/><br/><b>Cited by:</b> @cminehan, @sgoni, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.881561,151.209892&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.881561,151.209892&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.881561,151.209892">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.209892,-33.881561,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#07 The Gidley</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#07 · 3 citations)<br/><b>Address:</b> Basement, 161 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 7m Uber / 18m walk (1.15 km)<br/><br/>161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869180,151.209850">Open Place in Google Maps</a>]]></description>
+        <name>#08 The Gidley</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#08 · 3 citations)<br/><b>Address:</b> Basement, 161 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 7m Uber / 18m walk (1.15 km)<br/><br/>161 King St basement with no shopfront: press the buzzer to enter. Famous for its cheeseburger (note mixed saltiness feedback from @odyzhou) and clubby steakhouse vibe.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869180,151.209850&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869180,151.209850">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.20985,-33.86918,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#08 Marrickville Pork Roll (Darling Sq)</name>
-        <description><![CDATA[<b>Casual &amp; Seafood · Darling Square / Haymarket</b><br/><b>Status:</b> Top 10 Consensus (#08 · 2 citations)<br/><b>Address:</b> 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 6m walk from ICC (0.39 km)<br/><br/>Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch.<br/><br/><b>Cited by:</b> @poetential, @tfburns<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878352,151.201477&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878352,151.201477&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878352,151.201477">Open Place in Google Maps</a>]]></description>
+        <name>#09 Marrickville Pork Roll (Darling Sq)</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Darling Square / Haymarket</b><br/><b>Status:</b> Top 10 Consensus (#09 · 3 citations)<br/><b>Address:</b> 16 Steam Mill Ln, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 6m walk from ICC (0.39 km)<br/><br/>Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch.<br/><br/><b>Cited by:</b> @poetential, @tfburns, @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878352,151.201477&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878352,151.201477&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878352,151.201477">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
           <coordinates>151.201477,-33.878352,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>#09 Mr. Wong</name>
-        <description><![CDATA[<b>Asian &amp; Chinatown · CBD</b><br/><b>Status:</b> Top 10 Consensus (#09 · 2 citations)<br/><b>Address:</b> 3 Bridge Ln, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 20m walk (1.46 km)<br/><br/>Bridge Lane, CBD. Upscale Cantonese dining in a massive room: ideal for NeurIPS lab/team dinners; book ahead.<br/><br/><b>Cited by:</b> @justiinqin, @cminehan<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864050,151.208150&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864050,151.208150&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864050,151.208150">Open Place in Google Maps</a>]]></description>
+        <name>#10 Edition Roasters</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Haymarket / Darling Square</b><br/><b>Status:</b> Top 10 Consensus (#10 · 3 citations)<br/><b>Address:</b> 60 Darling Dr, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 5m walk from ICC (0.31 km)<br/><br/>60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.<br/><br/><b>Cited by:</b> @odyzhou, @PrinceofCross, @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877916,151.200466&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877916,151.200466&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877916,151.200466">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_top10</styleUrl>
         <Point>
-          <coordinates>151.20815,-33.86405,0</coordinates>
-        </Point>
-      </Placemark>
-      <Placemark>
-        <name>#10 Restaurant Hubert</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> Top 10 Consensus (#10 · 2 citations)<br/><b>Address:</b> Basement, 15 Bligh St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 22m walk (1.47 km)<br/><br/>Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.<br/><br/><b>Cited by:</b> @justiinqin, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.865440,151.210480&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.865440,151.210480&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.865440,151.210480">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_top10</styleUrl>
-        <Point>
-          <coordinates>151.21048,-33.86544,0</coordinates>
+          <coordinates>151.200466,-33.877916,0</coordinates>
         </Point>
       </Placemark>
     </Folder>
     <Folder>
       <name>02 · Coffee, Cafes &amp; Bakeries</name>
-      <Placemark>
-        <name>Edition Roasters</name>
-        <description><![CDATA[<b>Coffee &amp; Cafes · Haymarket / Darling Square</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> 60 Darling Dr, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 5m walk from ICC (0.31 km)<br/><br/>60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.<br/><br/><b>Cited by:</b> @odyzhou, @PrinceofCross<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877916,151.200466&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877916,151.200466&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877916,151.200466">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_coffee___cafes</styleUrl>
-        <Point>
-          <coordinates>151.200466,-33.877916,0</coordinates>
-        </Point>
-      </Placemark>
       <Placemark>
         <name>Reuben Hills</name>
         <description><![CDATA[<b>Coffee &amp; Cafes · Surry Hills</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> 61 Albion St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 9m Uber / 14m L1 (1.35 km)<br/><br/>61 Albion St, Surry Hills. Roastery &amp; brunch cafe with long tables and sunny outdoor benches; walk-ins only.<br/><br/><b>Cited by:</b> @justiinqin, @poetential<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.882901,151.210990&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.882901,151.210990&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.882901,151.210990">Open Place in Google Maps</a>]]></description>
@@ -183,11 +175,43 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Haven</name>
+        <description><![CDATA[<b>Brunch &amp; Bakeries · Barangaroo</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> Shop 1, 88 Barangaroo Ave, Barangaroo NSW 2000<br/><b>From ICC Sydney:</b> 9m Uber / 23m walk (1.42 km)<br/><br/>Specialty coffee and brunch spot in Barangaroo, convenient to ICC Sydney. Also has a Darling Quarter espresso bar right beside ICC (Mon-Fri 7:30am-3pm).<br/><br/><b>Cited by:</b> @justiinqin, @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.862574,151.201674&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.862574,151.201674&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.862574,151.201674">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_brunch___bakeries</styleUrl>
+        <Point>
+          <coordinates>151.201674,-33.862574,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Cafe Alma</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Darling Quarter</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1-25 Harbour St, Darling Quarter, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 4m walk / 4m Uber (0.27 km)<br/><br/>Opens earliest near ICC (Mon-Fri 6am-3:30pm, Sat 7am, Sun 8am). Popular morning meetup hub for NeurIPS 1:1 coffee chats.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.874801,151.202635&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.874801,151.202635&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.874801,151.202635">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_coffee___cafes</styleUrl>
+        <Point>
+          <coordinates>151.202635,-33.874801,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Auvers Restaurant (Darling Sq)</name>
-        <description><![CDATA[<b>Brunch &amp; Bakeries · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 4, 12 Steam Mill Ln, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 5m walk from ICC (0.39 km)<br/><br/>5-minute walk from ICC Sydney in Darling Square. Modern Asian-fusion brunch and evening tasting plates; verified First Table 50% off food partner.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878000,151.202200&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878000,151.202200&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878000,151.202200">Open Place in Google Maps</a>]]></description>
+        <description><![CDATA[<b>Brunch &amp; Bakeries · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 4, 12 Steam Mill Ln, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 5m walk from ICC (0.39 km)<br/><br/>5-minute walk from ICC Sydney in Darling Square. Modern Asian-fusion brunch and evening tasting plates; verified First Table 50% off food partner.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878000,151.202200&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878000,151.202200&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878000,151.202200">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_brunch___bakeries</styleUrl>
         <Point>
           <coordinates>151.2022,-33.878,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Blackbird Cafe</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Cockle Bay Wharf / Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Cockle Bay Wharf, Wheat Rd, Darling Harbour NSW 2000<br/><b>From ICC Sydney:</b> 6m walk / 4m Uber (0.36 km)<br/><br/>Open daily 8am-9:30pm (Sat to 10:30pm) overlooking Cockle Bay. Convenient harbour-view spot for coffee, pizza, or casual meals.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.872569,151.202049&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.872569,151.202049&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.872569,151.202049">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_coffee___cafes</styleUrl>
+        <Point>
+          <coordinates>151.202049,-33.872569,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Shortstop Coffee &amp; Donuts</name>
+        <description><![CDATA[<b>Coffee &amp; Cafes · Darling Square / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 15 Little Hay St, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 8m walk / 4m Uber (0.5 km)<br/><br/>Daily 9am-9pm in Darling Square. Small-batch craft donuts (Australian honey &amp; sea salt cruller, Earl Grey) and Market Lane coffee.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878780,151.202944&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878780,151.202944&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878780,151.202944">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_coffee___cafes</styleUrl>
+        <Point>
+          <coordinates>151.202944,-33.87878,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -239,19 +263,19 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>Haven</name>
-        <description><![CDATA[<b>Brunch &amp; Bakeries · Barangaroo</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 1, 88 Barangaroo Ave, Barangaroo NSW 2000<br/><b>From ICC Sydney:</b> 9m Uber / 23m walk (1.42 km)<br/><br/>Specialty coffee and brunch spot in Barangaroo, convenient to ICC Sydney.<br/><br/><b>Cited by:</b> @justiinqin<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.862574,151.201674&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.862574,151.201674&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.862574,151.201674">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_brunch___bakeries</styleUrl>
-        <Point>
-          <coordinates>151.201674,-33.862574,0</coordinates>
-        </Point>
-      </Placemark>
-      <Placemark>
         <name>Theeca</name>
         <description><![CDATA[<b>Brunch &amp; Bakeries · Darlinghurst</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1 Burton St, Darlinghurst NSW 2010<br/><b>From ICC Sydney:</b> 9m Uber / 23m walk (1.43 km)<br/><br/>Darlinghurst brunch cafe: must-order: pancakes.<br/><br/><b>Cited by:</b> @raealisa<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878405,151.214698&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878405,151.214698&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878405,151.214698">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_brunch___bakeries</styleUrl>
         <Point>
           <coordinates>151.214698,-33.878405,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Humble Bakery</name>
+        <description><![CDATA[<b>Brunch &amp; Bakeries · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 2, 50 Holt St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 9m Uber / 25m walk (1.54 km)<br/><br/>Porteno team&#x27;s viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls. Also at Kent St CBD with modern takes on lamingtons.<br/><br/><b>Cited by:</b> @PrinceofCross<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.886510,151.209370&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.886510,151.209370&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.886510,151.209370">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_brunch___bakeries</styleUrl>
+        <Point>
+          <coordinates>151.20937,-33.88651,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -303,14 +327,6 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>Humble Bakery</name>
-        <description><![CDATA[<b>Brunch &amp; Bakeries · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 2, 50 Holt St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 9m Uber / 25m walk (1.54 km)<br/><br/>Porteno team&#x27;s viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.886510,151.209370&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.886510,151.209370&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.886510,151.209370">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_brunch___bakeries</styleUrl>
-        <Point>
-          <coordinates>151.20937,-33.88651,0</coordinates>
-        </Point>
-      </Placemark>
-      <Placemark>
         <name>bills Surry Hills</name>
         <description><![CDATA[<b>Brunch &amp; Bakeries · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 355 Crown St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 10m Uber / 16m transit (1.69 km)<br/><br/>Birthplace of Sydney&#x27;s ricotta hotcakes with honeycomb butter and creamy scrambled eggs. Featured on EatClub Sydney for off-peak deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.884250,151.214350&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.884250,151.214350&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.884250,151.214350">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_brunch___bakeries</styleUrl>
@@ -330,6 +346,14 @@
     <Folder>
       <name>03 · Steak, Bistro &amp; Fine Dining</name>
       <Placemark>
+        <name>Bar Totti's (CBD)</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD / Bondi / Rozelle</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> Bar Totti&#x27;s, 330A George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 19m walk (1.2 km)<br/><br/>Popular Sydney Italian spot (Bar Totti&#x27;s in the CBD is close to ICC; original in Bondi).<br/><br/><b>Cited by:</b> @raealisa, @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.866455,151.207348&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.866455,151.207348&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.866455,151.207348">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.207348,-33.866455,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Rockpool Bar &amp; Grill</name>
         <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> 66 Hunter St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 21m walk (1.42 km)<br/><br/>Hunter St, CBD. Classic Art Deco Sydney steakhouse: great backup if Bistecca and Firedoor are booked out.<br/><br/><b>Cited by:</b> @cminehan, @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.866006,151.210336&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.866006,151.210336&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.866006,151.210336">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
@@ -338,19 +362,27 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>Bellucci Cucina</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 390 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 13m walk from ICC (0.92 km)<br/><br/>Central George St Italian trattoria popular for CBD group dinners and EatClub off-peak deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869800,151.207300&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869800,151.207300&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869800,151.207300">Open Place in Google Maps</a>]]></description>
+        <name>Fratelli Fresh</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 14 Darling Dr, Darling Harbour NSW 2000<br/><b>From ICC Sydney:</b> 2m walk / 4m Uber (0.1 km)<br/><br/>Steps from ICC Sydney on Darling Drive. Spacious Italian trattoria for wood-fired pizzas, handmade pasta, and group lunches.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875075,151.200760&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875075,151.200760&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875075,151.200760">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
-          <coordinates>151.2073,-33.8698,0</coordinates>
+          <coordinates>151.20076,-33.875075,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>Sydney Common</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 161 Elizabeth St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 14m walk from ICC (1.02 km)<br/><br/>Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.871200,151.209700&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.871200,151.209700&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.871200,151.209700">Open Place in Google Maps</a>]]></description>
+        <name>Baia the Italian</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Cockle Bay Wharf / Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Cockle Bay Wharf, Wheat Rd, Darling Harbour NSW 2000<br/><b>From ICC Sydney:</b> 8m walk / 4m Uber (0.53 km)<br/><br/>8-12 min walk across Pyrmont Bridge / Cockle Bay. Waterfront Italian wood-fired pizzas, pasta, and group dining.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.870952,151.202209&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.870952,151.202209&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.870952,151.202209">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
-          <coordinates>151.2097,-33.8712,0</coordinates>
+          <coordinates>151.202209,-33.870952,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Manjits Wharf</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · King Street Wharf / Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 10/49 Lime St, King Street Wharf, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 15m walk / 7m Uber (0.99 km)<br/><br/>8-12 min walk from ICC at King Street Wharf. Waterfront modern Indian dining with harbour views and tasting menus.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.866488,151.201781&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.866488,151.201781&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.866488,151.201781">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.201781,-33.866488,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -362,19 +394,19 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Osteria Luna</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Underground, 68 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 17m walk / 8m Uber (1.1 km)<br/><br/>@Joannaayou fancy dinner night pick: underground CBD Italian beneath The Charles Brasserie.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.868989,151.209002&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.868989,151.209002&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.868989,151.209002">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.209002,-33.868989,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Pellegrino 2000</name>
         <description><![CDATA[<b>Steak &amp; Bistro · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 80 Campbell St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 8m Uber / 17m walk (1.08 km)<br/><br/>Buzzy Roman-style neighborhood trattoria in Surry Hills; book ahead.<br/><br/><b>Cited by:</b> @Ladybumblebee37<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.879989,151.209894&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.879989,151.209894&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.879989,151.209894">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
           <coordinates>151.209894,-33.879989,0</coordinates>
-        </Point>
-      </Placemark>
-      <Placemark>
-        <name>Bar Totti's (CBD)</name>
-        <description><![CDATA[<b>Steak &amp; Bistro · CBD / Bondi / Rozelle</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Bar Totti&#x27;s, 330A George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 19m walk (1.2 km)<br/><br/>Popular Sydney Italian spot (Bar Totti&#x27;s in the CBD is close to ICC; original in Bondi).<br/><br/><b>Cited by:</b> @raealisa<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.866455,151.207348&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.866455,151.207348&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.866455,151.207348">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_steak___bistro</styleUrl>
-        <Point>
-          <coordinates>151.207348,-33.866455,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -402,11 +434,27 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Neptune's Grotto</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Basement, 44 Bridge St (via Loftus Ln), Sydney NSW 2000<br/><b>From ICC Sydney:</b> 26m walk / 12m Uber (1.68 km)<br/><br/>@Joannaayou fancy dinner night pick: subterranean CBD Italian cellar dining beneath Clam Bar.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.863253,151.210911&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.863253,151.210911&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.863253,151.210911">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.210911,-33.863253,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Bouillon L'Entrecôte</name>
         <description><![CDATA[<b>Steak &amp; Bistro · Circular Quay</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 6 Loftus Ln, Circular Quay NSW 2000<br/><b>From ICC Sydney:</b> 10m Uber / 17m transit (1.74 km)<br/><br/>French steak-frites bistro at Circular Quay.<br/><br/><b>Cited by:</b> @justiinqin<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.862469,151.210743&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.862469,151.210743&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.862469,151.210743">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
           <coordinates>151.210743,-33.862469,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Cafe Sydney</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Circular Quay</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 5, Customs House, 31 Alfred St, Circular Quay NSW 2000<br/><b>From ICC Sydney:</b> 28m walk / 13m Uber (1.77 km)<br/><br/>@Joannaayou fancy dinner night pick: iconic Customs House rooftop Modern Australian seafood &amp; harbour views.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.862250,151.210850&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.862250,151.210850&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.862250,151.210850">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.21085,-33.86225,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -450,6 +498,22 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Bellucci Cucina</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 390 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 13m walk from ICC (0.92 km)<br/><br/>Central George St Italian trattoria popular for CBD group dinners and EatClub off-peak deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869800,151.207300&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869800,151.207300&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869800,151.207300">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.2073,-33.8698,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Sydney Common</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 161 Elizabeth St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 14m walk from ICC (1.02 km)<br/><br/>Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.871200,151.209700&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.871200,151.209700&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.871200,151.209700">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.2097,-33.8712,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>NEL Restaurant</name>
         <description><![CDATA[<b>Steak &amp; Bistro · Surry Hills / CBD Fringe</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 75 Wentworth Ave, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 16m walk (1.0 km)<br/><br/>Playful, themed multi-course degustation cellar on Wentworth Ave near Surry Hills. Verified on First Table Sydney for 50% off early bookings.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.879430,151.209320&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.879430,151.209320&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.879430,151.209320">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
@@ -477,6 +541,14 @@
     <Folder>
       <name>04 · Asian &amp; Chinatown</name>
       <Placemark>
+        <name>Mr. Wong</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · CBD</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> 3 Bridge Ln, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 8m Uber / 20m walk (1.46 km)<br/><br/>Bridge Lane, CBD. Upscale Cantonese dining in a massive room: ideal for NeurIPS lab/team dinners; book ahead.<br/><br/><b>Cited by:</b> @justiinqin, @cminehan, @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864050,151.208150&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864050,151.208150&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864050,151.208150">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.20815,-33.86405,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Bornga</name>
         <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket / CBD</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> Lvl 1, 78 Harbour St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 10m walk from ICC (0.55 km)<br/><br/>Popular Korean BBQ restaurant in Haymarket: great for group dinners.<br/><br/><b>Cited by:</b> @raealisa, @theIBAA<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878996,151.203530&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878996,151.203530&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878996,151.203530">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_asian___chinatown</styleUrl>
@@ -490,6 +562,78 @@
         <styleUrl>#style_asian___chinatown</styleUrl>
         <Point>
           <coordinates>151.20532,-33.86942,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>MuMian</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Quarter</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1-25 Harbour St, Darling Quarter, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 4m walk / 4m Uber (0.28 km)<br/><br/>3-6 min walk from ICC facing Tumbalong Park. Contemporary Cantonese dim sum, roast meats, and private dining rooms for NeurIPS team banquets.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875095,151.202766&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875095,151.202766&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875095,151.202766">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202766,-33.875095,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Nok Nok Thai Eating House</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Quarter</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1-25 Harbour St, Darling Quarter, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 4m walk / 4m Uber (0.27 km)<br/><br/>3-6 min walk from ICC in Darling Quarter. Casual Thai stir-fries, curries, and group-friendly plates.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.874875,151.202626&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.874875,151.202626&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.874875,151.202626">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202626,-33.874875,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Noodle Face</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Quarter</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1-25 Harbour St, Darling Quarter, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 4m walk / 4m Uber (0.27 km)<br/><br/>3-6 min walk from ICC in Darling Quarter. Fast handmade dumplings and noodles ideal for a quick conference lunch.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875075,151.202606&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875075,151.202606&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875075,151.202606">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202606,-33.875075,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Tan Viet</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket / Steam Mill Lane</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 1, Steam Mill Ln, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 6m walk / 4m Uber (0.37 km)<br/><br/>5-8 min walk from ICC on Steam Mill Lane. Beloved Vietnamese crispy-skin chicken egg noodles, pho, and vermicelli bowls.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878232,151.201397&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878232,151.201397&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878232,151.201397">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.201397,-33.878232,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>XOPP by Golden Century</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Square / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 31/1 Little Pier St, The Exchange, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 6m walk / 4m Uber (0.37 km)<br/><br/>2-5 min walk from ICC inside The Exchange building. Golden Century&#x27;s modern Cantonese banquet spot famous for pipis in XO sauce and live seafood.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877841,151.202162&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877841,151.202162&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877841,151.202162">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202162,-33.877841,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Chinta Ria Buddha Love</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Square / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 35 Tumbalong Bvd, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 7m walk / 4m Uber (0.42 km)<br/><br/>2-5 min walk from ICC in Darling Square. Lively Malaysian hawker classics (laksa, char kway teow, Hainanese chicken) under the signature giant Buddha.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878451,151.202010&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878451,151.202010&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878451,151.202010">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.20201,-33.878451,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>LiLong by Taste of Shanghai</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Square / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 3/1 Little Pier St, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 7m walk / 4m Uber (0.45 km)<br/><br/>2-5 min walk from ICC in Darling Square. Reliable xiao long bao soup dumplings, pan-fried pork buns, and Shanghainese share plates.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878652,151.202334&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878652,151.202334&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878652,151.202334">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202334,-33.878652,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Dopa</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Square / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 1/1 Little Pier St, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 8m walk / 4m Uber (0.5 km)<br/><br/>2-5 min walk from ICC in Darling Square. Fast Japanese rice bowls (donburi), matcha desserts, and quick between-session lunches.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878615,151.203174&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878615,151.203174&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878615,151.203174">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.203174,-33.878615,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>IIKO Mazesoba</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Darling Square / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 86 Hay St, Darling Square, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 8m walk / 4m Uber (0.49 km)<br/><br/>2-5 min walk from ICC in Darling Square. Specialty brothless Japanese ramen (mazesoba) with rich toppings and chewy noodles.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878679,151.202936&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878679,151.202936&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878679,151.202936">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202936,-33.878679,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -509,11 +653,43 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Dae Jang Kum</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket / Chinatown</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 35 Goulburn St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 9m walk / 4m Uber (0.59 km)<br/><br/>Chinatown Korean BBQ open daily noon-midnight for late post-poster group dinners.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877756,151.205323&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877756,151.205323&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877756,151.205323">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.205323,-33.877756,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Hansang</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 39-41 Goulburn St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 9m walk / 4m Uber (0.6 km)<br/><br/>@Joannaayou pick for casual homey Asian aunty food: comforting Haymarket Korean soups, hotpots &amp; BBQ.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877909,151.205290&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877909,151.205290&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877909,151.205290">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.20529,-33.877909,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Don Don</name>
         <description><![CDATA[<b>Asian &amp; Chinatown · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 636-638 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk from ICC (0.63 km)<br/><br/>Casual Korean eatery in the CBD.<br/><br/><b>Cited by:</b> @justiinqin<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.876667,151.206293&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.876667,151.206293&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.876667,151.206293">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_asian___chinatown</styleUrl>
         <Point>
           <coordinates>151.206293,-33.876667,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Pho Gia Hoi</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 711 George St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 10m walk / 4m Uber (0.66 km)<br/><br/>@p0stmanpat_ pick: no-frills Chinatown noodle institution for spicy Bun Bo Hue and steaming beef pho bowls (daily 9:30am-9pm).<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878487,151.205658&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878487,151.205658&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878487,151.205658">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.205658,-33.878487,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Taste of Shanghai</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket / CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 9.07, 644 George St, World Square, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk / 4m Uber (0.67 km)<br/><br/>@Joannaayou pick for casual Shanghainese comfort food (xiao long bao, pan-fried pork buns) in World Square / Haymarket.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.874332,151.206921&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.874332,151.206921&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.874332,151.206921">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.206921,-33.874332,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -533,8 +709,32 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>King Clarence</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 171 Clarence St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 14m walk / 6m Uber (0.89 km)<br/><br/>@Joannaayou fancy dinner night pick: creative Modern Asian seafood, raw bar &amp; wood-fired plates in the CBD.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.868490,151.205012&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.868490,151.205012&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.868490,151.205012">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.205012,-33.86849,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Lal Qila</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · King Street Wharf / Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 30 Lime St, King Street Wharf, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 14m walk / 6m Uber (0.87 km)<br/><br/>8-12 min walk from ICC at King Street Wharf. Halal Pakistani and North Indian curries, tandoori grills, and group banquets.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.867587,151.202055&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.867587,151.202055&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.867587,151.202055">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.202055,-33.867587,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>1915 Lanzhou Beef Noodles</name>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Haymarket / CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 1, 815-825 George St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 15m walk / 7m Uber (0.93 km)<br/><br/>@Joannaayou pick for casual homey Chinese food: hand-pulled Lanzhou beef noodle soup near Central/Haymarket.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.882941,151.203549&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.882941,151.203549&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.882941,151.203549">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_asian___chinatown</styleUrl>
+        <Point>
+          <coordinates>151.203549,-33.882941,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Old Town Hong Kong Cuisine</name>
-        <description><![CDATA[<b>Asian &amp; Chinatown · Barangaroo</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 100 Barangaroo Ave, Barangaroo NSW 2000<br/><b>From ICC Sydney:</b> 16m walk from ICC (1.17 km)<br/><br/>Harbourside Hong Kong roast meats, wok classics, and yum cha in Barangaroo; featured on EatClub Barangaroo.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864800,151.201600&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864800,151.201600&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864800,151.201600">Open Place in Google Maps</a>]]></description>
+        <description><![CDATA[<b>Asian &amp; Chinatown · Barangaroo</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 100 Barangaroo Ave, Barangaroo NSW 2000<br/><b>From ICC Sydney:</b> 16m walk from ICC (1.17 km)<br/><br/>Harbourside Hong Kong roast meats, wok classics, and yum cha in Barangaroo; featured on EatClub Barangaroo. Original Dixon St, Chinatown branch stays open late (to 10pm Sun-Thu, 2am Fri-Sat).<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.864800,151.201600&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.864800,151.201600&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.864800,151.201600">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_asian___chinatown</styleUrl>
         <Point>
           <coordinates>151.2016,-33.8648,0</coordinates>
@@ -624,6 +824,38 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Betty's Burgers</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Darling Quarter</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1-25 Harbour St, Darling Quarter, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 5m walk / 4m Uber (0.29 km)<br/><br/>3-6 min walk from ICC in Darling Quarter. Casual Aussie-style smashed burgers, crispy chicken burgers, and concretes.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875015,151.202846&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875015,151.202846&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875015,151.202846">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.202846,-33.875015,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Planar</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Darling Quarter</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 1-25 Harbour St, Darling Quarter, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 5m walk / 4m Uber (0.29 km)<br/><br/>3-6 min walk from ICC in Darling Quarter. Waterfront-adjacent all-day Australian dining with a dedicated vegan menu.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.874835,151.202826&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.874835,151.202826&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.874835,151.202826">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.202826,-33.874835,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Banh Mi District</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 438 Sussex St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 9m walk / 4m Uber (0.58 km)<br/><br/>@p0stmanpat_ pick: in-house baguettes with crispy crackling pork, chicken pate &amp; 24-hour pickled daikon. Order Crackling King + Sugarcane.<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878262,151.204787&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878262,151.204787&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878262,151.204787">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.204787,-33.878262,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Nick's Seafood</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Cockle Bay Wharf / Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Cockle Bay Wharf, Wheat Rd, Darling Harbour NSW 2000<br/><b>From ICC Sydney:</b> 9m walk / 4m Uber (0.55 km)<br/><br/>8-12 min walk from ICC at Cockle Bay Wharf. Classic Darling Harbour waterfront seafood platters and oysters.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.870752,151.202369&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.870752,151.202369&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.870752,151.202369">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.202369,-33.870752,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Sushi Hub</name>
         <description><![CDATA[<b>Casual &amp; Seafood · Multiple locations</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> World Square, 644 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 12m walk from ICC (0.73 km)<br/><br/>Ubiquitous quick Australian-style uncut sushi hand rolls.<br/><br/><b>Cited by:</b> @raealisa<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877637,151.207038&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877637,151.207038&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877637,151.207038">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_casual___seafood</styleUrl>
@@ -640,11 +872,35 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Mecca Bah</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · King Street Wharf / Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 3 The Promenade, King Street Wharf, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 14m walk / 6m Uber (0.88 km)<br/><br/>8-12 min walk along the harbour wharves. Halal-friendly Middle Eastern and Turkish mezze, flatbreads, and tagines.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.867452,151.201399&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.867452,151.201399&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.867452,151.201399">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.201399,-33.867452,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Belles Hot Chicken</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Barangaroo</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 33 Barangaroo Ave, Barangaroo NSW 2000<br/><b>From ICC Sydney:</b> 17m walk / 8m Uber (1.1 km)<br/><br/>@p0stmanpat_ pick: waterfront Nashville hot chicken on Wulugul Walk; spicy sando, hot tenders &amp; mac and 3 cheese.<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.865399,151.201393&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.865399,151.201393&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.865399,151.201393">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.201393,-33.865399,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Malibu Sydney</name>
         <description><![CDATA[<b>Casual &amp; Seafood · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 62-64 Foster St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 8m Uber / 17m walk (1.09 km)<br/><br/>Cult Surry Hills sandwich shop (Foster St): must-order: crispy chicken sandwich.<br/><br/><b>Cited by:</b> @hughphan_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.880815,151.209385&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.880815,151.209385&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.880815,151.209385">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_casual___seafood</styleUrl>
         <Point>
           <coordinates>151.209385,-33.880815,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Jimmy's Falafel</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 312 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 18m walk / 8m Uber (1.17 km)<br/><br/>George St CBD late-night lifeline (Mon-Wed to midnight, Thu-Sat to 2am, Sun to 11pm) for hot falafel, pita wraps, and fries.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.866748,151.207301&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.866748,151.207301&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.866748,151.207301">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.207301,-33.866748,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -656,11 +912,35 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>City Extra</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Circular Quay</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop E4, East Podium, Circular Quay NSW 2000<br/><b>From ICC Sydney:</b> 29m walk / 13m Uber (1.84 km)<br/><br/>@Joannaayou Sydney classic: open 24 hours on the Circular Quay waterfront.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.861359,151.210719&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.861359,151.210719&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.861359,151.210719">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.210719,-33.861359,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Harry's Cafe de Wheels</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Woolloomooloo</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Cowper Wharf Rdwy &amp; Brougham Rd, Woolloomooloo NSW 2011<br/><b>From ICC Sydney:</b> 33m walk / 15m Uber (2.09 km)<br/><br/>@Joannaayou Sydney classic: famous waterfront hot dog &amp; Tiger pie cart in Woolloomooloo.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.869254,151.221182&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.869254,151.221182&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.869254,151.221182">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.221182,-33.869254,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>El Jannah</name>
         <description><![CDATA[<b>Casual &amp; Seafood · Multiple locations</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 156 King St, Newtown NSW 2042<br/><b>From ICC Sydney:</b> 12m Uber / 21m transit (2.56 km)<br/><br/>Iconic Sydney Lebanese charcoal chicken chain famous for its garlic sauce (toum).<br/><br/><b>Cited by:</b> @justiinqin<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.893815,151.183330&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.893815,151.183330&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.893815,151.183330">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_casual___seafood</styleUrl>
         <Point>
           <coordinates>151.18333,-33.893815,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>OOSHMAN</name>
+        <description><![CDATA[<b>Casual &amp; Seafood · Waterloo / Enmore</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 788 Bourke St, Waterloo NSW 2017<br/><b>From ICC Sydney:</b> 44m walk / 16m Uber (2.82 km)<br/><br/>@p0stmanpat_ pick: formerly Manoosh; cult Lebanese wood-fired Zaatar Beirut &amp; haloumi pies (delivers late to Darling Harbour; Enmore open to midnight).<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.898464,151.211878&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.898464,151.211878&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.898464,151.211878">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_casual___seafood</styleUrl>
+        <Point>
+          <coordinates>151.211878,-33.898464,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -684,10 +964,26 @@
       <name>06 · Desserts, Gelato &amp; CroissantBench</name>
       <Placemark>
         <name>Gelato Messina</name>
-        <description><![CDATA[<b>Desserts &amp; Pastries · Circular Quay / Multiple locations</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> Gateway Sydney, 1 Macquarie Pl, Circular Quay NSW 2000<br/><b>From ICC Sydney:</b> 10m Uber / 15m L2/L3 (1.73 km)<br/><br/>Iconic Sydney gelato chain (Circular Quay and Darlinghurst/Surry Hills branches nearby). Must-order: pistachio praline.<br/><br/><b>Cited by:</b> @poetential, @SenpieEth<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.862134,151.209880&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.862134,151.209880&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.862134,151.209880">Open Place in Google Maps</a>]]></description>
+        <description><![CDATA[<b>Desserts &amp; Pastries · Circular Quay / Multiple locations</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> Gateway Sydney, 1 Macquarie Pl, Circular Quay NSW 2000<br/><b>From ICC Sydney:</b> 10m Uber / 15m L2/L3 (1.73 km)<br/><br/>Iconic Sydney gelato chain (Circular Quay and Darlinghurst/Surry Hills branches nearby). Must-order: pistachio praline.<br/><br/><b>Cited by:</b> @poetential, @SenpieEth, @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.862134,151.209880&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.862134,151.209880&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.862134,151.209880">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_desserts___pastries</styleUrl>
         <Point>
           <coordinates>151.20988,-33.862134,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Yo-Chi</name>
+        <description><![CDATA[<b>Desserts &amp; Pastries · Multiple locations</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> 614 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk from ICC (0.64 km)<br/><br/>Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).<br/><br/><b>Cited by:</b> @raealisa, @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875400,151.206585&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875400,151.206585&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875400,151.206585">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_desserts___pastries</styleUrl>
+        <Point>
+          <coordinates>151.206585,-33.8754,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Homm Dessert (Homme)</name>
+        <description><![CDATA[<b>Desserts &amp; Pastries · CBD / Haymarket</b><br/><b>Status:</b> 2 citations<br/><b>Address:</b> Shop 11, 35-37 Ultimo Rd, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 11m walk from ICC (0.68 km)<br/><br/>Thai dessert cafe in the city: must-order: Thai milk tea bingsu. @p0stmanpat_ pick: Thai Tea Avalanche Bingsu &amp; shokupan (beat post-8pm queues).<br/><br/><b>Cited by:</b> @hughphan_, @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.880519,151.203437&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.880519,151.203437&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.880519,151.203437">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_desserts___pastries</styleUrl>
+        <Point>
+          <coordinates>151.203437,-33.880519,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -704,22 +1000,6 @@
         <styleUrl>#style_desserts___pastries</styleUrl>
         <Point>
           <coordinates>151.206172,-33.874704,0</coordinates>
-        </Point>
-      </Placemark>
-      <Placemark>
-        <name>Yo-Chi</name>
-        <description><![CDATA[<b>Desserts &amp; Pastries · Multiple locations</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 614 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk from ICC (0.64 km)<br/><br/>Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).<br/><br/><b>Cited by:</b> @raealisa<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875400,151.206585&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875400,151.206585&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875400,151.206585">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_desserts___pastries</styleUrl>
-        <Point>
-          <coordinates>151.206585,-33.8754,0</coordinates>
-        </Point>
-      </Placemark>
-      <Placemark>
-        <name>Homm Dessert (Homme)</name>
-        <description><![CDATA[<b>Desserts &amp; Pastries · CBD / Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 11, 35-37 Ultimo Rd, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 11m walk from ICC (0.68 km)<br/><br/>Thai dessert cafe in the city: must-order: Thai milk tea bingsu.<br/><br/><b>Cited by:</b> @hughphan_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.880519,151.203437&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.880519,151.203437&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.880519,151.203437">Open Place in Google Maps</a>]]></description>
-        <styleUrl>#style_desserts___pastries</styleUrl>
-        <Point>
-          <coordinates>151.203437,-33.880519,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -776,6 +1056,14 @@
         <styleUrl>#style_desserts___pastries</styleUrl>
         <Point>
           <coordinates>151.220067,-33.880195,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Pancakes on the Rocks</name>
+        <description><![CDATA[<b>Desserts &amp; Pastries · The Rocks / Darling Square</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 22 Playfair St, The Rocks NSW 2000<br/><b>From ICC Sydney:</b> 32m walk / 14m Uber (2.02 km)<br/><br/>@Joannaayou Sydney classic: heritage dessert &amp; pancake institution in The Rocks (also has a Darling Square branch near ICC).<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.858469,151.208298&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.858469,151.208298&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.858469,151.208298">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_desserts___pastries</styleUrl>
+        <Point>
+          <coordinates>151.208298,-33.858469,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -838,19 +1126,35 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>Bar Morris</name>
-        <description><![CDATA[<b>Pubs &amp; Wine Bars · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 412 Pitt St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 11m walk from ICC (0.78 km)<br/><br/>Art Deco Italian wine bar inside Hotel Morris on Pitt St. Hand-rolled pasta, aperitivi, and verified First Table Haymarket 50% off early dinner sittings.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878500,151.207200&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878500,151.207200&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878500,151.207200">Open Place in Google Maps</a>]]></description>
+        <name>Champagne Bar at Sofitel</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Darling Harbour</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 3, Sofitel Sydney Darling Harbour, 12 Darling Dr, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 5m walk / 4m Uber (0.3 km)<br/><br/>Right next door to ICC Sydney inside Sofitel. Quiet upscale lounge for evening 1:1s (Sun-Thu 5-11pm, Fri-Sat 3pm-midnight).<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.872632,151.198581&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.872632,151.198581&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.872632,151.198581">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_pubs___wine_bars</styleUrl>
         <Point>
-          <coordinates>151.2072,-33.8785,0</coordinates>
+          <coordinates>151.198581,-33.872632,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
-        <name>Tiva</name>
-        <description><![CDATA[<b>Pubs &amp; Wine Bars · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 68 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 13m walk from ICC (0.93 km)<br/><br/>Subterranean CBD cocktail lounge &amp; Italian kitchen with live DJs. Active on EatClub Sydney CBD for early-evening percentage-off deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.868900,151.206300&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.868900,151.206300&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.868900,151.206300">Open Place in Google Maps</a>]]></description>
+        <name>Nakano Darling</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Haymarket / Steam Mill Lane</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 14 Steam Mill Ln, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 6m walk / 4m Uber (0.38 km)<br/><br/>5-8 min walk from ICC on Steam Mill Lane. Late-night Japanese izakaya (5pm-midnight, Fri-Sat to 2am) with gyoza, yakitori, and highballs.<br/><br/><b>Cited by:</b> @lillian_ma_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878252,151.201510&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878252,151.201510&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878252,151.201510">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_pubs___wine_bars</styleUrl>
         <Point>
-          <coordinates>151.2063,-33.8689,0</coordinates>
+          <coordinates>151.20151,-33.878252,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>The Plaza Hotel</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 600 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk / 4m Uber (0.64 km)<br/><br/>@p0stmanpat_ pick: 1930s George St theatre turned multi-level pub — bistro burgers upstairs and Plaza Basement vinyl cocktail den.<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.875400,151.206585&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.875400,151.206585&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.875400,151.206585">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.206585,-33.8754,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Ni Hao Bar &amp; Dining</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 1, 388 Pitt St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 12m walk / 5m Uber (0.79 km)<br/><br/>@Joannaayou pick for a bustling Asian dinner &amp; drinks vibe inside Civic Hotel on Pitt St.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.877589,151.207738&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.877589,151.207738&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.877589,151.207738">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.207738,-33.877589,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -862,11 +1166,19 @@
         </Point>
       </Placemark>
       <Placemark>
-        <name>Balcon by Tapavino</name>
-        <description><![CDATA[<b>Pubs &amp; Wine Bars · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 17 Bligh St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 20m walk from ICC (1.45 km)<br/><br/>Spanish tapas and sherry wine bar tucked on Bligh St. Featured on EatClub Sydney CBD for live off-peak percentage-off table deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.865500,151.210200&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.865500,151.210200&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.865500,151.210200">Open Place in Google Maps</a>]]></description>
+        <name>Hustlers</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Lower Ground, 24 York St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 15m walk / 7m Uber (0.97 km)<br/><br/>@Joannaayou pick for a bustling late-night CBD bar &amp; dining vibe on York St.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.868179,151.205967&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.868179,151.205967&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.868179,151.205967">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_pubs___wine_bars</styleUrl>
         <Point>
-          <coordinates>151.2102,-33.8655,0</coordinates>
+          <coordinates>151.205967,-33.868179,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Fortress Sydney</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Chippendale</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 2, Central Park Mall, 28 Broadway, Chippendale NSW 2008<br/><b>From ICC Sydney:</b> 16m walk / 7m Uber (1.04 km)<br/><br/>@p0stmanpat_ pick: esports arena, fantasy tavern &amp; free-entry board-game library + 2315 Bar (4-6pm happy hour) great for post-poster team nights.<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.884549,151.200452&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.884549,151.200452&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.884549,151.200452">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.200452,-33.884549,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -878,11 +1190,27 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Keg &amp; Brew Hotel</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 26 Foveaux St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 21m walk / 9m Uber (1.35 km)<br/><br/>@p0stmanpat_ pick: classic Aussie craft pub near Central with 50+ taps, cask ales, and wood-fired rooftop pizzas.<br/><br/><b>Cited by:</b> @p0stmanpat_<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.883856,151.209953&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.883856,151.209953&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.883856,151.209953">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.209953,-33.883856,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Bar Copains</name>
         <description><![CDATA[<b>Pubs &amp; Wine Bars · Surry Hills</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 67 Albion St, Surry Hills NSW 2010<br/><b>From ICC Sydney:</b> 9m Uber / 22m walk (1.38 km)<br/><br/>Neighborhood wine bar and bistro in Surry Hills.<br/><br/><b>Cited by:</b> @Ladybumblebee37<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.883015,151.211301&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.883015,151.211301&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.883015,151.211301">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_pubs___wine_bars</styleUrl>
         <Point>
           <coordinates>151.211301,-33.883015,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Dean &amp; Nancy on 22</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 22, 2 Hunter St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 23m walk / 10m Uber (1.47 km)<br/><br/>@Joannaayou pick for fancy cocktail bar nights: skyline views &amp; live piano from Level 22 of A by Adina.<br/><br/><b>Cited by:</b> @Joannaayou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.866447,151.211577&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.866447,151.211577&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.866447,151.211577">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.211577,-33.866447,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>
@@ -907,6 +1235,30 @@
         <styleUrl>#style_pubs___wine_bars</styleUrl>
         <Point>
           <coordinates>151.282662,-33.890368,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Bar Morris</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Haymarket</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 412 Pitt St, Haymarket NSW 2000<br/><b>From ICC Sydney:</b> 11m walk from ICC (0.78 km)<br/><br/>Art Deco Italian wine bar inside Hotel Morris on Pitt St. Hand-rolled pasta, aperitivi, and verified First Table Haymarket 50% off early dinner sittings.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.878500,151.207200&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.878500,151.207200&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.878500,151.207200">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.2072,-33.8785,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Tiva</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 68 King St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 13m walk from ICC (0.93 km)<br/><br/>Subterranean CBD cocktail lounge &amp; Italian kitchen with live DJs. Active on EatClub Sydney CBD for early-evening percentage-off deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.868900,151.206300&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.868900,151.206300&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.868900,151.206300">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.2063,-33.8689,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Balcon by Tapavino</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · Sydney CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 17 Bligh St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 20m walk from ICC (1.45 km)<br/><br/>Spanish tapas and sherry wine bar tucked on Bligh St. Featured on EatClub Sydney CBD for live off-peak percentage-off table deals.<br/><br/><b>Cited by:</b> Conference HQ<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=-33.875200,151.199700&amp;destination=-33.865500,151.210200&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=-33.865500,151.210200&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=-33.865500,151.210200">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.2102,-33.8655,0</coordinates>
         </Point>
       </Placemark>
     </Folder>

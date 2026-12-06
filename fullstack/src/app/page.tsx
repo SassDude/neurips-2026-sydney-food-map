@@ -69,7 +69,7 @@ export async function generateMetadata({
 
   let title = "wheresgood.food | Sydney · Open Right Now";
   let description =
-    "Live Sydney open-now radar: 112 verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.";
+    `Live Sydney open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
 
   if (matchedVenue) {
     title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;

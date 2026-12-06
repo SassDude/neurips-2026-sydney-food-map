@@ -266,7 +266,7 @@ export function CitySwitcherModal({
               City Editions &amp; Multi-City Rollout
             </h2>
             <p className="text-xs text-muted mt-0.5">
-              Sydney is live with 112 verified pins. Vote on which city launches next or drop a spot lead.
+              Sydney is live with 156 verified pins. Vote on which city launches next or drop a spot lead.
             </p>
           </div>
           <button
@@ -290,7 +290,7 @@ export function CitySwitcherModal({
               </span>
             </div>
             <p className="text-[11px] text-muted mt-0.5">
-              112 verified spots · RestaurantBench · Daily trend discovery · 14 deals
+              156 verified spots · RestaurantBench · Daily trend discovery · 14 deals
             </p>
           </div>
           <button

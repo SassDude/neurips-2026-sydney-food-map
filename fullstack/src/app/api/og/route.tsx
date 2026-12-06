@@ -526,7 +526,7 @@ export async function GET(req: NextRequest) {
                   color: "#161413"
                 }}
               >
-                112 Verified Pins · RestaurantBench
+                {venues.length} Verified Pins · RestaurantBench
               </span>
             </div>
 

@@ -144,7 +144,7 @@ export const refreshOpenStatusAndReviews = internalAction({
   }
 });
 
-// Venue keyword match table for cross-linking daily trending posts to our 112 Sydney pins
+// Venue keyword match table for cross-linking daily trending posts to our 156 Sydney pins
 const VENUE_MATCHERS: Array<{ venueId: string; keywords: string[] }> = [
   { venueId: "bistecca", keywords: ["bistecca"] },
   { venueId: "the-gidley", keywords: ["the gidley", "gidley"] },

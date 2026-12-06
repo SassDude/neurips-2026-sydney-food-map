@@ -99,6 +99,22 @@ class SecurityRegressionTests(unittest.TestCase):
             build_site.safe_x_status_url("@alice", "https://x.com/alice/status/12345"),
             "https://x.com/alice/status/12345",
         )
+        self.assertEqual(
+            build_site.safe_x_status_url("@p0stmanpat_", "https://x.com/p0stmanpat_"),
+            "https://x.com/p0stmanpat_",
+        )
+        self.assertEqual(
+            build_site.safe_x_status_url("@p0stmanpat_", "https://twitter.com/p0stmanpat_/?s=20"),
+            "https://x.com/p0stmanpat_",
+        )
+        self.assertEqual(
+            build_site.safe_x_status_url("@p0stmanpat_", "https://x.com/otheruser"),
+            "",
+        )
+        self.assertEqual(
+            build_site.safe_x_status_url("@p0stmanpat_", "https://x.com/p0stmanpat_/following"),
+            "",
+        )
 
     def test_kml_cdata_breakout_escaped(self):
         fake_venue = {

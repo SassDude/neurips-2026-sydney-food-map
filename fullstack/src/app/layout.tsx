@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     template: "%s | wheresgood.food"
   },
   description:
-    "Find where's actually good in Sydney right now: 112 verified spots, RestaurantBench 0-100 ratings, live opening & busy hours, auto-pulled video reviews, Tried passport, upvotable lists, calendar sync, and 14 First Table & EatClub deals.",
+    "Find where's actually good in Sydney right now: 156 verified spots, RestaurantBench 0-100 ratings, live opening & busy hours, auto-pulled video reviews, Tried passport, upvotable lists, calendar sync, and 14 First Table & EatClub deals.",
   applicationName: "wheresgood.food",
   openGraph: {
     type: "website",
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     siteName: "wheresgood.food",
     title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
     description:
-      "112 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
+      "156 verified Sydney restaurants, cafes & bars: RestaurantBench scores, live hours, video reviews, calendar-synced bookings, and 50% off First Table & EatClub deals.",
     images: [
       {
         url: "/api/og",
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas",
     description:
-      "112 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
+      "156 verified Sydney spots, RestaurantBench scores, live opening & busy hours, video reviews, and 50% off First Table & EatClub deals.",
     images: ["/api/og"]
   },
   appleWebApp: {

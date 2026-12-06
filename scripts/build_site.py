@@ -17,11 +17,12 @@ DATA_DIR = ROOT / "data"
 SCRIPTS_DIR = ROOT / "scripts"
 X_HOST_ALLOWLIST = {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}
 X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/(\d{1,25})/?$")
+X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$")
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def safe_x_status_url(handle: str, raw_url: str | None) -> str:
-    """Validate citation links against expected X handle + numeric status ID, returning '' on mismatch."""
+    """Validate citation links against expected X handle status or profile paths, returning '' on mismatch."""
     uname = re.sub(r"[^A-Za-z0-9_]", "", str(handle or "").lstrip("@"))[:15]
     if not uname or not raw_url:
         return ""
@@ -34,9 +35,13 @@ def safe_x_status_url(handle: str, raw_url: str | None) -> str:
             and not parsed.password
             and host in X_HOST_ALLOWLIST
         ):
-            m = X_STATUS_PATH_RE.fullmatch(parsed.path or "")
+            path = parsed.path or ""
+            m = X_STATUS_PATH_RE.fullmatch(path)
             if m and m.group(1).lower() == uname.lower():
                 return f"https://x.com/{m.group(1)}/status/{m.group(2)}"
+            mp = X_PROFILE_PATH_RE.fullmatch(path)
+            if mp and mp.group(1).lower() == uname.lower():
+                return f"https://x.com/{mp.group(1)}"
     except Exception:
         pass
     return ""
@@ -191,12 +196,42 @@ def recompute_tiers(venues):
     return hq + physical + precincts
 
 
-def build():
-    master = json.loads((DATA_DIR / "venues_master.json").read_text(encoding="utf-8"))
-    thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
-    venues = recompute_tiers(master["venues"])
-    # Ensure every venue has exact coordinate Google Maps & Apple Maps URLs before CSV/KML/HTML export
+def _sync_venue_creators_and_urls(venues):
+    """Sanitize X URLs, keep citations/creators/sources synced, and normalize exact map coordinates."""
     for v in venues:
+        handles = [
+            {
+                "handle": str(h.get("handle", "")),
+                "url": safe_x_status_url(h.get("handle", ""), h.get("url")),
+            }
+            for h in (v.get("handles") or [])
+        ]
+        v["handles"] = handles
+        creators = list(v.get("creators") or [])
+        sources = list(v.get("sources") or [])
+
+        for c in creators:
+            if (c.get("platform") or "").lower() == "x":
+                c["url"] = safe_x_status_url(c.get("handle", ""), c.get("url"))
+
+        if v.get("tier") != "hq":
+            v["citations"] = len(handles)
+            existing_x = {
+                (c.get("handle") or "").lower()
+                for c in creators
+                if (c.get("platform") or "").lower() == "x"
+            }
+            for h in handles:
+                hl = h["handle"].lower()
+                if hl and hl not in existing_x:
+                    creators.append({"handle": h["handle"], "platform": "x", "url": h["url"]})
+                    existing_x.add(hl)
+            if handles and "x" not in sources:
+                sources.append("x")
+
+        v["creators"] = creators
+        v["sources"] = sources
+
         lat_s = f"{float(v['lat']):.6f}"
         lng_s = f"{float(v['lng']):.6f}"
         u = dict(v.get("urls") or {})
@@ -205,10 +240,19 @@ def build():
         u["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
         u["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(v['name'])}"
         v["urls"] = u
+
+
+def build():
+    master = json.loads((DATA_DIR / "venues_master.json").read_text(encoding="utf-8"))
+    thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
+    _sync_venue_creators_and_urls(master["venues"])
+    venues = recompute_tiers(master["venues"])
     master["venues"] = venues
-    (DATA_DIR / "venues_master.json").write_text(
-        json.dumps(master, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    master_json_text = json.dumps(master, indent=2, ensure_ascii=False)
+    (DATA_DIR / "venues_master.json").write_text(master_json_text, encoding="utf-8")
+    fs_data_dir = ROOT / "fullstack" / "data"
+    if fs_data_dir.is_dir():
+        (fs_data_dir / "venues_master.json").write_text(master_json_text, encoding="utf-8")
 
     venue_count = sum(1 for v in venues if v["tier"] in ("top10", "multi", "single"))
     multi_count = sum(1 for v in venues if v["tier"] in ("top10", "multi"))

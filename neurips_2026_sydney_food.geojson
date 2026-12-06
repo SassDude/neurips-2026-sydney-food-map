@@ -1,6 +1,6 @@
 {
   "type": "FeatureCollection",
-  "name": "NeurIPS 2026 Sydney Food Recommendations (39 X Threads)",
+  "name": "NeurIPS 2026 Sydney Food Recommendations (43 X Threads)",
   "features": [
     {
       "type": "Feature",
@@ -70,6 +70,39 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.21048,
+          -33.86544
+        ]
+      },
+      "properties": {
+        "id": "restaurant-hubert",
+        "name": "Restaurant Hubert",
+        "tier": "top10",
+        "rank": 2,
+        "citations": 4,
+        "category": "Steak & Bistro",
+        "neighborhood": "CBD",
+        "address": "Basement, 15 Bligh St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.47,
+        "walk_min_from_icc": 22,
+        "transit_label": "8m Uber / 22m walk",
+        "tips": "Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.",
+        "cited_by": [
+          "@justiinqin",
+          "@odyzhou",
+          "@lillian_ma_",
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865440,151.210480",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865440,151.210480&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865440,151.210480&q=Restaurant%20Hubert"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.190668,
           -33.87438
         ]
@@ -78,7 +111,7 @@
         "id": "sydney-fish-market",
         "name": "Sydney Fish Market",
         "tier": "top10",
-        "rank": 2,
+        "rank": 3,
         "citations": 3,
         "category": "Casual & Seafood",
         "neighborhood": "Pyrmont / Blackwattle Bay",
@@ -110,7 +143,7 @@
         "id": "ho-jiak-haymarket",
         "name": "Ho Jiak Haymarket",
         "tier": "top10",
-        "rank": 3,
+        "rank": 4,
         "citations": 3,
         "category": "Asian & Chinatown",
         "neighborhood": "Haymarket",
@@ -142,7 +175,7 @@
         "id": "bistecca",
         "name": "Bistecca",
         "tier": "top10",
-        "rank": 4,
+        "rank": 5,
         "citations": 3,
         "category": "Steak & Bistro",
         "neighborhood": "CBD",
@@ -174,7 +207,7 @@
         "id": "paramount-coffee-project",
         "name": "Paramount Coffee Project",
         "tier": "top10",
-        "rank": 5,
+        "rank": 6,
         "citations": 3,
         "category": "Coffee & Cafes",
         "neighborhood": "Surry Hills",
@@ -206,7 +239,7 @@
         "id": "firedoor",
         "name": "Firedoor",
         "tier": "top10",
-        "rank": 6,
+        "rank": 7,
         "citations": 3,
         "category": "Steak & Bistro",
         "neighborhood": "Surry Hills",
@@ -238,7 +271,7 @@
         "id": "the-gidley",
         "name": "The Gidley",
         "tier": "top10",
-        "rank": 7,
+        "rank": 8,
         "citations": 3,
         "category": "Steak & Bistro",
         "neighborhood": "CBD",
@@ -270,8 +303,8 @@
         "id": "marrickville-pork-roll-darling-sq",
         "name": "Marrickville Pork Roll (Darling Sq)",
         "tier": "top10",
-        "rank": 8,
-        "citations": 2,
+        "rank": 9,
+        "citations": 3,
         "category": "Casual & Seafood",
         "neighborhood": "Darling Square / Haymarket",
         "address": "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
@@ -281,73 +314,12 @@
         "tips": "Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch.",
         "cited_by": [
           "@poetential",
-          "@tfburns"
+          "@tfburns",
+          "@lillian_ma_"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878352,151.201477",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878352,151.201477&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.878352,151.201477&q=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.20815,
-          -33.86405
-        ]
-      },
-      "properties": {
-        "id": "mr-wong",
-        "name": "Mr. Wong",
-        "tier": "top10",
-        "rank": 9,
-        "citations": 2,
-        "category": "Asian & Chinatown",
-        "neighborhood": "CBD",
-        "address": "3 Bridge Ln, Sydney NSW 2000",
-        "dist_km_from_icc": 1.46,
-        "walk_min_from_icc": 20,
-        "transit_label": "8m Uber / 20m walk",
-        "tips": "Bridge Lane, CBD. Upscale Cantonese dining in a massive room: ideal for NeurIPS lab/team dinners; book ahead.",
-        "cited_by": [
-          "@justiinqin",
-          "@cminehan"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.864050,151.208150",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864050,151.208150&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.864050,151.208150&q=Mr.%20Wong"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.21048,
-          -33.86544
-        ]
-      },
-      "properties": {
-        "id": "restaurant-hubert",
-        "name": "Restaurant Hubert",
-        "tier": "top10",
-        "rank": 10,
-        "citations": 2,
-        "category": "Steak & Bistro",
-        "neighborhood": "CBD",
-        "address": "Basement, 15 Bligh St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.47,
-        "walk_min_from_icc": 22,
-        "transit_label": "8m Uber / 22m walk",
-        "tips": "Under 15 Bligh St, CBD. Atmospheric subterranean French bistro with live jazz: ideal for a non-banquet dinner; book ahead.",
-        "cited_by": [
-          "@justiinqin",
-          "@odyzhou"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865440,151.210480",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865440,151.210480&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865440,151.210480&q=Restaurant%20Hubert"
       }
     },
     {
@@ -362,9 +334,9 @@
       "properties": {
         "id": "edition-roasters",
         "name": "Edition Roasters",
-        "tier": "multi",
-        "rank": null,
-        "citations": 2,
+        "tier": "top10",
+        "rank": 10,
+        "citations": 3,
         "category": "Coffee & Cafes",
         "neighborhood": "Haymarket / Darling Square",
         "address": "60 Darling Dr, Haymarket NSW 2000",
@@ -374,11 +346,76 @@
         "tips": "60 Darling Dr, Haymarket: right beside ICC Sydney. Opens at 8am; note there is a 2-hour seating limit.",
         "cited_by": [
           "@odyzhou",
-          "@PrinceofCross"
+          "@PrinceofCross",
+          "@lillian_ma_"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877916,151.200466",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877916,151.200466&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.877916,151.200466&q=Edition%20Roasters"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20815,
+          -33.86405
+        ]
+      },
+      "properties": {
+        "id": "mr-wong",
+        "name": "Mr. Wong",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Asian & Chinatown",
+        "neighborhood": "CBD",
+        "address": "3 Bridge Ln, Sydney NSW 2000",
+        "dist_km_from_icc": 1.46,
+        "walk_min_from_icc": 20,
+        "transit_label": "8m Uber / 20m walk",
+        "tips": "Bridge Lane, CBD. Upscale Cantonese dining in a massive room: ideal for NeurIPS lab/team dinners; book ahead.",
+        "cited_by": [
+          "@justiinqin",
+          "@cminehan",
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.864050,151.208150",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864050,151.208150&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.864050,151.208150&q=Mr.%20Wong"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20988,
+          -33.862134
+        ]
+      },
+      "properties": {
+        "id": "gelato-messina",
+        "name": "Gelato Messina",
+        "tier": "multi",
+        "rank": null,
+        "citations": 3,
+        "category": "Desserts & Pastries",
+        "neighborhood": "Circular Quay / Multiple locations",
+        "address": "Gateway Sydney, 1 Macquarie Pl, Circular Quay NSW 2000",
+        "dist_km_from_icc": 1.73,
+        "walk_min_from_icc": 24,
+        "transit_label": "10m Uber / 15m L2/L3",
+        "tips": "Iconic Sydney gelato chain (Circular Quay and Darlinghurst/Surry Hills branches nearby). Must-order: pistachio praline.",
+        "cited_by": [
+          "@poetential",
+          "@SenpieEth",
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862134,151.209880",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862134,151.209880&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862134,151.209880&q=Gelato%20Messina"
       }
     },
     {
@@ -410,6 +447,68 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878996,151.203530",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878996,151.203530&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.878996,151.203530&q=Bornga"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.206585,
+          -33.8754
+        ]
+      },
+      "properties": {
+        "id": "yo-chi",
+        "name": "Yo-Chi",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Desserts & Pastries",
+        "neighborhood": "Multiple locations",
+        "address": "614 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.64,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk from ICC",
+        "tips": "Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).",
+        "cited_by": [
+          "@raealisa",
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875400,151.206585",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875400,151.206585&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=Yo-Chi"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.203437,
+          -33.880519
+        ]
+      },
+      "properties": {
+        "id": "homm-dessert-homme",
+        "name": "Homm Dessert (Homme)",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Desserts & Pastries",
+        "neighborhood": "CBD / Haymarket",
+        "address": "Shop 11, 35-37 Ultimo Rd, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.68,
+        "walk_min_from_icc": 11,
+        "transit_label": "11m walk from ICC",
+        "tips": "Thai dessert cafe in the city: must-order: Thai milk tea bingsu. @p0stmanpat_ pick: Thai Tea Avalanche Bingsu & shokupan (beat post-8pm queues).",
+        "cited_by": [
+          "@hughphan_",
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.880519,151.203437",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.880519,151.203437&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.880519,151.203437&q=Homm%20Dessert%20%28Homme%29"
       }
     },
     {
@@ -479,6 +578,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.207348,
+          -33.866455
+        ]
+      },
+      "properties": {
+        "id": "bar-totti-s-cbd",
+        "name": "Bar Totti's (CBD)",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Steak & Bistro",
+        "neighborhood": "CBD / Bondi / Rozelle",
+        "address": "Bar Totti's, 330A George St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.2,
+        "walk_min_from_icc": 19,
+        "transit_label": "8m Uber / 19m walk",
+        "tips": "Popular Sydney Italian spot (Bar Totti's in the CBD is close to ICC; original in Bondi).",
+        "cited_by": [
+          "@raealisa",
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.866455,151.207348",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866455,151.207348&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.866455,151.207348&q=Bar%20Totti%27s%20%28CBD%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.21099,
           -33.882901
         ]
@@ -541,30 +671,60 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.20988,
-          -33.862134
+          151.201674,
+          -33.862574
         ]
       },
       "properties": {
-        "id": "gelato-messina",
-        "name": "Gelato Messina",
+        "id": "haven",
+        "name": "Haven",
         "tier": "multi",
         "rank": null,
         "citations": 2,
-        "category": "Desserts & Pastries",
-        "neighborhood": "Circular Quay / Multiple locations",
-        "address": "Gateway Sydney, 1 Macquarie Pl, Circular Quay NSW 2000",
-        "dist_km_from_icc": 1.73,
-        "walk_min_from_icc": 24,
-        "transit_label": "10m Uber / 15m L2/L3",
-        "tips": "Iconic Sydney gelato chain (Circular Quay and Darlinghurst/Surry Hills branches nearby). Must-order: pistachio praline.",
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Barangaroo",
+        "address": "Shop 1, 88 Barangaroo Ave, Barangaroo NSW 2000",
+        "dist_km_from_icc": 1.42,
+        "walk_min_from_icc": 23,
+        "transit_label": "9m Uber / 23m walk",
+        "tips": "Specialty coffee and brunch spot in Barangaroo, convenient to ICC Sydney. Also has a Darling Quarter espresso bar right beside ICC (Mon-Fri 7:30am-3pm).",
         "cited_by": [
-          "@poetential",
-          "@SenpieEth"
+          "@justiinqin",
+          "@lillian_ma_"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862134,151.209880",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862134,151.209880&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862134,151.209880&q=Gelato%20Messina"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862574,151.201674",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862574,151.201674&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862574,151.201674&q=Haven"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20076,
+          -33.875075
+        ]
+      },
+      "properties": {
+        "id": "fratelli-fresh-darling-harbour",
+        "name": "Fratelli Fresh",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Darling Harbour",
+        "address": "14 Darling Dr, Darling Harbour NSW 2000",
+        "dist_km_from_icc": 0.1,
+        "walk_min_from_icc": 2,
+        "transit_label": "2m walk / 4m Uber",
+        "tips": "Steps from ICC Sydney on Darling Drive. Spacious Italian trattoria for wood-fired pizzas, handmade pasta, and group lunches.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875075,151.200760",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875075,151.200760&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875075,151.200760&q=Fratelli%20Fresh"
       }
     },
     {
@@ -602,6 +762,126 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.202635,
+          -33.874801
+        ]
+      },
+      "properties": {
+        "id": "cafe-alma",
+        "name": "Cafe Alma",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Darling Quarter",
+        "address": "1-25 Harbour St, Darling Quarter, Sydney NSW 2000",
+        "dist_km_from_icc": 0.27,
+        "walk_min_from_icc": 4,
+        "transit_label": "4m walk / 4m Uber",
+        "tips": "Opens earliest near ICC (Mon-Fri 6am-3:30pm, Sat 7am, Sun 8am). Popular morning meetup hub for NeurIPS 1:1 coffee chats.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874801,151.202635",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874801,151.202635&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874801,151.202635&q=Cafe%20Alma"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202766,
+          -33.875095
+        ]
+      },
+      "properties": {
+        "id": "mumian-dining",
+        "name": "MuMian",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Quarter",
+        "address": "1-25 Harbour St, Darling Quarter, Sydney NSW 2000",
+        "dist_km_from_icc": 0.28,
+        "walk_min_from_icc": 4,
+        "transit_label": "4m walk / 4m Uber",
+        "tips": "3-6 min walk from ICC facing Tumbalong Park. Contemporary Cantonese dim sum, roast meats, and private dining rooms for NeurIPS team banquets.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875095,151.202766",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875095,151.202766&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875095,151.202766&q=MuMian"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202626,
+          -33.874875
+        ]
+      },
+      "properties": {
+        "id": "nok-nok-thai",
+        "name": "Nok Nok Thai Eating House",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Quarter",
+        "address": "1-25 Harbour St, Darling Quarter, Sydney NSW 2000",
+        "dist_km_from_icc": 0.27,
+        "walk_min_from_icc": 4,
+        "transit_label": "4m walk / 4m Uber",
+        "tips": "3-6 min walk from ICC in Darling Quarter. Casual Thai stir-fries, curries, and group-friendly plates.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874875,151.202626",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874875,151.202626&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874875,151.202626&q=Nok%20Nok%20Thai%20Eating%20House"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202606,
+          -33.875075
+        ]
+      },
+      "properties": {
+        "id": "noodle-face",
+        "name": "Noodle Face",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Quarter",
+        "address": "1-25 Harbour St, Darling Quarter, Sydney NSW 2000",
+        "dist_km_from_icc": 0.27,
+        "walk_min_from_icc": 4,
+        "transit_label": "4m walk / 4m Uber",
+        "tips": "3-6 min walk from ICC in Darling Quarter. Fast handmade dumplings and noodles ideal for a quick conference lunch.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875075,151.202606",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875075,151.202606&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875075,151.202606&q=Noodle%20Face"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.2022,
           -33.878
         ]
@@ -619,10 +899,372 @@
         "walk_min_from_icc": 5,
         "transit_label": "5m walk from ICC",
         "tips": "5-minute walk from ICC Sydney in Darling Square. Modern Asian-fusion brunch and evening tasting plates; verified First Table 50% off food partner.",
-        "cited_by": [],
+        "cited_by": [
+          "@lillian_ma_"
+        ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878000,151.202200",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878000,151.202200&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.878000,151.202200&q=Auvers%20Restaurant%20%28Darling%20Sq%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202846,
+          -33.875015
+        ]
+      },
+      "properties": {
+        "id": "bettys-burgers-darling-quarter",
+        "name": "Betty's Burgers",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Darling Quarter",
+        "address": "1-25 Harbour St, Darling Quarter, Sydney NSW 2000",
+        "dist_km_from_icc": 0.29,
+        "walk_min_from_icc": 5,
+        "transit_label": "5m walk / 4m Uber",
+        "tips": "3-6 min walk from ICC in Darling Quarter. Casual Aussie-style smashed burgers, crispy chicken burgers, and concretes.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875015,151.202846",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875015,151.202846&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875015,151.202846&q=Betty%27s%20Burgers"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.198581,
+          -33.872632
+        ]
+      },
+      "properties": {
+        "id": "champagne-bar-sofitel",
+        "name": "Champagne Bar at Sofitel",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Darling Harbour",
+        "address": "Level 3, Sofitel Sydney Darling Harbour, 12 Darling Dr, Sydney NSW 2000",
+        "dist_km_from_icc": 0.3,
+        "walk_min_from_icc": 5,
+        "transit_label": "5m walk / 4m Uber",
+        "tips": "Right next door to ICC Sydney inside Sofitel. Quiet upscale lounge for evening 1:1s (Sun-Thu 5-11pm, Fri-Sat 3pm-midnight).",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.872632,151.198581",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872632,151.198581&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872632,151.198581&q=Champagne%20Bar%20at%20Sofitel"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202826,
+          -33.874835
+        ]
+      },
+      "properties": {
+        "id": "planar-darling-quarter",
+        "name": "Planar",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Darling Quarter",
+        "address": "1-25 Harbour St, Darling Quarter, Sydney NSW 2000",
+        "dist_km_from_icc": 0.29,
+        "walk_min_from_icc": 5,
+        "transit_label": "5m walk / 4m Uber",
+        "tips": "3-6 min walk from ICC in Darling Quarter. Waterfront-adjacent all-day Australian dining with a dedicated vegan menu.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874835,151.202826",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874835,151.202826&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874835,151.202826&q=Planar"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202049,
+          -33.872569
+        ]
+      },
+      "properties": {
+        "id": "blackbird-cafe",
+        "name": "Blackbird Cafe",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Cockle Bay Wharf / Darling Harbour",
+        "address": "Cockle Bay Wharf, Wheat Rd, Darling Harbour NSW 2000",
+        "dist_km_from_icc": 0.36,
+        "walk_min_from_icc": 6,
+        "transit_label": "6m walk / 4m Uber",
+        "tips": "Open daily 8am-9:30pm (Sat to 10:30pm) overlooking Cockle Bay. Convenient harbour-view spot for coffee, pizza, or casual meals.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.872569,151.202049",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872569,151.202049&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872569,151.202049&q=Blackbird%20Cafe"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20151,
+          -33.878252
+        ]
+      },
+      "properties": {
+        "id": "nakano-darling",
+        "name": "Nakano Darling",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Haymarket / Steam Mill Lane",
+        "address": "14 Steam Mill Ln, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.38,
+        "walk_min_from_icc": 6,
+        "transit_label": "6m walk / 4m Uber",
+        "tips": "5-8 min walk from ICC on Steam Mill Lane. Late-night Japanese izakaya (5pm-midnight, Fri-Sat to 2am) with gyoza, yakitori, and highballs.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878252,151.201510",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878252,151.201510&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878252,151.201510&q=Nakano%20Darling"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.201397,
+          -33.878232
+        ]
+      },
+      "properties": {
+        "id": "tan-viet-haymarket",
+        "name": "Tan Viet",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / Steam Mill Lane",
+        "address": "Shop 1, Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.37,
+        "walk_min_from_icc": 6,
+        "transit_label": "6m walk / 4m Uber",
+        "tips": "5-8 min walk from ICC on Steam Mill Lane. Beloved Vietnamese crispy-skin chicken egg noodles, pho, and vermicelli bowls.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878232,151.201397",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878232,151.201397&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878232,151.201397&q=Tan%20Viet"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202162,
+          -33.877841
+        ]
+      },
+      "properties": {
+        "id": "xopp-darling-square",
+        "name": "XOPP by Golden Century",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "Shop 31/1 Little Pier St, The Exchange, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.37,
+        "walk_min_from_icc": 6,
+        "transit_label": "6m walk / 4m Uber",
+        "tips": "2-5 min walk from ICC inside The Exchange building. Golden Century's modern Cantonese banquet spot famous for pipis in XO sauce and live seafood.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877841,151.202162",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877841,151.202162&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877841,151.202162&q=XOPP%20by%20Golden%20Century"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20201,
+          -33.878451
+        ]
+      },
+      "properties": {
+        "id": "chinta-ria-buddha-love",
+        "name": "Chinta Ria Buddha Love",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "35 Tumbalong Bvd, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.42,
+        "walk_min_from_icc": 7,
+        "transit_label": "7m walk / 4m Uber",
+        "tips": "2-5 min walk from ICC in Darling Square. Lively Malaysian hawker classics (laksa, char kway teow, Hainanese chicken) under the signature giant Buddha.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878451,151.202010",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878451,151.202010&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878451,151.202010&q=Chinta%20Ria%20Buddha%20Love"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202334,
+          -33.878652
+        ]
+      },
+      "properties": {
+        "id": "lilong-darling-square",
+        "name": "LiLong by Taste of Shanghai",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "Shop 3/1 Little Pier St, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.45,
+        "walk_min_from_icc": 7,
+        "transit_label": "7m walk / 4m Uber",
+        "tips": "2-5 min walk from ICC in Darling Square. Reliable xiao long bao soup dumplings, pan-fried pork buns, and Shanghainese share plates.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878652,151.202334",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878652,151.202334&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878652,151.202334&q=LiLong%20by%20Taste%20of%20Shanghai"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202209,
+          -33.870952
+        ]
+      },
+      "properties": {
+        "id": "baia-the-italian",
+        "name": "Baia the Italian",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Cockle Bay Wharf / Darling Harbour",
+        "address": "Cockle Bay Wharf, Wheat Rd, Darling Harbour NSW 2000",
+        "dist_km_from_icc": 0.53,
+        "walk_min_from_icc": 8,
+        "transit_label": "8m walk / 4m Uber",
+        "tips": "8-12 min walk across Pyrmont Bridge / Cockle Bay. Waterfront Italian wood-fired pizzas, pasta, and group dining.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.870952,151.202209",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870952,151.202209&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.870952,151.202209&q=Baia%20the%20Italian"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.203174,
+          -33.878615
+        ]
+      },
+      "properties": {
+        "id": "dopa-darling-square",
+        "name": "Dopa",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "Shop 1/1 Little Pier St, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.5,
+        "walk_min_from_icc": 8,
+        "transit_label": "8m walk / 4m Uber",
+        "tips": "2-5 min walk from ICC in Darling Square. Fast Japanese rice bowls (donburi), matcha desserts, and quick between-session lunches.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878615,151.203174",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878615,151.203174&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878615,151.203174&q=Dopa"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202936,
+          -33.878679
+        ]
+      },
+      "properties": {
+        "id": "iiko-mazesoba",
+        "name": "IIKO Mazesoba",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "86 Hay St, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.49,
+        "walk_min_from_icc": 8,
+        "transit_label": "8m walk / 4m Uber",
+        "tips": "2-5 min walk from ICC in Darling Square. Specialty brothless Japanese ramen (mazesoba) with rich toppings and chewy noodles.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878679,151.202936",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878679,151.202936&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878679,151.202936&q=IIKO%20Mazesoba"
       }
     },
     {
@@ -660,6 +1302,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.202944,
+          -33.87878
+        ]
+      },
+      "properties": {
+        "id": "shortstop-coffee-donuts",
+        "name": "Shortstop Coffee & Donuts",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "15 Little Hay St, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.5,
+        "walk_min_from_icc": 8,
+        "transit_label": "8m walk / 4m Uber",
+        "tips": "Daily 9am-9pm in Darling Square. Small-batch craft donuts (Australian honey & sea salt cruller, Earl Grey) and Market Lane coffee.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878780,151.202944",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878780,151.202944&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878780,151.202944&q=Shortstop%20Coffee%20%26%20Donuts"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.203829,
           -33.878111
         ]
@@ -690,6 +1362,96 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.204787,
+          -33.878262
+        ]
+      },
+      "properties": {
+        "id": "banh-mi-district",
+        "name": "Banh Mi District",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Haymarket",
+        "address": "438 Sussex St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.58,
+        "walk_min_from_icc": 9,
+        "transit_label": "9m walk / 4m Uber",
+        "tips": "@p0stmanpat_ pick: in-house baguettes with crispy crackling pork, chicken pate & 24-hour pickled daikon. Order Crackling King + Sugarcane.",
+        "cited_by": [
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878262,151.204787",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878262,151.204787&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878262,151.204787&q=Banh%20Mi%20District"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.205323,
+          -33.877756
+        ]
+      },
+      "properties": {
+        "id": "dae-jang-kum",
+        "name": "Dae Jang Kum",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / Chinatown",
+        "address": "35 Goulburn St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.59,
+        "walk_min_from_icc": 9,
+        "transit_label": "9m walk / 4m Uber",
+        "tips": "Chinatown Korean BBQ open daily noon-midnight for late post-poster group dinners.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877756,151.205323",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877756,151.205323&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877756,151.205323&q=Dae%20Jang%20Kum"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.20529,
+          -33.877909
+        ]
+      },
+      "properties": {
+        "id": "hansang-haymarket",
+        "name": "Hansang",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket",
+        "address": "39-41 Goulburn St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.6,
+        "walk_min_from_icc": 9,
+        "transit_label": "9m walk / 4m Uber",
+        "tips": "@Joannaayou pick for casual homey Asian aunty food: comforting Haymarket Korean soups, hotpots & BBQ.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877909,151.205290",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877909,151.205290&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877909,151.205290&q=Hansang"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.205512,
           -33.874759
         ]
@@ -713,6 +1475,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874759,151.205512",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874759,151.205512&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.874759,151.205512&q=Ice%20Kirin%20Bar"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202369,
+          -33.870752
+        ]
+      },
+      "properties": {
+        "id": "nicks-seafood",
+        "name": "Nick's Seafood",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Cockle Bay Wharf / Darling Harbour",
+        "address": "Cockle Bay Wharf, Wheat Rd, Darling Harbour NSW 2000",
+        "dist_km_from_icc": 0.55,
+        "walk_min_from_icc": 9,
+        "transit_label": "9m walk / 4m Uber",
+        "tips": "8-12 min walk from ICC at Cockle Bay Wharf. Classic Darling Harbour waterfront seafood platters and oysters.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.870752,151.202369",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870752,151.202369&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.870752,151.202369&q=Nick%27s%20Seafood"
       }
     },
     {
@@ -780,87 +1572,89 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.205658,
+          -33.878487
+        ]
+      },
+      "properties": {
+        "id": "pho-gia-hoi",
+        "name": "Pho Gia Hoi",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket",
+        "address": "711 George St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.66,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk / 4m Uber",
+        "tips": "@p0stmanpat_ pick: no-frills Chinatown noodle institution for spicy Bun Bo Hue and steaming beef pho bowls (daily 9:30am-9pm).",
+        "cited_by": [
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878487,151.205658",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878487,151.205658&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878487,151.205658&q=Pho%20Gia%20Hoi"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.206921,
+          -33.874332
+        ]
+      },
+      "properties": {
+        "id": "taste-of-shanghai-world-square",
+        "name": "Taste of Shanghai",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / CBD",
+        "address": "Shop 9.07, 644 George St, World Square, Sydney NSW 2000",
+        "dist_km_from_icc": 0.67,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk / 4m Uber",
+        "tips": "@Joannaayou pick for casual Shanghainese comfort food (xiao long bao, pan-fried pork buns) in World Square / Haymarket.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.874332,151.206921",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874332,151.206921&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874332,151.206921&q=Taste%20of%20Shanghai"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.206585,
           -33.8754
         ]
       },
       "properties": {
-        "id": "yo-chi",
-        "name": "Yo-Chi",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Desserts & Pastries",
-        "neighborhood": "Multiple locations",
-        "address": "614 George St, Sydney NSW 2000",
-        "dist_km_from_icc": 0.64,
-        "walk_min_from_icc": 10,
-        "transit_label": "10m walk from ICC",
-        "tips": "Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).",
-        "cited_by": [
-          "@raealisa"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875400,151.206585",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875400,151.206585&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=Yo-Chi"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.2072,
-          -33.8785
-        ]
-      },
-      "properties": {
-        "id": "bar-morris",
-        "name": "Bar Morris",
+        "id": "the-plaza-hotel",
+        "name": "The Plaza Hotel",
         "tier": "single",
         "rank": null,
         "citations": 1,
         "category": "Pubs & Wine Bars",
-        "neighborhood": "Haymarket",
-        "address": "412 Pitt St, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.78,
-        "walk_min_from_icc": 11,
-        "transit_label": "11m walk from ICC",
-        "tips": "Art Deco Italian wine bar inside Hotel Morris on Pitt St. Hand-rolled pasta, aperitivi, and verified First Table Haymarket 50% off early dinner sittings.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878500,151.207200",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878500,151.207200&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878500,151.207200&q=Bar%20Morris"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.203437,
-          -33.880519
-        ]
-      },
-      "properties": {
-        "id": "homm-dessert-homme",
-        "name": "Homm Dessert (Homme)",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Desserts & Pastries",
-        "neighborhood": "CBD / Haymarket",
-        "address": "Shop 11, 35-37 Ultimo Rd, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.68,
-        "walk_min_from_icc": 11,
-        "transit_label": "11m walk from ICC",
-        "tips": "Thai dessert cafe in the city: must-order: Thai milk tea bingsu.",
+        "neighborhood": "CBD",
+        "address": "600 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.64,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk / 4m Uber",
+        "tips": "@p0stmanpat_ pick: 1930s George St theatre turned multi-level pub — bistro burgers upstairs and Plaza Basement vinyl cocktail den.",
         "cited_by": [
-          "@hughphan_"
+          "@p0stmanpat_"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.880519,151.203437",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.880519,151.203437&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.880519,151.203437&q=Homm%20Dessert%20%28Homme%29"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.875400,151.206585",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875400,151.206585&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=The%20Plaza%20Hotel"
       }
     },
     {
@@ -898,6 +1692,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.207738,
+          -33.877589
+        ]
+      },
+      "properties": {
+        "id": "ni-hao-bar",
+        "name": "Ni Hao Bar & Dining",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "CBD",
+        "address": "Level 1, 388 Pitt St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.79,
+        "walk_min_from_icc": 12,
+        "transit_label": "12m walk / 5m Uber",
+        "tips": "@Joannaayou pick for a bustling Asian dinner & drinks vibe inside Civic Hotel on Pitt St.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877589,151.207738",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877589,151.207738&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877589,151.207738&q=Ni%20Hao%20Bar%20%26%20Dining"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.207038,
           -33.877637
         ]
@@ -921,34 +1745,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.877637,151.207038",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877637,151.207038&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.877637,151.207038&q=Sushi%20Hub"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.2073,
-          -33.8698
-        ]
-      },
-      "properties": {
-        "id": "bellucci-cucina",
-        "name": "Bellucci Cucina",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Steak & Bistro",
-        "neighborhood": "Sydney CBD",
-        "address": "390 George St, Sydney NSW 2000",
-        "dist_km_from_icc": 0.92,
-        "walk_min_from_icc": 13,
-        "transit_label": "13m walk from ICC",
-        "tips": "Central George St Italian trattoria popular for CBD group dinners and EatClub off-peak deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869800,151.207300",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869800,151.207300&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869800,151.207300&q=Bellucci%20Cucina"
       }
     },
     {
@@ -1046,27 +1842,89 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.2063,
-          -33.8689
+          151.205012,
+          -33.86849
         ]
       },
       "properties": {
-        "id": "tiva-sydney",
-        "name": "Tiva",
+        "id": "king-clarence",
+        "name": "King Clarence",
         "tier": "single",
         "rank": null,
         "citations": 1,
-        "category": "Pubs & Wine Bars",
-        "neighborhood": "Sydney CBD",
-        "address": "68 King St, Sydney NSW 2000",
-        "dist_km_from_icc": 0.93,
-        "walk_min_from_icc": 13,
-        "transit_label": "13m walk from ICC",
-        "tips": "Subterranean CBD cocktail lounge & Italian kitchen with live DJs. Active on EatClub Sydney CBD for early-evening percentage-off deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868900,151.206300",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868900,151.206300&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868900,151.206300&q=Tiva"
+        "category": "Asian & Chinatown",
+        "neighborhood": "CBD",
+        "address": "171 Clarence St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.89,
+        "walk_min_from_icc": 14,
+        "transit_label": "14m walk / 6m Uber",
+        "tips": "@Joannaayou fancy dinner night pick: creative Modern Asian seafood, raw bar & wood-fired plates in the CBD.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868490,151.205012",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868490,151.205012&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868490,151.205012&q=King%20Clarence"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.202055,
+          -33.867587
+        ]
+      },
+      "properties": {
+        "id": "lal-qila-darling-harbour",
+        "name": "Lal Qila",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "King Street Wharf / Darling Harbour",
+        "address": "30 Lime St, King Street Wharf, Sydney NSW 2000",
+        "dist_km_from_icc": 0.87,
+        "walk_min_from_icc": 14,
+        "transit_label": "14m walk / 6m Uber",
+        "tips": "8-12 min walk from ICC at King Street Wharf. Halal Pakistani and North Indian curries, tandoori grills, and group banquets.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.867587,151.202055",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867587,151.202055&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.867587,151.202055&q=Lal%20Qila"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.201399,
+          -33.867452
+        ]
+      },
+      "properties": {
+        "id": "mecca-bah",
+        "name": "Mecca Bah",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "King Street Wharf / Darling Harbour",
+        "address": "3 The Promenade, King Street Wharf, Sydney NSW 2000",
+        "dist_km_from_icc": 0.88,
+        "walk_min_from_icc": 14,
+        "transit_label": "14m walk / 6m Uber",
+        "tips": "8-12 min walk along the harbour wharves. Halal-friendly Middle Eastern and Turkish mezze, flatbreads, and tagines.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.867452,151.201399",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867452,151.201399&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.867452,151.201399&q=Mecca%20Bah"
       }
     },
     {
@@ -1104,27 +1962,29 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.2097,
-          -33.8712
+          151.203549,
+          -33.882941
         ]
       },
       "properties": {
-        "id": "sydney-common",
-        "name": "Sydney Common",
+        "id": "1915-lanzhou-beef-noodles",
+        "name": "1915 Lanzhou Beef Noodles",
         "tier": "single",
         "rank": null,
         "citations": 1,
-        "category": "Steak & Bistro",
-        "neighborhood": "Sydney CBD",
-        "address": "161 Elizabeth St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.02,
-        "walk_min_from_icc": 14,
-        "transit_label": "14m walk from ICC",
-        "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
+        "category": "Asian & Chinatown",
+        "neighborhood": "Haymarket / CBD",
+        "address": "Shop 1, 815-825 George St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.93,
+        "walk_min_from_icc": 15,
+        "transit_label": "15m walk / 7m Uber",
+        "tips": "@Joannaayou pick for casual homey Chinese food: hand-pulled Lanzhou beef noodle soup near Central/Haymarket.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.882941,151.203549",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882941,151.203549&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.882941,151.203549&q=1915%20Lanzhou%20Beef%20Noodles"
       }
     },
     {
@@ -1162,6 +2022,66 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.205967,
+          -33.868179
+        ]
+      },
+      "properties": {
+        "id": "hustlers-sydney",
+        "name": "Hustlers",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "CBD",
+        "address": "Lower Ground, 24 York St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.97,
+        "walk_min_from_icc": 15,
+        "transit_label": "15m walk / 7m Uber",
+        "tips": "@Joannaayou pick for a bustling late-night CBD bar & dining vibe on York St.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868179,151.205967",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868179,151.205967&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868179,151.205967&q=Hustlers"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.201781,
+          -33.866488
+        ]
+      },
+      "properties": {
+        "id": "manjits-wharf",
+        "name": "Manjits Wharf",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "King Street Wharf / Darling Harbour",
+        "address": "10/49 Lime St, King Street Wharf, Sydney NSW 2000",
+        "dist_km_from_icc": 0.99,
+        "walk_min_from_icc": 15,
+        "transit_label": "15m walk / 7m Uber",
+        "tips": "8-12 min walk from ICC at King Street Wharf. Waterfront modern Indian dining with harbour views and tasting menus.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.866488,151.201781",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866488,151.201781&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.866488,151.201781&q=Manjits%20Wharf"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.209966,
           -33.878847
         ]
@@ -1192,6 +2112,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.200452,
+          -33.884549
+        ]
+      },
+      "properties": {
+        "id": "fortress-sydney",
+        "name": "Fortress Sydney",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Chippendale",
+        "address": "Level 2, Central Park Mall, 28 Broadway, Chippendale NSW 2008",
+        "dist_km_from_icc": 1.04,
+        "walk_min_from_icc": 16,
+        "transit_label": "16m walk / 7m Uber",
+        "tips": "@p0stmanpat_ pick: esports arena, fantasy tavern & free-entry board-game library + 2315 Bar (4-6pm happy hour) great for post-poster team nights.",
+        "cited_by": [
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.884549,151.200452",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884549,151.200452&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.884549,151.200452&q=Fortress%20Sydney"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.2016,
           -33.8648
         ]
@@ -1208,8 +2158,10 @@
         "dist_km_from_icc": 1.17,
         "walk_min_from_icc": 16,
         "transit_label": "16m walk from ICC",
-        "tips": "Harbourside Hong Kong roast meats, wok classics, and yum cha in Barangaroo; featured on EatClub Barangaroo.",
-        "cited_by": [],
+        "tips": "Harbourside Hong Kong roast meats, wok classics, and yum cha in Barangaroo; featured on EatClub Barangaroo. Original Dixon St, Chinatown branch stays open late (to 10pm Sun-Thu, 2am Fri-Sat).",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.864800,151.201600",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.864800,151.201600&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.864800,151.201600&q=Old%20Town%20Hong%20Kong%20Cuisine"
@@ -1280,6 +2232,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.201393,
+          -33.865399
+        ]
+      },
+      "properties": {
+        "id": "belles-hot-chicken-barangaroo",
+        "name": "Belles Hot Chicken",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Barangaroo",
+        "address": "33 Barangaroo Ave, Barangaroo NSW 2000",
+        "dist_km_from_icc": 1.1,
+        "walk_min_from_icc": 17,
+        "transit_label": "17m walk / 8m Uber",
+        "tips": "@p0stmanpat_ pick: waterfront Nashville hot chicken on Wulugul Walk; spicy sando, hot tenders & mac and 3 cheese.",
+        "cited_by": [
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865399,151.201393",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865399,151.201393&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865399,151.201393&q=Belles%20Hot%20Chicken"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.209385,
           -33.880815
         ]
@@ -1303,6 +2285,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.880815,151.209385",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.880815,151.209385&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.880815,151.209385&q=Malibu%20Sydney"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.209002,
+          -33.868989
+        ]
+      },
+      "properties": {
+        "id": "osteria-luna",
+        "name": "Osteria Luna",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "CBD",
+        "address": "Underground, 68 King St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.1,
+        "walk_min_from_icc": 17,
+        "transit_label": "17m walk / 8m Uber",
+        "tips": "@Joannaayou fancy dinner night pick: underground CBD Italian beneath The Charles Brasserie.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868989,151.209002",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868989,151.209002&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868989,151.209002&q=Osteria%20Luna"
       }
     },
     {
@@ -1340,6 +2352,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.207301,
+          -33.866748
+        ]
+      },
+      "properties": {
+        "id": "jimmys-falafel",
+        "name": "Jimmy's Falafel",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "CBD",
+        "address": "312 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.17,
+        "walk_min_from_icc": 18,
+        "transit_label": "18m walk / 8m Uber",
+        "tips": "George St CBD late-night lifeline (Mon-Wed to midnight, Thu-Sat to 2am, Sun to 11pm) for hot falafel, pita wraps, and fries.",
+        "cited_by": [
+          "@lillian_ma_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.866748,151.207301",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866748,151.207301&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.866748,151.207301&q=Jimmy%27s%20Falafel"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.201947,
           -33.885166
         ]
@@ -1363,36 +2405,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.885166,151.201947",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885166,151.201947&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.885166,151.201947&q=Spice%20Alley"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.207348,
-          -33.866455
-        ]
-      },
-      "properties": {
-        "id": "bar-totti-s-cbd",
-        "name": "Bar Totti's (CBD)",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Steak & Bistro",
-        "neighborhood": "CBD / Bondi / Rozelle",
-        "address": "Bar Totti's, 330A George St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.2,
-        "walk_min_from_icc": 19,
-        "transit_label": "8m Uber / 19m walk",
-        "tips": "Popular Sydney Italian spot (Bar Totti's in the CBD is close to ICC; original in Bondi).",
-        "cited_by": [
-          "@raealisa"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.866455,151.207348",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866455,151.207348&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.866455,151.207348&q=Bar%20Totti%27s%20%28CBD%29"
       }
     },
     {
@@ -1490,34 +2502,6 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.2102,
-          -33.8655
-        ]
-      },
-      "properties": {
-        "id": "balcon-by-tapavino",
-        "name": "Balcon by Tapavino",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Pubs & Wine Bars",
-        "neighborhood": "Sydney CBD",
-        "address": "17 Bligh St, Sydney NSW 2000",
-        "dist_km_from_icc": 1.45,
-        "walk_min_from_icc": 20,
-        "transit_label": "20m walk from ICC",
-        "tips": "Spanish tapas and sherry wine bar tucked on Bligh St. Featured on EatClub Sydney CBD for live off-peak percentage-off table deals.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865500,151.210200",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865500,151.210200&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865500,151.210200&q=Balcon%20by%20Tapavino"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
           151.202697,
           -33.864099
         ]
@@ -1601,6 +2585,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.883517,151.210115",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883517,151.210115&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.883517,151.210115&q=Jibbi"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.209953,
+          -33.883856
+        ]
+      },
+      "properties": {
+        "id": "keg-and-brew-hotel",
+        "name": "Keg & Brew Hotel",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Surry Hills",
+        "address": "26 Foveaux St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.35,
+        "walk_min_from_icc": 21,
+        "transit_label": "21m walk / 9m Uber",
+        "tips": "@p0stmanpat_ pick: classic Aussie craft pub near Central with 50+ taps, cask ales, and wood-fired rooftop pizzas.",
+        "cited_by": [
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.883856,151.209953",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883856,151.209953&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.883856,151.209953&q=Keg%20%26%20Brew%20Hotel"
       }
     },
     {
@@ -1758,6 +2772,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.211577,
+          -33.866447
+        ]
+      },
+      "properties": {
+        "id": "dean-and-nancy-on-22",
+        "name": "Dean & Nancy on 22",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "CBD",
+        "address": "Level 22, 2 Hunter St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.47,
+        "walk_min_from_icc": 23,
+        "transit_label": "23m walk / 10m Uber",
+        "tips": "@Joannaayou pick for fancy cocktail bar nights: skyline views & live piano from Level 22 of A by Adina.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.866447,151.211577",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866447,151.211577&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.866447,151.211577&q=Dean%20%26%20Nancy%20on%2022"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.215405,
           -33.873573
         ]
@@ -1811,36 +2855,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862430,151.201090",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862430,151.201090&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.862430,151.201090&q=Golden%20Century%20%28Crown%20Sydney%29"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.201674,
-          -33.862574
-        ]
-      },
-      "properties": {
-        "id": "haven",
-        "name": "Haven",
-        "tier": "single",
-        "rank": null,
-        "citations": 1,
-        "category": "Brunch & Bakeries",
-        "neighborhood": "Barangaroo",
-        "address": "Shop 1, 88 Barangaroo Ave, Barangaroo NSW 2000",
-        "dist_km_from_icc": 1.42,
-        "walk_min_from_icc": 23,
-        "transit_label": "9m Uber / 23m walk",
-        "tips": "Specialty coffee and brunch spot in Barangaroo, convenient to ICC Sydney.",
-        "cited_by": [
-          "@justiinqin"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862574,151.201674",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862574,151.201674&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862574,151.201674&q=Haven"
       }
     },
     {
@@ -1968,6 +2982,66 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.20937,
+          -33.88651
+        ]
+      },
+      "properties": {
+        "id": "humble-bakery",
+        "name": "Humble Bakery",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Brunch & Bakeries",
+        "neighborhood": "Surry Hills",
+        "address": "Shop 2, 50 Holt St, Surry Hills NSW 2010",
+        "dist_km_from_icc": 1.54,
+        "walk_min_from_icc": 25,
+        "transit_label": "9m Uber / 25m walk",
+        "tips": "Porteno team's viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls. Also at Kent St CBD with modern takes on lamingtons.",
+        "cited_by": [
+          "@PrinceofCross"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886510,151.209370",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886510,151.209370&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886510,151.209370&q=Humble%20Bakery"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.210911,
+          -33.863253
+        ]
+      },
+      "properties": {
+        "id": "neptunes-grotto",
+        "name": "Neptune's Grotto",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "CBD",
+        "address": "Basement, 44 Bridge St (via Loftus Ln), Sydney NSW 2000",
+        "dist_km_from_icc": 1.68,
+        "walk_min_from_icc": 26,
+        "transit_label": "26m walk / 12m Uber",
+        "tips": "@Joannaayou fancy dinner night pick: subterranean CBD Italian cellar dining beneath Clam Bar.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863253,151.210911",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863253,151.210911&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.863253,151.210911&q=Neptune%27s%20Grotto"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.210743,
           -33.862469
         ]
@@ -1998,6 +3072,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.21085,
+          -33.86225
+        ]
+      },
+      "properties": {
+        "id": "cafe-sydney",
+        "name": "Cafe Sydney",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Circular Quay",
+        "address": "Level 5, Customs House, 31 Alfred St, Circular Quay NSW 2000",
+        "dist_km_from_icc": 1.77,
+        "walk_min_from_icc": 28,
+        "transit_label": "28m walk / 13m Uber",
+        "tips": "@Joannaayou fancy dinner night pick: iconic Customs House rooftop Modern Australian seafood & harbour views.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.862250,151.210850",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862250,151.210850&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862250,151.210850&q=Cafe%20Sydney"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.213844,
           -33.886856
         ]
@@ -2021,6 +3125,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886856,151.213844",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886856,151.213844&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.886856,151.213844&q=Armorica"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.210719,
+          -33.861359
+        ]
+      },
+      "properties": {
+        "id": "city-extra",
+        "name": "City Extra",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Circular Quay",
+        "address": "Shop E4, East Podium, Circular Quay NSW 2000",
+        "dist_km_from_icc": 1.84,
+        "walk_min_from_icc": 29,
+        "transit_label": "29m walk / 13m Uber",
+        "tips": "@Joannaayou Sydney classic: open 24 hours on the Circular Quay waterfront.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.861359,151.210719",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.861359,151.210719&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.861359,151.210719&q=City%20Extra"
       }
     },
     {
@@ -2178,6 +3312,36 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.208298,
+          -33.858469
+        ]
+      },
+      "properties": {
+        "id": "pancakes-on-the-rocks",
+        "name": "Pancakes on the Rocks",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Desserts & Pastries",
+        "neighborhood": "The Rocks / Darling Square",
+        "address": "22 Playfair St, The Rocks NSW 2000",
+        "dist_km_from_icc": 2.02,
+        "walk_min_from_icc": 32,
+        "transit_label": "32m walk / 14m Uber",
+        "tips": "@Joannaayou Sydney classic: heritage dessert & pancake institution in The Rocks (also has a Darling Square branch near ICC).",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.858469,151.208298",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.858469,151.208298&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.858469,151.208298&q=Pancakes%20on%20the%20Rocks"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.210277,
           -33.890703
         ]
@@ -2231,6 +3395,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.858632,151.209605",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.858632,151.209605&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.858632,151.209605&q=6HEAD"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.221182,
+          -33.869254
+        ]
+      },
+      "properties": {
+        "id": "harrys-cafe-de-wheels",
+        "name": "Harry's Cafe de Wheels",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Woolloomooloo",
+        "address": "Cowper Wharf Rdwy & Brougham Rd, Woolloomooloo NSW 2011",
+        "dist_km_from_icc": 2.09,
+        "walk_min_from_icc": 33,
+        "transit_label": "33m walk / 15m Uber",
+        "tips": "@Joannaayou Sydney classic: famous waterfront hot dog & Tiger pie cart in Woolloomooloo.",
+        "cited_by": [
+          "@Joannaayou"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869254,151.221182",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869254,151.221182&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869254,151.221182&q=Harry%27s%20Cafe%20de%20Wheels"
       }
     },
     {
@@ -2381,6 +3575,36 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.893815,151.183330",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.893815,151.183330&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.893815,151.183330&q=El%20Jannah"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.211878,
+          -33.898464
+        ]
+      },
+      "properties": {
+        "id": "ooshman-waterloo",
+        "name": "OOSHMAN",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Casual & Seafood",
+        "neighborhood": "Waterloo / Enmore",
+        "address": "788 Bourke St, Waterloo NSW 2017",
+        "dist_km_from_icc": 2.82,
+        "walk_min_from_icc": 44,
+        "transit_label": "44m walk / 16m Uber",
+        "tips": "@p0stmanpat_ pick: formerly Manoosh; cult Lebanese wood-fired Zaatar Beirut & haloumi pies (delivers late to Darling Harbour; Enmore open to midnight).",
+        "cited_by": [
+          "@p0stmanpat_"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.898464,151.211878",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.898464,151.211878&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.898464,151.211878&q=OOSHMAN"
       }
     },
     {
@@ -2834,6 +4058,34 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.2072,
+          -33.8785
+        ]
+      },
+      "properties": {
+        "id": "bar-morris",
+        "name": "Bar Morris",
+        "tier": "single",
+        "rank": null,
+        "citations": 0,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Haymarket",
+        "address": "412 Pitt St, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.78,
+        "walk_min_from_icc": 11,
+        "transit_label": "11m walk from ICC",
+        "tips": "Art Deco Italian wine bar inside Hotel Morris on Pitt St. Hand-rolled pasta, aperitivi, and verified First Table Haymarket 50% off early dinner sittings.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.878500,151.207200",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878500,151.207200&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878500,151.207200&q=Bar%20Morris"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.20638,
           -33.87912
         ]
@@ -2855,6 +4107,90 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.879120,151.206380",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879120,151.206380&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.879120,151.206380&q=Chat%20Thai%20Haymarket"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.2073,
+          -33.8698
+        ]
+      },
+      "properties": {
+        "id": "bellucci-cucina",
+        "name": "Bellucci Cucina",
+        "tier": "single",
+        "rank": null,
+        "citations": 0,
+        "category": "Steak & Bistro",
+        "neighborhood": "Sydney CBD",
+        "address": "390 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.92,
+        "walk_min_from_icc": 13,
+        "transit_label": "13m walk from ICC",
+        "tips": "Central George St Italian trattoria popular for CBD group dinners and EatClub off-peak deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.869800,151.207300",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869800,151.207300&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.869800,151.207300&q=Bellucci%20Cucina"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.2063,
+          -33.8689
+        ]
+      },
+      "properties": {
+        "id": "tiva-sydney",
+        "name": "Tiva",
+        "tier": "single",
+        "rank": null,
+        "citations": 0,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Sydney CBD",
+        "address": "68 King St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.93,
+        "walk_min_from_icc": 13,
+        "transit_label": "13m walk from ICC",
+        "tips": "Subterranean CBD cocktail lounge & Italian kitchen with live DJs. Active on EatClub Sydney CBD for early-evening percentage-off deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.868900,151.206300",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868900,151.206300&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868900,151.206300&q=Tiva"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.2097,
+          -33.8712
+        ]
+      },
+      "properties": {
+        "id": "sydney-common",
+        "name": "Sydney Common",
+        "tier": "single",
+        "rank": null,
+        "citations": 0,
+        "category": "Steak & Bistro",
+        "neighborhood": "Sydney CBD",
+        "address": "161 Elizabeth St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.02,
+        "walk_min_from_icc": 14,
+        "transit_label": "14m walk from ICC",
+        "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.871200,151.209700",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871200,151.209700&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.871200,151.209700&q=Sydney%20Common"
       }
     },
     {
@@ -2918,6 +4254,34 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.2102,
+          -33.8655
+        ]
+      },
+      "properties": {
+        "id": "balcon-by-tapavino",
+        "name": "Balcon by Tapavino",
+        "tier": "single",
+        "rank": null,
+        "citations": 0,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "Sydney CBD",
+        "address": "17 Bligh St, Sydney NSW 2000",
+        "dist_km_from_icc": 1.45,
+        "walk_min_from_icc": 20,
+        "transit_label": "20m walk from ICC",
+        "tips": "Spanish tapas and sherry wine bar tucked on Bligh St. Featured on EatClub Sydney CBD for live off-peak percentage-off table deals.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.865500,151.210200",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.865500,151.210200&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.865500,151.210200&q=Balcon%20by%20Tapavino"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.20121,
           -33.86368
         ]
@@ -2939,34 +4303,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.863680,151.201210",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863680,151.201210&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.863680,151.201210&q=Lotus%20Barangaroo"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.20937,
-          -33.88651
-        ]
-      },
-      "properties": {
-        "id": "humble-bakery",
-        "name": "Humble Bakery",
-        "tier": "single",
-        "rank": null,
-        "citations": 0,
-        "category": "Brunch & Bakeries",
-        "neighborhood": "Surry Hills",
-        "address": "Shop 2, 50 Holt St, Surry Hills NSW 2010",
-        "dist_km_from_icc": 1.54,
-        "walk_min_from_icc": 25,
-        "transit_label": "9m Uber / 25m walk",
-        "tips": "Porteno team's viral Surry Hills bakery on Holt St: must-orders are the salted-butter pink finger bun, Basque cheesecake, and sausage rolls.",
-        "cited_by": [],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=-33.886510,151.209370",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886510,151.209370&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.886510,151.209370&q=Humble%20Bakery"
       }
     },
     {
