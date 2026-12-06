@@ -154,6 +154,7 @@ export interface Venue {
   address: string;
   lat: number;
   lng: number;
+  google_place_id?: string;
   dist_km: number;
   walk_min: number;
   transit_label: string;

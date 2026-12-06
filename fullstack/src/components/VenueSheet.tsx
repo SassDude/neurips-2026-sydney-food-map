@@ -826,7 +826,7 @@ export function VenueSheet({
               rel="noopener noreferrer"
               className="btn-press flex items-center justify-center rounded-xl bg-ink px-3 py-3 text-xs font-semibold text-white hover:bg-ink-2"
             >
-              Exact Pin (Google Maps)
+              Open in Google Maps
             </a>
             <a
               href={venue.urls.directions_from_here}
@@ -852,7 +852,7 @@ export function VenueSheet({
               rel="noopener noreferrer"
               className="btn-press flex items-center justify-center rounded-xl border border-line bg-surface px-3 py-3 text-xs font-semibold text-ink hover:border-ink"
             >
-              TikTok #Tag Videos
+              TikTok Places
             </a>
           </div>
 

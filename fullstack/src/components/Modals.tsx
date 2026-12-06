@@ -174,22 +174,28 @@ export function AuthModal({
     setShowPassword(false);
   };
 
-  const handleResend = async (targetFlow: "email-verification" | "reset") => {
-    if (!cloudReady || !onPasswordAuth || resendCooldown > 0 || loading) return;
+  const handleResend = async () => {
+    if (
+      !cloudReady ||
+      !onPasswordAuth ||
+      mode !== "reset-verification" ||
+      resendCooldown > 0 ||
+      loading
+    ) {
+      return;
+    }
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail) return;
     const reqEpoch = openEpochRef.current;
     setLoading(true);
     setStatusMsg(null);
     try {
-      await onPasswordAuth({ flow: targetFlow, email: trimmedEmail });
+      await onPasswordAuth({ flow: "reset", email: trimmedEmail });
       if (openEpochRef.current !== reqEpoch) return;
       setLoading(false);
       setResendCooldown(30);
       setInfoMsg(
-        targetFlow === "email-verification"
-          ? `Sent a fresh 8-digit verification code to ${trimmedEmail}.`
-          : `If an account exists for ${trimmedEmail}, we sent a fresh 8-digit reset code.`
+        `If an account exists for ${trimmedEmail}, we sent a fresh 8-digit reset code.`
       );
     } catch (err) {
       if (openEpochRef.current !== reqEpoch) return;
@@ -273,6 +279,7 @@ export function AuthModal({
           if (res.signingIn) {
             onClose();
           } else {
+            setEmail(trimmedEmail);
             setResendCooldown(30);
             switchMode(
               "verify-email",
@@ -293,6 +300,7 @@ export function AuthModal({
           if (res.signingIn) {
             onClose();
           } else {
+            setEmail(trimmedEmail);
             setResendCooldown(30);
             switchMode(
               "verify-email",
@@ -327,6 +335,7 @@ export function AuthModal({
           });
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
+          setEmail(trimmedEmail);
           setResendCooldown(30);
           switchMode(
             "reset-verification",
@@ -743,22 +752,32 @@ export function AuthModal({
               {cloudReady &&
                 (mode === "verify-email" || mode === "reset-verification") && (
                   <div className="flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      disabled={loading || resendCooldown > 0}
-                      onClick={() =>
-                        handleResend(
-                          mode === "verify-email"
-                            ? "email-verification"
-                            : "reset"
-                        )
-                      }
-                      className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
-                    >
-                      {resendCooldown > 0
-                        ? `Resend code (${resendCooldown}s)`
-                        : "Resend code"}
-                    </button>
+                    {mode === "reset-verification" ? (
+                      <button
+                        type="button"
+                        disabled={loading || resendCooldown > 0}
+                        onClick={handleResend}
+                        className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
+                      >
+                        {resendCooldown > 0
+                          ? `Resend code (${resendCooldown}s)`
+                          : "Resend code"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() =>
+                          switchMode(
+                            "signIn",
+                            "Sign in with your email and password to send a fresh 8-digit verification code."
+                          )
+                        }
+                        className="font-semibold text-accent hover:underline disabled:opacity-50"
+                      >
+                        Need a new code?
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={loading}
