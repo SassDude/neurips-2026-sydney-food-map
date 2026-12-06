@@ -131,12 +131,20 @@ export function normalizeAffiliation(raw?: string): string | undefined {
   return trimmed.slice(0, 80);
 }
 
+export function normalizeResearchTrack(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, 60);
+}
+
 export function normalizeSocialLinks(
   raw?: SocialLinks
 ): SocialLinks | undefined {
   if (!raw) return undefined;
   const normalized: SocialLinks = {
     affiliation: normalizeAffiliation(raw.affiliation),
+    researchTrack: normalizeResearchTrack(raw.researchTrack),
     xHandle: normalizeXHandle(raw.xHandle),
     scholarUrl: sanitizeExternalUrl(raw.scholarUrl),
     githubUrl: normalizeGithubUrl(raw.githubUrl),
@@ -146,6 +154,7 @@ export function normalizeSocialLinks(
 
   const cleaned: SocialLinks = {};
   if (normalized.affiliation) cleaned.affiliation = normalized.affiliation;
+  if (normalized.researchTrack) cleaned.researchTrack = normalized.researchTrack;
   if (normalized.xHandle) cleaned.xHandle = normalized.xHandle;
   if (normalized.scholarUrl) cleaned.scholarUrl = normalized.scholarUrl;
   if (normalized.githubUrl) cleaned.githubUrl = normalized.githubUrl;

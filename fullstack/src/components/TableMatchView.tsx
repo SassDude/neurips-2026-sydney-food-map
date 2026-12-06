@@ -17,6 +17,7 @@ import {
   AREA_META,
   DROP_WINDOWS,
   LOOKING_FOR_OPTIONS,
+  NEURIPS_RESEARCH_TRACKS,
   SYDNEY_AREAS,
   buildMeetupFromTable,
   formMatchedTables,
@@ -40,6 +41,8 @@ export interface TableMatchViewProps {
   userDisplayName: string;
   userHandle?: string;
   userSocials?: SocialLinks;
+  userSavedVenueIds?: string[];
+  userTriedVenueIds?: string[];
   onSaveUserSocials?: (socials: SocialLinks) => void;
   onOpenProfile?: () => void;
   onJoinMatch: (m: TableMatchProfile) => Promise<boolean | void> | boolean | void;
@@ -94,6 +97,8 @@ export function TableMatchView({
   userDisplayName,
   userHandle,
   userSocials,
+  userSavedVenueIds = [],
+  userTriedVenueIds = [],
   onSaveUserSocials,
   onOpenProfile,
   onJoinMatch,
@@ -106,6 +111,9 @@ export function TableMatchView({
   const [customName, setCustomName] = useState("");
   const [area, setArea] = useState<string>(SYDNEY_AREAS[0]);
   const [lookingFor, setLookingFor] = useState<string>(LOOKING_FOR_OPTIONS[0]);
+  const [researchTrack, setResearchTrack] = useState<string>(
+    userSocials?.researchTrack || NEURIPS_RESEARCH_TRACKS[0]
+  );
   const [selectedCuisines, setSelectedCuisines] = useState<string[]>([
     "Coffee & Brunch",
     "Malaysian & SE Asian"
@@ -128,6 +136,7 @@ export function TableMatchView({
 
   useEffect(() => {
     setAffiliation(userSocials?.affiliation || "");
+    setResearchTrack(userSocials?.researchTrack || NEURIPS_RESEARCH_TRACKS[0]);
     setXHandle(userSocials?.xHandle || "");
     setScholarUrl(userSocials?.scholarUrl || "");
     setGithubUrl(userSocials?.githubUrl || "");
@@ -202,6 +211,7 @@ export function TableMatchView({
       budgetTier,
       dietary,
       firstTableOptIn,
+      researchTrack: researchTrack !== "Any / Open" ? researchTrack : undefined,
       vibeNote: ""
     } as TableMatchProfile;
     return activeProfiles.filter(
@@ -217,6 +227,7 @@ export function TableMatchView({
     firstTableOptIn,
     groupSize,
     lookingFor,
+    researchTrack,
     selectedCuisines,
     timeWindow,
     userDisplayName
@@ -277,13 +288,14 @@ export function TableMatchView({
     () =>
       normalizeSocialLinks({
         affiliation,
+        researchTrack: researchTrack !== "Any / Open" ? researchTrack : undefined,
         xHandle,
         scholarUrl,
         githubUrl,
         linkedinUrl,
         websiteUrl
       }),
-    [affiliation, xHandle, scholarUrl, githubUrl, linkedinUrl, websiteUrl]
+    [affiliation, researchTrack, xHandle, scholarUrl, githubUrl, linkedinUrl, websiteUrl]
   );
 
   const handleJoin = async (e: React.FormEvent) => {
@@ -292,6 +304,8 @@ export function TableMatchView({
     const displayName = customName.trim() || userDisplayName || "You";
     const handle = `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, "") || "researcher"}`;
     const newId = `${sandboxActive ? "sim" : "match"}-${Date.now()}`;
+    const selectedTrack =
+      researchTrack !== "Any / Open" ? researchTrack : undefined;
     const item: TableMatchProfile = {
       id: newId,
       displayName,
@@ -308,6 +322,11 @@ export function TableMatchView({
         vibeNote.trim() ||
         "In Sydney for NeurIPS week and down for great food.",
       neuripsTrack: sandboxActive ? "Sandbox Test" : "NeurIPS Week Drop",
+      researchTrack: selectedTrack,
+      savedVenueIds:
+        userSavedVenueIds.length > 0 ? userSavedVenueIds : undefined,
+      triedVenueIds:
+        userTriedVenueIds.length > 0 ? userTriedVenueIds : undefined,
       createdAt: Date.now(),
       socials: formSocials
     };
@@ -634,7 +653,7 @@ export function TableMatchView({
 
         {/* Join Drop Form */}
         <form onSubmit={handleJoin} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">
                 Your name (optional)
@@ -677,6 +696,23 @@ export function TableMatchView({
                 {LOOKING_FOR_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
                     {opt}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                NeurIPS Research Track
+              </span>
+              <select
+                value={researchTrack}
+                onChange={(e) => setResearchTrack(e.target.value)}
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+              >
+                {NEURIPS_RESEARCH_TRACKS.map((track) => (
+                  <option key={track} value={track}>
+                    {track}
                   </option>
                 ))}
               </select>
@@ -1056,6 +1092,22 @@ export function TableMatchView({
                           </>
                         )}
                       </div>
+
+                      {table.sharedSavedVenues.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                          <span className="font-semibold text-accent-ink">
+                            Shared Wishlist:
+                          </span>
+                          {table.sharedSavedVenues.map((sv) => (
+                            <span
+                              key={sv.venueId}
+                              className="rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 font-semibold text-accent-ink"
+                            >
+                              {sv.venueName} ({sv.savedByNames.join(", ")})
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {table.openSeats > 0 && (
@@ -1215,6 +1267,7 @@ export function TableMatchView({
 
                             <SocialLinksBadges
                               socials={m.profile.socials}
+                              researchTrack={m.profile.researchTrack}
                               showAffiliation
                             />
 
@@ -1748,7 +1801,11 @@ export function TableMatchView({
 
                   <p className="text-xs text-muted">{m.vibeNote}</p>
 
-                  <SocialLinksBadges socials={m.socials} showAffiliation />
+                  <SocialLinksBadges
+                    socials={m.socials}
+                    researchTrack={m.researchTrack}
+                    showAffiliation
+                  />
 
                   <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950 flex flex-wrap items-center justify-between gap-2">
                     <div>

@@ -2029,6 +2029,8 @@ export function SydneyTableApp({
                 userDisplayName={user?.displayName || "NeurIPS Diner"}
                 userHandle={user?.handle}
                 userSocials={effectiveSocials}
+                userSavedVenueIds={Array.from(savedIds)}
+                userTriedVenueIds={Object.keys(triedMap)}
                 onSaveUserSocials={(socials) =>
                   handleUpdateProfile({
                     displayName: user?.displayName,

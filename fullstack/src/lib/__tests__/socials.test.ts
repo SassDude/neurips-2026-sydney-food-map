@@ -110,4 +110,18 @@ describe("socials normalization & XSS safety", () => {
       }).map((i) => i.label)
     ).toEqual(["Semantic Scholar"]);
   });
+
+  it("preserves and normalizes researchTrack without polluting when blank", () => {
+    const withTrack = normalizeSocialLinks({
+      affiliation: "MIT CSAIL",
+      researchTrack: "  RL   &   Agents "
+    });
+    expect(withTrack).toEqual({
+      affiliation: "MIT CSAIL",
+      researchTrack: "RL & Agents"
+    });
+    expect(
+      normalizeSocialLinks({ researchTrack: "   " })
+    ).toBeUndefined();
+  });
 });

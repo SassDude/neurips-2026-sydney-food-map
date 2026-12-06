@@ -158,9 +158,13 @@ export default defineSchema({
     dietary: v.string(),
     firstTableOptIn: v.boolean(),
     vibeNote: v.string(),
+    researchTrack: v.optional(v.string()),
+    savedVenueIds: v.optional(v.array(v.string())),
+    triedVenueIds: v.optional(v.array(v.string())),
     socials: v.optional(
       v.object({
         affiliation: v.optional(v.string()),
+        researchTrack: v.optional(v.string()),
         xHandle: v.optional(v.string()),
         scholarUrl: v.optional(v.string()),
         githubUrl: v.optional(v.string()),
@@ -179,6 +183,7 @@ export default defineSchema({
     userId: v.id("users"),
     displayName: v.optional(v.string()),
     affiliation: v.optional(v.string()),
+    researchTrack: v.optional(v.string()),
     xHandle: v.optional(v.string()),
     scholarUrl: v.optional(v.string()),
     githubUrl: v.optional(v.string()),

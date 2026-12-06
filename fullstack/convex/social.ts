@@ -7,7 +7,9 @@ import {
   CLAIMABLE_VENUE_IDS,
   cleanBoundedText,
   isValidSnapshotImageUrl,
+  sanitizeProfileSocials,
   validateEmail,
+  validateResearchTrack,
   validateSnapshotImageUrl,
   validateVenueIds
 } from "./validation";
@@ -51,6 +53,7 @@ export const revokeCurrentSession = mutation({
 
 const socialsValidator = v.object({
   affiliation: v.optional(v.string()),
+  researchTrack: v.optional(v.string()),
   xHandle: v.optional(v.string()),
   scholarUrl: v.optional(v.string()),
   githubUrl: v.optional(v.string()),
@@ -73,14 +76,15 @@ export const currentUser = query({
     const identity = await getServerAuthorIdentity(ctx, userId);
     const name = profile?.displayName?.trim() || identity.displayName;
     const socials = profile
-      ? {
+      ? sanitizeProfileSocials({
           affiliation: profile.affiliation,
+          researchTrack: profile.researchTrack,
           xHandle: profile.xHandle,
           scholarUrl: profile.scholarUrl,
           githubUrl: profile.githubUrl,
           linkedinUrl: profile.linkedinUrl,
           websiteUrl: profile.websiteUrl
-        }
+        })
       : undefined;
     return {
       id: userId,
@@ -109,14 +113,21 @@ export const updateMyProfile = mutation({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .unique();
 
+    const cleanName =
+      args.displayName !== undefined && args.displayName.trim()
+        ? cleanBoundedText(args.displayName, 60, "displayName", 1)
+        : existing?.displayName;
+    const cleanSocials = sanitizeProfileSocials(args.socials);
+
     const payload = {
-      displayName: args.displayName?.trim() || existing?.displayName,
-      affiliation: args.socials.affiliation,
-      xHandle: args.socials.xHandle,
-      scholarUrl: args.socials.scholarUrl,
-      githubUrl: args.socials.githubUrl,
-      linkedinUrl: args.socials.linkedinUrl,
-      websiteUrl: args.socials.websiteUrl,
+      displayName: cleanName,
+      affiliation: cleanSocials?.affiliation,
+      researchTrack: cleanSocials?.researchTrack,
+      xHandle: cleanSocials?.xHandle,
+      scholarUrl: cleanSocials?.scholarUrl,
+      githubUrl: cleanSocials?.githubUrl,
+      linkedinUrl: cleanSocials?.linkedinUrl,
+      websiteUrl: cleanSocials?.websiteUrl,
       updatedAt: Date.now()
     };
 
@@ -225,23 +236,31 @@ export const listTableDrops = query({
       .withIndex("by_createdAt")
       .order("desc")
       .take(60);
-    return rows.map((d) => ({
-      id: d._id,
-      displayName: d.displayName,
-      handle: d.handle,
-      area: d.area,
-      lookingFor: d.lookingFor,
-      preferredCuisines: d.preferredCuisines,
-      timeWindow: d.timeWindow,
-      groupSize: d.groupSize,
-      budgetTier: d.budgetTier,
-      dietary: d.dietary,
-      firstTableOptIn: d.firstTableOptIn,
-      vibeNote: d.vibeNote,
-      socials: d.socials,
-      neuripsTrack: "Live Drop",
-      createdAt: d.createdAt
-    }));
+    return rows.map((d) => {
+      const socials = sanitizeProfileSocials(d.socials);
+      const researchTrack =
+        validateResearchTrack(d.researchTrack) || socials?.researchTrack;
+      return {
+        id: d._id,
+        displayName: d.displayName,
+        handle: d.handle,
+        area: d.area,
+        lookingFor: d.lookingFor,
+        preferredCuisines: d.preferredCuisines,
+        timeWindow: d.timeWindow,
+        groupSize: d.groupSize,
+        budgetTier: d.budgetTier,
+        dietary: d.dietary,
+        firstTableOptIn: d.firstTableOptIn,
+        vibeNote: d.vibeNote,
+        researchTrack,
+        savedVenueIds: Array.isArray(d.savedVenueIds) ? d.savedVenueIds : undefined,
+        triedVenueIds: Array.isArray(d.triedVenueIds) ? d.triedVenueIds : undefined,
+        socials,
+        neuripsTrack: "Live Drop",
+        createdAt: d.createdAt
+      };
+    });
   }
 });
 
@@ -258,6 +277,7 @@ export const joinTableDrop = mutation({
     dietary: v.string(),
     firstTableOptIn: v.boolean(),
     vibeNote: v.string(),
+    researchTrack: v.optional(v.string()),
     socials: v.optional(socialsValidator)
   },
   handler: async (ctx, args) => {
@@ -266,6 +286,10 @@ export const joinTableDrop = mutation({
       throw new Error("Sign in to publish a live NeurIPS Table Drop.");
     }
     const identity = await getServerAuthorIdentity(ctx, userId);
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
 
     if (!Number.isInteger(args.groupSize) || args.groupSize < 2 || args.groupSize > 12) {
       throw new Error("Group size must be an integer between 2 and 12.");
@@ -274,11 +298,50 @@ export const joinTableDrop = mutation({
     const preferredCuisines = args.preferredCuisines
       .slice(0, 8)
       .map((c) => cleanBoundedText(c, 40, "cuisine", 1));
+    if (preferredCuisines.length === 0) {
+      throw new Error("Select at least one cuisine preference.");
+    }
+
+    const cleanTrack = validateResearchTrack(
+      args.researchTrack || args.socials?.researchTrack || profile?.researchTrack
+    );
+    const cleanSocials = sanitizeProfileSocials({
+      ...args.socials,
+      researchTrack: cleanTrack
+    });
+
+    const savedRows = await ctx.db
+      .query("savedPlaces")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .take(50);
+    const triedRows = await ctx.db
+      .query("triedPlaces")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .take(50);
+    const savedVenueIds = Array.from(
+      new Set(
+        savedRows
+          .map((r) => r.venueId)
+          .filter((id) => CLAIMABLE_VENUE_IDS.has(id))
+      )
+    );
+    const triedVenueIds = Array.from(
+      new Set(
+        triedRows
+          .map((r) => r.venueId)
+          .filter((id) => CLAIMABLE_VENUE_IDS.has(id))
+      )
+    );
+
+    const displayName = profile?.displayName?.trim() || identity.displayName;
+    const handle = profile?.displayName?.trim()
+      ? `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`
+      : identity.handle;
 
     const payload = {
       userId,
-      displayName: identity.displayName,
-      handle: identity.handle,
+      displayName,
+      handle,
       area: cleanBoundedText(args.area, 80, "area"),
       lookingFor: cleanBoundedText(args.lookingFor, 100, "lookingFor"),
       preferredCuisines,
@@ -290,6 +353,10 @@ export const joinTableDrop = mutation({
       vibeNote: args.vibeNote
         ? cleanBoundedText(args.vibeNote, 240, "vibeNote", 0)
         : "",
+      researchTrack: cleanTrack,
+      savedVenueIds,
+      triedVenueIds,
+      socials: cleanSocials,
       createdAt: Date.now()
     };
 
@@ -374,39 +441,147 @@ export const upsertTableMatchState = mutation({
     )
   },
   handler: async (ctx, args) => {
-    const now = Date.now();
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to update live table state.");
+    }
+
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    const callerName = profile?.displayName?.trim() || identity.displayName;
+    const callerHandle = profile?.displayName?.trim()
+      ? `@${callerName.toLowerCase().replace(/[^a-z0-9]/g, "") || "member"}`
+      : identity.handle;
+
+    const cleanTimeWindow = cleanBoundedText(args.timeWindow, 80, "timeWindow");
+    const myDrops = await ctx.db
+      .query("tableDrops")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .collect();
+    const myDrop = myDrops.find((d) => d.timeWindow === cleanTimeWindow);
+    if (!myDrop) {
+      throw new Error("Join this drop slot before updating table state.");
+    }
+
+    const cleanMatchKey = cleanBoundedText(args.matchKey, 140, "matchKey");
+    if (!cleanMatchKey.startsWith(`${cleanTimeWindow}::`)) {
+      throw new Error("Invalid table match key for this drop slot.");
+    }
+    const seedIdStr = cleanMatchKey.slice(cleanTimeWindow.length + 2);
+    const seedNormalizedId = ctx.db.normalizeId("tableDrops", seedIdStr);
+    const seedRow = seedNormalizedId ? await ctx.db.get(seedNormalizedId) : null;
+    if (!seedRow || seedRow.timeWindow !== cleanTimeWindow) {
+      throw new Error("Matched table seed not found for this drop slot.");
+    }
+    if ((myDrop.groupSize === 2) !== (seedRow.groupSize === 2)) {
+      throw new Error("Your drop preference does not match this table bucket.");
+    }
+
+    let cleanVenueId: string | undefined;
+    if (args.venueId !== undefined && args.venueId.trim() !== "") {
+      const vid = args.venueId.trim();
+      if (!CLAIMABLE_VENUE_IDS.has(vid)) {
+        throw new Error("Selected venue is not an approved Sydney venue.");
+      }
+      cleanVenueId = vid;
+    }
+
     const existing = await ctx.db
       .query("tableMatches")
-      .withIndex("by_matchKey", (q) => q.eq("matchKey", args.matchKey))
+      .withIndex("by_matchKey", (q) => q.eq("matchKey", cleanMatchKey))
       .unique();
 
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        timeWindow: args.timeWindow,
-        venueId: args.venueId,
-        captainHandle: args.captainHandle,
-        bookingStatus: args.bookingStatus,
-        bookingNote: args.bookingNote,
-        revealedEarly: args.revealedEarly,
-        confirmations: args.confirmations,
-        messages: args.messages.slice(-50),
+    const now = Date.now();
+    const cleanBookingNote =
+      args.bookingNote !== undefined
+        ? args.bookingNote.trim()
+          ? cleanBoundedText(args.bookingNote, 200, "bookingNote", 0)
+          : undefined
+        : existing?.bookingNote;
+
+    // Only allow caller to modify their own confirmation status; preserve all others verbatim.
+    const myDropId = String(myDrop._id);
+    const confById = new Map<
+      string,
+      { profileId: string; status: "pending" | "confirmed" | "declined"; updatedAt: number }
+    >();
+    for (const entry of existing?.confirmations ?? []) {
+      confById.set(entry.profileId, entry);
+    }
+    const mySubmittedConf = args.confirmations.find((c) => c.profileId === myDropId);
+    if (mySubmittedConf) {
+      confById.set(myDropId, {
+        profileId: myDropId,
+        status: mySubmittedConf.status,
         updatedAt: now
       });
+    }
+    const mergedConfirmations = Array.from(confById.values()).slice(0, 12);
+
+    // Prevent overwriting or hijacking another attendee's Table Captain claim.
+    let nextCaptainHandle = existing?.captainHandle;
+    if (args.captainHandle === undefined) {
+      if (existing?.captainHandle === callerHandle) {
+        nextCaptainHandle = undefined;
+      }
+    } else if (!existing?.captainHandle) {
+      nextCaptainHandle = callerHandle;
+    }
+    if (args.bookingStatus === "booked" && !nextCaptainHandle) {
+      nextCaptainHandle = callerHandle;
+    }
+
+    const canEditBooking =
+      !existing?.captainHandle || existing.captainHandle === callerHandle;
+    const nextBookingStatus = canEditBooking
+      ? args.bookingStatus
+      : existing?.bookingStatus ?? "unbooked";
+    const nextBookingNote = canEditBooking
+      ? cleanBookingNote
+      : existing?.bookingNote;
+
+    // Append at most 1 new server-attributed message while preserving history.
+    const existingMessages = [...(existing?.messages ?? [])];
+    const existingMsgIds = new Set(existingMessages.map((m) => m.id));
+    const newlySubmitted = args.messages.filter((m) => !existingMsgIds.has(m.id));
+    if (newlySubmitted.length > 0) {
+      if (confById.get(myDropId)?.status === "declined") {
+        throw new Error("Attendees who declined this table cannot post in its chat.");
+      }
+      const latest = newlySubmitted[newlySubmitted.length - 1];
+      const msgText = cleanBoundedText(latest.text, 280, "message", 1);
+      existingMessages.push({
+        id: `msg-${now}-${myDropId.slice(-6)}`,
+        authorName: callerName,
+        authorHandle: callerHandle,
+        text: msgText,
+        createdAt: now
+      });
+    }
+    const mergedMessages = existingMessages.slice(-50);
+
+    const payload = {
+      matchKey: cleanMatchKey,
+      timeWindow: cleanTimeWindow,
+      venueId: cleanVenueId ?? existing?.venueId,
+      captainHandle: nextCaptainHandle,
+      bookingStatus: nextBookingStatus,
+      bookingNote: nextBookingNote,
+      revealedEarly: Boolean(existing?.revealedEarly || args.revealedEarly),
+      confirmations: mergedConfirmations,
+      messages: mergedMessages,
+      updatedAt: now
+    };
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
       return existing._id;
     }
 
-    return await ctx.db.insert("tableMatches", {
-      matchKey: args.matchKey,
-      timeWindow: args.timeWindow,
-      venueId: args.venueId,
-      captainHandle: args.captainHandle,
-      bookingStatus: args.bookingStatus,
-      bookingNote: args.bookingNote,
-      revealedEarly: args.revealedEarly,
-      confirmations: args.confirmations,
-      messages: args.messages.slice(-50),
-      updatedAt: now
-    });
+    return await ctx.db.insert("tableMatches", payload);
   }
 });
 

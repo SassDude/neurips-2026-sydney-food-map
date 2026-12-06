@@ -37,9 +37,12 @@ import {
   isValidSnapshotImageUrl,
   KNOWN_STATIC_MEETUP_KEYS,
   mapGoogleOAuthProfile,
+  NEURIPS_RESEARCH_TRACKS,
   sanitizeCommunitySourceUrl,
+  sanitizeProfileSocials,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
+  validateResearchTrack,
   validateSeatsTotal,
   validateSnapshotImageUrl,
   validateStartsAtIso,
@@ -567,4 +570,85 @@ test("vercel-build.mjs fails fast on Vercel production without CONVEX_DEPLOY_KEY
       /Refusing Vercel production build without CONVEX_DEPLOY_KEY/
     );
   }
+});
+
+test("convex/validation.ts & convex/social.ts harden profile socials, researchTrack, leaveTableDrop, and upsertTableMatchState", () => {
+  assert.ok(NEURIPS_RESEARCH_TRACKS.includes("RL & Agents"));
+  assert.equal(validateResearchTrack("RL & Agents"), "RL & Agents");
+  assert.equal(validateResearchTrack("javascript:alert(1)"), undefined);
+  assert.equal(validateResearchTrack("Untrusted Custom Track"), undefined);
+
+  const sanitized = sanitizeProfileSocials({
+    affiliation: "  Mila\nMontreal  ",
+    researchTrack: "LLM Safety & Alignment",
+    xHandle: "https://x.com/alice_ai?s=20",
+    scholarUrl: "https://scholar.google.com/citations?user=alice",
+    githubUrl: "@alice-ml",
+    linkedinUrl: "/in/alice-ml",
+    websiteUrl: "https://alice.ai"
+  });
+  assert.deepEqual(sanitized, {
+    affiliation: "Mila Montreal",
+    researchTrack: "LLM Safety & Alignment",
+    xHandle: "@alice_ai",
+    scholarUrl: "https://scholar.google.com/citations?user=alice",
+    githubUrl: "https://github.com/alice-ml",
+    linkedinUrl: "https://www.linkedin.com/in/alice-ml",
+    websiteUrl: "https://alice.ai/"
+  });
+
+  // Block dangerous schemes, credentials, loopback/metadata/private IPs, and host spoofing
+  assert.equal(
+    sanitizeProfileSocials({
+      scholarUrl: "javascript:alert(1)",
+      websiteUrl: "http://169.254.169.254/latest/meta-data/",
+      githubUrl: "https://evil.com/octocat",
+      linkedinUrl: "https://user:pass@linkedin.com/in/alice",
+      xHandle: "https://evil.com/alice"
+    }),
+    undefined
+  );
+  assert.equal(
+    sanitizeProfileSocials({ websiteUrl: "http://127.0.0.1:8080/admin" }),
+    undefined
+  );
+  assert.equal(
+    sanitizeProfileSocials({ websiteUrl: "https://localhost./profile" }),
+    undefined
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const socialSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "social.ts"),
+    "utf8"
+  );
+
+  const extractExport = (name) =>
+    socialSrc.match(
+      new RegExp(`export const ${name} = mutation\\(\\{[\\s\\S]*?\\n\\}\\);`)
+    )?.[0] ?? "";
+
+  // leaveTableDrop must require authenticated user and exact creator ownership
+  const leaveBlock = extractExport("leaveTableDrop");
+  assert.match(
+    leaveBlock,
+    /getActiveAuthUserId\(ctx\)[\s\S]*?if \(!userId\)[\s\S]*?if \(!existing\.userId \|\| existing\.userId !== userId\)/
+  );
+
+  // joinTableDrop must derive savedVenueIds/triedVenueIds server-side from savedPlaces/triedPlaces
+  const joinBlock = extractExport("joinTableDrop");
+  assert.match(
+    joinBlock,
+    /getActiveAuthUserId\(ctx\)[\s\S]*?sanitizeProfileSocials\([\s\S]*?\.query\("savedPlaces"\)[\s\S]*?\.query\("triedPlaces"\)[\s\S]*?CLAIMABLE_VENUE_IDS\.has\(id\)/
+  );
+
+  // upsertTableMatchState must require auth, slot participation, claimable venue IDs, and caller-only confirmations/messages
+  const matchStateBlock = extractExport("upsertTableMatchState");
+  assert.match(
+    matchStateBlock,
+    /getActiveAuthUserId\(ctx\)[\s\S]*?if \(\(myDrop\.groupSize === 2\) !== \(seedRow\.groupSize === 2\)\)[\s\S]*?CLAIMABLE_VENUE_IDS\.has\(vid\)[\s\S]*?c\.profileId === myDropId[\s\S]*?canEditBooking[\s\S]*?declined/
+  );
 });

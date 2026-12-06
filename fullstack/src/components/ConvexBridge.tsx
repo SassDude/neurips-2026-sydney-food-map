@@ -354,6 +354,7 @@ function ConvexConnectedShell(props: {
         dietary: m.dietary,
         firstTableOptIn: m.firstTableOptIn,
         vibeNote: m.vibeNote,
+        researchTrack: m.researchTrack,
         socials: m.socials
       });
     },

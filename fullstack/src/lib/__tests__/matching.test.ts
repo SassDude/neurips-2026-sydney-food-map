@@ -636,4 +636,74 @@ describe("post-match lifecycle — reveal, confirm, swap, dropout backfill, ICS 
       sealedTable.selectedVenue!.venue.name
     );
   });
+
+  it("awards +6 for matching non-open researchTrack and boosts shared saved venues while avoiding already-tried spots", () => {
+    const baseA = profile({
+      id: "trk-a",
+      displayName: "Ada Lovelace",
+      area: "Surry Hills / Darlinghurst",
+      preferredCuisines: ["French & Italian"],
+      researchTrack: "RL & Agents",
+      savedVenueIds: ["pellegrino-2000"],
+      triedVenueIds: []
+    });
+    const baseB = profile({
+      id: "trk-b",
+      displayName: "Grace Hopper",
+      area: "CBD / Barangaroo / Circular Quay",
+      preferredCuisines: ["Japanese"],
+      researchTrack: "RL & Agents",
+      savedVenueIds: ["pellegrino-2000"],
+      triedVenueIds: []
+    });
+    const openC = profile({
+      id: "trk-c",
+      displayName: "Alan Turing",
+      area: "CBD / Barangaroo / Circular Quay",
+      preferredCuisines: ["Japanese"],
+      researchTrack: "Any / Open"
+    });
+
+    const sameTrack = scorePairCompatibility(baseA, baseB);
+    const diffTrack = scorePairCompatibility(baseA, openC);
+    expect(sameTrack.score - diffTrack.score).toBe(6);
+    expect(sameTrack.reasons).toContain("Shared track: RL & Agents");
+
+    const picksSaved = pickVenuesForGroup(
+      [baseA, baseB],
+      "Wed Dec 9 · 7:00 PM Dinner Drop",
+      REAL_VENUES,
+      10
+    );
+    const pellSaved = picksSaved.find((p) => p.venue.id === "pellegrino-2000");
+    expect(pellSaved).toBeDefined();
+    expect(pellSaved!.savedByNames).toEqual(["Ada", "Grace"]);
+    expect(pellSaved!.reasons.some((r) => r.includes("Saved by 2"))).toBe(true);
+
+    // If everyone at the table already tried Pellegrino 2000, score drops by 40 pts (+18 wishlist gone -> -22 tried)
+    const triedA = profile({ ...baseA, savedVenueIds: [], triedVenueIds: ["pellegrino-2000"] });
+    const triedB = profile({ ...baseB, savedVenueIds: [], triedVenueIds: ["pellegrino-2000"] });
+    const picksTried = pickVenuesForGroup(
+      [triedA, triedB],
+      "Wed Dec 9 · 7:00 PM Dinner Drop",
+      REAL_VENUES,
+      30
+    );
+    const pellTried = picksTried.find((p) => p.venue.id === "pellegrino-2000");
+    if (pellTried) {
+      expect(pellSaved!.fitScore - pellTried.fitScore).toBe(40);
+      expect(pellTried.triedByCount).toBe(2);
+    }
+
+    const tableRes = formMatchedTables([baseA, baseB], REAL_VENUES, {
+      nowMs: parseDropWindow("Wed Dec 9 · 7:00 PM Dinner Drop").startsAtMs - 3600 * 1000
+    });
+    expect(tableRes.tables[0].sharedSavedVenues).toEqual([
+      {
+        venueId: "pellegrino-2000",
+        venueName: "Pellegrino 2000",
+        savedByNames: ["Ada", "Grace"]
+      }
+    ]);
+  });
 });

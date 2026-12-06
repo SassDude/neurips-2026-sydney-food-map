@@ -2,27 +2,45 @@
 
 import React from "react";
 import type { SocialLinks } from "@/lib/types";
-import { getSocialLinkItems, normalizeAffiliation } from "@/lib/socials";
+import {
+  getSocialLinkItems,
+  normalizeAffiliation,
+  normalizeResearchTrack
+} from "@/lib/socials";
 
 export function SocialLinksBadges({
   socials,
-  showAffiliation = true
+  showAffiliation = true,
+  researchTrack
 }: {
   socials?: SocialLinks;
   showAffiliation?: boolean;
+  researchTrack?: string;
 }) {
   const affiliation = showAffiliation
     ? normalizeAffiliation(socials?.affiliation)
     : undefined;
+  const normalizedTrack = showAffiliation
+    ? normalizeResearchTrack(researchTrack || socials?.researchTrack)
+    : undefined;
+  const track =
+    normalizedTrack && normalizedTrack !== "Any / Open"
+      ? normalizedTrack
+      : undefined;
   const items = getSocialLinkItems(socials);
 
-  if (!affiliation && items.length === 0) return null;
+  if (!affiliation && !track && items.length === 0) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-1 pt-1">
       {affiliation && (
         <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-semibold text-ink">
           {affiliation}
+        </span>
+      )}
+      {track && (
+        <span className="rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-ink">
+          {track}
         </span>
       )}
       {items.map((item) => {

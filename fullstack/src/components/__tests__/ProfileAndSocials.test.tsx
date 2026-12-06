@@ -212,5 +212,8 @@ describe("TableMatchView — socials & research scholar links in drops and match
       "href",
       "https://openreview.net/profile?id=~Elena_Rostova_Demo"
     );
+    expect(
+      within(matchedSection).getByText("LLM Safety & Alignment")
+    ).toBeInTheDocument();
   });
 });

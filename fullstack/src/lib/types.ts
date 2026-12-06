@@ -168,6 +168,7 @@ export interface SocialLinks {
   linkedinUrl?: string;
   websiteUrl?: string;
   affiliation?: string;
+  researchTrack?: string;
 }
 
 export interface TableMatchProfile {
@@ -184,6 +185,9 @@ export interface TableMatchProfile {
   firstTableOptIn: boolean;
   vibeNote: string;
   neuripsTrack: string;
+  researchTrack?: string;
+  savedVenueIds?: string[];
+  triedVenueIds?: string[];
   createdAt?: number;
   socials?: SocialLinks;
 }
@@ -243,6 +247,8 @@ export interface VenueRecommendation {
   dietarySafe: boolean;
   reasons: string[];
   warnings: string[];
+  savedByNames?: string[];
+  triedByCount?: number;
 }
 
 export type MatchedTableStatus =
@@ -278,6 +284,11 @@ export interface MatchedTable {
   avgCompatibility: number;
   consensusArea: string;
   sharedCuisines: string[];
+  sharedSavedVenues: Array<{
+    venueId: string;
+    venueName: string;
+    savedByNames: string[];
+  }>;
   budgetLabel: string;
   dietarySummary: string[];
   members: MatchedTableMember[];

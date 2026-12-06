@@ -9,6 +9,7 @@ import type {
   VenueInstagramReel,
   VenueTikTokVideo
 } from "@/lib/types";
+import { NEURIPS_RESEARCH_TRACKS } from "@/lib/matching";
 import { normalizeSocialLinks } from "@/lib/socials";
 import { SocialLinksBadges } from "./SocialLinksBadges";
 
@@ -49,6 +50,7 @@ export function AuthModal({
   const [displayName, setDisplayName] = useState("");
   const [editName, setEditName] = useState("");
   const [affiliation, setAffiliation] = useState("");
+  const [researchTrack, setResearchTrack] = useState("Any / Open");
   const [xHandle, setXHandle] = useState("");
   const [scholarUrl, setScholarUrl] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
@@ -66,6 +68,7 @@ export function AuthModal({
     if (!open) return;
     setEditName(user?.displayName || "");
     setAffiliation(resolvedSocials?.affiliation || "");
+    setResearchTrack(resolvedSocials?.researchTrack || "Any / Open");
     setXHandle(resolvedSocials?.xHandle || "");
     setScholarUrl(resolvedSocials?.scholarUrl || "");
     setGithubUrl(resolvedSocials?.githubUrl || "");
@@ -98,6 +101,7 @@ export function AuthModal({
 
   const previewSocials = normalizeSocialLinks({
     affiliation,
+    researchTrack: researchTrack !== "Any / Open" ? researchTrack : undefined,
     xHandle,
     scholarUrl,
     githubUrl,
@@ -184,7 +188,7 @@ export function AuthModal({
 
   const socialFieldsGrid = (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-      <label className="block space-y-1 text-xs sm:col-span-2">
+      <label className="block space-y-1 text-xs">
         <span className="font-semibold text-ink">
           Affiliation / Lab / Company
         </span>
@@ -195,6 +199,21 @@ export function AuthModal({
           placeholder="e.g. Stanford AI Lab, Mila, Google DeepMind"
           className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
         />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="font-semibold text-ink">NeurIPS Research Track</span>
+        <select
+          value={researchTrack}
+          onChange={(e) => setResearchTrack(e.target.value)}
+          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+        >
+          {NEURIPS_RESEARCH_TRACKS.map((track) => (
+            <option key={track} value={track}>
+              {track}
+            </option>
+          ))}
+        </select>
       </label>
 
       <label className="block space-y-1 text-xs sm:col-span-2">

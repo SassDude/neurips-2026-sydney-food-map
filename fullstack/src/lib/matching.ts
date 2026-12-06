@@ -38,6 +38,17 @@ export const LOOKING_FOR_OPTIONS = [
   "Quiet 1-on-1 specialty coffee"
 ] as const;
 
+export const NEURIPS_RESEARCH_TRACKS = [
+  "Any / Open",
+  "RL & Agents",
+  "LLM Safety & Alignment",
+  "Multimodal & Vision",
+  "AI Systems & Infra",
+  "Theory & Optimization",
+  "Founders & Applied AI",
+  "Bio & Science AI"
+] as const;
+
 export const DROP_WINDOWS = [
   "Mon Dec 7 · 8:00 AM Coffee Drop",
   "Mon Dec 7 · 7:00 PM Dinner Drop",
@@ -453,6 +464,20 @@ export function scorePairCompatibility(
     score += 1;
   }
 
+  // 7. Shared NeurIPS Research Track bonus (max +6)
+  const trackA = (a.researchTrack || a.socials?.researchTrack || "").trim();
+  const trackB = (b.researchTrack || b.socials?.researchTrack || "").trim();
+  if (
+    trackA &&
+    trackB &&
+    trackA !== "Any / Open" &&
+    trackB !== "Any / Open" &&
+    trackA.toLowerCase() === trackB.toLowerCase()
+  ) {
+    score += 6;
+    reasons.push(`Shared track: ${trackA}`);
+  }
+
   const clamped = Math.max(0, Math.min(99, score));
   const compatible = clamped >= MIN_PAIR_SCORE;
   if (!compatible) {
@@ -716,7 +741,31 @@ export function pickVenuesForGroup(
       }
     }
 
-    // 7. Quality tie-breaker
+    // 7. Shared wishlist boost & avoid already-tried venues
+    const savedByNames = members
+      .filter((m) => Array.isArray(m.savedVenueIds) && m.savedVenueIds.includes(venue.id))
+      .map((m) => m.displayName.split(/\s+/)[0] || m.displayName);
+    const triedByCount = members.filter(
+      (m) => Array.isArray(m.triedVenueIds) && m.triedVenueIds.includes(venue.id)
+    ).length;
+
+    if (savedByNames.length >= 2) {
+      fitScore += 18;
+      reasons.push(`Saved by ${savedByNames.length} diners`);
+    } else if (savedByNames.length === 1) {
+      fitScore += 8;
+      reasons.push(`On ${savedByNames[0]}'s wishlist`);
+    }
+
+    if (members.length > 0 && triedByCount === members.length) {
+      fitScore -= 22;
+      warnings.push("Everyone at this table has already tried it");
+    } else if (members.length > 0 && triedByCount > members.length / 2) {
+      fitScore -= 10;
+      warnings.push(`${triedByCount}/${members.length} diners already tried it`);
+    }
+
+    // 8. Quality tie-breaker
     const benchScore = computeBench(venue).score;
     fitScore += Math.round(benchScore / 10);
 
@@ -728,7 +777,9 @@ export function pickVenuesForGroup(
       openLabel: openStatus.label,
       dietarySafe,
       reasons: reasons.slice(0, 4),
-      warnings: warnings.slice(0, 3)
+      warnings: warnings.slice(0, 3),
+      savedByNames: savedByNames.length > 0 ? savedByNames : undefined,
+      triedByCount: triedByCount > 0 ? triedByCount : undefined
     };
   });
 
@@ -1222,6 +1273,31 @@ export function formMatchedTables(
 
     const consensusArea = getConsensusArea(group.members);
     const sharedCuisines = getSharedCuisines(group.members);
+
+    const wishlistMap = new Map<
+      string,
+      { venueId: string; venueName: string; savedByNames: string[] }
+    >();
+    const venueNameById = new Map(venues.map((v) => [v.id, v.name]));
+    for (const member of group.members) {
+      const firstName = member.displayName.split(/\s+/)[0] || member.displayName;
+      for (const vid of new Set(member.savedVenueIds || [])) {
+        const venueName = venueNameById.get(vid);
+        if (!venueName) continue;
+        const entry = wishlistMap.get(vid) || {
+          venueId: vid,
+          venueName,
+          savedByNames: []
+        };
+        entry.savedByNames.push(firstName);
+        wishlistMap.set(vid, entry);
+      }
+    }
+    const sharedSavedVenues = Array.from(wishlistMap.values())
+      .filter((entry) => entry.savedByNames.length >= 2)
+      .sort((a, b) => b.savedByNames.length - a.savedByNames.length)
+      .slice(0, 5);
+
     const minBudget = Math.min(
       ...group.members.map((m) => budgetLevel(m.budgetTier))
     );
@@ -1263,6 +1339,7 @@ export function formMatchedTables(
       avgCompatibility,
       consensusArea,
       sharedCuisines,
+      sharedSavedVenues,
       budgetLabel,
       dietarySummary,
       members,

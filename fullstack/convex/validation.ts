@@ -544,3 +544,196 @@ export function cleanInstagramHandle(
   }
   return stripped;
 }
+
+export const NEURIPS_RESEARCH_TRACKS = [
+  "Any / Open",
+  "RL & Agents",
+  "LLM Safety & Alignment",
+  "Multimodal & Vision",
+  "AI Systems & Infra",
+  "Theory & Optimization",
+  "Founders & Applied AI",
+  "Bio & Science AI"
+] as const;
+
+const RESEARCH_TRACK_SET = new Set<string>(NEURIPS_RESEARCH_TRACKS);
+
+export function validateResearchTrack(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (!trimmed) return undefined;
+  if (RESEARCH_TRACK_SET.has(trimmed)) return trimmed;
+  return undefined;
+}
+
+function isDisallowedProfileHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, "");
+  if (
+    !h ||
+    !h.includes(".") ||
+    h === "localhost" ||
+    h.endsWith(".localhost") ||
+    h.endsWith(".local") ||
+    h.endsWith(".internal")
+  ) {
+    return true;
+  }
+  const clean = h.startsWith("[") && h.endsWith("]") ? h.slice(1, -1) : h;
+  if (clean.includes(":")) return true; // Disallow literal IPv6 hosts in profile URLs
+  const ipv4 = clean.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function sanitizePublicProfileUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 250) return undefined;
+  const schemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (schemeMatch) {
+    const scheme = schemeMatch[1].toLowerCase();
+    if (scheme !== "http" && scheme !== "https") return undefined;
+  } else if (!trimmed.includes(".") || /\s/.test(trimmed)) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(schemeMatch ? trimmed : `https://${trimmed}`);
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.username ||
+      parsed.password ||
+      isDisallowedProfileHost(parsed.hostname)
+    ) {
+      return undefined;
+    }
+    const out = parsed.toString();
+    return out.length <= 250 ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function sanitizeProfileSocials(
+  raw:
+    | {
+        affiliation?: string;
+        researchTrack?: string;
+        xHandle?: string;
+        scholarUrl?: string;
+        githubUrl?: string;
+        linkedinUrl?: string;
+        websiteUrl?: string;
+      }
+    | undefined
+    | null
+):
+  | {
+      affiliation?: string;
+      researchTrack?: string;
+      xHandle?: string;
+      scholarUrl?: string;
+      githubUrl?: string;
+      linkedinUrl?: string;
+      websiteUrl?: string;
+    }
+  | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+
+  const affiliationRaw = String(raw.affiliation ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  const affiliation = affiliationRaw ? affiliationRaw.slice(0, 80) : undefined;
+  const researchTrack = validateResearchTrack(raw.researchTrack);
+
+  let xHandle: string | undefined;
+  if (raw.xHandle) {
+    let cand = String(raw.xHandle).trim();
+    if (/^(https?:\/\/)?(www\.)?(x\.com|twitter\.com)\//i.test(cand)) {
+      const safe = sanitizePublicProfileUrl(cand);
+      cand = safe ? new URL(safe).pathname.split("/").filter(Boolean)[0] || "" : "";
+    }
+    const stripped = cand.replace(/^@+/, "");
+    if (/^[A-Za-z0-9_]{1,20}$/.test(stripped)) {
+      xHandle = `@${stripped}`;
+    }
+  }
+
+  let githubUrl: string | undefined;
+  if (raw.githubUrl) {
+    const ghTrim = String(raw.githubUrl).trim();
+    const bare = ghTrim.match(/^@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);
+    if (bare) {
+      githubUrl = `https://github.com/${bare[1]}`;
+    } else {
+      const safe = sanitizePublicProfileUrl(ghTrim);
+      if (safe) {
+        const host = new URL(safe).hostname.toLowerCase();
+        if (host === "github.com" || host.endsWith(".github.com")) {
+          githubUrl = safe;
+        }
+      }
+    }
+  }
+
+  let linkedinUrl: string | undefined;
+  if (raw.linkedinUrl) {
+    const liTrim = String(raw.linkedinUrl).trim();
+    const slug = liTrim.match(
+      /^(?:\/?(?:in|company)\/)?@?([A-Za-z0-9_-]{2,100})\/?$/
+    );
+    if (slug && !liTrim.includes(".")) {
+      const prefix = liTrim.replace(/^\/+/, "").startsWith("company/")
+        ? "company"
+        : "in";
+      linkedinUrl = `https://www.linkedin.com/${prefix}/${slug[1]}`;
+    } else {
+      const safe = sanitizePublicProfileUrl(liTrim);
+      if (safe) {
+        const host = new URL(safe).hostname.toLowerCase();
+        if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+          linkedinUrl = safe;
+        }
+      }
+    }
+  }
+
+  const scholarUrl = sanitizePublicProfileUrl(raw.scholarUrl);
+  const websiteUrl = sanitizePublicProfileUrl(raw.websiteUrl);
+
+  const out: {
+    affiliation?: string;
+    researchTrack?: string;
+    xHandle?: string;
+    scholarUrl?: string;
+    githubUrl?: string;
+    linkedinUrl?: string;
+    websiteUrl?: string;
+  } = {};
+  if (affiliation) out.affiliation = affiliation;
+  if (researchTrack) out.researchTrack = researchTrack;
+  if (xHandle) out.xHandle = xHandle;
+  if (scholarUrl) out.scholarUrl = scholarUrl;
+  if (githubUrl) out.githubUrl = githubUrl;
+  if (linkedinUrl) out.linkedinUrl = linkedinUrl;
+  if (websiteUrl) out.websiteUrl = websiteUrl;
+  return Object.keys(out).length > 0 ? out : undefined;
+}

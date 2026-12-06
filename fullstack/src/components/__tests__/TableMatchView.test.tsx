@@ -273,4 +273,45 @@ describe("TableMatchView — end-to-end people matching & post-match UI flows", 
       within(matchedSection).queryByText(/Noah Kim/i)
     ).not.toBeInTheDocument();
   });
+
+  it("includes Research Track and user saved/tried venues in Join Drop and renders Shared Wishlist chips", async () => {
+    const user = userEvent.setup();
+    const onJoinMatch = vi.fn();
+
+    render(
+      <TableMatchView
+        matches={[]}
+        venues={REAL_VENUES}
+        cuisines={CUISINES}
+        userDisplayName="Alex"
+        userSavedVenueIds={["ho-jiak-haymarket"]}
+        userTriedVenueIds={["bornga"]}
+        onJoinMatch={onJoinMatch}
+      />
+    );
+
+    await user.selectOptions(
+      screen.getByLabelText(/NeurIPS Research Track/i),
+      "RL & Agents"
+    );
+    await user.click(screen.getByRole("button", { name: /Join This Drop/i }));
+
+    expect(onJoinMatch).toHaveBeenCalledTimes(1);
+    expect(onJoinMatch.mock.calls[0][0].researchTrack).toBe("RL & Agents");
+    expect(onJoinMatch.mock.calls[0][0].savedVenueIds).toEqual([
+      "ho-jiak-haymarket"
+    ]);
+    expect(onJoinMatch.mock.calls[0][0].triedVenueIds).toEqual(["bornga"]);
+
+    // Verify Shared Wishlist chips appear when loading Scenario 1
+    await user.click(screen.getByRole("button", { name: /Test Matching Lab/i }));
+    await user.click(
+      screen.getByRole("button", { name: /4-Person First Table Dinner/i })
+    );
+    const matchedSection = screen.getByRole("region", { name: /Matched tables/i });
+    expect(within(matchedSection).getByText(/Shared Wishlist:/i)).toBeInTheDocument();
+    expect(
+      within(matchedSection).getByText(/Chat Thai Haymarket \(You, Marcus, Priya\)/i)
+    ).toBeInTheDocument();
+  });
 });

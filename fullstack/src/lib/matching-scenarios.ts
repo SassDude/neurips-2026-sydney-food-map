@@ -61,6 +61,8 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$$",
         dietary: "No restrictions",
         firstTableOptIn: true,
+        researchTrack: "RL & Agents",
+        savedVenueIds: ["chat-thai-haymarket", "auvers-haymarket"],
         vibeNote: "Visiting for RL & agents track — always down for char kway teow.",
         createdAt: BASE_TIME + 100
       }),
@@ -76,9 +78,12 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$$",
         dietary: "No restrictions",
         firstTableOptIn: true,
+        researchTrack: "LLM Safety & Alignment",
+        savedVenueIds: ["chat-thai-haymarket"],
         vibeNote: "Safety & evals researcher staying beside ICC Light Rail.",
         socials: {
           affiliation: "Mila / Montreal",
+          researchTrack: "LLM Safety & Alignment",
           xHandle: "@priyanair_ai",
           scholarUrl: "https://scholar.google.com/citations?user=priyanair_demo",
           githubUrl: "https://github.com/priyanair-ml"
@@ -97,9 +102,13 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$$",
         dietary: "No restrictions",
         firstTableOptIn: true,
+        researchTrack: "RL & Agents",
+        savedVenueIds: ["chat-thai-haymarket", "mr-wong"],
+        triedVenueIds: ["bornga"],
         vibeNote: "First time in Sydney from Singapore, happy to split dumplings & laksa.",
         socials: {
           affiliation: "NUS AI Lab",
+          researchTrack: "RL & Agents",
           scholarUrl: "https://www.semanticscholar.org/author/Marcus-Chen-Demo",
           linkedinUrl: "https://www.linkedin.com/in/marcus-chen-ai"
         },
@@ -117,9 +126,11 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$$",
         dietary: "No restrictions",
         firstTableOptIn: true,
+        researchTrack: "Multimodal & Vision",
         vibeNote: "Postdoc working on multimodal reasoning, keen for an early 50% table.",
         socials: {
           affiliation: "ETH Zurich",
+          researchTrack: "Multimodal & Vision",
           scholarUrl: "https://openreview.net/profile?id=~Elena_Rostova_Demo",
           xHandle: "@erostova_ml"
         },
@@ -164,6 +175,8 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$$",
         dietary: "No restrictions",
         firstTableOptIn: false,
+        researchTrack: "AI Systems & Infra",
+        savedVenueIds: ["pellegrino-2000", "bar-totti-s-cbd"],
         vibeNote: "Looking to build a 4-person Surry Hills foodie crew for Wednesday.",
         createdAt: BASE_TIME + 100
       }),
@@ -179,6 +192,8 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$$",
         dietary: "No restrictions",
         firstTableOptIn: false,
+        researchTrack: "AI Systems & Infra",
+        savedVenueIds: ["pellegrino-2000"],
         vibeNote: "Crown St pasta + natural wine fan.",
         createdAt: BASE_TIME + 200
       }),
@@ -408,6 +423,8 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$",
         dietary: "No restrictions",
         firstTableOptIn: false,
+        researchTrack: "LLM Safety & Alignment",
+        savedVenueIds: ["reuben-hills", "single-o"],
         vibeNote: "Pre-tutorial flat white & croissant chat in Surry Hills.",
         createdAt: BASE_TIME + 100
       }),
@@ -423,6 +440,9 @@ export const MATCH_SCENARIO_PRESETS: MatchScenarioPreset[] = [
         budgetTier: "$",
         dietary: "No restrictions",
         firstTableOptIn: false,
+        researchTrack: "LLM Safety & Alignment",
+        savedVenueIds: ["reuben-hills"],
+        triedVenueIds: ["paramount-coffee-project"],
         vibeNote: "Pour-over nerd staying near Central / Surry Hills.",
         createdAt: BASE_TIME + 200
       }),
