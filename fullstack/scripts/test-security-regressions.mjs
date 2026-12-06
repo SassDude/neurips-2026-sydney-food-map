@@ -6,6 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { ConvexError } from "convex/values";
 
 import { normalizeCitySlug, parseCitySlug } from "../src/lib/cities.ts";
 import {
@@ -3315,7 +3316,7 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
           { flow: "email-verification", email: "Nobody@Example.com", code: blank },
           ctxBlank
         ),
-      /^Error: Could not verify code$/
+      /^ConvexError: Could not verify code$/
     );
     assert.equal(seenParams.length, callsBefore);
   }
@@ -3325,12 +3326,12 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
   accountState = { accountExists: false, emailVerified: false };
   await assert.rejects(
     () => wrapped.authorize({ flow: "email-verification", email: "nobody@example.com", code: "00000000" }, {}),
-    /^Error: Could not verify code$/
+    /^ConvexError: Could not verify code$/
   );
   accountState = { accountExists: true, emailVerified: true };
   await assert.rejects(
     () => wrapped.authorize({ flow: "email-verification", email: "verified@example.com", code: "00000000" }, {}),
-    /^Error: Could not verify code$/
+    /^ConvexError: Could not verify code$/
   );
   accountState = { accountExists: true, emailVerified: false };
   await assert.rejects(
@@ -3339,10 +3340,10 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
         { flow: "email-verification", email: "unverified@example.com", code: "00000000" },
         { throwInvalidCode: true }
       ),
-    /^Error: Could not verify code$/
+    /^ConvexError: Could not verify code$/
   );
 
-  // 3. flow: "reset" strips code + redirectTo, skips global charge for unknown accounts, and suppresses global cap + delivery failures BEFORE realAuthorize
+  // 3. flow: "reset" strips code + redirectTo, skips global charge for unknown accounts, and suppresses global cap + delivery failures (including ConvexError) BEFORE/AFTER realAuthorize
   accountState = { accountExists: false, emailVerified: false };
   quotaCalls.length = 0;
   const resetUnknown = await wrapped.authorize(
@@ -3365,17 +3366,22 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
   assert.equal(seenParams.length, callsBeforeCap);
   globalAllowed = true;
 
-  deliveryError = new Error("Unable to send verification email right now. Please try again shortly.");
-  const resetCtx = {};
-  assert.equal(
-    await wrapped.authorize(
-      { flow: "reset", email: "User@Example.com", redirectTo: "https://evil.example", phone: "+61400" },
-      resetCtx
-    ),
-    null
-  );
-  assert.equal(preCheckedResetCtx.has(resetCtx), false);
-  assert.deepEqual(seenParams[seenParams.length - 1], { flow: "reset", email: "user@example.com" });
+  for (const deliveryErr of [
+    new Error("Unable to send verification email right now. Please try again shortly."),
+    new ConvexError("Unable to send verification email right now. Please try again shortly.")
+  ]) {
+    deliveryError = deliveryErr;
+    const resetCtx = {};
+    assert.equal(
+      await wrapped.authorize(
+        { flow: "reset", email: "User@Example.com", redirectTo: "https://evil.example", phone: "+61400" },
+        resetCtx
+      ),
+      null
+    );
+    assert.equal(preCheckedResetCtx.has(resetCtx), false);
+    assert.deepEqual(seenParams[seenParams.length - 1], { flow: "reset", email: "user@example.com" });
+  }
   deliveryError = null;
 
   // 4. OTP-005 + OTP-004 + SIGNUP-QUOTA: code rejected on signIn/signUp; missing signIn rejected early; wrong password cannot burn quota; 1-token concurrent unverified signIn race prevented
@@ -3386,7 +3392,7 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
           { flow, email: "user@example.com", password: "ValidPassword10!", code: "12345678" },
           {}
         ),
-      /Invalid code/
+      /^ConvexError: Invalid code$/
     );
   }
 
@@ -3394,7 +3400,7 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
   accountState = { accountExists: false, emailVerified: false };
   await assert.rejects(
     () => wrapped.authorize({ flow: "signIn", email: "missing@example.com", password: "ValidPassword10!" }, {}),
-    /Invalid credentials/
+    /^ConvexError: Invalid credentials$/
   );
   assert.equal(quotaCalls.length, 0);
 
@@ -3403,11 +3409,11 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
   const baseCountBeforeBadCred = seenParams.length;
   await assert.rejects(
     () => wrapped.authorize({ flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" }, {}),
-    /^Error: Account already exists$/
+    /^ConvexError: Account already exists$/
   );
   await assert.rejects(
     () => wrapped.authorize({ flow: "signIn", email: "victim@example.com", password: "WrongPassword10!" }, {}),
-    /^Error: Invalid credentials$/
+    /^ConvexError: Invalid credentials$/
   );
   assert.equal(quotaCalls.length, 0);
   assert.equal(seenParams.length, baseCountBeforeBadCred);
@@ -3455,7 +3461,7 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
     { flow: "reset-verification", email: "alice@example.com", code: "12345678", newPassword: "NewStrongPassword10!" }
   );
 
-  // 6. Code verification normalizes InvalidAccountId on reset-verification into "Could not verify code"
+  // 6. Code verification normalizes InvalidAccountId on reset-verification into ConvexError("Could not verify code")
   accountState = { accountExists: false, emailVerified: false };
   await assert.rejects(
     () =>
@@ -3463,7 +3469,7 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
         { flow: "reset-verification", email: "Nobody@Example.com", code: "00000000", newPassword: "ValidPassword10!" },
         { unknownAccount: true }
       ),
-    /^Error: Could not verify code$/
+    (err) => err instanceof ConvexError && err.data === "Could not verify code"
   );
   await assert.rejects(
     () =>
@@ -3471,7 +3477,7 @@ test("convex/validation.ts wrapUniformResetAuthorize closes code-bearing, status
         { flow: "reset-verification", email: "Nobody@Example.com", code: 12345678, newPassword: "ValidPassword10!" },
         { unknownAccount: false }
       ),
-    /^Error: Could not verify code$/
+    (err) => err instanceof ConvexError && err.data === "Could not verify code"
   );
 });
 
@@ -3560,14 +3566,14 @@ test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-ST
             },
             {}
           ),
-        /^Error: Could not verify code$/
+        (err) => err instanceof ConvexError && err.data === "Could not verify code"
       );
       const elapsed = Date.now() - start;
       assert.ok(elapsed >= 45, `Expected ${flow} timing floor >=45ms, saw ${elapsed}ms`);
     }
   }
 
-  // AUTH-FLOW-STATUS-ORACLE (signIn): omitted/non-string or wrong password yields exact "Invalid credentials" across missing, unverified, and verified accounts
+  // AUTH-FLOW-STATUS-ORACLE (signIn): omitted/non-string or wrong password yields exact ConvexError("Invalid credentials") across missing, unverified, and verified accounts
   authorizeMode = "invalid_secret";
   for (const s of [
     { accountExists: false, emailVerified: false },
@@ -3577,33 +3583,33 @@ test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-ST
     state = s;
     await assert.rejects(
       () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com" }, {}),
-      /^Error: Invalid credentials$/
+      (err) => err instanceof ConvexError && err.data === "Invalid credentials"
     );
     await assert.rejects(
       () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com", password: "WrongPassword10!" }, {}),
-      /^Error: Invalid credentials$/
+      (err) => err instanceof ConvexError && err.data === "Invalid credentials"
     );
   }
   state = { accountExists: true, emailVerified: true };
   authorizeMode = "too_many";
   await assert.rejects(
     () => wrappedPadded.authorize({ flow: "signIn", email: "user@example.com", password: "WrongPassword10!" }, {}),
-    /^Error: TooManyFailedAttempts$/
+    (err) => err instanceof ConvexError && err.data === "TooManyFailedAttempts"
   );
 
-  // AUTH-FLOW-STATUS-ORACLE (signUp): wrong password yields exact "Account already exists" for both unverified and verified accounts without burning quota
+  // AUTH-FLOW-STATUS-ORACLE (signUp): wrong password yields exact ConvexError("Account already exists") for both unverified and verified accounts without burning quota
   resetQuotaCalls = 0;
   authorizeMode = "already_exists";
   for (const verified of [false, true]) {
     state = { accountExists: true, emailVerified: verified };
     await assert.rejects(
       () => wrappedPadded.authorize({ flow: "signUp", email: "victim@example.com", password: "WrongPassword10!" }, {}),
-      /^Error: Account already exists$/
+      (err) => err instanceof ConvexError && err.data === "Account already exists"
     );
   }
   assert.equal(resetQuotaCalls, 0);
 
-  // AUTH-FLOW-SIGNUP-LOCKOUT-ORACLE: createAccount's verbose lockout string on verified / concurrent signUp normalizes to exact "TooManyFailedAttempts" (no email echo, identical formatAuthError)
+  // AUTH-FLOW-SIGNUP-LOCKOUT-ORACLE: createAccount's verbose lockout string on verified / concurrent signUp normalizes to exact ConvexError("TooManyFailedAttempts") (no email echo, identical formatAuthError)
   for (const accState of [
     { accountExists: true, emailVerified: true },
     { accountExists: false, emailVerified: false }
@@ -3623,7 +3629,7 @@ test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-ST
           throw err;
         }
       },
-      /^Error: TooManyFailedAttempts$/
+      (err) => err instanceof ConvexError && err.data === "TooManyFailedAttempts"
     );
     assert.equal(caughtCreateLockout.message.includes("victim@example.com"), false);
     assert.equal(
@@ -3638,7 +3644,7 @@ test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-ST
     consumeBothRateLimit: async () => ({ allowed: true, retryAfterSec: 0 }),
     inspectAccount: async () => ({ accountExists: true, emailVerified: false }),
     verifyPasswordCredentials: async () => {
-      throw new Error("TooManyFailedAttempts");
+      throw new ConvexError("TooManyFailedAttempts");
     },
     isResendConfigured: () => true,
     validatePassword: () => {},
@@ -3659,7 +3665,7 @@ test("wrapUniformResetAuthorize closes OTP-VERIFY-TIMING-ORACLE and AUTH-FLOW-ST
         throw err;
       }
     },
-    /^Error: TooManyFailedAttempts$/
+    (err) => err instanceof ConvexError && err.data === "TooManyFailedAttempts"
   );
   assert.equal(
     formatAuthError(caughtRetrieveLockout, "signUp"),
@@ -3838,6 +3844,43 @@ test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId 
   assert.match(formatAuthError(invalidAccErr, "forgot-password"), /Unable to send a reset code right now/i);
   assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
   assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
+
+  assert.equal(
+    formatAuthError(new ConvexError("Account already exists"), "signUp"),
+    "An account with that email already exists. Try Sign In or Forgot password."
+  );
+  assert.equal(
+    formatAuthError(new ConvexError("Invalid credentials"), "signIn"),
+    "Incorrect email or password."
+  );
+  assert.equal(
+    formatAuthError(new ConvexError("TooManyFailedAttempts"), "signIn"),
+    "Too many failed attempts. Please wait a few minutes or reset your password."
+  );
+  assert.match(
+    formatAuthError(new ConvexError("Could not verify code"), "verify-email"),
+    /verification code is invalid or expired/i
+  );
+  assert.match(
+    formatAuthError(new ConvexError("Could not verify code"), "reset-verification"),
+    /reset code is invalid or expired/i
+  );
+  assert.equal(
+    formatAuthError(new ConvexError("Please wait 28s before requesting another code."), "forgot-password"),
+    "Please wait 28s before requesting another code."
+  );
+  assert.equal(
+    formatAuthError(new Error("Request timed out"), "verify-email"),
+    "Connection timed out. Please check your connection and try again."
+  );
+  assert.equal(
+    formatAuthError(new Error("Connection lost while action was in flight"), "verify-email"),
+    "Connection was interrupted. Please try again."
+  );
+  assert.equal(
+    formatAuthError(new ConvexError("Invalid auth flow"), "signIn"),
+    "Invalid sign-in request. Please refresh and try again."
+  );
 });
 
 test("url-safety.ts and parse-social avoid @tiktok fabrication and resolve provider-confirmed TikTok attribution", () => {
@@ -4272,6 +4315,19 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
 
   assert.match(modalsSrc, /\bonPointerDown=/);
   assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
+
+  assert.match(modalsSrc, /function withAuthTimeout</);
+  assert.match(authModalSrc, /\bwasAnonymousWhileOpenRef\b/);
+  assert.match(authModalSrc, /\bhandleDismiss\b/);
+  assert.match(authModalSrc, /onClick=\{handleDismiss\}/);
+  assert.doesNotMatch(
+    authModalSrc,
+    /mode === "verify-email"[\s\S]{0,600}await onUpdateProfile\(/
+  );
+  assert.match(
+    authModalSrc,
+    /mode === "verify-email"[\s\S]{0,700}void Promise\.resolve\(\s*onUpdateProfile\(/
+  );
 
   assert.match(
     bridgeSrc,

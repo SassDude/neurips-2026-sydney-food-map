@@ -1,3 +1,5 @@
+import { ConvexError } from "convex/values";
+
 export const STATIC_MEETUP_CAPACITIES: Record<string, number> = {
   "neurips-board-games-night": 120,
   "blackbird-neurips-warm-up": 120,
@@ -290,15 +292,15 @@ export function cleanBoundedText(
 
 export function validateEmail(raw: unknown): string {
   if (typeof raw !== "string") {
-    throw new Error("A valid email address is required.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const email = raw.trim().toLowerCase();
   if (email.length < 3 || email.length > 254) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const parts = email.split("@");
   if (parts.length !== 2) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const [local, domain] = parts;
   if (
@@ -309,24 +311,24 @@ export function validateEmail(raw: unknown): string {
     local.includes("..") ||
     !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)
   ) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   if (!domain || domain.length < 4 || domain.length > 253) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const labels = domain.split(".");
   if (labels.length < 2) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const labelRe = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
   for (const label of labels) {
     if (!label || label.length > 63 || !labelRe.test(label)) {
-      throw new Error("Please enter a valid email address.");
+      throw new ConvexError("Please enter a valid email address.");
     }
   }
   const tld = labels[labels.length - 1];
   if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/i.test(tld)) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   return email;
 }
@@ -528,7 +530,7 @@ export function escapeHtmlBasic(raw: string): string {
 export function normalizeOtpCode(raw: unknown): string {
   const cleaned = String(raw ?? "").replace(/\s+/g, "");
   if (!/^\d{8}$/.test(cleaned)) {
-    throw new Error("Please enter the 8-digit code from your email.");
+    throw new ConvexError("Please enter the 8-digit code from your email.");
   }
   return cleaned;
 }
@@ -554,6 +556,13 @@ export async function verifyCredentialsSafely(
     ) {
       return false;
     }
+    if (
+      err instanceof Error &&
+      (err.message === "TooManyFailedAttempts" ||
+        /too many failed attempts/i.test(err.message))
+    ) {
+      throw new ConvexError("TooManyFailedAttempts");
+    }
     throw err;
   }
 }
@@ -576,11 +585,11 @@ export function sanitizePasswordFlowParams(
 ): Record<string, unknown> {
   const flow = rawParams?.flow;
   if (typeof flow !== "string" || !ALLOWED_PASSWORD_FLOWS.has(flow)) {
-    throw new Error("Invalid flow");
+    throw new ConvexError("Invalid auth flow");
   }
   if (flow === "signIn") {
     if (rawParams.code !== undefined) {
-      throw new Error("Invalid code");
+      throw new ConvexError("Invalid code");
     }
     return {
       flow: "signIn",
@@ -592,7 +601,7 @@ export function sanitizePasswordFlowParams(
   }
   if (flow === "signUp") {
     if (rawParams.code !== undefined) {
-      throw new Error("Invalid code");
+      throw new ConvexError("Invalid code");
     }
     return {
       flow: "signUp",
@@ -605,11 +614,11 @@ export function sanitizePasswordFlowParams(
   }
   if (flow === "email-verification") {
     if (typeof rawParams.code !== "string") {
-      throw new Error("Could not verify code");
+      throw new ConvexError("Could not verify code");
     }
     const cleanedCode = rawParams.code.replace(/\s+/g, "");
     if (!/^\d{8}$/.test(cleanedCode)) {
-      throw new Error("Could not verify code");
+      throw new ConvexError("Could not verify code");
     }
     return {
       flow: "email-verification",
@@ -624,11 +633,11 @@ export function sanitizePasswordFlowParams(
     };
   }
   if (typeof rawParams.code !== "string") {
-    throw new Error("Could not verify code");
+    throw new ConvexError("Could not verify code");
   }
   const cleanedCode = rawParams.code.replace(/\s+/g, "");
   if (!/^\d{8}$/.test(cleanedCode)) {
-    throw new Error("Could not verify code");
+    throw new ConvexError("Could not verify code");
   }
   return {
     flow: "reset-verification",
@@ -751,14 +760,14 @@ export function wrapUniformResetAuthorize<
             const acct = await deps.inspectAccount(email, ctx);
             if (!acct.accountExists || acct.emailVerified) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
           }
           try {
             const res = await realAuthorize(safeParams, ctx);
             if (res === null) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
             return res;
           } catch (err) {
@@ -769,7 +778,7 @@ export function wrapUniformResetAuthorize<
                 err.message === "Could not verify code")
             ) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
             throw err;
           }
@@ -781,7 +790,7 @@ export function wrapUniformResetAuthorize<
             const acct = await deps.inspectAccount(email, ctx);
             if (!acct.accountExists) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
           }
           try {
@@ -794,7 +803,7 @@ export function wrapUniformResetAuthorize<
                 err.message === "Could not verify code")
             ) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
             throw err;
           }
@@ -803,7 +812,7 @@ export function wrapUniformResetAuthorize<
         if (flow === "reset") {
           const rl = await deps.consumeRateLimit(email, "reset", ctx);
           if (!rl.allowed) {
-            throw new Error(
+            throw new ConvexError(
               `Please wait ${rl.retryAfterSec}s before requesting another code.`
             );
           }
@@ -872,11 +881,11 @@ export function wrapUniformResetAuthorize<
         if (flow === "signIn") {
           if (deps.inspectAccount) {
             if (typeof safeParams.password !== "string") {
-              throw new Error("Invalid credentials");
+              throw new ConvexError("Invalid credentials");
             }
             const acct = await deps.inspectAccount(email, ctx);
             if (!acct.accountExists) {
-              throw new Error("Invalid credentials");
+              throw new ConvexError("Invalid credentials");
             }
             if (!acct.emailVerified) {
               if (deps.verifyPasswordCredentials) {
@@ -886,11 +895,11 @@ export function wrapUniformResetAuthorize<
                   ctx
                 );
                 if (!ok) {
-                  throw new Error("Invalid credentials");
+                  throw new ConvexError("Invalid credentials");
                 }
               }
               if (deps.isResendConfigured && !deps.isResendConfigured()) {
-                throw new Error(
+                throw new ConvexError(
                   "Email delivery is temporarily unavailable. Please try again shortly."
                 );
               }
@@ -898,7 +907,7 @@ export function wrapUniformResetAuthorize<
                 ? await deps.consumeBothRateLimit(email, "verify", ctx)
                 : await deps.consumeRateLimit(email, "verify", ctx);
               if (!rl.allowed) {
-                throw new Error(
+                throw new ConvexError(
                   `Please wait ${rl.retryAfterSec}s before requesting another code.`
                 );
               }
@@ -910,10 +919,17 @@ export function wrapUniformResetAuthorize<
               } catch (err) {
                 if (
                   err instanceof Error &&
+                  (err.message === "TooManyFailedAttempts" ||
+                    /too many failed attempts/i.test(err.message))
+                ) {
+                  throw new ConvexError("TooManyFailedAttempts");
+                }
+                if (
+                  err instanceof Error &&
                   (err.message === "InvalidSecret" ||
                     err.message === "InvalidAccountId")
                 ) {
-                  throw new Error("Invalid credentials");
+                  throw new ConvexError("Invalid credentials");
                 }
                 throw err;
               } finally {
@@ -927,10 +943,17 @@ export function wrapUniformResetAuthorize<
             } catch (err) {
               if (
                 err instanceof Error &&
+                (err.message === "TooManyFailedAttempts" ||
+                  /too many failed attempts/i.test(err.message))
+              ) {
+                throw new ConvexError("TooManyFailedAttempts");
+              }
+              if (
+                err instanceof Error &&
                 (err.message === "InvalidSecret" ||
                   err.message === "InvalidAccountId")
               ) {
-                throw new Error("Invalid credentials");
+                throw new ConvexError("Invalid credentials");
               }
               throw err;
             }
@@ -951,7 +974,7 @@ export function wrapUniformResetAuthorize<
                 (err.message === "TooManyFailedAttempts" ||
                   /too many failed attempts/i.test(err.message))
               ) {
-                throw new Error("TooManyFailedAttempts");
+                throw new ConvexError("TooManyFailedAttempts");
               }
               if (
                 err instanceof Error &&
@@ -959,7 +982,7 @@ export function wrapUniformResetAuthorize<
                   err.message === "InvalidSecret" ||
                   err.message === "InvalidAccountId")
               ) {
-                throw new Error("Account already exists");
+                throw new ConvexError("Account already exists");
               }
               throw err;
             }
@@ -974,11 +997,11 @@ export function wrapUniformResetAuthorize<
                   ctx
                 )))
             ) {
-              throw new Error("Account already exists");
+              throw new ConvexError("Account already exists");
             }
           }
           if (deps.isResendConfigured && !deps.isResendConfigured()) {
-            throw new Error(
+            throw new ConvexError(
               "Email delivery is temporarily unavailable. Please try again shortly."
             );
           }
@@ -986,7 +1009,7 @@ export function wrapUniformResetAuthorize<
             ? await deps.consumeBothRateLimit(email, "verify", ctx)
             : await deps.consumeRateLimit(email, "verify", ctx);
           if (!rl.allowed) {
-            throw new Error(
+            throw new ConvexError(
               `Please wait ${rl.retryAfterSec}s before requesting another code.`
             );
           }
@@ -1001,10 +1024,10 @@ export function wrapUniformResetAuthorize<
               (err.message === "TooManyFailedAttempts" ||
                 /too many failed attempts/i.test(err.message))
             ) {
-              throw new Error("TooManyFailedAttempts");
+              throw new ConvexError("TooManyFailedAttempts");
             }
             if (err instanceof Error && /already exists/i.test(err.message)) {
-              throw new Error("Account already exists");
+              throw new ConvexError("Account already exists");
             }
             throw err;
           } finally {

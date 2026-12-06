@@ -94,6 +94,25 @@ function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
   }, 120);
 }
 
+async function withAuthTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs = 20_000
+): Promise<T> {
+  let timerId: number | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timerId = window.setTimeout(() => {
+      reject(new Error("Request timed out"));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+    }
+  }
+}
+
 export function AuthModal({
   open,
   onClose,
@@ -148,9 +167,30 @@ export function AuthModal({
   const [savingProfile, setSavingProfile] = useState(false);
   const openEpochRef = useRef(0);
   const pointerDownOnBackdropRef = useRef(false);
+  const wasAnonymousWhileOpenRef = useRef(false);
   const vpBounds = useModalViewportLock(open);
 
+  const handleDismiss = useCallback(() => {
+    openEpochRef.current += 1;
+    setLoading(false);
+    onClose();
+  }, [onClose]);
+
   const resolvedSocials = user?.socials || socials;
+
+  useEffect(() => {
+    if (!open) {
+      wasAnonymousWhileOpenRef.current = false;
+      return;
+    }
+    if (!user) {
+      wasAnonymousWhileOpenRef.current = true;
+    } else if (wasAnonymousWhileOpenRef.current) {
+      wasAnonymousWhileOpenRef.current = false;
+      setLoading(false);
+      onClose();
+    }
+  }, [open, user, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -168,11 +208,11 @@ export function AuthModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) onClose();
+      if (e.key === "Escape") handleDismiss();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, loading, onClose]);
+  }, [open, handleDismiss]);
 
   useEffect(() => {
     if (!open) return;
@@ -269,7 +309,9 @@ export function AuthModal({
     setLoading(true);
     setStatusMsg(null);
     try {
-      await onPasswordAuth({ flow: "reset", email: trimmedEmail });
+      await withAuthTimeout(
+        onPasswordAuth({ flow: "reset", email: trimmedEmail })
+      );
       if (openEpochRef.current !== reqEpoch) return;
       setLoading(false);
       setResendCooldown(30);
@@ -347,26 +389,25 @@ export function AuthModal({
     if (cloudReady && onPasswordAuth) {
       try {
         if (mode === "signUp") {
-          const res = await onPasswordAuth({
-            flow: "signUp",
-            email: trimmedEmail,
-            password,
-            displayName: displayName.trim() || undefined
-          });
+          const res = await withAuthTimeout(
+            onPasswordAuth({
+              flow: "signUp",
+              email: trimmedEmail,
+              password,
+              displayName: displayName.trim() || undefined
+            })
+          );
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
           if (res.signingIn) {
             if (previewSocials && onUpdateProfile) {
-              try {
-                await onUpdateProfile({
+              void Promise.resolve(
+                onUpdateProfile({
                   displayName: displayName.trim() || undefined,
                   socials: previewSocials
-                });
-              } catch {
-                // Token hydration may lag immediately after signup; user can save in profile panel.
-              }
+                })
+              ).catch(() => {});
             }
-            if (openEpochRef.current !== reqEpoch) return;
             onClose();
           } else {
             setEmail(trimmedEmail);
@@ -380,11 +421,13 @@ export function AuthModal({
         }
 
         if (mode === "signIn") {
-          const res = await onPasswordAuth({
-            flow: "signIn",
-            email: trimmedEmail,
-            password
-          });
+          const res = await withAuthTimeout(
+            onPasswordAuth({
+              flow: "signIn",
+              email: trimmedEmail,
+              password
+            })
+          );
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
           if (res.signingIn) {
@@ -407,33 +450,34 @@ export function AuthModal({
             setStatusMsg("Please enter the 8-digit code from your email.");
             return;
           }
-          const res = await onPasswordAuth({
-            flow: "email-verification",
-            email: trimmedEmail,
-            code: cleanedCode
-          });
-          if (openEpochRef.current !== reqEpoch) return;
-          if (res?.signingIn !== false && previewSocials && onUpdateProfile) {
-            try {
-              await onUpdateProfile({
-                displayName: displayName.trim() || undefined,
-                socials: previewSocials
-              });
-            } catch {
-              // Token hydration may lag immediately after signup verification; user can save in profile panel.
-            }
-          }
+          const res = await withAuthTimeout(
+            onPasswordAuth({
+              flow: "email-verification",
+              email: trimmedEmail,
+              code: cleanedCode
+            })
+          );
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
+          if (res?.signingIn !== false && previewSocials && onUpdateProfile) {
+            void Promise.resolve(
+              onUpdateProfile({
+                displayName: displayName.trim() || undefined,
+                socials: previewSocials
+              })
+            ).catch(() => {});
+          }
           onClose();
           return;
         }
 
         if (mode === "forgot-password") {
-          await onPasswordAuth({
-            flow: "reset",
-            email: trimmedEmail
-          });
+          await withAuthTimeout(
+            onPasswordAuth({
+              flow: "reset",
+              email: trimmedEmail
+            })
+          );
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
           setEmail(trimmedEmail);
@@ -451,12 +495,14 @@ export function AuthModal({
           setStatusMsg("Please enter the 8-digit reset code from your email.");
           return;
         }
-        await onPasswordAuth({
-          flow: "reset-verification",
-          email: trimmedEmail,
-          code: cleanedCode,
-          newPassword
-        });
+        await withAuthTimeout(
+          onPasswordAuth({
+            flow: "reset-verification",
+            email: trimmedEmail,
+            code: cleanedCode,
+            newPassword
+          })
+        );
         if (openEpochRef.current !== reqEpoch) return;
         setEmail("");
         setPassword("");
@@ -632,10 +678,9 @@ export function AuthModal({
           </div>
           <button
             type="button"
-            disabled={loading}
-            onClick={onClose}
+            onClick={handleDismiss}
             aria-label="Close"
-            className="h-8 w-8 shrink-0 rounded-full border border-line text-ink hover:bg-subtle disabled:opacity-50"
+            className="h-8 w-8 shrink-0 rounded-full border border-line text-ink hover:bg-subtle"
           >
             ×
           </button>
