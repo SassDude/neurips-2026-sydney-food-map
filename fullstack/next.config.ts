@@ -12,15 +12,27 @@ const nextConfig: NextConfig = {
         permanent: true
       },
       {
-        source: "/:path*",
+        source: "/",
         has: [{ type: "host", value: "wheresgood.bar" }],
-        destination: "https://wheresgood.food/:path*",
+        destination: "https://wheresgood.food/?cuisine=Pubs%20%26%20Wine%20Bars",
         permanent: false
       },
       {
-        source: "/:path*",
+        source: "/:path+",
+        has: [{ type: "host", value: "wheresgood.bar" }],
+        destination: "https://wheresgood.food/:path+",
+        permanent: false
+      },
+      {
+        source: "/",
         has: [{ type: "host", value: "www.wheresgood.bar" }],
-        destination: "https://wheresgood.food/:path*",
+        destination: "https://wheresgood.food/?cuisine=Pubs%20%26%20Wine%20Bars",
+        permanent: false
+      },
+      {
+        source: "/:path+",
+        has: [{ type: "host", value: "www.wheresgood.bar" }],
+        destination: "https://wheresgood.food/:path+",
         permanent: false
       }
     ];

@@ -18,6 +18,11 @@ import type {
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { SydneyTableApp } from "./SydneyTableApp";
+import type {
+  CityVoteSummary,
+  CronRunSummary,
+  TrendingDiscoveryItem
+} from "./CityAndTrends";
 
 export interface ConvexRuntimeBridge {
   isLive: boolean;
@@ -30,6 +35,15 @@ export interface ConvexRuntimeBridge {
   liveRsvpCounts: Record<string, { going: number; interested: number }>;
   liveSnapshots: SnapshotItem[];
   liveTableDrops: TableMatchProfile[];
+  liveTrends: TrendingDiscoveryItem[];
+  liveCronRuns: CronRunSummary[];
+  liveCityVotes: CityVoteSummary;
+  onVoteNextCity: (args: {
+    citySlug: string;
+    clientVoterId?: string;
+    spotSuggestion?: string;
+    socialUrl?: string;
+  }) => Promise<void>;
   onToggleSave: (venueId: string) => Promise<void>;
   onUpsertTried: (entry: {
     venueId: string;
@@ -89,6 +103,11 @@ function ConvexConnectedShell(props: {
   const liveMeetupData = useQuery(api.meetups.listLive);
   const liveSnapshots = useQuery(api.social.listSnapshots);
   const liveDrops = useQuery(api.social.listTableDrops);
+  const liveTrends = useQuery(api.venues.listTrendingDiscoveries, {
+    city: "sydney"
+  });
+  const liveCronRuns = useQuery(api.venues.latestCronRuns);
+  const liveCityVotes = useQuery(api.venues.listCityVotes);
 
   const toggleSaveMut = useMutation(api.saved.toggle);
   const upsertTriedMut = useMutation(api.social.upsertTried);
@@ -100,6 +119,7 @@ function ConvexConnectedShell(props: {
   const joinDropMut = useMutation(api.social.joinTableDrop);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
+  const voteNextCityMut = useMutation(api.venues.voteNextCity);
 
   const bridge: ConvexRuntimeBridge = {
     isLive: true,
@@ -112,6 +132,15 @@ function ConvexConnectedShell(props: {
     liveRsvpCounts: liveMeetupData?.countsByKey ?? {},
     liveSnapshots: (liveSnapshots as SnapshotItem[] | undefined) ?? [],
     liveTableDrops: (liveDrops as TableMatchProfile[] | undefined) ?? [],
+    liveTrends: (liveTrends as TrendingDiscoveryItem[] | undefined) ?? [],
+    liveCronRuns: (liveCronRuns as CronRunSummary[] | undefined) ?? [],
+    liveCityVotes: (liveCityVotes as CityVoteSummary | undefined) ?? {
+      counts: {},
+      nominations: {}
+    },
+    onVoteNextCity: async (args) => {
+      await voteNextCityMut(args);
+    },
     onToggleSave: async (venueId) => {
       await toggleSaveMut({ venueId });
     },

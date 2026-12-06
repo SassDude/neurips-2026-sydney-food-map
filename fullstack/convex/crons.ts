@@ -11,4 +11,12 @@ crons.daily(
   {}
 );
 
+// Runs daily at 18:15 UTC = 5:15 AM Sydney AEDT (zero-key live Sydney food trend discovery)
+crons.daily(
+  "daily-sydney-trend-discovery",
+  { hourUTC: 18, minuteUTC: 15 },
+  internal.refreshActions.discoverDailySydneyTrends,
+  {}
+);
+
 export default crons;

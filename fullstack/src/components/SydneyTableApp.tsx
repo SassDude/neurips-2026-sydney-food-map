@@ -36,6 +36,11 @@ import {
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
 import { FlameIcon, HeartIcon, MapPinIcon } from "./CuisineIcon";
+import {
+  CitySwitcherModal,
+  FreshSydneyFeed,
+  type CityVoteSummary
+} from "./CityAndTrends";
 
 type TabId =
   | "timeline"
@@ -142,6 +147,11 @@ export function SydneyTableApp({
   const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
     null
   );
+  const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [localCityVotes, setLocalCityVotes] = useState<CityVoteSummary>({
+    counts: {},
+    nominations: {}
+  });
 
   const [localSavedIds, setLocalSavedIds] = useState<Set<string>>(new Set());
   const [localRsvpState, setLocalRsvpState] = useState<
@@ -240,7 +250,7 @@ export function SydneyTableApp({
     });
   }, [convex, localLists, localUpvotedIds]);
 
-  // Hydrate URL ?creator=@handle deep-links and localStorage
+  // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?city=, PWA ?share_url=) and localStorage
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -248,6 +258,36 @@ export function SydneyTableApp({
       if (sharedCreator) {
         setFilters((f) => ({ ...f, creator: sharedCreator }));
         setTab("directory");
+      }
+      const sharedCuisine = params.get("cuisine");
+      if (sharedCuisine) {
+        setFilters((f) => ({ ...f, cuisine: sharedCuisine }));
+        setTab("timeline");
+      }
+      const sharedTab = params.get("tab") as TabId | null;
+      if (
+        sharedTab &&
+        [
+          "timeline",
+          "map",
+          "bench",
+          "directory",
+          "lists",
+          "curators",
+          "meetups",
+          "snapshots",
+          "match",
+          "deals"
+        ].includes(sharedTab)
+      ) {
+        setTab(sharedTab);
+      }
+      const sharedCity = params.get("city");
+      if (sharedCity && sharedCity.toLowerCase() !== "sydney") {
+        setCityModalOpen(true);
+      }
+      if (params.get("share_url") || params.get("share_text")) {
+        setImportOpen(true);
       }
       const rawSaved = localStorage.getItem("wg_saved");
       if (rawSaved) setLocalSavedIds(new Set(JSON.parse(rawSaved) as string[]));
@@ -619,21 +659,31 @@ export function SydneyTableApp({
       {/* Top Bar: wheresgood.food (whosin.town style food discovery wordmark) */}
       <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/92 backdrop-blur">
         <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveListVenueIds(null);
-              setTab("timeline");
-            }}
-            className="flex items-baseline gap-2 text-left"
-          >
-            <span className="font-script text-3xl font-bold leading-none text-rose-maple">
-              wheresgood.food
-            </span>
-            <span className="hidden sm:inline-block rounded-full border border-line bg-white px-2.5 py-0.5 text-[10px] font-semibold text-muted">
-              Sydney · NeurIPS 2026 · {lastSyncedLabel}
-            </span>
-          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveListVenueIds(null);
+                setFilters((f) => ({ ...f, cuisine: "all" }));
+                setTab("timeline");
+              }}
+              className="flex items-baseline gap-2 text-left shrink-0"
+            >
+              <span className="font-script text-3xl font-bold leading-none text-rose-maple">
+                wheresgood.food
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCityModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 sm:px-2.5 py-0.5 text-[10px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+              title="Switch city or vote for the next city edition"
+            >
+              <span className="sm:hidden">Sydney</span>
+              <span className="hidden sm:inline">Sydney · NeurIPS 2026</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
@@ -790,6 +840,15 @@ export function SydneyTableApp({
                 />
               </div>
             </div>
+
+            {filters.cuisine === "all" && !filters.search && (
+              <FreshSydneyFeed
+                trends={convex?.liveTrends ?? []}
+                cronRuns={convex?.liveCronRuns ?? []}
+                venues={venues}
+                onOpenVenue={(v) => setSelectedVenueId(v.id)}
+              />
+            )}
 
             <div className="space-y-6">
               {timelineBuckets.map((bucket) => (
@@ -1174,6 +1233,54 @@ export function SydneyTableApp({
             localStorage.setItem("wg_calendar", JSON.stringify(next));
           } catch {
             // Ignore
+          }
+        }}
+      />
+
+      <CitySwitcherModal
+        open={cityModalOpen}
+        onClose={() => setCityModalOpen(false)}
+        cityVotes={convex?.isLive ? convex.liveCityVotes : localCityVotes}
+        onVoteCity={async ({ citySlug, spotSuggestion, socialUrl }) => {
+          let voterId = "guest";
+          try {
+            const existing = localStorage.getItem("wg_voter_id");
+            if (existing) {
+              voterId = existing;
+            } else {
+              voterId = `v-${Math.random().toString(36).slice(2, 10)}`;
+              localStorage.setItem("wg_voter_id", voterId);
+            }
+          } catch {
+            // Ignore
+          }
+          if (convex?.isLive) {
+            await convex.onVoteNextCity({
+              citySlug,
+              clientVoterId: voterId,
+              spotSuggestion,
+              socialUrl
+            });
+          } else {
+            setLocalCityVotes((prev) => ({
+              counts: {
+                ...prev.counts,
+                [citySlug]: (prev.counts[citySlug] || 0) + 1
+              },
+              nominations: spotSuggestion
+                ? {
+                    ...prev.nominations,
+                    [citySlug]: [
+                      {
+                        spot: spotSuggestion,
+                        socialUrl,
+                        createdAt: Date.now()
+                      },
+                      ...(prev.nominations[citySlug] || [])
+                    ]
+                  }
+                : prev.nominations
+            }));
           }
         }}
       />
