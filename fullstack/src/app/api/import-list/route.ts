@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { normalizeCitySlug, type CitySlug } from "@/lib/cities";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   readRequestTextBounded,
@@ -24,13 +25,17 @@ import {
 
 export const runtime = "nodejs";
 
+const CityFieldSchema = z.enum(["sydney", "melbourne"]).optional();
+
 const GoogleMapsBodySchema = z.object({
   mode: z.literal("google_maps"),
+  city: CityFieldSchema,
   urls: z.array(z.string().trim().min(8).max(800)).min(1).max(25)
 });
 
 const TikTokBodySchema = z.object({
   mode: z.literal("tiktok"),
+  city: CityFieldSchema,
   entries: z
     .array(
       z.object({
@@ -44,6 +49,7 @@ const TikTokBodySchema = z.object({
 
 const YouTubeBodySchema = z.object({
   mode: z.literal("youtube"),
+  city: CityFieldSchema,
   entries: z
     .array(
       z.object({
@@ -57,6 +63,7 @@ const YouTubeBodySchema = z.object({
 
 const InstagramBodySchema = z.object({
   mode: z.literal("instagram"),
+  city: CityFieldSchema,
   entries: z
     .array(
       z.object({
@@ -72,6 +79,7 @@ const InstagramBodySchema = z.object({
 
 const GeocodeBatchBodySchema = z.object({
   mode: z.literal("geocode_batch"),
+  city: CityFieldSchema,
   places: z
     .array(
       z.object({
@@ -176,24 +184,52 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-async function geocodeSydneyPlace(
+const CITY_GEOCODE_CONFIG: Record<
+  CitySlug,
+  {
+    suffix: string;
+    stateLabel: string;
+    biasLat: number;
+    biasLon: number;
+    bounds: { latMin: number; latMax: number; lngMin: number; lngMax: number };
+  }
+> = {
+  sydney: {
+    suffix: "Sydney NSW Australia",
+    stateLabel: "Sydney NSW",
+    biasLat: -33.8752,
+    biasLon: 151.1997,
+    bounds: { latMin: -34.25, latMax: -33.5, lngMin: 150.7, lngMax: 151.45 }
+  },
+  melbourne: {
+    suffix: "Melbourne VIC Australia",
+    stateLabel: "Melbourne VIC",
+    biasLat: -37.8136,
+    biasLon: 144.9631,
+    bounds: { latMin: -38.15, latMax: -37.55, lngMin: 144.55, lngMax: 145.35 }
+  }
+};
+
+async function geocodeCityPlace(
+  city: CitySlug,
   name: string,
   address?: string,
   neighborhood?: string
 ): Promise<GeocodeResult | null> {
-  const q = [name.trim(), address?.trim() || neighborhood?.trim(), "Sydney NSW Australia"]
+  const geoCfg = CITY_GEOCODE_CONFIG[city];
+  const q = [name.trim(), address?.trim() || neighborhood?.trim(), geoCfg.suffix]
     .filter(Boolean)
     .join(" ");
   if (q.length < 5) return null;
 
-  const key = q.toLowerCase();
+  const key = `${city}:${q.toLowerCase()}`;
   const cached = getBoundedCache(photonCache, key);
   if (cached !== undefined) return cached;
 
   let result: GeocodeResult | null = null;
   try {
     const resp = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-33.8752&lon=151.1997&limit=1`,
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${geoCfg.biasLat}&lon=${geoCfg.biasLon}&limit=1`,
       { signal: AbortSignal.timeout(6000) }
     );
     if (resp.ok) {
@@ -215,15 +251,15 @@ async function geocodeSydneyPlace(
         coords &&
         Number.isFinite(coords[0]) &&
         Number.isFinite(coords[1]) &&
-        coords[1] >= -34.25 &&
-        coords[1] <= -33.5 &&
-        coords[0] >= 150.7 &&
-        coords[0] <= 151.45
+        coords[1] >= geoCfg.bounds.latMin &&
+        coords[1] <= geoCfg.bounds.latMax &&
+        coords[0] >= geoCfg.bounds.lngMin &&
+        coords[0] <= geoCfg.bounds.lngMax
       ) {
         const p = feat.properties || {};
         const addr = [
           [p.housenumber, p.street].filter(Boolean).join(" "),
-          p.suburb || p.city || neighborhood || "Sydney NSW"
+          p.suburb || p.city || neighborhood || geoCfg.stateLabel
         ]
           .filter(Boolean)
           .join(", ")
@@ -471,14 +507,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const { venues } = loadAtlasData();
+  const city = normalizeCitySlug(parsedReq.data.city);
+  const { venues } = loadAtlasData(city);
   const warnings: string[] = [];
 
   if (parsedReq.data.mode === "geocode_batch") {
     const pairs = await mapWithConcurrency(
       parsedReq.data.places,
       3,
-      async (p) => [p.tempId, await geocodeSydneyPlace(p.name, p.address, p.neighborhood)] as const
+      async (p) => [p.tempId, await geocodeCityPlace(city, p.name, p.address, p.neighborhood)] as const
     );
     const results: Record<string, GeocodeResult | null> = {};
     for (const [id, res] of pairs) {
@@ -989,7 +1026,7 @@ export async function POST(request: Request) {
     venues
   );
 
-  // Geocode up to 12 named unmatched spots inside Sydney
+  // Geocode up to 12 named unmatched spots inside selected city
   const toGeocode = resolved
     .filter(
       (r) =>
@@ -1007,7 +1044,8 @@ export async function POST(request: Request) {
       async (r) =>
         [
           r.tempId,
-          await geocodeSydneyPlace(
+          await geocodeCityPlace(
+            city,
             r.name.startsWith("@") ? r.name.slice(1) : r.name
           )
         ] as const

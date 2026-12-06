@@ -1359,6 +1359,14 @@ export const KNOWN_SEED_LISTS: Record<
   "seed-steak-jazz": {
     title: "Sydney Basement Steakhouses & Late-Night Jazz",
     spotCount: 5
+  },
+  "seed-melb-laneways": {
+    title: "Melbourne CBD Laneway Icons (Coffee, Boat Noodles & Wine)",
+    spotCount: 5
+  },
+  "seed-melb-fitzroy-crawl": {
+    title: "Fitzroy & Collingwood Morning-to-Midnight Crawl",
+    spotCount: 5
   }
 };
 
@@ -2437,4 +2445,56 @@ export function generateInviteCodeHex(): string {
   const bytes = new Uint8Array(12);
   cryptoObj.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const ALLOWED_SPOT_VOTES = new Set([
+  "must_go",
+  "maybe",
+  "pass"
+] as const);
+
+export type SpotVoteValue = "must_go" | "maybe" | "pass";
+
+export function validateSpotVote(raw: string): SpotVoteValue {
+  const cleaned = String(raw ?? "").trim();
+  if (!ALLOWED_SPOT_VOTES.has(cleaned as SpotVoteValue)) {
+    throw new Error("Spot vote must be must_go, maybe, or pass.");
+  }
+  return cleaned as SpotVoteValue;
+}
+
+export function validateSpotKey(raw: string): string {
+  const cleaned = cleanBoundedText(raw, 80, "spotKey", 1);
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(cleaned)) {
+    throw new Error("Invalid spot key format.");
+  }
+  return cleaned;
+}
+
+export function sanitizeSpotVoteNote(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const collapsed = String(raw)
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!collapsed) return undefined;
+  return cleanBoundedText(collapsed, 120, "Vote note", 1);
+}
+
+export function computeSpotConsensusScore(counts: {
+  mustGo: number;
+  maybe: number;
+  pass: number;
+}): number {
+  return counts.mustGo * 3 + counts.maybe - counts.pass * 2;
+}
+
+export function validateListCity(
+  raw: string | undefined | null
+): "sydney" | "melbourne" {
+  const cleaned = String(raw ?? "").trim().toLowerCase();
+  if (cleaned === "melbourne" || cleaned === "melb") return "melbourne";
+  return "sydney";
 }

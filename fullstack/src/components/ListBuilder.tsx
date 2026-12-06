@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { CitySlug } from "@/lib/cities";
 import type {
   ListAttachedVideo,
   ListCustomPlace,
@@ -13,7 +14,7 @@ import {
   LIST_CUISINE_OPTIONS,
   MAX_IMPORT_FILE_BYTES,
   MAX_IMPORT_ITEMS,
-  SAMPLE_IMPORT_CSV,
+  SAMPLE_IMPORT_CSV_BY_CITY,
   type ResolvedImportCandidate,
   extractListVideoFromUrl,
   matchPlaceToAtlas,
@@ -67,6 +68,7 @@ const PLATFORM_BADGE: Record<ListPlaceSourcePlatform, string> = {
 };
 
 export function ListBuilder({
+  city = "sydney",
   venues,
   savedIds,
   triedMap,
@@ -76,6 +78,7 @@ export function ListBuilder({
   onCreateList,
   onClose
 }: {
+  city?: CitySlug;
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
@@ -93,6 +96,10 @@ export function ListBuilder({
   }) => Promise<boolean | void> | boolean | void;
   onClose: () => void;
 }) {
+  const effectiveCity: CitySlug = initialList?.city ?? city;
+  const cityLabel = effectiveCity === "melbourne" ? "Melbourne" : "Sydney";
+  const defaultNeighborhood =
+    effectiveCity === "melbourne" ? "Melbourne CBD" : "Sydney CBD";
   const initialTitle =
     mode === "edit" && initialList
       ? initialList.title
@@ -158,7 +165,7 @@ export function ListBuilder({
 
   // Manual place form state
   const [manualName, setManualName] = useState("");
-  const [manualNeighborhood, setManualNeighborhood] = useState("Sydney CBD");
+  const [manualNeighborhood, setManualNeighborhood] = useState(defaultNeighborhood);
   const [manualCuisine, setManualCuisine] = useState<string>(LIST_CUISINE_OPTIONS[0]);
   const [manualAddress, setManualAddress] = useState("");
   const [manualLat, setManualLat] = useState<number | undefined>(undefined);
@@ -291,6 +298,7 @@ export function ListBuilder({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: "geocode_batch",
+        city: effectiveCity,
         places: [
           {
             tempId: "single",
@@ -332,11 +340,11 @@ export function ListBuilder({
         if (geo.address && !manualAddress.trim()) setManualAddress(geo.address);
         if (geo.neighborhood) setManualNeighborhood(geo.neighborhood);
         setManualStatus(
-          `Pinned Sydney coordinates (${geo.lat.toFixed(4)}, ${geo.lng.toFixed(4)}).`
+          `Pinned ${cityLabel} coordinates (${geo.lat.toFixed(4)}, ${geo.lng.toFixed(4)}).`
         );
       } else {
         setManualStatus(
-          "Could not match an exact Sydney street pin — you can still add the place unpinned."
+          `Could not match an exact ${cityLabel} street pin — you can still add the place unpinned.`
         );
       }
     } catch {
@@ -459,6 +467,7 @@ export function ListBuilder({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "google_maps",
+          city: effectiveCity,
           urls: validUrls.slice(0, 25)
         })
       });
@@ -501,6 +510,7 @@ export function ListBuilder({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "tiktok",
+          city: effectiveCity,
           entries: entries.slice(0, 25)
         })
       });
@@ -541,6 +551,7 @@ export function ListBuilder({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "instagram",
+          city: effectiveCity,
           entries: bundle.items.slice(0, 100).map((item) => ({
             url: item.sourceUrl,
             handle: item.instagramHandle,
@@ -591,6 +602,7 @@ export function ListBuilder({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "youtube",
+          city: effectiveCity,
           entries: entries.slice(0, 25)
         })
       });
@@ -650,7 +662,11 @@ export function ListBuilder({
             const resp = await fetch("/api/import-list", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ mode: "tiktok", entries: toEnrich })
+              body: JSON.stringify({
+                mode: "tiktok",
+                city: effectiveCity,
+                entries: toEnrich
+              })
             });
             if (resp.ok) {
               const data = (await resp.json()) as {
@@ -712,13 +728,13 @@ export function ListBuilder({
   };
 
   const handleDownloadSampleCsv = () => {
-    const blob = new Blob([SAMPLE_IMPORT_CSV], {
+    const blob = new Blob([SAMPLE_IMPORT_CSV_BY_CITY[effectiveCity]], {
       type: "text/csv;charset=utf-8;"
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "wheresgood-sample-import.csv";
+    a.download = `wheresgood-${effectiveCity}-sample-import.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -773,6 +789,7 @@ export function ListBuilder({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode: "geocode_batch",
+            city: effectiveCity,
             places: chunk.map((c) => ({
               tempId: c.tempId,
               name: c.name,
@@ -809,8 +826,8 @@ export function ListBuilder({
       });
       setImportFeedback(
         pinnedCount > 0
-          ? `Pinned ${pinnedCount} spot${pinnedCount === 1 ? "" : "s"} inside Sydney.`
-          : "Could not match exact Sydney street coordinates for those names."
+          ? `Pinned ${pinnedCount} spot${pinnedCount === 1 ? "" : "s"} inside ${cityLabel}.`
+          : `Could not match exact ${cityLabel} street coordinates for those names.`
       );
     } catch {
       setImportFeedback("Batch geocoding failed right now.");
@@ -922,7 +939,7 @@ export function ListBuilder({
         title: title.trim(),
         description:
           description.trim() ||
-          `Curated Sydney food list by ${userDisplayName || "a diner"}.`,
+          `Curated ${cityLabel} food list by ${userDisplayName || "a diner"}.`,
         venueIds: pickedIds,
         customPlaces,
         attachedVideos,
@@ -1155,7 +1172,7 @@ export function ListBuilder({
           {manualAtlasMatch && (
             <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-matcha-ink">
               <span>
-                Already in Sydney Atlas:{" "}
+                Already in {cityLabel} Atlas:{" "}
                 <strong>{manualAtlasMatch.venue.name}</strong> (
                 {manualAtlasMatch.venue.neighborhood})
               </span>
@@ -1170,7 +1187,7 @@ export function ListBuilder({
                   setManualLat(undefined);
                   setManualLng(undefined);
                   setManualStatus(
-                    `Picked "${manualAtlasMatch.venue.name}" from Sydney Atlas.`
+                    `Picked "${manualAtlasMatch.venue.name}" from ${cityLabel} Atlas.`
                   );
                 }}
                 className="btn-press rounded-lg bg-ink px-2.5 py-1 text-[11px] font-semibold text-white"
@@ -1190,7 +1207,11 @@ export function ListBuilder({
                 setManualLat(undefined);
                 setManualLng(undefined);
               }}
-              placeholder="Street address (optional, e.g. 2-6 Angel Pl, Sydney)"
+              placeholder={
+                effectiveCity === "melbourne"
+                  ? "Street address (optional, e.g. 119 Rose St, Fitzroy)"
+                  : "Street address (optional, e.g. 2-6 Angel Pl, Sydney)"
+              }
               className="flex-1 min-w-[200px] rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
             />
             <button
@@ -1342,7 +1363,7 @@ export function ListBuilder({
           </div>
 
           <p className="text-[11px] text-muted leading-relaxed">
-            Video captions &amp; roundup posts are matched against the Sydney Atlas automatically, or upload{" "}
+            Video captions &amp; roundup posts are matched against the {cityLabel} Atlas automatically, or upload{" "}
             <code className="font-mono">user_data_tiktok.json</code> /{" "}
             <code className="font-mono">Favorite Videos.txt</code> from TikTok Settings → Download your data.
           </p>
@@ -1431,7 +1452,7 @@ export function ListBuilder({
           </div>
 
           <p className="text-[11px] text-muted leading-relaxed">
-            Shorts &amp; video titles are verified via official YouTube oEmbed, matched against the Sydney Atlas automatically, and preserved in Watch Mode in vertical 9:16 framing.
+            Shorts &amp; video titles are verified via official YouTube oEmbed, matched against the {cityLabel} Atlas automatically, and preserved in Watch Mode in vertical 9:16 framing.
           </p>
         </div>
       )}
@@ -1496,7 +1517,9 @@ export function ListBuilder({
               value={csvPasteInput}
               onChange={(e) => setCsvPasteInput(e.target.value)}
               placeholder={
-                "Name,Neighborhood,Cuisine,Note\nSingle O,Surry Hills,Coffee & Brunch,Banana bread espresso\nRagazzi Wine and Pasta,Sydney CBD,French & Italian,Cacio e pepe"
+                effectiveCity === "melbourne"
+                  ? "Name,Neighborhood,Cuisine,Note\nLune Croissanterie,Fitzroy,Bakery & Croissants,Twice-baked almond croissant\nSoi 38,Melbourne CBD,Malaysian & SE Asian,Boat noodles & moo ping"
+                  : "Name,Neighborhood,Cuisine,Note\nSingle O,Surry Hills,Coffee & Brunch,Banana bread espresso\nRagazzi Wine and Pasta,Sydney CBD,French & Italian,Cacio e pepe"
               }
               className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink font-mono"
             />
@@ -1529,7 +1552,7 @@ export function ListBuilder({
                 Import Preview · {stagedImport.detectedFormat.replace(/_/g, " ")}
               </span>
               <div className="text-xs font-bold text-ink mt-0.5">
-                {stagedImport.items.filter((i) => i.matchedVenueId).length} matched to Sydney Atlas ·{" "}
+                {stagedImport.items.filter((i) => i.matchedVenueId).length} matched to {cityLabel} Atlas ·{" "}
                 {stagedImport.items.filter((i) => !i.matchedVenueId).length} new custom places
               </div>
             </div>
@@ -1773,7 +1796,7 @@ export function ListBuilder({
         </div>
         {totalSpotsCount === 0 ? (
           <p className="text-[11px] text-muted">
-            No spots selected yet. Pick from the Sydney Atlas, add a new place, or import from Google Maps / TikTok / Instagram / CSV above.
+            No spots selected yet. Pick from the {cityLabel} Atlas, add a new place, or import from Google Maps / TikTok / Instagram / CSV above.
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">

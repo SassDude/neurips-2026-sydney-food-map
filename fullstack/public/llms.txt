@@ -1,12 +1,13 @@
-# wheresgood.food — Sydney Food & Bars Atlas (NeurIPS 2026)
+# wheresgood.food — Sydney & Melbourne Food & Bars Atlas (NeurIPS 2026)
 
-> Token-compact, read-only Sydney restaurant, cafe, bar, deal, and NeurIPS 2026 meetup guide centered around ICC Sydney (`-33.8752, 151.1997`). All endpoints require zero API keys or authentication.
+> Token-compact, read-only Sydney + Melbourne restaurant, cafe, bar, deal, public list, itinerary, and NeurIPS 2026 meetup guide centered around ICC Sydney (`-33.8752, 151.1997`) and Melbourne CBD (`-37.8136, 144.9631`). All endpoints require zero API keys or authentication.
 
 ## What This Provides
-- **180+ curated Sydney spots** compiled from local dining threads, Google Places open/closed status checks, and community additions.
-- **Live Sydney `openNow` status** computed in `Australia/Sydney` time (including post-midnight spillover and quiet windows).
+- **180+ curated Sydney spots + 180+ Melbourne spots** compiled from local dining threads, Google Places open/closed status checks, and community additions.
+- **Live `openNow` status** computed in `Australia/Sydney` time (including post-midnight spillover and quiet windows).
 - **RestaurantBench (0-100, Grades S/A/B/C)**: composite ranking across community citations, Bayesian Google rating x volume, sentiment, 30-day buzz, walk time from ICC, and deal availability.
 - **50% First Table & EatClub dining deals** plus direct booking links and exact Google Maps coordinates.
+- **Public collaborative dining lists & multi-day itineraries** across Sydney & Melbourne (exported cleanly as routes and KML/Markdown).
 - **NeurIPS 2026 food meetups & official side events** with live seat counts and RSVP availability.
 
 ## Agent Skill Guide
@@ -25,9 +26,13 @@
   - `pick_spot`: Recommend 1-5 top picks for a mood (`open_close`, `coffee`, `lunch`, `dinner`, `deal`, `bars`), `groupSize`, or area
   - `list_meetups`: Query NeurIPS 2026 food meetups & side events by date (`today`, `tomorrow`, `YYYY-MM-DD`), area, or open seats
   - `get_atlas_meta`: Live counts plus valid cuisines, neighborhoods, dietary tags, moods, and Sydney landmarks
+  - `list_public_lists`: Browse public Sydney & Melbourne dining lists (filter by `city`, `q`, `collaborative`, `sort`)
+  - `get_public_list`: Inspect one public list's spots, custom pins, and day-by-day precinct preview
+  - `plan_itinerary`: Generate a day-by-day precinct food walk itinerary from a public list ID or up to 25 venue IDs
 - Resources:
   - `wheresgood://sydney/meta` (`application/json`)
   - `wheresgood://sydney/guide` (`text/markdown`)
+  - `wheresgood://sydney/lists` (`application/json`)
 
 ## CLI (`npx wheresgood`)
 Zero-dependency Node >=20 CLI (outputs compact JSON automatically when non-TTY):
@@ -36,13 +41,19 @@ npx wheresgood open --near icc --cuisine ramen --max-walk 15
 npx wheresgood search "laksa" --area haymarket --deals
 npx wheresgood pick --mood dinner --group 6 --count 3
 npx wheresgood venue bistecca
+npx wheresgood lists --city melbourne
+npx wheresgood list seed-melb-laneways
+npx wheresgood itinerary --list seed-icc-walk --days 2
 npx wheresgood meetups --date today --open-seats
 npx wheresgood meta
 ```
 
 ## HTTP JSON API (Read-Only, CORS `*`)
-- `GET https://wheresgood.food/api/v1/meta` — Live open-now counts and valid filter facets (`cuisines`, `neighborhoods`, `dietaryTags`, `landmarks`, `moods`).
+- `GET https://wheresgood.food/api/v1/meta` — Live open-now counts, public list counts, and valid filter facets (`cuisines`, `neighborhoods`, `dietaryTags`, `landmarks`, `moods`).
 - `GET https://wheresgood.food/api/v1/venues` — Compact, filtered venue search (`q`, `cuisine`, `area`, `dietary`, `price`, `maxPrice`, `creator`, `openNow`, `deals`, `hot`, `tier`, `grade`, `minScore`, `minRating`, `minCitations`, `near`, `lat`, `lng`, `maxDistanceKm`, `maxWalkMin`, `mood`, `sort`, `limit`, `offset`).
 - `GET https://wheresgood.food/api/v1/venues/{id}` — Full venue record, hours summary, pros, reviews, and links (`404` returns closest suggestions).
 - `GET https://wheresgood.food/api/v1/pick` — Smart 1-5 spot recommendations (`mood`, `groupSize`, `count`, plus all venue filters).
+- `GET https://wheresgood.food/api/v1/lists` — Public curated & community lists (`city`, `q`, `collaborative`, `sort`, `limit`, `offset`). Private lists and invite codes are never exposed.
+- `GET https://wheresgood.food/api/v1/lists/{id}` — Public list detail with resolved spots, custom places, and day-by-day preview (`404` on unknown or private lists).
+- `GET https://wheresgood.food/api/v1/itinerary` — Day-by-day precinct food walk generator (`list`, `venues`, `city`, `days`, `maxStops`, `start`).
 - `GET https://wheresgood.food/api/v1/meetups` — NeurIPS 2026 food meetups and side events (`q`, `date`, `area`, `officialOnly`, `hasOpenSeats`, `bookingMode`, `includePast`, `limit`).

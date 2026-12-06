@@ -317,3 +317,113 @@ test("cli: leading --api and --timeout global flags do not shadow subcommand fla
   assert.equal(pickUrl.searchParams.get("count"), "2");
   assert.match(pickIo.getOut(), /1\. Bistecca \(bistecca\)/);
 });
+
+test("cli: Stage 2 lists, list detail & itinerary commands forward flags and strip ANSI escapes", async () => {
+  const requested = [];
+  const mockFetch = async (url) => {
+    requested.push(url);
+    const u = new URL(url);
+    if (u.pathname === "/api/v1/lists") {
+      return jsonResponse({
+        meta: { sydneyTime: "10:00 AM Sydney", city: "melbourne", returned: 1, total: 1 },
+        lists: [
+          {
+            id: "seed-melb-laneways",
+            city: "melbourne",
+            title: "Melbourne Laneway \u001b[31mIcons",
+            description: "Patricia + Soi 38",
+            authorHandle: "@wheresgood",
+            spotCount: 5,
+            upvotes: 16,
+            exportCount: 2,
+            collaborative: true,
+            url: "https://wheresgood.food/?list=seed-melb-laneways"
+          }
+        ]
+      });
+    }
+    if (u.pathname === "/api/v1/lists/seed-melb-laneways") {
+      return jsonResponse({
+        meta: { sydneyTime: "10:00 AM Sydney" },
+        list: {
+          id: "seed-melb-laneways",
+          city: "melbourne",
+          title: "Melbourne Laneway Icons",
+          description: "Standing coffee & noodles",
+          authorName: "wheresgood Melbourne",
+          authorHandle: "@wheresgood",
+          spotCount: 2,
+          upvotes: 16,
+          exportCount: 2,
+          collaborative: true,
+          collaboratorCount: 1,
+          venues: [
+            { id: "soi-38", name: "Soi 38", cuisine: "Malaysian & SE Asian", neighborhood: "Melbourne CBD", openLabel: "Open" }
+          ],
+          itineraryPreview: [
+            { dayNumber: 1, title: "Day 1: Melbourne CBD", stopNames: ["Soi 38"], estimatedWalkKm: 0.4 }
+          ],
+          url: "https://wheresgood.food/?list=seed-melb-laneways"
+        }
+      });
+    }
+    if (u.pathname === "/api/v1/itinerary") {
+      return jsonResponse({
+        meta: { title: "ICC Walk", cityName: "Sydney", daysCount: 1, totalSpots: 2 },
+        days: [
+          {
+            title: "Day 1: Haymarket",
+            estimatedWalkKm: 1.2,
+            stops: [
+              {
+                dayPart: "morning",
+                dayPartLabel: "Breakfast / Morning",
+                place: { name: "Edition Roasters", category: "Coffee & Brunch", neighborhood: "Haymarket" }
+              }
+            ],
+            googleMapsRouteUrl: "https://www.google.com/maps/dir/?api=1&destination=-33.8781,151.2026"
+          }
+        ],
+        markdown: "# ICC Walk"
+      });
+    }
+    return jsonResponse({ error: "unexpected route" }, 500);
+  };
+
+  const listsIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(
+    await runCli(
+      ["--api", "http://127.0.0.1:3199", "lists", "--city", "melbourne", "--collaborative", "--text"],
+      listsIo
+    ),
+    0
+  );
+  const listsUrl = new URL(requested[0]);
+  assert.equal(listsUrl.pathname, "/api/v1/lists");
+  assert.equal(listsUrl.searchParams.get("city"), "melbourne");
+  assert.equal(listsUrl.searchParams.get("collaborative"), "true");
+  assert.doesNotMatch(listsIo.getOut(), /\u001b\[/);
+  assert.match(listsIo.getOut(), /Melbourne Laneway Icons/);
+
+  const detailIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(
+    await runCli(["--api", "http://127.0.0.1:3199", "list", "seed-melb-laneways", "--text"], detailIo),
+    0
+  );
+  assert.match(detailIo.getOut(), /Soi 38/);
+
+  const itinIo = makeIo(mockFetch, { isTTY: false });
+  assert.equal(
+    await runCli(
+      ["--api", "http://127.0.0.1:3199", "itinerary", "--list", "seed-icc-walk", "--days", "2", "--max-stops", "4", "--json"],
+      itinIo
+    ),
+    0
+  );
+  const itinUrl = new URL(requested[2]);
+  assert.equal(itinUrl.pathname, "/api/v1/itinerary");
+  assert.equal(itinUrl.searchParams.get("list"), "seed-icc-walk");
+  assert.equal(itinUrl.searchParams.get("days"), "2");
+  assert.equal(itinUrl.searchParams.get("maxStops"), "4");
+  assert.equal(JSON.parse(itinIo.getOut()).meta.daysCount, 1);
+});

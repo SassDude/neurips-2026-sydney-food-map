@@ -19,6 +19,8 @@ import type {
   MeetupItem,
   SnapshotItem,
   SocialLinks,
+  SpotVoteChoice,
+  SpotVoteSummary,
   TableMatchProfile,
   TableMatchState,
   TriedEntry,
@@ -1065,9 +1067,13 @@ export function SydneyTableApp({
   }, [convex, sharedListId]);
 
   const allLists = useMemo(() => {
-    const base: UserListItem[] = convex?.isLive
-      ? [...convex.liveLists, ...cfg.seedPublicLists]
-      : [...localLists, ...cfg.seedPublicLists];
+    const rawCityLists: UserListItem[] = convex?.isLive
+      ? convex.liveLists
+      : localLists;
+    const base: UserListItem[] = [
+      ...rawCityLists.filter((l) => (l.city ?? "sydney") === activeCity),
+      ...cfg.seedPublicLists
+    ];
     if (
       convex?.isLive &&
       convex.resolvedSharedList &&
@@ -1136,7 +1142,8 @@ export function SydneyTableApp({
     localLists,
     localUpvotedIds,
     localListExportStats,
-    cfg.seedPublicLists
+    cfg.seedPublicLists,
+    activeCity
   ]);
 
   const editableLists = useMemo(
@@ -2252,6 +2259,7 @@ export function SydneyTableApp({
       }
       try {
         await convex.onCreateList({
+          city: activeCity,
           title,
           description,
           authorName,
@@ -2269,6 +2277,7 @@ export function SydneyTableApp({
     } else {
       const next: UserListItem = {
         id: `list-${Date.now()}`,
+        city: activeCity,
         title,
         description,
         authorName,
@@ -3633,6 +3642,174 @@ export function SydneyTableApp({
     setSocialSub("meetups");
     setTab("social");
   }, []);
+
+  const handleHostTableFromList = useCallback(
+    (list: UserListItem, preferredVenue?: Venue) => {
+      const lookupPools = [
+        ...venues,
+        ...datasetsByCity.sydney.venues,
+        ...datasetsByCity.melbourne.venues
+      ];
+      const byId = new Map<string, Venue>();
+      for (const v of lookupPools) {
+        if (!byId.has(v.id)) byId.set(v.id, v);
+      }
+
+      let target = preferredVenue;
+      if (!target) {
+        let bestScore = -Infinity;
+        for (const vid of list.venueIds) {
+          const candidate = byId.get(vid);
+          if (!candidate || candidate.tier === "hq" || candidate.tier === "precinct") {
+            continue;
+          }
+          const score = list.spotVotes?.[vid]?.score ?? 0;
+          if (!target || score > bestScore) {
+            target = candidate;
+            bestScore = score;
+          }
+        }
+      }
+
+      if (!target) {
+        pushToast("Add at least one Atlas restaurant to host a table.");
+        return;
+      }
+
+      const bookingMode: HostTablePreset["bookingMode"] =
+        target.deal?.platforms.includes("first_table")
+          ? "host_first_table"
+          : target.deal?.platforms.includes("eatclub")
+            ? "host_eatclub"
+            : "standard";
+
+      const mustGoCount = list.spotVotes?.[target.id]?.mustGo ?? 0;
+      const voteNote = mustGoCount > 0 ? ` (${mustGoCount} Must-Go votes)` : "";
+      const preset: HostTablePreset = {
+        venue: target,
+        title: `Group Table: ${list.title}`.slice(0, 80),
+        seats: 6,
+        bookingMode,
+        description: `Hosting from "${list.title}"${voteNote}. ${list.description}`.slice(
+          0,
+          280
+        )
+      };
+
+      setCollabModalListId(null);
+      setSelectedVenueId(null);
+      setHostTargetVenue(target);
+      setHostTablePreset(preset);
+      setSocialSub("meetups");
+      setTab("social");
+    },
+    [venues, datasetsByCity, pushToast]
+  );
+
+  const handleVoteListSpot = useCallback(
+    async ({
+      listId,
+      spotKey,
+      vote,
+      note
+    }: {
+      listId: string;
+      spotKey: string;
+      vote: SpotVoteChoice | null;
+      note?: string;
+    }) => {
+      if (convex?.isLive && !listId.startsWith("list-")) {
+        if (!convex.user) {
+          setAuthOpen(true);
+          pushToast("Sign in to vote on spots");
+          return;
+        }
+        try {
+          await convex.onVoteListSpot({ listId, spotKey, vote, note });
+          pushToast(
+            vote === "must_go"
+              ? "Voted Must-Go"
+              : vote === "maybe"
+                ? "Voted Maybe"
+                : vote === "pass"
+                  ? "Voted Pass"
+                  : "Cleared your spot vote"
+          );
+        } catch (err) {
+          pushToast(
+            err instanceof Error ? err.message : "Could not save spot vote"
+          );
+        }
+        return;
+      }
+
+      const meHandle = user?.handle || "@you";
+      const meName = user?.displayName || `${cfg.name} Diner`;
+      const deltaFor = (v?: SpotVoteChoice) =>
+        v === "must_go" ? { mg: 1, mb: 0, ps: 0 } : v === "maybe" ? { mg: 0, mb: 1, ps: 0 } : v === "pass" ? { mg: 0, mb: 0, ps: 1 } : { mg: 0, mb: 0, ps: 0 };
+
+      const updated = localLists.map((item) => {
+        if (item.id !== listId) return item;
+        const nextVotes: Record<string, SpotVoteSummary> = {
+          ...(item.spotVotes ?? {})
+        };
+        const cur = nextVotes[spotKey] ?? {
+          mustGo: 0,
+          maybe: 0,
+          pass: 0,
+          score: 0,
+          notes: []
+        };
+        const prevD = deltaFor(cur.myVote);
+        const nextD = deltaFor(vote ?? undefined);
+        const mustGo = Math.max(0, cur.mustGo - prevD.mg + nextD.mg);
+        const maybe = Math.max(0, cur.maybe - prevD.mb + nextD.mb);
+        const pass = Math.max(0, cur.pass - prevD.ps + nextD.ps);
+        const score = mustGo * 3 + maybe - pass * 2;
+        const cleanNote = note?.trim() ? note.trim().slice(0, 120) : undefined;
+        const filteredNotes = (cur.notes ?? []).filter((n) => n.handle !== meHandle);
+        if (vote && cleanNote) {
+          filteredNotes.unshift({
+            handle: meHandle,
+            displayName: meName,
+            vote,
+            note: cleanNote
+          });
+        }
+        if (mustGo + maybe + pass === 0) {
+          delete nextVotes[spotKey];
+        } else {
+          nextVotes[spotKey] = {
+            mustGo,
+            maybe,
+            pass,
+            score,
+            ...(vote ? { myVote: vote } : {}),
+            ...(vote && cleanNote ? { myNote: cleanNote } : {}),
+            notes: filteredNotes.slice(0, 8)
+          };
+        }
+        return {
+          ...item,
+          spotVotes: nextVotes,
+          lastEditedByHandle: meHandle,
+          lastEditedAtLabel: "Just now"
+        };
+      });
+      setLocalLists(updated);
+      persistUserStorage("wg_lists", updated);
+      pushToast(
+        vote === "must_go"
+          ? "Voted Must-Go"
+          : vote === "maybe"
+            ? "Voted Maybe"
+            : vote === "pass"
+              ? "Voted Pass"
+              : "Cleared your spot vote"
+      );
+    },
+    [convex, localLists, user, cfg.name, persistUserStorage, pushToast]
+  );
 
   const handleTogglePushAlerts = useCallback(async () => {
     if (!convex?.isLive) {
@@ -5034,6 +5211,7 @@ export function SydneyTableApp({
 
         {tab === "lists" && (
           <ListsView
+            city={activeCity}
             cityName={cfg.name}
             venues={venues}
             savedIds={savedIds}
@@ -5095,6 +5273,7 @@ export function SydneyTableApp({
                 try {
                   await convex.onUpdateList({
                     listId,
+                    city: activeCity,
                     title,
                     description,
                     venueIds,
@@ -5114,6 +5293,7 @@ export function SydneyTableApp({
                   item.id === listId
                     ? {
                         ...item,
+                        city: item.city ?? activeCity,
                         title,
                         description,
                         venueIds,
@@ -5193,6 +5373,7 @@ export function SydneyTableApp({
               );
             }}
             onHostTable={handleInstaHost}
+            onHostTableFromList={handleHostTableFromList}
             onViewListOnMap={(ids, custom) => {
               const listCustom = custom ?? [];
               setActiveListVenueIds(ids);
@@ -5974,7 +6155,7 @@ export function SydneyTableApp({
         onCreateListWithVenue={({ title, venueId, isPublic }) =>
           handleCreateCustomList({
             title,
-            description: "Custom Sydney shortlist.",
+            description: `Custom ${cfg.name} shortlist.`,
             venueIds: [venueId],
             isPublic
           })
@@ -6290,6 +6471,10 @@ export function SydneyTableApp({
           pushToast(`Added ${vName}`);
           return true;
         }}
+        onVoteSpot={handleVoteListSpot}
+        onHostTableFromList={handleHostTableFromList}
+        pushEnabled={Boolean(convex?.pushEnabled)}
+        onEnablePushAlerts={convex?.isLive ? handleTogglePushAlerts : undefined}
         onOpenFullEditor={(targetList) => {
           setExternalEditList(targetList);
           setTab("lists");

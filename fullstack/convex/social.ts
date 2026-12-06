@@ -1,4 +1,5 @@
 import { getAuthSessionId } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
 import {
   internalMutation,
   mutation,
@@ -13,6 +14,7 @@ import {
   CLAIMABLE_VENUE_IDS,
   cleanBoundedText,
   computeNextTableMatchState,
+  computeSpotConsensusScore,
   constantTimeStringEqual,
   generateInviteCodeHex,
   isValidSnapshotImageUrl,
@@ -23,18 +25,22 @@ import {
   sanitizeListInviteCode,
   sanitizeListPlaceSourceUrl,
   sanitizeProfileSocials,
+  sanitizeSpotVoteNote,
   validateCustomPlaces,
   validateCompanions,
   validateDishes,
   validateDistanceMeters,
   validateEmail,
   validateListAttachedVideos,
+  validateListCity,
   validateListExportFormat,
   validateResearchTrack,
   validateReviewPhotoMetadata,
   validateReviewRating,
   validateReviewVenueId,
   validateSnapshotImageUrl,
+  validateSpotKey,
+  validateSpotVote,
   validateVenueIds,
   validateWaitTier
 } from "./validation";
@@ -1808,6 +1814,133 @@ export const recordVenueIntent = mutation({
 });
 
 // Custom Public / Private & Collaborative Lists + Community Upvoting
+interface SpotVoteSummaryProjection {
+  mustGo: number;
+  maybe: number;
+  pass: number;
+  score: number;
+  myVote?: "must_go" | "maybe" | "pass";
+  myNote?: string;
+  notes?: Array<{
+    handle: string;
+    displayName: string;
+    vote: "must_go" | "maybe" | "pass";
+    note?: string;
+  }>;
+}
+
+function summarizeListSpotVotes(
+  rows: Array<{
+    spotKey: string;
+    userId: Id<"users">;
+    displayName: string;
+    handle: string;
+    vote: "must_go" | "maybe" | "pass";
+    note?: string;
+  }>,
+  viewerUserId?: Id<"users">
+): Record<string, SpotVoteSummaryProjection> {
+  const bySpot = new Map<
+    string,
+    {
+      mustGo: number;
+      maybe: number;
+      pass: number;
+      myVote?: "must_go" | "maybe" | "pass";
+      myNote?: string;
+      notes: Array<{
+        handle: string;
+        displayName: string;
+        vote: "must_go" | "maybe" | "pass";
+        note?: string;
+      }>;
+    }
+  >();
+
+  for (const r of rows) {
+    const acc = bySpot.get(r.spotKey) ?? {
+      mustGo: 0,
+      maybe: 0,
+      pass: 0,
+      notes: []
+    };
+    if (r.vote === "must_go") acc.mustGo += 1;
+    else if (r.vote === "maybe") acc.maybe += 1;
+    else acc.pass += 1;
+
+    if (viewerUserId && r.userId === viewerUserId) {
+      acc.myVote = r.vote;
+      if (r.note) acc.myNote = r.note;
+    }
+    if (acc.notes.length < 15) {
+      acc.notes.push({
+        handle: r.handle,
+        displayName: r.displayName,
+        vote: r.vote,
+        ...(r.note ? { note: r.note } : {})
+      });
+    }
+    bySpot.set(r.spotKey, acc);
+  }
+
+  const out: Record<string, SpotVoteSummaryProjection> = {};
+  for (const [spotKey, acc] of bySpot.entries()) {
+    out[spotKey] = {
+      mustGo: acc.mustGo,
+      maybe: acc.maybe,
+      pass: acc.pass,
+      score: computeSpotConsensusScore(acc),
+      ...(acc.myVote ? { myVote: acc.myVote } : {}),
+      ...(acc.myNote ? { myNote: acc.myNote } : {}),
+      ...(acc.notes.length > 0 ? { notes: acc.notes } : {})
+    };
+  }
+  return out;
+}
+
+async function notifyListCoEditors(
+  ctx: MutationCtx,
+  doc: { _id: Id<"userLists">; userId?: Id<"users"> },
+  actorUserId: Id<"users">,
+  title: string,
+  body: string,
+  tag: string
+): Promise<void> {
+  try {
+    const collabRows = await ctx.db
+      .query("listCollaborators")
+      .withIndex("by_listId", (q) => q.eq("listId", doc._id))
+      .take(MAX_COLLABORATORS_PER_LIST);
+
+    const recipients: Id<"users">[] = [];
+    const seen = new Set<string>();
+    const addRecipient = (uid: Id<"users"> | undefined) => {
+      if (!uid || uid === actorUserId) return;
+      const key = String(uid);
+      if (seen.has(key) || recipients.length >= 25) return;
+      seen.add(key);
+      recipients.push(uid);
+    };
+
+    addRecipient(doc.userId);
+    for (const c of collabRows) {
+      addRecipient(c.userId);
+    }
+
+    if (recipients.length === 0) return;
+
+    await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUsers, {
+      userIds: recipients,
+      title: title.slice(0, 100),
+      body: body.slice(0, 240),
+      url: `/?tab=lists&list=${encodeURIComponent(doc._id)}`,
+      tag: tag.slice(0, 64)
+    });
+  } catch {
+    // Non-fatal: collaborative push notification failures must not break list edits
+  }
+}
+
 export const listCustomLists = query({
   args: {},
   handler: async (ctx) => {
@@ -1883,8 +2016,15 @@ export const listCustomLists = query({
           .take(MAX_COLLABORATORS_PER_LIST);
         const collaborators = formatCollaborators(collabRows);
 
+        const voteRows = await ctx.db
+          .query("listSpotVotes")
+          .withIndex("by_list", (q) => q.eq("listId", l._id))
+          .take(500);
+        const spotVotes = summarizeListSpotVotes(voteRows, userId ?? undefined);
+
         return {
           id: l._id,
+          city: validateListCity(l.city),
           title: l.title,
           description: l.description,
           authorName: l.authorName,
@@ -1903,6 +2043,7 @@ export const listCustomLists = query({
           collaborative,
           ...(isOwner && l.inviteCode ? { inviteCode: l.inviteCode } : {}),
           ...(collaborators.length > 0 ? { collaborators } : {}),
+          ...(Object.keys(spotVotes).length > 0 ? { spotVotes } : {}),
           ...(l.lastEditedByHandle
             ? { lastEditedByHandle: l.lastEditedByHandle }
             : {}),
@@ -1951,8 +2092,15 @@ export const getPublicListById = query({
       .take(MAX_COLLABORATORS_PER_LIST);
     const collaborators = formatCollaborators(collabRows);
 
+    const voteRows = await ctx.db
+      .query("listSpotVotes")
+      .withIndex("by_list", (q) => q.eq("listId", doc._id))
+      .take(500);
+    const spotVotes = summarizeListSpotVotes(voteRows, undefined);
+
     return {
       id: doc._id,
+      city: validateListCity(doc.city),
       title: doc.title,
       description: doc.description,
       authorName: doc.authorName,
@@ -1962,6 +2110,7 @@ export const getPublicListById = query({
       attachedVideos: cleanedAttachedVideos,
       collaborative: Boolean(doc.collaborative),
       collaborators,
+      ...(Object.keys(spotVotes).length > 0 ? { spotVotes } : {}),
       isPublic: true,
       ...(doc.lastEditedByHandle
         ? { lastEditedByHandle: doc.lastEditedByHandle }
@@ -1984,6 +2133,70 @@ export const getPublicListById = query({
           }
         : {})
     };
+  }
+});
+
+/** Unauthenticated-safe public list directory projection for Agent API / MCP / CLI. */
+export const listPublicLists = query({
+  args: {
+    city: v.optional(v.string()),
+    limit: v.optional(v.number())
+  },
+  handler: async (ctx, args) => {
+    const publicRows = await ctx.db
+      .query("userLists")
+      .withIndex("by_public", (q) => q.eq("isPublic", true))
+      .order("desc")
+      .take(100);
+
+    const filterCity = args.city ? validateListCity(args.city) : undefined;
+    const cap = Math.min(100, Math.max(1, Math.floor(args.limit ?? 50)));
+
+    const filtered = publicRows
+      .filter((doc) =>
+        filterCity ? validateListCity(doc.city) === filterCity : true
+      )
+      .slice(0, cap);
+
+    return await Promise.all(
+      filtered.map(async (doc) => {
+        const cleanedCustomPlaces = sanitizeStoredCustomPlaces(doc.customPlaces);
+        const cleanedAttachedVideos = sanitizeStoredAttachedVideos(
+          doc.attachedVideos
+        );
+        const exportCountRow = await ctx.db
+          .query("listExportCounts")
+          .withIndex("by_listKey", (q) => q.eq("listKey", doc._id))
+          .unique();
+        const collabRows = await ctx.db
+          .query("listCollaborators")
+          .withIndex("by_listId", (q) => q.eq("listId", doc._id))
+          .take(MAX_COLLABORATORS_PER_LIST);
+
+        return {
+          id: doc._id,
+          city: validateListCity(doc.city),
+          title: doc.title,
+          description: doc.description,
+          authorName: doc.authorName,
+          authorHandle: doc.authorHandle,
+          venueIds: doc.venueIds,
+          ...(cleanedCustomPlaces.length > 0
+            ? { customPlaces: cleanedCustomPlaces }
+            : {}),
+          ...(cleanedAttachedVideos.length > 0
+            ? { attachedVideos: cleanedAttachedVideos }
+            : {}),
+          isPublic: true,
+          collaborative: Boolean(doc.collaborative),
+          collaboratorCount: collabRows.length,
+          upvotes: doc.upvoteCount,
+          exportCount: exportCountRow?.exportCount ?? doc.exportCount ?? 0,
+          createdAt: doc.createdAt,
+          createdAtLabel: formatShortAuDate(doc.createdAt)
+        };
+      })
+    );
   }
 });
 
@@ -2025,6 +2238,7 @@ export const toggleVenueInList = mutation({
 
 export const createUserList = mutation({
   args: {
+    city: v.optional(v.string()),
     title: v.string(),
     description: v.string(),
     authorName: v.optional(v.string()),
@@ -2042,6 +2256,7 @@ export const createUserList = mutation({
     }
     const identity = await getServerAuthorIdentity(ctx, userId);
 
+    const city = validateListCity(args.city);
     const title = cleanBoundedText(args.title, 80, "List title");
     const description = args.description
       ? cleanBoundedText(args.description, 280, "List description", 0)
@@ -2068,6 +2283,7 @@ export const createUserList = mutation({
     const now = Date.now();
     return await ctx.db.insert("userLists", {
       userId,
+      city,
       authorName: identity.displayName,
       authorHandle: identity.handle,
       title,
@@ -2091,6 +2307,7 @@ export const createUserList = mutation({
 export const updateUserList = mutation({
   args: {
     listId: v.id("userLists"),
+    city: v.optional(v.string()),
     title: v.string(),
     description: v.string(),
     venueIds: v.array(v.string()),
@@ -2125,6 +2342,10 @@ export const updateUserList = mutation({
     }
 
     const identity = await getServerAuthorIdentity(ctx, userId);
+    const city =
+      args.city !== undefined
+        ? validateListCity(args.city)
+        : validateListCity(doc.city);
     const title = cleanBoundedText(args.title, 80, "List title");
     const description = args.description
       ? cleanBoundedText(args.description, 280, "List description", 0)
@@ -2146,6 +2367,7 @@ export const updateUserList = mutation({
       : Boolean(doc.collaborative);
 
     await ctx.db.patch(args.listId, {
+      city,
       title,
       description,
       venueIds,
@@ -2249,10 +2471,129 @@ export const addSpotToCollaborativeList = mutation({
       lastEditedAt: Date.now()
     });
 
+    const addedLabel =
+      args.customPlace?.name || args.venueId?.trim() || "a new spot";
+    await notifyListCoEditors(
+      ctx,
+      doc,
+      userId,
+      `${identity.displayName} added to "${doc.title}"`,
+      `${addedLabel} is now on your collaborative list.`,
+      `list-edit-${doc._id}`
+    );
+
     return {
       added: true,
       spotCount: nextVenueIds.length + nextCustomPlaces.length
     };
+  }
+});
+
+export const voteListSpot = mutation({
+  args: {
+    listId: v.id("userLists"),
+    spotKey: v.string(),
+    vote: v.union(
+      v.literal("must_go"),
+      v.literal("maybe"),
+      v.literal("pass"),
+      v.null()
+    ),
+    note: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!userId) {
+      throw new Error("Sign in to vote on collaborative list spots.");
+    }
+    const doc = await ctx.db.get(args.listId);
+    if (!doc) {
+      throw new Error("List not found.");
+    }
+
+    const isOwner = doc.userId === userId;
+    if (!isOwner) {
+      if (!doc.collaborative) {
+        throw new Error("Co-editing is disabled for this list.");
+      }
+      const collabRow = await ctx.db
+        .query("listCollaborators")
+        .withIndex("by_list_user", (q) =>
+          q.eq("listId", args.listId).eq("userId", userId)
+        )
+        .unique();
+      if (!collabRow) {
+        throw new Error("Only the owner or joined co-editors can vote on spots.");
+      }
+    }
+
+    const spotKey = validateSpotKey(args.spotKey);
+    const inList =
+      doc.venueIds.includes(spotKey) ||
+      (doc.customPlaces ?? []).some((p) => p.id === spotKey);
+    if (!inList) {
+      throw new Error("Spot is not present in this list.");
+    }
+
+    const existing = await ctx.db
+      .query("listSpotVotes")
+      .withIndex("by_list_spot_user", (q) =>
+        q.eq("listId", args.listId).eq("spotKey", spotKey).eq("userId", userId)
+      )
+      .unique();
+
+    if (args.vote === null) {
+      if (existing) {
+        await ctx.db.delete(existing._id);
+      }
+      return { removed: true };
+    }
+
+    const vote = validateSpotVote(args.vote);
+    const note = sanitizeSpotVoteNote(args.note);
+    const identity = await getServerAuthorIdentity(ctx, userId);
+    const now = Date.now();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        displayName: identity.displayName,
+        handle: identity.handle,
+        vote,
+        note,
+        updatedAt: now
+      });
+    } else {
+      const existingRows = await ctx.db
+        .query("listSpotVotes")
+        .withIndex("by_list", (q) => q.eq("listId", args.listId))
+        .take(501);
+      if (existingRows.length >= 500) {
+        throw new Error("Spot vote limit reached (500 votes per list).");
+      }
+      await ctx.db.insert("listSpotVotes", {
+        listId: args.listId,
+        spotKey,
+        userId,
+        displayName: identity.displayName,
+        handle: identity.handle,
+        vote,
+        note,
+        updatedAt: now
+      });
+    }
+
+    if (vote === "must_go") {
+      await notifyListCoEditors(
+        ctx,
+        doc,
+        userId,
+        `Must-Go vote in "${doc.title}"`,
+        `${identity.displayName} voted Must-Go on ${spotKey}${note ? `: "${note}"` : ""}.`,
+        `list-vote-${doc._id}`
+      );
+    }
+
+    return { saved: true, vote };
   }
 });
 
@@ -2352,6 +2693,15 @@ export const joinCollaborativeList = mutation({
       joinedAt: Date.now()
     });
 
+    await notifyListCoEditors(
+      ctx,
+      doc,
+      userId,
+      `New co-editor on "${doc.title}"`,
+      `${identity.displayName} (${identity.handle}) joined your collaborative list.`,
+      `list-join-${doc._id}`
+    );
+
     return { joined: true, listTitle: doc.title };
   }
 });
@@ -2426,6 +2776,14 @@ export const deleteUserList = mutation({
       .withIndex("by_listId", (q) => q.eq("listId", args.listId))
       .take(100);
     for (const row of collabs) {
+      await ctx.db.delete(row._id);
+    }
+
+    const spotVotes = await ctx.db
+      .query("listSpotVotes")
+      .withIndex("by_list", (q) => q.eq("listId", args.listId))
+      .take(500);
+    for (const row of spotVotes) {
       await ctx.db.delete(row._id);
     }
 

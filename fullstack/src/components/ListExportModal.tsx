@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import type { CitySlug } from "@/lib/cities";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import type {
   ListExportFormat,
@@ -48,6 +49,7 @@ function triggerTextDownload(
 
 export function ListExportModal({
   list,
+  city = "sydney",
   venues,
   exportHistory,
   calendarEvents = [],
@@ -57,6 +59,7 @@ export function ListExportModal({
   onExportTracked
 }: {
   list: UserListItem | null;
+  city?: CitySlug;
   venues: Venue[];
   exportHistory: ListExportLogEntry[];
   calendarEvents?: CalendarBusyEvent[];
@@ -119,14 +122,17 @@ export function ListExportModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [list, onClose]);
 
+  const effectiveCity: CitySlug = list?.city ?? city;
+
   const itineraryDays = useMemo(() => {
     if (exportBundle.places.length === 0) return [];
     return buildDayByDayItinerary(exportBundle.places, venueMetaMap, {
+      city: effectiveCity,
       maxDays,
       maxStopsPerDay: 5,
       calendarEvents
     });
-  }, [exportBundle.places, venueMetaMap, maxDays, calendarEvents]);
+  }, [exportBundle.places, venueMetaMap, effectiveCity, maxDays, calendarEvents]);
 
   const routeInfo = useMemo(
     () => buildGoogleMapsRouteUrl(exportBundle.places),
@@ -192,7 +198,12 @@ export function ListExportModal({
 
   const handleDownloadItineraryKml = () => {
     if (places.length === 0 || itineraryDays.length === 0) return;
-    const kml = buildItineraryKml(list.title, list.authorHandle, itineraryDays);
+    const kml = buildItineraryKml(
+      list.title,
+      list.authorHandle,
+      itineraryDays,
+      effectiveCity
+    );
     const base = sanitizeExportFilename(list.title, "kml").replace(/\.kml$/, "");
     const filename = `${base}-itinerary.kml`;
     triggerTextDownload(
@@ -208,7 +219,7 @@ export function ListExportModal({
 
   const handleCopyItineraryText = async () => {
     if (places.length === 0 || itineraryDays.length === 0) return;
-    const md = buildItineraryMarkdown(list.title, itineraryDays);
+    const md = buildItineraryMarkdown(list.title, itineraryDays, effectiveCity);
     try {
       await navigator.clipboard.writeText(md);
       setStatusMsg(

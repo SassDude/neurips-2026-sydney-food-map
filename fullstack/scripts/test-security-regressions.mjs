@@ -149,12 +149,14 @@ import {
   buildItineraryKml,
   buildItineraryMarkdown
 } from "../src/lib/itinerary.ts";
+import { isRelevantVenueVideoTitle } from "../src/lib/media-relevance.ts";
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
   computeMeetupDeltaForTransition,
   computeNextTableMatchState,
+  computeSpotConsensusScore,
   constantTimeStringEqual,
   createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
@@ -179,6 +181,7 @@ import {
   sanitizeListPlaceSourceUrl,
   sanitizePasswordFlowParams,
   sanitizeProfileSocials,
+  sanitizeSpotVoteNote,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
   validateCustomPlaces,
@@ -187,6 +190,7 @@ import {
   validateDistanceMeters,
   validateEmail,
   validateListAttachedVideos,
+  validateListCity,
   validateListExportFormat,
   validatePushSubscription,
   validateResearchTrack,
@@ -195,6 +199,8 @@ import {
   validateReviewVenueId,
   validateSeatsTotal,
   validateSnapshotImageUrl,
+  validateSpotKey,
+  validateSpotVote,
   validateStartsAtIso,
   validateVenueIds,
   validateWaitTier,
@@ -5877,7 +5883,10 @@ test("List ownership guards, Watch swipe controls, and scheduled Shorts workflow
   assert.match(wfSrc, /^permissions:\s*\{\}/m);
   assert.match(wfSrc, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
   assert.match(wfSrc, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
-  assert.match(wfSrc, /seed-top-videos\.mjs/);
+  assert.match(wfSrc, /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/);
+  assert.match(wfSrc, /--experimental-strip-types\s+fullstack\/scripts\/seed-top-videos\.mjs/);
+  assert.match(wfSrc, /--city\s+all/);
+  assert.match(wfSrc, /melbourne_enriched_media\.json/);
 });
 
 test("Collaborative group lists enforce invite validation, constant-time compare, owner-only controls, and zero PII leaks", () => {
@@ -6444,4 +6453,162 @@ test("storage-ownership.ts, SydneyTableApp.tsx, and ConvexBridge.tsx isolate off
     bridgeSrc,
     /<VenueIntentsProbe\s*\n\s*authenticated=\{effectiveAuthenticated\}/
   );
+});
+
+test("Stage 2 collab voting validators, Melbourne itinerary parity, media relevance & JSON parity hold", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const repoRoot = path.resolve(fullstackDir, "..");
+
+  // 1. Validators for spot votes & multi-city seed list parity
+  assert.equal(validateSpotVote("must_go"), "must_go");
+  assert.equal(validateSpotVote("maybe"), "maybe");
+  assert.equal(validateSpotVote("pass"), "pass");
+  assert.throws(() => validateSpotVote("bogus"), /Spot vote must be/i);
+  assert.equal(validateSpotKey(" bistecca "), "bistecca");
+  assert.throws(() => validateSpotKey(""), /spotKey must be at least 1 character/i);
+  assert.equal(sanitizeSpotVoteNote("  Great   for 6+ people\n"), "Great for 6+ people");
+  assert.equal(sanitizeSpotVoteNote("   "), undefined);
+  assert.equal(computeSpotConsensusScore({ mustGo: 2, maybe: 1, pass: 1 }), 5);
+  assert.equal(validateListCity("melbourne"), "melbourne");
+  assert.equal(validateListCity(undefined), "sydney");
+
+  for (const seed of SEED_PUBLIC_LISTS) {
+    assert.ok(
+      KNOWN_SEED_LIST_KEYS.has(seed.id),
+      `KNOWN_SEED_LIST_KEYS must include ${seed.id}`
+    );
+  }
+  assert.ok(KNOWN_SEED_LIST_KEYS.has("seed-melb-laneways"));
+  assert.ok(KNOWN_SEED_LIST_KEYS.has("seed-melb-fitzroy-crawl"));
+
+  // 2. Social backend collab vote + public list safety + Web Push + toggleVenueInList invariants
+  const schemaSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "schema.ts"),
+    "utf8"
+  );
+  const socialSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "social.ts"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+
+  assert.match(schemaSrc, /listSpotVotes:\s*defineTable\(/);
+  assert.match(schemaSrc, /by_list_spot_user/);
+
+  const voteFnMatch = socialSrc.match(
+    /export const voteListSpot = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(voteFnMatch, "voteListSpot mutation must exist");
+  assert.match(voteFnMatch[1], /getActiveAuthUserId/);
+  assert.match(voteFnMatch[1], /Only the owner or joined co-editors can vote on spots/);
+  assert.match(voteFnMatch[1], /Spot is not present in this list/);
+  assert.match(voteFnMatch[1], /notifyListCoEditors\(/);
+
+  assert.match(socialSrc, /internal\.pushActions\.sendPushToUsers/);
+  assert.match(socialSrc, /uid === actorUserId/);
+
+  const pubListsMatch = socialSrc.match(
+    /export const listPublicLists = query\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(pubListsMatch, "listPublicLists query must exist");
+  assert.match(pubListsMatch[1], /withIndex\("by_public"/);
+  assert.doesNotMatch(pubListsMatch[1], /inviteCode:\s*doc\.inviteCode/);
+  assert.doesNotMatch(pubListsMatch[1], /userId:\s*doc\.userId/);
+
+  const delFnMatch = socialSrc.match(
+    /export const deleteUserList = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(delFnMatch);
+  assert.match(delFnMatch[1], /listSpotVotes/);
+
+  // Ensure legacy invariants stay untouched
+  const toggleFnMatch = socialSrc.match(
+    /export const toggleVenueInList = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(toggleFnMatch);
+  assert.match(toggleFnMatch[1], /list\.userId\s*!==\s*userId/);
+  assert.match(toggleFnMatch[1], /100/);
+  assert.doesNotMatch(bridgeSrc, /recordClickEvent/);
+
+  // 3. Melbourne itinerary clustering, Markdown & KML
+  const melbPlaces = [
+    {
+      id: "lune-fitzroy",
+      name: "Lune Croissanterie",
+      category: "Bakery & Croissants",
+      neighborhood: "Fitzroy",
+      address: "119 Rose St, Fitzroy VIC",
+      lat: -37.79808,
+      lng: 144.97932,
+      note: "Twice-baked almond croissant",
+      googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=-37.79808,144.97932",
+      directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=-37.79808,144.97932"
+    },
+    {
+      id: "soi-38",
+      name: "Soi 38",
+      category: "Malaysian & SE Asian",
+      neighborhood: "Melbourne CBD",
+      address: "38 McIlwraith Pl, Melbourne VIC",
+      lat: -37.81302,
+      lng: 144.97223,
+      note: "Boat noodles",
+      googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=-37.81302,144.97223",
+      directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=-37.81302,144.97223"
+    }
+  ];
+  const melbMeta = new Map([
+    ["lune-fitzroy", { cuisine: "Bakery & Croissants", walk_min: 18 }],
+    ["soi-38", { cuisine: "Malaysian & SE Asian", walk_min: 9 }]
+  ]);
+  const melbDays = buildDayByDayItinerary(melbPlaces, melbMeta, {
+    city: "melbourne",
+    maxDays: 2
+  });
+  assert.ok(melbDays.length >= 1);
+  const melbMd = buildItineraryMarkdown("Melbourne Crawl", melbDays, "melbourne");
+  assert.match(melbMd, /Melbourne Day-by-Day Food Itinerary/);
+  assert.match(melbMd, /from CBD/);
+  assert.doesNotMatch(melbMd, /ICC Sydney/);
+  const melbKml = buildItineraryKml("Melbourne Crawl", "@tester", melbDays, "melbourne");
+  assert.doesNotMatch(melbKml, /ICC Sydney/);
+
+  // 4. Shared media relevance negative & cross-city filter
+  assert.equal(
+    isRelevantVenueVideoTitle("Bistecca Sydney Steakhouse Review #shorts", "Bistecca", "Sydney CBD", "Sydney"),
+    true
+  );
+  assert.equal(
+    isRelevantVenueVideoTitle("Patricia Coffee Brewers Melbourne #coffee", "Patricia Coffee Brewers", "Melbourne CBD", "Melbourne"),
+    true
+  );
+  assert.equal(
+    isRelevantVenueVideoTitle("Love Florian Cafe? You'll Love Florian Homewares #shorts", "Florian Eatery", "Carlton", "Melbourne"),
+    false
+  );
+  assert.equal(
+    isRelevantVenueVideoTitle("Where to eat post 10pm in Sydney #sydneyfoodie", "Yang Thai", "Melbourne CBD", "Melbourne"),
+    false
+  );
+  assert.equal(
+    isRelevantVenueVideoTitle("Bistecca Official Music Video ft. DJ", "Bistecca", "Sydney CBD", "Sydney"),
+    false
+  );
+  assert.equal(
+    isRelevantVenueVideoTitle("Minecraft Gameplay Bistro Build Episode 4", "Bistro", "CBD", "Sydney"),
+    false
+  );
+
+  // 5. Enriched JSON parity between root/data and fullstack/data
+  for (const rel of ["enriched_media_and_events.json", "melbourne_enriched_media.json"]) {
+    const fsBytes = fs.readFileSync(path.join(fullstackDir, "data", rel), "utf8");
+    const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
+    assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
+  }
 });

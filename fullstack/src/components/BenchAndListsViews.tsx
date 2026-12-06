@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { CitySlug } from "@/lib/cities";
 import type {
   ListAttachedVideo,
   ListCustomPlace,
@@ -315,6 +316,7 @@ export function BenchView({
 }
 
 export function ListsView({
+  city = "sydney",
   cityName = "Sydney",
   venues,
   savedIds,
@@ -352,6 +354,7 @@ export function ListsView({
   onOpenVenue,
   onOpenCustomPlace,
   onHostTable,
+  onHostTableFromList,
   onViewListOnMap,
   onViewAllVisitedOnMap,
   userDisplayName,
@@ -364,6 +367,7 @@ export function ListsView({
   externalEditList,
   onConsumeExternalEdit
 }: {
+  city?: CitySlug;
   cityName?: string;
   venues: Venue[];
   savedIds: Set<string>;
@@ -442,6 +446,7 @@ export function ListsView({
   onOpenVenue: (v: Venue) => void;
   onOpenCustomPlace?: (place: ListCustomPlace, authorName: string) => void;
   onHostTable?: (v: Venue) => void;
+  onHostTableFromList?: (list: UserListItem, preferredVenue?: Venue) => void;
   onViewListOnMap: (
     venueIds: string[],
     customPlaces?: ListCustomPlace[]
@@ -626,9 +631,10 @@ export function ListsView({
     );
     return {
       id: "saved-want-to-try",
+      city,
       title: "Saved Want-to-Try",
-      description: "Your saved Sydney spots from wheresgood.food.",
-      authorName: userDisplayName || "Sydney Diner",
+      description: `Your saved ${cityName} spots from wheresgood.food.`,
+      authorName: userDisplayName || `${cityName} Diner`,
       authorHandle: "@you",
       venueIds: Array.from(savedIds),
       isPublic: false,
@@ -642,7 +648,7 @@ export function ListsView({
           }
         : {})
     };
-  }, [savedIds, userDisplayName, exportHistory]);
+  }, [savedIds, userDisplayName, exportHistory, city, cityName]);
 
   const exportTarget =
     exportTargetId === "saved-want-to-try"
@@ -719,14 +725,14 @@ export function ListsView({
       return;
     }
     const ok = await onCreateList({
-      title: "Would Go Again · Sydney",
+      title: `Would Go Again · ${cityName}`,
       description: "Restaurants I visited and definitely want to revisit.",
       venueIds: venueIdsToAdd,
       isPublic: false
     });
     if (ok !== false) {
       setCrewBusyMsg(
-        `Created private list "Would Go Again · Sydney" (${venueIdsToAdd.length} spot${venueIdsToAdd.length === 1 ? "" : "s"}).`
+        `Created private list "Would Go Again · ${cityName}" (${venueIdsToAdd.length} spot${venueIdsToAdd.length === 1 ? "" : "s"}).`
       );
       setListPickerVenueId(null);
     }
@@ -1040,6 +1046,7 @@ export function ListsView({
 
       {builderSession && (
         <ListBuilder
+          city={city}
           venues={venues}
           savedIds={savedIds}
           triedMap={triedMap}
@@ -1819,6 +1826,23 @@ export function ListsView({
             const canEdit = Boolean(list.canEdit ?? isOwned);
             const collabCount = list.collaborators?.length ?? 0;
             const isTrending = trendingIds.has(list.id);
+            const hasAtlasVenue = list.venueIds.some((id) => venueMap.has(id));
+            let topConsensusPick: { name: string; score: number } | null = null;
+            if (list.spotVotes) {
+              for (const [spotKey, summary] of Object.entries(list.spotVotes)) {
+                if (
+                  summary.score > 0 &&
+                  (!topConsensusPick || summary.score > topConsensusPick.score)
+                ) {
+                  const spotName =
+                    venueMap.get(spotKey)?.name ||
+                    customList.find((c) => c.id === spotKey)?.name;
+                  if (spotName) {
+                    topConsensusPick = { name: spotName, score: summary.score };
+                  }
+                }
+              }
+            }
             const attachedCount = list.attachedVideos?.length ?? 0;
             const atlasVideoCount = list.venueIds.reduce((acc, vid) => {
               const v = venueMap.get(vid);
@@ -1861,6 +1885,11 @@ export function ListsView({
                       {list.collaborative && (
                         <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 tabular">
                           👥 Collab{collabCount > 0 ? ` (${collabCount + 1})` : ""}
+                        </span>
+                      )}
+                      {topConsensusPick && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 tabular">
+                          ★ Top Pick: {topConsensusPick.name} (+{topConsensusPick.score})
                         </span>
                       )}
                       {isTrending && (
@@ -1994,6 +2023,15 @@ export function ListsView({
                       Collaborate
                     </button>
                   )}
+                  {onHostTableFromList && hasAtlasVenue && (
+                    <button
+                      type="button"
+                      onClick={() => onHostTableFromList(list)}
+                      className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-2.5 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                    >
+                      Host Table
+                    </button>
+                  )}
                   {canEdit && (
                     <button
                       type="button"
@@ -2063,6 +2101,7 @@ export function ListsView({
 
       <ListExportModal
         list={exportTarget}
+        city={city}
         venues={venues}
         exportHistory={exportHistory}
         calendarEvents={calendarEvents}

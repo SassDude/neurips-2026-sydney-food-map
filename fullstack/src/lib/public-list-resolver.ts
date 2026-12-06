@@ -1,3 +1,4 @@
+import type { CitySlug } from "./cities";
 import { getSeedPublicList } from "./seed-lists";
 import { readStreamTextBounded } from "./ssrf";
 import type {
@@ -9,6 +10,7 @@ import { normalizeConvexUrl } from "./url-safety";
 
 export interface SharedPublicListSummary {
   id: string;
+  city?: CitySlug;
   title: string;
   description: string;
   authorName: string;
@@ -34,6 +36,7 @@ export async function resolvePublicListForShare(
   if (seed) {
     return {
       id: seed.id,
+      city: seed.city,
       title: seed.title,
       description: seed.description,
       authorName: seed.authorName,

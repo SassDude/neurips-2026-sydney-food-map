@@ -635,6 +635,25 @@ export interface ListCollaborator {
   joinedAtLabel: string;
 }
 
+export type SpotVoteChoice = "must_go" | "maybe" | "pass";
+
+export interface SpotVoteNote {
+  handle: string;
+  displayName: string;
+  vote: SpotVoteChoice;
+  note?: string;
+}
+
+export interface SpotVoteSummary {
+  mustGo: number;
+  maybe: number;
+  pass: number;
+  score: number;
+  myVote?: SpotVoteChoice;
+  myNote?: string;
+  notes?: SpotVoteNote[];
+}
+
 export interface UserListItem {
   id: string;
   city?: CitySlug;
@@ -652,6 +671,7 @@ export interface UserListItem {
   collaborative?: boolean;
   inviteCode?: string;
   collaborators?: ListCollaborator[];
+  spotVotes?: Record<string, SpotVoteSummary>;
   lastEditedByHandle?: string;
   lastEditedAtLabel?: string;
   upvotes: number;

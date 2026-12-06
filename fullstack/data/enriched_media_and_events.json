@@ -1275,14 +1275,6 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/ToMWOW9PJME",
           "thumbnailUrl": "https://i.ytimg.com/vi/ToMWOW9PJME/hqdefault.jpg",
           "isShort": true
-        },
-        {
-          "videoId": "y997S6hon4A",
-          "title": "MASSIVE Birthday FEAST at Hubert Sydney + MUST TRY Taco Rice in Kirribilli! VLOGMAS 2022 EP. 4",
-          "author": "Janice Fung",
-          "url": "https://www.youtube.com/watch?v=y997S6hon4A",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/y997S6hon4A",
-          "thumbnailUrl": "https://i.ytimg.com/vi/y997S6hon4A/hqdefault.jpg"
         }
       ],
       "booking_provider": "SevenRooms",
@@ -2123,24 +2115,7 @@
         "gluten_free",
         "walk_in"
       ],
-      "youtube_videos": [
-        {
-          "videoId": "mP6WCssWt0I",
-          "title": "I Tried The BEST Gelato In Sydney",
-          "author": "Wekty",
-          "url": "https://www.youtube.com/watch?v=mP6WCssWt0I",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/mP6WCssWt0I",
-          "thumbnailUrl": "https://i.ytimg.com/vi/mP6WCssWt0I/hqdefault.jpg"
-        },
-        {
-          "videoId": "jdIPjUgZso4",
-          "title": "🇮🇹 I Came From Rome to Judge Sydney’s Most Famous Gelato 🍦",
-          "author": "FullFil",
-          "url": "https://www.youtube.com/watch?v=jdIPjUgZso4",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/jdIPjUgZso4",
-          "thumbnailUrl": "https://i.ytimg.com/vi/jdIPjUgZso4/hqdefault.jpg"
-        }
-      ]
+      "youtube_videos": []
     },
     "pellegrino-2000": {
       "instagram_handle": "pellegrinos2000",
@@ -2304,16 +2279,7 @@
           "dateLabel": "Verified Dec 2026"
         }
       ],
-      "youtube_videos": [
-        {
-          "videoId": "fzjjSNly-z8",
-          "title": "CROISSANT REVIEW DAY 119Lune Croissanterie | Brisbane/Melbourne 🇦🇺 | $5.49 CAD (full on IG)",
-          "author": "CHEF ROMAIN AVRIL",
-          "url": "https://www.youtube.com/watch?v=fzjjSNly-z8",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/fzjjSNly-z8",
-          "thumbnailUrl": "https://i.ytimg.com/vi/fzjjSNly-z8/hqdefault.jpg"
-        }
-      ]
+      "youtube_videos": []
     },
     "loulou-boulangerie": {
       "instagram_handle": "loulou.sydney",
@@ -2903,14 +2869,6 @@
           "url": "https://www.youtube.com/watch?v=Mc8Rkn1TqkU",
           "embedUrl": "https://www.youtube-nocookie.com/embed/Mc8Rkn1TqkU",
           "thumbnailUrl": "https://i.ytimg.com/vi/Mc8Rkn1TqkU/hqdefault.jpg"
-        },
-        {
-          "videoId": "EX1SuvfUTDg",
-          "title": "TRADITIONAL ISAN FOOD IN HAYMARKET #sydneyeats #restaurantsinsydney #isanfood #thaifood #mukbang",
-          "author": "Sita Li",
-          "url": "https://www.youtube.com/watch?v=EX1SuvfUTDg",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/EX1SuvfUTDg",
-          "thumbnailUrl": "https://i.ytimg.com/vi/EX1SuvfUTDg/hqdefault.jpg"
         }
       ],
       "booking_provider": "Chat Thai",
@@ -3725,16 +3683,7 @@
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [],
-      "youtube_videos": [
-        {
-          "videoId": "e_Zxi3wIHLs",
-          "title": "Trying Australia’s Best Bingsu! 😨 📍Homm Dessert #bingsu #sydney #foodreview #sydneyeats #dessert",
-          "author": "LifestyleandVlog",
-          "url": "https://www.youtube.com/watch?v=e_Zxi3wIHLs",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/e_Zxi3wIHLs",
-          "thumbnailUrl": "https://i.ytimg.com/vi/e_Zxi3wIHLs/hqdefault.jpg"
-        }
-      ]
+      "youtube_videos": []
     },
     "anita-gelato": {
       "instagram_handle": "anita_gelato_australia",

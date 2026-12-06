@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CITY_CONFIGS, normalizeCitySlug, type CitySlug } from "@/lib/cities";
+import { isRelevantVenueVideoTitle } from "@/lib/media-relevance";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readStreamTextBounded } from "@/lib/ssrf";
 import type {
@@ -280,7 +281,6 @@ async function fetchYouTubeVideosForVenue(
     addCandidate(id, false);
   }
 
-  const matchTokens = buildVenueMatchTokens(canonicalName);
   const videos: VenueYouTubeVideo[] = [];
   const seenTitles = new Set<string>();
 
@@ -309,7 +309,9 @@ async function fetchYouTubeVideosForVenue(
       const title = (meta.title || "").trim();
       const low = title.toLowerCase();
       if (!title || seenTitles.has(low)) continue;
-      if (matchTokens.some((tok) => low.includes(tok))) {
+      if (
+        isRelevantVenueVideoTitle(title, canonicalName, neighborhood, cityName)
+      ) {
         const embedUrl = `https://www.youtube-nocookie.com/embed/${cand.videoId}`;
         if (!isSafeEmbedUrl(embedUrl)) continue;
         seenTitles.add(low);
