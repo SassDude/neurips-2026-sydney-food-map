@@ -50,10 +50,12 @@ export function CommandFilterBar({
     (filters.source !== "all" ? 1 : 0) +
     (filters.creator !== "all" ? 1 : 0) +
     (filters.dietary !== "all" ? 1 : 0) +
+    (filters.benchTier !== "all" ? 1 : 0) +
     (filters.hot30dOnly ? 1 : 0) +
     (filters.dealsOnly ? 1 : 0) +
     (filters.openNowOnly ? 1 : 0) +
-    (filters.savedOnly ? 1 : 0);
+    (filters.savedOnly ? 1 : 0) +
+    (filters.triedOnly ? 1 : 0);
 
   const hasAnyFilter =
     Boolean(filters.search) ||
@@ -68,6 +70,7 @@ export function CommandFilterBar({
       source: "all",
       creator: "all",
       dietary: "all",
+      benchTier: "all",
       maxDistanceKm: null,
       minRating: 0,
       minSentiment: 0,
@@ -76,8 +79,14 @@ export function CommandFilterBar({
       dealsOnly: false,
       openOnly: true,
       openNowOnly: false,
-      savedOnly: false
+      savedOnly: false,
+      triedOnly: false
     });
+
+  const activePill = (isActive: boolean) =>
+    isActive
+      ? "bg-ink text-white border-ink shadow-sm"
+      : "bg-paper/70 text-ink border-line hover:border-ink/40";
 
   return (
     <>
@@ -192,22 +201,26 @@ export function CommandFilterBar({
               />
             </div>
 
-            <label className="inline-flex items-center gap-1 rounded-xl border border-line bg-paper/70 px-2 py-1.5 text-xs font-medium text-ink">
-              <StarIcon className="w-3.5 h-3.5 text-amber-500" />
+            <label
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${activePill(filters.minRating > 0)}`}
+            >
+              <StarIcon className="w-3.5 h-3.5 text-amber-400" />
               <select
                 aria-label="Minimum Google rating"
                 value={filters.minRating}
                 onChange={(e) => update({ minRating: Number(e.target.value) })}
                 className="bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value={0}>Rating</option>
-                <option value={4.0}>4.0+</option>
-                <option value={4.5}>4.5+</option>
-                <option value={4.7}>4.7+</option>
+                <option value={0} className="text-ink bg-white">Rating</option>
+                <option value={4.0} className="text-ink bg-white">4.0+</option>
+                <option value={4.5} className="text-ink bg-white">4.5+</option>
+                <option value={4.7} className="text-ink bg-white">4.7+</option>
               </select>
             </label>
 
-            <label className="inline-flex items-center gap-1 rounded-xl border border-line bg-paper/70 px-2 py-1.5 text-xs font-medium text-ink">
+            <label
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${activePill(filters.minSentiment > 0)}`}
+            >
               <select
                 aria-label="Minimum sentiment score"
                 value={filters.minSentiment}
@@ -216,28 +229,44 @@ export function CommandFilterBar({
                 }
                 className="bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value={0}>Sentiment</option>
-                <option value={80}>80%+</option>
-                <option value={88}>88%+</option>
-                <option value={92}>92%+</option>
+                <option value={0} className="text-ink bg-white">Sentiment</option>
+                <option value={80} className="text-ink bg-white">80%+</option>
+                <option value={88} className="text-ink bg-white">88%+</option>
+                <option value={92} className="text-ink bg-white">92%+</option>
               </select>
             </label>
 
-            <label className="inline-flex items-center gap-1 rounded-xl border border-line bg-paper/70 px-2 py-1.5 text-xs font-medium text-ink">
+            <label
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold transition ${activePill(filters.minRecs > 0)}`}
+            >
               <select
                 aria-label="Minimum recommendations"
                 value={filters.minRecs}
                 onChange={(e) => update({ minRecs: Number(e.target.value) })}
                 className="bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value={0}>Recs</option>
-                <option value={2}>2+ recs</option>
-                <option value={3}>3+ recs</option>
-                <option value={5}>5+ recs</option>
+                <option value={0} className="text-ink bg-white">Recs</option>
+                <option value={2} className="text-ink bg-white">2+ recs</option>
+                <option value={3} className="text-ink bg-white">3+ recs</option>
+                <option value={5} className="text-ink bg-white">5+ recs</option>
               </select>
             </label>
 
-            <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-paper/70 px-2 py-1 text-xs font-medium text-ink">
+            <select
+              aria-label="RestaurantBench tier"
+              value={filters.benchTier}
+              onChange={(e) => update({ benchTier: e.target.value })}
+              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer transition ${activePill(filters.benchTier !== "all")}`}
+            >
+              <option value="all" className="text-ink bg-white">Bench Tier</option>
+              <option value="Must Visit" className="text-ink bg-white">S · Must Visit</option>
+              <option value="Need to Try" className="text-ink bg-white">A · Need to Try</option>
+              <option value="Strong Pick" className="text-ink bg-white">B · Strong Pick</option>
+            </select>
+
+            <div
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-semibold transition ${activePill(filters.maxDistanceKm !== null)}`}
+            >
               <button
                 type="button"
                 onClick={onRequestGps}
@@ -259,11 +288,11 @@ export function CommandFilterBar({
                 }
                 className="bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value="">Dist</option>
-                <option value="0.8">800m</option>
-                <option value="1.5">1.5 km</option>
-                <option value="3">3 km</option>
-                <option value="5">5 km</option>
+                <option value="" className="text-ink bg-white">Dist</option>
+                <option value="0.8" className="text-ink bg-white">800m</option>
+                <option value="1.5" className="text-ink bg-white">1.5 km</option>
+                <option value="3" className="text-ink bg-white">3 km</option>
+                <option value="5" className="text-ink bg-white">5 km</option>
               </select>
             </div>
 
@@ -271,10 +300,10 @@ export function CommandFilterBar({
               aria-label="Dietary and group tags"
               value={filters.dietary}
               onChange={(e) => update({ dietary: e.target.value })}
-              className="rounded-xl border border-line bg-paper/70 px-2 py-1.5 text-xs font-medium text-ink focus:outline-none cursor-pointer"
+              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer transition ${activePill(filters.dietary !== "all")}`}
             >
               {DIETARY_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
+                <option key={opt.id} value={opt.id} className="text-ink bg-white">
                   {opt.label}
                 </option>
               ))}
@@ -284,24 +313,24 @@ export function CommandFilterBar({
               aria-label="Filter by source platform"
               value={filters.source}
               onChange={(e) => update({ source: e.target.value })}
-              className="rounded-xl border border-line bg-paper/70 px-2 py-1.5 text-xs font-medium text-ink focus:outline-none cursor-pointer"
+              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer transition ${activePill(filters.source !== "all")}`}
             >
-              <option value="all">Source</option>
-              <option value="x">X / Twitter</option>
-              <option value="tiktok">TikTok</option>
-              <option value="instagram">Instagram</option>
-              <option value="deal">EatClub / First Table</option>
+              <option value="all" className="text-ink bg-white">Source</option>
+              <option value="x" className="text-ink bg-white">X / Twitter</option>
+              <option value="tiktok" className="text-ink bg-white">TikTok</option>
+              <option value="instagram" className="text-ink bg-white">Instagram</option>
+              <option value="deal" className="text-ink bg-white">EatClub / First Table</option>
             </select>
 
             <select
               aria-label="Filter by person"
               value={filters.creator}
               onChange={(e) => update({ creator: e.target.value })}
-              className="rounded-xl border border-line bg-paper/70 px-2 py-1.5 text-xs font-medium text-ink focus:outline-none cursor-pointer max-w-[135px]"
+              className={`rounded-xl border px-2 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer max-w-[130px] transition ${activePill(filters.creator !== "all")}`}
             >
-              <option value="all">Person</option>
+              <option value="all" className="text-ink bg-white">Person</option>
               {topCreators.map((c) => (
-                <option key={c.handle} value={c.handle}>
+                <option key={c.handle} value={c.handle} className="text-ink bg-white">
                   {c.handle} ({c.count})
                 </option>
               ))}
@@ -374,6 +403,18 @@ export function CommandFilterBar({
                 }`}
               >
                 Saved Only
+              </button>
+
+              <button
+                type="button"
+                onClick={() => update({ triedOnly: !filters.triedOnly })}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition border ${
+                  filters.triedOnly
+                    ? "bg-sage text-white border-sage"
+                    : "bg-paper text-ink border-line hover:border-ink"
+                }`}
+              >
+                Tried Only
               </button>
 
               {filters.creator !== "all" && (

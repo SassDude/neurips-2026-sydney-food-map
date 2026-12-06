@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>sydney table | NeurIPS 2026 Sydney Live Food Atlas</title>
-  <meta name="description" content="NeurIPS 2026 Sydney Food Atlas: 105 curated Sydney spots, live Sydney opening & busy hours, auto-pulled video reviews, clean vector map clustering, real Luma side-events, Timeleft-style Table Drops, and First Table deals." />
+  <title>wheres.good | Sydney · NeurIPS 2026 Live Food Atlas</title>
+  <meta name="description" content="wheres.good (Sydney · NeurIPS 2026): RestaurantBench ratings, live Sydney opening & busy hours, auto-pulled video reviews, direct bookings, calendar sync, Tried passport, upvotable lists, and 14 First Table & EatClub deals." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -135,12 +135,17 @@
       display: inline-flex; align-items: center; gap: 5px;
       border: 1px solid var(--line); background: rgba(249,247,243,0.8);
       border-radius: 11px; padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--ink);
-      min-height: 38px;
+      min-height: 38px; transition: all 0.14s ease;
+    }
+    .select-pill.is-active {
+      background: var(--ink); border-color: var(--ink); color: #fff;
+      box-shadow: 0 2px 8px rgba(21,20,18,0.16);
     }
     .select-pill select {
       border: 0; background: transparent; font-size: 12px; font-weight: 600;
-      color: var(--ink); cursor: pointer; outline: none;
+      color: inherit; cursor: pointer; outline: none;
     }
+    .select-pill select option { color: var(--ink); background: #fff; }
     .gps-mini {
       border: 1px solid var(--line); background: #fff; color: var(--ink);
       border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
@@ -406,25 +411,27 @@
     <div class="container">
       <div class="topbar-row">
         <button class="brand-group" id="brandHome" type="button">
-          <span class="script-logo">sydney table</span>
-          <span class="status-chip">NeurIPS 2026 · Open-Checked __SYNCED_LABEL__</span>
+          <span class="script-logo">wheres.good</span>
+          <span class="status-chip">Sydney · NeurIPS 2026 · __SYNCED_LABEL__</span>
         </button>
         <div class="top-actions">
-          <button class="btn" id="openImportBtn" type="button">+ Sync Video</button>
+          <button class="btn" id="openCalBtn" type="button">Sync Cal</button>
+          <button class="btn" id="openImportBtn" type="button">+ Video</button>
           <button class="btn btn-dark" id="openAccountBtn" type="button">Saved (<span id="savedCountBadge">0</span>)</button>
         </div>
       </div>
 
       <nav class="pill-nav-wrap" aria-label="Main views">
         <div class="pill-nav" id="pillNav">
-          <button class="nav-btn active" data-tab="timeline" type="button">Timeline <span class="nav-count" id="cntTimeline">0</span></button>
-          <button class="nav-btn" data-tab="map" type="button">Full Map <span class="nav-count" id="cntMap">0</span></button>
-          <button class="nav-btn" data-tab="directory" type="button">Directory</button>
-          <button class="nav-btn" data-tab="curators" type="button">Curators <span class="nav-count" id="cntCurators">0</span></button>
+          <button class="nav-btn active" data-tab="timeline" type="button">Explore <span class="nav-count" id="cntTimeline">0</span></button>
+          <button class="nav-btn" data-tab="map" type="button">Map <span class="nav-count" id="cntMap">0</span></button>
+          <button class="nav-btn" data-tab="bench" type="button">Bench</button>
+          <button class="nav-btn" data-tab="lists" type="button">Lists <span class="nav-count" id="cntLists">0</span></button>
+          <button class="nav-btn" data-tab="match" type="button">Drops</button>
           <button class="nav-btn" data-tab="meetups" type="button">Meetups <span class="nav-count" id="cntMeetups">0</span></button>
-          <button class="nav-btn" data-tab="snapshots" type="button">Snapshots <span class="nav-count" id="cntSnapshots">0</span></button>
-          <button class="nav-btn" data-tab="match" type="button">Table Drops</button>
           <button class="nav-btn" data-tab="deals" type="button">Deals <span class="nav-count" id="cntDeals">0</span></button>
+          <button class="nav-btn" data-tab="curators" type="button">Curators <span class="nav-count" id="cntCurators">0</span></button>
+          <button class="nav-btn" data-tab="snapshots" type="button">Snapshots <span class="nav-count" id="cntSnapshots">0</span></button>
         </div>
       </nav>
     </div>
@@ -505,7 +512,16 @@
             </select>
           </label>
 
-          <label class="select-pill">
+          <label class="select-pill" id="wrapBench">
+            <select id="fBench" aria-label="Bench Tier">
+              <option value="all">Bench Tier</option>
+              <option value="Must Visit">S · Must Visit</option>
+              <option value="Need to Try">A · Need to Try</option>
+              <option value="Strong Pick">B · Strong Pick</option>
+            </select>
+          </label>
+
+          <label class="select-pill" id="wrapSource">
             <select id="fSource" aria-label="Source Platform">
               <option value="all">All sources</option>
               <option value="x">X / Twitter</option>
@@ -532,6 +548,7 @@
             <button type="button" id="tDeals" class="chip-toggle deal">50% First Table &amp; EatClub</button>
             <button type="button" id="tOpen" class="chip-toggle active">Still Trading Only</button>
             <button type="button" id="tSaved" class="chip-toggle saved">Saved Only</button>
+            <button type="button" id="tTried" class="chip-toggle deal">Tried Only</button>
           </div>
           <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);">
             <strong id="matchSummary" style="color:var(--ink);">0 places</strong>
@@ -550,16 +567,17 @@
           <div>
             <span class="hero-kicker">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="#EA580C" aria-hidden="true"><path d="M12.7 2.4c.3 2.5-.9 4.4-2.3 5.9-1.2 1.3-2.4 2.7-2.4 5 0 2.5 1.8 4.4 4.2 4.4 2.6 0 4.5-2 4.5-4.7 0-1.6-.6-3-1.4-4.1.9.4 2.4 1.8 2.4 4.7 0 4.1-3.1 7.4-7.2 7.4-4 0-7-3-7-7 0-3.4 2.2-6 4.4-8.1 1.7-1.6 3.5-3.1 4.8-3.5z"/></svg>
-              Live Sydney Hours · Auto Video Reviews · 63 Open-Checked
+              wheres.good · Sydney Bench · 112 Curated Spots
             </span>
-            <h1 class="hero-title">Where Sydney locals &amp; NeurIPS diners actually eat.</h1>
+            <h1 class="hero-title">Find where's actually good in Sydney right now.</h1>
             <p class="hero-copy">
-              Clean clustered vector street map, live Sydney opening &amp; busy hours, 39 auto-pulled on-platform food reviews, verified Google ratings &amp; review counts, 15 real NeurIPS Luma side-events, and Timeleft-style Table Drops.
+              Multi-factor RestaurantBench ratings, live Sydney opening &amp; busy hours, 39 auto-pulled on-platform food videos, direct table bookings with .ics calendar checks, Tried passport, upvotable lists, and 14 First Table &amp; EatClub deals.
             </p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="btn btn-dark btn-rect" id="heroFullMapBtn">Full-Screen Map</button>
-            <button type="button" class="btn btn-rose btn-rect" id="heroDropsBtn">Join Table Drops</button>
+            <button type="button" class="btn btn-dark btn-rect" id="heroBenchBtn">RestaurantBench</button>
+            <button type="button" class="btn btn-rose btn-rect" id="heroFullMapBtn">Full-Screen Map</button>
+            <button type="button" class="btn btn-rect" id="heroDropsBtn">Table Drops</button>
             <a class="btn btn-rect" href="neurips_2026_sydney_food_google_mymaps.kml" download>Google Maps KML</a>
           </div>
         </div>
@@ -571,6 +589,70 @@
     <!-- VIEW: FULL MAP -->
     <section id="view-map" class="stack hidden">
       <div id="fullMapSlot"></div>
+    </section>
+
+    <!-- VIEW: RESTAURANT BENCH -->
+    <section id="view-bench" class="stack hidden">
+      <div class="panel">
+        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--rose);">wheres.good Composite Index (0-100)</div>
+        <h2 style="margin:4px 0 6px;font-size:20px;font-weight:800;">Sydney RestaurantBench Leaderboard</h2>
+        <p style="margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5;max-width:760px;">
+          Rates every open Sydney venue on 5 transparent factors: <strong>Community Recs (30)</strong> + <strong>Google Rating x Volume (30)</strong> + <strong>Online Sentiment (20)</strong> + <strong>30d Buzz &amp; Videos (10)</strong> + <strong>Walkability &amp; Deals (10)</strong>.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;" id="benchTierBar">
+          <button type="button" class="chip-toggle active" data-btier="All">All Ranked</button>
+          <button type="button" class="chip-toggle" data-btier="Must Visit">S · Must Visit (82+)</button>
+          <button type="button" class="chip-toggle" data-btier="Need to Try">A · Need to Try (70-81)</button>
+          <button type="button" class="chip-toggle" data-btier="Strong Pick">B · Strong Pick (58-69)</button>
+        </div>
+      </div>
+      <div id="benchList" class="stack"></div>
+    </section>
+
+    <!-- VIEW: TRIED PASSPORT & CUSTOM PUBLIC/PRIVATE LISTS -->
+    <section id="view-lists" class="stack hidden">
+      <div class="grid-3">
+        <div class="panel">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--sage);">Your Tried Passport</div>
+          <div id="triedPassportCount" style="font-size:26px;font-weight:800;margin-top:4px;">0 spots</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Mark every restaurant you try and score it 1-5 stars.</div>
+        </div>
+        <div class="panel">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--rose);">Saved Want-to-Try</div>
+          <div id="savedPassportCount" style="font-size:26px;font-weight:800;margin-top:4px;">0 spots</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Saved on this device (deploy Convex for live multi-device sync).</div>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;">Publish a Custom List</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">Make it public so diners can upvote it, or keep it private.</div>
+          </div>
+          <button type="button" id="toggleListBuilderBtn" class="btn btn-dark btn-rect">+ Create New List</button>
+        </div>
+      </div>
+
+      <form id="listBuilderForm" class="panel hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:14px;">Create &amp; Publish Custom List</strong>
+          <select id="lbVis" class="search-input" style="flex:0 0 auto;min-width:170px;">
+            <option value="public">Public (Upvotable)</option>
+            <option value="private">Private (Only Me)</option>
+          </select>
+        </div>
+        <div class="action-2">
+          <input id="lbTitle" class="search-input" required placeholder="List title (e.g. Late Night Chinatown Runs)" />
+          <input id="lbDesc" class="search-input" placeholder="Short vibe / description" />
+        </div>
+        <div style="font-size:11px;font-weight:700;color:var(--muted);">Tap spots to add to this list (<span id="lbPickedCount">0</span> selected):</div>
+        <div id="lbVenuePicks" style="display:flex;flex-wrap:wrap;gap:5px;max-height:140px;overflow-y:auto;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="cancelListBuilderBtn" class="btn btn-rect">Cancel</button>
+          <button type="submit" class="btn btn-rose btn-rect">Publish List</button>
+        </div>
+      </form>
+
+      <div id="triedPassportGrid" class="grid-3"></div>
+      <div id="communityListsGrid" class="grid-3"></div>
     </section>
 
     <!-- VIEW: DIRECTORY -->
@@ -705,15 +787,25 @@
 
     <!-- VIEW: DEALS -->
     <section id="view-deals" class="stack hidden">
-      <div class="panel" style="background:var(--sage-soft);border-color:#A7F3D0;">
-        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);">EatClub &amp; First Table Partners</div>
-        <h2 style="margin:4px 0 6px;font-size:20px;font-weight:800;">50% Off First Table &amp; Off-Peak EatClub Deals</h2>
-        <p style="margin:0 0 12px;font-size:12px;color:#065F46;max-width:680px;line-height:1.5;">
-          Referral-ready partner links below (configure your personal First Table / EatClub invite URL inside Saved Settings).
+      <div class="panel" style="background:var(--sage-soft);border-color:#A7F3D0;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sage);"><span id="dealPartnerCount">14</span> Verified Sydney EatClub &amp; First Table Partners</div>
+          <span id="refStatusBadge" class="badge" style="background:#FEF3C7;color:#78350F;">Paste Your Invite Link Below to Activate Referral</span>
+        </div>
+        <h2 style="margin:0;font-size:20px;font-weight:800;">50% Off First Table &amp; Up to 40% Off EatClub in Sydney</h2>
+        <p style="margin:0;font-size:12px;color:#065F46;max-width:720px;line-height:1.5;">
+          Without a custom invite code, deal buttons open the exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills). Paste your real First Table invite link or EatClub link below so every deal CTA routes through your referral!
         </p>
+        <form id="inlineRefForm" class="action-2">
+          <input id="inlineRefFT" type="url" class="search-input" style="background:#fff;" placeholder="Your First Table invite URL (https://www.firsttable.com.au/invite/...)" />
+          <div style="display:flex;gap:6px;">
+            <input id="inlineRefEC" type="url" class="search-input" style="background:#fff;" placeholder="Your EatClub referral URL (https://eatclub.app.link/...)" />
+            <button type="submit" class="btn btn-dark btn-rect">Save</button>
+          </div>
+        </form>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener" class="btn btn-sage btn-rect">First Table Sydney · Host Referral</a>
-          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener" class="btn btn-rect">EatClub Sydney · Host Referral</a>
+          <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener" class="btn btn-sage btn-rect">Browse First Table Sydney</a>
+          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener" class="btn btn-rect">Browse EatClub Sydney</a>
         </div>
       </div>
       <div id="dealsGrid" class="grid-3"></div>
@@ -730,19 +822,42 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
       <span>Map</span>
     </button>
+    <button type="button" class="mb-btn" data-mb-tab="bench">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15V9M12 15V5M17 15v-4" stroke-linecap="round"/></svg>
+      <span>Bench</span>
+    </button>
+    <button type="button" class="mb-btn" data-mb-tab="lists">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.4 4.6a5.4 5.4 0 0 0-7.6 0L12 5.4l-.8-.8a5.4 5.4 0 0 0-7.6 7.6l.8.8L12 20.6l7.6-7.6.8-.8a5.4 5.4 0 0 0 0-7.6z"/></svg>
+      <span>Lists</span>
+    </button>
     <button type="button" class="mb-btn" data-mb-tab="match">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="3"/><circle cx="16" cy="10" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7 0"/></svg>
       <span>Drops</span>
     </button>
-    <button type="button" class="mb-btn" data-mb-tab="meetups">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
-      <span>Meetups</span>
-    </button>
-    <button type="button" class="mb-btn" data-mb-tab="saved">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.4 4.6a5.4 5.4 0 0 0-7.6 0L12 5.4l-.8-.8a5.4 5.4 0 0 0-7.6 7.6l.8.8L12 20.6l7.6-7.6.8-.8a5.4 5.4 0 0 0 0-7.6z"/></svg>
-      <span>Saved</span>
-    </button>
   </nav>
+
+  <!-- Calendar .ics Sync Modal -->
+  <div class="modal-wrap" id="calModal" role="dialog" aria-modal="true">
+    <div class="modal-box" style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:start;">
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--rose);">Smart Availability Check</div>
+          <h3 style="margin:3px 0 0;font-size:18px;font-weight:800;">Sync Your Calendar (.ics)</h3>
+        </div>
+        <button type="button" id="closeCalModal" class="btn" style="padding:4px 10px;">x</button>
+      </div>
+      <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;">
+        Upload any Google, Apple, Outlook, or NeurIPS `.ics` file (or load the NeurIPS daytime conference preset). Every Meetup and Restaurant Booking slot will show whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <label class="btn btn-rect" style="cursor:pointer;">Upload .ics File<input id="icsFileInput" type="file" accept=".ics,text/calendar" style="display:none;" /></label>
+        <button type="button" id="loadNeuripsCalBtn" class="btn btn-rose btn-rect">Load NeurIPS Daytime Schedule</button>
+        <button type="button" id="clearCalBtn" class="btn" style="font-size:11px;">Clear</button>
+      </div>
+      <div id="calStatusMsg" style="font-size:12px;font-weight:600;color:var(--sage);"></div>
+      <div id="calEventsPreview" style="display:flex;flex-direction:column;gap:5px;max-height:160px;overflow-y:auto;"></div>
+    </div>
+  </div>
 
   <!-- Shared MapLibre GL Map -->
   <div id="mapParking" class="hidden">
@@ -814,7 +929,7 @@
     <div class="modal-box">
       <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
         <div>
-          <span class="script-logo" style="font-size:24px;">sydney table</span>
+          <span class="script-logo" style="font-size:24px;">wheres.good</span>
           <h3 style="margin:2px 0 0;font-size:18px;font-weight:800;">Saved Places &amp; Host Referral Links</h3>
         </div>
         <button type="button" id="closeAccountModal" class="btn" style="padding:4px 10px;">x</button>
@@ -860,6 +975,8 @@
       source: 'all',
       creator: 'all',
       dietary: 'all',
+      benchTier: 'all',
+      benchTabTier: 'All',
       minRating: 0,
       minSentiment: 0,
       minRecs: 0,
@@ -869,15 +986,76 @@
       openOnly: true,
       openNowOnly: false,
       savedOnly: false,
+      triedOnly: false,
+      activeListIds: null,
+      lbPicked: [],
       userLoc: null,
       mapStyle: 'positron',
       saved: new Set(JSON.parse(localStorage.getItem('st_saved_v4') || '[]')),
+      tried: JSON.parse(localStorage.getItem('wg_tried_v6') || '{}'),
+      userLists: JSON.parse(localStorage.getItem('wg_lists_v6') || '[]'),
+      votes: new Set(JSON.parse(localStorage.getItem('wg_votes_v6') || '[]')),
+      calEvents: JSON.parse(localStorage.getItem('wg_cal_v6') || '[]'),
       rsvps: JSON.parse(localStorage.getItem('st_rsvps_v4') || '{}'),
       userMeetups: JSON.parse(localStorage.getItem('st_meetups_v4') || '[]'),
       userMatches: JSON.parse(localStorage.getItem('st_matches_v5') || '[]'),
       userMedia: JSON.parse(localStorage.getItem('st_media_v4') || '{}'),
-      refs: JSON.parse(localStorage.getItem('st_refs_v4') || '{"ft":"https://www.firsttable.com.au/sydney","ec":"https://eatclub.com.au/sydney"}')
+      refs: JSON.parse(localStorage.getItem('st_refs_v4') || '{"ft":"","ec":""}')
     };
+
+    const SEED_LISTS = [
+      { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
+      { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] }
+    ];
+
+    function computeBench(v) {
+      if (v.business_status === 'CLOSED_PERMANENTLY') return { score: 0, grade: 'C', tier: 'Local Gem', b: { c:0, g:0, s:0, z:0, a:0 } };
+      const cites = v.citations || 0;
+      const c = Math.min(30, cites >= 5 ? 30 : cites === 4 ? 27 : cites === 3 ? 24 : cites === 2 ? 19 : cites === 1 ? 12 : 8);
+      let g = 16;
+      if (v.google_rating) {
+        const rn = Math.max(0, Math.min(1, (v.google_rating - 3.2) / 1.7));
+        const vb = Math.min(1, Math.log10(Math.max(10, v.google_reviews || 250)) / 3.8);
+        g = Math.round((rn * 0.72 + vb * 0.28) * 30);
+      }
+      const s = v.sentiment_score ? Math.round((Math.max(40, Math.min(100, v.sentiment_score)) / 100) * 20) : 13;
+      let z = 2 + (v.hot_30d ? 4 : 0) + ((v.sources || []).includes('tiktok') ? 2 : 0) + (((v.sources || []).includes('instagram') || v.instagram_handle) ? 1 : 0) + ((v.youtube_videos || []).length > 0 ? 1 : 0);
+      z = Math.min(10, z);
+      let a = (v.walk_min <= 10 ? 8 : v.walk_min <= 18 ? 6 : v.walk_min <= 30 ? 4 : 3) + (v.deal ? 2 : 0) + (v.hours_verified ? 1 : 0);
+      a = Math.min(10, a);
+      const score = Math.min(99, c + g + s + z + a);
+      const grade = score >= 82 ? 'S' : score >= 70 ? 'A' : score >= 58 ? 'B' : 'C';
+      const tier = score >= 82 ? 'Must Visit' : score >= 70 ? 'Need to Try' : score >= 58 ? 'Strong Pick' : 'Local Gem';
+      return { score, grade, tier, b: { c, g, s, z, a } };
+    }
+
+    function parseIcsText(txt) {
+      const lines = txt.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
+      const evs = [];
+      let inEv = false, title = 'Busy', sMs = null, eMs = null;
+      const parseTs = (raw) => {
+        const m = raw.trim().replace(/^.*:/, '').match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+        if (!m) return null;
+        return m[7] === 'Z' ? Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0), +(m[5]||0), +(m[6]||0)) : Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4]||0)-11, +(m[5]||0), +(m[6]||0));
+      };
+      for (const l of lines) {
+        if (l === 'BEGIN:VEVENT') { inEv = true; title = 'Busy'; sMs = null; eMs = null; }
+        else if (l === 'END:VEVENT') { if (inEv && sMs) evs.push({ title, startMs: sMs, endMs: eMs && eMs > sMs ? eMs : sMs + 3600000 }); inEv = false; }
+        else if (inEv) {
+          if (l.startsWith('SUMMARY')) title = l.slice(l.indexOf(':') + 1).trim() || 'Busy';
+          else if (l.startsWith('DTSTART')) sMs = parseTs(l);
+          else if (l.startsWith('DTEND')) eMs = parseTs(l);
+        }
+      }
+      return evs.sort((a,b) => a.startMs - b.startMs).slice(0, 150);
+    }
+
+    function checkCalFree(startMs, durMin = 90) {
+      if (!state.calEvents.length || !Number.isFinite(startMs)) return { free: true };
+      const endMs = startMs + durMin * 60000;
+      const hit = state.calEvents.find(ev => ev.startMs < endMs && ev.endMs > startMs);
+      return hit ? { free: false, title: hit.title } : { free: true };
+    }
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const byId = new Map(VENUES.map(v => [v.id, v]));
@@ -997,8 +1175,15 @@
       return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${esc(initials)}</span>'" />`;
     }
 
-    function dealUrl(platform) {
-      return platform === 'first_table' ? (state.refs.ft || 'https://www.firsttable.com.au/sydney') : (state.refs.ec || 'https://eatclub.com.au/sydney');
+    function isCustomRef(u) {
+      if (!u) return false;
+      const t = u.trim();
+      return t && !t.endsWith('firsttable.com.au/sydney') && !t.endsWith('eatclub.com.au/sydney');
+    }
+    function dealUrl(platform, hubUrl) {
+      const custom = platform === 'first_table' ? state.refs.ft : state.refs.ec;
+      if (isCustomRef(custom)) return { url: custom.trim(), isRef: true };
+      return { url: hubUrl || (platform === 'first_table' ? 'https://www.firsttable.com.au/sydney' : 'https://eatclub.com.au/sydney'), isRef: false };
     }
 
     function getFiltered() {
@@ -1006,10 +1191,12 @@
       const origin = state.userLoc || { lat: -33.8752, lng: 151.1997 };
       return VENUES.filter(v => {
         if (v.tier === 'hq') return state.tab === 'map';
+        if (state.activeListIds && !state.activeListIds.includes(v.id)) return false;
         if (state.openOnly && v.business_status === 'CLOSED_PERMANENTLY') return false;
         if (state.openNowOnly && !openStatusFor(v).open) return false;
         if (state.cuisine !== 'All' && v.cuisine !== state.cuisine) return false;
         if (state.dietary !== 'all' && !(v.dietary_tags || []).includes(state.dietary)) return false;
+        if (state.benchTier !== 'all' && computeBench(v).tier !== state.benchTier) return false;
         if (state.source !== 'all') {
           if (state.source === 'deal') { if (!v.deal) return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
@@ -1021,6 +1208,7 @@
         if (state.hotOnly && !v.hot_30d) return false;
         if (state.dealsOnly && !v.deal) return false;
         if (state.savedOnly && !state.saved.has(v.id)) return false;
+        if (state.triedOnly && !state.tried[v.id]) return false;
         if (state.maxDistKm !== null && haversineKm(origin.lat, origin.lng, v.lat, v.lng) > state.maxDistKm) return false;
         if (q) {
           const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips || ''} ${(v.pros || []).join(' ')} ${(v.handles || []).map(h => h.handle).join(' ')}`.toLowerCase();
@@ -1072,10 +1260,11 @@
               <span style="color:${os.open ? '#065F46' : 'var(--muted)'};font-weight:${os.open ? '700' : '500'};">${esc(os.label)}</span>
             </div>
             <div class="vmetrics">
-              ${v.citations > 0 ? `<span class="badge badge-ink">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
+              ${!isClosed && (computeBench(v).tier === 'Must Visit' || computeBench(v).tier === 'Need to Try') ? `<span class="badge" style="background:${computeBench(v).tier === 'Must Visit' ? 'var(--ink)' : 'var(--rose)'};color:#fff;border-radius:6px;padding:2px 7px;">${computeBench(v).score} · ${computeBench(v).tier}</span>` : ''}
+              ${v.citations > 0 ? `<span class="badge badge-sent">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
               ${v.google_rating ? `<span class="badge badge-star">${starSvg} ${Number(v.google_rating).toFixed(1)}${v.google_reviews_label ? ` (${esc(v.google_reviews_label)})` : ''}</span>` : ''}
-              ${v.sentiment_score ? `<span class="badge badge-sent">${v.sentiment_score}%</span>` : ''}
               ${vidCount > 0 ? `<span class="badge badge-vid">${vidCount} video${vidCount > 1 ? 's' : ''}</span>` : ''}
+              <button type="button" data-tried-venue="${esc(v.id)}" class="badge" style="border:1px solid ${state.tried[v.id] ? 'var(--sage)' : 'var(--line)'};background:${state.tried[v.id] ? 'var(--sage)' : 'var(--paper)'};color:${state.tried[v.id] ? '#fff' : 'var(--muted)'};border-radius:6px;padding:2px 7px;cursor:pointer;">${state.tried[v.id] ? '✓ Tried' : '+ Tried'}</button>
             </div>
             ${(v.dietary_tags || []).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">${v.dietary_tags.slice(0,3).map(t => `<span style="font-size:10px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);">${esc(DIET_LABELS[t] || t)}</span>`).join('')}</div>` : ''}
             <p class="vtip">${v.pros && v.pros[0] ? `Standout: ${esc(v.pros[0])}. ` : ''}${esc(v.tips || '')}</p>
@@ -1311,11 +1500,24 @@
             </div>
           </div>
 
+          <!-- In-App Booking & Calendar Availability + Tried Tracker -->
+          <div class="panel" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);">Book a Table &amp; Calendar Check</span>
+              <span class="badge badge-ink">Bench ${computeBench(v).score}/100 · ${computeBench(v).tier}</span>
+            </div>
+            <div class="action-2">
+              <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
+              <a href="${esc(v.booking_url || v.urls.google_maps)}" target="_blank" rel="noopener" class="btn btn-rose btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
+            </div>
+            <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
+          </div>
+
           <div class="action-2">
             <a href="${esc(v.urls.google_maps)}" target="_blank" rel="noopener" class="btn btn-dark btn-rect">Exact Pin (Google Maps)</a>
             <a href="${esc(v.urls.directions_from_here)}" target="_blank" rel="noopener" class="btn btn-rect">Walk from Here</a>
             <a href="${esc(v.urls.instagram_direct)}" target="_blank" rel="noopener" class="btn btn-rect" style="background:var(--rose-soft);border-color:#FBCFE8;color:#9D174D;">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
-            <a href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener" class="btn btn-rect">Search TikToks</a>
+            <a href="${esc(v.urls.tiktok_search)}" target="_blank" rel="noopener" class="btn btn-rect">TikTok #Tag Videos</a>
           </div>
 
           <!-- Auto-Pulled Restaurant Video Reviews + TikTok / IG Reel Embeds -->
@@ -1376,6 +1578,16 @@
         </div>`;
 
       document.getElementById('venueOverlay').classList.add('open');
+      const updateBookCal = () => {
+        const el = document.getElementById('sheetCalBadge');
+        if (!el) return;
+        if (!state.calEvents.length) { el.innerHTML = '<button type="button" id="sheetSyncCalLink" style="border:0;background:none;color:var(--rose);font-weight:700;text-decoration:underline;cursor:pointer;padding:0;font-size:11px;">Sync .ics calendar to check if you are free</button>'; document.getElementById('sheetSyncCalLink').onclick = () => document.getElementById('calModal').classList.add('open'); return; }
+        const ms = Date.parse(document.getElementById('sheetBookTime').value + ':00+11:00');
+        const chk = checkCalFree(ms, 90);
+        el.innerHTML = chk.free ? '<span class="badge badge-sage">Calendar Free at this time</span>' : `<span class="badge" style="background:#FEF3C7;color:#78350F;">Busy: ${esc(chk.title)}</span>`;
+      };
+      updateBookCal();
+      document.getElementById('sheetBookTime').onchange = updateBookCal;
       document.getElementById('sheetCloseBtn').onclick = () => document.getElementById('venueOverlay').classList.remove('open');
       document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
       document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
@@ -1413,6 +1625,13 @@
       renderAll();
     }
 
+    function toggleTried(id) {
+      if (state.tried[id]) delete state.tried[id];
+      else state.tried[id] = { rating: 5, date: new Date().toLocaleDateString('en-AU', { month: 'short', day: 'numeric' }) };
+      localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+      renderAll();
+    }
+
     function syncFilterInputs() {
       document.getElementById('fSearch').value = state.search;
       document.getElementById('fSearchMob').value = state.search;
@@ -1422,6 +1641,7 @@
       document.getElementById('mfSentiment').value = String(state.minSentiment);
       document.getElementById('fRecs').value = String(state.minRecs);
       document.getElementById('mfRecs').value = String(state.minRecs);
+      document.getElementById('fBench').value = state.benchTier;
       document.getElementById('fDist').value = state.maxDistKm ?? '';
       document.getElementById('mfDist').value = state.maxDistKm ?? '';
       document.getElementById('fDietary').value = state.dietary;
@@ -1430,6 +1650,16 @@
       document.getElementById('mfSource').value = state.source;
       document.getElementById('fCreator').value = state.creator;
       document.getElementById('mfCreator').value = state.creator;
+
+      // Style active filter dropdown pills so users immediately see what is filtered!
+      document.getElementById('fRating').closest('.select-pill').classList.toggle('is-active', state.minRating > 0);
+      document.getElementById('fSentiment').closest('.select-pill').classList.toggle('is-active', state.minSentiment > 0);
+      document.getElementById('fRecs').closest('.select-pill').classList.toggle('is-active', state.minRecs > 0);
+      document.getElementById('fBench').closest('.select-pill').classList.toggle('is-active', state.benchTier !== 'all');
+      document.getElementById('fDist').closest('.select-pill').classList.toggle('is-active', state.maxDistKm !== null);
+      document.getElementById('fDietary').closest('.select-pill').classList.toggle('is-active', state.dietary !== 'all');
+      document.getElementById('fSource').closest('.select-pill').classList.toggle('is-active', state.source !== 'all');
+      document.getElementById('fCreator').closest('.select-pill').classList.toggle('is-active', state.creator !== 'all');
 
       document.getElementById('tOpenNow').classList.toggle('active', state.openNowOnly);
       document.getElementById('tOpenNowMob').classList.toggle('btn-sage', state.openNowOnly);
@@ -1440,9 +1670,11 @@
       document.getElementById('tOpen').classList.toggle('active', state.openOnly);
       document.getElementById('tOpen').textContent = state.openOnly ? 'Still Trading Only' : 'Including Closed';
       document.getElementById('tSaved').classList.toggle('active', state.savedOnly);
+      document.getElementById('tTried').classList.toggle('active', state.triedOnly);
+      document.getElementById('openCalBtn').textContent = state.calEvents.length ? `Cal (${state.calEvents.length})` : 'Sync Cal';
 
       const adv = (state.minRating > 0 ? 1 : 0) + (state.minSentiment > 0 ? 1 : 0) + (state.minRecs > 0 ? 1 : 0) +
-        (state.maxDistKm ? 1 : 0) + (state.dietary !== 'all' ? 1 : 0) + (state.source !== 'all' ? 1 : 0) + (state.creator !== 'all' ? 1 : 0);
+        (state.benchTier !== 'all' ? 1 : 0) + (state.maxDistKm ? 1 : 0) + (state.dietary !== 'all' ? 1 : 0) + (state.source !== 'all' ? 1 : 0) + (state.creator !== 'all' ? 1 : 0);
       document.getElementById('mobFilterBadge').textContent = adv > 0 ? `(${adv})` : '';
     }
 
@@ -1451,9 +1683,11 @@
       const list = getFiltered();
       const nonHq = list.filter(v => v.tier !== 'hq');
       const totalNonHq = VENUES.filter(v => v.tier !== 'hq').length;
+      const allLists = [...state.userLists, ...SEED_LISTS];
       document.getElementById('savedCountBadge').textContent = state.saved.size;
       document.getElementById('cntTimeline').textContent = nonHq.length;
       document.getElementById('cntMap').textContent = nonHq.length;
+      document.getElementById('cntLists').textContent = allLists.length;
       document.getElementById('cntCurators').textContent = sortedCreators.length;
       const allMeetups = [...state.userMeetups, ...EVENTS_SEED];
       document.getElementById('cntMeetups').textContent = allMeetups.length;
@@ -1461,16 +1695,106 @@
       document.getElementById('cntSnapshots').textContent = snapVenues.length;
       const dealVenues = VENUES.filter(v => v.deal);
       document.getElementById('cntDeals').textContent = dealVenues.length;
+      document.getElementById('dealPartnerCount').textContent = dealVenues.length;
       document.getElementById('matchSummary').textContent = `${nonHq.length} of ${totalNonHq} places`;
       document.getElementById('matchSummaryMob').textContent = `${nonHq.length} spots`;
       document.getElementById('applyMobFiltersBtn').textContent = `Show ${nonHq.length} Sydney Spots`;
 
-      document.getElementById('ftMeetupRefBtn').href = dealUrl('first_table');
-      document.getElementById('ftDealBtn').href = dealUrl('first_table');
-      document.getElementById('ecDealBtn').href = dealUrl('eatclub');
+      const ftMain = dealUrl('first_table');
+      const ecMain = dealUrl('eatclub');
+      document.getElementById('ftMeetupRefBtn').href = ftMain.url;
+      document.getElementById('ftDealBtn').href = ftMain.url;
+      document.getElementById('ftDealBtn').textContent = ftMain.isRef ? 'First Table · Host Referral Active' : 'Browse First Table Sydney';
+      document.getElementById('ecDealBtn').href = ecMain.url;
+      document.getElementById('ecDealBtn').textContent = ecMain.isRef ? 'EatClub · Host Referral Active' : 'Browse EatClub Sydney';
+      const refBadge = document.getElementById('refStatusBadge');
+      if (ftMain.isRef || ecMain.isRef) {
+        refBadge.textContent = 'Host Referral Active';
+        refBadge.style.background = 'var(--sage)';
+        refBadge.style.color = '#fff';
+      } else {
+        refBadge.textContent = 'Paste Your Invite Link Below to Activate Referral';
+        refBadge.style.background = '#FEF3C7';
+        refBadge.style.color = '#78350F';
+      }
+      document.getElementById('inlineRefFT').value = state.refs.ft || '';
+      document.getElementById('inlineRefEC').value = state.refs.ec || '';
 
       renderCuisineStrip();
       updateMapData(list);
+
+      // RestaurantBench Leaderboard
+      const rankedBench = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && v.business_status !== 'CLOSED_PERMANENTLY')
+        .map(v => ({ v, b: computeBench(v) }))
+        .sort((a, b) => b.b.score - a.b.score)
+        .filter(x => state.benchTabTier === 'All' || x.b.tier === state.benchTabTier);
+      document.getElementById('benchList').innerHTML = rankedBench.slice(0, 45).map(({ v, b }, idx) => `
+        <article class="event-row" data-open-venue="${esc(v.id)}" style="cursor:pointer;">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <div style="width:48px;height:48px;border-radius:12px;background:var(--paper);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;">
+              <strong class="mono" style="font-size:15px;line-height:1;">${b.score}</strong>
+              <span style="font-size:10px;font-weight:800;color:var(--rose);">#${idx + 1}·${b.grade}</span>
+            </div>
+            <div style="min-width:0;">
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+                <span class="badge" style="background:${b.tier === 'Must Visit' ? 'var(--ink)' : b.tier === 'Need to Try' ? 'var(--rose)' : 'var(--paper)'};color:${b.tier === 'Strong Pick' || b.tier === 'Local Gem' ? 'var(--ink)' : '#fff'};">${b.tier}</span>
+                ${v.deal ? `<span class="badge badge-sage">${esc(v.deal.badge)}</span>` : ''}
+              </div>
+              <div style="font-weight:800;font-size:15px;">${esc(v.name)}</div>
+              <div style="font-size:12px;color:var(--muted);">${esc(v.cuisine)} · ${esc(v.neighborhood)} ${v.google_rating ? `· ${Number(v.google_rating).toFixed(1)}★ (${esc(v.google_reviews_label || v.google_reviews)})` : ''} ${v.citations ? `· ${v.citations}x X` : ''}</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+            <div class="mono" style="display:flex;gap:4px;flex-wrap:wrap;font-size:10px;color:var(--muted);">
+              <span class="badge badge-sent">Recs ${b.b.c}/30</span>
+              <span class="badge badge-sent">Ggl ${b.b.g}/30</span>
+              <span class="badge badge-sent">Sent ${b.b.s}/20</span>
+              <span class="badge badge-sent">Buzz ${b.b.z}/10</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" data-tried-venue="${esc(v.id)}" class="btn ${state.tried[v.id] ? 'btn-sage' : ''}" style="padding:4px 10px;min-height:30px;">${state.tried[v.id] ? '✓ Tried' : 'Mark Tried'}</button>
+              ${v.booking_url ? `<a href="${esc(v.booking_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="btn btn-dark" style="padding:4px 10px;min-height:30px;">Book</a>` : ''}
+            </div>
+          </div>
+        </article>`).join('');
+
+      // Lists & Tried Passport
+      const triedKeys = Object.keys(state.tried);
+      document.getElementById('triedPassportCount').textContent = `${triedKeys.length} / ${totalNonHq} tried`;
+      document.getElementById('savedPassportCount').textContent = `${state.saved.size} saved`;
+      document.getElementById('triedPassportGrid').innerHTML = triedKeys.map(vid => {
+        const v = byId.get(vid); if (!v) return '';
+        return `<div class="panel" data-open-venue="${esc(vid)}" style="cursor:pointer;border-color:#A7F3D0;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>✓ ${esc(v.name)}</strong><span class="badge badge-star">${state.tried[vid].rating}/5</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px;">${esc(v.cuisine)} · ${esc(v.neighborhood)} · Tried ${esc(state.tried[vid].date || '')}</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('communityListsGrid').innerHTML = allLists.map(l => {
+        const voted = state.votes.has(l.id);
+        const count = l.upvotes + (voted ? 1 : 0);
+        return `<div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
+            <div>
+              <span class="badge ${l.vis === 'public' ? 'badge-sage' : 'badge-sent'}">${l.vis === 'public' ? 'Public List' : 'Private'}</span>
+              <span style="font-size:11px;color:var(--muted);margin-left:4px;">by ${esc(l.author)} · ${l.ids.length} spots</span>
+              <h3 style="margin:6px 0 3px;font-size:15px;font-weight:800;">${esc(l.title)}</h3>
+              <p style="margin:0;font-size:12px;color:var(--muted);">${esc(l.desc)}</p>
+            </div>
+            <button type="button" data-upvote-list="${esc(l.id)}" class="btn ${voted ? 'btn-rose' : ''}" style="flex-direction:column;gap:0;min-width:44px;height:44px;border-radius:12px;padding:4px;">
+              <span style="font-size:10px;line-height:1;">▲</span><span style="font-size:12px;">${count}</span>
+            </button>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">${l.ids.slice(0,4).map(id => byId.get(id) ? `<span class="badge badge-sent">${esc(byId.get(id).name)}</span>` : '').join('')}</div>
+          <button type="button" data-map-list="${esc(l.ids.join(','))}" class="btn btn-dark btn-rect" style="width:100%;">View ${l.ids.length} Spots on Map</button>
+        </div>`;
+      }).join('');
+
+      document.getElementById('lbPickedCount').textContent = state.lbPicked.length;
+      document.getElementById('lbVenuePicks').innerHTML = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').slice(0, 32).map(v => {
+        const on = state.lbPicked.includes(v.id);
+        return `<button type="button" data-lb-pick="${esc(v.id)}" class="chip-toggle ${on ? 'saved active' : ''}" style="font-size:11px;">${on ? '✓ ' : '+ '}${esc(v.name)}</button>`;
+      }).join('');
 
       const dining = nonHq.filter(v => v.tier !== 'precinct');
       const buckets = [
@@ -1569,7 +1893,7 @@
             <p style="margin:8px 0 0;font-size:12px;color:var(--ink);line-height:1.5;">${esc(v.deal.detail)}</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${(v.deal.platforms || []).map(p => `<a href="${esc(dealUrl(p))}" target="_blank" rel="noopener" class="btn btn-sage btn-rect">${p === 'first_table' ? 'Book First Table' : 'Book EatClub'}</a>`).join('')}
+            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.url); return `<a href="${esc(d.url)}" target="_blank" rel="noopener" class="btn btn-sage btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
           </div>
         </div>`).join('');
     }
@@ -1577,11 +1901,8 @@
     function setTab(next) {
       state.tab = next;
       document.querySelectorAll('#pillNav .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === next));
-      document.querySelectorAll('.mb-btn').forEach(b => {
-        const t = b.dataset.mbTab;
-        b.classList.toggle('active', t === 'saved' ? state.savedOnly : (!state.savedOnly && t === next));
-      });
-      ['timeline','map','directory','curators','meetups','snapshots','match','deals'].forEach(t => {
+      document.querySelectorAll('.mb-btn').forEach(b => b.classList.toggle('active', b.dataset.mbTab === next));
+      ['timeline','map','bench','lists','directory','curators','meetups','snapshots','match','deals'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== next);
       });
       document.getElementById('filterDock').classList.toggle('hidden', !['timeline','map','directory'].includes(next));
@@ -1590,9 +1911,9 @@
     }
 
     function resetAllFilters() {
-      state.search = ''; state.cuisine = 'All'; state.source = 'all'; state.creator = 'all'; state.dietary = 'all';
-      state.minRating = 0; state.minSentiment = 0; state.minRecs = 0; state.maxDistKm = null;
-      state.hotOnly = false; state.dealsOnly = false; state.openOnly = true; state.openNowOnly = false; state.savedOnly = false;
+      state.search = ''; state.cuisine = 'All'; state.source = 'all'; state.creator = 'all'; state.dietary = 'all'; state.benchTier = 'all';
+      state.minRating = 0; state.minSentiment = 0; state.minRecs = 0; state.maxDistKm = null; state.activeListIds = null;
+      state.hotOnly = false; state.dealsOnly = false; state.openOnly = true; state.openNowOnly = false; state.savedOnly = false; state.triedOnly = false;
       renderAll();
     }
 
@@ -1605,16 +1926,74 @@
     }
 
     // Bindings
-    document.getElementById('pillNav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { state.savedOnly = false; setTab(b.dataset.tab); } });
+    document.getElementById('pillNav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { state.savedOnly = false; state.activeListIds = null; setTab(b.dataset.tab); } });
     document.querySelectorAll('.mb-btn').forEach(b => {
-      b.onclick = () => {
-        if (b.dataset.mbTab === 'saved') { state.savedOnly = true; setTab('directory'); }
-        else { state.savedOnly = false; setTab(b.dataset.mbTab); }
-      };
+      b.onclick = () => { state.savedOnly = false; state.activeListIds = null; setTab(b.dataset.mbTab); };
     });
-    document.getElementById('brandHome').onclick = () => { state.savedOnly = false; setTab('timeline'); };
+    document.getElementById('brandHome').onclick = () => { state.savedOnly = false; state.activeListIds = null; setTab('timeline'); };
+    document.getElementById('heroBenchBtn').onclick = () => setTab('bench');
     document.getElementById('heroFullMapBtn').onclick = () => setTab('map');
     document.getElementById('heroDropsBtn').onclick = () => setTab('match');
+    document.getElementById('fBench').onchange = (e) => { state.benchTier = e.target.value; renderAll(); };
+    document.getElementById('tTried').onclick = () => { state.triedOnly = !state.triedOnly; renderAll(); };
+    document.getElementById('benchTierBar').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-btier]');
+      if (!b) return;
+      state.benchTabTier = b.dataset.btier;
+      document.querySelectorAll('#benchTierBar .chip-toggle').forEach(x => x.classList.toggle('active', x === b));
+      renderAll();
+    });
+    document.getElementById('toggleListBuilderBtn').onclick = () => document.getElementById('listBuilderForm').classList.toggle('hidden');
+    document.getElementById('cancelListBuilderBtn').onclick = () => document.getElementById('listBuilderForm').classList.add('hidden');
+    document.getElementById('listBuilderForm').onsubmit = (e) => {
+      e.preventDefault();
+      if (!state.lbPicked.length) { alert('Pick at least 1 restaurant for your list.'); return; }
+      state.userLists.unshift({
+        id: 'ul-' + Date.now(),
+        title: document.getElementById('lbTitle').value.trim(),
+        desc: document.getElementById('lbDesc').value.trim() || 'Custom Sydney food list.',
+        author: '@you',
+        vis: document.getElementById('lbVis').value,
+        upvotes: 1,
+        ids: [...state.lbPicked]
+      });
+      localStorage.setItem('wg_lists_v6', JSON.stringify(state.userLists));
+      state.lbPicked = [];
+      e.target.reset();
+      document.getElementById('listBuilderForm').classList.add('hidden');
+      renderAll();
+    };
+    document.getElementById('inlineRefForm').onsubmit = (e) => {
+      e.preventDefault();
+      state.refs = { ft: document.getElementById('inlineRefFT').value.trim(), ec: document.getElementById('inlineRefEC').value.trim() };
+      localStorage.setItem('st_refs_v4', JSON.stringify(state.refs));
+      renderAll();
+    };
+    document.getElementById('openCalBtn').onclick = () => document.getElementById('calModal').classList.add('open');
+    document.getElementById('closeCalModal').onclick = () => document.getElementById('calModal').classList.remove('open');
+    document.getElementById('icsFileInput').onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      state.calEvents = parseIcsText(await f.text());
+      localStorage.setItem('wg_cal_v6', JSON.stringify(state.calEvents));
+      document.getElementById('calStatusMsg').textContent = `Imported ${state.calEvents.length} busy events from ${f.name}!`;
+      renderAll();
+    };
+    document.getElementById('loadNeuripsCalBtn').onclick = () => {
+      state.calEvents = [
+        { title: 'NeurIPS Tutorials & Opening', startMs: Date.parse('2026-12-07T09:00:00+11:00'), endMs: Date.parse('2026-12-07T17:30:00+11:00') },
+        { title: 'NeurIPS Main Keynotes & Posters', startMs: Date.parse('2026-12-08T09:00:00+11:00'), endMs: Date.parse('2026-12-08T18:00:00+11:00') },
+        { title: 'NeurIPS Orals & Posters', startMs: Date.parse('2026-12-09T09:00:00+11:00'), endMs: Date.parse('2026-12-09T18:00:00+11:00') },
+        { title: 'NeurIPS Main Day 3', startMs: Date.parse('2026-12-10T09:00:00+11:00'), endMs: Date.parse('2026-12-10T17:30:00+11:00') },
+        { title: 'NeurIPS Workshops', startMs: Date.parse('2026-12-11T09:00:00+11:00'), endMs: Date.parse('2026-12-11T17:00:00+11:00') }
+      ];
+      localStorage.setItem('wg_cal_v6', JSON.stringify(state.calEvents));
+      document.getElementById('calStatusMsg').textContent = 'Loaded NeurIPS 2026 daytime schedule (9am-5:30pm AEDT). Evenings show as Free!';
+      renderAll();
+    };
+    document.getElementById('clearCalBtn').onclick = () => {
+      state.calEvents = []; localStorage.setItem('wg_cal_v6', '[]');
+      document.getElementById('calStatusMsg').textContent = 'Calendar cleared.'; renderAll();
+    };
 
     document.getElementById('fSearch').oninput = (e) => { state.search = e.target.value; renderAll(); };
     document.getElementById('fSearchMob').oninput = (e) => { state.search = e.target.value; renderAll(); };
@@ -1670,6 +2049,28 @@
     });
 
     document.addEventListener('click', (e) => {
+      const triedBtn = e.target.closest('[data-tried-venue]');
+      if (triedBtn) { e.stopPropagation(); toggleTried(triedBtn.dataset.triedVenue); return; }
+      const upvoteBtn = e.target.closest('[data-upvote-list]');
+      if (upvoteBtn) {
+        e.stopPropagation();
+        const lid = upvoteBtn.dataset.upvoteList;
+        if (state.votes.has(lid)) state.votes.delete(lid); else state.votes.add(lid);
+        localStorage.setItem('wg_votes_v6', JSON.stringify(Array.from(state.votes)));
+        renderAll(); return;
+      }
+      const mapListBtn = e.target.closest('[data-map-list]');
+      if (mapListBtn) {
+        e.stopPropagation();
+        state.activeListIds = mapListBtn.dataset.mapList.split(',').filter(Boolean);
+        setTab('map'); return;
+      }
+      const lbPick = e.target.closest('[data-lb-pick]');
+      if (lbPick) {
+        const vid = lbPick.dataset.lbPick;
+        state.lbPicked = state.lbPicked.includes(vid) ? state.lbPicked.filter(x => x !== vid) : [...state.lbPicked, vid];
+        renderAll(); return;
+      }
       const shareCreator = e.target.closest('[data-share-creator]');
       if (shareCreator) {
         e.stopPropagation();

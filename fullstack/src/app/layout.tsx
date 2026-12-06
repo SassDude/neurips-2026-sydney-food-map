@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -21,9 +22,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "sydney table | NeurIPS 2026 Sydney Live Food Atlas",
+  title: "wheres.good | Sydney · NeurIPS 2026 Live Food Atlas",
   description:
-    "Full-stack Sydney dining atlas for NeurIPS 2026: open-checked daily, clean vector map clustering, real Luma side-events, multi-device saved sync, embedded TikToks & Reels, and First Table / EatClub deals."
+    "wheres.good (Sydney · NeurIPS 2026): RestaurantBench ratings, live opening & busy hours, auto-pulled video reviews, clustered vector map, custom upvotable lists, calendar sync, Timeleft Table Drops, and 14 First Table & EatClub deals."
 };
 
 export default function RootLayout({
@@ -36,7 +37,9 @@ export default function RootLayout({
       lang="en"
       className={`${jakarta.variable} ${caveat.variable} ${mono.variable}`}
     >
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <ConvexClientProvider>{children}</ConvexClientProvider>
+      </body>
     </html>
   );
 }

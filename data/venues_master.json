@@ -412,7 +412,9 @@
       ],
       "watch_out": "Tightly packed dining room, authentically spicy dishes, and 45-60 min walk-in queues without a booking",
       "recent_review_summary": "Reviewers highlight punchy Malaysian comfort classics like king prawn char koay teow and thick laksa in a lively night-market buzz, urging visitors to reserve ahead.",
-      "price": "$$"
+      "price": "$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.hojiak.com.au/haymarket/"
     },
     {
       "id": "bistecca",
@@ -503,7 +505,9 @@
       ],
       "watch_out": "Notoriously hard to book in December and serves strictly one steak cut, so not suited to varied dietary menus",
       "recent_review_summary": "Diners overwhelmingly praise the smoky Fiorentina T-bone, theatrical tallow candle, and immersive no-phone rule that keeps tables genuinely engaged.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/bistecca"
     },
     {
       "id": "paramount-coffee-project",
@@ -676,7 +680,9 @@
       ],
       "watch_out": "Steep fine-dining set-menu cost plus pricey dry-aged steak supplements; heavy smoke flavors do not suit every palate",
       "recent_review_summary": "Guests love sitting near the live fire for the smoky culinary craft and aged beef, though a noticeable minority question the value-for-money and supplemental upsells on the tasting menu.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.firedoor.com.au/reservations/"
     },
     {
       "id": "the-gidley",
@@ -762,7 +768,9 @@
       ],
       "watch_out": "Premium pricing, buzzer-only basement entry, and strict no-phone dining room rule; burger seasoning skews rich and salty for some",
       "recent_review_summary": "Reviewers rave about the plush subterranean vibe, tender prime rib eye, rich potato gratin, and cult cheeseburger, calling it a standout splurge dinner in the CBD.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/thegidley"
     },
     {
       "id": "marrickville-pork-roll-darling-sq",
@@ -917,7 +925,9 @@
       ],
       "watch_out": "Major splurge pricing, loud lively room, and peak dinner bookings fill quickly",
       "recent_review_summary": "Diners celebrate the high-energy atmosphere and consistently polished Cantonese crowd-pleasers like Peking duck and dim sum, even at premium Merivale prices.",
-      "price": "$$$"
+      "price": "$$$",
+      "booking_provider": "Merivale / SevenRooms",
+      "booking_url": "https://merivale.com/venues/mrwong/"
     },
     {
       "id": "restaurant-hubert",
@@ -995,7 +1005,9 @@
       ],
       "watch_out": "Very loud acoustics, tightly spaced tables, high prices, and tough-to-score prime bookings",
       "recent_review_summary": "Reviewers describe Hubert as one of Sydney's most atmospheric dinner experiences, pairing live jazz and candlelit drama with decadent French classics.",
-      "price": "$$$"
+      "price": "$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert"
     },
     {
       "id": "edition-roasters",
@@ -1141,7 +1153,9 @@
       ],
       "watch_out": "Can get smoky at peak dinner hours and enforces strict seating time limits when busy",
       "recent_review_summary": "Groups consistently rave about the tender marinated beef brisket, generous fresh wrap platters, and lively Korean BBQ service.",
-      "price": "$$$"
+      "price": "$$$",
+      "booking_provider": "Bornga Sydney",
+      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054"
     },
     {
       "id": "ramblin-rascal-tavern",
@@ -1428,7 +1442,9 @@
       ],
       "watch_out": "High corporate-splurge pricing and some longtime locals note slight consistency shifts under newer ownership",
       "recent_review_summary": "Diners continue to admire the grand Art Deco room, deeply flavored dry-aged beef, and formal service, making it a dependable high-end backup to Bistecca.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/"
     },
     {
       "id": "gelato-messina",
@@ -1558,6 +1574,57 @@
           "platform": "x",
           "url": "https://x.com/brianluidog/status/2127536289146917117"
         }
+      ]
+    },
+    {
+      "id": "auvers-haymarket",
+      "canonical_name": "Auvers Restaurant",
+      "name": "Auvers Restaurant (Darling Sq)",
+      "category": "Brunch & Bakeries",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Haymarket",
+      "address": "Shop 4, 12 Steam Mill Ln, Haymarket NSW 2000",
+      "lat": -33.878,
+      "lng": 151.2022,
+      "tips": "5-minute walk from ICC Sydney in Darling Square. Modern Asian-fusion brunch and evening tasting plates; verified First Table 50% off food partner.",
+      "price": "$$",
+      "google_rating": 4.4,
+      "google_reviews": 1120,
+      "google_reviews_label": "1.1k",
+      "sentiment_score": 88,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "steps from ICC Sydney",
+        "creative Asian-fusion brunch & dinner",
+        "50% off early sittings on First Table"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "auversdining",
+      "deal": {
+        "platforms": [
+          "first_table"
+        ],
+        "badge": "First Table · 50% Off Food",
+        "detail": "Verified First Table Haymarket partner (50% off food bill on early sittings for 2-4 diners).",
+        "url": "https://www.firsttable.com.au/sydney/haymarket"
+      },
+      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
+      "booking_provider": "First Table",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 0.39,
+      "walk_min": 5,
+      "transit_label": "5m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Auvers Restaurant",
+        "Auvers Restaurant (Darling Sq)"
       ]
     },
     {
@@ -1861,6 +1928,57 @@
       ]
     },
     {
+      "id": "bar-morris",
+      "canonical_name": "Bar Morris",
+      "name": "Bar Morris",
+      "category": "Pubs & Wine Bars",
+      "cuisine": "French & Italian",
+      "neighborhood": "Haymarket",
+      "address": "412 Pitt St, Haymarket NSW 2000",
+      "lat": -33.8785,
+      "lng": 151.2072,
+      "tips": "Art Deco Italian wine bar inside Hotel Morris on Pitt St. Hand-rolled pasta, aperitivi, and verified First Table Haymarket 50% off early dinner sittings.",
+      "price": "$$",
+      "google_rating": 4.5,
+      "google_reviews": 410,
+      "google_reviews_label": "410",
+      "sentiment_score": 90,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "moody Art Deco wine bar",
+        "Italian pasta & cocktails",
+        "verified First Table 50% off partner"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "barmorrissydney",
+      "deal": {
+        "platforms": [
+          "first_table"
+        ],
+        "badge": "First Table · 50% Off Food",
+        "detail": "Verified First Table Haymarket partner for early-evening Italian plates.",
+        "url": "https://www.firsttable.com.au/sydney/haymarket"
+      },
+      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
+      "booking_provider": "First Table",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 0.78,
+      "walk_min": 11,
+      "transit_label": "11m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Bar Morris",
+        "Bar Morris"
+      ]
+    },
+    {
       "id": "homm-dessert-homme",
       "canonical_name": "Homme",
       "name": "Homm Dessert (Homme)",
@@ -2010,6 +2128,57 @@
       ]
     },
     {
+      "id": "bellucci-cucina",
+      "canonical_name": "Bellucci Cucina",
+      "name": "Bellucci Cucina",
+      "category": "Steak & Bistro",
+      "cuisine": "French & Italian",
+      "neighborhood": "Sydney CBD",
+      "address": "390 George St, Sydney NSW 2000",
+      "lat": -33.8698,
+      "lng": 151.2073,
+      "tips": "Central George St Italian trattoria popular for CBD group dinners and EatClub off-peak deals.",
+      "price": "$$",
+      "google_rating": 4.4,
+      "google_reviews": 890,
+      "google_reviews_label": "890",
+      "sentiment_score": 87,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "central George St location",
+        "handmade pasta & tiramisu",
+        "EatClub CBD partner"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "belluccicucinasydney",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Active EatClub Sydney CBD Italian partner with percentage-off table windows.",
+        "url": "https://eatclub.com.au/sydney/cbd"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 0.92,
+      "walk_min": 13,
+      "transit_label": "13m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Bellucci Cucina",
+        "Bellucci Cucina"
+      ]
+    },
+    {
       "id": "common-supply",
       "canonical_name": "Common Supply",
       "name": "Common Supply",
@@ -2150,6 +2319,57 @@
       ]
     },
     {
+      "id": "tiva-sydney",
+      "canonical_name": "Tiva",
+      "name": "Tiva",
+      "category": "Pubs & Wine Bars",
+      "cuisine": "French & Italian",
+      "neighborhood": "Sydney CBD",
+      "address": "68 King St, Sydney NSW 2000",
+      "lat": -33.8689,
+      "lng": 151.2063,
+      "tips": "Subterranean CBD cocktail lounge & Italian kitchen with live DJs. Active on EatClub Sydney CBD for early-evening percentage-off deals.",
+      "price": "$$",
+      "google_rating": 4.5,
+      "google_reviews": 460,
+      "google_reviews_label": "460",
+      "sentiment_score": 88,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "plush underground lounge",
+        "cocktails & pasta",
+        "EatClub CBD off-peak deals"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "tivasydney",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Featured on EatClub Sydney CBD for dynamic off-peak dining offers.",
+        "url": "https://eatclub.com.au/sydney/cbd"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 0.93,
+      "walk_min": 13,
+      "transit_label": "13m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Tiva",
+        "Tiva"
+      ]
+    },
+    {
       "id": "skittle-lane",
       "canonical_name": "Skittle Lane",
       "name": "Skittle Lane",
@@ -2194,6 +2414,57 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
+      ]
+    },
+    {
+      "id": "sydney-common",
+      "canonical_name": "Sydney Common",
+      "name": "Sydney Common",
+      "category": "Steak & Bistro",
+      "cuisine": "Steakhouse & Grill",
+      "neighborhood": "Sydney CBD",
+      "address": "161 Elizabeth St, Sydney NSW 2000",
+      "lat": -33.8712,
+      "lng": 151.2097,
+      "tips": "Wood-fired contemporary dining overlooking Hyde Park at Sheraton Grand. Featured on EatClub Sydney CBD for timed percentage-off deals.",
+      "price": "$$$",
+      "google_rating": 4.5,
+      "google_reviews": 520,
+      "google_reviews_label": "520",
+      "sentiment_score": 89,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "Hyde Park dining room views",
+        "wood-fired steaks & seafood",
+        "active EatClub CBD partner"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "sydneycommonrestaurant",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Featured on EatClub Sydney CBD for off-peak wood-fired dining discounts.",
+        "url": "https://eatclub.com.au/sydney/cbd"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 1.02,
+      "walk_min": 14,
+      "transit_label": "14m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Sydney Common",
+        "Sydney Common"
       ]
     },
     {
@@ -2289,6 +2560,57 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
+      ]
+    },
+    {
+      "id": "old-town-hk-barangaroo",
+      "canonical_name": "Old Town Hong Kong Cuisine",
+      "name": "Old Town Hong Kong Cuisine",
+      "category": "Asian & Chinatown",
+      "cuisine": "Chinese & Cantonese",
+      "neighborhood": "Barangaroo",
+      "address": "100 Barangaroo Ave, Barangaroo NSW 2000",
+      "lat": -33.8648,
+      "lng": 151.2016,
+      "tips": "Harbourside Hong Kong roast meats, wok classics, and yum cha in Barangaroo; featured on EatClub Barangaroo.",
+      "price": "$$",
+      "google_rating": 4.3,
+      "google_reviews": 670,
+      "google_reviews_label": "670",
+      "sentiment_score": 85,
+      "sentiment_label": "Solid Pick",
+      "pros": [
+        "Barangaroo waterfront walk",
+        "Hong Kong roast duck & claypots",
+        "EatClub Barangaroo deals"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "oldtownhkcuisine",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub Partner",
+        "detail": "Featured on EatClub Barangaroo for live off-peak dining discounts.",
+        "url": "https://eatclub.com.au/sydney/barangaroo"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/barangaroo",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 1.17,
+      "walk_min": 16,
+      "transit_label": "16m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Old Town Hong Kong Cuisine",
+        "Old Town Hong Kong Cuisine"
       ]
     },
     {
@@ -2779,6 +3101,57 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
+      ]
+    },
+    {
+      "id": "balcon-by-tapavino",
+      "canonical_name": "Balcon by Tapavino",
+      "name": "Balcon by Tapavino",
+      "category": "Pubs & Wine Bars",
+      "cuisine": "Pubs & Wine Bars",
+      "neighborhood": "Sydney CBD",
+      "address": "17 Bligh St, Sydney NSW 2000",
+      "lat": -33.8655,
+      "lng": 151.2102,
+      "tips": "Spanish tapas and sherry wine bar tucked on Bligh St. Featured on EatClub Sydney CBD for live off-peak percentage-off table deals.",
+      "price": "$$",
+      "google_rating": 4.5,
+      "google_reviews": 780,
+      "google_reviews_label": "780",
+      "sentiment_score": 89,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "jamon & Spanish tapas",
+        "deep sherry & wine list",
+        "live EatClub CBD off-peak deals"
+      ],
+      "sources": [
+        "instagram",
+        "deal"
+      ],
+      "instagram_handle": "balconbytapavino",
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub · Up to 40% Off",
+        "detail": "Active EatClub Sydney CBD partner with dynamic off-peak percentage-off offers.",
+        "url": "https://eatclub.com.au/sydney/cbd"
+      },
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "booking_provider": "EatClub",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "dist_km": 1.45,
+      "walk_min": 20,
+      "transit_label": "20m walk from ICC",
+      "handles": [],
+      "creators": [],
+      "urls": {},
+      "match_terms": [
+        "Balcon by Tapavino",
+        "Balcon by Tapavino"
       ]
     },
     {
@@ -3494,7 +3867,9 @@
       ],
       "watch_out": "Occasional host strictness around walk-ins and dining-app promos during peak hours",
       "recent_review_summary": "Patrons praise Alfie's as an approachable, buzzing Liquid & Larder steakhouse delivering sharp cuts, rich sides, and fast service without Bistecca's booking wall.",
-      "price": "$$$"
+      "price": "$$$",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.alfiessydney.com.au/"
     },
     {
       "id": "mapo",
@@ -5113,7 +5488,8 @@
       "handles": [],
       "sources": [
         "tiktok",
-        "instagram"
+        "instagram",
+        "deal"
       ],
       "creators": [
         {
@@ -5149,7 +5525,17 @@
       "match_terms": [
         "Chat Thai Haymarket",
         "Chat Thai Haymarket"
-      ]
+      ],
+      "deal": {
+        "platforms": [
+          "eatclub"
+        ],
+        "badge": "EatClub · Haymarket",
+        "detail": "Featured on EatClub Haymarket for live off-peak percentage-off offers at the original Campbell St dining room.",
+        "url": "https://eatclub.com.au/sydney/haymarket"
+      },
+      "booking_provider": "Chat Thai",
+      "booking_url": "https://www.chatthai.com.au/"
     },
     {
       "id": "nel-restaurant",
@@ -5205,7 +5591,9 @@
         "badge": "First Table · 50% Off Food",
         "detail": "Verified on First Table Sydney for early-bird degustation tables.",
         "url": "https://www.firsttable.com.au/sydney"
-      }
+      },
+      "booking_provider": "NEL Reservations",
+      "booking_url": "https://nelrestaurant.com.au/"
     },
     {
       "id": "bottega-coco",
@@ -5267,7 +5655,9 @@
         "badge": "First Table · 50% Off Food",
         "detail": "Verified on First Table Sydney (50% off food bill on early/late sittings).",
         "url": "https://www.firsttable.com.au/sydney"
-      }
+      },
+      "booking_provider": "Bottega Coco",
+      "booking_url": "https://www.bottegacoco.com.au/"
     },
     {
       "id": "lotus-barangaroo",
@@ -5324,12 +5714,15 @@
       ],
       "deal": {
         "platforms": [
-          "first_table"
+          "first_table",
+          "eatclub"
         ],
-        "badge": "First Table · 50% Off Food",
+        "badge": "First Table 50% + EatClub",
         "detail": "Verified on First Table Sydney (50% off food bill on early-bird sittings for 2-4 diners).",
-        "url": "https://www.firsttable.com.au/sydney"
-      }
+        "url": "https://www.firsttable.com.au/sydney/barangaroo"
+      },
+      "booking_provider": "Lotus / First Table",
+      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/"
     },
     {
       "id": "humble-bakery",
@@ -5450,7 +5843,9 @@
         "badge": "First Table + EatClub",
         "detail": "Verified on First Table Sydney (50% off early sittings) and EatClub CBD.",
         "url": "https://www.firsttable.com.au/sydney"
-      }
+      },
+      "booking_provider": "Capella / SevenRooms",
+      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930"
     },
     {
       "id": "bills-surry-hills",
@@ -5512,7 +5907,9 @@
         "badge": "EatClub Partner",
         "detail": "Listed on EatClub Sydney Surry Hills for dynamic off-peak percentage-off offers.",
         "url": "https://eatclub.com.au/sydney"
-      }
+      },
+      "booking_provider": "bills Reservations",
+      "booking_url": "https://www.bills.com.au/sydney/surry-hills"
     },
     {
       "id": "lode-pies-pastries",

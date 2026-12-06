@@ -3,6 +3,7 @@
 import React from "react";
 import type { Venue } from "@/lib/types";
 import { getSydneyOpenStatus } from "@/lib/hours";
+import { computeBench } from "@/lib/bench";
 import { CuisineIcon, FlameIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -17,7 +18,9 @@ const DIETARY_LABELS: Record<string, string> = {
 interface VenueCardProps {
   venue: Venue;
   saved: boolean;
+  tried?: boolean;
   onToggleSave: (venueId: string) => void;
+  onToggleTried?: (venueId: string) => void;
   onOpen: (venue: Venue) => void;
   distanceLabel?: string;
 }
@@ -25,12 +28,15 @@ interface VenueCardProps {
 export function VenueCard({
   venue,
   saved,
+  tried = false,
   onToggleSave,
+  onToggleTried,
   onOpen,
   distanceLabel
 }: VenueCardProps) {
   const isClosedPerm = venue.business_status === "CLOSED_PERMANENTLY";
   const openStatus = getSydneyOpenStatus(venue);
+  const bench = computeBench(venue);
   const uniqueHandles = venue.handles.slice(0, 3);
   const videoCount =
     venue.youtube_videos.length +
@@ -179,10 +185,21 @@ export function VenueCard({
           </span>
         </div>
 
-        {/* Metrics Strip: Recs + Google Rating & Count + Sentiment + Video Embeds */}
+        {/* Metrics Strip: Bench Verdict + Recs + Google Rating & Count + Video Embeds */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+          {!isClosedPerm && (bench.tier === "Must Visit" || bench.tier === "Need to Try") && (
+            <span
+              className={`rounded-md px-2 py-0.5 font-bold ${
+                bench.tier === "Must Visit"
+                  ? "bg-ink text-white"
+                  : "bg-rose-maple text-white"
+              }`}
+            >
+              {bench.score} · {bench.tier}
+            </span>
+          )}
           {venue.citations > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-ink text-white px-2 py-0.5 font-semibold">
+            <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 text-ink px-2 py-0.5 font-semibold">
               {venue.citations}x rec{venue.citations > 1 ? "s" : ""}
             </span>
           )}
@@ -195,15 +212,26 @@ export function VenueCard({
                 : ""}
             </span>
           )}
-          {venue.sentiment_score && (
-            <span className="rounded-md bg-paper border border-line px-2 py-0.5 font-medium text-ink">
-              {venue.sentiment_score}%
-            </span>
-          )}
           {videoCount > 0 && (
             <span className="rounded-md bg-rose-soft text-rose-900 px-2 py-0.5 font-semibold">
               {videoCount} video{videoCount > 1 ? "s" : ""}
             </span>
+          )}
+          {onToggleTried && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleTried(venue.id);
+              }}
+              className={`rounded-md px-2 py-0.5 font-semibold border transition ${
+                tried
+                  ? "bg-sage text-white border-sage"
+                  : "bg-paper text-muted border-line hover:text-ink"
+              }`}
+            >
+              {tried ? "✓ Tried" : "+ Tried"}
+            </button>
           )}
         </div>
 

@@ -343,7 +343,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/uI6VxijZ0Fk",
           "thumbnailUrl": "https://i.ytimg.com/vi/uI6VxijZ0Fk/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.hojiak.com.au/haymarket/"
     },
     "bistecca": {
       "instagram_handle": "bisteccasydney",
@@ -452,7 +454,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/bBnC7EJminI",
           "thumbnailUrl": "https://i.ytimg.com/vi/bBnC7EJminI/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/bistecca"
     },
     "paramount-coffee-project": {
       "instagram_handle": "pcp_sydney",
@@ -672,7 +676,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/Dds_A7375IQ",
           "thumbnailUrl": "https://i.ytimg.com/vi/Dds_A7375IQ/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.firedoor.com.au/reservations/"
     },
     "the-gidley": {
       "instagram_handle": "thegidley",
@@ -786,7 +792,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/RYAtbt04mAU",
           "thumbnailUrl": "https://i.ytimg.com/vi/RYAtbt04mAU/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/thegidley"
     },
     "marrickville-pork-roll-darling-sq": {
       "instagram_handle": "marrickville.porkroll",
@@ -1041,7 +1049,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/ZlKs3ApUcbE",
           "thumbnailUrl": "https://i.ytimg.com/vi/ZlKs3ApUcbE/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "Merivale / SevenRooms",
+      "booking_url": "https://merivale.com/venues/mrwong/"
     },
     "restaurant-hubert": {
       "instagram_handle": "restauranthubert",
@@ -1182,7 +1192,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/ToMWOW9PJME",
           "thumbnailUrl": "https://i.ytimg.com/vi/ToMWOW9PJME/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert"
     },
     "edition-roasters": {
       "instagram_handle": "editionroasters",
@@ -1413,7 +1425,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/t2m952gOCcE",
           "thumbnailUrl": "https://i.ytimg.com/vi/t2m952gOCcE/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "Bornga Sydney",
+      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054"
     },
     "ramblin-rascal-tavern": {
       "instagram_handle": "ramblinrascaltavern",
@@ -1871,7 +1885,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/MtrFicqey7Y",
           "thumbnailUrl": "https://i.ytimg.com/vi/MtrFicqey7Y/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/"
     },
     "gelato-messina": {
       "instagram_handle": "gelatomessina",
@@ -2409,7 +2425,9 @@
       "dietary_tags": [
         "gluten_free",
         "groups_6_plus"
-      ]
+      ],
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.alfiessydney.com.au/"
     },
     "banksia-bakehouse": {
       "instagram_handle": "banksiabakehouse",
@@ -2560,7 +2578,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/EX1SuvfUTDg",
           "thumbnailUrl": "https://i.ytimg.com/vi/EX1SuvfUTDg/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "Chat Thai",
+      "booking_url": "https://www.chatthai.com.au/"
     },
     "bottega-coco": {
       "instagram_handle": "bottegacocosydney",
@@ -2642,7 +2662,9 @@
         "vegetarian",
         "gluten_free",
         "groups_6_plus"
-      ]
+      ],
+      "booking_provider": "Bottega Coco",
+      "booking_url": "https://www.bottegacoco.com.au/"
     },
     "lotus-barangaroo": {
       "instagram_handle": "lotusbarangaroo",
@@ -2769,7 +2791,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/F7c0CfZSS7g",
           "thumbnailUrl": "https://i.ytimg.com/vi/F7c0CfZSS7g/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "Lotus / First Table",
+      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/"
     },
     "bills-surry-hills": {
       "instagram_handle": "billsaustralia",
@@ -2869,7 +2893,9 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/k-wAHkTzK7g",
           "thumbnailUrl": "https://i.ytimg.com/vi/k-wAHkTzK7g/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_provider": "bills Reservations",
+      "booking_url": "https://www.bills.com.au/sydney/surry-hills"
     },
     "hearthe": {
       "instagram_handle": "hearthe_aus",
@@ -2984,7 +3010,9 @@
       "dietary_tags": [
         "vegetarian",
         "gluten_free"
-      ]
+      ],
+      "booking_provider": "NEL Reservations",
+      "booking_url": "https://nelrestaurant.com.au/"
     },
     "brasserie-1930": {
       "instagram_handle": "brasserie1930",
@@ -3075,7 +3103,9 @@
       "dietary_tags": [
         "gluten_free",
         "groups_6_plus"
-      ]
+      ],
+      "booking_provider": "Capella / SevenRooms",
+      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930"
     },
     "artificer": {
       "instagram_handle": "artificercoffee",
@@ -3348,7 +3378,77 @@
     "little-l-s": {},
     "cafe-crop": {},
     "butter-boy": {},
-    "dolce-bakehouse-gelato": {}
+    "dolce-bakehouse-gelato": {},
+    "auvers-haymarket": {
+      "booking_provider": "First Table",
+      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
+      "instagram_handle": "auversdining",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "bar-morris": {
+      "booking_provider": "First Table",
+      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
+      "instagram_handle": "barmorrissydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "balcon-by-tapavino": {
+      "booking_provider": "EatClub",
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "instagram_handle": "balconbytapavino",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "sydney-common": {
+      "booking_provider": "EatClub",
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "instagram_handle": "sydneycommonrestaurant",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "tiva-sydney": {
+      "booking_provider": "EatClub",
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "instagram_handle": "tivasydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "bellucci-cucina": {
+      "booking_provider": "EatClub",
+      "booking_url": "https://eatclub.com.au/sydney/cbd",
+      "instagram_handle": "belluccicucinasydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    },
+    "old-town-hk-barangaroo": {
+      "booking_provider": "EatClub",
+      "booking_url": "https://eatclub.com.au/sydney/barangaroo",
+      "instagram_handle": "oldtownhkcuisine",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "dietary_tags": [
+        "groups_6_plus"
+      ]
+    }
   },
   "real_neurips_events": [
     {

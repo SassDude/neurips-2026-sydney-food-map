@@ -6,14 +6,18 @@ import type {
   MeetupItem,
   SnapshotItem,
   TableMatchProfile,
+  TriedEntry,
+  UserListItem,
   UserProfile,
   Venue,
   VenueInstagramReel,
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { ConvexRuntimeBridge } from "./ConvexBridge";
 import { getSydneyOpenStatus } from "@/lib/hours";
+import { computeBench } from "@/lib/bench";
+import type { CalendarBusyEvent } from "@/lib/ics";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
@@ -25,13 +29,20 @@ import {
   SnapshotsView,
   TableMatchView
 } from "./SocialTabs";
+import {
+  BenchView,
+  CalendarSyncModal,
+  ListsView
+} from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
 import { FlameIcon, HeartIcon, MapPinIcon } from "./CuisineIcon";
 
 type TabId =
   | "timeline"
   | "map"
+  | "bench"
   | "directory"
+  | "lists"
   | "curators"
   | "meetups"
   | "snapshots"
@@ -55,34 +66,91 @@ function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const SEED_PUBLIC_LISTS: UserListItem[] = [
+  {
+    id: "seed-icc-walk",
+    title: "Skip Darling Harbour Tourist Traps (<15m walk from ICC)",
+    description:
+      "Fast specialty coffee, pork rolls, Penang laksa, and KBBQ right beside the convention centre.",
+    authorName: "wheres.good Sydney",
+    authorHandle: "@wheresgood",
+    venueIds: [
+      "edition-roasters",
+      "marrickville-pork-roll-darling-sq",
+      "ho-jiak-haymarket",
+      "bornga",
+      "auvers-haymarket"
+    ],
+    isPublic: true,
+    upvotes: 14,
+    createdAtLabel: "Dec 2026"
+  },
+  {
+    id: "seed-steak-jazz",
+    title: "Sydney Basement Steakhouses & Late-Night Jazz",
+    description:
+      "Book-ahead icons for lab dinners and post-poster drinks in the CBD.",
+    authorName: "wheres.good Sydney",
+    authorHandle: "@wheresgood",
+    venueIds: [
+      "bistecca",
+      "the-gidley",
+      "restaurant-hubert",
+      "mr-wong",
+      "ramblin-rascal-tavern"
+    ],
+    isPublic: true,
+    upvotes: 11,
+    createdAtLabel: "Dec 2026"
+  }
+];
+
 export function SydneyTableApp({
   initialVenues,
   initialMeetups,
   initialSnapshots,
   initialMatches,
-  lastSyncedLabel
+  lastSyncedLabel,
+  convex
 }: {
   initialVenues: Venue[];
   initialMeetups: MeetupItem[];
   initialSnapshots: SnapshotItem[];
   initialMatches: TableMatchProfile[];
   lastSyncedLabel: string;
+  convex?: ConvexRuntimeBridge;
 }) {
   const [tab, setTab] = useState<TabId>("timeline");
   const [venues, setVenues] = useState<Venue[]>(initialVenues);
-  const [meetups, setMeetups] = useState<MeetupItem[]>(initialMeetups);
-  const [snapshots, setSnapshots] = useState<SnapshotItem[]>(initialSnapshots);
-  const [matches, setMatches] = useState<TableMatchProfile[]>(initialMatches);
+  const [localMeetups, setLocalMeetups] = useState<MeetupItem[]>([]);
+  const [localSnapshots, setLocalSnapshots] = useState<SnapshotItem[]>([]);
+  const [localMatches, setLocalMatches] =
+    useState<TableMatchProfile[]>(initialMatches);
+  const [localTried, setLocalTried] = useState<Record<string, TriedEntry>>({});
+  const [localLists, setLocalLists] = useState<UserListItem[]>([]);
+  const [localUpvotedIds, setLocalUpvotedIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [calendarEvents, setCalendarEvents] = useState<CalendarBusyEvent[]>([]);
+  const [referralOverrides, setReferralOverrides] = useState<{
+    ft: string;
+    ec: string;
+  }>({ ft: "", ec: "" });
+
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
   const [hostTargetVenue, setHostTargetVenue] = useState<Venue | null>(null);
+  const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
+    null
+  );
 
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [rsvpState, setRsvpState] = useState<
+  const [localSavedIds, setLocalSavedIds] = useState<Set<string>>(new Set());
+  const [localRsvpState, setLocalRsvpState] = useState<
     Record<string, "going" | "interested">
   >({});
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const [localUser, setLocalUser] = useState<UserProfile | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const [userLocation, setUserLocation] = useState<{
     lat: number;
@@ -95,6 +163,7 @@ export function SydneyTableApp({
     source: "all",
     creator: "all",
     dietary: "all",
+    benchTier: "all",
     maxDistanceKm: null,
     minRating: 0,
     minSentiment: 0,
@@ -103,10 +172,75 @@ export function SydneyTableApp({
     dealsOnly: false,
     openOnly: true,
     openNowOnly: false,
-    savedOnly: false
+    savedOnly: false,
+    triedOnly: false
   });
 
-  // Hydrate URL ?creator=@handle deep-links, saved places, RSVPs, and local/Supabase session
+  const user = convex?.isLive ? convex.user : localUser;
+  const savedIds = useMemo(
+    () =>
+      convex?.isLive && convex.user ? new Set(convex.savedIds) : localSavedIds,
+    [convex, localSavedIds]
+  );
+
+  const triedMap = useMemo(() => {
+    if (convex?.isLive && convex.user) {
+      const m: Record<string, TriedEntry> = {};
+      convex.triedEntries.forEach((e) => {
+        m[e.venueId] = e;
+      });
+      return m;
+    }
+    return localTried;
+  }, [convex, localTried]);
+
+  const rsvpState =
+    convex?.isLive && convex.user ? convex.liveRsvpState : localRsvpState;
+
+  const meetups = useMemo(() => {
+    const baseOfficial = initialMeetups.map((m) => {
+      const liveCounts = convex?.liveRsvpCounts?.[m.id];
+      return liveCounts
+        ? {
+            ...m,
+            rsvpCount: liveCounts.going,
+            interestedCount: liveCounts.interested
+          }
+        : m;
+    });
+    const community = convex?.isLive ? convex.liveMeetups : localMeetups;
+    return [...community, ...baseOfficial];
+  }, [convex, initialMeetups, localMeetups]);
+
+  const snapshots = useMemo(
+    () =>
+      convex?.isLive
+        ? [...convex.liveSnapshots, ...initialSnapshots]
+        : [...localSnapshots, ...initialSnapshots],
+    [convex, localSnapshots, initialSnapshots]
+  );
+
+  const matches = useMemo(
+    () => (convex?.isLive ? convex.liveTableDrops : localMatches),
+    [convex, localMatches]
+  );
+
+  const allLists = useMemo(() => {
+    const base = convex?.isLive
+      ? [...convex.liveLists, ...SEED_PUBLIC_LISTS]
+      : [...localLists, ...SEED_PUBLIC_LISTS];
+    return base.map((l) => {
+      if (convex?.isLive && !l.id.startsWith("seed-")) return l;
+      const voted = localUpvotedIds.has(l.id);
+      return {
+        ...l,
+        upvotes: l.upvotes + (voted ? 1 : 0),
+        upvotedByMe: voted
+      };
+    });
+  }, [convex, localLists, localUpvotedIds]);
+
+  // Hydrate URL ?creator=@handle deep-links and localStorage
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -115,79 +249,84 @@ export function SydneyTableApp({
         setFilters((f) => ({ ...f, creator: sharedCreator }));
         setTab("directory");
       }
-      const rawSaved = localStorage.getItem("sydney_table_saved");
-      if (rawSaved) setSavedIds(new Set(JSON.parse(rawSaved) as string[]));
-      const rawRsvp = localStorage.getItem("sydney_table_rsvps");
-      if (rawRsvp) setRsvpState(JSON.parse(rawRsvp));
-      const rawUser = localStorage.getItem("sydney_table_user");
-      if (rawUser) setUser(JSON.parse(rawUser));
+      const rawSaved = localStorage.getItem("wg_saved");
+      if (rawSaved) setLocalSavedIds(new Set(JSON.parse(rawSaved) as string[]));
+      const rawTried = localStorage.getItem("wg_tried");
+      if (rawTried) setLocalTried(JSON.parse(rawTried));
+      const rawLists = localStorage.getItem("wg_lists");
+      if (rawLists) setLocalLists(JSON.parse(rawLists));
+      const rawVotes = localStorage.getItem("wg_votes");
+      if (rawVotes) setLocalUpvotedIds(new Set(JSON.parse(rawVotes)));
+      const rawCal = localStorage.getItem("wg_calendar");
+      if (rawCal) setCalendarEvents(JSON.parse(rawCal));
+      const rawRefs = localStorage.getItem("wg_refs");
+      if (rawRefs) setReferralOverrides(JSON.parse(rawRefs));
+      const rawRsvp = localStorage.getItem("wg_rsvps");
+      if (rawRsvp) setLocalRsvpState(JSON.parse(rawRsvp));
+      const rawUser = localStorage.getItem("wg_user");
+      if (rawUser) setLocalUser(JSON.parse(rawUser));
     } catch {
       // Ignore storage errors
-    }
-
-    const supabase = getSupabaseBrowserClient();
-    if (supabase) {
-      supabase.auth.getUser().then(({ data }) => {
-        if (data.user) {
-          setUser({
-            id: data.user.id,
-            email: data.user.email || "",
-            displayName:
-              (data.user.user_metadata?.full_name as string) ||
-              data.user.email?.split("@")[0] ||
-              "Member",
-            handle: `@${(
-              (data.user.user_metadata?.user_name as string) ||
-              data.user.email?.split("@")[0] ||
-              "member"
-            ).replace(/[^a-z0-9]/gi, "")}`
-          });
-        }
-      });
-      fetch("/api/saved")
-        .then((r) => r.json())
-        .then((d: { mode?: string; items?: Array<{ venue_id: string }> }) => {
-          if (d.mode === "supabase" && Array.isArray(d.items)) {
-            setSavedIds(new Set(d.items.map((x) => x.venue_id)));
-          }
-        })
-        .catch(() => {});
     }
   }, []);
 
   const persistSaved = (next: Set<string>) => {
-    setSavedIds(next);
+    setLocalSavedIds(next);
     try {
-      localStorage.setItem(
-        "sydney_table_saved",
-        JSON.stringify(Array.from(next))
-      );
+      localStorage.setItem("wg_saved", JSON.stringify(Array.from(next)));
     } catch {
       // Ignore
     }
   };
 
   const toggleSave = async (venueId: string) => {
-    const next = new Set(savedIds);
-    const removing = next.has(venueId);
-    if (removing) next.delete(venueId);
+    if (convex?.isLive && convex.user) {
+      await convex.onToggleSave(venueId);
+      return;
+    }
+    const next = new Set(localSavedIds);
+    if (next.has(venueId)) next.delete(venueId);
     else next.add(venueId);
     persistSaved(next);
+  };
 
+  const saveTried = async (entry: {
+    venueId: string;
+    rating: number;
+    note: string;
+    remove?: boolean;
+  }) => {
+    if (convex?.isLive && convex.user) {
+      await convex.onUpsertTried(entry);
+      return;
+    }
+    const next = { ...localTried };
+    if (entry.remove) {
+      delete next[entry.venueId];
+    } else {
+      next[entry.venueId] = {
+        venueId: entry.venueId,
+        rating: entry.rating,
+        note: entry.note,
+        triedAtLabel: new Date().toLocaleDateString("en-AU", {
+          month: "short",
+          day: "numeric"
+        })
+      };
+    }
+    setLocalTried(next);
     try {
-      if (removing) {
-        await fetch(`/api/saved?venueId=${encodeURIComponent(venueId)}`, {
-          method: "DELETE"
-        });
-      } else {
-        await fetch("/api/saved", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ venueId })
-        });
-      }
+      localStorage.setItem("wg_tried", JSON.stringify(next));
     } catch {
-      // Optimistic local state already persisted
+      // Ignore
+    }
+  };
+
+  const quickToggleTried = (venueId: string) => {
+    if (triedMap[venueId]) {
+      saveTried({ venueId, rating: 5, note: "", remove: true });
+    } else {
+      saveTried({ venueId, rating: 5, note: "" });
     }
   };
 
@@ -195,18 +334,16 @@ export function SydneyTableApp({
     meetupId: string,
     status: "going" | "interested"
   ) => {
-    const next = { ...rsvpState };
-    const finalStatus = next[meetupId] === status ? "cancelled" : status;
-    if (finalStatus === "cancelled") delete next[meetupId];
-    else next[meetupId] = finalStatus;
-    setRsvpState(next);
+    if (convex?.isLive && convex.user) {
+      await convex.onToggleRsvp(meetupId, status);
+      return;
+    }
+    const next = { ...localRsvpState };
+    if (next[meetupId] === status) delete next[meetupId];
+    else next[meetupId] = status;
+    setLocalRsvpState(next);
     try {
-      localStorage.setItem("sydney_table_rsvps", JSON.stringify(next));
-      await fetch("/api/rsvp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ meetupId, status: finalStatus })
-      });
+      localStorage.setItem("wg_rsvps", JSON.stringify(next));
     } catch {
       // Ignore
     }
@@ -297,6 +434,9 @@ export function SydneyTableApp({
     const q = filters.search.trim().toLowerCase();
     return venues.filter((v) => {
       if (v.tier === "hq") return tab === "map";
+      if (activeListVenueIds && !activeListVenueIds.includes(v.id)) {
+        return false;
+      }
       if (filters.openOnly && v.business_status === "CLOSED_PERMANENTLY") {
         return false;
       }
@@ -309,6 +449,12 @@ export function SydneyTableApp({
       if (
         filters.dietary !== "all" &&
         !v.dietary_tags.includes(filters.dietary)
+      ) {
+        return false;
+      }
+      if (
+        filters.benchTier !== "all" &&
+        computeBench(v).tier !== filters.benchTier
       ) {
         return false;
       }
@@ -349,6 +495,9 @@ export function SydneyTableApp({
       if (filters.savedOnly && !savedIds.has(v.id)) {
         return false;
       }
+      if (filters.triedOnly && !triedMap[v.id]) {
+        return false;
+      }
       if (filters.maxDistanceKm !== null) {
         const km = haversineKm(
           distanceOrigin.lat,
@@ -364,7 +513,15 @@ export function SydneyTableApp({
       }
       return true;
     });
-  }, [venues, filters, savedIds, tab, distanceOrigin]);
+  }, [
+    venues,
+    filters,
+    savedIds,
+    triedMap,
+    activeListVenueIds,
+    tab,
+    distanceOrigin
+  ]);
 
   const selectedVenue = useMemo(
     () => venues.find((v) => v.id === selectedVenueId) || null,
@@ -380,7 +537,7 @@ export function SydneyTableApp({
         id: "morning",
         timeTag: "7:00 AM - 11:00 AM",
         title: "Morning Coffee, Bakeries & Brunch",
-        subtitle: "Roasters and flaky croissants before the morning keynotes",
+        subtitle: "Roasters and flaky croissants before morning keynotes",
         items: dining
           .filter(
             (v) =>
@@ -437,18 +594,19 @@ export function SydneyTableApp({
   }, [filteredVenues]);
 
   const navItems: Array<{ id: TabId; label: string; count?: number }> = [
-    { id: "timeline", label: "Timeline", count: filteredVenues.length },
-    { id: "map", label: "Full Map", count: filteredVenues.length },
-    { id: "directory", label: "Directory" },
-    { id: "curators", label: "Curators", count: topCreators.length },
+    { id: "timeline", label: "Explore", count: filteredVenues.length },
+    { id: "map", label: "Map", count: filteredVenues.length },
+    { id: "bench", label: "Bench" },
+    { id: "lists", label: "Lists", count: allLists.length },
+    { id: "match", label: "Drops" },
     { id: "meetups", label: "Meetups", count: meetups.length },
-    { id: "snapshots", label: "Snapshots", count: snapshots.length },
-    { id: "match", label: "Table Drops" },
     {
       id: "deals",
       label: "Deals",
       count: venues.filter((v) => Boolean(v.deal)).length
-    }
+    },
+    { id: "curators", label: "Curators", count: topCreators.length },
+    { id: "snapshots", label: "Snapshots", count: snapshots.length }
   ];
 
   const getDistanceLabel = (v: Venue) => {
@@ -458,27 +616,43 @@ export function SydneyTableApp({
 
   return (
     <div className="min-h-screen bg-paper text-ink pb-20 md:pb-10">
-      {/* Top Bar */}
+      {/* Top Bar: wheres.good (whosin.town style food discovery wordmark) */}
       <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/92 backdrop-blur">
         <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setTab("timeline")}
+            onClick={() => {
+              setActiveListVenueIds(null);
+              setTab("timeline");
+            }}
             className="flex items-baseline gap-2 text-left"
           >
             <span className="font-script text-3xl font-bold leading-none text-rose-maple">
-              sydney table
+              wheres.good
             </span>
             <span className="hidden sm:inline-block rounded-full border border-line bg-white px-2.5 py-0.5 text-[10px] font-semibold text-muted">
-              NeurIPS 2026 · Open-Checked {lastSyncedLabel}
+              Sydney · NeurIPS 2026 · {lastSyncedLabel}
             </span>
           </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              onClick={() => setCalendarOpen(true)}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                calendarEvents.length > 0
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                  : "bg-white border-line text-ink hover:border-ink"
+              }`}
+            >
+              {calendarEvents.length > 0
+                ? `Cal (${calendarEvents.length})`
+                : "Sync Cal"}
+            </button>
+            <button
+              type="button"
               onClick={() => setImportOpen(true)}
-              className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink transition"
+              className="hidden sm:inline-flex rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink transition"
             >
               + Sync Video
             </button>
@@ -494,7 +668,6 @@ export function SydneyTableApp({
           </div>
         </div>
 
-        {/* Floating Pill Nav (always accessible; extra compact scroll on mobile, full centered pill on desktop) */}
         <nav
           aria-label="Primary sections"
           className="mx-auto max-w-7xl px-3.5 sm:px-6 pb-2.5 flex justify-start md:justify-center"
@@ -506,7 +679,10 @@ export function SydneyTableApp({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    setActiveListVenueIds(null);
+                    setTab(item.id);
+                  }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition ${
                     active
                       ? "bg-ink text-white"
@@ -532,8 +708,22 @@ export function SydneyTableApp({
         </nav>
       </header>
 
-      {/* Main Content */}
       <main className="mx-auto max-w-7xl px-3.5 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
+        {activeListVenueIds && (
+          <div className="rounded-xl border border-rose-200 bg-rose-soft/70 px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-rose-950">
+            <span>
+              Viewing custom list ({activeListVenueIds.length} spots)
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveListVenueIds(null)}
+              className="underline"
+            >
+              Show all spots
+            </button>
+          </div>
+        )}
+
         {(tab === "timeline" || tab === "map" || tab === "directory") && (
           <CommandFilterBar
             filters={filters}
@@ -555,37 +745,37 @@ export function SydneyTableApp({
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-2.5 py-1 text-[11px] font-semibold text-orange-900">
                     <FlameIcon className="w-3.5 h-3.5 text-flame" />
-                    Live Sydney Food Atlas · Open Hours &amp; Auto Video Reviews
+                    wheres.good · Sydney Bench · Real-Time Convex Sync
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink leading-tight">
-                    Where Sydney locals &amp; NeurIPS diners actually eat.
+                    Find where&apos;s actually good in Sydney right now.
                   </h1>
                   <p className="text-xs leading-relaxed text-muted">
-                    Clean clustered vector street map, live Sydney opening &amp; busy hours, auto-pulled on-platform food reviews, verified Google ratings, 15 real NeurIPS Luma side-events, and Timeleft-style conference Table Drops.
+                    Multi-factor RestaurantBench scores, live Sydney opening &amp; busy hours, auto-pulled on-platform food videos, direct table bookings with .ics calendar checks, Tried passport, upvotable custom lists, and 14 First Table &amp; EatClub deals.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setTab("map")}
+                    onClick={() => setTab("bench")}
                     className="rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-white hover:bg-black"
+                  >
+                    Open RestaurantBench
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("map")}
+                    className="rounded-xl bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
                   >
                     Full-Screen Map
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTab("match")}
-                    className="rounded-xl bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
-                  >
-                    Join Table Drops
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab("meetups")}
+                    onClick={() => setTab("lists")}
                     className="rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                   >
-                    15 Real Side-Events
+                    Tried ({Object.keys(triedMap).length}) &amp; Lists
                   </button>
                 </div>
               </div>
@@ -621,7 +811,9 @@ export function SydneyTableApp({
                         key={v.id}
                         venue={v}
                         saved={savedIds.has(v.id)}
+                        tried={Boolean(triedMap[v.id])}
                         onToggleSave={toggleSave}
+                        onToggleTried={quickToggleTried}
                         onOpen={(item) => setSelectedVenueId(item.id)}
                         distanceLabel={getDistanceLabel(v)}
                       />
@@ -629,11 +821,6 @@ export function SydneyTableApp({
                   </div>
                 </section>
               ))}
-              {timelineBuckets.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-line bg-white p-10 text-center text-sm text-muted">
-                  No Sydney spots match your active filters. Try turning off Open Now or widening your rating/distance filter.
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -649,6 +836,82 @@ export function SydneyTableApp({
           />
         )}
 
+        {tab === "bench" && (
+          <BenchView
+            venues={venues}
+            triedMap={triedMap}
+            onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onToggleTried={quickToggleTried}
+          />
+        )}
+
+        {tab === "lists" && (
+          <ListsView
+            venues={venues}
+            savedIds={savedIds}
+            triedMap={triedMap}
+            lists={allLists}
+            onCreateList={async ({ title, description, venueIds, isPublic }) => {
+              const authorName = user?.displayName || "Sydney Diner";
+              const authorHandle = user?.handle || "@diner";
+              if (convex?.isLive) {
+                await convex.onCreateList({
+                  title,
+                  description,
+                  authorName,
+                  authorHandle,
+                  venueIds,
+                  isPublic
+                });
+              } else {
+                const next: UserListItem = {
+                  id: `list-${Date.now()}`,
+                  title,
+                  description,
+                  authorName,
+                  authorHandle,
+                  venueIds,
+                  isPublic,
+                  upvotes: 1,
+                  upvotedByMe: true,
+                  createdAtLabel: "Just now"
+                };
+                const updated = [next, ...localLists];
+                setLocalLists(updated);
+                try {
+                  localStorage.setItem("wg_lists", JSON.stringify(updated));
+                } catch {
+                  // Ignore
+                }
+              }
+            }}
+            onUpvoteList={async (listId) => {
+              if (convex?.isLive && convex.user && !listId.startsWith("seed-")) {
+                await convex.onUpvoteList(listId);
+                return;
+              }
+              const next = new Set(localUpvotedIds);
+              if (next.has(listId)) next.delete(listId);
+              else next.add(listId);
+              setLocalUpvotedIds(next);
+              try {
+                localStorage.setItem(
+                  "wg_votes",
+                  JSON.stringify(Array.from(next))
+                );
+              } catch {
+                // Ignore
+              }
+            }}
+            onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onViewListOnMap={(ids) => {
+              setActiveListVenueIds(ids);
+              setTab("map");
+            }}
+            userDisplayName={user?.displayName || "Sydney Diner"}
+          />
+        )}
+
         {tab === "directory" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredVenues
@@ -658,7 +921,9 @@ export function SydneyTableApp({
                   key={v.id}
                   venue={v}
                   saved={savedIds.has(v.id)}
+                  tried={Boolean(triedMap[v.id])}
                   onToggleSave={toggleSave}
+                  onToggleTried={quickToggleTried}
                   onOpen={(item) => setSelectedVenueId(item.id)}
                   distanceLabel={getDistanceLabel(v)}
                 />
@@ -681,11 +946,18 @@ export function SydneyTableApp({
             meetups={meetups}
             venues={venues}
             rsvpState={rsvpState}
+            calendarEvents={calendarEvents}
+            referralOverrides={referralOverrides}
             onToggleRsvp={toggleRsvp}
-            onCreateMeetup={(item) => {
-              setMeetups((prev) => [item, ...prev]);
+            onCreateMeetup={async (item) => {
+              if (convex?.isLive && convex.user) {
+                await convex.onCreateMeetup(item);
+              } else {
+                setLocalMeetups((prev) => [item, ...prev]);
+              }
               setHostTargetVenue(null);
             }}
+            onOpenCalendarSync={() => setCalendarOpen(true)}
             defaultVenue={hostTargetVenue}
             userDisplayName={user?.displayName || "Community Host"}
           />
@@ -695,7 +967,13 @@ export function SydneyTableApp({
           <SnapshotsView
             snapshots={snapshots}
             venues={venues}
-            onAddSnapshot={(s) => setSnapshots((prev) => [s, ...prev])}
+            onAddSnapshot={async (s) => {
+              if (convex?.isLive && convex.user) {
+                await convex.onAddSnapshot(s);
+              } else {
+                setLocalSnapshots((prev) => [s, ...prev]);
+              }
+            }}
             onOpenVenue={(vid) => setSelectedVenueId(vid)}
             userDisplayName={user?.displayName || "Sydney Diner"}
           />
@@ -705,7 +983,13 @@ export function SydneyTableApp({
           <TableMatchView
             matches={matches}
             cuisines={cuisines}
-            onJoinMatch={(m) => setMatches((prev) => [m, ...prev])}
+            onJoinMatch={async (m) => {
+              if (convex?.isLive) {
+                await convex.onJoinTableDrop(m);
+              } else {
+                setLocalMatches((prev) => [m, ...prev]);
+              }
+            }}
             userDisplayName={user?.displayName || "NeurIPS Diner"}
           />
         )}
@@ -713,16 +997,26 @@ export function SydneyTableApp({
         {tab === "deals" && (
           <DealsView
             venues={venues}
+            referralOverrides={referralOverrides}
+            onSaveReferrals={(next) => {
+              setReferralOverrides(next);
+              try {
+                localStorage.setItem("wg_refs", JSON.stringify(next));
+              } catch {
+                // Ignore
+              }
+            }}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onHostAtVenue={(v) => {
               setHostTargetVenue(v);
               setTab("meetups");
             }}
+            onSubmitClaim={convex?.onSubmitClaim}
           />
         )}
       </main>
 
-      {/* MOBILE FIXED BOTTOM TAB BAR (1-handed native thumb navigation) */}
+      {/* MOBILE FIXED BOTTOM TAB BAR */}
       <nav
         aria-label="Mobile quick navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-white/95 backdrop-blur px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-lg"
@@ -734,9 +1028,7 @@ export function SydneyTableApp({
             setTab("timeline");
           }}
           className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
-            tab === "timeline" && !filters.savedOnly
-              ? "text-rose-maple"
-              : "text-muted"
+            tab === "timeline" ? "text-rose-maple" : "text-muted"
           }`}
         >
           <FlameIcon className="w-5 h-5" />
@@ -752,6 +1044,37 @@ export function SydneyTableApp({
         >
           <MapPinIcon className="w-5 h-5" />
           <span>Map</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("bench")}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            tab === "bench" ? "text-rose-maple" : "text-muted"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            className="w-5 h-5"
+            aria-hidden="true"
+          >
+            <path d="M4 19h16M7 15V9M12 15V5M17 15v-4" strokeLinecap="round" />
+          </svg>
+          <span>Bench</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("lists")}
+          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
+            tab === "lists" ? "text-rose-maple" : "text-muted"
+          }`}
+        >
+          <HeartIcon filled={tab === "lists"} className="w-5 h-5" />
+          <span>Lists</span>
         </button>
 
         <button
@@ -775,48 +1098,18 @@ export function SydneyTableApp({
           </svg>
           <span>Drops</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setTab("meetups")}
-          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
-            tab === "meetups" ? "text-rose-maple" : "text-muted"
-          }`}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.9}
-            className="w-5 h-5"
-            aria-hidden="true"
-          >
-            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
-            <path d="M8 3v4M16 3v4M3.5 10h17" />
-          </svg>
-          <span>Meetups</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setFilters((f) => ({ ...f, savedOnly: true }));
-            setTab("directory");
-          }}
-          className={`flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold ${
-            filters.savedOnly ? "text-rose-maple" : "text-muted"
-          }`}
-        >
-          <HeartIcon filled={filters.savedOnly} className="w-5 h-5" />
-          <span>Saved ({savedIds.size})</span>
-        </button>
       </nav>
 
       <VenueSheet
         venue={selectedVenue}
         saved={selectedVenue ? savedIds.has(selectedVenue.id) : false}
+        triedEntry={selectedVenue ? triedMap[selectedVenue.id] : undefined}
+        calendarEvents={calendarEvents}
+        referralOverrides={referralOverrides}
         onClose={() => setSelectedVenueId(null)}
         onToggleSave={toggleSave}
+        onSaveTried={saveTried}
+        onOpenCalendarSync={() => setCalendarOpen(true)}
         onFilterByCreator={(handle) => {
           setFilters((f) => ({ ...f, creator: handle }));
           setTab("directory");
@@ -833,20 +1126,22 @@ export function SydneyTableApp({
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
+        onPasswordAuth={convex?.onPasswordAuth}
         onLocalSignIn={(profile) => {
-          setUser(profile);
+          setLocalUser(profile);
           try {
-            localStorage.setItem("sydney_table_user", JSON.stringify(profile));
+            localStorage.setItem("wg_user", JSON.stringify(profile));
           } catch {
             // Ignore
           }
         }}
         onSignOut={async () => {
-          const supabase = getSupabaseBrowserClient();
-          if (supabase) await supabase.auth.signOut();
-          setUser(null);
+          if (convex?.isLive) {
+            await convex.onSignOut();
+          }
+          setLocalUser(null);
           try {
-            localStorage.removeItem("sydney_table_user");
+            localStorage.removeItem("wg_user");
           } catch {
             // Ignore
           }
@@ -856,11 +1151,30 @@ export function SydneyTableApp({
       <SocialImportModal
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        onMatchedVenueSave={(venueId, embed) => {
-          const next = new Set(savedIds);
-          next.add(venueId);
-          persistSaved(next);
+        onMatchedVenueSave={async (venueId, embed) => {
+          if (convex?.isLive && convex.user) {
+            if (!savedIds.has(venueId)) await convex.onToggleSave(venueId);
+            if (embed) await convex.onAttachMedia(venueId, embed);
+          } else {
+            const next = new Set(localSavedIds);
+            next.add(venueId);
+            persistSaved(next);
+          }
           if (embed) attachMediaToVenue(venueId, embed);
+        }}
+      />
+
+      <CalendarSyncModal
+        open={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        events={calendarEvents}
+        onSetEvents={(next) => {
+          setCalendarEvents(next);
+          try {
+            localStorage.setItem("wg_calendar", JSON.stringify(next));
+          } catch {
+            // Ignore
+          }
         }}
       />
     </div>

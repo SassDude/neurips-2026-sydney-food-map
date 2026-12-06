@@ -16,8 +16,7 @@ import {
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
   buildNativeInstagramUrl,
-  buildTikTokVideoSearchUrl,
-  getDealReferralUrl
+  buildTikTokDirectTagUrl
 } from "./referrals";
 
 interface RawVenue {
@@ -90,6 +89,8 @@ interface EnrichedMediaPayload {
       quiet_window?: string;
       busy_bars?: number[];
       dietary_tags?: string[];
+      booking_url?: string;
+      booking_provider?: string;
     }
   >;
   real_neurips_events?: MeetupItem[];
@@ -207,12 +208,9 @@ export function loadAtlasData(): {
     if (tiktokVideos.length > 0) sourcesSet.add("tiktok");
     if (instagramReels.length > 0 || igHandle) sourcesSet.add("instagram");
 
-    const deal = v.deal
-      ? {
-          ...v.deal,
-          url: getDealReferralUrl(v.deal.platforms[0] || "first_table", v.name)
-        }
-      : undefined;
+    const deal = v.deal ? { ...v.deal } : undefined;
+    const rawBookingUrl = extra.booking_url || (v as unknown as { booking_url?: string }).booking_url;
+    const rawBookingProvider = extra.booking_provider || (v as unknown as { booking_provider?: string }).booking_provider;
 
     return {
       id: v.id,
@@ -253,6 +251,8 @@ export function loadAtlasData(): {
       quiet_window: extra.quiet_window,
       busy_bars: extra.busy_bars,
       dietary_tags: extra.dietary_tags || [],
+      booking_url: rawBookingUrl,
+      booking_provider: rawBookingProvider,
       sources: Array.from(sourcesSet),
       handles: v.handles || [],
       creators: v.creators || [],
@@ -278,7 +278,7 @@ export function loadAtlasData(): {
           ICC_LNG
         ),
         apple_maps: `https://maps.apple.com/?daddr=${v.lat.toFixed(6)},${v.lng.toFixed(6)}&q=${encodeURIComponent(v.name)}`,
-        tiktok_search: buildTikTokVideoSearchUrl(v.name),
+        tiktok_search: buildTikTokDirectTagUrl(v.name),
         instagram_direct: buildNativeInstagramUrl(v.name, igHandle),
         google_reviews: buildExactGoogleMapsUrl(
           v.lat,

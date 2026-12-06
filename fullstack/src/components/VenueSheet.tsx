@@ -2,12 +2,15 @@
 
 import React, { useEffect, useState } from "react";
 import type {
+  TriedEntry,
   Venue,
   VenueInstagramReel,
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
+import { computeBench } from "@/lib/bench";
+import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 import {
   getSydneyClock,
   getSydneyOpenStatus,
@@ -24,8 +27,18 @@ const BUSY_HOURS_LABELS = [
 interface VenueSheetProps {
   venue: Venue | null;
   saved: boolean;
+  triedEntry?: TriedEntry;
+  calendarEvents: CalendarBusyEvent[];
+  referralOverrides: { ft: string; ec: string };
   onClose: () => void;
   onToggleSave: (venueId: string) => void;
+  onSaveTried: (entry: {
+    venueId: string;
+    rating: number;
+    note: string;
+    remove?: boolean;
+  }) => void;
+  onOpenCalendarSync: () => void;
   onFilterByCreator: (handle: string) => void;
   onAttachMedia: (
     venueId: string,
@@ -41,8 +54,13 @@ interface VenueSheetProps {
 export function VenueSheet({
   venue,
   saved,
+  triedEntry,
+  calendarEvents,
+  referralOverrides,
   onClose,
   onToggleSave,
+  onSaveTried,
+  onOpenCalendarSync,
   onFilterByCreator,
   onAttachMedia,
   onHostMeetupAtVenue
@@ -51,6 +69,10 @@ export function VenueSheet({
   const [embedding, setEmbedding] = useState(false);
   const [autoLoading, setAutoLoading] = useState(false);
   const [embedMessage, setEmbedMessage] = useState<string | null>(null);
+  const [bookDateTime, setBookDateTime] = useState("2026-12-08T19:00");
+  const [bookGuests, setBookGuests] = useState(2);
+  const [triedRating, setTriedRating] = useState(triedEntry?.rating ?? 5);
+  const [triedNote, setTriedNote] = useState(triedEntry?.note ?? "");
 
   // Auto-pull real playable restaurant review videos when opening any venue with 0 preloaded videos
   useEffect(() => {
@@ -83,6 +105,15 @@ export function VenueSheet({
   const openStatus = getSydneyOpenStatus(venue);
   const hoursMeta = getVenueHoursMeta(venue);
   const sydneyClock = getSydneyClock();
+  const bench = computeBench(venue);
+  const slotMs = Date.parse(`${bookDateTime}:00+11:00`);
+  const calCheck = Number.isFinite(slotMs)
+    ? checkCalendarConflict(calendarEvents, slotMs, 90)
+    : { free: true };
+  const directBookUrl = venue.booking_url || venue.urls.google_maps_exact;
+  const directBookLabel = venue.booking_provider
+    ? `Reserve on ${venue.booking_provider}`
+    : "Reserve / Check Availability";
 
   const totalOnPlatformVideos =
     venue.youtube_videos.length +
@@ -398,6 +429,133 @@ export function VenueSheet({
             </div>
           </div>
 
+          {/* Direct Booking & Calendar Availability Launcher */}
+          <div className="rounded-2xl border border-line bg-white p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+                Book a Table &amp; Check Calendar
+              </h3>
+              <span className="rounded-full bg-ink text-white px-2.5 py-0.5 text-[10px] font-bold">
+                Bench {bench.score}/100 · {bench.tier}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="datetime-local"
+                value={bookDateTime}
+                onChange={(e) => setBookDateTime(e.target.value)}
+                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+              />
+              <select
+                value={bookGuests}
+                onChange={(e) => setBookGuests(Number(e.target.value))}
+                className="rounded-xl border border-line bg-paper px-3 py-2 text-xs font-semibold text-ink"
+              >
+                <option value={1}>1 guest (Solo)</option>
+                <option value={2}>2 guests</option>
+                <option value={4}>4 guests (Ideal First Table)</option>
+                <option value={6}>6 guests (Group)</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              {calendarEvents.length > 0 ? (
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    calCheck.free
+                      ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                      : "bg-amber-50 text-amber-950 border border-amber-200"
+                  }`}
+                >
+                  {calCheck.free
+                    ? "Calendar Free at this time"
+                    : `Conflict: ${calCheck.conflictTitle}`}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenCalendarSync}
+                  className="text-[11px] font-semibold text-rose-maple underline"
+                >
+                  Sync .ics calendar to check if you&apos;re free
+                </button>
+              )}
+
+              <a
+                href={directBookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl bg-rose-maple px-4 py-2 text-xs font-bold text-white hover:opacity-95"
+              >
+                {directBookLabel} ({bookGuests})
+              </a>
+            </div>
+          </div>
+
+          {/* Tried Passport Tracker */}
+          <div className="rounded-2xl border border-line bg-white p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+                Have You Tried {venue.name}?
+              </h3>
+              {triedEntry && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSaveTried({
+                      venueId: venue.id,
+                      rating: triedRating,
+                      note: triedNote,
+                      remove: true
+                    })
+                  }
+                  className="text-[11px] text-muted underline"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setTriedRating(n)}
+                    className={`h-8 w-8 rounded-lg border text-xs font-bold ${
+                      n <= triedRating
+                        ? "bg-amber-400 border-amber-500 text-ink"
+                        : "bg-paper border-line text-muted"
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={triedNote}
+                onChange={(e) => setTriedNote(e.target.value)}
+                placeholder="Quick note (e.g. must order banana bread)"
+                className="flex-1 min-w-[140px] rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  onSaveTried({
+                    venueId: venue.id,
+                    rating: triedRating,
+                    note: triedNote
+                  })
+                }
+                className="rounded-xl bg-sage px-3.5 py-2 text-xs font-semibold text-white"
+              >
+                {triedEntry ? "Update Tried" : "✓ Mark Tried"}
+              </button>
+            </div>
+          </div>
+
           {/* Direct Action Links */}
           <div className="grid grid-cols-2 gap-2">
             <a
@@ -432,7 +590,7 @@ export function VenueSheet({
               rel="noopener noreferrer"
               className="flex items-center justify-center rounded-xl border border-line bg-white px-3 py-3 text-xs font-semibold text-ink hover:border-ink transition"
             >
-              Search TikToks
+              TikTok #Tag Videos
             </a>
           </div>
 
@@ -451,19 +609,33 @@ export function VenueSheet({
                 {venue.deal.detail}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
-                {venue.deal.platforms.map((platform) => (
-                  <a
-                    key={platform}
-                    href={getDealReferralUrl(platform, venue.name)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center rounded-xl bg-sage px-3.5 py-2.5 text-xs font-semibold text-white hover:opacity-95"
-                  >
-                    {platform === "first_table"
-                      ? `First Table · ${HOST_REFERRAL_LABEL}`
-                      : `EatClub · ${HOST_REFERRAL_LABEL}`}
-                  </a>
-                ))}
+                {venue.deal.platforms.map((platform) => {
+                  const res = getDealReferralUrl(
+                    platform,
+                    venue.name,
+                    venue.deal?.url,
+                    platform === "first_table"
+                      ? referralOverrides.ft
+                      : referralOverrides.ec
+                  );
+                  return (
+                    <a
+                      key={platform}
+                      href={res.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center rounded-xl bg-sage px-3.5 py-2.5 text-xs font-semibold text-white hover:opacity-95"
+                    >
+                      {platform === "first_table"
+                        ? res.isReferralActive
+                          ? `First Table · ${HOST_REFERRAL_LABEL}`
+                          : "Book on First Table Sydney"
+                        : res.isReferralActive
+                          ? `EatClub · ${HOST_REFERRAL_LABEL}`
+                          : "View Deal on EatClub"}
+                    </a>
+                  );
+                })}
                 <button
                   type="button"
                   onClick={() => onHostMeetupAtVenue(venue)}

@@ -4,7 +4,7 @@ import {
   getInitialTableMatches,
   loadAtlasData
 } from "@/lib/venues-data";
-import { SydneyTableApp } from "@/components/SydneyTableApp";
+import { SydneyTableShell } from "@/components/ConvexBridge";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export default function HomePage() {
   const initialMatches = getInitialTableMatches();
 
   return (
-    <SydneyTableApp
+    <SydneyTableShell
       initialVenues={venues}
       initialMeetups={realEvents}
       initialSnapshots={initialSnapshots}

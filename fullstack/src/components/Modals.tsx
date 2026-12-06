@@ -1,30 +1,39 @@
 "use client";
 
 import React, { useState } from "react";
-import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { isConvexConfigured } from "./ConvexClientProvider";
 import type { UserProfile, VenueInstagramReel, VenueTikTokVideo } from "@/lib/types";
 
 export function AuthModal({
   open,
   onClose,
   user,
+  onPasswordAuth,
   onLocalSignIn,
   onSignOut
 }: {
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  onPasswordAuth?: (args: {
+    email: string;
+    password: string;
+    displayName?: string;
+    flow: "signIn" | "signUp";
+  }) => Promise<void>;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void;
 }) {
+  const [flow, setFlow] = useState<"signIn" | "signUp">("signUp");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   if (!open) return null;
 
-  const cloudReady = isSupabaseConfigured();
+  const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,28 +41,27 @@ export function AuthModal({
     setLoading(true);
     setStatusMsg(null);
 
-    const supabase = getSupabaseBrowserClient();
-    if (supabase) {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
-        options: {
-          data: {
-            full_name: displayName.trim() || email.split("@")[0]
-          }
-        }
-      });
-      setLoading(false);
-      if (error) {
-        setStatusMsg(error.message);
-      } else {
+    if (cloudReady && onPasswordAuth) {
+      try {
+        await onPasswordAuth({
+          email: email.trim(),
+          password,
+          displayName: displayName.trim() || undefined,
+          flow
+        });
+        setLoading(false);
+        onClose();
+      } catch (err) {
+        setLoading(false);
         setStatusMsg(
-          "Magic sign-in link sent to your email. Open it on any device to sync your Saved Places, RSVPs, and Snapshots."
+          err instanceof Error
+            ? err.message
+            : "Authentication failed. Check your email and password."
         );
       }
       return;
     }
 
-    // Local device profile fallback when Supabase env vars are not yet set
     const fallbackName = displayName.trim() || email.split("@")[0];
     onLocalSignIn({
       id: `local-${email.trim().toLowerCase()}`,
@@ -79,9 +87,9 @@ export function AuthModal({
       >
         <div className="flex items-start justify-between">
           <div>
-            <span className="font-script text-2xl text-rose-maple">sydney table</span>
+            <span className="font-script text-2xl text-rose-maple">wheres.good</span>
             <h2 className="text-lg font-bold text-ink">
-              {user ? "Your Synced Account" : "Sign In & Sync Across Devices"}
+              {user ? "Your Convex Synced Account" : "Sign In & Sync Live via Convex"}
             </h2>
           </div>
           <button
@@ -101,8 +109,8 @@ export function AuthModal({
           }`}
         >
           {cloudReady
-            ? "Supabase Cloud Sync is active. Saved Places, Meetups, RSVPs, and Snapshots sync automatically across phone & laptop."
-            : "Preview Mode: Add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in Vercel/.env.local to activate cross-device Supabase Auth sync."}
+            ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Snapshots, and Table Drops sync instantaneously across phone & laptop."
+            : "Preview Mode: Run `npx convex dev` + `npx @convex-dev/auth` to activate live Convex Auth & cross-device sync."}
         </div>
 
         {user ? (
@@ -126,16 +134,44 @@ export function AuthModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">Display Name</span>
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. Pat / NeurIPS Researcher"
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
-              />
-            </label>
+            {cloudReady && (
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-paper p-1 border border-line text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setFlow("signUp")}
+                  className={`rounded-lg py-1.5 transition ${
+                    flow === "signUp"
+                      ? "bg-ink text-white"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  Create Account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFlow("signIn")}
+                  className={`rounded-lg py-1.5 transition ${
+                    flow === "signIn"
+                      ? "bg-ink text-white"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  Sign In
+                </button>
+              </div>
+            )}
+            {(flow === "signUp" || !cloudReady) && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">Display Name</span>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="e.g. Pat / NeurIPS Researcher"
+                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                />
+              </label>
+            )}
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">Email Address</span>
               <input
@@ -147,15 +183,31 @@ export function AuthModal({
                 className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
               />
             </label>
+            {cloudReady && (
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-ink">Password</span>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink"
+                />
+              </label>
+            )}
             <button
               type="submit"
               disabled={loading}
               className="w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
             >
               {loading
-                ? "Sending..."
+                ? "Connecting..."
                 : cloudReady
-                  ? "Send Magic Sign-In Link"
+                  ? flow === "signUp"
+                    ? "Create Convex Account"
+                    : "Sign In with Convex"
                   : "Continue with Local Profile"}
             </button>
             {statusMsg && (

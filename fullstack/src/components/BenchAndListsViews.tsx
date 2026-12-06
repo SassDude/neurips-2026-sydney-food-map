@@ -1,0 +1,766 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import type { TriedEntry, UserListItem, Venue } from "@/lib/types";
+import { computeBench } from "@/lib/bench";
+import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
+import { CuisineIcon, FlameIcon, StarIcon } from "./CuisineIcon";
+
+export function BenchView({
+  venues,
+  triedMap,
+  onOpenVenue,
+  onToggleTried
+}: {
+  venues: Venue[];
+  triedMap: Record<string, TriedEntry>;
+  onOpenVenue: (v: Venue) => void;
+  onToggleTried: (venueId: string) => void;
+}) {
+  const [tierFilter, setTierFilter] = useState<string>("All");
+  const [cuisineFilter, setCuisineFilter] = useState<string>("All");
+
+  const ranked = useMemo(() => {
+    return venues
+      .filter(
+        (v) =>
+          v.tier !== "hq" &&
+          v.tier !== "precinct" &&
+          v.business_status !== "CLOSED_PERMANENTLY"
+      )
+      .map((v) => ({ venue: v, bench: computeBench(v) }))
+      .sort((a, b) => b.bench.score - a.bench.score);
+  }, [venues]);
+
+  const cuisines = useMemo(() => {
+    return Array.from(new Set(ranked.map((r) => r.venue.cuisine))).sort();
+  }, [ranked]);
+
+  const visible = ranked.filter((r) => {
+    if (tierFilter !== "All" && r.bench.tier !== tierFilter) return false;
+    if (cuisineFilter !== "All" && r.venue.cuisine !== cuisineFilter) return false;
+    return true;
+  });
+
+  const mustCount = ranked.filter((r) => r.bench.tier === "Must Visit").length;
+  const needCount = ranked.filter((r) => r.bench.tier === "Need to Try").length;
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+              wheres.good Composite Index (0-100)
+            </span>
+            <h2 className="mt-0.5 text-xl font-bold text-ink">
+              Sydney RestaurantBench Leaderboard
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+            <span className="rounded-full bg-ink text-white px-2.5 py-1">
+              S · Must Visit ({mustCount})
+            </span>
+            <span className="rounded-full bg-rose-soft text-rose-900 px-2.5 py-1">
+              A · Need to Try ({needCount})
+            </span>
+          </div>
+        </div>
+        <p className="text-xs text-muted leading-relaxed max-w-3xl">
+          Scores every open Sydney venue on 5 transparent signals: <strong>Community Recs (30)</strong> + <strong>Google Rating x Volume (30)</strong> + <strong>Online Sentiment (20)</strong> + <strong>30d Buzz &amp; Videos (10)</strong> + <strong>ICC Walkability &amp; Deals (10)</strong>.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {(["All", "Must Visit", "Need to Try", "Strong Pick"] as const).map(
+            (t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTierFilter(t)}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
+                  tierFilter === t
+                    ? "bg-ink text-white border-ink"
+                    : "bg-paper text-ink border-line hover:border-ink/40"
+                }`}
+              >
+                {t === "All" ? `All (${ranked.length})` : t}
+              </button>
+            )
+          )}
+          <select
+            aria-label="Filter Bench by cuisine"
+            value={cuisineFilter}
+            onChange={(e) => setCuisineFilter(e.target.value)}
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer focus:outline-none ${
+              cuisineFilter !== "All"
+                ? "bg-ink text-white border-ink"
+                : "bg-paper text-ink border-line"
+            }`}
+          >
+            <option value="All" className="text-ink bg-white">
+              All Cuisines
+            </option>
+            {cuisines.map((c) => (
+              <option key={c} value={c} className="text-ink bg-white">
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        {visible.slice(0, 50).map(({ venue: v, bench }, idx) => {
+          const isTried = Boolean(triedMap[v.id]);
+          return (
+            <article
+              key={v.id}
+              onClick={() => onOpenVenue(v)}
+              className="rounded-2xl border border-line bg-white p-4 shadow-card hover:border-ink/40 transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="flex flex-col items-center justify-center shrink-0 w-12 h-12 rounded-xl bg-paper border border-line">
+                  <span className="font-mono text-base font-extrabold text-ink leading-none">
+                    {bench.score}
+                  </span>
+                  <span className="text-[10px] font-bold text-rose-maple">
+                    #{idx + 1} · {bench.grade}
+                  </span>
+                </div>
+
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        bench.tier === "Must Visit"
+                          ? "bg-ink text-white"
+                          : bench.tier === "Need to Try"
+                            ? "bg-rose-maple text-white"
+                            : "bg-paper border border-line text-ink"
+                      }`}
+                    >
+                      {bench.tier}
+                    </span>
+                    {v.hot_30d && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-100 text-orange-900 px-2 py-0.5 text-[10px] font-bold">
+                        <FlameIcon className="w-2.5 h-2.5 text-flame" />
+                        Hot 30d
+                      </span>
+                    )}
+                    {v.deal && (
+                      <span className="rounded-full bg-emerald-100 text-emerald-900 px-2 py-0.5 text-[10px] font-bold">
+                        {v.deal.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-base font-bold text-ink truncate">
+                    {v.name}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1 text-ink/80 font-medium">
+                      <CuisineIcon cuisine={v.cuisine} className="w-3.5 h-3.5 text-rose-maple" />
+                      {v.cuisine}
+                    </span>
+                    <span>· {v.neighborhood}</span>
+                    {v.google_rating && (
+                      <span className="inline-flex items-center gap-0.5 font-semibold text-amber-800">
+                        <StarIcon className="w-3 h-3 text-amber-500" />
+                        {v.google_rating.toFixed(1)} ({v.google_reviews_label || v.google_reviews})
+                      </span>
+                    )}
+                    {v.citations > 0 && <span>· {v.citations}x X recs</span>}
+                  </div>
+                </div>
+              </div>
+
+              {/* Transparent 5-Factor Breakdown + Quick Tried Toggle */}
+              <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-2 shrink-0">
+                <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-muted">
+                  <span className="rounded bg-paper px-1.5 py-0.5">
+                    Recs {bench.breakdown.consensus}/30
+                  </span>
+                  <span className="rounded bg-paper px-1.5 py-0.5">
+                    Google {bench.breakdown.google}/30
+                  </span>
+                  <span className="rounded bg-paper px-1.5 py-0.5">
+                    Sent {bench.breakdown.sentiment}/20
+                  </span>
+                  <span className="rounded bg-paper px-1.5 py-0.5">
+                    Buzz {bench.breakdown.buzz}/10
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleTried(v.id);
+                    }}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold border transition ${
+                      isTried
+                        ? "bg-sage text-white border-sage"
+                        : "bg-paper text-ink border-line hover:border-ink"
+                    }`}
+                  >
+                    {isTried ? "Tried" : "Mark Tried"}
+                  </button>
+                  {v.booking_url && (
+                    <a
+                      href={v.booking_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-black"
+                    >
+                      Book
+                    </a>
+                  )}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function ListsView({
+  venues,
+  savedIds,
+  triedMap,
+  lists,
+  onCreateList,
+  onUpvoteList,
+  onOpenVenue,
+  onViewListOnMap,
+  userDisplayName
+}: {
+  venues: Venue[];
+  savedIds: Set<string>;
+  triedMap: Record<string, TriedEntry>;
+  lists: UserListItem[];
+  onCreateList: (list: {
+    title: string;
+    description: string;
+    venueIds: string[];
+    isPublic: boolean;
+  }) => void;
+  onUpvoteList: (listId: string) => void;
+  onOpenVenue: (v: Venue) => void;
+  onViewListOnMap: (venueIds: string[]) => void;
+  userDisplayName: string;
+}) {
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [pickSearch, setPickSearch] = useState("");
+
+  const venueMap = useMemo(
+    () => new Map(venues.map((v) => [v.id, v])),
+    [venues]
+  );
+  const physicalCount = venues.filter(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  ).length;
+  const triedEntries = Object.values(triedMap);
+
+  const searchableVenues = useMemo(() => {
+    const q = pickSearch.trim().toLowerCase();
+    return venues
+      .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
+      .filter(
+        (v) =>
+          !q ||
+          v.name.toLowerCase().includes(q) ||
+          v.neighborhood.toLowerCase().includes(q)
+      )
+      .slice(0, 24);
+  }, [venues, pickSearch]);
+
+  const togglePick = (id: string) => {
+    setPickedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handlePublish = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || pickedIds.length === 0) return;
+    onCreateList({
+      title: title.trim(),
+      description:
+        description.trim() ||
+        `Curated Sydney food list by ${userDisplayName || "a diner"}.`,
+      venueIds: pickedIds,
+      isPublic
+    });
+    setTitle("");
+    setDescription("");
+    setPickedIds([]);
+    setShowBuilder(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Tried Passport & Saved Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-line bg-white p-4 shadow-card">
+          <div className="text-[11px] font-bold uppercase text-sage">
+            Your Tried Passport
+          </div>
+          <div className="mt-1 text-2xl font-extrabold text-ink">
+            {triedEntries.length}{" "}
+            <span className="text-sm font-normal text-muted">
+              / {physicalCount} spots
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Check off every Sydney restaurant you visit and rate it 1-5 stars.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-white p-4 shadow-card">
+          <div className="text-[11px] font-bold uppercase text-rose-maple">
+            Saved Want-to-Try
+          </div>
+          <div className="mt-1 text-2xl font-extrabold text-ink">
+            {savedIds.size}
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Syncs across devices automatically when signed in via Convex.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-white p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-bold uppercase text-ink">
+              Publish a Custom List
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              Share your public list for upvotes or keep it private.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (pickedIds.length === 0 && savedIds.size > 0) {
+                setPickedIds(Array.from(savedIds).slice(0, 8));
+              }
+              setShowBuilder((v) => !v);
+            }}
+            className="rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-black"
+          >
+            {showBuilder ? "Close List Builder" : "+ Create New List"}
+          </button>
+        </div>
+      </div>
+
+      {/* Custom List Builder */}
+      {showBuilder && (
+        <form
+          onSubmit={handlePublish}
+          className="rounded-2xl border border-ink/25 bg-white p-5 shadow-card space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-ink">
+              Create &amp; Publish a Custom Food List
+            </h3>
+            <div className="inline-flex rounded-full bg-paper p-1 border border-line text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setIsPublic(true)}
+                className={`rounded-full px-3 py-1 ${
+                  isPublic ? "bg-ink text-white" : "text-muted"
+                }`}
+              >
+                Public (Upvotable)
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPublic(false)}
+                className={`rounded-full px-3 py-1 ${
+                  !isPublic ? "bg-ink text-white" : "text-muted"
+                }`}
+              >
+                Private (Only You)
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="List title (e.g. Best Post-Poster Late Bites Near ICC)"
+              className="rounded-xl border border-line bg-paper px-3 py-2.5 text-xs text-ink"
+            />
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short description / vibe"
+              className="rounded-xl border border-line bg-paper px-3 py-2.5 text-xs text-ink"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-ink">
+                Pick spots ({pickedIds.length} selected)
+              </span>
+              <input
+                type="search"
+                value={pickSearch}
+                onChange={(e) => setPickSearch(e.target.value)}
+                placeholder="Filter venues..."
+                className="rounded-lg border border-line bg-paper px-2.5 py-1 text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-1">
+              {searchableVenues.map((v) => {
+                const picked = pickedIds.includes(v.id);
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => togglePick(v.id)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium border transition ${
+                      picked
+                        ? "bg-rose-maple text-white border-rose-maple"
+                        : "bg-paper text-ink border-line hover:border-ink"
+                    }`}
+                  >
+                    {picked ? "✓ " : "+ "}
+                    {v.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBuilder(false)}
+              className="rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={pickedIds.length === 0}
+              className="rounded-xl bg-rose-maple px-5 py-2 text-xs font-semibold text-white disabled:opacity-40"
+            >
+              {isPublic ? "Publish Public List" : "Save Private List"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Your Tried Places */}
+      {triedEntries.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-ink">
+            Places You&apos;ve Tried ({triedEntries.length})
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {triedEntries.map((entry) => {
+              const v = venueMap.get(entry.venueId);
+              if (!v) return null;
+              return (
+                <article
+                  key={entry.venueId}
+                  onClick={() => onOpenVenue(v)}
+                  className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-card cursor-pointer hover:border-ink/40 transition space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-ink">{v.name}</span>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-bold text-amber-900">
+                      <StarIcon className="w-3 h-3 text-amber-500" />
+                      {entry.rating}/5
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-muted">
+                    {v.cuisine} · {v.neighborhood} · Tried {entry.triedAtLabel}
+                  </div>
+                  {entry.note && (
+                    <p className="text-xs text-ink/90">&ldquo;{entry.note}&rdquo;</p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Community Upvotable Public Lists & Your Private Lists */}
+      <div className="space-y-3">
+        <h3 className="text-sm font-bold text-ink">
+          Community &amp; Personal Lists ({lists.length})
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {lists.map((list) => (
+            <article
+              key={list.id}
+              className="rounded-2xl border border-line bg-white p-4 shadow-card flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase">
+                    <span
+                      className={`rounded-full px-2 py-0.5 ${
+                        list.isPublic
+                          ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                          : "bg-stone-100 text-muted"
+                      }`}
+                    >
+                      {list.isPublic ? "Public List" : "Private"}
+                    </span>
+                    <span className="text-muted">
+                      by {list.authorHandle} · {list.venueIds.length} spots
+                    </span>
+                  </div>
+                  <h4 className="text-base font-bold text-ink">{list.title}</h4>
+                  <p className="text-xs text-muted">{list.description}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onUpvoteList(list.id)}
+                  className={`shrink-0 flex flex-col items-center justify-center w-12 h-12 rounded-xl border text-xs font-extrabold transition ${
+                    list.upvotedByMe
+                      ? "bg-rose-maple text-white border-rose-maple"
+                      : "bg-paper text-ink border-line hover:border-ink"
+                  }`}
+                  aria-label={`Upvote ${list.title}`}
+                >
+                  <span className="leading-none text-[10px]">▲</span>
+                  <span>{list.upvotes}</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {list.venueIds.slice(0, 5).map((vid) => {
+                  const v = venueMap.get(vid);
+                  if (!v) return null;
+                  return (
+                    <button
+                      key={vid}
+                      type="button"
+                      onClick={() => onOpenVenue(v)}
+                      className="rounded-full bg-paper border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
+                    >
+                      {v.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-line/70 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => onViewListOnMap(list.venueIds)}
+                  className="rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-black"
+                >
+                  View {list.venueIds.length} Spots on Map
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CalendarSyncModal({
+  open,
+  onClose,
+  events,
+  onSetEvents
+}: {
+  open: boolean;
+  onClose: () => void;
+  events: CalendarBusyEvent[];
+  onSetEvents: (next: CalendarBusyEvent[]) => void;
+}) {
+  const [icsUrl, setIcsUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const parsed = parseIcsText(text);
+    onSetEvents(parsed);
+    setStatusMsg(`Imported ${parsed.length} busy calendar events from ${file.name}.`);
+  };
+
+  const handleUrlSync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!icsUrl.trim()) return;
+    setLoading(true);
+    setStatusMsg(null);
+    try {
+      const resp = await fetch("/api/parse-ics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: icsUrl.trim() })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setStatusMsg(data.error || "Could not load .ics calendar URL.");
+      } else {
+        onSetEvents(data.events || []);
+        setStatusMsg(`Synced ${(data.events || []).length} events from calendar URL.`);
+        setIcsUrl("");
+      }
+    } catch {
+      setStatusMsg("Network error syncing .ics URL.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addNeuripsPreset = () => {
+    const preset: CalendarBusyEvent[] = [
+      { id: "n-mon", title: "NeurIPS Tutorials & Opening", startMs: Date.parse("2026-12-07T09:00:00+11:00"), endMs: Date.parse("2026-12-07T17:30:00+11:00") },
+      { id: "n-tue", title: "NeurIPS Main Keynotes & Posters", startMs: Date.parse("2026-12-08T09:00:00+11:00"), endMs: Date.parse("2026-12-08T18:00:00+11:00") },
+      { id: "n-wed", title: "NeurIPS Orals & Poster Session", startMs: Date.parse("2026-12-09T09:00:00+11:00"), endMs: Date.parse("2026-12-09T18:00:00+11:00") },
+      { id: "n-thu", title: "NeurIPS Main Conference Day 3", startMs: Date.parse("2026-12-10T09:00:00+11:00"), endMs: Date.parse("2026-12-10T17:30:00+11:00") },
+      { id: "n-fri", title: "NeurIPS Workshops", startMs: Date.parse("2026-12-11T09:00:00+11:00"), endMs: Date.parse("2026-12-11T17:00:00+11:00") }
+    ];
+    onSetEvents(preset);
+    setStatusMsg("Loaded NeurIPS 2026 daytime conference sessions (9am-5:30pm AEDT). Evenings & early mornings show as Free!");
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sync Calendar"
+    >
+      <div
+        className="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-line bg-white p-6 shadow-2xl space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-maple">
+              Smart Availability Check
+            </span>
+            <h2 className="text-lg font-bold text-ink">
+              Sync Your Calendar (.ics)
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-paper"
+          >
+            x
+          </button>
+        </div>
+
+        <p className="text-xs text-muted leading-relaxed">
+          Import your Google Calendar, Apple Calendar, Outlook, or NeurIPS schedule `.ics` file/URL. Every Meetup, Table Drop, and Restaurant Booking slot will automatically show whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
+        </p>
+
+        <form onSubmit={handleUrlSync} className="space-y-2">
+          <label className="block text-xs font-semibold text-ink">
+            Paste Public / Secret .ics Calendar URL
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="url"
+              value={icsUrl}
+              onChange={(e) => setIcsUrl(e.target.value)}
+              placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+              className="flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white"
+            >
+              {loading ? "..." : "Sync"}
+            </button>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="cursor-pointer rounded-xl border border-line bg-paper px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
+            Upload .ics File
+            <input
+              type="file"
+              accept=".ics,text/calendar"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={addNeuripsPreset}
+            className="rounded-xl border border-rose-200 bg-rose-soft/70 px-3.5 py-2 text-xs font-semibold text-rose-900 hover:bg-rose-soft"
+          >
+            Load NeurIPS Daytime Schedule
+          </button>
+          {events.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                onSetEvents([]);
+                setStatusMsg("Cleared synced calendar.");
+              }}
+              className="text-xs text-muted underline"
+            >
+              Clear ({events.length})
+            </button>
+          )}
+        </div>
+
+        {statusMsg && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-900">
+            {statusMsg}
+          </div>
+        )}
+
+        {events.length > 0 && (
+          <div className="space-y-1.5 max-h-44 overflow-y-auto pt-1">
+            <div className="text-[11px] font-bold uppercase text-muted">
+              Synced Busy Blocks ({events.length})
+            </div>
+            {events.slice(0, 12).map((ev) => (
+              <div
+                key={ev.id}
+                className="rounded-lg bg-paper border border-line px-3 py-1.5 text-xs flex justify-between gap-2"
+              >
+                <span className="font-semibold text-ink truncate">
+                  {ev.title}
+                </span>
+                <span className="font-mono text-[10px] text-muted shrink-0">
+                  {new Date(ev.startMs).toLocaleDateString("en-AU", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short"
+                  })}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

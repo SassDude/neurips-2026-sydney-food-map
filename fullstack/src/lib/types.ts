@@ -98,6 +98,8 @@ export interface Venue {
   quiet_window?: string;
   busy_bars?: number[];
   dietary_tags: string[];
+  booking_url?: string;
+  booking_provider?: string;
   sources: string[];
   handles: Array<{ handle: string; url: string }>;
   creators: VenueCreator[];
@@ -183,12 +185,33 @@ export interface UserProfile {
   avatarUrl?: string;
 }
 
+export interface TriedEntry {
+  venueId: string;
+  rating: number; // 1-5
+  note: string;
+  triedAtLabel: string;
+}
+
+export interface UserListItem {
+  id: string;
+  title: string;
+  description: string;
+  authorName: string;
+  authorHandle: string;
+  venueIds: string[];
+  isPublic: boolean;
+  upvotes: number;
+  upvotedByMe?: boolean;
+  createdAtLabel: string;
+}
+
 export interface FilterState {
   search: string;
   cuisine: string;
   source: string;
   creator: string;
   dietary: string;
+  benchTier: string;
   maxDistanceKm: number | null;
   minRating: number;
   minSentiment: number;
@@ -198,4 +221,5 @@ export interface FilterState {
   openOnly: boolean;
   openNowOnly: boolean;
   savedOnly: boolean;
+  triedOnly: boolean;
 }

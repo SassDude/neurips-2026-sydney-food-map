@@ -336,18 +336,22 @@ def build():
         item["quiet_window"] = extra.get("quiet_window")
         item["busy_bars"] = extra.get("busy_bars")
         item["dietary_tags"] = extra.get("dietary_tags") or []
+        item["booking_url"] = extra.get("booking_url") or item.get("booking_url")
+        item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
         item["photo_b64"] = thumbs.get(v["id"])
 
-        # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok video search
+        # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok /tag/ video feed
         lat_s = f"{float(item['lat']):.6f}"
         lng_s = f"{float(item['lng']):.6f}"
         ig_slug = "".join(ch for ch in item["name"].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
+        tt_base = "".join(ch for ch in item["name"].split("(")[0].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
+        tt_tag = tt_base if "sydney" in tt_base else f"{tt_base}sydney"
         urls = dict(item.get("urls") or {})
         urls["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
         urls["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
         urls["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
         urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(item['name'])}"
-        urls["tiktok_search"] = f"https://www.tiktok.com/search/video?q={urllib.parse.quote(item['name'] + ' Sydney')}"
+        urls["tiktok_search"] = f"https://www.tiktok.com/tag/{urllib.parse.quote(tt_tag)}"
         urls["instagram_direct"] = (
             f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
             if ig_handle

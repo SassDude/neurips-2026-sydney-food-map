@@ -3,13 +3,17 @@
 import React, { useState } from "react";
 import type { MeetupItem, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
+import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 
 interface MeetupsViewProps {
   meetups: MeetupItem[];
   venues: Venue[];
   rsvpState: Record<string, "going" | "interested">;
+  calendarEvents?: CalendarBusyEvent[];
+  referralOverrides?: { ft: string; ec: string };
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
   onCreateMeetup: (item: MeetupItem) => void;
+  onOpenCalendarSync?: () => void;
   defaultVenue?: Venue | null;
   userDisplayName: string;
 }
@@ -18,8 +22,11 @@ export function MeetupsView({
   meetups,
   venues,
   rsvpState,
+  calendarEvents = [],
+  referralOverrides = { ft: "", ec: "" },
   onToggleRsvp,
   onCreateMeetup,
+  onOpenCalendarSync,
   defaultVenue,
   userDisplayName
 }: MeetupsViewProps) {
@@ -90,28 +97,10 @@ export function MeetupsView({
 
     setSaving(true);
     try {
-      await fetch("/api/meetups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newItem.title,
-          venueId: newItem.venueId,
-          venueName: newItem.venueName,
-          startsAtIso: newItem.startsAtIso,
-          seatsTotal: newItem.seatsTotal,
-          bookingMode: newItem.bookingMode,
-          dealNote: newItem.dealNote,
-          description: newItem.description,
-          hostName: newItem.hostName
-        })
-      });
-    } catch {
-      // Optimistically store locally even if Supabase auth is not yet configured
+      await onCreateMeetup(newItem);
     } finally {
       setSaving(false);
     }
-
-    onCreateMeetup(newItem);
     setShowComposer(false);
     setTitle("");
     setDescription("");
@@ -133,13 +122,38 @@ export function MeetupsView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenCalendarSync && (
+            <button
+              type="button"
+              onClick={onOpenCalendarSync}
+              className="rounded-xl border border-line bg-paper px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              {calendarEvents.length > 0
+                ? `Calendar Synced (${calendarEvents.length})`
+                : "Sync .ics Calendar"}
+            </button>
+          )}
           <a
-            href={getDealReferralUrl("first_table")}
+            href={
+              getDealReferralUrl(
+                "first_table",
+                undefined,
+                undefined,
+                referralOverrides.ft
+              ).url
+            }
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
           >
-            First Table · {HOST_REFERRAL_LABEL}
+            {getDealReferralUrl(
+              "first_table",
+              undefined,
+              undefined,
+              referralOverrides.ft
+            ).isReferralActive
+              ? `First Table · ${HOST_REFERRAL_LABEL}`
+              : "First Table Sydney"}
           </a>
           <button
             type="button"
@@ -328,6 +342,22 @@ export function MeetupsView({
                   >
                     {m.sourceLabel}
                   </span>
+                  {calendarEvents.length > 0 && (() => {
+                    const ms = Date.parse(m.startsAtIso);
+                    if (!Number.isFinite(ms)) return null;
+                    const chk = checkCalendarConflict(calendarEvents, ms, 120);
+                    return (
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-semibold ${
+                          chk.free
+                            ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                            : "bg-amber-50 text-amber-950 border border-amber-200"
+                        }`}
+                      >
+                        {chk.free ? "You're Free" : `Busy: ${chk.conflictTitle}`}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <h3 className="text-base font-bold text-ink">{m.title}</h3>
                 <p className="text-xs text-muted">

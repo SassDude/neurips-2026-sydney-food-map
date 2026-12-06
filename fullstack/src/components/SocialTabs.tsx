@@ -210,15 +210,6 @@ export function SnapshotsView({
       createdAtLabel: "Just now"
     };
     if (!item.imageUrl) return;
-    try {
-      await fetch("/api/snapshots", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(item)
-      });
-    } catch {
-      // Optimistic local state
-    }
     onAddSnapshot(item);
     setShowDrop(false);
     setCaption("");
@@ -401,15 +392,6 @@ export function TableMatchView({
         "In Sydney for NeurIPS week and down for great food.",
       neuripsTrack: "NeurIPS Week Drop"
     };
-    try {
-      await fetch("/api/matches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(item)
-      });
-    } catch {
-      // Local optimistic update
-    }
     onJoinMatch(item);
     setJoinedNotice(true);
     setVibeNote("");
@@ -589,7 +571,7 @@ export function TableMatchView({
 
           {joinedNotice && (
             <p className="text-xs font-semibold text-sage">
-              Added to the NeurIPS Week Drop pool! Connect Supabase or Convex to match live across attendees&apos; phones.
+              Added to the NeurIPS Week Drop pool! Live updates sync across phones automatically via Convex.
             </p>
           )}
         </form>
@@ -654,12 +636,24 @@ export function TableMatchView({
 
 export function DealsView({
   venues,
+  referralOverrides = { ft: "", ec: "" },
+  onSaveReferrals,
   onOpenVenue,
-  onHostAtVenue
+  onHostAtVenue,
+  onSubmitClaim
 }: {
   venues: Venue[];
+  referralOverrides?: { ft: string; ec: string };
+  onSaveReferrals?: (next: { ft: string; ec: string }) => void;
   onOpenVenue: (v: Venue) => void;
   onHostAtVenue: (v: Venue) => void;
+  onSubmitClaim?: (claim: {
+    venueId: string;
+    ownerEmail: string;
+    contactName: string;
+    couponTitle: string;
+    couponCode: string;
+  }) => Promise<void>;
 }) {
   const dealVenues = venues.filter((v) => Boolean(v.deal));
   const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
@@ -668,21 +662,42 @@ export function DealsView({
   const [couponTitle, setCouponTitle] = useState("");
   const [couponCode, setCouponCode] = useState("NEURIPS26");
   const [submitted, setSubmitted] = useState(false);
+  const [ftInput, setFtInput] = useState(referralOverrides.ft);
+  const [ecInput, setEcInput] = useState(referralOverrides.ec);
+  const [refSaved, setRefSaved] = useState(false);
+
+  const ftHeader = getDealReferralUrl(
+    "first_table",
+    undefined,
+    undefined,
+    referralOverrides.ft
+  );
+  const ecHeader = getDealReferralUrl(
+    "eatclub",
+    undefined,
+    undefined,
+    referralOverrides.ec
+  );
+
+  const handleSaveRefs = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveReferrals?.({ ft: ftInput.trim(), ec: ecInput.trim() });
+    setRefSaved(true);
+    setTimeout(() => setRefSaved(false), 2500);
+  };
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch("/api/claims", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      if (onSubmitClaim) {
+        await onSubmitClaim({
           venueId,
           ownerEmail,
           contactName,
           couponTitle,
           couponCode
-        })
-      });
+        });
+      }
     } catch {
       // Safe fallback
     }
@@ -691,32 +706,78 @@ export function DealsView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-card space-y-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-          Verified EatClub &amp; First Table Partners
-        </span>
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+            {dealVenues.length} Verified Sydney EatClub &amp; First Table Partners
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+              ftHeader.isReferralActive || ecHeader.isReferralActive
+                ? "bg-sage text-white"
+                : "bg-amber-100 text-amber-950"
+            }`}
+          >
+            {ftHeader.isReferralActive || ecHeader.isReferralActive
+              ? "Host Referral Active"
+              : "Paste Your Referral Link Below to Activate"}
+          </span>
+        </div>
         <h2 className="text-xl font-bold text-ink">
-          50% Off First Table &amp; Off-Peak EatClub Deals in Sydney
+          50% Off First Table &amp; Up to 40% Off EatClub in Sydney
         </h2>
         <p className="text-xs text-emerald-950/90 max-w-2xl leading-relaxed">
-          All deal links below route through the platform&apos;s configurable EatClub &amp; First Table referral URLs. Hosts can also reserve a 2-to-4-person First Table under their own account and invite NeurIPS diners to join the table in Meetups.
+          Without your personal invite link, buttons open the exact Sydney suburb hub (Barangaroo, Haymarket, CBD, Surry Hills). Paste your real First Table invite link (<code>firsttable.com.au/invite/...</code>) or EatClub link below — or set <code>NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL</code> in Vercel — so every booking button credits your account.
         </p>
-        <div className="pt-2 flex flex-wrap gap-2">
+
+        {onSaveReferrals && (
+          <form
+            onSubmit={handleSaveRefs}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1"
+          >
+            <input
+              type="url"
+              value={ftInput}
+              onChange={(e) => setFtInput(e.target.value)}
+              placeholder="Your First Table invite URL (https://www.firsttable.com.au/invite/...)"
+              className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
+            />
+            <input
+              type="url"
+              value={ecInput}
+              onChange={(e) => setEcInput(e.target.value)}
+              placeholder="Your EatClub referral URL (https://eatclub.app.link/...)"
+              className="sm:col-span-5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-ink"
+            />
+            <button
+              type="submit"
+              className="sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-black"
+            >
+              {refSaved ? "Activated!" : "Save Links"}
+            </button>
+          </form>
+        )}
+
+        <div className="pt-1 flex flex-wrap gap-2">
           <a
-            href={getDealReferralUrl("first_table")}
+            href={ftHeader.url}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-xl bg-sage px-4 py-2.5 text-xs font-semibold text-white"
           >
-            Open First Table Sydney · {HOST_REFERRAL_LABEL}
+            {ftHeader.isReferralActive
+              ? `First Table · ${HOST_REFERRAL_LABEL}`
+              : "Browse First Table Sydney"}
           </a>
           <a
-            href={getDealReferralUrl("eatclub")}
+            href={ecHeader.url}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-semibold text-emerald-900"
           >
-            Open EatClub Sydney · {HOST_REFERRAL_LABEL}
+            {ecHeader.isReferralActive
+              ? `EatClub · ${HOST_REFERRAL_LABEL}`
+              : "Browse EatClub Sydney"}
           </a>
         </div>
       </div>
@@ -745,17 +806,33 @@ export function DealsView({
               </p>
             </div>
             <div className="flex flex-wrap gap-2 pt-2 border-t border-line/70">
-              {v.deal?.platforms.map((p) => (
-                <a
-                  key={p}
-                  href={getDealReferralUrl(p, v.name)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white"
-                >
-                  {p === "first_table" ? "Book First Table" : "Book EatClub"}
-                </a>
-              ))}
+              {v.deal?.platforms.map((p) => {
+                const res = getDealReferralUrl(
+                  p,
+                  v.name,
+                  v.deal?.url,
+                  p === "first_table"
+                    ? referralOverrides.ft
+                    : referralOverrides.ec
+                );
+                return (
+                  <a
+                    key={p}
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white"
+                  >
+                    {p === "first_table"
+                      ? res.isReferralActive
+                        ? "First Table (Referral)"
+                        : "Book First Table"
+                      : res.isReferralActive
+                        ? "EatClub (Referral)"
+                        : "Open EatClub"}
+                  </a>
+                );
+              })}
               <button
                 type="button"
                 onClick={() => onHostAtVenue(v)}
