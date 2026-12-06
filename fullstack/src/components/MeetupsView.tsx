@@ -68,6 +68,9 @@ interface MeetupsViewProps {
     meetupId: string,
     body: string
   ) => Promise<void> | void;
+  pushEnabled?: boolean;
+  pushAvailable?: boolean;
+  onTogglePushAlerts?: () => Promise<void> | void;
   onOpenCalendarSync?: () => void;
   defaultVenue?: Venue | null;
   defaultPreset?: HostTablePreset | null;
@@ -338,6 +341,9 @@ export function MeetupsView({
   onCancelMeetup,
   onMarkAttendance,
   onPostTableMessage,
+  pushEnabled = false,
+  pushAvailable = false,
+  onTogglePushAlerts,
   onOpenCalendarSync,
   defaultVenue,
   defaultPreset,
@@ -730,6 +736,19 @@ export function MeetupsView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {pushAvailable && onTogglePushAlerts && (
+            <button
+              type="button"
+              onClick={() => onTogglePushAlerts()}
+              className={`btn-press rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                pushEnabled
+                  ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                  : "bg-subtle border-line text-ink hover:border-ink"
+              }`}
+            >
+              {pushEnabled ? "Table Alerts On" : "Enable Table Alerts"}
+            </button>
+          )}
           {onOpenCalendarSync && (
             <button
               type="button"

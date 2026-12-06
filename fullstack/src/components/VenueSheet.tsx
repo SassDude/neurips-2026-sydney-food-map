@@ -402,7 +402,7 @@ export function VenueSheet({
             <button
               type="button"
               onClick={() => onToggleSave(venue.id)}
-              className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+              className={`btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
                 saved
                   ? "bg-accent text-white border-accent"
                   : "bg-surface text-ink border-line hover:border-ink"

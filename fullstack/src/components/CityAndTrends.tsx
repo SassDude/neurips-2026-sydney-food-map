@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { Venue } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/url-safety";
@@ -261,8 +262,26 @@ export function CitySwitcherModal({
   const [socialUrl, setSocialUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const pointerDownOnBackdropRef = useRef(false);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
 
   const handleVote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -284,13 +303,25 @@ export function CitySwitcherModal({
     }
   };
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      className="fixed inset-0 z-[70] flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]"
+      onPointerDown={(e) => {
+        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="City Editions"
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-line bg-mist p-5 sm:p-6 shadow-float space-y-4 max-h-[90vh] overflow-y-auto"
+        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-mist p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -308,7 +339,7 @@ export function CitySwitcherModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:border-ink"
+            className="shrink-0 min-h-[36px] rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
           >
             Close
           </button>
@@ -414,14 +445,14 @@ export function CitySwitcherModal({
             value={spot}
             onChange={(e) => setSpot(e.target.value)}
             placeholder="Optional: must-try restaurant or bar name"
-            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+            className="w-full min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
           />
           <input
             type="url"
             value={socialUrl}
             onChange={(e) => setSocialUrl(e.target.value)}
             placeholder="Optional: TikTok, Instagram Reel, or Google Maps URL (https://...)"
-            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+            className="w-full min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-matcha-ink font-medium">
@@ -457,4 +488,6 @@ export function CitySwitcherModal({
       </div>
     </div>
   );
+
+  return createPortal(modalNode, document.body);
 }

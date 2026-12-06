@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { FilterState } from "@/lib/types";
 import { CuisineIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
@@ -52,6 +53,7 @@ export function CommandFilterBar({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement | null>(null);
+  const drawerBackdropDownRef = useRef(false);
 
   const update = (patch: Partial<FilterState>) =>
     onChange({ ...filters, ...patch });
@@ -75,6 +77,18 @@ export function CommandFilterBar({
       document.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen || typeof window === "undefined") return;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+    };
+  }, [mobileDrawerOpen]);
 
   const activeAdvancedCount =
     (filters.minRating > 0 ? 1 : 0) +
@@ -196,7 +210,7 @@ export function CommandFilterBar({
   }
 
   const selectCls = (active: boolean) =>
-    `w-full rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer focus:outline-none ${
+    `w-full min-w-0 rounded-xl border px-3 py-2 text-base md:text-xs font-semibold cursor-pointer focus:outline-none ${
       active
         ? "bg-accent-soft border-accent text-accent-ink"
         : "bg-subtle border-line text-ink"
@@ -660,31 +674,52 @@ export function CommandFilterBar({
       </section>
 
       {/* MOBILE BOTTOM-SHEET FILTER DRAWER */}
-      {mobileDrawerOpen && (
-        <div
-          className="fixed inset-0 z-50 md:hidden flex items-end bg-ink/45 backdrop-blur-[2px]"
-          onClick={() => setMobileDrawerOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile filters"
-        >
+      {mobileDrawerOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="w-full max-h-[85%] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 shadow-float space-y-4"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] md:hidden flex items-end bg-ink/55 overscroll-contain"
+            onPointerDown={(e) => {
+              drawerBackdropDownRef.current = e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              const startedOnBackdrop = drawerBackdropDownRef.current;
+              drawerBackdropDownRef.current = false;
+              if (startedOnBackdrop && e.target === e.currentTarget) {
+                setMobileDrawerOpen(false);
+              }
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile filters"
           >
-            <div className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-ink">
-                Filter {cityName} Spots
-              </h3>
-              <button
-                type="button"
-                onClick={resetAll}
-                className="text-xs font-bold text-accent underline"
-              >
-                Reset all
-              </button>
-            </div>
+            <div
+              className="anim-modal-fade w-full max-h-[88%] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-float space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-base font-bold text-ink">
+                  Filter {cityName} Spots
+                </h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="text-xs font-bold text-accent underline"
+                  >
+                    Reset all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    aria-label="Close"
+                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink hover:bg-subtle active:scale-95"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="block space-y-1 text-xs">
@@ -839,9 +874,10 @@ export function CommandFilterBar({
             >
               Show {totalMatching} {cityName} Spots
             </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

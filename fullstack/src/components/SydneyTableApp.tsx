@@ -1462,7 +1462,7 @@ export function SydneyTableApp({
   // Update sliding indicator position on tab switch & resize
   const syncIndicator = useCallback(() => {
     const el = navBtnRefs.current[tab];
-    if (!el) return;
+    if (!el || !el.offsetWidth) return;
     const nextLeft = el.offsetLeft;
     const nextWidth = el.offsetWidth;
     setIndicatorStyle((prev) =>
@@ -1484,6 +1484,17 @@ export function SydneyTableApp({
       window.removeEventListener("resize", syncIndicator);
     };
   }, [syncIndicator, filteredVenues.length]);
+
+  const selectNavTab = (nextTab: TabId) => {
+    setActiveListVenueIds(null);
+    if (nextTab === "timeline") {
+      setFilters((f) => ({ ...f, savedOnly: false }));
+    }
+    setTab(nextTab);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  };
 
   // Global Cmd+K / / Command Palette shortcut
   const cmdOptions = useMemo(() => {
@@ -1597,6 +1608,91 @@ export function SydneyTableApp({
     setTab("social");
   }, []);
 
+  const handleTogglePushAlerts = useCallback(async () => {
+    if (!convex?.isLive) {
+      pushToast("Live sync is required for lock-screen table alerts");
+      return;
+    }
+    if (!convex.user) {
+      setAuthOpen(true);
+      pushToast("Sign in to turn on lock-screen table alerts");
+      return;
+    }
+    if (!convex.vapidPublicKey) {
+      pushToast("Push alerts are still finishing setup");
+      return;
+    }
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+      pushToast(
+        isIos
+          ? "On iPhone, tap Share -> Add to Home Screen first to enable lock-screen alerts."
+          : "This browser does not support Web Push notifications."
+      );
+      return;
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (convex.pushEnabled && existing) {
+        const ep = existing.endpoint;
+        await existing.unsubscribe();
+        await convex.onRemovePushSubscription(ep);
+        pushToast("Turned off lock-screen table alerts");
+        return;
+      }
+
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+      if (perm !== "granted") {
+        pushToast("Notifications were blocked in browser settings");
+        return;
+      }
+
+      const padding = "=".repeat((4 - (convex.vapidPublicKey.length % 4)) % 4);
+      const b64 = (convex.vapidPublicKey + padding)
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const raw = atob(b64);
+      const appServerKey = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) {
+        appServerKey[i] = raw.charCodeAt(i);
+      }
+
+      const sub =
+        existing ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey
+        }));
+      const json = sub.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+        throw new Error("Browser returned an incomplete push subscription.");
+      }
+      await convex.onSavePushSubscription({
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        userAgent: navigator.userAgent?.slice(0, 160)
+      });
+      pushToast("Lock-screen table alerts enabled!");
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : "Could not enable lock-screen alerts"
+      );
+    }
+  }, [convex, pushToast]);
+
   const getDistanceLabel = (v: Venue) => {
     const km = haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng);
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
@@ -1679,38 +1775,23 @@ export function SydneyTableApp({
   };
 
   return (
-    <div className="min-h-screen bg-mist text-ink pb-20 md:pb-10">
+    <div className="min-h-screen bg-mist text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
       {/* Sticky Frosted Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-mist/85 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2">
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveListVenueIds(null);
-                setFilters((f) => ({ ...f, cuisine: "All" }));
-                setTab("timeline");
-              }}
-              aria-label="wheresgood.food Home"
-              className="flex items-center text-left min-h-[38px] shrink-0"
-            >
-              <BrandLogo size="md" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCityModalOpen(true)}
-              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
-              title="Switch city or vote for the next city edition"
-            >
-              <span>
-                {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
-                {activeSyncedLabel}
-              </span>
-              <span aria-hidden="true">▾</span>
-            </button>
-          </div>
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              setFilters((f) => ({ ...f, cuisine: "All" }));
+              selectNavTab("timeline");
+            }}
+            aria-label="wheresgood.food Home"
+            className="flex items-center text-left min-h-[38px] shrink-0"
+          >
+            <BrandLogo size="md" />
+          </button>
 
-          <div className="order-3 w-full md:order-none md:w-auto flex items-center justify-between md:justify-start gap-2">
+          <div className="order-3 w-full lg:order-none lg:w-auto flex items-center justify-between lg:justify-start gap-2 pt-1.5 lg:pt-0 border-t border-line/60 lg:border-t-0 lg:mr-auto">
             <div
               role="group"
               aria-label="Select city atlas"
@@ -1737,22 +1818,28 @@ export function SydneyTableApp({
             <button
               type="button"
               onClick={() => setCityModalOpen(true)}
-              className="md:hidden inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 lg:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
               title="Switch city or vote for the next city edition"
             >
-              <span>{activeCity === "melbourne" ? "MEL" : "SYD"}//26</span>
+              <span className="lg:hidden">
+                {activeCity === "melbourne" ? "MEL" : "SYD"} · More
+              </span>
+              <span className="hidden lg:inline">
+                {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
+                {activeSyncedLabel}
+              </span>
               <span aria-hidden="true">▾</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 shrink md:shrink-0 md:ml-auto">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setCmdQuery("");
                 setCmdOpen(true);
               }}
-              className="btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink shrink-0"
+              className="btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
             >
               <span>Search</span>
               <span className="font-mono text-[10px] text-muted bg-subtle border border-line rounded px-1">
@@ -1762,7 +1849,7 @@ export function SydneyTableApp({
             <button
               type="button"
               onClick={() => setCalendarOpen(true)}
-              className={`btn-press shrink-0 rounded-full border px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ${
+              className={`btn-press rounded-full border px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ${
                 calendarEvents.length > 0
                   ? "bg-matcha-soft border-matcha-border text-matcha-ink"
                   : "bg-surface border-line text-ink hover:border-ink"
@@ -1780,7 +1867,7 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setSubmitSpotOpen(true)}
               aria-label={`Submit a missing ${cfg.name} spot`}
-              className="btn-press hidden md:inline-flex shrink-0 rounded-full border border-accent/35 bg-accent-soft px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-accent-ink hover:border-accent"
+              className="btn-press hidden md:inline-flex rounded-full border border-accent/35 bg-accent-soft px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-accent-ink hover:border-accent"
             >
               + Spot
             </button>
@@ -1788,32 +1875,33 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setImportOpen(true)}
               aria-label="Add TikTok or Instagram Video"
-              className="btn-press shrink-0 rounded-full border border-line bg-surface px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press rounded-full border border-line bg-surface px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
             >
-              +<span className="hidden sm:inline"> Video</span>
+              +<span className="sm:hidden"> Vid</span>
+              <span className="hidden sm:inline"> Video</span>
             </button>
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              title={
-                user
-                  ? `${user.displayName} (${savedIds.size})`
-                  : `Saved (${savedIds.size})`
-              }
-              className="btn-press inline-flex items-center gap-1 min-w-0 max-w-[132px] sm:max-w-[220px] rounded-full bg-ink px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular"
+              aria-label={user ? "Account and saved places" : "Sign in"}
+              className="btn-press rounded-full bg-ink px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular whitespace-nowrap max-w-[118px] sm:max-w-none truncate"
             >
-              <span className="truncate">
-                {user ? user.displayName : "Saved"}
-              </span>
-              <span className="shrink-0">({savedIds.size})</span>
+              {user ? (
+                <>
+                  {user.displayName}
+                  <span className="hidden sm:inline"> ({savedIds.size})</span>
+                </>
+              ) : (
+                "Sign in"
+              )}
             </button>
           </div>
         </div>
 
-        {/* 6-Tab Sliding-Indicator Pill Nav */}
+        {/* 6-Tab Sliding-Indicator Pill Nav (desktop/tablet; mobile uses bottom nav) */}
         <nav
           aria-label="Primary sections"
-          className="mx-auto max-w-7xl px-3.5 sm:px-6 pb-2.5 flex justify-start md:justify-center"
+          className="hidden md:flex mx-auto max-w-7xl px-3.5 sm:px-6 pb-2.5 justify-center"
         >
           <div
             ref={navWrapRef}
@@ -1836,10 +1924,7 @@ export function SydneyTableApp({
                     navBtnRefs.current[item.id] = el;
                   }}
                   type="button"
-                  onClick={() => {
-                    setActiveListVenueIds(null);
-                    setTab(item.id);
-                  }}
+                  onClick={() => selectNavTab(item.id)}
                   className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                     active ? "text-white" : "text-muted hover:text-ink"
                   }`}
@@ -2551,6 +2636,9 @@ export function SydneyTableApp({
                   }
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
+                pushAvailable={Boolean(convex?.isLive && convex.vapidPublicKey)}
+                pushEnabled={Boolean(convex?.pushEnabled)}
+                onTogglePushAlerts={handleTogglePushAlerts}
                 defaultVenue={hostTargetVenue}
                 defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}
@@ -2834,10 +2922,10 @@ export function SydneyTableApp({
         </div>
       </footer>
 
-      {/* MOBILE FIXED BOTTOM TAB BAR (5 Clean 44px+ Thumb Targets) */}
+      {/* MOBILE FIXED BOTTOM TAB BAR (6 Clean 44px+ Thumb Targets) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md px-2 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-float"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-6 gap-0.5 shadow-float"
       >
         {(
           [
@@ -2845,7 +2933,8 @@ export function SydneyTableApp({
             ["map", "Map"],
             ["bench", "Bench"],
             ["lists", "Lists"],
-            ["social", "Social"]
+            ["social", "Social"],
+            ["deals", "Deals"]
           ] as Array<[TabId, string]>
         ).map(([tid, label]) => {
           const active = tab === tid;
@@ -2853,13 +2942,9 @@ export function SydneyTableApp({
             <button
               key={tid}
               type="button"
-              onClick={() => {
-                if (tid === "timeline") {
-                  setFilters((f) => ({ ...f, savedOnly: false }));
-                }
-                setTab(tid);
-              }}
-              className={`min-h-[44px] flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold transition ${
+              aria-current={active ? "page" : undefined}
+              onClick={() => selectNavTab(tid)}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 rounded-xl text-[10px] font-bold leading-tight whitespace-nowrap transition ${
                 active ? "text-accent bg-accent-soft" : "text-muted"
               }`}
             >
@@ -2905,6 +2990,22 @@ export function SydneyTableApp({
                   <circle cx="9" cy="9" r="3" />
                   <circle cx="16" cy="10" r="2.5" />
                   <path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7 0" />
+                </svg>
+              )}
+              {tid === "deals" && (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.9}
+                  className="w-5 h-5"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none" />
                 </svg>
               )}
               <span>{label}</span>
@@ -3006,7 +3107,7 @@ export function SydneyTableApp({
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-5 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 md:max-w-sm pointer-events-none"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 md:max-w-sm pointer-events-none"
         >
           {toasts.map((t) => (
             <div

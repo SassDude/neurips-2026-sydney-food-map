@@ -12,11 +12,13 @@ export interface ConvexAuthStorageKeys {
 }
 
 export interface PerformConvexSignOutOptions {
+  beforeRevoke?: () => Promise<void>;
   revokeServerSession: () => Promise<{ revoked?: boolean } | null | undefined>;
   clientSignOut: () => Promise<void>;
   clearClientAuth: () => void;
   storageNamespace: string;
   storage?: StorageLike | null;
+  beforeRevokeTimeoutMs?: number;
   revokeTimeoutMs?: number;
   signOutTimeoutMs?: number;
   signOutAfterTimeoutMs?: number;
@@ -28,6 +30,27 @@ export interface PerformConvexSignOutResult {
   localSignOutCompleted: boolean;
 }
 
+export interface PushSubscriptionLike {
+  endpoint: string;
+  unsubscribe: () => Promise<boolean>;
+}
+
+export interface ServiceWorkerRegistrationLike {
+  pushManager?: {
+    getSubscription: () => Promise<PushSubscriptionLike | null>;
+  };
+}
+
+export interface DetachBrowserPushSubscriptionOptions {
+  removeServerSubscription: (endpoint: string) => Promise<unknown>;
+  serverTimeoutMs?: number;
+  getRegistration?: () => Promise<
+    ServiceWorkerRegistrationLike | null | undefined
+  >;
+}
+
+export const DEFAULT_BEFORE_REVOKE_TIMEOUT_MS = 2_000;
+export const DEFAULT_PUSH_REMOVE_TIMEOUT_MS = 1_500;
 export const DEFAULT_REVOKE_TIMEOUT_MS = 6_000;
 export const DEFAULT_SIGNOUT_TIMEOUT_MS = 4_000;
 export const DEFAULT_SIGNOUT_AFTER_TIMEOUT_MS = 2_000;
@@ -137,6 +160,62 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * Best-effort detach of the active browser Web Push subscription on sign-out.
+ * Uses `navigator.serviceWorker.getRegistration()` (never `.ready`, which can
+ * hang when no worker is registered) and unsubscribes locally even if the
+ * server removal times out or fails.
+ */
+export async function detachBrowserPushSubscription(
+  options: DetachBrowserPushSubscriptionOptions
+): Promise<void> {
+  const serverTimeoutMs =
+    options.serverTimeoutMs ?? DEFAULT_PUSH_REMOVE_TIMEOUT_MS;
+  let registration: ServiceWorkerRegistrationLike | null | undefined;
+  try {
+    if (options.getRegistration) {
+      registration = await options.getRegistration();
+    } else if (
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      typeof navigator.serviceWorker?.getRegistration === "function"
+    ) {
+      registration = await navigator.serviceWorker.getRegistration();
+    }
+  } catch {
+    return;
+  }
+
+  let subscription: PushSubscriptionLike | null | undefined;
+  try {
+    subscription = await registration?.pushManager?.getSubscription();
+  } catch {
+    return;
+  }
+  if (!subscription) {
+    return;
+  }
+
+  const endpoint =
+    typeof subscription.endpoint === "string" ? subscription.endpoint : "";
+  if (endpoint) {
+    try {
+      const removePromise = Promise.resolve().then(() =>
+        options.removeServerSubscription(endpoint)
+      );
+      await raceWithTimeout(removePromise, serverTimeoutMs);
+    } catch {
+      // Best-effort server cleanup; always continue to local unsubscribe
+    }
+  }
+
+  try {
+    await subscription.unsubscribe();
+  } catch {
+    // Best-effort browser push unsubscribe
+  }
+}
+
+/**
  * Execute bounded, retry-capable Convex session revocation followed by local
  * Convex Auth client cleanup (with guaranteed token removal if sign-out stalls).
  */
@@ -145,12 +224,25 @@ export async function performConvexSignOut(
 ): Promise<PerformConvexSignOutResult> {
   const storage =
     options.storage !== undefined ? options.storage : resolveDefaultStorage();
+  const beforeRevokeTimeoutMs =
+    options.beforeRevokeTimeoutMs ?? DEFAULT_BEFORE_REVOKE_TIMEOUT_MS;
   const revokeTimeoutMs = options.revokeTimeoutMs ?? DEFAULT_REVOKE_TIMEOUT_MS;
   const signOutTimeoutMs =
     options.signOutTimeoutMs ?? DEFAULT_SIGNOUT_TIMEOUT_MS;
   const signOutAfterTimeoutMs =
     options.signOutAfterTimeoutMs ?? DEFAULT_SIGNOUT_AFTER_TIMEOUT_MS;
   const retryDelayMs = options.retryDelayMs ?? DEFAULT_REVOKE_RETRY_DELAY_MS;
+
+  if (options.beforeRevoke) {
+    try {
+      const beforePromise = Promise.resolve().then(() =>
+        options.beforeRevoke!()
+      );
+      await raceWithTimeout(beforePromise, beforeRevokeTimeoutMs);
+    } catch {
+      // Best-effort pre-revoke hook must never block session revocation
+    }
+  }
 
   const attemptRevoke = async (): Promise<
     | { status: "ok"; revoked: boolean }

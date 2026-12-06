@@ -6,7 +6,10 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { CitySlug } from "@/lib/cities";
-import { performConvexSignOut } from "@/lib/convex-signout";
+import {
+  detachBrowserPushSubscription,
+  performConvexSignOut
+} from "@/lib/convex-signout";
 import type { CityAtlasBundle } from "@/lib/venues-data";
 import type {
   BusinessStatus,
@@ -208,6 +211,15 @@ export interface ConvexRuntimeBridge {
     displayName?: string;
     socials: SocialLinks;
   }) => Promise<void>;
+  vapidPublicKey: string | null;
+  pushEnabled: boolean;
+  onSavePushSubscription: (sub: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    userAgent?: string;
+  }) => Promise<void>;
+  onRemovePushSubscription: (endpoint?: string) => Promise<void>;
   onSignOut: () => Promise<boolean>;
 }
 
@@ -302,6 +314,37 @@ function VenueIntegrationsProbe({
   return null;
 }
 
+function PushConfigProbe({
+  authenticated,
+  onVapidChange,
+  onStatusChange
+}: {
+  authenticated: boolean;
+  onVapidChange: (key: string | null) => void;
+  onStatusChange: (enabled: boolean) => void;
+}) {
+  const vapid = useQuery(api.push.vapidPublicKey);
+  const status = useQuery(
+    api.push.myPushStatus,
+    authenticated ? {} : "skip"
+  );
+  useEffect(() => {
+    if (vapid !== undefined) {
+      onVapidChange(vapid.configured ? vapid.publicKey : null);
+    }
+  }, [vapid, onVapidChange]);
+  useEffect(() => {
+    if (!authenticated) {
+      onStatusChange(false);
+      return;
+    }
+    if (status !== undefined) {
+      onStatusChange(Boolean(status.enabled));
+    }
+  }, [authenticated, status, onStatusChange]);
+  return null;
+}
+
 function ConvexConnectedShell(props: ShellProps) {
   const convexClient = useConvex();
   const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
@@ -310,6 +353,8 @@ function ConvexConnectedShell(props: ShellProps) {
   const [locallySignedOut, setLocallySignedOut] = useState(false);
   const signOutInFlightRef = useRef<Promise<boolean> | null>(null);
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
   const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
   >([]);
@@ -380,6 +425,8 @@ function ConvexConnectedShell(props: ShellProps) {
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
+  const savePushSubMut = useMutation(api.push.saveSubscription);
+  const removePushSubMut = useMutation(api.push.removeSubscription);
 
   const liveTableMatchStates: Record<string, TableMatchState> = {};
   if (Array.isArray(liveMatchStatesRaw)) {
@@ -691,6 +738,14 @@ function ConvexConnectedShell(props: ShellProps) {
         socials
       });
     },
+    vapidPublicKey,
+    pushEnabled: effectiveAuthenticated ? pushEnabled : false,
+    onSavePushSubscription: async (sub) => {
+      await savePushSubMut(sub);
+    },
+    onRemovePushSubscription: async (endpoint) => {
+      await removePushSubMut({ endpoint });
+    },
     onSignOut: async () => {
       if (signOutInFlightRef.current) {
         return await signOutInFlightRef.current;
@@ -699,6 +754,11 @@ function ConvexConnectedShell(props: ShellProps) {
       const task = (async () => {
         try {
           const result = await performConvexSignOut({
+            beforeRevoke: () =>
+              detachBrowserPushSubscription({
+                removeServerSubscription: (endpoint) =>
+                  removePushSubMut({ endpoint })
+              }),
             revokeServerSession: () => revokeSessionMut({}),
             clientSignOut: () => signOut(),
             clearClientAuth: () => convexClient.clearAuth(),
@@ -740,6 +800,13 @@ function ConvexConnectedShell(props: ShellProps) {
       </QueryErrorBoundary>
       <QueryErrorBoundary label="venues:listVenueIntegrations">
         <VenueIntegrationsProbe onChange={setLiveVenueIntegrations} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary label="push:config">
+        <PushConfigProbe
+          authenticated={effectiveAuthenticated}
+          onVapidChange={setVapidPublicKey}
+          onStatusChange={setPushEnabled}
+        />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>

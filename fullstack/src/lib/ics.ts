@@ -154,6 +154,16 @@ export function buildMeetupIcsFileContent(ev: CalendarExportMeetup): string {
     `LOCATION:${escapeIcsValue(location)}`,
     `DESCRIPTION:${escapeIcsValue(details)}`,
     `URL:${ev.inviteUrl}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT2H",
+    `DESCRIPTION:${escapeIcsValue(`${ev.title} at ${ev.venueName} starts in 2 hours`)}`,
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT30M",
+    `DESCRIPTION:${escapeIcsValue(`${ev.title} at ${ev.venueName} starts in 30 minutes`)}`,
+    "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR"
   ].join("\r\n");
