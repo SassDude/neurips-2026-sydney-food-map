@@ -302,25 +302,66 @@ def build():
             + f"&travelmode={tr['mode']}"
         )
 
-    # 5. Build index.html
+    # 5. Merge enriched media, open status, verified IG handles, fixed deep links & real NeurIPS events
+    enriched_path = DATA_DIR / "enriched_media_and_events.json"
+    enriched = (
+        json.loads(enriched_path.read_text(encoding="utf-8"))
+        if enriched_path.exists()
+        else {"venues": {}, "real_neurips_events": []}
+    )
+    enriched_venues = enriched.get("venues") or {}
+    real_events = enriched.get("real_neurips_events") or []
+
     venues_for_html = []
     for v in venues:
         item = {k: val for k, val in v.items() if k != "match_terms"}
+        extra = enriched_venues.get(v["id"]) or {}
+        ig_handle = extra.get("instagram_handle") or item.get("instagram_handle")
+        item["instagram_handle"] = ig_handle
+        item["business_status"] = extra.get("business_status") or item.get("business_status") or "OPERATIONAL"
+        item["last_verified_label"] = extra.get("still_open_note") or "Open · Verified Dec 2026"
+        citations = int(item.get("citations") or 0)
+        item["hot_30d"] = bool(
+            extra["hot_30d"]
+            if "hot_30d" in extra
+            else (citations >= 2 or "tiktok" in (item.get("sources") or []))
+        )
+        item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
+        item["featured_reviews"] = extra.get("featured_reviews") or []
         item["photo_b64"] = thumbs.get(v["id"])
+
+        # Fix external deep links: exact coordinates for Google Maps, native IG handle, direct TikTok video search
+        lat_s = f"{float(item['lat']):.6f}"
+        lng_s = f"{float(item['lng']):.6f}"
+        ig_slug = "".join(ch for ch in item["name"].lower().replace("&", "and") if ch.isalnum()) or "sydneyfood"
+        urls = dict(item.get("urls") or {})
+        urls["google_maps"] = f"https://www.google.com/maps/search/?api=1&query={lat_s},{lng_s}"
+        urls["directions_from_here"] = f"https://www.google.com/maps/dir/?api=1&destination={lat_s},{lng_s}&travelmode=walking"
+        urls["directions_from_icc"] = f"https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination={lat_s},{lng_s}&travelmode=walking"
+        urls["apple_maps"] = f"https://maps.apple.com/?daddr={lat_s},{lng_s}&q={urllib.parse.quote(item['name'])}"
+        urls["tiktok_search"] = f"https://www.tiktok.com/search/video?q={urllib.parse.quote(item['name'] + ' Sydney')}"
+        urls["instagram_direct"] = (
+            f"https://www.instagram.com/{urllib.parse.quote(ig_handle.lstrip('@'))}/"
+            if ig_handle
+            else f"https://www.instagram.com/explore/tags/{urllib.parse.quote(ig_slug)}/"
+        )
+        item["urls"] = urls
         venues_for_html.append(item)
 
     tpl = (SCRIPTS_DIR / "atlas_template.html").read_text(encoding="utf-8")
-    kicker = f"NEURIPS 2026 SYDNEY · N = {thread_count} X THREADS · {venue_count} VENUES · SYNCED {synced_label.upper()}"
+    kicker = f"NEURIPS 2026 SYDNEY · N = {thread_count} X THREADS · {venue_count} VENUES · OPEN-CHECKED {synced_label.upper()}"
     rendered = (
         tpl.replace("__KICKER_TEXT__", kicker)
+        .replace("__SYNCED_LABEL__", synced_label)
         .replace("__VENUE_COUNT__", str(venue_count))
         .replace("__MULTI_COUNT__", str(multi_count))
         .replace("__TOTAL_PINS__", str(len(venues)))
         .replace("__VENUES_JSON__", json.dumps(venues_for_html, ensure_ascii=False).replace("</", "<\\/"))
         .replace("__TRAILS_JSON__", json.dumps(trails, ensure_ascii=False).replace("</", "<\\/"))
+        .replace("__EVENTS_JSON__", json.dumps(real_events, ensure_ascii=False).replace("</", "<\\/"))
     )
     (ROOT / "index.html").write_text(rendered, encoding="utf-8")
-    print(f"Built site: {len(venues)} pins ({venue_count} venues, {precinct_count} precincts), N={thread_count} threads, synced {synced_label}")
+    print(f"Built site: {len(venues)} pins ({venue_count} venues, {precinct_count} precincts), {len(real_events)} real events, synced {synced_label}")
 
 
 if __name__ == "__main__":

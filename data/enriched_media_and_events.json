@@ -1,0 +1,1299 @@
+{
+  "last_updated": "2026-12-06",
+  "venues": {
+    "single-o": {
+      "instagram_handle": "single_o",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 6,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Cool, industrial-meets-cozy vibe with top-notch coffee, rich smooth flavour, and a brunch menu that goes way beyond standard fare.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@justiinqin",
+          "rating": 5,
+          "snippet": "Reservoir St flagship opens 7am weekdays; must-orders are specialty coffee, Banana Bread Espresso Cold Foam Cold Brew, and toasted banana bread.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "sydney-fish-market": {
+      "instagram_handle": "sydneyfishmarket",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 3,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Grand new wave-roofed Blackwattle Bay market hall opened Jan 2026 with ultra-clean indoor waterfront seating, fresh sashimi, and Sydney rock oysters.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@cminehan",
+          "rating": 5,
+          "snippet": "Newly rebuilt waterfront market close to ICC Sydney. Go hungry before 10am to beat midday crowds and order fresh Sydney rock oysters.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "ho-jiak-haymarket": {
+      "instagram_handle": "hojiak.haymarket",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 3,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Vibrant Penang hawker atmosphere with intense smoky wok-hei char kway teow, rich spicy laksa broths, and cult Indomie goreng upgrades.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@odyzhou",
+          "rating": 5,
+          "snippet": "Short walk from ICC Sydney on Hay St; beloved Malaysian street food, reserve ahead for groups of 3 or more.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "bistecca": {
+      "instagram_handle": "bisteccasydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 3,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "One of the most unique date-night experiences in Sydney: covert basement entrance, phone-free wooden box policy, edible beef-dripping candle, and superb Tuscan T-bone.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@sgoni",
+          "rating": 5,
+          "snippet": "Serves one cut: ironbark charcoal Tuscan-style T-bone. Extremely hard to book in December so reserve as early as possible.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "paramount-coffee-project": {
+      "instagram_handle": "pcp_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 3,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Sleek high-ceiling Paramount House space and a haven for coffee aficionados with rotating guest roasters from around the globe and creative brunch plates.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@nscully",
+          "rating": 5,
+          "snippet": "Grab specialty coffee downstairs at PCP then head upstairs to A.P House rooftop bakery for city views and the egg and cheese sando.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "firedoor": {
+      "instagram_handle": "firedoor_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 3,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 4,
+          "snippet": "The food was genuinely excellent, plated carefully and seasoned well over 100 percent wood fire, though supplemental dry-aged steak charges make it a major splurge.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@cminehan",
+          "rating": 5,
+          "snippet": "Wood-fired Surry Hills landmark ranked near the top of the World's 101 Best Steak list; watch for December cancellations if booked out.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "the-gidley": {
+      "instagram_handle": "thegidley",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 3,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Opulent underground New York-style steakhouse behind an unmarked buzzer door; the famous cheeseburger is simple yet incredibly delicious and melts in your mouth.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@poetential",
+          "rating": 5,
+          "snippet": "Press the buzzer at 161 King St basement for clubby steakhouse service, prime rib eye, and the cult burger.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "marrickville-pork-roll-darling-sq": {
+      "instagram_handle": "marrickville.porkroll",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "A good mix of ingredients and a lovely crunch from pickled daikon and carrot all wrapped in a crisp crusty roll; well worth the fast-moving lunch queue.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@tfburns",
+          "rating": 5,
+          "snippet": "Darling Square branch is 6 minutes from ICC Sydney for legendary crackling pork banh mi between conference sessions.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "mr-wong": {
+      "instagram_handle": "mrwongsydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "The prawn toast with foie gras blew my mind and the char siu is sweet, smoky, and tender in a buzzing multi-level Cantonese room.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@justiinqin",
+          "rating": 5,
+          "snippet": "Upscale Bridge Lane Cantonese dining room ideal for large NeurIPS lab and team dinners; book ahead.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "restaurant-hubert": {
+      "instagram_handle": "restauranthubert",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "The cozy subterranean interiors and live jazz made it feel extra magical, from the fresh baguette with salty butter to classic French bistro mains.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@odyzhou",
+          "rating": 5,
+          "snippet": "Atmospheric underground French bistro under 15 Bligh St with live jazz; ideal for a memorable non-banquet dinner.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "edition-roasters": {
+      "instagram_handle": "editionroasters",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Top quality smooth coffee and an amazing hojicha latte inside a minimalist black Japanese-Nordic space with friendly service.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@PrinceofCross",
+          "rating": 5,
+          "snippet": "Right beside ICC Sydney on Darling Dr; opens 8am for specialty coffee, matcha, and brunch (note the 2-hour seating limit).",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "bornga": {
+      "instagram_handle": "borngasydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Wagyu beef and Woo Samgyup are melt-in-your-mouth delicious with generous fresh lettuce wrap platters and side dishes; expect a 90-minute table limit at peak.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@raealisa",
+          "rating": 5,
+          "snippet": "Reliable Haymarket Korean BBQ a 10-minute walk from ICC; great for group dinners.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "ramblin-rascal-tavern": {
+      "instagram_handle": "ramblinrascaltavern",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Cosy unmarked basement bar with vintage touches, great music, welcoming bartenders, reasonably priced drinks, and free spicy corn kernels.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@jakemcgaw",
+          "rating": 5,
+          "snippet": "Beloved CBD basement cocktail and dive tavern on Park St without any corporate pretension.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "an-an-vietnamese-eatery": {
+      "instagram_handle": "anan_vietnameseeatery",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Aromatic scents of simmered spices and bones greet you at the door; generous bowls of clean, deeply flavorful Northern-style beef and chicken pho.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "Standout Clarence St CBD spot for Northern-style pho with a clean, subtle umami broth.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "reuben-hills": {
+      "instagram_handle": "reubenhills",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Strong, smooth in-house roasted coffee paired with hearty Latin-inspired brunch like the Not Reuben sandwich and juicy burger.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@justiinqin",
+          "rating": 5,
+          "snippet": "Albion St Surry Hills micro-roastery with sunny outdoor benches; walk-ins only.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "rockpool-bar-grill": {
+      "instagram_handle": "rockpoolbarandgrill",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Still one of the best places in the country for steak, pairing a dramatic Art Deco dining hall with wood-fired, in-house dry-aged beef.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@cminehan",
+          "rating": 5,
+          "snippet": "Classic Hunter St steakhouse and a dependable high-end backup if Bistecca and Firedoor are booked out.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "gelato-messina": {
+      "instagram_handle": "gelatomessina",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Butter-smooth, creamy fior di latte gelato studded with homemade pistachio paste and crunchy pistachio praline chunks.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@poetential",
+          "rating": 5,
+          "snippet": "Iconic Sydney gelato with Circular Quay and Darlinghurst branches; pistachio praline is a must-order.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "pellegrino-2000": {
+      "instagram_handle": "pellegrinos2000",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Cosy Roman-style neighbourhood trattoria with warm lighting, addictive focaccia with truffle parmesan butter, prawn ravioli, and electric energy.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@Ladybumblebee37",
+          "rating": 5,
+          "snippet": "Buzzy Surry Hills trattoria on Campbell St that completely lives up to the hype; book well ahead.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "spice-alley": {
+      "instagram_handle": "spicealleysydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "An Asian foodie heaven under glowing lanterns on Kensington St, perfect for casual group dinners with Malaysian, Thai, Singaporean, and Japanese stalls.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@odyzhou",
+          "rating": 5,
+          "snippet": "Outdoor hawker courtyard in Chippendale with no booking needed; easy win for indecisive conference groups.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "lune-croissanterie": {
+      "instagram_handle": "lunecroissant",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 4,
+          "snippet": "Delicate paper-thin laminated shell giving way to a pillow-soft buttery interior, though queues and $15+ specialty pastry prices divide locals.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@pennepastaa",
+          "rating": 4,
+          "snippet": "CroissantBench v1 pick at Metro Martin Place (enter via Castlereagh St) for precision 3-day laminated croissants.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "loulou-boulangerie": {
+      "instagram_handle": "loulou.sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Authentic French corner boulangerie with crisp noisy-crust baguettes protecting a fluffy interior, fresh croissants, and rotisserie chicken sandwiches.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@pennepastaa",
+          "rating": 5,
+          "snippet": "CroissantBench v1 pick right at Metro Martin Place for signature sourdough croissants.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "shadow-baking": {
+      "instagram_handle": "shadow_baking",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Seriously killer baked goods by ex-Messina pastry chefs: pandan coconut brioche, twice-baked hazelnut croissants, and Vegemite avo chilli scrolls.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@pennepastaa",
+          "rating": 5,
+          "snippet": "CroissantBench v1 5/5 standout next to Messina Darlinghurst; order the vegemite avo fermented chilli scroll and macadamia mandarin croissant.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "saint-peter": {
+      "instagram_handle": "saintpeterpaddo",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Josh Niland is a fish wizard; the whole-fish tasting menu at The Grand National Hotel hits salt, sweet, umami, and bitter in perfect balance.",
+          "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@xingsthatmatter",
+          "rating": 5,
+          "snippet": "Flagship sustainable Australian seafood dining inside Paddington's Grand National Hotel; book well ahead.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "gumshara-ramen": {
+      "instagram_handle": "gumshara",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Broth is thick and sinfully rich with a gravy-like tonkotsu consistency and tender crisp-edged pork spare rib; now trading in its standalone Kimber Ln shop.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "emperors-garden-bakery": {
+      "instagram_handle": null,
+      "business_status": "CLOSED_PERMANENTLY",
+      "still_open_note": "Closed Permanently · Flagged Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Status Audit Dec 2026",
+          "rating": 3,
+          "snippet": "CLOSED: The Hay St restaurant and famous custard cream puff window shut abruptly in August 2026 following landlord repossession and ATO debt disputes; storefront remains closed as of Dec 2026.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "humble-bakery": {
+      "instagram_handle": "humble_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Decadent pink-iced finger bun with a thick slab of salted butter, standout caramelized Basque cheesecake, and crunchy-crust sourdough.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "lode-pies-pastries": {
+      "instagram_handle": "lode_pies",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "google",
+          "author": "Verified Diner",
+          "rating": 5,
+          "snippet": "Caramelised pork and shiitake mushroom pithivier with warm chicken gravy and the flaky Wagyu beef pie are buttery, hyper-laminated perfection.",
+          "dateLabel": "Verified Dec 2026"
+        }
+      ]
+    },
+    "alberto-s-lounge": {
+      "instagram_handle": "albertoslounge",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "bar-copains": {
+      "instagram_handle": "barcopains",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "flour-stone": {
+      "instagram_handle": "flourandstone",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "alfie-s": {
+      "instagram_handle": "alfiessydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "banksia-bakehouse": {
+      "instagram_handle": "banksiabakehouse",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "porteño": {
+      "instagram_handle": "portenosydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "6head": {
+      "instagram_handle": "6head_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "black-star-pastry": {
+      "instagram_handle": "blackstarpastry",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "letao": {
+      "instagram_handle": "letao_australia",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "chat-thai-haymarket": {
+      "instagram_handle": "chatthailife",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "bottega-coco": {
+      "instagram_handle": "bottegacocosydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "lotus-barangaroo": {
+      "instagram_handle": "lotusbarangaroo",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "bills-surry-hills": {
+      "instagram_handle": "billsaustralia",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "hearthe": {
+      "instagram_handle": "hearthe_aus",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "bar-totti-s-cbd": {
+      "instagram_handle": "bartottis",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "bourke-street-bakery": {
+      "instagram_handle": "bourkestreetbakery",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "golden-century-crown-sydney": {
+      "instagram_handle": "goldencenturygroup",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "nel-restaurant": {
+      "instagram_handle": "nelrestaurant",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "brasserie-1930": {
+      "instagram_handle": "brasserie1930",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 0,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "artificer": {
+      "instagram_handle": "artificercoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "skittle-lane": {
+      "instagram_handle": "skittlelanecoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "cho-cho-san": {
+      "instagram_handle": "chochosan_",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "the-apollo": {
+      "instagram_handle": "theapollo_sydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "yulli-s": {
+      "instagram_handle": "yullissurryhills",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "malibu-sydney": {
+      "instagram_handle": "malibusydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "mapo": {
+      "instagram_handle": "mapogelato",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "fouratefive": {
+      "instagram_handle": "fouratefive",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "bouillon-l-entrecôte": {
+      "instagram_handle": "bouillonlentrecote",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "armorica": {
+      "instagram_handle": "armoricasurryhills",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "chophouse": {
+      "instagram_handle": "chophousesydney",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "thanon-khaosan": {
+      "instagram_handle": "thanonkhaosan",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "ice-kirin-bar": {
+      "instagram_handle": "icekirinbar_aus",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "homm-dessert-homme": {
+      "instagram_handle": "homm_dessert",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "anita-gelato": {
+      "instagram_handle": "anita_gelato_australia",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "haven": {
+      "instagram_handle": "havenspecialtycoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    },
+    "theeca": {
+      "instagram_handle": "theeca_darlinghurst",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": []
+    }
+  },
+  "real_neurips_events": [
+    {
+      "id": "neurips-board-games-night",
+      "title": "NeurIPS Board Games Night",
+      "venueName": "PARKROYAL Darling Harbour",
+      "neighborhood": "Darling Harbour",
+      "startsAtIso": "2026-12-06T18:00:00+11:00",
+      "dateGroup": "Sat Dec 5, 2026",
+      "timeLabel": "6:00 PM AEDT",
+      "hostName": "Poindexter Labs & EvalEval Coalition",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Board Games",
+      "description": "Casual pre-conference evening of board games and socializing for NeurIPS attendees right beside ICC Sydney.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "blackbird-neurips-warm-up",
+      "title": "NeurIPS 2026 Warm Up at Machine Hall",
+      "venueName": "Machine Hall",
+      "neighborhood": "Sydney CBD",
+      "startsAtIso": "2026-12-06T18:00:00+11:00",
+      "dateGroup": "Sun Dec 6, 2026",
+      "timeLabel": "6:00 PM - 9:00 PM AEDT",
+      "hostName": "Blackbird, Baseten, Skip Capital & General Compute",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Kickoff gathering bringing together international AI researchers and Sydney's founder and VC community with food and drinks.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "matcha-monday-neurips",
+      "title": "Matcha Monday: NeurIPS Edition",
+      "venueName": "Parami Matcha Cafe",
+      "neighborhood": "CBD / Hyde Park South",
+      "startsAtIso": "2026-12-07T18:00:00+11:00",
+      "dateGroup": "Mon Dec 7, 2026",
+      "timeLabel": "8:00 AM AEDT",
+      "hostName": "Parami & Sydney Tech Community",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Coffee",
+      "description": "Special NeurIPS morning edition of Sydney's community tech meetup over ceremonial matcha before main conference tracks.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "cafe-compute-neurips",
+      "title": "Cafe Compute @ NeurIPS",
+      "venueName": "Sydney CBD (Venue shared on RSVP approval)",
+      "neighborhood": "Sydney CBD",
+      "startsAtIso": "2026-12-07T18:00:00+11:00",
+      "dateGroup": "Mon Dec 7, 2026",
+      "timeLabel": "7:00 PM - 10:00 PM AEDT",
+      "hostName": "OpenAI & Cerebras",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/ccsydney",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Evening ML researcher social and after-party hosted by OpenAI and Cerebras with food and drinks; conference pass not required.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "morning-coffee-cafe-alma",
+      "title": "Morning Coffee for NeurIPS",
+      "venueName": "Cafe Alma (1-25 Harbour St)",
+      "neighborhood": "Darling Quarter",
+      "startsAtIso": "2026-12-08T18:00:00+11:00",
+      "dateGroup": "Tue Dec 8, 2026",
+      "timeLabel": "8:00 AM - 11:00 AM AEDT",
+      "hostName": "Rampersand & Tidal Ventures",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Coffee",
+      "description": "Open, pitch-free morning coffee meetup for researchers, founders, and investors a short walk from ICC Sydney.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "turing-neurips-after-hours",
+      "title": "Turing @ NeurIPS: After Hours",
+      "venueName": "Darling Harbour / Barangaroo (under 10m walk from ICC)",
+      "neighborhood": "Darling Harbour",
+      "startsAtIso": "2026-12-08T18:00:00+11:00",
+      "dateGroup": "Tue Dec 8, 2026",
+      "timeLabel": "6:00 PM - 9:00 PM AEDT",
+      "hostName": "Turing",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/turing-neurips-after-hours",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Craft cocktails, food, and open networking for AI researchers and LLM leaders near ICC Sydney.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "weights-and-whiskies",
+      "title": "Weights & Whiskies: A NeurIPS Night",
+      "venueName": "Sydney CBD (Venue shared on RSVP approval)",
+      "neighborhood": "Sydney CBD",
+      "startsAtIso": "2026-12-09T18:00:00+11:00",
+      "dateGroup": "Tue Dec 8, 2026",
+      "timeLabel": "6:00 PM - 12:00 AM AEDT",
+      "hostName": "Gimlet Labs & NVIDIA",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/25lrt7o6",
+      "sourceLabel": "Verified Luma · Dinner",
+      "description": "Whiskey, BBQ, and blues social mixer for AI/ML researchers, infrastructure engineers, and systems builders.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "training-at-sunset-coogee",
+      "title": "Training at Sunset NeurIPS 2026",
+      "venueName": "Coogee Pavilion Rooftop",
+      "neighborhood": "Coogee",
+      "startsAtIso": "2026-12-09T18:00:00+11:00",
+      "dateGroup": "Tue Dec 8, 2026",
+      "timeLabel": "6:30 PM - 9:30 PM AEDT",
+      "hostName": "Baseten, Base Labs, Conviction & Trajectory",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Coastal rooftop evening with food, drinks, Australian house DJ set, covered Uber rides, and compute credit raffle.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "sglang-ai-infra-social",
+      "title": "AI Infra Builders Social @ NeurIPS 2026",
+      "venueName": "ICC Sydney",
+      "neighborhood": "Darling Harbour",
+      "startsAtIso": "2026-12-10T18:00:00+11:00",
+      "dateGroup": "Tue Dec 8, 2026",
+      "timeLabel": "7:00 PM - 9:00 PM AEDT",
+      "hostName": "SGLang & Oracle Cloud Infrastructure (OCI)",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Food, drinks, lightning talks, and networking for LLM inference maintainers and AI infrastructure engineers.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "prolific-drinks-dinner-rocks",
+      "title": "Prolific NeurIPS: Drinks + Dinner Social",
+      "venueName": "The Rocks (Venue shared on RSVP approval)",
+      "neighborhood": "The Rocks",
+      "startsAtIso": "2026-12-10T18:00:00+11:00",
+      "dateGroup": "Tue Dec 8, 2026",
+      "timeLabel": "9:00 PM - 11:00 PM AEDT",
+      "hostName": "Prolific",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/wrwrnqpw",
+      "sourceLabel": "Verified Luma · Dinner",
+      "description": "Curated late-evening drinks and dinner gathering for AI researchers and technical leaders in The Rocks.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "appen-happy-hour-harbour",
+      "title": "NeurIPS x Appen: Happy Hour on the Harbour",
+      "venueName": "Darling Harbour Waterfront (near ICC Sydney)",
+      "neighborhood": "Darling Harbour",
+      "startsAtIso": "2026-12-11T18:00:00+11:00",
+      "dateGroup": "Wed Dec 9, 2026",
+      "timeLabel": "6:00 PM - 9:00 PM AEDT",
+      "hostName": "Appen",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Waterfront drinks, food, and researcher networking hosted by Sydney-founded human data partner Appen.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "camp-code-gen-harbour-cruise",
+      "title": "Camp Code-Gen Harbour Cruise",
+      "venueName": "Sydney Harbour Cruise Departure",
+      "neighborhood": "Circular Quay / Darling Harbour",
+      "startsAtIso": "2026-12-11T18:00:00+11:00",
+      "dateGroup": "Wed Dec 9, 2026",
+      "timeLabel": "6:30 PM - 9:00 PM AEDT",
+      "hostName": "Revelo",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Sunset cruise on Sydney Harbour with food and drinks for researchers and engineers working on RL and code generation.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "prolific-waterfront-night-party",
+      "title": "Prolific NeurIPS: Waterfront Night Party",
+      "venueName": "Sydney Waterfront (Venue shared on RSVP approval)",
+      "neighborhood": "Darling Harbour / Circular Quay",
+      "startsAtIso": "2026-12-12T18:00:00+11:00",
+      "dateGroup": "Thu Dec 10, 2026",
+      "timeLabel": "7:00 PM - 11:00 PM AEDT",
+      "hostName": "Prolific & AI Circle",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/1dyw5lkx",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Closing celebration featuring food, music, games, and an open bar on the Sydney waterfront.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "ml-for-systems-happy-hour",
+      "title": "ML for Systems Happy Hour @ NeurIPS '26",
+      "venueName": "Sydney CBD (Venue shared on RSVP approval)",
+      "neighborhood": "Sydney CBD",
+      "startsAtIso": "2026-12-12T18:00:00+11:00",
+      "dateGroup": "Fri Dec 11, 2026",
+      "timeLabel": "6:00 PM AEDT",
+      "hostName": "Modal & ML for Systems Workshop",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/ml-for-systems-happy-hour-neurips-26",
+      "sourceLabel": "Verified Luma · Social",
+      "description": "Curated happy hour for researchers, PhD students, and engineers working across machine learning and computer systems.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    },
+    {
+      "id": "the-agent-gala",
+      "title": "The Agent Gala",
+      "venueName": "Sydney CBD (Venue shared on RSVP approval)",
+      "neighborhood": "Sydney CBD",
+      "startsAtIso": "2026-12-12T18:00:00+11:00",
+      "dateGroup": "Fri Dec 11, 2026",
+      "timeLabel": "7:30 PM AEDT",
+      "hostName": "Lyra Capital, Nebius & OpenAI",
+      "seatsTotal": 120,
+      "rsvpCount": 0,
+      "interestedCount": 0,
+      "bookingMode": "official_side_event",
+      "externalUrl": "https://lu.ma/neurips-sydney",
+      "sourceLabel": "Verified Luma · Dinner",
+      "description": "End-of-week celebration dinner and gala bringing together agentic AI researchers, founders, and investors in Sydney.",
+      "isOfficialSideEvent": true,
+      "attendeeHandles": []
+    }
+  ]
+}
