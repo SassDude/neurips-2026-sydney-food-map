@@ -1,3 +1,5 @@
+import type { CitySlug } from "./cities";
+
 export type BusinessStatus =
   | "OPERATIONAL"
   | "CLOSED_TEMPORARILY"
@@ -136,6 +138,7 @@ export interface VenueIntegrationsPayload {
 
 export interface Venue {
   id: string;
+  city: CitySlug;
   canonical_name: string;
   name: string;
   rank: number;
@@ -220,6 +223,7 @@ export interface Venue {
 
 export interface MeetupItem {
   id: string;
+  city?: CitySlug;
   title: string;
   venueId?: string;
   venueName: string;
@@ -247,6 +251,7 @@ export interface MeetupItem {
 
 export interface SnapshotItem {
   id: string;
+  city?: CitySlug;
   authorName: string;
   authorHandle: string;
   venueId: string;
@@ -260,6 +265,7 @@ export interface SnapshotItem {
 
 export interface TableMatchProfile {
   id: string;
+  city?: CitySlug;
   displayName: string;
   handle: string;
   area: string;
@@ -291,6 +297,7 @@ export interface TriedEntry {
 
 export interface UserListItem {
   id: string;
+  city?: CitySlug;
   title: string;
   description: string;
   authorName: string;

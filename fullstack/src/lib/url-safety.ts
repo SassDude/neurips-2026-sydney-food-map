@@ -68,6 +68,7 @@ export function isSafeEmbedUrl(raw: string | undefined | null): boolean {
   try {
     const u = new URL(trimmed);
     if (u.protocol !== "https:" || u.username || u.password) return false;
+    if (u.search || u.hash) return false;
     const host = u.hostname.toLowerCase();
     if (host === "www.youtube-nocookie.com") {
       return /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname);
@@ -231,6 +232,43 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   }
 
   return null;
+}
+
+export interface TikTokCollectionPost {
+  platform: "tiktok";
+  owner: string;
+  name: string;
+  collectionId: string;
+  sourceUrl: string;
+}
+
+export function parseTikTokCollectionUrl(raw: string): TikTokCollectionPost | null {
+  const social = parseSocialUrl(raw);
+  if (!social || social.platform !== "tiktok") return null;
+  const host = social.parsed.hostname.toLowerCase();
+  if (host !== "tiktok.com" && host !== "www.tiktok.com" && host !== "m.tiktok.com") {
+    return null;
+  }
+  const match = social.parsed.pathname.match(
+    /^\/@([A-Za-z0-9._]{1,30})\/collection\/([A-Za-z0-9._%-]+)-(\d{10,24})\/?$/
+  );
+  if (!match) return null;
+  const owner = match[1];
+  let decodedSlug = match[2];
+  try {
+    decodedSlug = decodeURIComponent(match[2]);
+  } catch {
+    decodedSlug = match[2];
+  }
+  const cleanSlug = decodedSlug.slice(0, 100);
+  const collectionId = match[3];
+  return {
+    platform: "tiktok",
+    owner,
+    name: cleanSlug.replace(/[-_]+/g, " ").trim() || "TikTok Collection",
+    collectionId,
+    sourceUrl: `https://www.tiktok.com/@${owner}/collection/${encodeURIComponent(cleanSlug)}-${collectionId}`
+  };
 }
 
 const X_CITATION_HOSTS = new Set([

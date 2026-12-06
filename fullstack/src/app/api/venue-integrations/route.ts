@@ -9,7 +9,7 @@ import {
   parseOsmOverpassElements,
   type OverpassElementLike
 } from "@/lib/integrations";
-import { loadAtlasData } from "@/lib/venues-data";
+import { loadMultiCityAtlasData } from "@/lib/venues-data";
 import type {
   OsmVenueAttributes,
   PlatformRatingSummary,
@@ -110,17 +110,17 @@ function normalizeLookup(raw: string): string {
 }
 
 function matchCuratedVenue(venueIdParam: string, nameParam: string): Venue | undefined {
-  const { venues } = loadAtlasData();
+  const { allVenues } = loadMultiCityAtlasData();
   const cleanId = venueIdParam.trim();
   if (cleanId) {
-    const byId = venues.find(
+    const byId = allVenues.find(
       (v) => v.id === cleanId && v.tier !== "hq" && v.tier !== "precinct"
     );
     if (byId) return byId;
   }
   const norm = normalizeLookup(nameParam);
   if (!norm || norm.length < 2 || norm.length > 90) return undefined;
-  return venues.find(
+  return allVenues.find(
     (v) =>
       v.tier !== "hq" &&
       v.tier !== "precinct" &&

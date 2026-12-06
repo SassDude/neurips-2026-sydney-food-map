@@ -127,7 +127,8 @@
       "sources": [
         "hq"
       ],
-      "creators": []
+      "creators": [],
+      "city": "sydney"
     },
     {
       "id": "single-o",
@@ -274,7 +275,8 @@
       ],
       "watch_out": "No bookings for sit-down tables; expect 15-30 min weekend queues and loud peak-hour noise",
       "recent_review_summary": "Diners consistently praise the meticulously roasted single-origin coffee, milk-on-tap setup, and iconic banana bread, though some find savory brunch plates pricey and crowded.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "sydney-fish-market",
@@ -401,7 +403,8 @@
       ],
       "watch_out": "Intense midday tourist crowds and tight seating; go on a weekday before 10am and expect tourist markups at sit-down terraces",
       "recent_review_summary": "Visitors rave about the sheer scale, waterfront boardwalk, and fresh oysters and mud crab in the rebuilt market, while noting crowded peak lunches and nostalgic comparisons to the grittier old hall.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "reuben-hills",
@@ -514,7 +517,8 @@
       ],
       "watch_out": "Walk-ins only with long weekend wait times and loud industrial acoustics",
       "recent_review_summary": "Coffee regulars praise the vibrant roastery buzz and punchy South American-inflected brunch menu, noting weekend waits are part of the ritual.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "edition-roasters",
@@ -618,7 +622,8 @@
       ],
       "watch_out": "Opens at 8am, enforces a 2-hour seating limit, and weekend queues build quickly for brunch",
       "recent_review_summary": "Patrons appreciate the moody minimalist design, dialed-in filter coffee and matcha, and inventive Japanese-Nordic brunch dishes just steps from Darling Harbour.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "restaurant-hubert",
@@ -725,7 +730,8 @@
       "recent_review_summary": "Reviewers describe Hubert as one of Sydney's most atmospheric dinner experiences, pairing live jazz and candlelit drama with decadent French classics.",
       "price": "$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert"
+      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert",
+      "city": "sydney"
     },
     {
       "id": "skittle-lane",
@@ -808,7 +814,8 @@
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "ho-jiak-haymarket",
@@ -911,7 +918,8 @@
       "recent_review_summary": "Reviewers highlight punchy Malaysian comfort classics like king prawn char koay teow and thick laksa in a lively night-market buzz, urging visitors to reserve ahead.",
       "price": "$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.hojiak.com.au/haymarket/"
+      "booking_url": "https://www.hojiak.com.au/haymarket/",
+      "city": "sydney"
     },
     {
       "id": "paramount-coffee-project",
@@ -1007,7 +1015,8 @@
       ],
       "watch_out": "Heavy weekend brunch waits and occasionally rushed, transactional counter service at peak times",
       "recent_review_summary": "Coffee lovers applaud the adventurous rotating roaster lineup and creative brunch staples inside the airy Surry Hills landmark, while some note rushed service during busy periods.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "mr-wong",
@@ -1105,7 +1114,8 @@
       "recent_review_summary": "Diners celebrate the high-energy atmosphere and consistently polished Cantonese crowd-pleasers like Peking duck and dim sum, even at premium Merivale prices.",
       "price": "$$$",
       "booking_provider": "Merivale / SevenRooms",
-      "booking_url": "https://merivale.com/venues/mrwong/"
+      "booking_url": "https://merivale.com/venues/mrwong/",
+      "city": "sydney"
     },
     {
       "id": "diggy-doos",
@@ -1178,7 +1188,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863356,151.207683&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863356,151.207683&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.863356,151.207683&q=Diggy%20Doo%27s%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "artificer",
@@ -1252,7 +1263,8 @@
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "marrickville-pork-roll-darling-sq",
@@ -1338,7 +1350,8 @@
       ],
       "watch_out": "Lunchtime lines form quickly and purists still favor the original Marrickville flagship, though queues move fast",
       "recent_review_summary": "Patrons consistently praise the crusty bread, rich pate, generous crackling pork fillings, and rapid queue turnaround for an affordable CBD banh mi.",
-      "price": "$"
+      "price": "$",
+      "city": "sydney"
     },
     {
       "id": "bornga",
@@ -1418,7 +1431,8 @@
       "recent_review_summary": "Groups consistently rave about the tender marinated beef brisket, generous fresh wrap platters, and lively Korean BBQ service.",
       "price": "$$$",
       "booking_provider": "Bornga Sydney",
-      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054"
+      "booking_url": "https://www.google.com/maps/search/?api=1&query=-33.8788,151.2054",
+      "city": "sydney"
     },
     {
       "id": "yo-chi",
@@ -1483,7 +1497,8 @@
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "the-gidley",
@@ -1571,7 +1586,8 @@
       "recent_review_summary": "Reviewers rave about the plush subterranean vibe, tender prime rib eye, rich potato gratin, and cult cheeseburger, calling it a standout splurge dinner in the CBD.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/thegidley"
+      "booking_url": "https://www.sevenrooms.com/reservations/thegidley",
+      "city": "sydney"
     },
     {
       "id": "bourke-street-bakery",
@@ -1636,7 +1652,8 @@
           "platform": "x",
           "url": "https://x.com/cra/status/2129323597785370692"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "firedoor",
@@ -1724,7 +1741,8 @@
       "recent_review_summary": "Guests love sitting near the live fire for the smoky culinary craft and aged beef, though a noticeable minority question the value-for-money and supplemental upsells on the tasting menu.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.firedoor.com.au/reservations/"
+      "booking_url": "https://www.firedoor.com.au/reservations/",
+      "city": "sydney"
     },
     {
       "id": "jibbi",
@@ -1789,7 +1807,8 @@
           "platform": "x",
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "bistecca",
@@ -1882,7 +1901,8 @@
       "recent_review_summary": "Diners overwhelmingly praise the smoky Fiorentina T-bone, theatrical tallow candle, and immersive no-phone rule that keeps tables genuinely engaged.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/bistecca"
+      "booking_url": "https://www.sevenrooms.com/reservations/bistecca",
+      "city": "sydney"
     },
     {
       "id": "gelato-messina",
@@ -1974,7 +1994,8 @@
       ],
       "watch_out": "Long evening queues on warm nights, though lines move steadily",
       "recent_review_summary": "Visitors and locals alike praise the silky gelato texture, inventive weekly specials, and staple flavors like pistachio praline as worth the evening queue.",
-      "price": "$"
+      "price": "$",
+      "city": "sydney"
     },
     {
       "id": "nakano-darling",
@@ -2027,7 +2048,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878252,151.201510&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878252,151.201510&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878252,151.201510&q=Nakano%20Darling"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "pho-gia-hoi",
@@ -2083,7 +2105,8 @@
       },
       "google_rating": 4.0,
       "google_reviews": 1500,
-      "google_reviews_label": "1.5k"
+      "google_reviews_label": "1.5k",
+      "city": "sydney"
     },
     {
       "id": "homm-dessert-homme",
@@ -2140,7 +2163,8 @@
           "platform": "x",
           "url": "https://x.com/p0stmanpat_"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "leible-coffee",
@@ -2194,7 +2218,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869870,151.205996&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869870,151.205996&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869870,151.205996&q=Leible%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ramblin-rascal-tavern",
@@ -2264,7 +2289,8 @@
       ],
       "watch_out": "Hidden unmarked basement door on Park St and gets loud and shoulder-to-shoulder late on weekends",
       "recent_review_summary": "Reviewers love the rock-and-roll basement vibe, playful staff, and unexpectedly sharp cocktail craft without any CBD pretension.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "an-an-vietnamese-eatery",
@@ -2334,7 +2360,8 @@
       ],
       "watch_out": "Compact seating fills up during weekday CBD lunch rushes; soups shine brighter than occasional takeaway sides",
       "recent_review_summary": "Diners praise An An for delivering deeply flavorful, clean Northern Vietnamese pho and bun cha in a cozy, no-fuss Clarence Street setting.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "ace-hotel-sydney-good-chemistry-coffee",
@@ -2391,7 +2418,8 @@
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "belles-hot-chicken-barangaroo",
@@ -2448,7 +2476,8 @@
       },
       "google_rating": 4.1,
       "google_reviews": 2800,
-      "google_reviews_label": "2.8k"
+      "google_reviews_label": "2.8k",
+      "city": "sydney"
     },
     {
       "id": "pellegrino-2000",
@@ -2529,7 +2558,8 @@
       ],
       "watch_out": "Very hard to snag a reservation (book weeks ahead) and tightly packed subterranean seating",
       "recent_review_summary": "Guests praise the soulful pasta dishes, addictive truffle-butter focaccia, and buzzy neighborhood charm, noting reservations disappear almost instantly.",
-      "price": "$$$"
+      "price": "$$$",
+      "city": "sydney"
     },
     {
       "id": "bar-totti-s-cbd",
@@ -2594,7 +2624,8 @@
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "lune-croissanterie",
@@ -2670,7 +2701,8 @@
       ],
       "watch_out": "Long queues and steep pricing ($15+ for specialty pastries) leave many reviewers feeling the hype overshoots value",
       "recent_review_summary": "Reviews are noticeably split between fans praising the technical lamination precision and skeptics frustrated by long waits and high prices relative to Sydney's local bakeries.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "rockpool-bar-grill",
@@ -2742,7 +2774,8 @@
       "recent_review_summary": "Diners continue to admire the grand Art Deco room, deeply flavored dry-aged beef, and formal service, making it a dependable high-end backup to Bistecca.",
       "price": "$$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/"
+      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/",
+      "city": "sydney"
     },
     {
       "id": "bar-copains",
@@ -2810,7 +2843,8 @@
       ],
       "watch_out": "Intimate Surry Hills room fills up fast for dinner; best enjoyed sharing small plates with wine",
       "recent_review_summary": "Locals love the relaxed yet electric atmosphere, genuinely friendly service, sharp wine list, and inventive savory snacks on Albion Street.",
-      "price": "$$$"
+      "price": "$$$",
+      "city": "sydney"
     },
     {
       "id": "beta-coffee",
@@ -2863,7 +2897,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885987,151.207721&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.885987,151.207721&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.885987,151.207721&q=Beta%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "haven",
@@ -2919,7 +2954,8 @@
           "platform": "x",
           "url": "https://x.com/lillian_ma_/status/2127493573486788797"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "mapo",
@@ -2975,7 +3011,8 @@
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "humble-bakery",
@@ -3053,7 +3090,8 @@
       "match_terms": [
         "Humble Bakery",
         "Humble Bakery"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "neptunes-grotto",
@@ -3107,7 +3145,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863253,151.210911&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863253,151.210911&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.863253,151.210911&q=Neptune%27s%20Grotto"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "overflow-room",
@@ -3160,7 +3199,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883386,151.216501&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883386,151.216501&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.883386,151.216501&q=Overflow%20Room"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "primary-coffee",
@@ -3214,7 +3254,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.873790,151.225089&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.873790,151.225089&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.873790,151.225089&q=Primary%20Coffee%20Roasters"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "september-cafe",
@@ -3268,7 +3309,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878824,151.226709&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878824,151.226709&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878824,151.226709&q=September%20Cafe"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "tokyo-lamington",
@@ -3324,7 +3366,8 @@
           "platform": "x",
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "algorithm",
@@ -3380,7 +3423,8 @@
           "platform": "x",
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "fratelli-fresh-darling-harbour",
@@ -3424,7 +3468,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875075,151.200760&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875075,151.200760&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875075,151.200760&q=Fratelli%20Fresh"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "guzman-y-gomez",
@@ -3471,7 +3516,8 @@
           "platform": "x",
           "url": "https://x.com/brianluidog/status/2127536289146917117"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "cafe-alma",
@@ -3515,7 +3561,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874801,151.202635&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874801,151.202635&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874801,151.202635&q=Cafe%20Alma"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "lord-wolseley-hotel",
@@ -3557,7 +3604,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.876667,151.196667&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.876667,151.196667&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.876667,151.196667&q=Lord%20Wolseley%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mumian-dining",
@@ -3602,7 +3650,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875095,151.202766&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875095,151.202766&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875095,151.202766&q=MuMian"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "nok-nok-thai",
@@ -3647,7 +3696,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874875,151.202626&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874875,151.202626&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874875,151.202626&q=Nok%20Nok%20Thai%20Eating%20House"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "noodle-face",
@@ -3691,7 +3741,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875075,151.202606&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875075,151.202606&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875075,151.202606&q=Noodle%20Face"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "auvers-haymarket",
@@ -3759,7 +3810,8 @@
       "match_terms": [
         "Auvers Restaurant",
         "Auvers Restaurant (Darling Sq)"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "batch-brewing-darling-square",
@@ -3802,7 +3854,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877887,151.202183&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877887,151.202183&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877887,151.202183&q=Batch%20Brewing%20Co"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "bettys-burgers-darling-quarter",
@@ -3847,7 +3900,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875015,151.202846&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875015,151.202846&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875015,151.202846&q=Betty%27s%20Burgers"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "champagne-bar-sofitel",
@@ -3892,7 +3946,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872632,151.198581&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.872632,151.198581&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.872632,151.198581&q=Champagne%20Bar%20at%20Sofitel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "medan-ciak",
@@ -3934,7 +3989,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875658,151.204261&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.875658,151.204261&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875658,151.204261&q=Medan%20Ciak"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "planar-darling-quarter",
@@ -3979,7 +4035,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874835,151.202826&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874835,151.202826&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874835,151.202826&q=Planar"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "blackbird-cafe",
@@ -4024,7 +4081,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872569,151.202049&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.872569,151.202049&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.872569,151.202049&q=Blackbird%20Cafe"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mamak-haymarket",
@@ -4066,7 +4124,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877718,151.204228&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877718,151.204228&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877718,151.204228&q=Mamak"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "tan-viet-haymarket",
@@ -4111,7 +4170,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878232,151.201397&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878232,151.201397&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878232,151.201397&q=Tan%20Viet"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "xopp-darling-square",
@@ -4156,7 +4216,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877841,151.202162&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877841,151.202162&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877841,151.202162&q=XOPP%20by%20Golden%20Century"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "chinta-ria-buddha-love",
@@ -4201,7 +4262,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878451,151.202010&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878451,151.202010&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878451,151.202010&q=Chinta%20Ria%20Buddha%20Love"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "lilong-darling-square",
@@ -4247,7 +4309,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878652,151.202334&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878652,151.202334&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878652,151.202334&q=LiLong%20by%20Taste%20of%20Shanghai"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "baia-the-italian",
@@ -4291,7 +4354,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870952,151.202209&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.870952,151.202209&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.870952,151.202209&q=Baia%20the%20Italian"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "dopa-darling-square",
@@ -4336,7 +4400,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878615,151.203174&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878615,151.203174&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878615,151.203174&q=Dopa"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "iiko-mazesoba",
@@ -4381,7 +4446,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878679,151.202936&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878679,151.202936&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878679,151.202936&q=IIKO%20Mazesoba"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mr-lam",
@@ -4428,7 +4494,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "shortstop-coffee-donuts",
@@ -4473,7 +4540,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878780,151.202944&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878780,151.202944&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878780,151.202944&q=Shortstop%20Coffee%20%26%20Donuts"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "taste-of-changbai",
@@ -4520,7 +4588,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "banh-mi-district",
@@ -4567,7 +4636,8 @@
       },
       "google_rating": 4.8,
       "google_reviews": 110,
-      "google_reviews_label": "110"
+      "google_reviews_label": "110",
+      "city": "sydney"
     },
     {
       "id": "cantina-ok",
@@ -4610,7 +4680,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.870269,151.205053&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870269,151.205053&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.870269,151.205053&q=Cantina%20OK%21"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "dae-jang-kum",
@@ -4654,7 +4725,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877756,151.205323&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877756,151.205323&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877756,151.205323&q=Dae%20Jang%20Kum"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "gumshara-ramen",
@@ -4719,7 +4791,8 @@
       "match_terms": [
         "Gumshara Ramen",
         "Gumshara Ramen"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "hansang-haymarket",
@@ -4764,7 +4837,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877909,151.205290&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877909,151.205290&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877909,151.205290&q=Hansang"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ice-kirin-bar",
@@ -4810,7 +4884,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "nichi-getsu-do",
@@ -4852,7 +4927,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869851,151.204718&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869851,151.204718&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869851,151.204718&q=Nichi%20Getsu%20D%C5%8D"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "nicks-seafood",
@@ -4897,7 +4973,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.870752,151.202369&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.870752,151.202369&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.870752,151.202369&q=Nick%27s%20Seafood"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "porkfat-haymarket",
@@ -4939,7 +5016,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.881037,151.202502&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881037,151.202502&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.881037,151.202502&q=Porkfat"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "don-don",
@@ -4986,7 +5064,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "emperors-garden-bakery",
@@ -5055,7 +5134,8 @@
       "match_terms": [
         "Emperor's Garden Cakes & Bakery",
         "Emperor's Garden Cakes & Bakery"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "letao",
@@ -5121,7 +5201,8 @@
       ],
       "watch_out": "Small cake sizes for the price tag and busy Regent Place foot traffic on weekend afternoons",
       "recent_review_summary": "Dessert fans rave about the melt-in-your-mouth double fromage cheesecake and rich Hokkaido milk ice cream, even while noting the indulgent price per slice.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "taste-of-shanghai-world-square",
@@ -5166,7 +5247,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874332,151.206921&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874332,151.206921&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874332,151.206921&q=Taste%20of%20Shanghai"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-duke-of-clarence",
@@ -5208,7 +5290,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869709,151.205750&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869709,151.205750&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869709,151.205750&q=The%20Duke%20of%20Clarence"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-plaza-hotel",
@@ -5254,7 +5337,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.875400,151.206585&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=The%20Plaza%20Hotel"
       },
-      "google_rating": 3.9
+      "google_rating": 3.9,
+      "city": "sydney"
     },
     {
       "id": "black-star-pastry",
@@ -5308,7 +5392,8 @@
           "platform": "tiktok",
           "url": ""
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "chat-thai-haymarket",
@@ -5388,7 +5473,8 @@
         "url": "https://eatclub.com.au/sydney/haymarket"
       },
       "booking_provider": "Chat Thai",
-      "booking_url": "https://www.chatthai.com.au/"
+      "booking_url": "https://www.chatthai.com.au/",
+      "city": "sydney"
     },
     {
       "id": "ni-hao-bar",
@@ -5434,7 +5520,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877589,151.207738&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877589,151.207738&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877589,151.207738&q=Ni%20Hao%20Bar%20%26%20Dining"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "pablo-and-rustys",
@@ -5476,7 +5563,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.872480,151.209115&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.872480,151.209115&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.872480,151.209115&q=Pablo%20%26%20Rusty%27s"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "stitch-coffee",
@@ -5520,7 +5608,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871435,151.206669&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871435,151.206669&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.871435,151.206669&q=Stitch%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "sushi-hub",
@@ -5567,7 +5656,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "yok-yor-thai-food-factory",
@@ -5609,7 +5699,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.879718,151.207995&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879718,151.207995&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.879718,151.207995&q=Yok%20Yor%20Thai%20Food%20Factory"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ap-place-cbd",
@@ -5651,7 +5742,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.867670,151.206491&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867670,151.206491&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.867670,151.206491&q=A.P%20Place"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "city-oltra",
@@ -5693,7 +5785,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.882171,151.206915&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882171,151.206915&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.882171,151.206915&q=City%20Oltra"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "common-supply",
@@ -5740,7 +5833,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "gyokuu-fish-market",
@@ -5784,7 +5878,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.874280,151.190768&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.874280,151.190768&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.874280,151.190768&q=Gyokuu"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "kajiken",
@@ -5830,7 +5925,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "outta-coffee",
@@ -5874,7 +5970,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881942,151.204068&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.881942,151.204068&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.881942,151.204068&q=Outta%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "parami-cbd",
@@ -5916,7 +6013,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.877963,151.210622&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.877963,151.210622&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.877963,151.210622&q=Parami"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "thanon-khaosan",
@@ -5963,7 +6061,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "king-clarence",
@@ -6007,7 +6106,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868490,151.205012&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868490,151.205012&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868490,151.205012&q=King%20Clarence"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "lal-qila-darling-harbour",
@@ -6051,7 +6151,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867587,151.202055&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.867587,151.202055&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.867587,151.202055&q=Lal%20Qila"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mecca-bah",
@@ -6095,7 +6196,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.867452,151.201399&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.867452,151.201399&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.867452,151.201399&q=Mecca%20Bah"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "pj-obriens",
@@ -6141,7 +6243,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868848,151.205421&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868848,151.205421&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868848,151.205421&q=P.J.%20O%27Brien%27s"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "wine-bar-at-the-international",
@@ -6183,7 +6286,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868683,151.209287&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868683,151.209287&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868683,151.209287&q=The%20Wine%20Bar%20at%20The%20International"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "tios-cerveceria",
@@ -6226,7 +6330,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.879674,151.210458&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.879674,151.210458&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.879674,151.210458&q=Tio%27s%20Cerveceria"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "1915-lanzhou-beef-noodles",
@@ -6271,7 +6376,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.882941,151.203549&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.882941,151.203549&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.882941,151.203549&q=1915%20Lanzhou%20Beef%20Noodles"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "fabbrica-pasta-shop",
@@ -6313,7 +6419,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869208,151.210066&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869208,151.210066&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869208,151.210066&q=Fabbrica%20Pasta%20Shop"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "grandfathers-cbd",
@@ -6355,7 +6462,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866864,151.208295&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866864,151.208295&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866864,151.208295&q=Grandfathers"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "gumption",
@@ -6400,7 +6508,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869389,151.207630&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869389,151.207630&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869389,151.207630&q=Gumption%20by%20Coffee%20Alchemy"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "hotel-cbd",
@@ -6447,7 +6556,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143075382886495"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "hustlers-sydney",
@@ -6493,7 +6603,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868179,151.205967&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868179,151.205967&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868179,151.205967&q=Hustlers"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "manjits-wharf",
@@ -6538,7 +6649,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866488,151.201781&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866488,151.201781&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866488,151.201781&q=Manjits%20Wharf"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ragazzi-wine-pasta",
@@ -6580,7 +6692,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866964,151.208195&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866964,151.208195&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866964,151.208195&q=Ragazzi"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "fortress-sydney",
@@ -6628,7 +6741,8 @@
       },
       "google_rating": 4.7,
       "google_reviews": 2200,
-      "google_reviews_label": "2.2k"
+      "google_reviews_label": "2.2k",
+      "city": "sydney"
     },
     {
       "id": "lmassif-cave",
@@ -6670,7 +6784,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883285,151.210140&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883285,151.210140&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.883285,151.210140&q=L%27Massif%20Cave"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "old-town-hk-barangaroo",
@@ -6738,7 +6853,8 @@
       "match_terms": [
         "Old Town Hong Kong Cuisine",
         "Old Town Hong Kong Cuisine"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "sakura-house",
@@ -6780,7 +6896,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868795,151.210807&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868795,151.210807&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868795,151.210807&q=Sakura%20House"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-caterpillar-club",
@@ -6822,7 +6939,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866250,151.208295&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866250,151.208295&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866250,151.208295&q=The%20Caterpillar%20Club"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "alberto-s-lounge",
@@ -6881,7 +6999,8 @@
       ],
       "watch_out": "Intimate, cramped seating and high noise volume during peak dinner hours",
       "recent_review_summary": "Diners rave about the buzzy trattoria energy, bold handmade pastas, Negronis, and desserts, calling the snug noisy room part of its charm.",
-      "price": "$$$"
+      "price": "$$$",
+      "city": "sydney"
     },
     {
       "id": "anita-gelato",
@@ -6928,7 +7047,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "gogyo-surry-hills",
@@ -6970,7 +7090,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884211,151.210204&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884211,151.210204&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.884211,151.210204&q=Gogyo"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "malibu-sydney",
@@ -7017,7 +7138,8 @@
           "platform": "x",
           "url": "https://x.com/hughphan_/status/2127541016232362394"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "mishys-surry-hills",
@@ -7059,7 +7181,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.881489,151.212440&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881489,151.212440&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.881489,151.212440&q=Mishy%27s"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "osteria-luna",
@@ -7103,7 +7226,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868989,151.209002&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868989,151.209002&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868989,151.209002&q=Osteria%20Luna"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "jimmys-falafel",
@@ -7148,7 +7272,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866748,151.207301&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866748,151.207301&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866748,151.207301&q=Jimmy%27s%20Falafel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "spice-alley",
@@ -7216,7 +7341,8 @@
       ],
       "watch_out": "Gets crowded and competitive for communal tables on Friday/Saturday nights; cashless payment across stalls",
       "recent_review_summary": "Diners love the buzzing lantern-lit courtyard and variety of affordable Asian street food vendors, making it an easy crowd-pleaser for indecisive groups.",
-      "price": "$"
+      "price": "$",
+      "city": "sydney"
     },
     {
       "id": "bessies-and-almas",
@@ -7258,7 +7384,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883411,151.212551&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883411,151.212551&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.883411,151.212551&q=Bessie%27s%20%26%20Alma%27s"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "mamuki-bake-bar",
@@ -7305,7 +7432,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "pieno-surry-hills",
@@ -7347,7 +7475,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.881462,151.214579&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.881462,151.214579&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.881462,151.214579&q=Pieno"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "zushi",
@@ -7394,7 +7523,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "bar-conte",
@@ -7436,7 +7566,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.885040,151.212818&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885040,151.212818&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.885040,151.212818&q=Bar%20Conte"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "fishbowl",
@@ -7483,7 +7614,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "kiddo-coffee",
@@ -7527,7 +7659,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883343,151.209384&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883343,151.209384&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.883343,151.209384&q=Kiddo%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "pool-club-at-ivy",
@@ -7574,7 +7707,8 @@
           "platform": "x",
           "url": "https://x.com/cminehan/status/2127282546887250284"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "tobys-estate-chippendale",
@@ -7619,7 +7753,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885687,151.194624&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.885687,151.194624&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.885687,151.194624&q=Toby%27s%20Estate"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "clam-bar",
@@ -7661,7 +7796,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.863253,151.210911&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.863253,151.210911&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.863253,151.210911&q=Clam%20Bar"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "keg-and-brew-hotel",
@@ -7710,7 +7846,8 @@
       },
       "google_rating": 4.3,
       "google_reviews": 2500,
-      "google_reviews_label": "2.5k"
+      "google_reviews_label": "2.5k",
+      "city": "sydney"
     },
     {
       "id": "the-dolphin-hotel",
@@ -7753,7 +7890,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884689,151.214292&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884689,151.214292&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.884689,151.214292&q=The%20Dolphin%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-glenmore",
@@ -7796,7 +7934,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.861260,151.206161&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.861260,151.206161&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.861260,151.206161&q=The%20Glenmore%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-meat-wine-co",
@@ -7843,7 +7982,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "loulou-boulangerie",
@@ -7909,7 +8049,8 @@
       ],
       "watch_out": "Busy weekday commuter rushes and some diners find grab-and-go pricing steep compared to the 4.3-rated Milsons Point original",
       "recent_review_summary": "Office workers and pastry fans praise the Parisian charm, crisp croissants, and rotisserie baguettes at Petit Loulou Martin Place, with occasional pushback on CBD pricing.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "chophouse",
@@ -7956,7 +8097,8 @@
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127598561097581055"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "dean-and-nancy-on-22",
@@ -8002,7 +8144,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.866447,151.211577&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.866447,151.211577&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.866447,151.211577&q=Dean%20%26%20Nancy%20on%2022"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "flour-stone",
@@ -8068,7 +8211,8 @@
       ],
       "watch_out": "Tiny Woolloomooloo storefront built for grab-and-go rather than lingering sit-down brunch",
       "recent_review_summary": "Reviewers almost universally adore the panna cotta lamington, cakes, and flaky pastries, calling it one of Sydney's essential artisan bakeries.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "golden-century-crown-sydney",
@@ -8128,7 +8272,8 @@
       ],
       "watch_out": "Sharp luxury-casino sticker shock on everyday Cantonese staples and mixed early diner feedback compared to the beloved old Sussex St original",
       "recent_review_summary": "While critics welcome the return of signature XO pipis and live seafood in a luxe harbourfront room, many Google reviewers report sticker shock over steep Crown pricing and uneven value.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "mecca-coffee",
@@ -8173,7 +8318,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878866,151.214749&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878866,151.214749&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878866,151.214749&q=Mecca%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-clock-hotel",
@@ -8216,7 +8362,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886379,151.214021&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886379,151.214021&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.886379,151.214021&q=The%20Clock%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "theeca",
@@ -8263,7 +8410,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "alfie-s",
@@ -8333,7 +8481,8 @@
       "recent_review_summary": "Patrons praise Alfie's as an approachable, buzzing Liquid & Larder steakhouse delivering sharp cuts, rich sides, and fast service without Bistecca's booking wall.",
       "price": "$$$",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.alfiessydney.com.au/"
+      "booking_url": "https://www.alfiessydney.com.au/",
+      "city": "sydney"
     },
     {
       "id": "axil-coffee-surry-hills",
@@ -8376,7 +8525,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.887838,151.213529&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887838,151.213529&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.887838,151.213529&q=Axil%20Coffee%20Roasters"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-old-fitz",
@@ -8419,7 +8569,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.873132,151.220630&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.873132,151.220630&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.873132,151.220630&q=Old%20Fitzroy%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "sample-coffee",
@@ -8463,7 +8614,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.886724,151.209137&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.886724,151.209137&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.886724,151.209137&q=Sample%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-lord-nelson",
@@ -8506,7 +8658,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.858156,151.203332&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.858156,151.203332&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.858156,151.203332&q=The%20Lord%20Nelson%20Brewery%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "vin-cenzos",
@@ -8548,7 +8701,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878111,151.220212&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878111,151.220212&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878111,151.220212&q=Vin-Cenzo%27s"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "banksia-bakehouse",
@@ -8607,7 +8761,8 @@
       ],
       "watch_out": "Very limited seating (mainly takeaway for CBD office crowds) and premium pastry prices",
       "recent_review_summary": "Customers consistently praise the pastry artistry, crisp pies, and inventive sweet creations at Grosvenor Place, calling it one of the CBD's most reliable bakery stops.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "good-ways-deli",
@@ -8649,7 +8804,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.891546,151.208551&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.891546,151.208551&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.891546,151.208551&q=Good%20Ways%20Deli"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "south-dowling-sandwiches",
@@ -8691,7 +8847,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.883430,151.218544&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.883430,151.218544&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.883430,151.218544&q=South%20Dowling%20Sandwiches"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-cricketers-arms",
@@ -8734,7 +8891,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.885681,151.217267&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.885681,151.217267&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.885681,151.217267&q=The%20Cricketers%20Arms%20Hotel"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-hero-of-waterloo",
@@ -8776,7 +8934,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.857984,151.205750&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.857984,151.205750&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.857984,151.205750&q=The%20Hero%20of%20Waterloo"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "bouillon-l-entrecôte",
@@ -8823,7 +8982,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "cafe-sydney",
@@ -8867,7 +9027,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.862250,151.210850&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.862250,151.210850&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.862250,151.210850&q=Cafe%20Sydney"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "dumpling-and-noodle-house",
@@ -8909,7 +9070,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869933,151.223207&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869933,151.223207&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869933,151.223207&q=Dumpling%20and%20Noodle%20House"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "erciyes-surry-hills",
@@ -8951,7 +9113,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.891706,151.212956&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.891706,151.212956&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.891706,151.212956&q=Erciyes"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "armorica",
@@ -8998,7 +9161,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "city-extra",
@@ -9042,7 +9206,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.861359,151.210719&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.861359,151.210719&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.861359,151.210719&q=City%20Extra"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "opera-bar",
@@ -9084,7 +9249,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.858334,151.213847&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.858334,151.213847&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.858334,151.213847&q=Opera%20Bar"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "yulli-s",
@@ -9131,7 +9297,8 @@
           "platform": "x",
           "url": "https://x.com/yawnxyz/status/2127676607875993921"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "fouratefive",
@@ -9178,7 +9345,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "the-australian-the-rocks",
@@ -9225,7 +9393,8 @@
           "platform": "x",
           "url": "https://x.com/cminehan/status/2127282546887250284"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "paradiso-potts-point",
@@ -9267,7 +9436,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.868851,151.225218&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.868851,151.225218&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.868851,151.225218&q=Paradiso"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "shadow-baking",
@@ -9339,7 +9509,8 @@
       ],
       "watch_out": "Limited morning hours and popular pastries frequently sell out early in the day",
       "recent_review_summary": "Pastry obsessives rave about the crisp laminated layers and playful nostalgic Australian flavors, urging visitors to arrive early before sell-outs.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "pancakes-on-the-rocks",
@@ -9383,7 +9554,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.858469,151.208298&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.858469,151.208298&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.858469,151.208298&q=Pancakes%20on%20the%20Rocks"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "porteño",
@@ -9443,7 +9615,8 @@
       ],
       "watch_out": "Steep price point, heavily meat-centric menu with limited vegetarian options, and busy weekend bookings",
       "recent_review_summary": "Meat lovers celebrate the theatrical wood-fire grill, tender dry-aged cuts, and deeply flavored sides paired with a strong South American wine list.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "6head",
@@ -9503,7 +9676,8 @@
       ],
       "watch_out": "Very high tourist-waterfront price tag; some locals feel you pay extra for the Circular Quay view",
       "recent_review_summary": "Diners rave about the sweeping harbour views, generous shareable steaks like the tomahawk, and attentive celebration-worthy service.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "harrys-cafe-de-wheels",
@@ -9548,7 +9722,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.869254,151.221182&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.869254,151.221182&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.869254,151.221182&q=Harry%27s%20Cafe%20de%20Wheels"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "jinius",
@@ -9595,7 +9770,8 @@
           "platform": "x",
           "url": "https://x.com/poetential/status/2126807290456191299"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "pina-potts-point",
@@ -9640,7 +9816,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.871968,151.223690&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.871968,151.223690&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.871968,151.223690&q=Pina"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "adelaides-kitchen",
@@ -9682,7 +9859,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.887823,151.227946&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.887823,151.227946&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.887823,151.227946&q=Adelaide%27s%20Kitchen"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "iki-dining",
@@ -9729,7 +9907,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "kaska-darlinghurst",
@@ -9774,7 +9953,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.878704,151.224653&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.878704,151.224653&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.878704,151.224653&q=KASKA%20Eatery%20%26%20Cafe"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "cho-cho-san",
@@ -9820,7 +10000,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "the-apollo",
@@ -9867,7 +10048,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "funkis-koket",
@@ -9912,7 +10094,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.884643,151.225096&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.884643,151.225096&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.884643,151.225096&q=Funkis%20K%C3%B6ket"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "el-jannah",
@@ -9958,7 +10141,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "one-another-newtown",
@@ -10002,7 +10186,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.895533,151.184735&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.895533,151.184735&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.895533,151.184735&q=One%20Another"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "cairo-takeaway",
@@ -10044,7 +10229,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.898585,151.174927&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.898585,151.174927&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.898585,151.174927&q=Cairo%20Takeaway"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ooshman-waterloo",
@@ -10093,7 +10279,8 @@
       },
       "google_rating": 4.6,
       "google_reviews": 800,
-      "google_reviews_label": "800"
+      "google_reviews_label": "800",
+      "city": "sydney"
     },
     {
       "id": "saint-peter",
@@ -10159,7 +10346,8 @@
       ],
       "watch_out": "Destination fine-dining price tag and requires booking well in advance",
       "recent_review_summary": "Diners widely celebrate Josh Niland's flagship as one of Australia's most original fine-dining rooms, praising its flawless seafood aging and deeply knowledgeable staff.",
-      "price": "$$$$"
+      "price": "$$$$",
+      "city": "sydney"
     },
     {
       "id": "soulmate-coffee",
@@ -10203,7 +10391,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.897606,151.173473&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.897606,151.173473&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.897606,151.173473&q=Soulmate%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "fiore-bread",
@@ -10250,7 +10439,8 @@
           "platform": "x",
           "url": "https://x.com/musevisits/status/2126924764887560425"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "hearthe",
@@ -10317,7 +10507,8 @@
       ],
       "watch_out": "Out in Stanmore (short Uber/train from ICC) and weekend pastry trays can thin out by early afternoon",
       "recent_review_summary": "Visitors enjoy Christopher The's imaginative use of native Australian botanicals in delicate cakes and pastries alongside a relaxed Inner West cafe vibe.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "babas-place",
@@ -10359,7 +10550,8 @@
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.911254,151.166447&travelmode=walking",
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.911254,151.166447&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.911254,151.166447&q=Baba%27s%20Place"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-grounds-of-alexandria",
@@ -10406,7 +10598,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "superfreak",
@@ -10450,7 +10643,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.902630,151.169189&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.902630,151.169189&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.902630,151.169189&q=Superfreak"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "deluca-coffee",
@@ -10494,7 +10688,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.903819,151.165923&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.903819,151.165923&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.903819,151.165923&q=Deluca%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "double-tap-coffee",
@@ -10538,7 +10733,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.907214,151.167265&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.907214,151.167265&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.907214,151.167265&q=Double%20Tap%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "frangos",
@@ -10584,7 +10780,8 @@
           "platform": "x",
           "url": "https://x.com/justiinqin/status/2124685139066118554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "sonoma-bakery",
@@ -10629,7 +10826,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.920674,151.195899&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.920674,151.195899&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.920674,151.195899&q=Sonoma%20Bakery"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "ona-coffee-marrickville",
@@ -10674,7 +10872,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.913364,151.161576&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.913364,151.161576&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.913364,151.161576&q=ONA%20Coffee"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "only-coffee-project",
@@ -10718,7 +10917,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.824290,151.200632&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.824290,151.200632&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.824290,151.200632&q=Only%20Coffee%20Project"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "sit-marrickville",
@@ -10763,7 +10963,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.914982,151.152292&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.914982,151.152292&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.914982,151.152292&q=SIT"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "the-shop-wine-bar",
@@ -10810,7 +11011,8 @@
           "platform": "x",
           "url": "https://x.com/dysontom/status/2127707735907299696"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "my-flower-man",
@@ -10854,7 +11056,8 @@
         "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=-33.875200,151.199700&destination=-33.897680,151.273687&travelmode=walking",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=-33.897680,151.273687&travelmode=walking",
         "apple_maps": "https://maps.apple.com/?daddr=-33.897680,151.273687&q=My%20Flower%20Man"
-      }
+      },
+      "city": "sydney"
     },
     {
       "id": "north-bondi-rsl",
@@ -10913,7 +11116,8 @@
       ],
       "watch_out": "Food is straightforward pub-bistro fare rather than gourmet, and visitors must bring photo ID to sign in at reception",
       "recent_review_summary": "Reviewers unanimously call the Bondi Beach balcony view world-class for sunset beers, treating the casual club bistro meals as a solid bonus to the million-dollar outlook.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "little-l-s",
@@ -10972,7 +11176,8 @@
       ],
       "watch_out": "Very casual grab-and-go joint with mixed Google scores during slammed sunny beach weekends",
       "recent_review_summary": "Locals and beachgoers treat Little L's as a reliable old-school North Bondi burger fix after a swim, though peak-summer rushes can stretch wait times.",
-      "price": "$$"
+      "price": "$$",
+      "city": "sydney"
     },
     {
       "id": "cafe-crop",
@@ -11019,7 +11224,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "butter-boy",
@@ -11066,7 +11272,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "dolce-bakehouse-gelato",
@@ -11112,7 +11319,8 @@
           "platform": "x",
           "url": "https://x.com/SenpieEth/status/2127447573505913145"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "bar-morris",
@@ -11168,7 +11376,8 @@
       "match_terms": [
         "Bar Morris",
         "Bar Morris"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "bellucci-cucina",
@@ -11224,7 +11433,8 @@
       "match_terms": [
         "Bellucci Cucina",
         "Bellucci Cucina"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "tiva-sydney",
@@ -11280,7 +11490,8 @@
       "match_terms": [
         "Tiva",
         "Tiva"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "sydney-common",
@@ -11336,7 +11547,8 @@
       "match_terms": [
         "Sydney Common",
         "Sydney Common"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "nel-restaurant",
@@ -11394,7 +11606,8 @@
         "url": "https://www.firsttable.com.au/sydney"
       },
       "booking_provider": "NEL Reservations",
-      "booking_url": "https://nelrestaurant.com.au/"
+      "booking_url": "https://nelrestaurant.com.au/",
+      "city": "sydney"
     },
     {
       "id": "bottega-coco",
@@ -11458,7 +11671,8 @@
         "url": "https://www.firsttable.com.au/sydney"
       },
       "booking_provider": "Bottega Coco",
-      "booking_url": "https://www.bottegacoco.com.au/"
+      "booking_url": "https://www.bottegacoco.com.au/",
+      "city": "sydney"
     },
     {
       "id": "balcon-by-tapavino",
@@ -11514,7 +11728,8 @@
       "match_terms": [
         "Balcon by Tapavino",
         "Balcon by Tapavino"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "lotus-barangaroo",
@@ -11579,7 +11794,8 @@
         "url": "https://www.firsttable.com.au/sydney/barangaroo"
       },
       "booking_provider": "Lotus / First Table",
-      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/"
+      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/",
+      "city": "sydney"
     },
     {
       "id": "brasserie-1930",
@@ -11644,7 +11860,8 @@
         "url": "https://www.firsttable.com.au/sydney"
       },
       "booking_provider": "Capella / SevenRooms",
-      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930"
+      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930",
+      "city": "sydney"
     },
     {
       "id": "bills-surry-hills",
@@ -11708,7 +11925,8 @@
         "url": "https://eatclub.com.au/sydney"
       },
       "booking_provider": "bills Reservations",
-      "booking_url": "https://www.bills.com.au/sydney/surry-hills"
+      "booking_url": "https://www.bills.com.au/sydney/surry-hills",
+      "city": "sydney"
     },
     {
       "id": "lode-pies-pastries",
@@ -11766,7 +11984,8 @@
       "match_terms": [
         "Lode Pies & Pastries",
         "Lode Pies & Pastries"
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "chinatown-haymarket",
@@ -11823,7 +12042,8 @@
           "platform": "x",
           "url": "https://x.com/odyzhou/status/2127230300552090024"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "surry-hills",
@@ -11878,7 +12098,8 @@
           "platform": "x",
           "url": "https://x.com/bradwmorris/status/2127177715384242420"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "darlinghurst",
@@ -11934,7 +12155,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143108815757710"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "newtown-enmore",
@@ -11991,7 +12213,8 @@
           "platform": "x",
           "url": "https://x.com/PrinceofCross/status/2126143108815757710"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "burwood",
@@ -12047,7 +12270,8 @@
           "platform": "x",
           "url": "https://x.com/rayzhudev/status/2127531499436306543"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "thai-town-around-central",
@@ -12094,7 +12318,8 @@
           "platform": "x",
           "url": "https://x.com/rayzhudev/status/2127599201165164730"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "barangaroo",
@@ -12141,7 +12366,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "potts-point",
@@ -12187,7 +12413,8 @@
           "platform": "x",
           "url": "https://x.com/Ladybumblebee37/status/2127407414622421120"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "strathfield",
@@ -12234,7 +12461,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     },
     {
       "id": "eastwood",
@@ -12281,7 +12509,8 @@
           "platform": "x",
           "url": "https://x.com/raealisa/status/2127506397097263554"
         }
-      ]
+      ],
+      "city": "sydney"
     }
   ]
 }

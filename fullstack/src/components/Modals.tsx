@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
@@ -565,16 +566,19 @@ export function AuthModal({
 
 export function SocialImportModal({
   open,
+  city = "sydney",
   onClose,
   onMatchedVenueSave
 }: {
   open: boolean;
+  city?: CitySlug;
   onClose: () => void;
   onMatchedVenueSave: (
     venueId: string,
     embed?: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel }
   ) => void;
 }) {
+  const cfg = CITY_CONFIGS[city];
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
@@ -608,11 +612,19 @@ export function SocialImportModal({
       const resp = await fetch("/api/parse-social", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), note: note.trim() || undefined })
+        body: JSON.stringify({
+          url: url.trim(),
+          note: note.trim() || undefined,
+          city
+        })
       });
       const data = await resp.json();
       if (!resp.ok) {
         setResultMsg(data.error || "Unable to parse link.");
+      } else if (data.isCollection) {
+        setResultMsg(
+          `Detected TikTok collection "${data.collectionName || "Saved List"}" (@${data.collectionOwner || "creator"}). TikTok collection pages require login in the browser — run python scripts/sync_from_social.py --collection "${data.sourceUrl}" locally or upload your TikTok/Instagram GDPR JSON export.`
+        );
       } else if (data.matchedVenueId) {
         const embed: { tiktok?: VenueTikTokVideo; reel?: VenueInstagramReel } = {};
         if (data.videoId && data.embedUrl) {
@@ -643,11 +655,11 @@ export function SocialImportModal({
         setNote("");
       } else if (data.geocodedCandidate) {
         setResultMsg(
-          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside Sydney.`
+          `Geocoded "${data.geocodedCandidate.name}" (${data.geocodedCandidate.address}) inside ${CITY_CONFIGS[(data.geocodedCandidate.city as CitySlug) || city].name}.`
         );
       } else {
         setResultMsg(
-          "Link parsed! Add the Sydney restaurant name in the hint box so we can pin it automatically."
+          `Link parsed! Add the ${cfg.name} restaurant name in the hint box so we can pin it automatically.`
         );
       }
     } catch {
@@ -689,7 +701,7 @@ export function SocialImportModal({
         </div>
 
         <p className="text-xs text-muted leading-relaxed">
-          Paste any TikTok, Instagram Reel, X post, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL here. Our server resolves metadata, matches or geocodes the Sydney venue, saves it, and embeds video when supported.
+          Paste any TikTok, Instagram Reel, X post, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL here. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it, and embeds video when supported.
         </p>
 
         <form onSubmit={handleParse} className="space-y-3">
@@ -714,7 +726,11 @@ export function SocialImportModal({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Single O, Bistecca, Ho Jiak Haymarket"
+              placeholder={
+                city === "melbourne"
+                  ? "e.g. Lune, Pellegrino 2000, Cumulus Inc."
+                  : "e.g. Single O, Bistecca, Ho Jiak Haymarket"
+              }
               className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
             />
           </label>

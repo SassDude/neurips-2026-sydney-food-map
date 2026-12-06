@@ -2,6 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
+import {
+  CITY_CONFIGS,
+  LIVE_CITIES,
+  parseCitySlug,
+  type CitySlug
+} from "@/lib/cities";
 import type {
   FilterState,
   MeetupItem,
@@ -15,7 +21,7 @@ import type {
   VenueTikTokVideo,
   VenueYouTubeVideo
 } from "@/lib/types";
-import type { ConvexRuntimeBridge } from "./ConvexBridge";
+import type { ConvexRuntimeBridge, ShellProps } from "./ConvexBridge";
 import {
   buildDirectDirectionsUrl,
   buildExactGoogleMapsUrl,
@@ -23,9 +29,10 @@ import {
   buildTikTokDirectTagUrl
 } from "@/lib/referrals";
 import { buildAllVenuePlatformUrls } from "@/lib/integrations";
-import { getSydneyOpenStatus } from "@/lib/hours";
+import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import type { CalendarBusyEvent } from "@/lib/ics";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
@@ -103,45 +110,6 @@ function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-const SEED_PUBLIC_LISTS: UserListItem[] = [
-  {
-    id: "seed-icc-walk",
-    title: "Skip Darling Harbour Tourist Traps (<15m walk from ICC)",
-    description:
-      "Fast specialty coffee, pork rolls, Penang laksa, and KBBQ right beside the convention centre.",
-    authorName: "wheresgood.food Sydney",
-    authorHandle: "@wheresgood",
-    venueIds: [
-      "edition-roasters",
-      "marrickville-pork-roll-darling-sq",
-      "ho-jiak-haymarket",
-      "bornga",
-      "auvers-haymarket"
-    ],
-    isPublic: true,
-    upvotes: 14,
-    createdAtLabel: "Dec 2026"
-  },
-  {
-    id: "seed-steak-jazz",
-    title: "Sydney Basement Steakhouses & Late-Night Jazz",
-    description:
-      "Book-ahead icons for lab dinners and post-poster drinks in the CBD.",
-    authorName: "wheresgood.food Sydney",
-    authorHandle: "@wheresgood",
-    venueIds: [
-      "bistecca",
-      "the-gidley",
-      "restaurant-hubert",
-      "mr-wong",
-      "ramblin-rascal-tavern"
-    ],
-    isPublic: true,
-    upvotes: 11,
-    createdAtLabel: "Dec 2026"
-  }
-];
-
 const MOODS: Array<{ id: RouletteMood; label: string }> = [
   { id: "open_close", label: "Open & Close" },
   { id: "coffee", label: "Coffee & Pastry" },
@@ -151,30 +119,54 @@ const MOODS: Array<{ id: RouletteMood; label: string }> = [
 ];
 
 export function SydneyTableApp({
-  initialVenues,
-  initialMeetups,
-  initialSnapshots,
+  datasetsByCity,
+  initialCity = "sydney",
+  initialSnapshotsByCity,
   initialMatches,
   lastSyncedLabel,
   convex
-}: {
-  initialVenues: Venue[];
-  initialMeetups: MeetupItem[];
-  initialSnapshots: SnapshotItem[];
-  initialMatches: TableMatchProfile[];
-  lastSyncedLabel: string;
+}: ShellProps & {
   convex?: ConvexRuntimeBridge;
 }) {
+  const [activeCity, setActiveCity] = useState<CitySlug>(initialCity);
+  const cfg = CITY_CONFIGS[activeCity];
+  const cityBundle = datasetsByCity[activeCity];
+  const activeSyncedLabel = cityBundle.lastSyncedLabel || lastSyncedLabel;
+
   const [tab, setTab] = useState<TabId>("timeline");
   const [socialSub, setSocialSub] = useState<SocialSubId>("meetups");
   const [exploreView, setExploreView] = useState<ExploreViewId>("time");
   const [azLetter, setAzLetter] = useState<string>("All");
 
-  const [baseVenues, setVenues] = useState<Venue[]>(initialVenues);
+  const [mediaOverrides, setMediaOverrides] = useState<
+    Record<
+      string,
+      {
+        youtube?: VenueYouTubeVideo[];
+        tiktok?: VenueTikTokVideo[];
+        reel?: VenueInstagramReel[];
+      }
+    >
+  >({});
   const [submitSpotOpen, setSubmitSpotOpen] = useState(false);
 
   const venues = useMemo<Venue[]>(() => {
-    const community = convex?.liveCommunityVenues ?? [];
+    const seeded = cityBundle.venues.map((v) => {
+      const ov = mediaOverrides[`${activeCity}:${v.id}`];
+      if (!ov) return v;
+      return {
+        ...v,
+        youtube_videos: ov.youtube
+          ? [...v.youtube_videos, ...ov.youtube].filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.videoId === item.videoId) === index
+            )
+          : v.youtube_videos,
+        tiktok_videos: ov.tiktok ? [...ov.tiktok, ...v.tiktok_videos] : v.tiktok_videos,
+        instagram_reels: ov.reel ? [...ov.reel, ...v.instagram_reels] : v.instagram_reels
+      };
+    });
+
     const liveStatuses = convex?.liveVenueStatuses ?? [];
     const liveInteg = convex?.liveVenueIntegrations;
 
@@ -260,7 +252,7 @@ export function SydneyTableApp({
       }
     }
 
-    const mergedBase = baseVenues.map((v) => {
+    const mergedBase = seeded.map((v) => {
       const liveSt = statusById.get(v.id);
       const liveIn = integByVenue.get(v.id);
       const extraRevs = reviewsByVenue.get(v.id);
@@ -294,17 +286,19 @@ export function SydneyTableApp({
       };
     });
 
+    const community = convex?.liveCommunityVenuesByCity?.[activeCity] ?? [];
     if (community.length === 0) return mergedBase;
     const existingIds = new Set(mergedBase.map((v) => v.id));
     const extras: Venue[] = community
       .filter((c) => !existingIds.has(c.id))
       .map((c, i) => {
         const distKm = Number(
-          haversineKm(-33.8752, 151.1997, c.lat, c.lng).toFixed(2)
+          haversineKm(cfg.center.lat, cfg.center.lng, c.lat, c.lng).toFixed(2)
         );
         const walkMin = Math.max(3, Math.round((distKm / 4.8) * 60));
         return {
           id: c.id,
+          city: activeCity,
           canonical_name: c.name,
           name: c.name,
           rank: mergedBase.length + i + 1,
@@ -322,7 +316,7 @@ export function SydneyTableApp({
           lng: c.lng,
           dist_km: distKm,
           walk_min: walkMin,
-          transit_label: `${walkMin}m walk from ICC`,
+          transit_label: `${walkMin}m walk from ${cfg.hubShort}`,
           tips: c.tips,
           price: c.price,
           pros: [`Added by ${c.submittedByName}`],
@@ -350,29 +344,41 @@ export function SydneyTableApp({
             }
           ],
           urls: {
-            google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
-            directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
-            directions_from_icc: buildDirectDirectionsUrl(c.lat, c.lng, -33.8752, 151.1997),
-            apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
-            tiktok_search: buildTikTokDirectTagUrl(c.name),
-            instagram_direct: buildNativeInstagramUrl(c.name, c.instagramHandle),
-            google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
             ...buildAllVenuePlatformUrls({
               name: c.name,
               neighborhood: c.neighborhood,
               address: c.address,
               lat: c.lat,
               lng: c.lng
-            })
+            }),
+            google_maps_exact: buildExactGoogleMapsUrl(c.lat, c.lng, c.name),
+            directions_from_here: buildDirectDirectionsUrl(c.lat, c.lng),
+            directions_from_icc: buildDirectDirectionsUrl(
+              c.lat,
+              c.lng,
+              cfg.center.lat,
+              cfg.center.lng
+            ),
+            apple_maps: `https://maps.apple.com/?ll=${c.lat.toFixed(6)},${c.lng.toFixed(6)}&q=${encodeURIComponent(c.name)}`,
+            tiktok_search: buildTikTokDirectTagUrl(c.name, activeCity),
+            instagram_direct: buildNativeInstagramUrl(
+              c.name,
+              c.instagramHandle,
+              activeCity
+            ),
+            google_reviews: buildExactGoogleMapsUrl(c.lat, c.lng, c.name)
           }
         };
       });
     return [...mergedBase, ...extras];
   }, [
-    baseVenues,
-    convex?.liveCommunityVenues,
+    activeCity,
+    cfg,
+    cityBundle.venues,
+    convex?.liveCommunityVenuesByCity,
     convex?.liveVenueStatuses,
-    convex?.liveVenueIntegrations
+    convex?.liveVenueIntegrations,
+    mediaOverrides
   ]);
   const [sessionResetKey, setSessionResetKey] = useState(0);
   const sessionEpochRef = useRef(0);
@@ -490,7 +496,7 @@ export function SydneyTableApp({
     convex?.isLive && convex.user ? convex.liveRsvpState : localRsvpState;
 
   const meetups = useMemo(() => {
-    const baseOfficial = initialMeetups.map((m) => {
+    const baseOfficial = cityBundle.realEvents.map((m) => {
       const liveCounts = convex?.liveRsvpCounts?.[m.id];
       return liveCounts
         ? {
@@ -502,15 +508,14 @@ export function SydneyTableApp({
     });
     const community = convex?.isLive ? convex.liveMeetups : localMeetups;
     return [...community, ...baseOfficial];
-  }, [convex, initialMeetups, localMeetups]);
+  }, [convex, cityBundle.realEvents, localMeetups]);
 
-  const snapshots = useMemo(
-    () =>
-      convex?.isLive
-        ? [...convex.liveSnapshots, ...initialSnapshots]
-        : [...localSnapshots, ...initialSnapshots],
-    [convex, localSnapshots, initialSnapshots]
-  );
+  const snapshots = useMemo(() => {
+    const citySnapshots = initialSnapshotsByCity[activeCity] || [];
+    return convex?.isLive
+      ? [...convex.liveSnapshots, ...citySnapshots]
+      : [...localSnapshots, ...citySnapshots];
+  }, [convex, localSnapshots, initialSnapshotsByCity, activeCity]);
 
   const matches = useMemo(
     () => (convex?.isLive ? convex.liveTableDrops : localMatches),
@@ -519,8 +524,8 @@ export function SydneyTableApp({
 
   const allLists = useMemo(() => {
     const base = convex?.isLive
-      ? [...convex.liveLists, ...SEED_PUBLIC_LISTS]
-      : [...localLists, ...SEED_PUBLIC_LISTS];
+      ? [...convex.liveLists, ...cfg.seedPublicLists]
+      : [...localLists, ...cfg.seedPublicLists];
     return base.map((l) => {
       if (convex?.isLive && !l.id.startsWith("seed-")) return l;
       const voted = localUpvotedIds.has(l.id);
@@ -530,7 +535,7 @@ export function SydneyTableApp({
         upvotedByMe: voted
       };
     });
-  }, [convex, localLists, localUpvotedIds]);
+  }, [convex, localLists, localUpvotedIds, cfg.seedPublicLists]);
 
   // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?venue=, ?lat/&lng=, ?city=, PWA ?share_url=) and localStorage
   useEffect(() => {
@@ -553,15 +558,26 @@ export function SydneyTableApp({
       if (sharedVenue) {
         setSelectedVenueId(sharedVenue);
       }
+      const sharedCity = params.get("city");
+      let resolvedCity = initialCity;
+      if (sharedCity) {
+        if (sharedCity.toLowerCase() === "melbourne") {
+          resolvedCity = "melbourne";
+          setActiveCity("melbourne");
+        } else if (sharedCity.toLowerCase() !== "sydney") {
+          setCityModalOpen(true);
+        }
+      }
       const sharedLat = Number(params.get("lat"));
       const sharedLng = Number(params.get("lng"));
+      const b = CITY_CONFIGS[resolvedCity].bounds;
       if (
         Number.isFinite(sharedLat) &&
         Number.isFinite(sharedLng) &&
-        sharedLat > -34.2 &&
-        sharedLat < -33.5 &&
-        sharedLng > 150.8 &&
-        sharedLng < 151.5
+        sharedLat >= b.minLat - 0.1 &&
+        sharedLat <= b.maxLat + 0.1 &&
+        sharedLng >= b.minLng - 0.1 &&
+        sharedLng <= b.maxLng + 0.1
       ) {
         setUserLocation({ lat: sharedLat, lng: sharedLng });
         setFilters((f) => ({ ...f, openNowOnly: true }));
@@ -587,10 +603,6 @@ export function SydneyTableApp({
         sharedTab === "deals"
       ) {
         setTab(sharedTab);
-      }
-      const sharedCity = params.get("city");
-      if (sharedCity && sharedCity.toLowerCase() !== "sydney") {
-        setCityModalOpen(true);
       }
       if (params.get("share_url") || params.get("share_text")) {
         setImportOpen(true);
@@ -822,12 +834,47 @@ export function SydneyTableApp({
         pushToast("Sorting distance from your GPS");
       },
       () => {
-        setUserLocation({ lat: -33.8752, lng: 151.1997 });
-        pushToast("Centered on ICC Sydney");
+        setUserLocation({ lat: cfg.center.lat, lng: cfg.center.lng });
+        pushToast(`Centered on ${cfg.hubName}`);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
+
+  const handleSwitchCity = useCallback(
+    (nextCity: CitySlug) => {
+      const normalized = parseCitySlug(nextCity);
+      if (normalized === activeCity) return;
+      setActiveCity(normalized);
+      setSelectedVenueId(null);
+      setHostTargetVenue(null);
+      setActiveListVenueIds(null);
+      setRoulettePickId(null);
+      setUserLocation(null);
+      setAzLetter("All");
+      setFilters((f) => ({
+        ...f,
+        cuisine: "All",
+        creator: "all",
+        maxDistanceKm: null
+      }));
+      if (typeof window !== "undefined") {
+        try {
+          const targetPath = normalized === "melbourne" ? "/melbourne" : "/";
+          window.history.pushState({}, "", targetPath);
+        } catch {
+          // Ignore pushState errors
+        }
+      }
+      try {
+        track("switch_city", { city: normalized });
+      } catch {
+        // Ignore
+      }
+      pushToast(`Switched to ${CITY_CONFIGS[normalized].name} Food Atlas`);
+    },
+    [activeCity, pushToast]
+  );
 
   const attachMediaToVenue = (
     venueId: string,
@@ -837,36 +884,37 @@ export function SydneyTableApp({
       youtube?: VenueYouTubeVideo[];
     }
   ) => {
-    setVenues((prev) =>
-      prev.map((v) => {
-        if (v.id !== venueId) return v;
-        return {
-          ...v,
-          youtube_videos: payload.youtube
-            ? [...v.youtube_videos, ...payload.youtube].filter(
+    const key = `${activeCity}:${venueId}`;
+    setMediaOverrides((prev) => {
+      const cur = prev[key] || {};
+      return {
+        ...prev,
+        [key]: {
+          youtube: payload.youtube
+            ? [...(cur.youtube || []), ...payload.youtube].filter(
                 (item, index, arr) =>
                   arr.findIndex((x) => x.videoId === item.videoId) === index
               )
-            : v.youtube_videos,
-          tiktok_videos: payload.tiktok
+            : cur.youtube,
+          tiktok: payload.tiktok
             ? [
                 payload.tiktok,
-                ...v.tiktok_videos.filter(
+                ...(cur.tiktok || []).filter(
                   (x) => x.videoId !== payload.tiktok?.videoId
                 )
               ]
-            : v.tiktok_videos,
-          instagram_reels: payload.reel
+            : cur.tiktok,
+          reel: payload.reel
             ? [
                 payload.reel,
-                ...v.instagram_reels.filter(
+                ...(cur.reel || []).filter(
                   (x) => x.shortcode !== payload.reel?.shortcode
                 )
               ]
-            : v.instagram_reels
-        };
-      })
-    );
+            : cur.reel
+        }
+      };
+    });
   };
 
   const cuisines = useMemo(() => {
@@ -879,17 +927,24 @@ export function SydneyTableApp({
 
   const topCreators = useMemo(() => {
     const counts = new Map<string, number>();
-    venues.forEach((v) =>
-      v.handles.forEach((h) =>
-        counts.set(h.handle, (counts.get(h.handle) || 0) + 1)
-      )
-    );
+    venues.forEach((v) => {
+      const seen = new Set<string>();
+      for (const h of v.handles) {
+        seen.add(h.handle);
+      }
+      for (const c of v.creators) {
+        seen.add(c.handle);
+      }
+      seen.forEach((handle) =>
+        counts.set(handle, (counts.get(handle) || 0) + 1)
+      );
+    });
     return Array.from(counts.entries())
       .map(([handle, count]) => ({ handle, count }))
       .sort((a, b) => b.count - a.count);
   }, [venues]);
 
-  const distanceOrigin = userLocation || { lat: -33.8752, lng: 151.1997 };
+  const distanceOrigin = userLocation || cfg.center;
 
   const filteredVenues = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
@@ -901,7 +956,7 @@ export function SydneyTableApp({
       if (filters.openOnly && v.business_status === "CLOSED_PERMANENTLY") {
         return false;
       }
-      if (filters.openNowOnly && !getSydneyOpenStatus(v).isOpenNow) {
+      if (filters.openNowOnly && !getCityOpenStatus(v).isOpenNow) {
         return false;
       }
       if (filters.cuisine !== "All" && v.cuisine !== filters.cuisine) {
@@ -1007,7 +1062,7 @@ export function SydneyTableApp({
       nonHqVenues.filter(
         (v) =>
           v.business_status !== "CLOSED_PERMANENTLY" &&
-          getSydneyOpenStatus(v).isOpenNow
+          getCityOpenStatus(v).isOpenNow
       ).length,
     [nonHqVenues]
   );
@@ -1031,7 +1086,7 @@ export function SydneyTableApp({
       let candidates = pool;
       if (m === "open_close") {
         const oc = pool.filter(
-          (v) => getSydneyOpenStatus(v).isOpenNow && v.walk_min <= 18
+          (v) => getCityOpenStatus(v).isOpenNow && v.walk_min <= 18
         );
         candidates = oc.length ? oc : pool.filter((v) => v.walk_min <= 20);
       } else if (m === "coffee") {
@@ -1118,7 +1173,7 @@ export function SydneyTableApp({
       {
         id: "lunch",
         timeTag: "11:30 – 15:00 AEDT",
-        title: "Quick Lunch Walk (<18 min from ICC)",
+        title: `Quick Lunch Walk (<18 min from ${cfg.hubShort})`,
         subtitle: "Fast dumplings, pork rolls, laksa, and fresh seafood",
         items: dining
           .filter(
@@ -1232,7 +1287,7 @@ export function SydneyTableApp({
       },
       {
         id: "act-open",
-        title: "Filter: Open Right Now in Sydney",
+        title: `Filter: Open Right Now in ${cfg.name}`,
         sub: "Toggle live open hours filter",
         kind: "RUN" as const,
         run: () => {
@@ -1243,7 +1298,10 @@ export function SydneyTableApp({
       {
         id: "act-map",
         title: "Open Full-Screen Cluster Map",
-        sub: "Vector map across CBD, Haymarket & Surry Hills",
+        sub:
+          activeCity === "melbourne"
+            ? "Vector map across CBD, Fitzroy, Collingwood & Carlton"
+            : "Vector map across CBD, Haymarket & Surry Hills",
         kind: "RUN" as const,
         run: () => setTab("map")
       },
@@ -1324,7 +1382,7 @@ export function SydneyTableApp({
       const dining = venues.filter(
         (v) => v.tier !== "hq" && v.tier !== "precinct"
       );
-      let closestArea = "Sydney CBD";
+      let closestArea = cfg.defaultNeighborhood;
       let bestDist = Infinity;
       for (const v of dining) {
         const d = haversineKm(lat, lng, v.lat, v.lng);
@@ -1334,6 +1392,9 @@ export function SydneyTableApp({
         }
       }
       const qs = new URLSearchParams();
+      if (activeCity !== "sydney") {
+        qs.set("city", activeCity);
+      }
       if (isGps) {
         qs.set("lat", lat.toFixed(4));
         qs.set("lng", lng.toFixed(4));
@@ -1342,7 +1403,8 @@ export function SydneyTableApp({
       if (filters.cuisine !== "All") {
         qs.set("cuisine", filters.cuisine);
       }
-      const shareUrl = `${window.location.origin}/?${qs.toString()}`;
+      const basePath = activeCity === "melbourne" ? "/melbourne" : "/";
+      const shareUrl = `${window.location.origin}${basePath}?${qs.toString()}`;
       try {
         if (navigator.share) {
           await navigator.share({
@@ -1380,12 +1442,14 @@ export function SydneyTableApp({
           void buildAndShare(lat, lng, true);
         },
         () => {
-          void buildAndShare(-33.8752, 151.1997, false);
+          void buildAndShare(cfg.center.lat, cfg.center.lng, false);
         },
-        { timeout: 4500 }
+        {
+          timeout: 4500
+        }
       );
     } else {
-      await buildAndShare(-33.8752, 151.1997, false);
+      await buildAndShare(cfg.center.lat, cfg.center.lng, false);
     }
   };
 
@@ -1407,13 +1471,39 @@ export function SydneyTableApp({
             >
               <BrandLogo size="md" />
             </button>
+            <div
+              role="group"
+              aria-label="Select city atlas"
+              className="inline-flex items-center rounded-full border border-line bg-surface/90 p-0.5 shadow-pill shrink-0"
+            >
+              {LIVE_CITIES.map((cityCfg) => {
+                const isActive = activeCity === cityCfg.slug;
+                return (
+                  <button
+                    key={cityCfg.slug}
+                    type="button"
+                    onClick={() => handleSwitchCity(cityCfg.slug)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                      isActive
+                        ? "bg-ink text-white"
+                        : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {cityCfg.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
               onClick={() => setCityModalOpen(true)}
-              className="hidden md:inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
               title="Switch city or vote for the next city edition"
             >
-              <span>SYD//26 · {lastSyncedLabel}</span>
+              <span>
+                {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
+                {activeSyncedLabel}
+              </span>
               <span aria-hidden="true">▾</span>
             </button>
           </div>
@@ -1452,7 +1542,7 @@ export function SydneyTableApp({
             <button
               type="button"
               onClick={() => setSubmitSpotOpen(true)}
-              aria-label="Submit a missing Sydney spot"
+              aria-label={`Submit a missing ${cfg.name} spot`}
               className="btn-press hidden md:inline-flex rounded-full border border-accent/35 bg-accent-soft px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-accent-ink hover:border-accent"
             >
               + Spot
@@ -1546,6 +1636,7 @@ export function SydneyTableApp({
 
         {(tab === "timeline" || tab === "map") && (
           <CommandFilterBar
+            cityName={cfg.name}
             filters={filters}
             onChange={setFilters}
             cuisines={cuisines}
@@ -1569,13 +1660,13 @@ export function SydneyTableApp({
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 rounded-full bg-surface border border-line px-2.5 py-1 font-mono text-[10.5px] font-semibold text-ink">
                     <span className="w-2 h-2 rounded-full bg-matcha" />
-                    {nonHqVenues.length} SYDNEY SPOTS · VERIFIED {lastSyncedLabel.toUpperCase()}
+                    {nonHqVenues.length} {cfg.name.toUpperCase()} SPOTS · VERIFIED {activeSyncedLabel.toUpperCase()}
                   </div>
                   <h1 className="font-display text-2xl sm:text-[29px] font-bold tracking-[-0.03em] text-ink leading-[1.1]">
-                    Find where&apos;s actually good in Sydney right now.
+                    {cfg.heroTitle}
                   </h1>
                   <p className="text-xs leading-relaxed text-muted">
-                    Community-cited NeurIPS &amp; local spots, live Sydney opening &amp; busy curves, 5-factor RestaurantBench scoring, on-platform food reels, and 50% off First Table &amp; EatClub deals.
+                    {cfg.heroDescription}
                   </p>
                 </div>
 
@@ -1688,7 +1779,10 @@ export function SydneyTableApp({
 
                   {roulettePick && (() => {
                     const rBench = computeBench(roulettePick);
-                    const rOpen = getSydneyOpenStatus(roulettePick);
+                    const rOpen = getCityOpenStatus(roulettePick);
+                    const safeWalkHref = isSafeHttpUrl(roulettePick.urls.directions_from_here)
+                      ? roulettePick.urls.directions_from_here
+                      : undefined;
                     return (
                       <div className="anim-arc-in rounded-xl border border-line bg-subtle p-2.5 flex items-center justify-between gap-2 flex-wrap">
                         <div className="min-w-0 flex-1">
@@ -1709,7 +1803,7 @@ export function SydneyTableApp({
                             </strong>
                           </div>
                           <div className="text-[11px] text-muted mt-0.5">
-                            {roulettePick.neighborhood} · {roulettePick.walk_min}m from ICC ·{" "}
+                            {roulettePick.neighborhood} · {roulettePick.walk_min}m from {cfg.hubShort} ·{" "}
                             <span
                               className={
                                 rOpen.isOpenNow
@@ -1729,14 +1823,16 @@ export function SydneyTableApp({
                           >
                             Inspect
                           </button>
-                          <a
-                            href={roulettePick.urls.directions_from_here}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-press rounded-full bg-accent-soft border border-accent/25 px-3 py-1 text-[11px] font-semibold text-accent-ink"
-                          >
-                            Walk
-                          </a>
+                          {safeWalkHref && (
+                            <a
+                              href={safeWalkHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-press rounded-full bg-accent-soft border border-accent/25 px-3 py-1 text-[11px] font-semibold text-accent-ink"
+                            >
+                              Walk
+                            </a>
+                          )}
                         </div>
                       </div>
                     );
@@ -1746,6 +1842,7 @@ export function SydneyTableApp({
 
               <div className="lg:col-span-7">
                 <VectorClusterMap
+                  city={activeCity}
                   venues={filteredVenues}
                   selectedVenueId={selectedVenueId}
                   onSelectVenue={(v) => setSelectedVenueId(v.id)}
@@ -1757,7 +1854,8 @@ export function SydneyTableApp({
 
             {filters.cuisine === "All" && !filters.search && (
               <FreshSydneyFeed
-                trends={convex?.liveTrends ?? []}
+                city={activeCity}
+                trends={convex?.liveTrendsByCity?.[activeCity] ?? []}
                 cronRuns={convex?.liveCronRuns ?? []}
                 venues={venues}
                 onOpenVenue={(v) => setSelectedVenueId(v.id)}
@@ -1803,7 +1901,7 @@ export function SydneyTableApp({
                   ? `${azGroups.total} spots indexed A–Z`
                   : hasNarrowFilter
                     ? `Showing all ${filteredVenues.filter((v) => v.tier !== "hq").length} matching spots`
-                    : "Curated by Sydney dining window"}
+                    : `Curated by ${cfg.name} dining window`}
               </span>
             </div>
 
@@ -1929,6 +2027,7 @@ export function SydneyTableApp({
 
         {tab === "map" && (
           <VectorClusterMap
+            city={activeCity}
             venues={filteredVenues}
             selectedVenueId={selectedVenueId}
             onSelectVenue={(v) => setSelectedVenueId(v.id)}
@@ -1940,6 +2039,7 @@ export function SydneyTableApp({
 
         {tab === "bench" && (
           <BenchView
+            cityName={cfg.name}
             venues={venues}
             triedMap={triedMap}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
@@ -1949,17 +2049,18 @@ export function SydneyTableApp({
 
         {tab === "lists" && (
           <ListsView
+            cityName={cfg.name}
             venues={venues}
             savedIds={savedIds}
             triedMap={triedMap}
             lists={allLists}
             onCreateList={async ({ title, description, venueIds, isPublic }) => {
-              const authorName = user?.displayName || "Sydney Diner";
+              const authorName = user?.displayName || `${cfg.name} Diner`;
               const authorHandle = user?.handle || "@diner";
               if (convex?.isLive) {
                 if (!convex.user) {
                   setAuthOpen(true);
-                  pushToast("Sign in to publish live to Sydney Table");
+                  pushToast("Sign in to publish live to wheresgood.food");
                   return false;
                 }
                 try {
@@ -2013,7 +2114,7 @@ export function SydneyTableApp({
               setActiveListVenueIds(ids);
               setTab("map");
             }}
-            userDisplayName={user?.displayName || "Sydney Diner"}
+            userDisplayName={user?.displayName || `${cfg.name} Diner`}
           />
         )}
 
@@ -2051,6 +2152,7 @@ export function SydneyTableApp({
 
             {socialSub === "meetups" && (
               <MeetupsView
+                city={activeCity}
                 meetups={meetups}
                 venues={venues}
                 rsvpState={rsvpState}
@@ -2061,7 +2163,7 @@ export function SydneyTableApp({
                   if (convex?.isLive) {
                     if (!convex.user) {
                       setAuthOpen(true);
-                      pushToast("Sign in to publish live to Sydney Table");
+                      pushToast("Sign in to publish live to wheresgood.food");
                       return false;
                     }
                     try {
@@ -2089,13 +2191,14 @@ export function SydneyTableApp({
 
             {socialSub === "match" && (
               <TableMatchView
+                city={activeCity}
                 matches={matches}
                 cuisines={cuisines}
                 onJoinMatch={async (m) => {
                   if (convex?.isLive) {
                     if (!convex.user) {
                       setAuthOpen(true);
-                      pushToast("Sign in to publish live to Sydney Table");
+                      pushToast("Sign in to publish live to wheresgood.food");
                       return false;
                     }
                     try {
@@ -2111,15 +2214,16 @@ export function SydneyTableApp({
                   } else {
                     setLocalMatches((prev) => [m, ...prev]);
                   }
-                  pushToast("Joined NeurIPS Week Table Drop");
+                  pushToast("Joined Table Drop");
                   return true;
                 }}
-                userDisplayName={user?.displayName || "NeurIPS Diner"}
+                userDisplayName={user?.displayName || `${cfg.name} Diner`}
               />
             )}
 
             {socialSub === "curators" && (
               <CuratorsView
+                city={activeCity}
                 venues={venues}
                 onSelectCreator={(handle) => {
                   setFilters((f) => ({ ...f, creator: handle }));
@@ -2134,13 +2238,14 @@ export function SydneyTableApp({
 
             {socialSub === "snapshots" && (
               <SnapshotsView
+                city={activeCity}
                 snapshots={snapshots}
                 venues={venues}
                 onAddSnapshot={async (s) => {
                   if (convex?.isLive) {
                     if (!convex.user) {
                       setAuthOpen(true);
-                      pushToast("Sign in to publish live to Sydney Table");
+                      pushToast("Sign in to publish live to wheresgood.food");
                       return false;
                     }
                     try {
@@ -2160,7 +2265,7 @@ export function SydneyTableApp({
                   return true;
                 }}
                 onOpenVenue={(vid) => setSelectedVenueId(vid)}
-                userDisplayName={user?.displayName || "Sydney Diner"}
+                userDisplayName={user?.displayName || `${cfg.name} Diner`}
               />
             )}
           </div>
@@ -2169,6 +2274,7 @@ export function SydneyTableApp({
         {tab === "deals" && (
           <DealsView
             key={sessionResetKey}
+            city={activeCity}
             venues={venues}
             referralOverrides={referralOverrides}
             onSaveReferrals={(next) => {
@@ -2206,14 +2312,16 @@ export function SydneyTableApp({
           <div className="max-w-md space-y-1.5">
             <div className="flex items-center gap-2">
               <strong className="font-display text-sm font-bold text-ink">
-                wheresgood.food · Sydney Atlas
+                wheresgood.food · {cfg.name} Atlas
               </strong>
               <span className="font-mono text-[10.5px] text-muted">
                 {nonHqVenues.length} venues · Convex live edition
               </span>
             </div>
             <p className="text-xs text-muted leading-relaxed">
-              Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney.
+              {activeCity === "melbourne"
+                ? "Open-data Melbourne dining atlas across CBD laneways, Fitzroy, Collingwood, Carlton & inner suburbs."
+                : "Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney."}
             </p>
           </div>
 
@@ -2419,7 +2527,7 @@ export function SydneyTableApp({
                     picked?.run();
                   }
                 }}
-                placeholder="Jump to any Sydney spot, cuisine, or quick action..."
+                placeholder={`Jump to any ${cfg.name} spot, cuisine, or quick action...`}
                 className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
               />
               <span className="font-mono text-[10px] font-semibold text-muted bg-subtle border border-line rounded px-1.5 py-0.5">
@@ -2569,6 +2677,7 @@ export function SydneyTableApp({
 
       <SocialImportModal
         open={importOpen}
+        city={activeCity}
         onClose={() => setImportOpen(false)}
         onMatchedVenueSave={async (venueId, embed) => {
           if (convex?.isLive && convex.user) {
@@ -2602,6 +2711,7 @@ export function SydneyTableApp({
 
       <SubmitSpotModal
         open={submitSpotOpen}
+        activeCity={activeCity}
         onClose={() => setSubmitSpotOpen(false)}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
@@ -2611,12 +2721,10 @@ export function SydneyTableApp({
               "Live cloud sync is currently unavailable — please refresh and try again shortly."
             );
           }
-          await convex.onSubmitCommunityVenue({
-            city: "sydney",
-            ...spot
-          });
+          await convex.onSubmitCommunityVenue(spot);
           try {
             track("submit_community_spot", {
+              city: spot.city,
               neighborhood: spot.neighborhood,
               cuisine: spot.cuisine
             });
@@ -2624,13 +2732,15 @@ export function SydneyTableApp({
             // Ignore
           }
           pushToast(
-            `Submitted ${spot.name} for review — it will appear on the map once approved.`
+            `Submitted ${spot.name} for review — it will appear on the ${CITY_CONFIGS[spot.city].name} map once approved.`
           );
         }}
       />
 
       <CitySwitcherModal
         open={cityModalOpen}
+        activeCity={activeCity}
+        onSwitchCity={handleSwitchCity}
         onClose={() => setCityModalOpen(false)}
         cityVotes={convex?.isLive ? convex.liveCityVotes : localCityVotes}
         onVoteCity={async ({ citySlug, spotSuggestion, socialUrl }) => {
