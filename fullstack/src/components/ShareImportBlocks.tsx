@@ -25,6 +25,7 @@ export interface ParsedSocialApiResponse {
   sourceUrl?: string;
   videoId?: string;
   reelShortcode?: string;
+  instagramKind?: "reel" | "post";
   youtubeVideoId?: string;
   isShort?: boolean;
   isCollection?: boolean;
@@ -177,12 +178,14 @@ export function buildMediaEmbedFromParsed(
       thumbnailUrl: data.thumbnailUrl
     };
   } else if (data.reelShortcode && data.embedUrl) {
+    const kind = data.instagramKind === "post" ? "post" : "reel";
     embed.reel = {
       shortcode: data.reelShortcode,
       url: data.sourceUrl || data.embedUrl,
       embedUrl: data.embedUrl,
-      author: "Instagram Reel",
-      caption: data.caption || label
+      author: kind === "post" ? "Instagram Post" : "Instagram Reel",
+      caption: data.caption || label,
+      kind
     };
   } else if (data.youtubeVideoId && data.embedUrl) {
     embed.youtube = {

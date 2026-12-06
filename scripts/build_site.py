@@ -33,8 +33,23 @@ SOCIAL_HOST_ALLOWLIST = {
     "reddit.com",
     "www.reddit.com",
 }
-TIKTOK_EMBED_RE = re.compile(r"^https://www\.tiktok\.com/embed/v2/(\d{10,24})$")
-IG_EMBED_RE = re.compile(r"^https://www\.instagram\.com/reel/([A-Za-z0-9_-]{5,20})/embed/$")
+TIKTOK_PLAYER_QUERY = "description=1&music_info=1"
+TIKTOK_EMBED_RE = re.compile(
+    r"^https://www\.tiktok\.com/(?:embed/v2|player/v1)/(\d{10,24})$", re.ASCII
+)
+IG_EMBED_RE = re.compile(
+    r"^https://www\.instagram\.com/(reel|p)/([A-Za-z0-9_-]{5,20})/embed/$", re.ASCII
+)
+TIKTOK_THUMB_HOST_SUFFIXES = (
+    "tiktokcdn.com",
+    "tiktokcdn-us.com",
+    "tiktokcdn-eu.com",
+    "tiktokcdn-in.com",
+    "tiktokv.com",
+    "byteoversea.com",
+    "ibytedtos.com",
+    "muscdn.com",
+)
 X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/([0-9]{1,20})/?$", re.ASCII)
 X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$", re.ASCII)
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
@@ -290,8 +305,36 @@ def safe_inline_json(obj) -> str:
     )
 
 
+def safe_tiktok_thumbnail(raw_url: str | None) -> str:
+    """Allow only clean https TikTok CDN thumbnail URLs without credentials or ports."""
+    if not raw_url or not isinstance(raw_url, str):
+        return ""
+    cleaned = raw_url.strip()
+    if not cleaned or len(cleaned) > 500:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or parsed.port
+            or not host
+        ):
+            return ""
+        if any(
+            host == suffix or host.endswith("." + suffix)
+            for suffix in TIKTOK_THUMB_HOST_SUFFIXES
+        ):
+            return cleaned
+    except Exception:
+        return ""
+    return ""
+
+
 def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
-    """Keep only canonically validated TikTok or Instagram Reel embeds (no query/hash)."""
+    """Keep only canonically validated TikTok (player/v1) or Instagram Reel/Post embeds."""
     out = []
     seen = set()
     for item in raw_list or []:
@@ -311,30 +354,44 @@ def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
             if author.startswith("@") and re.fullmatch(r"@[A-Za-z0-9._]{1,30}", author):
                 fallback_url = f"https://www.tiktok.com/{author}/video/{vid}"
             safe_url = safe_social_url(item.get("url")) or fallback_url
-            out.append({
+            thumb = safe_tiktok_thumbnail(item.get("thumbnailUrl"))
+            rec = {
                 "videoId": vid,
                 "url": safe_url,
-                "embedUrl": emb,
+                "embedUrl": f"https://www.tiktok.com/player/v1/{vid}?{TIKTOK_PLAYER_QUERY}",
                 "author": author,
                 "caption": str(item.get("caption") or "").strip()[:300],
-            })
+            }
+            if thumb:
+                rec["thumbnailUrl"] = thumb
+            out.append(rec)
         elif kind == "instagram":
             if emb.endswith("/embed"):
                 emb = emb + "/"
             m = IG_EMBED_RE.fullmatch(emb)
             if not m:
                 continue
-            code = m.group(1)
+            seg_from_embed, code = m.group(1), m.group(2)
             if code in seen:
                 continue
             seen.add(code)
-            safe_url = safe_social_url(item.get("url")) or f"https://www.instagram.com/reel/{code}/"
+            raw_kind = str(
+                item.get("kind") or ("post" if seg_from_embed == "p" else "reel")
+            ).strip().lower()
+            ig_kind = "post" if raw_kind == "post" else "reel"
+            out_seg = "p" if ig_kind == "post" else "reel"
+            canonical_embed = f"https://www.instagram.com/{out_seg}/{code}/embed/"
+            safe_url = (
+                safe_social_url(item.get("url"))
+                or f"https://www.instagram.com/{out_seg}/{code}/"
+            )
             out.append({
                 "shortcode": code,
                 "url": safe_url,
-                "embedUrl": emb,
+                "embedUrl": canonical_embed,
                 "author": str(item.get("author") or "Instagram").strip()[:80],
                 "caption": str(item.get("caption") or "").strip()[:300],
+                "kind": ig_kind,
             })
     return out
 

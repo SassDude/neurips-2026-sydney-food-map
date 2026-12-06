@@ -85,12 +85,279 @@ function truncate(text: string, max: number): string {
   return `${text.slice(0, max - 1).trimEnd()}...`;
 }
 
+function clampInt(
+  raw: string | null,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (!raw) return fallback;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const city = parseCitySlug(searchParams.get("city"));
   const cfg = CITY_CONFIGS[city];
   const defaultLat = cfg.center.lat;
   const defaultLng = cfg.center.lng;
+
+  if (searchParams.get("mode") === "passport") {
+    const dinerName = cleanText(searchParams.get("name"), 28) || "Sydney Diner";
+    const visited = clampInt(searchParams.get("visited"), 0, 250, 0);
+    const goAgain = clampInt(searchParams.get("goAgain"), 0, 250, 0);
+    const convPct = clampInt(searchParams.get("conv"), 0, 100, 0);
+    const crewCount = clampInt(searchParams.get("crew"), 0, 99, 0);
+    const topCuisine =
+      cleanText(searchParams.get("cuisine"), 36) || "Sydney Dining";
+    const topSuburb =
+      cleanText(searchParams.get("suburb"), 28) || "Darling Harbour";
+    const favoriteSpot =
+      cleanText(searchParams.get("top"), 38) || "Exploring ICC Sydney";
+    const topDishes =
+      cleanText(searchParams.get("dishes"), 48) || "Curating standout plates";
+
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "1200px",
+            height: "630px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            backgroundColor: "#F8F3EC",
+            color: "#161413",
+            padding: "48px 56px",
+            fontFamily:
+              "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+            position: "relative",
+            overflow: "hidden"
+          }}
+        >
+          {/* Top header row */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: "100%"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                backgroundColor: "#FFFFFF",
+                border: "1.5px solid #E2D7CA",
+                borderRadius: "999px",
+                padding: "10px 20px"
+              }}
+            >
+              <div
+                style={{
+                  width: "12px",
+                  height: "12px",
+                  borderRadius: "999px",
+                  backgroundColor: "#1F7A54",
+                  display: "flex"
+                }}
+              />
+              <span
+                style={{
+                  fontSize: "16px",
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
+                  color: "#161413"
+                }}
+              >
+                SYDNEY FOOD WRAPPED · NEURIPS 2026
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                backgroundColor: "#161413",
+                color: "#FFFFFF",
+                borderRadius: "999px",
+                padding: "10px 20px",
+                fontSize: "16px",
+                fontWeight: 700
+              }}
+            >
+              wheresgood.food
+            </div>
+          </div>
+
+          {/* Center headline & 4 stat tiles */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "24px",
+              width: "100%"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px"
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "48px",
+                  fontWeight: 800,
+                  letterSpacing: "-0.02em",
+                  color: "#161413"
+                }}
+              >
+                {dinerName}&apos;s Dining Passport
+              </span>
+              <span
+                style={{
+                  fontSize: "22px",
+                  fontWeight: 500,
+                  color: "#575049"
+                }}
+              >
+                Tracked visits, conversion &amp; curated favorites around ICC Sydney
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                gap: "18px",
+                width: "100%"
+              }}
+            >
+              {[
+                {
+                  label: "SPOTS VISITED",
+                  value: String(visited),
+                  accent: "#1F7A54"
+                },
+                {
+                  label: "WOULD GO AGAIN",
+                  value: String(goAgain),
+                  accent: "#EA580C"
+                },
+                {
+                  label: "PLAN -> VISIT",
+                  value: `${convPct}%`,
+                  accent: "#161413"
+                },
+                {
+                  label: "DINING CREW",
+                  value: String(crewCount),
+                  accent: "#B45309"
+                }
+              ].map((tile) => (
+                <div
+                  key={tile.label}
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    backgroundColor: "#FFFFFF",
+                    border: "1.5px solid #E2D7CA",
+                    borderRadius: "22px",
+                    padding: "22px 24px",
+                    minHeight: "136px"
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: "13px",
+                      fontWeight: 800,
+                      letterSpacing: "0.08em",
+                      color: "#70685F"
+                    }}
+                  >
+                    {tile.label}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "46px",
+                      fontWeight: 800,
+                      color: tile.accent
+                    }}
+                  >
+                    {tile.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Taste Signature bottom strip */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              gap: "18px",
+              width: "100%",
+              backgroundColor: "#161413",
+              color: "#FFFFFF",
+              borderRadius: "24px",
+              padding: "22px 28px",
+              alignItems: "center",
+              justifyContent: "space-between"
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                TOP CUISINE
+              </span>
+              <span style={{ fontSize: "20px", fontWeight: 700, color: "#FFFFFF" }}>
+                {topCuisine}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                HOME BASE
+              </span>
+              <span style={{ fontSize: "20px", fontWeight: 700, color: "#FFFFFF" }}>
+                {topSuburb}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1.2 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                FAVORITE SPOT
+              </span>
+              <span style={{ fontSize: "20px", fontWeight: 700, color: "#FDBA74" }}>
+                {favoriteSpot}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1.2 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                STANDOUT DISHES
+              </span>
+              <span style={{ fontSize: "18px", fontWeight: 600, color: "#86EFAC" }}>
+                {topDishes}
+              </span>
+            </div>
+          </div>
+        </div>
+      ),
+      {
+        width: 1200,
+        height: 630,
+        headers: {
+          "Cache-Control": "public, max-age=300"
+        }
+      }
+    );
+  }
 
   const latParsed = clampCoord(
     searchParams.get("lat"),

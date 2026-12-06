@@ -61,23 +61,130 @@ export function isSafeSnapshotImageUrl(raw: string | undefined | null): boolean 
   }
 }
 
+export function isSafeReviewPhotoUrl(
+  raw: string | undefined | null,
+  allowLocalHttp = false
+): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+
+  if (trimmed.startsWith("data:")) {
+    return (
+      trimmed.length <= MAX_SNAPSHOT_DATA_URL_LENGTH &&
+      /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)
+    );
+  }
+
+  if (trimmed.length > 500) return false;
+  try {
+    const u = new URL(trimmed);
+    if (u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    const isStoragePath = u.pathname.startsWith("/api/storage/");
+    if (!isStoragePath) return false;
+
+    if (
+      u.protocol === "https:" &&
+      host.endsWith(".convex.cloud") &&
+      host.length > ".convex.cloud".length
+    ) {
+      return true;
+    }
+
+    if (
+      allowLocalHttp &&
+      u.protocol === "http:" &&
+      (host === "127.0.0.1" || host === "localhost")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export const TIKTOK_PLAYER_QUERY = "?description=1&music_info=1";
+
+export function buildTikTokEmbedUrl(videoId: string): string {
+  return `https://www.tiktok.com/player/v1/${videoId}${TIKTOK_PLAYER_QUERY}`;
+}
+
+const VENUE_TOKEN_STOPWORDS = new Set([
+  "the",
+  "and",
+  "bar",
+  "grill",
+  "sydney",
+  "melbourne",
+  "haymarket",
+  "surry",
+  "hills",
+  "darling",
+  "fitzroy",
+  "collingwood",
+  "carlton",
+  "richmond",
+  "south",
+  "yarra",
+  "footscray",
+  "brunswick",
+  "cbd",
+  "north",
+  "prahran",
+  "windsor",
+  "kilda",
+  "restaurant",
+  "eatery",
+  "cafe",
+  "coffee",
+  "bakery",
+  "wine",
+  "deli",
+  "house",
+  "kitchen",
+  "bistro",
+  "hotel"
+]);
+
+export function buildVenueMatchTokens(venueName: string): string[] {
+  const cleanName = venueName.replace(/\(.*?\)/g, " ").trim() || venueName;
+  const rawTokens = cleanName
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3);
+  const filtered = rawTokens.filter((t) => !VENUE_TOKEN_STOPWORDS.has(t));
+  return filtered.length > 0 ? filtered : rawTokens;
+}
+
 export function isSafeEmbedUrl(raw: string | undefined | null): boolean {
   if (!raw) return false;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 300) return false;
   try {
     const u = new URL(trimmed);
-    if (u.protocol !== "https:" || u.username || u.password) return false;
-    if (u.search || u.hash) return false;
+    if (u.protocol !== "https:" || u.username || u.password || u.hash || u.port) {
+      return false;
+    }
     const host = u.hostname.toLowerCase();
     if (host === "www.youtube-nocookie.com") {
-      return /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname);
+      return !u.search && /^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname);
     }
     if (host === "www.tiktok.com") {
-      return /^\/embed\/v2\/\d{10,24}$/.test(u.pathname);
+      if (!u.search && /^\/embed\/v2\/\d{10,24}$/.test(u.pathname)) {
+        return true;
+      }
+      if (/^\/player\/v1\/\d{10,24}$/.test(u.pathname)) {
+        return u.search === "" || u.search === TIKTOK_PLAYER_QUERY;
+      }
+      return false;
     }
     if (host === "www.instagram.com") {
-      return /^\/reel\/[A-Za-z0-9_-]{5,20}\/embed\/?$/.test(u.pathname);
+      return (
+        !u.search &&
+        /^\/(?:reel|p)\/[A-Za-z0-9_-]{5,20}\/embed\/?$/.test(u.pathname)
+      );
     }
     return false;
   } catch {
@@ -87,9 +194,13 @@ export function isSafeEmbedUrl(raw: string | undefined | null): boolean {
 
 export function isAllowedTikTokThumbnailUrl(raw: string | undefined | null): boolean {
   if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return false;
   try {
-    const u = new URL(raw.trim());
-    if (u.protocol !== "https:" || u.username || u.password) return false;
+    const u = new URL(trimmed);
+    if (u.protocol !== "https:" || u.username || u.password || u.port) {
+      return false;
+    }
     const host = u.hostname.toLowerCase();
     return TIKTOK_THUMB_HOST_SUFFIXES.some((sfx) => host.endsWith(sfx));
   } catch {
@@ -191,6 +302,7 @@ export type SupportedSocialPost =
       platform: "instagram";
       isShortLink?: false;
       shortcode: string;
+      kind: "reel" | "post";
       sourceUrl: string;
       embedUrl: string;
     }
@@ -272,16 +384,21 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
     }
 
     const m = pathname.match(
-      /^\/(?:[A-Za-z0-9._]{1,30}\/)?(?:reels?|p|tv)\/([A-Za-z0-9_-]{5,20})\/?$/
+      /^\/(?:[A-Za-z0-9._]{1,30}\/)?(reel|reels|p|tv)\/([A-Za-z0-9_-]{5,20})\/?$/i
     );
     if (!m) return null;
-    const shortcode = m[1];
+    const rawType = m[1].toLowerCase();
+    const shortcode = m[2];
+    const kind: "reel" | "post" =
+      rawType === "p" || rawType === "tv" ? "post" : "reel";
+    const segment = kind === "post" ? "p" : "reel";
     return {
       platform: "instagram",
       isShortLink: false,
       shortcode,
-      sourceUrl: `https://www.instagram.com/reel/${shortcode}/`,
-      embedUrl: `https://www.instagram.com/reel/${shortcode}/embed/`
+      kind,
+      sourceUrl: `https://www.instagram.com/${segment}/${shortcode}/`,
+      embedUrl: `https://www.instagram.com/${segment}/${shortcode}/embed/`
     };
   }
 

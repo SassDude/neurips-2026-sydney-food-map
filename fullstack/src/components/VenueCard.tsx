@@ -1,19 +1,24 @@
 "use client";
 
 import React, { useState } from "react";
-import type { Venue } from "@/lib/types";
+import type { LiveWaitSummary, Venue, VenueReviewStats } from "@/lib/types";
 import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
-import { CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
+import { CameraIcon, CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
 interface VenueCardProps {
   venue: Venue;
   saved: boolean;
   tried?: boolean;
+  reviewStats?: VenueReviewStats;
+  liveWaitBadge?: LiveWaitSummary;
   index?: number;
+  matchPercent?: number;
+  matchReason?: string;
   onToggleSave: (venueId: string) => void;
   onToggleTried?: (venueId: string) => void;
+  onDislike?: (venueId: string) => void;
   onHostTable?: (venue: Venue) => void;
   onOpen: (venue: Venue) => void;
   distanceLabel?: string;
@@ -23,9 +28,14 @@ export function VenueCard({
   venue,
   saved,
   tried = false,
+  reviewStats,
+  liveWaitBadge,
   index = 0,
+  matchPercent,
+  matchReason,
   onToggleSave,
   onToggleTried,
+  onDislike,
   onHostTable,
   onOpen,
   distanceLabel
@@ -34,7 +44,7 @@ export function VenueCard({
   const [poppingTried, setPoppingTried] = useState(false);
   const isClosedPerm = venue.business_status === "CLOSED_PERMANENTLY";
   const openStatus = getCityOpenStatus(venue);
-  const bench = computeBench(venue);
+  const bench = computeBench(venue, reviewStats);
   const uniqueHandles = venue.handles.slice(0, 3);
   const videoCount =
     venue.youtube_videos.length +
@@ -189,6 +199,11 @@ export function VenueCard({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+          {typeof matchPercent === "number" && !isClosedPerm && (
+            <span className="rounded-md bg-accent-soft border border-accent/30 px-1.5 py-0.5 font-bold text-accent-ink tabular">
+              ✨ {matchPercent}% match
+            </span>
+          )}
           {!isClosedPerm &&
             (bench.tier === "Must Visit" || bench.tier === "Need to Try") && (
               <span
@@ -216,6 +231,52 @@ export function VenueCard({
               <StarIcon className="w-3 h-3 text-honey" />
               {venue.google_rating.toFixed(1)}
             </span>
+          )}
+          {!isClosedPerm &&
+            bench.reviewCount > 0 &&
+            bench.avgUserRating !== undefined && (
+              <span
+                className="inline-flex items-center gap-1 rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-semibold text-matcha-ink tabular"
+                title={`${bench.reviewCount} diner review${bench.reviewCount > 1 ? "s" : ""}${
+                  bench.photoReviewCount > 0
+                    ? ` · ${bench.photoReviewCount} photo${bench.photoReviewCount > 1 ? "s" : ""}`
+                    : ""
+                }${bench.userDelta !== 0 ? ` · ${bench.userDelta > 0 ? "+" : ""}${bench.userDelta} Bench` : ""}`}
+              >
+                <StarIcon className="w-3 h-3 text-matcha" />
+                {bench.avgUserRating.toFixed(1)} ({bench.reviewCount})
+                {bench.photoReviewCount > 0 && (
+                  <CameraIcon className="w-3 h-3 text-matcha-ink" />
+                )}
+              </span>
+            )}
+          {!isClosedPerm && liveWaitBadge && (
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-semibold border tabular ${
+                liveWaitBadge.dominantTier === "no_wait"
+                  ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+                  : liveWaitBadge.dominantTier === "wait_15"
+                    ? "bg-honey-soft text-honey-ink border-honey-border"
+                    : "bg-rush-soft text-rush-ink border-rush-border"
+              }`}
+              title={`Reported by ${liveWaitBadge.reportCount} diner(s) in the last 3h`}
+            >
+              ⏱ {liveWaitBadge.label}
+            </span>
+          )}
+          {onDislike && (
+            <button
+              type="button"
+              aria-label={`Not for me: ${venue.name}`}
+              title="Not for me — hide and tune down similar spots"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDislike(venue.id);
+              }}
+              className="btn-press rounded-md border border-line bg-surface px-1.5 py-0.5 font-semibold text-muted hover:border-closed hover:text-closed-ink"
+            >
+              👎
+            </button>
           )}
           {onToggleTried && (
             <button
@@ -246,6 +307,12 @@ export function VenueCard({
             </button>
           )}
         </div>
+
+        {matchReason && (
+          <p className="mt-1.5 truncate text-[11px] font-semibold text-matcha-ink">
+            Why: {matchReason}
+          </p>
+        )}
 
         <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">
           {venue.pros[0] ? `Standout: ${venue.pros[0]}. ` : ""}

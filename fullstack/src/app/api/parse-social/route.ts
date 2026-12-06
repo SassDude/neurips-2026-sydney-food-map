@@ -8,6 +8,7 @@ import {
   resolvePublicRedirectLocation
 } from "@/lib/ssrf";
 import {
+  buildTikTokEmbedUrl,
   extractTikTokAuthorHandle,
   isAllowedGoogleMapsRedirectHost,
   isAllowedInstagramRedirectHost,
@@ -49,6 +50,7 @@ export interface ParsedSocialResult {
   videoId?: string;
   isShort?: boolean;
   reelShortcode?: string;
+  instagramKind?: "reel" | "post";
   youtubeVideoId?: string;
   isCollection?: boolean;
   collectionOwner?: string;
@@ -402,7 +404,7 @@ export async function POST(request: Request) {
           oembedTargetUrl: resolvedPost.oembedTargetUrl,
           providerAuthorHandle: ttMeta?.authorHandle
         });
-        result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
+        result.embedUrl = buildTikTokEmbedUrl(vid);
       } else if (!resolvedPost.isShortLink) {
         return NextResponse.json(
           { error: "Could not resolve a valid TikTok video post ID from that URL." },
@@ -433,6 +435,7 @@ export async function POST(request: Request) {
         const reparsed = resolvedUrl ? parseSupportedSocialPost(resolvedUrl) : null;
         if (reparsed && reparsed.platform === "instagram" && !reparsed.isShortLink) {
           result.reelShortcode = reparsed.shortcode;
+          result.instagramKind = reparsed.kind;
           result.sourceUrl = reparsed.sourceUrl;
           result.embedUrl = reparsed.embedUrl;
         } else {
@@ -440,6 +443,7 @@ export async function POST(request: Request) {
         }
       } else {
         result.reelShortcode = post.shortcode;
+        result.instagramKind = post.kind;
         result.sourceUrl = post.sourceUrl;
         result.embedUrl = post.embedUrl;
       }

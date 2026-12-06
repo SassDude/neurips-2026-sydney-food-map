@@ -1936,7 +1936,7 @@ export function extractListVideoFromUrl(
         platform: "tiktok",
         externalId: tt.videoId,
         url: tt.normalizedUrl,
-        embedUrl: `https://www.tiktok.com/embed/v2/${tt.videoId}`,
+        embedUrl: `https://www.tiktok.com/player/v1/${tt.videoId}?description=1&music_info=1`,
         ...(author ? { author } : {}),
         ...(caption ? { caption } : {}),
         ...(thumbSafe ? { thumbnailUrl: thumbSafe } : {})
