@@ -135,6 +135,7 @@ export interface MeetupItem {
   seatsTotal: number;
   rsvpCount: number;
   interestedCount: number;
+  countsPending?: boolean;
   bookingMode:
     | "standard"
     | "host_first_table"

@@ -618,7 +618,7 @@ export function SocialImportModal({
         if (data.videoId && data.embedUrl) {
           embed.tiktok = {
             videoId: data.videoId,
-            url: data.sourceUrl,
+            url: data.sourceUrl || data.embedUrl,
             embedUrl: data.embedUrl,
             author: data.authorName || "TikTok Creator",
             caption: data.caption || data.matchedVenueName,

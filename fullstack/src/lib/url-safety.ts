@@ -233,6 +233,63 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
   return null;
 }
 
+const TIKTOK_HANDLE_RE = /^[A-Za-z0-9._]{1,30}$/;
+
+/** Extract a safe TikTok @handle only from provider-confirmed oEmbed metadata. */
+export function extractTikTokAuthorHandle(
+  rawAuthorUrl?: string,
+  rawAuthorUniqueId?: string
+): string | undefined {
+  if (typeof rawAuthorUrl === "string" && rawAuthorUrl.trim()) {
+    try {
+      const u = new URL(rawAuthorUrl.trim());
+      const host = u.hostname.toLowerCase();
+      if (
+        u.protocol === "https:" &&
+        !u.username &&
+        !u.password &&
+        (host === "tiktok.com" ||
+          host === "www.tiktok.com" ||
+          host === "m.tiktok.com")
+      ) {
+        const m = u.pathname.match(/^\/@([A-Za-z0-9._]{1,30})\/?$/);
+        if (m) return m[1];
+      }
+    } catch {
+      // Ignore malformed author URL and check author_unique_id fallback
+    }
+  }
+  if (typeof rawAuthorUniqueId === "string" && rawAuthorUniqueId.trim()) {
+    const cleaned = rawAuthorUniqueId.trim().replace(/^@+/, "");
+    if (TIKTOK_HANDLE_RE.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolve a TikTok source URL from provider-confirmed author identity or validated
+ * provider short link without fabricating `@tiktok` or trusting unverified path handles.
+ */
+export function resolveTikTokSourceUrl(args: {
+  videoId: string;
+  isShortLink: boolean;
+  oembedTargetUrl: string;
+  providerAuthorHandle?: string;
+}): string | undefined {
+  if (
+    typeof args.providerAuthorHandle === "string" &&
+    TIKTOK_HANDLE_RE.test(args.providerAuthorHandle)
+  ) {
+    return `https://www.tiktok.com/@${args.providerAuthorHandle}/video/${args.videoId}`;
+  }
+  if (args.isShortLink) {
+    return args.oembedTargetUrl;
+  }
+  return undefined;
+}
+
 const X_CITATION_HOSTS = new Set([
   "x.com",
   "www.x.com",

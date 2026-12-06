@@ -512,6 +512,25 @@ def _normalize_post_bundle(item: dict) -> tuple[dict | None, list[dict]]:
     return root, replies
 
 
+MAX_QUEUED_TEXT_CHARS = 4000
+
+
+def _resolve_approved_venues(post_dict: dict, text: str, venues: list, venues_by_id: dict) -> list:
+    """Resolve venue matches from full text plus catalog-validated queued venue IDs on explicit approval."""
+    resolved = list(match_venues_in_text(text, venues))
+    seen_ids = {v.get("id") for v in resolved if v.get("id")}
+    raw_ids = post_dict.get("matched_venue_ids")
+    if isinstance(raw_ids, list):
+        for vid in raw_ids:
+            if not isinstance(vid, str) or vid in seen_ids:
+                continue
+            venue = venues_by_id.get(vid)
+            if venue and venue.get("tier") not in ("hq", "precinct"):
+                resolved.append(venue)
+                seen_ids.add(vid)
+    return resolved
+
+
 def sync_posts(
     posts: list,
     approve_direct: bool = False,
@@ -527,6 +546,7 @@ def sync_posts(
     master = json.loads(master_path.read_text(encoding="utf-8"))
     seen = set(str(x) for x in master.get("seen_tweet_ids", []))
     venues = master["venues"]
+    venues_by_id = {v["id"]: v for v in venues if isinstance(v.get("id"), str)}
 
     pending_path = target_dir / "pending_review.json"
     pending = json.loads(pending_path.read_text(encoding="utf-8")) if pending_path.exists() else []
@@ -585,11 +605,12 @@ def sync_posts(
                 continue
 
             matched = match_venues_in_text(text, venues)
-            expand_needed, reason = needs_conversation_expansion(root, matched)
 
             if approve_direct:
-                if matched:
-                    for v in matched:
+                approved_matched = _resolve_approved_venues(root, text, venues, venues_by_id)
+                expand_needed, reason = needs_conversation_expansion(root, approved_matched)
+                if approved_matched:
+                    for v in approved_matched:
                         if credit_venue_handle(v, handle, url):
                             new_mentions += 1
                             thread_credited = True
@@ -601,14 +622,14 @@ def sync_posts(
 
                 if expand_needed and not replies:
                     status = "pending_external_guide" if reason == "external_guide" else "pending_expansion"
-                    ext_urls = extract_external_urls(root, include_unexpanded_tco=(not matched))
+                    ext_urls = extract_external_urls(root, include_unexpanded_tco=(not approved_matched))
                     existing = conversations.get(tid) or {}
                     conversations[tid] = {
                         "id": tid,
                         "conversation_id": conv_id,
                         "handle": handle,
                         "url": url,
-                        "text": text[:400],
+                        "text": text[:MAX_QUEUED_TEXT_CHARS],
                         "reason": reason,
                         "external_urls": ext_urls or existing.get("external_urls") or [],
                         "status": existing.get("status") if existing.get("status") == "expanded" else status,
@@ -620,13 +641,13 @@ def sync_posts(
                     if conversations[tid]["status"] != "expanded":
                         watched_threads += 1
                     seen.add(tid)
-                elif not matched and not replies:
+                elif not approved_matched and not replies:
                     if tid not in pending_ids:
                         pending.append({
                             "id": tid,
                             "handle": handle,
                             "url": url,
-                            "text": text[:400],
+                            "text": text[:MAX_QUEUED_TEXT_CHARS],
                             "matched_venue_ids": [],
                             "status": "pending_review",
                             "discovered_utc": now_utc.isoformat(),
@@ -634,9 +655,10 @@ def sync_posts(
                         pending_ids.add(tid)
                         queued_for_review += 1
                         pending_changed = True
-                elif replies and not matched:
+                elif replies and not approved_matched:
                     seen.add(tid)
             else:
+                expand_needed, reason = needs_conversation_expansion(root, matched)
                 if expand_needed and not replies:
                     status = "pending_external_guide" if reason == "external_guide" else "pending_expansion"
                     ext_urls = extract_external_urls(root, include_unexpanded_tco=(not matched))
@@ -646,7 +668,7 @@ def sync_posts(
                         "conversation_id": conv_id,
                         "handle": handle,
                         "url": url,
-                        "text": text[:400],
+                        "text": text[:MAX_QUEUED_TEXT_CHARS],
                         "reason": reason,
                         "external_urls": ext_urls or existing.get("external_urls") or [],
                         "status": existing.get("status") if existing.get("status") == "expanded" else status,
@@ -663,7 +685,7 @@ def sync_posts(
                             "id": tid,
                             "handle": handle,
                             "url": url,
-                            "text": text[:400],
+                            "text": text[:MAX_QUEUED_TEXT_CHARS],
                             "matched_venue_ids": [v["id"] for v in matched],
                             "status": "pending_review",
                             "discovered_utc": now_utc.isoformat(),
@@ -700,12 +722,12 @@ def sync_posts(
                             watch_changed = True
                         continue
                     credit_handle = handle if rhandle.lower() == handle.lower() else rhandle
-                    rmatched = match_venues_in_text(rtext, venues)
-                    for v in rmatched:
+                    approved_rmatched = _resolve_approved_venues(r, rtext, venues, venues_by_id)
+                    for v in approved_rmatched:
                         if credit_venue_handle(v, credit_handle, rurl):
                             new_mentions += 1
                             reply_credited = True
-                    if not rmatched:
+                    if not approved_rmatched:
                         classified[rid] = {
                             "id": rid,
                             "handle": rhandle,
@@ -726,7 +748,7 @@ def sync_posts(
                     "conversation_id": conv_id,
                     "handle": handle,
                     "url": url,
-                    "text": (text or existing.get("text") or "")[:400],
+                    "text": (text or existing.get("text") or "")[:MAX_QUEUED_TEXT_CHARS],
                     "reason": existing.get("reason") or "comments_or_thread_teaser",
                     "external_urls": extract_external_urls(root) or existing.get("external_urls") or [],
                     "status": "expanded",
@@ -770,7 +792,7 @@ def sync_posts(
                             "conversation_id": conv_id,
                             "handle": rhandle,
                             "url": rurl,
-                            "text": rtext[:400],
+                            "text": rtext[:MAX_QUEUED_TEXT_CHARS],
                             "matched_venue_ids": [v["id"] for v in rmatched],
                             "status": "pending_review",
                             "discovered_utc": now_utc.isoformat(),
@@ -785,7 +807,7 @@ def sync_posts(
                     "conversation_id": conv_id,
                     "handle": handle,
                     "url": url,
-                    "text": (text or existing.get("text") or "")[:400],
+                    "text": (text or existing.get("text") or "")[:MAX_QUEUED_TEXT_CHARS],
                     "reason": existing.get("reason") or "comments_or_thread_teaser",
                     "external_urls": extract_external_urls(root) or existing.get("external_urls") or [],
                     "status": existing.get("status") if existing.get("status") == "expanded" else "pending_review_replies",

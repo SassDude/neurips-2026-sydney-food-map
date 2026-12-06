@@ -863,3 +863,67 @@ export async function createOrUpdateIsolatedUser<TUserId extends string>(
 
   return (await ctx.db.insert("users", userData)) as TUserId;
 }
+
+/**
+ * Determine whether a row modified during a resumable ascending `_creationTime`
+ * backfill has already been scanned (or postdates the snapshot cutoff) and
+ * therefore needs live delta reconciliation.
+ */
+export function isBackfillRowAccountedFor(
+  row: { _creationTime: number; _id: string },
+  watermark: {
+    cutoffCreationTime: number;
+    scannedUpTo: number;
+    scannedLastId?: string;
+  }
+): boolean {
+  if (row._creationTime > watermark.cutoffCreationTime) {
+    return true;
+  }
+  if (row._creationTime < watermark.scannedUpTo) {
+    return true;
+  }
+  if (
+    row._creationTime === watermark.scannedUpTo &&
+    watermark.scannedLastId !== undefined &&
+    row._id <= watermark.scannedLastId
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Compute exact `{ going, interested }` counter deltas for a meetup RSVP transition. */
+export function computeMeetupDeltaForTransition(
+  prevStatus: "going" | "interested" | null,
+  nextStatus: "going" | "interested" | null
+): { going: number; interested: number } {
+  let going = 0;
+  let interested = 0;
+  if (prevStatus === "going") going -= 1;
+  if (prevStatus === "interested") interested -= 1;
+  if (nextStatus === "going") going += 1;
+  if (nextStatus === "interested") interested += 1;
+  return { going, interested };
+}
+
+/**
+ * Determine whether a newly inserted verified city vote during an active `by_city_voter`
+ * backfill should increment `liveDelta` immediately (either postdating `cutoffCreationTime`
+ * or sorting at/before the last scanned `voterKey`, so future pages will not count it).
+ */
+export function shouldIncrementCityVoteLiveDelta(
+  row: { voterKey: string; _creationTime: number },
+  watermark: { cutoffCreationTime: number; scannedLastVoterKey?: string }
+): boolean {
+  if (row._creationTime > watermark.cutoffCreationTime) {
+    return true;
+  }
+  if (
+    watermark.scannedLastVoterKey !== undefined &&
+    row.voterKey <= watermark.scannedLastVoterKey
+  ) {
+    return true;
+  }
+  return false;
+}

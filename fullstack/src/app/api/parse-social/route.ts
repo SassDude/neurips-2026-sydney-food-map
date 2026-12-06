@@ -3,8 +3,10 @@ import { z } from "zod";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readRequestTextBounded, readStreamTextBounded } from "@/lib/ssrf";
 import {
+  extractTikTokAuthorHandle,
   isAllowedTikTokThumbnailUrl,
   parseSupportedSocialPost,
+  resolveTikTokSourceUrl,
   type SocialPlatform
 } from "@/lib/url-safety";
 import { loadAtlasData } from "@/lib/venues-data";
@@ -18,7 +20,7 @@ const BodySchema = z.object({
 
 interface ParsedSocialResult {
   platform: SocialPlatform;
-  sourceUrl: string;
+  sourceUrl?: string;
   videoId?: string;
   reelShortcode?: string;
   embedUrl?: string;
@@ -49,6 +51,7 @@ const tiktokCache = new Map<
   CacheEntry<{
     caption?: string;
     authorName?: string;
+    authorHandle?: string;
     thumbnailUrl?: string;
     videoId?: string;
   }>
@@ -75,12 +78,6 @@ function getBoundedCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | u
     return undefined;
   }
   return entry.value;
-}
-
-function sanitizeTikTokHandle(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const cleaned = raw.trim().replace(/^@+/, "");
-  return /^[A-Za-z0-9._]{1,30}$/.test(cleaned) ? cleaned : undefined;
 }
 
 export async function POST(request: Request) {
@@ -117,8 +114,7 @@ export async function POST(request: Request) {
 
     const note = parsed.data.note?.trim();
     const result: ParsedSocialResult = {
-      platform: post.platform,
-      sourceUrl: ""
+      platform: post.platform
     };
 
     if (post.platform === "tiktok") {
@@ -142,6 +138,7 @@ export async function POST(request: Request) {
             const oembed = JSON.parse(oembedText) as {
               title?: string;
               author_name?: string;
+              author_unique_id?: string;
               author_url?: string;
               thumbnail_url?: string;
               embed_product_id?: string;
@@ -163,6 +160,10 @@ export async function POST(request: Request) {
                 typeof oembed.author_name === "string"
                   ? oembed.author_name.slice(0, 80)
                   : undefined,
+              authorHandle: extractTikTokAuthorHandle(
+                oembed.author_url,
+                oembed.author_unique_id
+              ),
               thumbnailUrl: validThumb,
               videoId: validProductId || post.videoId
             };
@@ -180,10 +181,13 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const handleSeg =
-        sanitizeTikTokHandle(post.username) ? `@${sanitizeTikTokHandle(post.username)}` : "@tiktok";
       result.videoId = vid;
-      result.sourceUrl = `https://www.tiktok.com/${handleSeg}/video/${vid}`;
+      result.sourceUrl = resolveTikTokSourceUrl({
+        videoId: vid,
+        isShortLink: post.isShortLink,
+        oembedTargetUrl: post.oembedTargetUrl,
+        providerAuthorHandle: ttMeta?.authorHandle
+      });
       result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
       result.caption = ttMeta?.caption || note || "";
       result.authorName = ttMeta?.authorName;
@@ -198,7 +202,7 @@ export async function POST(request: Request) {
       result.caption = note || "";
     }
 
-    const haystack = `${result.caption || ""} ${note || ""} ${result.sourceUrl}`.toLowerCase();
+    const haystack = `${result.caption || ""} ${note || ""} ${result.sourceUrl || ""}`.toLowerCase();
     const { venues } = loadAtlasData();
     const matched = venues.find((v) => {
       if (v.tier === "hq" || v.tier === "precinct") return false;

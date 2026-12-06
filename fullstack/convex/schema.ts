@@ -125,6 +125,16 @@ export default defineSchema({
     meetupKey: v.string(),
     goingCount: v.number(),
     interestedCount: v.number(),
+    backfillState: v.optional(
+      v.union(v.literal("backfilling"), v.literal("ready"))
+    ),
+    backfillCursor: v.optional(v.union(v.string(), v.null())),
+    backfillCutoffCreationTime: v.optional(v.number()),
+    backfillScannedUpTo: v.optional(v.number()),
+    backfillScannedLastId: v.optional(v.string()),
+    backfillRunId: v.optional(v.number()),
+    goingDelta: v.optional(v.number()),
+    interestedDelta: v.optional(v.number()),
     updatedAt: v.number()
   }).index("by_meetupKey", ["meetupKey"]),
 
@@ -264,6 +274,14 @@ export default defineSchema({
   cityVoteCounts: defineTable({
     citySlug: v.string(),
     verifiedCount: v.number(),
+    backfillState: v.optional(
+      v.union(v.literal("backfilling"), v.literal("ready"))
+    ),
+    backfillCursor: v.optional(v.union(v.string(), v.null())),
+    backfillCutoffCreationTime: v.optional(v.number()),
+    backfillScannedLastVoterKey: v.optional(v.string()),
+    backfillRunId: v.optional(v.number()),
+    liveDelta: v.optional(v.number()),
     updatedAt: v.number()
   }).index("by_city", ["citySlug"]),
 

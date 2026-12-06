@@ -229,6 +229,104 @@ class SecurityRegressionTests(unittest.TestCase):
                 res_again = sync_from_x.sync_posts([posts[0]], approve_direct=True)
             self.assertEqual(res_again["new_mentions"], 0)
 
+    def test_sync_from_x_approves_queued_long_post_and_validated_matched_venue_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_data = pathlib.Path(tmp)
+            master_fixture = {
+                "thread_count": 1,
+                "seen_tweet_ids": [],
+                "venues": [
+                    {
+                        "id": "single-o",
+                        "name": "Single O",
+                        "canonical_name": "Single O",
+                        "tier": "single",
+                        "citations": 1,
+                        "handles": [],
+                        "match_terms": ["Single O"],
+                    },
+                    {
+                        "id": "icc-sydney",
+                        "name": "ICC Sydney",
+                        "canonical_name": "ICC Sydney",
+                        "tier": "hq",
+                        "citations": 0,
+                        "handles": [],
+                        "match_terms": ["ICC Sydney"],
+                    },
+                    {
+                        "id": "spice-alley",
+                        "name": "Spice Alley",
+                        "canonical_name": "Spice Alley",
+                        "tier": "precinct",
+                        "citations": 0,
+                        "handles": [],
+                        "match_terms": ["Spice Alley"],
+                    },
+                ],
+            }
+            (tmp_data / "venues_master.json").write_text(
+                json.dumps(master_fixture), encoding="utf-8"
+            )
+            # 1. Queue a long post where venue mention starts after char 450,
+            #    and verify approve_direct=False ignores untrusted matched_venue_ids on input
+            long_text = ("Great NeurIPS week notes " * 20) + " and definitely hit Single O for morning coffee!"
+            self.assertGreater(len(long_text), 460)
+            posts = [
+                {
+                    "id": "555666777",
+                    "handle": "@alice",
+                    "url": "https://x.com/alice/status/555666777",
+                    "text": long_text,
+                    "matched_venue_ids": ["spice-alley", "injected-fake-id"],
+                }
+            ]
+            with mock.patch.object(sync_from_x, "DATA_DIR", tmp_data):
+                res_q = sync_from_x.sync_posts(posts, approve_direct=False)
+            self.assertEqual(res_q["queued_for_review"], 1)
+
+            queued = json.loads((tmp_data / "pending_review.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(queued), 1)
+            self.assertIn("Single O", queued[0]["text"])
+            self.assertEqual(queued[0]["matched_venue_ids"], ["single-o"])
+
+            # 2. Also simulate a legacy 400-char truncated pending record with pre-matched IDs
+            # plus untrusted/ineligible hq & precinct IDs that must be rejected on approval
+            queued.append({
+                "id": "888999000",
+                "handle": "@bob",
+                "url": "https://x.com/bob/status/888999000",
+                "text": "Truncated summary without venue text...",
+                "matched_venue_ids": ["single-o", "icc-sydney", "spice-alley", "injected-fake-id"],
+                "status": "pending_review",
+            })
+            (tmp_data / "pending_review.json").write_text(
+                json.dumps(queued), encoding="utf-8"
+            )
+
+            records_from_queue = json.loads(
+                (tmp_data / "pending_review.json").read_text(encoding="utf-8")
+            )
+            with mock.patch.object(sync_from_x, "DATA_DIR", tmp_data):
+                res_app = sync_from_x.sync_posts(records_from_queue, approve_direct=True)
+            self.assertEqual(res_app["new_mentions"], 2)
+
+            updated_master = json.loads(
+                (tmp_data / "venues_master.json").read_text(encoding="utf-8")
+            )
+            single_o = next(v for v in updated_master["venues"] if v["id"] == "single-o")
+            icc = next(v for v in updated_master["venues"] if v["id"] == "icc-sydney")
+            spice = next(v for v in updated_master["venues"] if v["id"] == "spice-alley")
+            self.assertEqual(len(single_o["handles"]), 2)
+            self.assertEqual(len(icc["handles"]), 0)
+            self.assertEqual(len(spice["handles"]), 0)
+            self.assertIn("555666777", updated_master["seen_tweet_ids"])
+            self.assertIn("888999000", updated_master["seen_tweet_ids"])
+            remaining_pending = json.loads(
+                (tmp_data / "pending_review.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(remaining_pending, [])
+
     def test_atlas_template_security_hardening(self):
         tpl = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
         built_html = (ROOT / "index.html").read_text(encoding="utf-8")

@@ -224,7 +224,7 @@ export function VenueSheet({
         onAttachMedia(venue.id, {
           tiktok: {
             videoId: data.videoId,
-            url: data.sourceUrl,
+            url: data.sourceUrl || data.embedUrl,
             embedUrl: data.embedUrl,
             author: data.authorName || "TikTok Creator",
             caption: data.caption || `${venue.name} on TikTok`,
