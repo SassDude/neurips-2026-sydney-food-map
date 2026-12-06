@@ -2,8 +2,9 @@
  * Vercel build entrypoint for Where's Good.
  *
  * Deploys Convex functions/schema alongside the Next.js build when
- * CONVEX_DEPLOY_KEY is configured, and falls back to a plain Next.js build
- * (via process.execPath with shell: false) when CONVEX_DEPLOY_KEY is unset.
+ * CONVEX_DEPLOY_KEY is configured, fails fast on Vercel production if
+ * CONVEX_DEPLOY_KEY is unset, and falls back to a plain Next.js build
+ * (via process.execPath with shell: false) only for non-production builds.
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -59,9 +60,10 @@ if (hasDeployKey) {
   process.exit(result.status ?? 1);
 } else {
   if (isVercelProd) {
-    console.warn(
-      "[vercel-build] CONVEX_DEPLOY_KEY is unset on Vercel production — building Next.js only. Set CONVEX_DEPLOY_KEY in Vercel Production Environment Variables to keep Convex and Next.js synced automatically."
+    console.error(
+      "[vercel-build] Refusing Vercel production build without CONVEX_DEPLOY_KEY. Configure CONVEX_DEPLOY_KEY in Vercel Production Environment Variables so Convex and Next.js deploy together without skew."
     );
+    process.exit(1);
   } else {
     console.log(
       "[vercel-build] Non-production build without CONVEX_DEPLOY_KEY — running Next.js build only."

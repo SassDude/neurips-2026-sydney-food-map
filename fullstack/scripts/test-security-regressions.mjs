@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
@@ -723,4 +724,25 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
   assert.match(appSrc, /<AuthModal\s+key=\{sessionResetKey\}/);
   assert.match(appSrc, /<CalendarSyncModal\s+key=\{sessionResetKey\}/);
   assert.match(modalsSrc, /if \(open\) return;\s*setEmail\(""\);\s*setPassword\(""\)/);
+});
+
+test("vercel-build.mjs fails fast on Vercel production without CONVEX_DEPLOY_KEY", () => {
+  const buildScript = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "vercel-build.mjs"
+  );
+  for (const keyVal of [undefined, "", "   "]) {
+    const env = { PATH: process.env.PATH ?? "", VERCEL_ENV: "production" };
+    if (keyVal !== undefined) env.CONVEX_DEPLOY_KEY = keyVal;
+    const result = spawnSync(process.execPath, [buildScript], {
+      env,
+      encoding: "utf8",
+      shell: false
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(
+      result.stderr,
+      /Refusing Vercel production build without CONVEX_DEPLOY_KEY/
+    );
+  }
 });

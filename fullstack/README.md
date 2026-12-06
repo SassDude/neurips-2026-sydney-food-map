@@ -36,4 +36,4 @@ npm run dev
    - `KV_REST_API_URL` & `KV_REST_API_TOKEN` (optional Vercel KV / Upstash Redis for distributed cross-instance API rate limiting; falls back to per-instance in-memory LRU when unset)
    - `TRUST_PROXY_HEADERS` (optional non-Vercel reverse-proxy flag `"1"` to read `cf-connecting-ip` / `x-real-ip` / `x-forwarded-for`; when unset off Vercel, API rate limits fail closed into a shared `"anonymous"` bucket)
    - `NEXT_PUBLIC_FIRST_TABLE_REFERRAL_URL` & `NEXT_PUBLIC_EATCLUB_REFERRAL_URL`
-   - Set Vercel Build Command to `npx convex deploy --cmd 'npm run build'` (with `CONVEX_DEPLOY_KEY`).
+   - `CONVEX_DEPLOY_KEY` (required for Vercel Production; `vercel.json` runs `scripts/vercel-build.mjs` to deploy Convex together with Next.js via `convex deploy --cmd 'npm run build'` and fails fast on production if `CONVEX_DEPLOY_KEY` is missing).
