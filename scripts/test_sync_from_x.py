@@ -93,6 +93,11 @@ def _sample_master():
     }
 
 
+import re
+
+ROOT_DIR = SCRIPTS_DIR.parent
+
+
 class TestSyncFromX(unittest.TestCase):
     def test_joannaayou_teaser_detected_and_watched(self):
         post = {
@@ -371,6 +376,50 @@ class TestSyncFromX(unittest.TestCase):
             first_url = plan["searches"][0]["url"]
             self.assertIn("since%3A" + plan["searches"][0]["since"], first_url)
             self.assertIn("until%3A" + plan["searches"][0]["until"], first_url)
+
+    def test_sanitize_x_identity_rejects_unicode_digits_and_over20_ids(self):
+        self.assertIsNone(sync_from_x.sanitize_x_identity("@alice", "\u0661\u0662\u0663\u0664\u0665"))
+        self.assertIsNone(sync_from_x.sanitize_x_identity("@alice", "1" * 21))
+        self.assertEqual(
+            sync_from_x.sanitize_x_identity("@alice", "1" * 20),
+            ("@alice", f"https://x.com/alice/status/{'1' * 20}", "1" * 20),
+        )
+
+    def test_snowflake_to_utc_handles_oversized_ids_without_raising(self):
+        self.assertIsNone(sync_from_x.snowflake_to_utc("9" * 25))
+        self.assertIsNone(sync_from_x.snowflake_to_utc("\u0661\u0662\u0663\u0664\u0665"))
+        dt = sync_from_x.snowflake_to_utc("2126519618986787311")
+        self.assertIsNotNone(dt)
+        self.assertEqual(dt.year, 2026)
+
+    def test_extract_external_urls_rejects_trailing_dot_ipv4_mapped_and_ctrl(self):
+        post = {
+            "text": "Valid https://sydney.renee.wiki/guide",
+            "external_urls": [
+                "http://localhost./secret",
+                "http://[::ffff:127.0.0.1]/secret",
+                "https://good.example/a\x00b",
+                "https://good.example\\evil/path",
+                "https://blackbirdfoundersuccess.notion.site/blackbird-sydney-guide-neurips-2026",
+            ],
+        }
+        self.assertEqual(
+            sync_from_x.extract_external_urls(post),
+            [
+                "https://blackbirdfoundersuccess.notion.site/blackbird-sydney-guide-neurips-2026",
+                "https://sydney.renee.wiki/guide",
+            ],
+        )
+
+    def test_claimable_venue_ids_includes_all_physical_venues(self):
+        master = json.loads((ROOT_DIR / "data" / "venues_master.json").read_text(encoding="utf-8"))
+        phys_ids = {v["id"] for v in master["venues"] if v["tier"] in ("top10", "multi", "single")}
+        val_txt = (ROOT_DIR / "fullstack" / "convex" / "validation.ts").read_text(encoding="utf-8")
+        m = re.search(r"CLAIMABLE_VENUE_IDS\s*=\s*new Set<string>\(\[(.*?)\]\)", val_txt, re.S)
+        self.assertIsNotNone(m, "CLAIMABLE_VENUE_IDS set missing in fullstack/convex/validation.ts")
+        claimable = set(re.findall(r'"([^"]+)"', m.group(1)))
+        missing = sorted(phys_ids - claimable)
+        self.assertEqual(missing, [], f"Physical venues missing from CLAIMABLE_VENUE_IDS: {missing}")
 
 
 if __name__ == "__main__":
