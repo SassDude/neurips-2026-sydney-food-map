@@ -1,13 +1,14 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { CITY_CONFIGS, parseCitySlug, type CitySlug } from "@/lib/cities";
-import { loadAtlasData } from "@/lib/venues-data";
+import { loadAtlasData, loadMultiCityAtlasData } from "@/lib/venues-data";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
   resolveCatalogCuisine,
   resolveCatalogVenue
 } from "@/lib/catalog-filters";
+import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { computeBench } from "@/lib/bench";
 import { getCityClock, getCityOpenStatus } from "@/lib/hours";
 import type { Venue } from "@/lib/types";
@@ -84,12 +85,279 @@ function truncate(text: string, max: number): string {
   return `${text.slice(0, max - 1).trimEnd()}...`;
 }
 
+function clampInt(
+  raw: string | null,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (!raw) return fallback;
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const city = parseCitySlug(searchParams.get("city"));
   const cfg = CITY_CONFIGS[city];
   const defaultLat = cfg.center.lat;
   const defaultLng = cfg.center.lng;
+
+  if (searchParams.get("mode") === "passport") {
+    const dinerName = cleanText(searchParams.get("name"), 28) || "Sydney Diner";
+    const visited = clampInt(searchParams.get("visited"), 0, 250, 0);
+    const goAgain = clampInt(searchParams.get("goAgain"), 0, 250, 0);
+    const convPct = clampInt(searchParams.get("conv"), 0, 100, 0);
+    const crewCount = clampInt(searchParams.get("crew"), 0, 99, 0);
+    const topCuisine =
+      cleanText(searchParams.get("cuisine"), 36) || "Sydney Dining";
+    const topSuburb =
+      cleanText(searchParams.get("suburb"), 28) || "Darling Harbour";
+    const favoriteSpot =
+      cleanText(searchParams.get("top"), 38) || "Exploring ICC Sydney";
+    const topDishes =
+      cleanText(searchParams.get("dishes"), 48) || "Curating standout plates";
+
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "1200px",
+            height: "630px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            backgroundColor: "#F8F3EC",
+            color: "#161413",
+            padding: "48px 56px",
+            fontFamily:
+              "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+            position: "relative",
+            overflow: "hidden"
+          }}
+        >
+          {/* Top header row */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: "100%"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                backgroundColor: "#FFFFFF",
+                border: "1.5px solid #E2D7CA",
+                borderRadius: "999px",
+                padding: "10px 20px"
+              }}
+            >
+              <div
+                style={{
+                  width: "12px",
+                  height: "12px",
+                  borderRadius: "999px",
+                  backgroundColor: "#1F7A54",
+                  display: "flex"
+                }}
+              />
+              <span
+                style={{
+                  fontSize: "16px",
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
+                  color: "#161413"
+                }}
+              >
+                SYDNEY FOOD WRAPPED · NEURIPS 2026
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                backgroundColor: "#161413",
+                color: "#FFFFFF",
+                borderRadius: "999px",
+                padding: "10px 20px",
+                fontSize: "16px",
+                fontWeight: 700
+              }}
+            >
+              wheresgood.food
+            </div>
+          </div>
+
+          {/* Center headline & 4 stat tiles */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "24px",
+              width: "100%"
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px"
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "48px",
+                  fontWeight: 800,
+                  letterSpacing: "-0.02em",
+                  color: "#161413"
+                }}
+              >
+                {dinerName}&apos;s Dining Passport
+              </span>
+              <span
+                style={{
+                  fontSize: "22px",
+                  fontWeight: 500,
+                  color: "#575049"
+                }}
+              >
+                Tracked visits, conversion &amp; curated favorites around ICC Sydney
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                gap: "18px",
+                width: "100%"
+              }}
+            >
+              {[
+                {
+                  label: "SPOTS VISITED",
+                  value: String(visited),
+                  accent: "#1F7A54"
+                },
+                {
+                  label: "WOULD GO AGAIN",
+                  value: String(goAgain),
+                  accent: "#EA580C"
+                },
+                {
+                  label: "PLAN -> VISIT",
+                  value: `${convPct}%`,
+                  accent: "#161413"
+                },
+                {
+                  label: "DINING CREW",
+                  value: String(crewCount),
+                  accent: "#B45309"
+                }
+              ].map((tile) => (
+                <div
+                  key={tile.label}
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    backgroundColor: "#FFFFFF",
+                    border: "1.5px solid #E2D7CA",
+                    borderRadius: "22px",
+                    padding: "22px 24px",
+                    minHeight: "136px"
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: "13px",
+                      fontWeight: 800,
+                      letterSpacing: "0.08em",
+                      color: "#70685F"
+                    }}
+                  >
+                    {tile.label}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "46px",
+                      fontWeight: 800,
+                      color: tile.accent
+                    }}
+                  >
+                    {tile.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Taste Signature bottom strip */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              gap: "18px",
+              width: "100%",
+              backgroundColor: "#161413",
+              color: "#FFFFFF",
+              borderRadius: "24px",
+              padding: "22px 28px",
+              alignItems: "center",
+              justifyContent: "space-between"
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                TOP CUISINE
+              </span>
+              <span style={{ fontSize: "20px", fontWeight: 700, color: "#FFFFFF" }}>
+                {topCuisine}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                HOME BASE
+              </span>
+              <span style={{ fontSize: "20px", fontWeight: 700, color: "#FFFFFF" }}>
+                {topSuburb}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1.2 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                FAVORITE SPOT
+              </span>
+              <span style={{ fontSize: "20px", fontWeight: 700, color: "#FDBA74" }}>
+                {favoriteSpot}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1.2 }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#9CA3AF" }}>
+                STANDOUT DISHES
+              </span>
+              <span style={{ fontSize: "18px", fontWeight: 600, color: "#86EFAC" }}>
+                {topDishes}
+              </span>
+            </div>
+          </div>
+        </div>
+      ),
+      {
+        width: 1200,
+        height: 630,
+        headers: {
+          "Cache-Control": "public, max-age=300"
+        }
+      }
+    );
+  }
 
   const latParsed = clampCoord(
     searchParams.get("lat"),
@@ -123,7 +391,14 @@ export async function GET(req: NextRequest) {
     : { value: defaultLng, isCustom: false };
 
   const { venues } = loadAtlasData(city);
+  const { allVenues } = loadMultiCityAtlasData();
   const dining = venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  );
+  const allDining = allVenues.filter(
     (v) =>
       v.tier !== "hq" &&
       v.tier !== "precinct" &&
@@ -142,19 +417,100 @@ export async function GET(req: NextRequest) {
   );
   const creatorParam =
     resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
+  const matchedList = await resolvePublicListForShare(
+    cleanText(searchParams.get("list"), 64)
+  );
   const cuisineParam = matchedCuisine?.label || "";
+
+  const listCustomVenues: Venue[] = matchedList
+    ? matchedList.customPlaces
+        .filter(
+          (p) =>
+            typeof p.lat === "number" &&
+            typeof p.lng === "number" &&
+            Number.isFinite(p.lat) &&
+            Number.isFinite(p.lng)
+        )
+        .map((p, idx) => ({
+          id: p.id,
+          city,
+          canonical_name: p.name,
+          name: p.name,
+          rank: 9000 + idx,
+          tier: "custom",
+          citations: 1,
+          recent_30d_mentions: 0,
+          hot_30d: false,
+          business_status: "OPERATIONAL",
+          last_verified_label: "Custom List Spot",
+          category: p.cuisine || "Custom Spot",
+          cuisine: p.cuisine || "Modern Australian",
+          neighborhood: p.neighborhood || cfg.name,
+          address: p.address || `${cfg.name} Australia`,
+          lat: p.lat!,
+          lng: p.lng!,
+          dist_km: 0,
+          walk_min: 0,
+          transit_label: "List spot",
+          tips: p.note || "",
+          pros: [],
+          dietary_tags: [],
+          sources: ["custom"],
+          handles: [],
+          creators: [],
+          photos: [],
+          tiktok_videos: [],
+          instagram_reels: [],
+          youtube_videos: [],
+          featured_reviews: [],
+          urls: {
+            google_maps_exact: "https://wheresgood.food",
+            directions_from_here: "https://wheresgood.food",
+            directions_from_icc: "https://wheresgood.food",
+            apple_maps: "https://wheresgood.food",
+            tiktok_search: "https://wheresgood.food",
+            instagram_direct: "https://wheresgood.food",
+            google_reviews: "https://wheresgood.food",
+            opentable_search: "https://wheresgood.food",
+            yelp_search: "https://wheresgood.food",
+            zomato_search: "https://wheresgood.food",
+            tripadvisor_search: "https://wheresgood.food",
+            foursquare_search: "https://wheresgood.food",
+            resy_search: "https://wheresgood.food",
+            broadsheet_search: "https://wheresgood.food",
+            goodfood_search: "https://wheresgood.food",
+            timeout_search: "https://wheresgood.food",
+            concrete_playground_search: "https://wheresgood.food",
+            ubereats_search: "https://wheresgood.food",
+            doordash_search: "https://wheresgood.food",
+            uber_ride: "https://wheresgood.food",
+            osm_map: "https://wheresgood.food"
+          }
+        }))
+    : [];
+
+  const listMatchedVenues: Venue[] = matchedList
+    ? [
+        ...matchedList.venueIds
+          .map((id) => allDining.find((v) => v.id === id))
+          .filter((v): v is Venue => Boolean(v)),
+        ...listCustomVenues
+      ]
+    : [];
 
   // Anchor resolution priority:
   // 1. Focused ?venue=<id>
-  // 2. Explicit ?lat & ?lng (Share Near Me link)
-  // 3. Explicit ?area=<neighborhood> centroid
-  // 4. Vercel IP geolocation if request is inside active city bounds
-  // 5. Default city hub anchor
+  // 2. Shared ?list=<id> centroid
+  // 3. Explicit ?lat & ?lng (Share Near Me link)
+  // 4. Explicit ?area=<neighborhood> centroid
+  // 5. Vercel IP geolocation if request is inside active city bounds
+  // 6. Default city hub anchor
   let anchorLat = latParsed.value;
   let anchorLng = lngParsed.value;
   const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
   const hasCityIp =
     !matchedVenue &&
+    !matchedList &&
     !hasExplicitGps &&
     !areaParam &&
     ipLat.isCustom &&
@@ -167,7 +523,15 @@ export async function GET(req: NextRequest) {
   }
 
   let resolvedArea = areaParam;
-  if (!hasExplicitGps && areaParam) {
+  if (matchedList && listMatchedVenues.length > 0) {
+    anchorLat =
+      listMatchedVenues.reduce((acc, v) => acc + v.lat, 0) /
+      listMatchedVenues.length;
+    anchorLng =
+      listMatchedVenues.reduce((acc, v) => acc + v.lng, 0) /
+      listMatchedVenues.length;
+    resolvedArea = listMatchedVenues[0].neighborhood;
+  } else if (!hasExplicitGps && areaParam) {
     const areaMatches = dining.filter(
       (v) => v.neighborhood.toLowerCase() === areaParam.toLowerCase()
     );
@@ -207,9 +571,16 @@ export async function GET(req: NextRequest) {
     ? enriched.find((e) => e.venue.id === matchedVenue.id)
     : undefined;
 
-  // Apply validated cuisine or creator filter
+  // Apply validated list, cuisine, or creator filter
   let pool = enriched;
-  if (matchedCuisine) {
+  if (matchedList && listMatchedVenues.length > 0) {
+    pool = listMatchedVenues.map((v) => ({
+      venue: v,
+      open: getCityOpenStatus(v),
+      bench: computeBench(v),
+      distKm: haversineKm(anchorLat, anchorLng, v.lat, v.lng)
+    }));
+  } else if (matchedCuisine) {
     const cLow = cuisineParam.toLowerCase();
     const filtered = enriched.filter(
       (e) =>
@@ -321,6 +692,23 @@ export async function GET(req: NextRequest) {
     headline = truncate(focused.venue.name, 34);
     subline = `${focused.venue.neighborhood} · ${focused.venue.cuisine} · Bench ${focused.bench.grade} (${focused.bench.score}/100)`;
     radarLabel = focused.venue.neighborhood.toUpperCase();
+  } else if (matchedList) {
+    const totalSpots =
+      matchedList.venueIds.length + matchedList.customPlaces.length;
+    headline = truncate(matchedList.title, 34);
+    subline = [
+      `Curated by ${matchedList.authorHandle}`,
+      `${totalSpots} spots`,
+      matchedList.attachedVideos.length > 0
+        ? `${matchedList.attachedVideos.length} reels`
+        : "",
+      matchedList.exportCount > 0
+        ? `${matchedList.exportCount} Maps exports`
+        : ""
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    radarLabel = "CURATED LIST";
   } else if (isBarMode) {
     headline =
       openCountNow > 0

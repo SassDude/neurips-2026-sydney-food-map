@@ -17,17 +17,19 @@ export function BrandLogo({ size = "md" }: BrandLogoProps) {
   const textClass =
     size === "sm"
       ? "font-script text-[25px] font-bold tracking-[-0.01em] leading-[0.92] -translate-y-[1px]"
-      : "font-script text-[31px] sm:text-[33px] font-bold tracking-[-0.01em] leading-[0.92] -translate-y-[1px]";
+      : "font-script text-[22px] sm:text-[31px] md:text-[33px] font-bold tracking-[-0.01em] leading-[0.92] -translate-y-[1px]";
 
   return (
-    <span className="inline-flex items-center gap-2 sm:gap-2.5 select-none">
+    <span className="inline-flex items-center gap-1.5 sm:gap-2.5 select-none">
       <svg
         width={iconPx}
         height={iconPx}
         viewBox="0 0 64 64"
         fill="none"
         aria-hidden="true"
-        className="shrink-0 drop-shadow-[0_3px_8px_rgba(20,27,23,0.16)]"
+        className={`shrink-0 drop-shadow-[0_3px_8px_rgba(20,27,23,0.16)] ${
+          size === "sm" ? "w-6 h-6" : "w-6 h-6 sm:w-8 sm:h-8"
+        }`}
       >
         <defs>
           <linearGradient

@@ -101,6 +101,12 @@ export function buildNativeInstagramUrl(
   return `https://www.instagram.com/explore/tags/${encodeURIComponent(slug || fallbackSlug)}/`;
 }
 
+export function buildYouTubeShortsSearchUrl(venueName: string): string {
+  const clean = venueName.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  const query = `${clean || "Sydney"} Sydney food #shorts`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
+
 export function getCreatorAvatarUrl(
   handle: string,
   platform: "x" | "tiktok" | "instagram" = "x"

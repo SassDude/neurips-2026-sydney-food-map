@@ -80,7 +80,9 @@ function createResendOtpProvider(kind: "verify" | "reset") {
       const normalizedEmail = validateEmail(params.email);
       params.code = normalizeOtpCode(params.code);
       if (account.providerAccountId !== normalizedEmail) {
-        throw new Error("Verification code does not match this email address.");
+        throw new ConvexError(
+          "Verification code does not match this email address."
+        );
       }
     },
     async sendVerificationRequest(params, ...extra: unknown[]) {
@@ -91,12 +93,12 @@ function createResendOtpProvider(kind: "verify" | "reset") {
         typeof ctx !== "object" ||
         typeof ctx.runMutation !== "function"
       ) {
-        throw new Error(
+        throw new ConvexError(
           "Email delivery is temporarily unavailable. Please try again shortly."
         );
       }
       if (!isValidResendApiKey(process.env.RESEND_API_KEY)) {
-        throw new Error(
+        throw new ConvexError(
           "Email delivery is temporarily unavailable. Please try again shortly."
         );
       }
@@ -108,7 +110,7 @@ function createResendOtpProvider(kind: "verify" | "reset") {
           { email: to, purpose: kind, scope: "both" }
         );
         if (!rl.allowed) {
-          throw new Error(
+          throw new ConvexError(
             `Please wait ${rl.retryAfterSec}s before requesting another code.`
           );
         }
@@ -151,7 +153,7 @@ function createResendOtpProvider(kind: "verify" | "reset") {
         });
         if (!res.ok) {
           console.error("[auth-email] Resend HTTP status:", res.status);
-          throw new Error(
+          throw new ConvexError(
             "Unable to send verification email right now. Please try again shortly."
           );
         }
@@ -163,7 +165,7 @@ function createResendOtpProvider(kind: "verify" | "reset") {
           throw err;
         }
         console.error("[auth-email] Resend request failed");
-        throw new Error(
+        throw new ConvexError(
           "Unable to send verification email right now. Please try again shortly."
         );
       } finally {
@@ -184,7 +186,17 @@ const basePassword = Password({
       typeof params.name === "string" && params.name.trim()
         ? params.name
         : "Member";
-    const name = cleanBoundedText(rawName, 80, "Display name", 1);
+    let name: string;
+    try {
+      name = cleanBoundedText(rawName, 80, "Display name", 1);
+    } catch (err) {
+      if (err instanceof ConvexError) throw err;
+      throw new ConvexError(
+        err instanceof Error
+          ? err.message
+          : "Display name must be at least 1 character(s)."
+      );
+    }
     return { email, name };
   },
   validatePasswordRequirements(password: string) {

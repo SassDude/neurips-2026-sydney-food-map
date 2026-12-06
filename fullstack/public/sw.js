@@ -1,4 +1,4 @@
-// Minimal, zero-PII Service Worker for wheresgood.food PWA installability & Web Share Target.
+// Minimal, zero-PII Service Worker for wheresgood.food PWA installability, Web Share Target, and Web Push alerts.
 const OFFLINE_FALLBACK_HTML = `<!doctype html>
 <html lang="en">
 <head>
@@ -21,6 +21,21 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
   </div>
 </body>
 </html>`;
+
+const VENUE_ID_RE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,79}$/u;
+
+function safeVenueId(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return VENUE_ID_RE.test(trimmed) ? trimmed : null;
+}
+
+function safeRelativeUrl(raw, fallback) {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
+  return trimmed;
+}
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -56,5 +71,107 @@ self.addEventListener("fetch", (event) => {
           }
         })
     )
+  );
+});
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let parsed = null;
+  try {
+    parsed = event.data.json();
+  } catch {
+    const text = event.data.text();
+    if (typeof text === "string" && text.trim()) {
+      parsed = { body: text.trim() };
+    }
+  }
+
+  const venueId =
+    parsed && typeof parsed === "object" ? safeVenueId(parsed.venueId) : null;
+  const defaultTitle = venueId ? "How was your meal?" : "wheresgood.food";
+  const defaultBody = venueId
+    ? "Tap to leave a quick star rating, photo & dining note on wheresgood.food."
+    : "You have a group table update.";
+  const defaultUrl = venueId
+    ? `/?venue=${encodeURIComponent(venueId)}&review=1`
+    : "/?tab=meetups";
+  const defaultTag = venueId ? `wg-review-${venueId}` : "wheresgood-table";
+
+  const payload = {
+    title:
+      parsed &&
+      typeof parsed === "object" &&
+      typeof parsed.title === "string" &&
+      parsed.title.trim()
+        ? parsed.title.trim().slice(0, 100)
+        : defaultTitle,
+    body:
+      parsed &&
+      typeof parsed === "object" &&
+      typeof parsed.body === "string" &&
+      parsed.body.trim()
+        ? parsed.body.trim().slice(0, 240)
+        : defaultBody,
+    url:
+      parsed && typeof parsed === "object"
+        ? safeRelativeUrl(parsed.url, defaultUrl)
+        : defaultUrl,
+    tag:
+      parsed &&
+      typeof parsed === "object" &&
+      typeof parsed.tag === "string" &&
+      parsed.tag.trim()
+        ? parsed.tag.trim().slice(0, 64)
+        : defaultTag
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/apple-icon.png",
+      badge: "/icon.svg",
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url, venueId }
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const notifData = event.notification && event.notification.data;
+  const venueId = notifData ? safeVenueId(notifData.venueId) : null;
+  const fallbackPath = venueId
+    ? `/?venue=${encodeURIComponent(venueId)}&review=1`
+    : "/?tab=meetups";
+  const safePath = safeRelativeUrl(
+    notifData && typeof notifData.url === "string" ? notifData.url : null,
+    fallbackPath
+  );
+  const targetUrl = new URL(safePath, self.location.origin).toString();
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if (
+            client.url &&
+            client.url.startsWith(self.location.origin) &&
+            "focus" in client
+          ) {
+            if (venueId) {
+              client.postMessage({
+                type: "OPEN_REVIEW_PROMPT",
+                venueId
+              });
+            } else if ("navigate" in client) {
+              client.navigate(targetUrl).catch(() => {});
+            }
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(targetUrl);
+      })
   );
 });

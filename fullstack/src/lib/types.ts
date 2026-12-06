@@ -30,6 +30,7 @@ export interface VenueTikTokVideo {
 
 export interface VenueInstagramReel {
   shortcode: string;
+  kind?: "reel" | "post";
   url: string;
   embedUrl: string;
   author: string;
@@ -43,6 +44,31 @@ export interface VenueYouTubeVideo {
   url: string;
   embedUrl: string;
   thumbnailUrl: string;
+  isShort?: boolean;
+}
+
+export interface ConvexVenueMediaRecord {
+  venueId: string;
+  mediaType:
+    | "tiktok_video"
+    | "instagram_reel"
+    | "instagram_post"
+    | "youtube_video";
+  externalId: string;
+  url: string;
+  embedUrl: string;
+  author: string;
+  caption: string;
+  thumbnailUrl?: string;
+  createdAt: number;
+}
+
+export interface VenueMediaAttachPayload {
+  tiktok?: VenueTikTokVideo;
+  tiktoks?: VenueTikTokVideo[];
+  reel?: VenueInstagramReel;
+  reels?: VenueInstagramReel[];
+  youtube?: VenueYouTubeVideo[];
 }
 
 export interface VenueFoodPhoto {
@@ -458,11 +484,155 @@ export interface UserProfile {
   socials?: SocialLinks;
 }
 
+export type WouldReturnChoice = "yes" | "maybe" | "no";
+
+export type WaitTier = "no_wait" | "wait_15" | "wait_30_plus";
+
+export interface VisitLogEntry {
+  visitedAt: number;
+  visitedAtLabel: string;
+  rating: number;
+  note?: string;
+  companions?: string[];
+  dishes?: string[];
+  waitTier?: WaitTier;
+  gpsVerified?: boolean;
+}
+
+export interface LiveWaitSummary {
+  venueId: string;
+  dominantTier: WaitTier;
+  label: string;
+  reportCount: number;
+  latestAt: number;
+}
+
+export type VisitSource =
+  | "manual"
+  | "gps_checkin"
+  | "gps_radar"
+  | "converted_intent";
+
+export type VenueIntentType =
+  | "saved"
+  | "directions"
+  | "booking"
+  | "deal"
+  | "roulette";
+
+export interface VenueIntentItem {
+  id: string;
+  venueId: string;
+  intentType: VenueIntentType;
+  createdAt: number;
+  createdAtLabel: string;
+}
+
+export interface VenueReviewStats {
+  count: number;
+  avgRating: number;
+  positiveCount: number; // rating >= 4
+  negativeCount: number; // rating <= 2
+  photoCount: number;
+  commentCount: number;
+}
+
+export interface UserVenueReview {
+  id: string;
+  venueId: string;
+  authorName: string;
+  authorHandle: string;
+  rating: number;
+  comment: string;
+  photoUrl?: string;
+  wouldReturn?: WouldReturnChoice;
+  dishes?: string[];
+  triedAt: number;
+  triedAtLabel: string;
+  isMine: boolean;
+  isLocal?: boolean;
+}
+
 export interface TriedEntry {
   venueId: string;
   rating: number; // 1-5
   note: string;
+  photoUrl?: string;
+  wouldReturn?: WouldReturnChoice;
+  companions?: string[];
+  dishes?: string[];
+  visitCount?: number;
+  visitHistory?: VisitLogEntry[];
+  lastWaitTier?: WaitTier;
+  visitSource?: VisitSource;
+  gpsVerified?: boolean;
+  distanceMeters?: number;
+  convertedFromIntent?: VenueIntentType;
+  switchedFromVenueId?: string;
+  triedAt?: number;
   triedAtLabel: string;
+}
+
+export type ListPlaceSourcePlatform =
+  | "manual"
+  | "csv"
+  | "google_maps"
+  | "tiktok"
+  | "instagram"
+  | "youtube";
+
+export interface ListCustomPlace {
+  id: string;
+  name: string;
+  neighborhood?: string;
+  cuisine?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  note?: string;
+  sourceUrl?: string;
+  sourcePlatform?: ListPlaceSourcePlatform;
+}
+
+export type ListExportFormat =
+  | "kml"
+  | "csv"
+  | "google_maps_route"
+  | "google_maps_links";
+
+export interface ListExportStat {
+  exportCount: number;
+  lastExportedAt?: number;
+  lastExportedLabel?: string;
+}
+
+export interface ListExportLogEntry {
+  id: string;
+  listId: string;
+  listTitle: string;
+  format: ListExportFormat;
+  spotCount: number;
+  exportedAt: number;
+  exportedAtLabel: string;
+}
+
+export interface ListAttachedVideo {
+  venueId?: string;
+  placeName: string;
+  platform: "tiktok" | "instagram" | "youtube";
+  externalId: string;
+  url: string;
+  embedUrl: string;
+  author?: string;
+  caption?: string;
+  thumbnailUrl?: string;
+}
+
+export interface ListCollaborator {
+  handle: string;
+  displayName: string;
+  role: "editor";
+  joinedAtLabel: string;
 }
 
 export interface UserListItem {
@@ -473,10 +643,24 @@ export interface UserListItem {
   authorName: string;
   authorHandle: string;
   venueIds: string[];
+  customPlaces?: ListCustomPlace[];
+  attachedVideos?: ListAttachedVideo[];
   isPublic: boolean;
+  isOwner?: boolean;
+  canEdit?: boolean;
+  isCollaborator?: boolean;
+  collaborative?: boolean;
+  inviteCode?: string;
+  collaborators?: ListCollaborator[];
+  lastEditedByHandle?: string;
+  lastEditedAtLabel?: string;
   upvotes: number;
   upvotedByMe?: boolean;
+  createdAt?: number;
   createdAtLabel: string;
+  exportCount?: number;
+  lastExportedAt?: number;
+  lastExportedLabel?: string;
 }
 
 export interface FilterState {

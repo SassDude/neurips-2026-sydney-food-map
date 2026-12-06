@@ -14,6 +14,8 @@ import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as meetupEmails from "../meetupEmails.js";
 import type * as meetups from "../meetups.js";
+import type * as push from "../push.js";
+import type * as pushActions from "../pushActions.js";
 import type * as refreshActions from "../refreshActions.js";
 import type * as saved from "../saved.js";
 import type * as social from "../social.js";
@@ -33,6 +35,8 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   meetupEmails: typeof meetupEmails;
   meetups: typeof meetups;
+  push: typeof push;
+  pushActions: typeof pushActions;
   refreshActions: typeof refreshActions;
   saved: typeof saved;
   social: typeof social;

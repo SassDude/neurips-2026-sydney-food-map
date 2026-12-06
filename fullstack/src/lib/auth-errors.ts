@@ -59,6 +59,15 @@ export function formatAuthError(err: unknown, mode: AuthModalMode): string {
       ? "That verification code is invalid or expired. Check the 8 digits or request a new code."
       : "That reset code is invalid or expired. Request a new code if needed.";
   }
+  if (/Connection lost while action was in flight/i.test(cleaned)) {
+    return "Connection was interrupted. Please try again.";
+  }
+  if (/Request timed out|timed out/i.test(cleaned)) {
+    return "Connection timed out. Please check your connection and try again.";
+  }
+  if (/Invalid auth flow/i.test(cleaned)) {
+    return "Invalid sign-in request. Please refresh and try again.";
+  }
   if (/Please wait \d+s/i.test(cleaned)) {
     return cleaned;
   }

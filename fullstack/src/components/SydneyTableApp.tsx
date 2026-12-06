@@ -10,6 +10,12 @@ import {
 } from "@/lib/cities";
 import type {
   FilterState,
+  ListAttachedVideo,
+  ListCustomPlace,
+  ListExportFormat,
+  ListExportLogEntry,
+  ListExportStat,
+  LiveWaitSummary,
   MeetupItem,
   SnapshotItem,
   SocialLinks,
@@ -18,10 +24,18 @@ import type {
   TriedEntry,
   UserListItem,
   UserProfile,
+  UserVenueReview,
   Venue,
   VenueInstagramReel,
+  VenueIntentItem,
+  VenueIntentType,
+  VenueMediaAttachPayload,
+  VenueReviewStats,
   VenueTikTokVideo,
-  VenueYouTubeVideo
+  VenueYouTubeVideo,
+  VisitSource,
+  WaitTier,
+  WouldReturnChoice
 } from "@/lib/types";
 import type { ConvexRuntimeBridge, ShellProps } from "./ConvexBridge";
 import {
@@ -31,14 +45,46 @@ import {
   buildNativeInstagramUrl,
   buildTikTokPlaceUrl
 } from "@/lib/referrals";
+import { getCityClock, getCityOpenStatus } from "@/lib/hours";
+import { computeBench, summarizeTriedEntries } from "@/lib/bench";
 import { buildAllVenuePlatformUrls } from "@/lib/integrations";
-import { getCityOpenStatus } from "@/lib/hours";
-import { computeBench } from "@/lib/bench";
 import { formMatchedTables } from "@/lib/matching";
 import { normalizeSocialLinks } from "@/lib/socials";
+import {
+  aggregateLiveWaitReports,
+  detectNearbyVenue,
+  findNearestVenues,
+  parseSharedMealParams,
+  resolveVisitConversion,
+  sanitizeCompanionsClient,
+  sanitizeDishesClient
+} from "@/lib/visits";
+import {
+  buildTasteProfile,
+  findSimilarVenues,
+  getSydneyMealWindow,
+  recommendVenues,
+  type PriceTierLock
+} from "@/lib/taste";
+import {
+  dismissPrompt,
+  EMPTY_VISIT_PROMPT_STORE,
+  enqueueTestPrompt,
+  getDueReviewPrompts,
+  isVenueReviewed,
+  markPromptNotified,
+  reconcileVisitPrompts,
+  snoozePrompt,
+  type VisitPromptStore
+} from "@/lib/visit-prompts";
+import { prepareReviewPhoto } from "@/lib/image-upload";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
-import { isSafeHttpUrl } from "@/lib/url-safety";
+import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
+import {
+  planStorageOwnershipTransition,
+  writeAccountScopedStorage
+} from "@/lib/storage-ownership";
 import { BrandLogo } from "./BrandLogo";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
@@ -57,6 +103,7 @@ import {
   ListsView
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
+import { ListCollabModal } from "./ListCollabModal";
 import { SubmitSpotModal, type SubmitSpotPrefill } from "./SubmitSpotModal";
 import {
   appendLocalImportedMedia,
@@ -71,14 +118,22 @@ import {
 
 type TabId = "timeline" | "map" | "bench" | "lists" | "social" | "deals";
 type SocialSubId = "meetups" | "match" | "curators" | "snapshots";
-type ExploreViewId = "time" | "az";
-type RouletteMood = "open_close" | "coffee" | "lunch" | "dinner" | "deal";
+type ExploreViewId = "for_you" | "time" | "az";
+type RouletteMood = "for_you" | "open_close" | "coffee" | "lunch" | "dinner" | "deal";
 
 const WG_STORAGE_KEYS = [
   "wg_saved",
   "wg_tried",
+  "wg_intents",
+  "wg_visit_prompts",
+  "wg_review_alerts",
+  "wg_disliked",
+  "wg_taste_prefs",
+  "wg_wait_reports",
   "wg_lists",
   "wg_votes",
+  "wg_list_exports",
+  "wg_export_history",
   "wg_calendar",
   "wg_refs",
   "wg_rsvps",
@@ -89,8 +144,98 @@ const WG_STORAGE_KEYS = [
   "wg_verifications_v1",
   "wg_ux_pulse_v1",
   "wg_imported_media",
+  "wg_venue_media_v1",
   "wg_storage_owner"
 ] as const;
+
+function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray.buffer;
+}
+
+function arrayBufferToBase64Url(buf: ArrayBuffer | null): string {
+  if (!buf) return "";
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window
+    .btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+type StoredVenueMediaEntry = {
+  youtube?: VenueYouTubeVideo[];
+  tiktok?: VenueTikTokVideo[];
+  reel?: VenueInstagramReel[];
+};
+
+const MAX_LOCAL_VENUE_MEDIA_VENUES = 100;
+const MAX_LOCAL_VENUE_MEDIA_ITEMS = 20;
+
+function mergeVenueMediaForDisplay(
+  venue: Venue,
+  cityKey: CitySlug,
+  mediaOverrides: Record<string, StoredVenueMediaEntry>,
+  localVenueMedia: Record<string, StoredVenueMediaEntry>,
+  convexMediaByVenue: Map<string, StoredVenueMediaEntry>
+): Venue {
+  const compositeKey = `${cityKey}:${venue.id}`;
+  const ov = mediaOverrides[compositeKey];
+  const loc = localVenueMedia[compositeKey] || localVenueMedia[venue.id];
+  const conv = convexMediaByVenue.get(venue.id);
+  if (!ov && !loc && !conv) return venue;
+
+  const extraTt = [
+    ...(ov?.tiktok || []),
+    ...(loc?.tiktok || []),
+    ...(conv?.tiktok || [])
+  ];
+  const extraIg = [
+    ...(ov?.reel || []),
+    ...(loc?.reel || []),
+    ...(conv?.reel || [])
+  ];
+  const extraYt = [
+    ...(ov?.youtube || []),
+    ...(loc?.youtube || []),
+    ...(conv?.youtube || [])
+  ];
+
+  return {
+    ...venue,
+    youtube_videos:
+      extraYt.length > 0
+        ? [...venue.youtube_videos, ...extraYt].filter(
+            (item, index, arr) =>
+              arr.findIndex((x) => x.videoId === item.videoId) === index
+          )
+        : venue.youtube_videos,
+    tiktok_videos:
+      extraTt.length > 0
+        ? [...extraTt, ...venue.tiktok_videos].filter(
+            (item, index, arr) =>
+              arr.findIndex((x) => x.videoId === item.videoId) === index
+          )
+        : venue.tiktok_videos,
+    instagram_reels:
+      extraIg.length > 0
+        ? [...extraIg, ...venue.instagram_reels].filter(
+            (item, index, arr) =>
+              arr.findIndex((x) => x.shortcode === item.shortcode) === index
+          )
+        : venue.instagram_reels
+  };
+}
 
 function safeReadStorageJson<T>(key: string): T | null {
   try {
@@ -124,6 +269,139 @@ function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function generateLocalInviteHex(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return `${Math.random().toString(16).slice(2)}${Date.now().toString(16)}`.padEnd(24, "0").slice(0, 24);
+}
+
+function customPlaceToVenue(
+  place: ListCustomPlace,
+  index: number,
+  authorName: string,
+  city: CitySlug = "sydney"
+): Venue {
+  const cityCfg = CITY_CONFIGS[city];
+  const hasCoords =
+    typeof place.lat === "number" &&
+    typeof place.lng === "number" &&
+    Number.isFinite(place.lat) &&
+    Number.isFinite(place.lng);
+  const lat = hasCoords ? place.lat! : cityCfg.center.lat;
+  const lng = hasCoords ? place.lng! : cityCfg.center.lng;
+  const distKm = hasCoords
+    ? Number(haversineKm(cityCfg.center.lat, cityCfg.center.lng, lat, lng).toFixed(2))
+    : 0;
+  const walkMin = hasCoords ? Math.max(3, Math.round((distKm / 4.8) * 60)) : 0;
+  const safeSourceUrl = isSafeHttpUrl(place.sourceUrl)
+    ? place.sourceUrl
+    : undefined;
+  const resolvedNeighborhood = place.neighborhood || cityCfg.name;
+  const resolvedAddress =
+    place.address ||
+    (place.neighborhood ? `${place.neighborhood}, ${cityCfg.defaultAddress}` : cityCfg.defaultAddress);
+  const mapsQuery = `${place.name} ${resolvedAddress}`;
+  const googleMapsUrl = hasCoords
+    ? buildExactGoogleMapsUrl(lat, lng, place.name, undefined, resolvedAddress, resolvedNeighborhood, city)
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
+
+  return {
+    id: place.id,
+    city,
+    canonical_name: place.name,
+    name: place.name,
+    rank: 9000 + index,
+    tier: "custom",
+    citations: 1,
+    recent_30d_mentions: 0,
+    hot_30d: false,
+    business_status: "OPERATIONAL",
+    last_verified_label: hasCoords
+      ? "Custom List Spot"
+      : "List Spot (No Map Pin)",
+    category: place.cuisine || "Custom Spot",
+    cuisine: place.cuisine || "Modern Australian",
+    neighborhood: resolvedNeighborhood,
+    address: resolvedAddress,
+    lat,
+    lng,
+    dist_km: distKm,
+    walk_min: walkMin,
+    transit_label: hasCoords
+      ? `${walkMin}m walk from ${cityCfg.hubShort}`
+      : "Imported custom list spot",
+    tips: place.note || `Added to custom list by ${authorName}.`,
+    pros: [`Added by ${authorName}`],
+    dietary_tags: [],
+    sources: [place.sourcePlatform || "custom"],
+    handles: safeSourceUrl
+      ? [
+          {
+            handle: `@${authorName.toLowerCase().replace(/[^a-z0-9]/g, "") || "list"}`,
+            url: safeSourceUrl
+          }
+        ]
+      : [],
+    creators: [],
+    photos: [],
+    tiktok_videos: [],
+    instagram_reels: [],
+    youtube_videos: [],
+    featured_reviews:
+      place.note || safeSourceUrl
+        ? [
+            {
+              source: "user",
+              author: authorName,
+              snippet: place.note || `Imported from ${place.sourcePlatform || "custom list"}.`,
+              dateLabel: "Custom List",
+              ...(safeSourceUrl ? { url: safeSourceUrl } : {})
+            }
+          ]
+        : [],
+    urls: {
+      ...buildAllVenuePlatformUrls({
+        name: place.name,
+        neighborhood: resolvedNeighborhood,
+        address: resolvedAddress,
+        lat,
+        lng
+      }),
+      google_maps_exact: googleMapsUrl,
+      directions_from_here: buildDirectDirectionsUrl(
+        lat,
+        lng,
+        undefined,
+        undefined,
+        place.name,
+        resolvedAddress,
+        resolvedNeighborhood,
+        undefined,
+        undefined,
+        city
+      ),
+      directions_from_icc: buildDirectDirectionsUrl(
+        lat,
+        lng,
+        cityCfg.center.lat,
+        cityCfg.center.lng,
+        place.name,
+        resolvedAddress,
+        resolvedNeighborhood,
+        undefined,
+        CITY_HUB_PLACE_QUERIES[city],
+        city
+      ),
+      apple_maps: `https://maps.apple.com/?ll=${lat.toFixed(6)},${lng.toFixed(6)}&q=${encodeURIComponent(place.name)}`,
+      tiktok_search: buildTikTokPlaceUrl(place.name, resolvedNeighborhood, city),
+      instagram_direct: buildNativeInstagramUrl(place.name, undefined, city),
+      google_reviews: googleMapsUrl
+    }
+  };
+}
 const MOODS: Array<{ id: RouletteMood; label: string }> = [
   { id: "open_close", label: "Open & Close" },
   { id: "coffee", label: "Coffee & Pastry" },
@@ -153,14 +431,10 @@ export function SydneyTableApp({
   const [azLetter, setAzLetter] = useState<string>("All");
 
   const [mediaOverrides, setMediaOverrides] = useState<
-    Record<
-      string,
-      {
-        youtube?: VenueYouTubeVideo[];
-        tiktok?: VenueTikTokVideo[];
-        reel?: VenueInstagramReel[];
-      }
-    >
+    Record<string, StoredVenueMediaEntry>
+  >({});
+  const [localVenueMedia, setLocalVenueMedia] = useState<
+    Record<string, StoredVenueMediaEntry>
   >({});
   const [submitSpotOpen, setSubmitSpotOpen] = useState(false);
   const [submitSpotPrefill, setSubmitSpotPrefill] =
@@ -178,31 +452,64 @@ export function SydneyTableApp({
   );
 
   const venues = useMemo<Venue[]>(() => {
-    const seeded = cityBundle.venues.map((v) => {
-      const ov = mediaOverrides[`${activeCity}:${v.id}`];
-      if (!ov) return v;
-      return {
-        ...v,
-        youtube_videos: ov.youtube
-          ? [...v.youtube_videos, ...ov.youtube].filter(
-              (item, index, arr) =>
-                arr.findIndex((x) => x.videoId === item.videoId) === index
-            )
-          : v.youtube_videos,
-        tiktok_videos: ov.tiktok
-          ? [...ov.tiktok, ...v.tiktok_videos].filter(
-              (item, index, arr) =>
-                arr.findIndex((x) => x.videoId === item.videoId) === index
-            )
-          : v.tiktok_videos,
-        instagram_reels: ov.reel
-          ? [...ov.reel, ...v.instagram_reels].filter(
-              (item, index, arr) =>
-                arr.findIndex((x) => x.shortcode === item.shortcode) === index
-            )
-          : v.instagram_reels
-      };
-    });
+    const convexMediaByVenue = new Map<string, StoredVenueMediaEntry>();
+    for (const rec of convex?.liveVenueMedia ?? []) {
+      if (!isSafeHttpUrl(rec.url) || !isSafeEmbedUrl(rec.embedUrl)) continue;
+      const cur = convexMediaByVenue.get(rec.venueId) || {};
+      if (rec.mediaType === "tiktok_video") {
+        cur.tiktok = [
+          ...(cur.tiktok || []),
+          {
+            videoId: rec.externalId,
+            url: rec.url,
+            embedUrl: rec.embedUrl,
+            author: rec.author,
+            caption: rec.caption,
+            thumbnailUrl: rec.thumbnailUrl
+          }
+        ];
+      } else if (
+        rec.mediaType === "instagram_reel" ||
+        rec.mediaType === "instagram_post"
+      ) {
+        cur.reel = [
+          ...(cur.reel || []),
+          {
+            shortcode: rec.externalId,
+            url: rec.url,
+            embedUrl: rec.embedUrl,
+            author: rec.author,
+            caption: rec.caption,
+            kind: rec.mediaType === "instagram_post" ? "post" : "reel"
+          }
+        ];
+      } else if (rec.mediaType === "youtube_video") {
+        cur.youtube = [
+          ...(cur.youtube || []),
+          {
+            videoId: rec.externalId,
+            url: rec.url,
+            embedUrl: rec.embedUrl,
+            author: rec.author,
+            title: rec.caption,
+            thumbnailUrl:
+              rec.thumbnailUrl ||
+              `https://i.ytimg.com/vi/${rec.externalId}/hqdefault.jpg`
+          }
+        ];
+      }
+      convexMediaByVenue.set(rec.venueId, cur);
+    }
+
+    const seeded = cityBundle.venues.map((v) =>
+      mergeVenueMediaForDisplay(
+        v,
+        activeCity,
+        mediaOverrides,
+        localVenueMedia,
+        convexMediaByVenue
+      )
+    );
 
     const liveStatuses = convex?.liveVenueStatuses ?? [];
     const liveInteg = convex?.liveVenueIntegrations;
@@ -448,6 +755,8 @@ export function SydneyTableApp({
     convex?.liveCommunityVenuesByCity,
     convex?.liveVenueStatuses,
     convex?.liveVenueIntegrations,
+    convex?.liveVenueMedia,
+    localVenueMedia,
     mediaOverrides
   ]);
   const [sessionResetKey, setSessionResetKey] = useState(0);
@@ -460,10 +769,58 @@ export function SydneyTableApp({
     Record<string, TableMatchState>
   >({});
   const [localTried, setLocalTried] = useState<Record<string, TriedEntry>>({});
+  const [localIntents, setLocalIntents] = useState<VenueIntentItem[]>([]);
   const [localLists, setLocalLists] = useState<UserListItem[]>([]);
   const [localUpvotedIds, setLocalUpvotedIds] = useState<Set<string>>(
     new Set()
   );
+  const [localListExportStats, setLocalListExportStats] = useState<
+    Record<string, ListExportStat>
+  >({});
+  const [localExportHistory, setLocalExportHistory] = useState<
+    ListExportLogEntry[]
+  >([]);
+  const sessionExportKeyRef = useRef<string | null>(null);
+  const [radarActive, setRadarActive] = useState(false);
+  const [radarStatus, setRadarStatus] = useState<string | null>(null);
+  const [radarCoords, setRadarCoords] = useState<{
+    lat: number;
+    lng: number;
+    accuracy: number | null;
+  } | null>(null);
+  const [dismissedRadarVenueId, setDismissedRadarVenueId] = useState<
+    string | null
+  >(null);
+  const radarWatchIdRef = useRef<number | null>(null);
+  const [visitPromptStore, setVisitPromptStore] = useState<VisitPromptStore>(
+    EMPTY_VISIT_PROMPT_STORE
+  );
+  const [reviewAlertsEnabled, setReviewAlertsEnabled] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<
+    NotificationPermission | "unsupported"
+  >("default");
+  const [focusReviewOnOpen, setFocusReviewOnOpen] = useState(false);
+  const [promptPresetRating, setPromptPresetRating] = useState<number | null>(
+    null
+  );
+  const [forYouCrewKey, setForYouCrewKey] = useState<string | null>(null);
+  const [forYouNewOnly, setForYouNewOnly] = useState(false);
+  const [forYouOpenNow, setForYouOpenNow] = useState(false);
+  const [dislikedIds, setDislikedIds] = useState<Set<string>>(new Set());
+  const [tasteDietaryLocks, setTasteDietaryLocks] = useState<string[]>([]);
+  const [tasteMaxPrice, setTasteMaxPrice] = useState<PriceTierLock | null>(
+    null
+  );
+  const [localWaitReports, setLocalWaitReports] = useState<
+    Array<{ venueId: string; waitTier: WaitTier; createdAt: number }>
+  >([]);
+  const [pendingSharedMeal, setPendingSharedMeal] = useState<{
+    venueId: string;
+    host: string;
+    dishes: string[];
+    waitTier?: WaitTier;
+  } | null>(null);
+  const [promptTick, setPromptTick] = useState<number>(() => Date.now());
   const [calendarEvents, setCalendarEvents] = useState<CalendarBusyEvent[]>([]);
   const [referralOverrides, setReferralOverrides] = useState<{
     ft: string;
@@ -479,6 +836,9 @@ export function SydneyTableApp({
   const [uxPulseSavedLabel, setUxPulseSavedLabel] = useState("");
 
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
+  const [selectedCustomVenue, setSelectedCustomVenue] = useState<Venue | null>(
+    null
+  );
   const [hostTargetVenue, setHostTargetVenue] = useState<Venue | null>(null);
   const [hostTablePreset, setHostTablePreset] =
     useState<HostTablePreset | null>(null);
@@ -486,6 +846,21 @@ export function SydneyTableApp({
     null
   );
   const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
+    null
+  );
+  const [activeListCustomPlaces, setActiveListCustomPlaces] = useState<
+    ListCustomPlace[]
+  >([]);
+  const [activeListAuthorName, setActiveListAuthorName] =
+    useState<string>("Sydney Diner");
+  const [sharedListId, setSharedListId] = useState<string | null>(null);
+  const [autoWatchSharedList, setAutoWatchSharedList] = useState(false);
+  const [pendingJoinInvite, setPendingJoinInvite] = useState<{
+    listId: string;
+    inviteCode: string;
+  } | null>(null);
+  const [collabModalListId, setCollabModalListId] = useState<string | null>(null);
+  const [externalEditList, setExternalEditList] = useState<UserListItem | null>(
     null
   );
   const [cityModalOpen, setCityModalOpen] = useState(false);
@@ -575,6 +950,71 @@ export function SydneyTableApp({
     return localTried;
   }, [convex, localTried]);
 
+  const triedEntriesCount = useMemo(
+    () => Object.keys(triedMap).length,
+    [triedMap]
+  );
+
+  const allIntents = useMemo<VenueIntentItem[]>(
+    () =>
+      convex?.isLive && convex.user ? convex.liveIntents : localIntents,
+    [convex?.isLive, convex?.user, convex?.liveIntents, localIntents]
+  );
+
+  const recentCompanions = useMemo(() => {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const entry of Object.values(triedMap)) {
+      for (const name of sanitizeCompanionsClient(entry.companions ?? [])) {
+        const key = name.toLowerCase();
+        const prev = counts.get(key);
+        if (prev) prev.count += 1;
+        else counts.set(key, { name, count: 1 });
+      }
+    }
+    return Array.from(counts.values())
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .map((x) => x.name);
+  }, [triedMap]);
+
+  const onSelectActiveVenue = convex?.onSelectActiveVenue;
+  useEffect(() => {
+    onSelectActiveVenue?.(selectedVenueId);
+  }, [onSelectActiveVenue, selectedVenueId]);
+
+  const reviewStatsByVenue = useMemo<Record<string, VenueReviewStats>>(() => {
+    if (!convex?.isLive) {
+      return summarizeTriedEntries(Object.values(localTried));
+    }
+    const merged: Record<string, VenueReviewStats> = {
+      ...convex.liveReviewStats
+    };
+    if (!convex.user) {
+      const localStats = summarizeTriedEntries(Object.values(localTried));
+      for (const [vid, loc] of Object.entries(localStats)) {
+        const base = merged[vid];
+        if (!base || base.count === 0) {
+          merged[vid] = loc;
+        } else {
+          const totalCount = base.count + loc.count;
+          merged[vid] = {
+            count: totalCount,
+            avgRating: Number(
+              (
+                (base.avgRating * base.count + loc.avgRating * loc.count) /
+                totalCount
+              ).toFixed(2)
+            ),
+            positiveCount: base.positiveCount + loc.positiveCount,
+            negativeCount: base.negativeCount + loc.negativeCount,
+            photoCount: base.photoCount + loc.photoCount,
+            commentCount: base.commentCount + loc.commentCount
+          };
+        }
+      }
+    }
+    return merged;
+  }, [convex?.isLive, convex?.user, convex?.liveReviewStats, localTried]);
+
   const rsvpState =
     convex?.isLive && convex.user ? convex.liveRsvpState : localRsvpState;
 
@@ -620,22 +1060,91 @@ export function SydneyTableApp({
     [matches, venues, matchStates]
   );
 
+  useEffect(() => {
+    convex?.onSharedListIdChange(sharedListId);
+  }, [convex, sharedListId]);
+
   const allLists = useMemo(() => {
-    const base = convex?.isLive
+    const base: UserListItem[] = convex?.isLive
       ? [...convex.liveLists, ...cfg.seedPublicLists]
       : [...localLists, ...cfg.seedPublicLists];
+    if (
+      convex?.isLive &&
+      convex.resolvedSharedList &&
+      !base.some((l) => l.id === convex.resolvedSharedList!.id)
+    ) {
+      base.unshift(convex.resolvedSharedList);
+    }
     return base.map((l) => {
-      if (convex?.isLive && !l.id.startsWith("seed-")) return l;
+      const liveStat = convex?.liveListExportStats?.[l.id];
+      const localStat = localListExportStats[l.id];
+      const exportCount = Math.max(
+        l.exportCount ?? 0,
+        liveStat?.exportCount ?? 0,
+        localStat?.exportCount ?? 0
+      );
+      const candidates: Array<{ at: number; label?: string } | null> = [
+        l.lastExportedAt
+          ? { at: l.lastExportedAt, label: l.lastExportedLabel }
+          : null,
+        liveStat?.lastExportedAt
+          ? { at: liveStat.lastExportedAt, label: liveStat.lastExportedLabel }
+          : null,
+        localStat?.lastExportedAt
+          ? { at: localStat.lastExportedAt, label: localStat.lastExportedLabel }
+          : null
+      ];
+      const bestLast = candidates
+        .filter((x): x is { at: number; label?: string } => x !== null)
+        .sort((a, b) => b.at - a.at)[0];
+
+      const exportFields = {
+        exportCount,
+        ...(bestLast
+          ? {
+              lastExportedAt: bestLast.at,
+              lastExportedLabel: bestLast.label
+            }
+          : {})
+      };
+
+      if (convex?.isLive && !l.id.startsWith("seed-")) {
+        return {
+          ...l,
+          ...exportFields
+        };
+      }
       const voted = localUpvotedIds.has(l.id);
+      const localIsOwner = !l.id.startsWith("seed-") && l.id.startsWith("list-");
+      const ownerFlag = "isOwner" in l ? Boolean(l.isOwner) : false;
+      const isOwner = localIsOwner ? (l.isOwner ?? true) : ownerFlag;
       return {
         ...l,
+        ...exportFields,
+        isOwner,
+        ...(localIsOwner
+          ? {
+              canEdit: l.canEdit ?? true
+            }
+          : {}),
         upvotes: l.upvotes + (voted ? 1 : 0),
         upvotedByMe: voted
       };
     });
-  }, [convex, localLists, localUpvotedIds, cfg.seedPublicLists]);
+  }, [
+    convex,
+    localLists,
+    localUpvotedIds,
+    localListExportStats,
+    cfg.seedPublicLists
+  ]);
 
-  // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?venue=, ?lat/&lng=, ?city=, PWA ?share_url=) and localStorage
+  const editableLists = useMemo(
+    () => allLists.filter((l) => "isOwner" in l && Boolean(l.isOwner)),
+    [allLists]
+  );
+
+  // Hydrate URL deep-links (?creator=, ?cuisine=, ?tab=, ?venue=, ?lat/&lng=, ?city=, PWA ?share_url=) and Notification permission
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -660,6 +1169,13 @@ export function SydneyTableApp({
         setTab("social");
       } else if (sharedVenue) {
         setSelectedVenueId(sharedVenue);
+        if (params.get("review") === "1") {
+          setFocusReviewOnOpen(true);
+        }
+      }
+      const parsedSharedMeal = parseSharedMealParams(window.location.search);
+      if (parsedSharedMeal) {
+        setPendingSharedMeal(parsedSharedMeal);
       }
       const sharedCity = params.get("city");
       let resolvedCity = initialCity;
@@ -724,81 +1240,233 @@ export function SydneyTableApp({
           : window.location.pathname;
         window.history.replaceState(null, "", nextUrl);
       }
-      const importedMedia = readLocalImportedMedia();
-      if (Object.keys(importedMedia).length > 0) {
-        setMediaOverrides((prev) => {
-          const next = { ...prev };
-          for (const citySlug of ["sydney", "melbourne"] as CitySlug[]) {
-            for (const v of datasetsByCity[citySlug].venues) {
-              const extra = importedMedia[v.id];
-              if (!extra) continue;
-              const key = `${citySlug}:${v.id}`;
-              const cur = next[key] || {};
-              next[key] = {
-                tiktok: extra.tiktok?.length
-                  ? [...extra.tiktok, ...(cur.tiktok || [])]
-                  : cur.tiktok,
-                reel: extra.reel?.length
-                  ? [...extra.reel, ...(cur.reel || [])]
-                  : cur.reel,
-                youtube: extra.youtube?.length
-                  ? [...(cur.youtube || []), ...extra.youtube]
-                  : cur.youtube
-              };
-            }
-          }
-          return next;
-        });
+      const sharedList = params.get("list");
+      const joinCode = params.get("join");
+      if (sharedList) {
+        setSharedListId(sharedList);
+        setTab("lists");
+        if (params.get("watch") === "1") {
+          setAutoWatchSharedList(true);
+        }
+        if (joinCode && joinCode.trim()) {
+          setPendingJoinInvite({
+            listId: sharedList,
+            inviteCode: joinCode.trim()
+          });
+          // Scrub secret invite code from the address bar / browser history immediately
+          params.delete("join");
+          const cleanedQs = params.toString();
+          const nextUrl = cleanedQs
+            ? `${window.location.pathname}?${cleanedQs}`
+            : window.location.pathname;
+          window.history.replaceState(null, "", nextUrl);
+        }
       }
-      const rawSaved = safeReadStorageJson<string[]>("wg_saved");
-      if (Array.isArray(rawSaved)) setLocalSavedIds(new Set(rawSaved));
-      const rawTried = safeReadStorageJson<Record<string, TriedEntry>>("wg_tried");
-      if (rawTried && typeof rawTried === "object") setLocalTried(rawTried);
-      const rawLists = safeReadStorageJson<UserListItem[]>("wg_lists");
-      if (Array.isArray(rawLists)) setLocalLists(rawLists);
-      const rawVotes = safeReadStorageJson<string[]>("wg_votes");
-      if (Array.isArray(rawVotes)) setLocalUpvotedIds(new Set(rawVotes));
-      const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
-      if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
-      const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
-      if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
-      const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>("wg_rsvps");
-      if (rawRsvp && typeof rawRsvp === "object") setLocalRsvpState(rawRsvp);
-      const rawMatches = safeReadStorageJson<TableMatchProfile[]>("wg_matches_v1");
-      if (Array.isArray(rawMatches)) setLocalMatches(rawMatches);
-      const rawMatchStates = safeReadStorageJson<Record<string, TableMatchState>>(
-        "wg_match_states_v1"
-      );
-      if (rawMatchStates && typeof rawMatchStates === "object") {
-        setLocalMatchStates(rawMatchStates);
+      if (typeof Notification !== "undefined") {
+        setNotifPermission(Notification.permission);
+      } else {
+        setNotifPermission("unsupported");
       }
-      const rawUser = safeReadStorageJson<UserProfile>("wg_user");
-      if (rawUser && typeof rawUser === "object") setLocalUser(rawUser);
-      const rawSocials = safeReadStorageJson<SocialLinks>("wg_profile_socials");
-      if (rawSocials && typeof rawSocials === "object") setLocalSocials(rawSocials);
-      const rawVerif = safeReadStorageJson<
-        Record<string, { status: "ok" | "flag"; at: string }>
-      >("wg_verifications_v1");
-      if (rawVerif && typeof rawVerif === "object") setVerifications(rawVerif);
-      const rawPulse = safeReadStorageJson<{ rating: number; note: string }>(
-        "wg_ux_pulse_v1"
-      );
-      if (rawPulse && typeof rawPulse === "object") setUxPulse(rawPulse);
     } catch {
-      // Ignore storage/URL parsing errors
+      // Ignore URL parsing errors
     }
   }, []);
 
-  const persistUserStorage = useCallback(
-    (key: (typeof WG_STORAGE_KEYS)[number], value: unknown) => {
+  const restoreAccountScopedStorage = useCallback(
+    (expectedOwnerId: string) => {
       try {
-        localStorage.setItem(key, JSON.stringify(value));
-        localStorage.setItem("wg_storage_owner", convex?.user?.id ?? "local");
+        const importedMedia = readLocalImportedMedia(expectedOwnerId);
+        if (Object.keys(importedMedia).length > 0) {
+          setMediaOverrides((prev) => {
+            const next = { ...prev };
+            for (const citySlug of ["sydney", "melbourne"] as CitySlug[]) {
+              for (const v of datasetsByCity[citySlug].venues) {
+                const extra = importedMedia[v.id];
+                if (!extra) continue;
+                const key = `${citySlug}:${v.id}`;
+                const cur = next[key] || {};
+                next[key] = {
+                  tiktok: extra.tiktok?.length
+                    ? [...extra.tiktok, ...(cur.tiktok || [])]
+                    : cur.tiktok,
+                  reel: extra.reel?.length
+                    ? [...extra.reel, ...(cur.reel || [])]
+                    : cur.reel,
+                  youtube: extra.youtube?.length
+                    ? [...(cur.youtube || []), ...extra.youtube]
+                    : cur.youtube
+                };
+              }
+            }
+            return next;
+          });
+        }
+        const rawSaved = safeReadStorageJson<string[]>("wg_saved");
+        if (Array.isArray(rawSaved)) setLocalSavedIds(new Set(rawSaved));
+        const rawTried = safeReadStorageJson<Record<string, TriedEntry>>("wg_tried");
+        if (rawTried && typeof rawTried === "object") setLocalTried(rawTried);
+        const rawIntents = safeReadStorageJson<VenueIntentItem[]>("wg_intents");
+        if (Array.isArray(rawIntents)) setLocalIntents(rawIntents);
+        const rawPrompts = safeReadStorageJson<VisitPromptStore>(
+          "wg_visit_prompts"
+        );
+        if (
+          rawPrompts &&
+          typeof rawPrompts === "object" &&
+          Array.isArray(rawPrompts.prompts)
+        ) {
+          setVisitPromptStore(rawPrompts);
+        }
+        const rawAlerts = safeReadStorageJson<boolean>("wg_review_alerts");
+        if (typeof rawAlerts === "boolean") setReviewAlertsEnabled(rawAlerts);
+        const rawDisliked = safeReadStorageJson<string[]>("wg_disliked");
+        if (Array.isArray(rawDisliked)) setDislikedIds(new Set(rawDisliked));
+        const rawTastePrefs = safeReadStorageJson<{
+          dietaryLocks?: string[];
+          maxPrice?: PriceTierLock | null;
+        }>("wg_taste_prefs");
+        if (rawTastePrefs && typeof rawTastePrefs === "object") {
+          if (Array.isArray(rawTastePrefs.dietaryLocks)) {
+            setTasteDietaryLocks(rawTastePrefs.dietaryLocks);
+          }
+          if (
+            rawTastePrefs.maxPrice === "$" ||
+            rawTastePrefs.maxPrice === "$$" ||
+            rawTastePrefs.maxPrice === "$$$" ||
+            rawTastePrefs.maxPrice === "$$$$" ||
+            rawTastePrefs.maxPrice === null
+          ) {
+            setTasteMaxPrice(rawTastePrefs.maxPrice);
+          }
+        }
+        const rawWaits = safeReadStorageJson<
+          Array<{ venueId: string; waitTier: WaitTier; createdAt: number }>
+        >("wg_wait_reports");
+        if (Array.isArray(rawWaits)) setLocalWaitReports(rawWaits);
+        const rawLists = safeReadStorageJson<UserListItem[]>("wg_lists");
+        if (Array.isArray(rawLists)) setLocalLists(rawLists);
+        const rawVotes = safeReadStorageJson<string[]>("wg_votes");
+        if (Array.isArray(rawVotes)) setLocalUpvotedIds(new Set(rawVotes));
+        const rawExports =
+          safeReadStorageJson<Record<string, ListExportStat>>("wg_list_exports");
+        if (rawExports && typeof rawExports === "object") {
+          setLocalListExportStats(rawExports);
+        }
+        const rawExportHistory =
+          safeReadStorageJson<ListExportLogEntry[]>("wg_export_history");
+        if (Array.isArray(rawExportHistory)) {
+          setLocalExportHistory(rawExportHistory);
+        }
+        const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
+        if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
+        const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
+        if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
+        const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>(
+          "wg_rsvps"
+        );
+        if (rawRsvp && typeof rawRsvp === "object") setLocalRsvpState(rawRsvp);
+        const rawMatches = safeReadStorageJson<TableMatchProfile[]>("wg_matches_v1");
+        if (Array.isArray(rawMatches)) setLocalMatches(rawMatches);
+        const rawMatchStates = safeReadStorageJson<Record<string, TableMatchState>>(
+          "wg_match_states_v1"
+        );
+        if (rawMatchStates && typeof rawMatchStates === "object") {
+          setLocalMatchStates(rawMatchStates);
+        }
+        const rawUser = safeReadStorageJson<UserProfile>("wg_user");
+        if (rawUser && typeof rawUser === "object") setLocalUser(rawUser);
+        const rawSocials = safeReadStorageJson<SocialLinks>("wg_profile_socials");
+        if (rawSocials && typeof rawSocials === "object") setLocalSocials(rawSocials);
+        const rawVerif = safeReadStorageJson<
+          Record<string, { status: "ok" | "flag"; at: string }>
+        >("wg_verifications_v1");
+        if (rawVerif && typeof rawVerif === "object") setVerifications(rawVerif);
+        const rawPulse = safeReadStorageJson<{ rating: number; note: string }>(
+          "wg_ux_pulse_v1"
+        );
+        if (rawPulse && typeof rawPulse === "object") setUxPulse(rawPulse);
+        const rawVenueMedia =
+          safeReadStorageJson<Record<string, StoredVenueMediaEntry>>(
+            "wg_venue_media_v1"
+          );
+        if (rawVenueMedia && typeof rawVenueMedia === "object") {
+          const sanitizedMedia: Record<string, StoredVenueMediaEntry> = {};
+          for (const [k, entry] of Object.entries(rawVenueMedia).slice(
+            0,
+            MAX_LOCAL_VENUE_MEDIA_VENUES
+          )) {
+            if (!entry || typeof entry !== "object") continue;
+            const cleanYt = Array.isArray(entry.youtube)
+              ? entry.youtube
+                  .filter(
+                    (x) =>
+                      x &&
+                      typeof x.videoId === "string" &&
+                      isSafeHttpUrl(x.url) &&
+                      isSafeEmbedUrl(x.embedUrl)
+                  )
+                  .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+              : undefined;
+            const cleanTt = Array.isArray(entry.tiktok)
+              ? entry.tiktok
+                  .filter(
+                    (x) =>
+                      x &&
+                      typeof x.videoId === "string" &&
+                      isSafeHttpUrl(x.url) &&
+                      isSafeEmbedUrl(x.embedUrl)
+                  )
+                  .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+              : undefined;
+            const cleanIg = Array.isArray(entry.reel)
+              ? entry.reel
+                  .filter(
+                    (x) =>
+                      x &&
+                      typeof x.shortcode === "string" &&
+                      isSafeHttpUrl(x.url) &&
+                      isSafeEmbedUrl(x.embedUrl)
+                  )
+                  .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+                  .map((x) => ({
+                    ...x,
+                    kind: (x.kind === "post" ? "post" : "reel") as "reel" | "post"
+                  }))
+              : undefined;
+            if (cleanYt?.length || cleanTt?.length || cleanIg?.length) {
+              sanitizedMedia[k] = {
+                ...(cleanYt?.length ? { youtube: cleanYt } : {}),
+                ...(cleanTt?.length ? { tiktok: cleanTt } : {}),
+                ...(cleanIg?.length ? { reel: cleanIg } : {})
+              };
+            }
+          }
+          setLocalVenueMedia(sanitizedMedia);
+        }
       } catch {
         // Ignore storage errors
       }
     },
-    [convex?.user?.id]
+    [datasetsByCity]
+  );
+
+  const persistUserStorage = useCallback(
+    (key: (typeof WG_STORAGE_KEYS)[number], value: unknown) => {
+      try {
+        writeAccountScopedStorage({
+          storage: localStorage,
+          keys: WG_STORAGE_KEYS,
+          key,
+          value,
+          isLive: Boolean(convex?.isLive),
+          authResolved: Boolean(convex?.authResolved),
+          userId: convex?.user?.id ?? null
+        });
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [convex?.isLive, convex?.authResolved, convex?.user?.id]
   );
 
   const handleUpdateProfile = async (updates: {
@@ -828,8 +1496,22 @@ export function SydneyTableApp({
     }
   };
 
+  const prevConvexUserIdRef = useRef<string | null>(null);
+  const clearedForUserIdRef = useRef<string | null>(null);
+
   const clearSessionStorageAndState = useCallback(() => {
+    if (prevConvexUserIdRef.current !== null) {
+      clearedForUserIdRef.current = prevConvexUserIdRef.current;
+    }
     sessionEpochRef.current += 1;
+    if (
+      radarWatchIdRef.current !== null &&
+      typeof navigator !== "undefined" &&
+      navigator.geolocation
+    ) {
+      navigator.geolocation.clearWatch(radarWatchIdRef.current);
+      radarWatchIdRef.current = null;
+    }
     try {
       for (const k of WG_STORAGE_KEYS) {
         localStorage.removeItem(k);
@@ -840,8 +1522,27 @@ export function SydneyTableApp({
     setLocalUser(null);
     setLocalSavedIds(new Set());
     setLocalTried({});
+    setLocalIntents([]);
+    setRadarActive(false);
+    setRadarStatus(null);
+    setRadarCoords(null);
+    setDismissedRadarVenueId(null);
+    setVisitPromptStore(EMPTY_VISIT_PROMPT_STORE);
+    setReviewAlertsEnabled(false);
+    setFocusReviewOnOpen(false);
+    setPromptPresetRating(null);
+    setForYouCrewKey(null);
+    setForYouNewOnly(false);
+    setForYouOpenNow(false);
+    setDislikedIds(new Set());
+    setTasteDietaryLocks([]);
+    setTasteMaxPrice(null);
+    setLocalWaitReports([]);
+    setPendingSharedMeal(null);
     setLocalLists([]);
     setLocalUpvotedIds(new Set());
+    setLocalListExportStats({});
+    setLocalExportHistory([]);
     setCalendarEvents([]);
     setReferralOverrides({ ft: "", ec: "" });
     setLocalRsvpState({});
@@ -849,8 +1550,14 @@ export function SydneyTableApp({
     setUxPulse({ rating: 0, note: "" });
     setUxPulseSavedLabel("");
     setActiveListVenueIds(null);
+    setActiveListCustomPlaces([]);
+    setSharedListId(null);
+    setAutoWatchSharedList(false);
+    setCollabModalListId(null);
+    setExternalEditList(null);
     setUserLocation(null);
     setSelectedVenueId(null);
+    setSelectedCustomVenue(null);
     setHostTargetVenue(null);
     setLocalMeetups([]);
     setLocalSnapshots([]);
@@ -859,46 +1566,160 @@ export function SydneyTableApp({
     setLocalSocials({});
     setLocalCityVotes({ counts: {}, nominations: {} });
     setMediaOverrides({});
+    setLocalVenueMedia({});
     setIncomingShare(null);
     setSubmitSpotPrefill(null);
     setToasts([]);
     setSessionResetKey((k) => k + 1);
   }, [initialMatches]);
 
-  const prevConvexUserIdRef = useRef<string | null>(null);
+  const hydratedOwnerRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!radarActive) {
+      if (
+        radarWatchIdRef.current !== null &&
+        typeof navigator !== "undefined" &&
+        navigator.geolocation
+      ) {
+        navigator.geolocation.clearWatch(radarWatchIdRef.current);
+        radarWatchIdRef.current = null;
+      }
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setRadarStatus("Geolocation is unavailable in this browser.");
+      setRadarActive(false);
+      return;
+    }
+    setRadarStatus("Scanning nearby Sydney spots on-device...");
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        setRadarCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Number.isFinite(pos.coords.accuracy)
+            ? pos.coords.accuracy
+            : null
+        });
+        setRadarStatus("Visit Radar listening on-device (raw GPS stays local).");
+      },
+      (err) => {
+        setRadarStatus(
+          err.code === 1
+            ? "Location permission denied — radar turned off."
+            : "Could not read GPS location right now."
+        );
+        if (err.code === 1) {
+          setRadarActive(false);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
+    radarWatchIdRef.current = watchId;
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      if (radarWatchIdRef.current === watchId) {
+        radarWatchIdRef.current = null;
+      }
+    };
+  }, [radarActive]);
+
+  const toggleRadar = useCallback(() => {
+    setRadarActive((prev) => {
+      if (prev) {
+        setRadarCoords(null);
+        setRadarStatus(null);
+        setDismissedRadarVenueId(null);
+        return false;
+      }
+      return true;
+    });
+  }, []);
+
+  const recordIntent = useCallback(
+    async (venueId: string, intentType: VenueIntentType) => {
+      if (!venueId) return;
+      if (convex?.isLive && convex.user) {
+        void convex.onRecordVenueIntent(venueId, intentType).catch(() => {});
+        return;
+      }
+      const now = Date.now();
+      const label = new Date(now).toLocaleDateString("en-AU", {
+        month: "short",
+        day: "numeric"
+      });
+      setLocalIntents((prev) => {
+        const filtered = prev.filter(
+          (it) => !(it.venueId === venueId && it.intentType === intentType)
+        );
+        const next: VenueIntentItem[] = [
+          {
+            id: `intent-${venueId}-${intentType}`,
+            venueId,
+            intentType,
+            createdAt: now,
+            createdAtLabel: label
+          },
+          ...filtered
+        ].slice(0, 300);
+        persistUserStorage("wg_intents", next);
+        return next;
+      });
+    },
+    [convex, persistUserStorage]
+  );
+
   useEffect(() => {
     const curId = convex?.user?.id ?? null;
-    if (
+    let owner: string | null = null;
+    let hasAnyStoredKey = false;
+    try {
+      owner = localStorage.getItem("wg_storage_owner");
+      hasAnyStoredKey = WG_STORAGE_KEYS.some(
+        (k) => localStorage.getItem(k) !== null
+      );
+    } catch {
+      // Ignore storage errors
+    }
+    const plan = planStorageOwnershipTransition({
+      owner,
+      hasAnyStoredKey,
+      isLive: Boolean(convex?.isLive),
+      authResolved: Boolean(convex?.authResolved),
+      curUserId: curId,
+      prevResolvedUserId: prevConvexUserIdRef.current,
+      hydratedOwner: hydratedOwnerRef.current
+    });
+    if (plan.action === "defer") {
+      return;
+    }
+    const alreadyClearedSignOut =
+      curId === null &&
       prevConvexUserIdRef.current !== null &&
-      prevConvexUserIdRef.current !== curId
-    ) {
-      clearSessionStorageAndState();
-    } else if (curId !== null) {
-      try {
-        const owner = localStorage.getItem("wg_storage_owner");
-        if (owner && owner !== curId) {
-          clearSessionStorageAndState();
-        }
-        localStorage.setItem("wg_storage_owner", curId);
-      } catch {
-        // Ignore storage errors
+      clearedForUserIdRef.current === prevConvexUserIdRef.current;
+    clearedForUserIdRef.current = null;
+    if (plan.clearExisting) {
+      if (!alreadyClearedSignOut) {
+        clearSessionStorageAndState();
       }
-    } else if (convex?.isLive && convex.authResolved) {
+    } else if (plan.action === "restore") {
+      restoreAccountScopedStorage(curId ?? "local");
+    }
+    if (plan.stampOwner !== null) {
       try {
-        const owner = localStorage.getItem("wg_storage_owner");
-        if (owner && owner !== "local") {
-          clearSessionStorageAndState();
-        }
+        localStorage.setItem("wg_storage_owner", plan.stampOwner);
       } catch {
         // Ignore storage errors
       }
     }
-    prevConvexUserIdRef.current = curId;
+    prevConvexUserIdRef.current = plan.nextPrevUserId;
+    hydratedOwnerRef.current = plan.nextHydratedOwner;
   }, [
     convex?.isLive,
     convex?.authResolved,
     convex?.user?.id,
-    clearSessionStorageAndState
+    clearSessionStorageAndState,
+    restoreAccountScopedStorage
   ]);
 
   const persistSaved = (next: Set<string>) => {
@@ -906,9 +1727,158 @@ export function SydneyTableApp({
     persistUserStorage("wg_saved", Array.from(next));
   };
 
+  const handleTrackListExport = useCallback(
+    async (
+      list: UserListItem,
+      format: ListExportFormat,
+      spotCount: number
+    ) => {
+      try {
+        track("export_list_google_maps", {
+          listId: list.id,
+          format,
+          spotCount,
+          isPublic: list.isPublic,
+          isSeed: list.id.startsWith("seed-")
+        });
+      } catch {
+        // Ignore analytics errors
+      }
+
+      const now = Date.now();
+      const label = new Date(now).toLocaleDateString("en-AU", {
+        month: "short",
+        day: "numeric"
+      });
+      const timeLabel = `${new Date(now).toLocaleTimeString("en-AU", {
+        hour: "2-digit",
+        minute: "2-digit"
+      })} · ${label}`;
+
+      setLocalListExportStats((prev) => {
+        const currentCount = Math.max(
+          list.exportCount ?? 0,
+          prev[list.id]?.exportCount ?? 0
+        );
+        const next: Record<string, ListExportStat> = {
+          ...prev,
+          [list.id]: {
+            exportCount: currentCount + 1,
+            lastExportedAt: now,
+            lastExportedLabel: label
+          }
+        };
+        persistUserStorage("wg_list_exports", next);
+        return next;
+      });
+
+      setLocalExportHistory((prev) => {
+        const entry: ListExportLogEntry = {
+          id: `exp-${now}-${Math.random().toString(36).slice(2, 7)}`,
+          listId: list.id,
+          listTitle: list.title,
+          format,
+          spotCount,
+          exportedAt: now,
+          exportedAtLabel: timeLabel
+        };
+        const next = [entry, ...prev].slice(0, 50);
+        persistUserStorage("wg_export_history", next);
+        return next;
+      });
+
+      const isConvexTrackable =
+        Boolean(convex?.isLive) &&
+        list.id !== "saved-want-to-try" &&
+        !list.id.startsWith("list-");
+
+      if (isConvexTrackable && convex) {
+        if (!sessionExportKeyRef.current) {
+          sessionExportKeyRef.current =
+            typeof crypto !== "undefined" &&
+            typeof crypto.randomUUID === "function"
+              ? crypto.randomUUID()
+              : `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        }
+        try {
+          const res = await convex.onRecordListExport({
+            listKey: list.id,
+            format,
+            clientSessionKey: sessionExportKeyRef.current
+          });
+          if (res && res.exportCount > 0) {
+            setLocalListExportStats((prev) => {
+              const next: Record<string, ListExportStat> = {
+                ...prev,
+                [list.id]: {
+                  exportCount: Math.max(
+                    res.exportCount,
+                    prev[list.id]?.exportCount ?? 0
+                  ),
+                  lastExportedAt: res.lastExportedAt ?? now,
+                  lastExportedLabel: label
+                }
+              };
+              persistUserStorage("wg_list_exports", next);
+              return next;
+            });
+          }
+        } catch {
+          // Non-fatal: local + analytics tracking already persisted
+        }
+      }
+
+      pushToast(`Exported "${list.title}" to Google Maps`);
+    },
+    [convex, persistUserStorage, pushToast]
+  );
+
+  const handleShareList = useCallback(
+    async (list: UserListItem) => {
+      if (typeof window === "undefined") return;
+      const shareUrl = `${window.location.origin}/?list=${encodeURIComponent(list.id)}`;
+      const spotCount =
+        list.venueIds.length + (list.customPlaces?.length ?? 0);
+      try {
+        track("share_list_link", {
+          listId: list.id,
+          isSeed: list.id.startsWith("seed-"),
+          spotCount
+        });
+      } catch {
+        // Ignore analytics errors
+      }
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: list.title,
+            text: `${list.title} — ${spotCount} curated Sydney dining spots`,
+            url: shareUrl
+          });
+          pushToast("Shared list link");
+          return;
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        pushToast("Copied shareable list link");
+      } catch {
+        pushToast(`Share link: ${shareUrl}`);
+      }
+    },
+    [pushToast]
+  );
+
   const toggleSave = async (venueId: string) => {
     const venueName = venues.find((v) => v.id === venueId)?.name || "venue";
     const wasSaved = savedIds.has(venueId);
+    if (!wasSaved) {
+      void recordIntent(venueId, "saved");
+    }
     if (convex?.isLive && convex.user) {
       await convex.onToggleSave(venueId);
       pushToast(wasSaved ? `Removed ${venueName}` : `Saved ${venueName}`);
@@ -932,37 +1902,265 @@ export function SydneyTableApp({
     venueId: string;
     rating: number;
     note: string;
+    photoFile?: File | null;
+    clearPhoto?: boolean;
     remove?: boolean;
-  }) => {
+    wouldReturn?: WouldReturnChoice;
+    companions?: string[];
+    dishes?: string[];
+    waitTier?: WaitTier;
+    logNewVisit?: boolean;
+    visitSource?: VisitSource;
+    gpsVerified?: boolean;
+    distanceMeters?: number;
+  }): Promise<void> => {
     const venueName =
       venues.find((v) => v.id === entry.venueId)?.name || "venue";
-    if (convex?.isLive && convex.user) {
-      await convex.onUpsertTried(entry);
-      pushToast(
-        entry.remove ? `Removed ${venueName}` : `Marked ${venueName} tried`
-      );
-      return;
+    const existing = triedMap[entry.venueId];
+    const conversionMeta = !entry.remove
+      ? resolveVisitConversion(entry.venueId, allIntents)
+      : {};
+    const resolvedCompanions =
+      entry.companions !== undefined
+        ? sanitizeCompanionsClient(entry.companions)
+        : existing?.companions;
+    const resolvedDishes =
+      entry.dishes !== undefined
+        ? sanitizeDishesClient(entry.dishes)
+        : existing?.dishes;
+    const resolvedWaitTier = entry.waitTier;
+    const resolvedLastWaitTier = resolvedWaitTier ?? existing?.lastWaitTier;
+    const resolvedWouldReturn = entry.wouldReturn ?? existing?.wouldReturn;
+    const resolvedGpsVerified = Boolean(
+      entry.gpsVerified || existing?.gpsVerified
+    );
+    const resolvedDistance = entry.distanceMeters ?? existing?.distanceMeters;
+    const resolvedConvertedFromIntent =
+      existing?.convertedFromIntent ?? conversionMeta.convertedFromIntent;
+    const resolvedSwitchedFromVenueId = resolvedConvertedFromIntent
+      ? undefined
+      : (existing?.switchedFromVenueId ?? conversionMeta.switchedFromVenueId);
+
+    if (!entry.remove && resolvedWaitTier) {
+      const nowWait = Date.now();
+      const nextWaits = [
+        { venueId: entry.venueId, waitTier: resolvedWaitTier, createdAt: nowWait },
+        ...localWaitReports.filter(
+          (w) => nowWait - w.createdAt <= 3 * 60 * 60 * 1000
+        )
+      ].slice(0, 100);
+      setLocalWaitReports(nextWaits);
+      persistUserStorage("wg_wait_reports", nextWaits);
     }
+
+    if (convex?.isLive && convex.user) {
+      try {
+        let photoStorageId: string | undefined;
+        if (!entry.remove && entry.photoFile) {
+          const prepared = await prepareReviewPhoto(entry.photoFile, {
+            maxDimension: 1200,
+            quality: 0.82,
+            maxBytes: 1_500_000
+          });
+          const uploadUrl = await convex.onGenerateReviewPhotoUploadUrl();
+          const uploadResp = await fetch(uploadUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": prepared.blob.type || "image/jpeg"
+            },
+            body: prepared.blob
+          });
+          if (!uploadResp.ok) {
+            throw new Error("Could not upload review photo. Please try again.");
+          }
+          const uploadJson = (await uploadResp.json()) as {
+            storageId?: string;
+          };
+          if (!uploadJson?.storageId) {
+            throw new Error("Upload completed without a storage ID.");
+          }
+          photoStorageId = uploadJson.storageId;
+        }
+        await convex.onUpsertTried({
+          venueId: entry.venueId,
+          rating: entry.rating,
+          note: entry.note,
+          photoStorageId,
+          clearPhoto: entry.clearPhoto,
+          remove: entry.remove,
+          ...(entry.remove
+            ? {}
+            : {
+                wouldReturn: resolvedWouldReturn,
+                companions: resolvedCompanions,
+                dishes: resolvedDishes,
+                ...(resolvedWaitTier ? { waitTier: resolvedWaitTier } : {}),
+                ...(entry.logNewVisit ? { logNewVisit: true } : {}),
+                visitSource:
+                  entry.visitSource ??
+                  existing?.visitSource ??
+                  (resolvedConvertedFromIntent
+                    ? "converted_intent"
+                    : resolvedGpsVerified
+                      ? "gps_checkin"
+                      : "manual"),
+                gpsVerified: resolvedGpsVerified || undefined,
+                distanceMeters: resolvedDistance,
+                convertedFromIntent: resolvedConvertedFromIntent,
+                switchedFromVenueId: resolvedSwitchedFromVenueId
+              })
+        });
+        pushToast(
+          entry.remove
+            ? `Removed review for ${venueName}`
+            : resolvedGpsVerified
+              ? `GPS-verified visit & review saved for ${venueName}`
+              : `Published review for ${venueName}`
+        );
+        return;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : `Could not save review for ${venueName}`;
+        pushToast(msg);
+        throw err;
+      }
+    }
+
     const epoch = sessionEpochRef.current;
     const prev = localTried[entry.venueId];
     const next = { ...localTried };
     if (entry.remove) {
       delete next[entry.venueId];
     } else {
+      let nextPhotoUrl = entry.clearPhoto ? undefined : prev?.photoUrl;
+      if (entry.photoFile) {
+        try {
+          const prepared = await prepareReviewPhoto(entry.photoFile, {
+            maxDimension: 640,
+            quality: 0.72,
+            maxBytes: 100_000
+          });
+          nextPhotoUrl = prepared.dataUrl;
+        } catch (err) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Could not process selected photo.";
+          pushToast(msg);
+          throw err;
+        }
+      }
+      const now = Date.now();
+      const nowLabel = new Date(now).toLocaleDateString("en-AU", {
+        month: "short",
+        day: "numeric"
+      });
+      const visitEntry = {
+        visitedAt: now,
+        visitedAtLabel: nowLabel,
+        rating: entry.rating,
+        ...(entry.note ? { note: entry.note } : {}),
+        ...(resolvedCompanions && resolvedCompanions.length > 0
+          ? { companions: resolvedCompanions }
+          : {}),
+        ...(resolvedDishes && resolvedDishes.length > 0
+          ? { dishes: resolvedDishes }
+          : {}),
+        ...(resolvedWaitTier ? { waitTier: resolvedWaitTier } : {}),
+        ...(resolvedGpsVerified ? { gpsVerified: true } : {})
+      };
+      const prevHistory = prev?.visitHistory ?? (prev ? [{
+        visitedAt: prev.triedAt || now,
+        visitedAtLabel: prev.triedAtLabel || nowLabel,
+        rating: prev.rating,
+        ...(prev.note ? { note: prev.note } : {}),
+        ...(prev.companions?.length ? { companions: prev.companions } : {}),
+        ...(prev.dishes?.length ? { dishes: prev.dishes } : {}),
+        ...(prev.lastWaitTier ? { waitTier: prev.lastWaitTier } : {}),
+        ...(prev.gpsVerified ? { gpsVerified: true } : {})
+      }] : []);
+      const visitCount = !prev
+        ? 1
+        : entry.logNewVisit
+          ? (prev.visitCount ?? 1) + 1
+          : (prev.visitCount ?? 1);
+      const visitHistory = !prev
+        ? [visitEntry]
+        : entry.logNewVisit
+          ? [visitEntry, ...prevHistory].slice(0, 20)
+          : [visitEntry, ...prevHistory.slice(1)].slice(0, 20);
+
       next[entry.venueId] = {
         venueId: entry.venueId,
         rating: entry.rating,
         note: entry.note,
-        triedAtLabel: new Date().toLocaleDateString("en-AU", {
-          month: "short",
-          day: "numeric"
-        })
+        ...(nextPhotoUrl ? { photoUrl: nextPhotoUrl } : {}),
+        ...(resolvedWouldReturn ? { wouldReturn: resolvedWouldReturn } : {}),
+        ...(resolvedCompanions && resolvedCompanions.length > 0
+          ? { companions: resolvedCompanions }
+          : {}),
+        ...(resolvedDishes && resolvedDishes.length > 0
+          ? { dishes: resolvedDishes }
+          : {}),
+        visitCount,
+        visitHistory,
+        ...(resolvedLastWaitTier ? { lastWaitTier: resolvedLastWaitTier } : {}),
+        visitSource:
+          entry.visitSource ??
+          prev?.visitSource ??
+          (resolvedConvertedFromIntent
+            ? "converted_intent"
+            : resolvedGpsVerified
+              ? "gps_checkin"
+              : "manual"),
+        ...(resolvedGpsVerified ? { gpsVerified: true } : {}),
+        ...(resolvedDistance !== undefined
+          ? { distanceMeters: resolvedDistance }
+          : {}),
+        ...(resolvedConvertedFromIntent
+          ? { convertedFromIntent: resolvedConvertedFromIntent }
+          : {}),
+        ...(resolvedSwitchedFromVenueId
+          ? { switchedFromVenueId: resolvedSwitchedFromVenueId }
+          : {}),
+        triedAt: now,
+        triedAtLabel: nowLabel
       };
     }
+
+    if (convex?.isLive && !convex.authResolved) {
+      const msg =
+        "Still checking your sign-in status — please try again in a moment.";
+      pushToast(msg);
+      throw new Error(msg);
+    }
+
+    try {
+      writeAccountScopedStorage({
+        storage: localStorage,
+        keys: WG_STORAGE_KEYS,
+        key: "wg_tried",
+        value: next,
+        isLive: Boolean(convex?.isLive),
+        authResolved: Boolean(convex?.authResolved),
+        userId: convex?.user?.id ?? null
+      });
+    } catch {
+      const msg =
+        "Device storage is full — try removing an old photo or signing in to sync to cloud.";
+      pushToast(msg);
+      throw new Error(msg);
+    }
+
     setLocalTried(next);
-    persistUserStorage("wg_tried", next);
     pushToast(
-      entry.remove ? `Unmarked ${venueName}` : `Marked ${venueName} tried`,
+      entry.remove
+        ? `Unmarked ${venueName}`
+        : convex?.isLive
+          ? `Saved preview for ${venueName} (sign in to publish live)`
+          : `Saved review for ${venueName}`,
       () => {
         if (epoch !== sessionEpochRef.current) return;
         const revert = { ...next };
@@ -975,11 +2173,175 @@ export function SydneyTableApp({
   };
 
   const quickToggleTried = (venueId: string) => {
-    if (triedMap[venueId]) {
-      saveTried({ venueId, rating: 5, note: "", remove: true });
+    const existing = triedMap[venueId];
+    if (existing) {
+      if (existing.note.trim() || existing.photoUrl) {
+        setSelectedVenueId(venueId);
+        pushToast("Opened your review so you don't lose your comment or photo");
+        return;
+      }
+      void saveTried({ venueId, rating: 5, note: "", remove: true }).catch(
+        () => {}
+      );
     } else {
-      saveTried({ venueId, rating: 5, note: "" });
+      void saveTried({ venueId, rating: 5, note: "" }).catch(() => {});
     }
+  };
+
+  const quickUpdateTried = async (args: {
+    venueId: string;
+    wouldReturn?: WouldReturnChoice;
+    companions?: string[];
+  }) => {
+    const existing = triedMap[args.venueId];
+    if (!existing) return;
+    await saveTried({
+      venueId: args.venueId,
+      rating: existing.rating,
+      note: existing.note,
+      wouldReturn: args.wouldReturn ?? existing.wouldReturn,
+      companions: args.companions ?? existing.companions,
+      visitSource: existing.visitSource,
+      gpsVerified: existing.gpsVerified,
+      distanceMeters: existing.distanceMeters
+    }).catch(() => {});
+  };
+
+  const quickCheckIn = async (
+    venue: Venue,
+    distanceMeters?: number,
+    gpsVerified?: boolean
+  ) => {
+    const existing = triedMap[venue.id];
+    await saveTried({
+      venueId: venue.id,
+      rating: existing?.rating ?? 5,
+      note: existing?.note ?? "",
+      wouldReturn: existing?.wouldReturn,
+      companions: existing?.companions,
+      visitSource: gpsVerified ? "gps_radar" : "manual",
+      gpsVerified,
+      distanceMeters
+    }).catch(() => {});
+  };
+
+  const handleCreateCustomList = async ({
+    title,
+    description,
+    venueIds,
+    customPlaces = [],
+    attachedVideos = [],
+    isPublic,
+    collaborative = false
+  }: {
+    title: string;
+    description: string;
+    venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
+    isPublic: boolean;
+    collaborative?: boolean;
+  }): Promise<boolean> => {
+    const authorName = user?.displayName || `${cfg.name} Diner`;
+    const authorHandle = user?.handle || "@diner";
+    if (convex?.isLive) {
+      if (!convex.user) {
+        setAuthOpen(true);
+        pushToast("Sign in to publish live to wheresgood.food");
+        return false;
+      }
+      try {
+        await convex.onCreateList({
+          title,
+          description,
+          authorName,
+          authorHandle,
+          venueIds,
+          ...(customPlaces.length > 0 ? { customPlaces } : {}),
+          ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
+          isPublic,
+          collaborative
+        });
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : "Could not save list");
+        return false;
+      }
+    } else {
+      const next: UserListItem = {
+        id: `list-${Date.now()}`,
+        title,
+        description,
+        authorName,
+        authorHandle,
+        venueIds,
+        ...(customPlaces.length > 0 ? { customPlaces } : {}),
+        ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
+        isPublic,
+        isOwner: true,
+        canEdit: true,
+        collaborative,
+        ...(collaborative ? { inviteCode: generateLocalInviteHex() } : {}),
+        upvotes: 1,
+        upvotedByMe: true,
+        createdAt: Date.now(),
+        createdAtLabel: "Just now"
+      };
+      const updated = [next, ...localLists];
+      setLocalLists(updated);
+      persistUserStorage("wg_lists", updated);
+    }
+    pushToast(isPublic ? `Published "${title}"` : `Saved list "${title}"`);
+    return true;
+  };
+
+  const handleToggleVenueInList = async (listId: string, venueId: string) => {
+    const venueName = venues.find((v) => v.id === venueId)?.name || "spot";
+    if (convex?.isLive) {
+      if (!convex.user) {
+        setAuthOpen(true);
+        pushToast("Sign in to edit your live lists");
+        return;
+      }
+      try {
+        const res = await convex.onToggleVenueInList(listId, venueId);
+        pushToast(
+          res.added
+            ? `Added ${venueName} to list`
+            : `Removed ${venueName} from list`
+        );
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : "Could not update list");
+      }
+      return;
+    }
+    const target = localLists.find((l) => l.id === listId);
+    if (!target) {
+      pushToast("Only lists you created can be edited.");
+      return;
+    }
+    const exists = target.venueIds.includes(venueId);
+    if (!exists && target.venueIds.length >= 100) {
+      pushToast("Each list can hold up to 100 restaurants.");
+      return;
+    }
+    const updated = localLists.map((l) =>
+      l.id === listId
+        ? {
+            ...l,
+            isOwner: true,
+            venueIds: exists
+              ? l.venueIds.filter((id) => id !== venueId)
+              : [...l.venueIds, venueId]
+          }
+        : l
+    );
+    setLocalLists(updated);
+    persistUserStorage("wg_lists", updated);
+    pushToast(
+      exists
+        ? `Removed ${venueName} from "${target.title}"`
+        : `Added ${venueName} to "${target.title}"`
+    );
   };
 
   const toggleRsvp = async (
@@ -1036,8 +2398,10 @@ export function SydneyTableApp({
       if (normalized === activeCity) return;
       setActiveCity(normalized);
       setSelectedVenueId(null);
+      setSelectedCustomVenue(null);
       setHostTargetVenue(null);
       setActiveListVenueIds(null);
+      setActiveListCustomPlaces([]);
       setRoulettePickId(null);
       setUserLocation(null);
       setAzLetter("All");
@@ -1067,49 +2431,193 @@ export function SydneyTableApp({
 
   const attachMediaToVenue = (
     venueId: string,
-    payload: {
-      tiktok?: VenueTikTokVideo;
-      reel?: VenueInstagramReel;
-      youtube?: VenueYouTubeVideo[];
-    },
-    targetCity?: CitySlug
+    payload: VenueMediaAttachPayload,
+    targetCityOrOptions?:
+      | CitySlug
+      | { targetCity?: CitySlug; persist?: boolean }
   ) => {
+    const targetCity =
+      typeof targetCityOrOptions === "string"
+        ? targetCityOrOptions
+        : targetCityOrOptions?.targetCity;
+    const persist =
+      typeof targetCityOrOptions === "object" &&
+      targetCityOrOptions?.persist === false
+        ? false
+        : true;
     const resolvedCity =
       targetCity ||
       allMultiCityVenues.find((v) => v.id === venueId)?.city ||
       activeCity;
     const key = `${resolvedCity}:${venueId}`;
-    setMediaOverrides((prev) => {
-      const cur = prev[key] || {};
+    const incomingTt = [
+      ...(payload.tiktok ? [payload.tiktok] : []),
+      ...(payload.tiktoks || [])
+    ].filter((x) => isSafeHttpUrl(x.url) && isSafeEmbedUrl(x.embedUrl));
+    const incomingIg = [
+      ...(payload.reel ? [payload.reel] : []),
+      ...(payload.reels || [])
+    ]
+      .filter((x) => isSafeHttpUrl(x.url) && isSafeEmbedUrl(x.embedUrl))
+      .map((x) => ({
+        ...x,
+        kind: (x.kind === "post" ? "post" : "reel") as "reel" | "post"
+      }));
+    const incomingYt = (payload.youtube || []).filter(
+      (x) => isSafeHttpUrl(x.url) && isSafeEmbedUrl(x.embedUrl)
+    );
+
+    if (!incomingTt.length && !incomingIg.length && !incomingYt.length) return;
+
+    const mergeEntry = (cur: StoredVenueMediaEntry): StoredVenueMediaEntry => ({
+      youtube: incomingYt.length
+        ? [...(cur.youtube || []), ...incomingYt]
+            .filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.videoId === item.videoId) === index
+            )
+            .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+        : cur.youtube,
+      tiktok: incomingTt.length
+        ? [...incomingTt, ...(cur.tiktok || [])]
+            .filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.videoId === item.videoId) === index
+            )
+            .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+        : cur.tiktok,
+      reel: incomingIg.length
+        ? [...incomingIg, ...(cur.reel || [])]
+            .filter(
+              (item, index, arr) =>
+                arr.findIndex((x) => x.shortcode === item.shortcode) === index
+            )
+            .slice(0, MAX_LOCAL_VENUE_MEDIA_ITEMS)
+        : cur.reel
+    });
+
+    setMediaOverrides((prev) => ({
+      ...prev,
+      [key]: mergeEntry(prev[key] || {})
+    }));
+
+    if (!persist) return;
+
+    const existingVenue =
+      venues.find((v) => v.id === venueId) ||
+      allMultiCityVenues.find((v) => v.id === venueId);
+    const existingTtIds = new Set(
+      (existingVenue?.tiktok_videos || []).map((x) => x.videoId)
+    );
+    const existingIgCodes = new Set(
+      (existingVenue?.instagram_reels || []).map((x) => x.shortcode)
+    );
+    const existingYtIds = new Set(
+      (existingVenue?.youtube_videos || []).map((x) => x.videoId)
+    );
+    const deltaTt = incomingTt.filter((x) => !existingTtIds.has(x.videoId));
+    const deltaIg = incomingIg.filter((x) => !existingIgCodes.has(x.shortcode));
+    const deltaYt = incomingYt.filter((x) => !existingYtIds.has(x.videoId));
+
+    setLocalVenueMedia((prev) => {
+      const merged = mergeEntry(prev[key] || prev[venueId] || {});
+      const { [key]: _dropKey, [venueId]: _dropRaw, ...rest } = prev;
+      const entries = Object.entries(rest).slice(
+        -(MAX_LOCAL_VENUE_MEDIA_VENUES - 1)
+      );
+      const nextMap: Record<string, StoredVenueMediaEntry> = {
+        ...Object.fromEntries(entries),
+        [key]: merged
+      };
+      persistUserStorage("wg_venue_media_v1", nextMap);
+      return nextMap;
+    });
+
+    if (
+      convex?.isLive &&
+      convex.user &&
+      (deltaTt.length || deltaIg.length || deltaYt.length)
+    ) {
+      void convex
+        .onAttachMedia(venueId, {
+          ...(deltaTt.length ? { tiktoks: deltaTt } : {}),
+          ...(deltaIg.length ? { reels: deltaIg } : {}),
+          ...(deltaYt.length ? { youtube: deltaYt } : {})
+        })
+        .catch(() => {
+          // Non-fatal persistence error; local preview already applied
+        });
+    }
+  };
+
+  const handleAttachVenueYoutube = useCallback(
+    (venueId: string, videos: VenueYouTubeVideo[]) => {
+      attachMediaToVenue(venueId, { youtube: videos });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeCity, allMultiCityVenues]
+  );
+
+  const handleAcceptJoinInvite = useCallback(async () => {
+    if (!pendingJoinInvite) return;
+    if (convex?.isLive && !pendingJoinInvite.listId.startsWith("list-")) {
+      if (!convex.user) {
+        setAuthOpen(true);
+        pushToast("Sign in to join this collaborative list as co-editor");
+        return;
+      }
+      try {
+        const res = await convex.onJoinCollaborativeList(pendingJoinInvite);
+        setSharedListId(pendingJoinInvite.listId);
+        setPendingJoinInvite(null);
+        pushToast(
+          res.alreadyOwner
+            ? `You own "${res.listTitle || "this list"}"`
+            : res.alreadyMember
+              ? `Already a co-editor on "${res.listTitle || "this list"}"`
+              : `Joined "${res.listTitle || "collaborative list"}" as co-editor!`
+        );
+      } catch (err) {
+        pushToast(
+          err instanceof Error
+            ? err.message
+            : "Invalid or expired collaborative invite link"
+        );
+      }
+      return;
+    }
+
+    // Local demo mode fallback
+    const updated = localLists.map((item) => {
+      if (item.id !== pendingJoinInvite.listId) return item;
+      const existingCollabs = item.collaborators ?? [];
+      const meHandle = user?.handle || "@diner";
+      const alreadyIn = existingCollabs.some(
+        (c) => c.handle.toLowerCase() === meHandle.toLowerCase()
+      );
       return {
-        ...prev,
-        [key]: {
-          youtube: payload.youtube
-            ? [...(cur.youtube || []), ...payload.youtube].filter(
-                (item, index, arr) =>
-                  arr.findIndex((x) => x.videoId === item.videoId) === index
-              )
-            : cur.youtube,
-          tiktok: payload.tiktok
-            ? [
-                payload.tiktok,
-                ...(cur.tiktok || []).filter(
-                  (x) => x.videoId !== payload.tiktok?.videoId
-                )
-              ]
-            : cur.tiktok,
-          reel: payload.reel
-            ? [
-                payload.reel,
-                ...(cur.reel || []).filter(
-                  (x) => x.shortcode !== payload.reel?.shortcode
-                )
-              ]
-            : cur.reel
-        }
+        ...item,
+        collaborative: true,
+        isCollaborator: true,
+        canEdit: true,
+        collaborators: alreadyIn
+          ? existingCollabs
+          : [
+              ...existingCollabs,
+              {
+                handle: meHandle,
+                displayName: user?.displayName || `${cfg.name} Diner`,
+                role: "editor" as const,
+                joinedAtLabel: "Just now"
+              }
+            ]
       };
     });
-  };
+    setLocalLists(updated);
+    persistUserStorage("wg_lists", updated);
+    setPendingJoinInvite(null);
+    pushToast("Joined collaborative list as co-editor (local preview)");
+  }, [pendingJoinInvite, convex, localLists, user, cfg.name, persistUserStorage, pushToast]);
 
   const cuisines = useMemo(() => {
     const set = new Set<string>();
@@ -1140,11 +2648,39 @@ export function SydneyTableApp({
 
   const distanceOrigin = userLocation || cfg.center;
 
+  const activeListCustomVenues = useMemo<Venue[]>(() => {
+    if (!activeListVenueIds || activeListCustomPlaces.length === 0) return [];
+    const existingIds = new Set(venues.map((v) => v.id));
+    return activeListCustomPlaces
+      .filter(
+        (p) =>
+          typeof p.lat === "number" &&
+          typeof p.lng === "number" &&
+          Number.isFinite(p.lat) &&
+          Number.isFinite(p.lng) &&
+          !existingIds.has(p.id)
+      )
+      .map((p, idx) => customPlaceToVenue(p, idx, activeListAuthorName));
+  }, [
+    activeListVenueIds,
+    activeListCustomPlaces,
+    activeListAuthorName,
+    venues
+  ]);
+
   const filteredVenues = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
-    return venues.filter((v) => {
+    const pool =
+      activeListVenueIds && activeListCustomVenues.length > 0
+        ? [...venues, ...activeListCustomVenues]
+        : venues;
+    return pool.filter((v) => {
       if (v.tier === "hq") return tab === "map";
-      if (activeListVenueIds && !activeListVenueIds.includes(v.id)) {
+      if (
+        activeListVenueIds &&
+        v.tier !== "custom" &&
+        !activeListVenueIds.includes(v.id)
+      ) {
         return false;
       }
       if (filters.openOnly && v.business_status === "CLOSED_PERMANENTLY") {
@@ -1164,7 +2700,7 @@ export function SydneyTableApp({
       }
       if (
         filters.benchTier !== "all" &&
-        computeBench(v).tier !== filters.benchTier
+        computeBench(v, reviewStatsByVenue[v.id]).tier !== filters.benchTier
       ) {
         return false;
       }
@@ -1237,8 +2773,10 @@ export function SydneyTableApp({
     savedIds,
     triedMap,
     activeListVenueIds,
+    activeListCustomVenues,
     tab,
-    distanceOrigin
+    distanceOrigin,
+    reviewStatsByVenue
   ]);
 
   const selectedVenue = useMemo(
@@ -1246,10 +2784,495 @@ export function SydneyTableApp({
     [venues, selectedVenueId]
   );
 
+  const selectedVenueUserReviews = useMemo<UserVenueReview[]>(() => {
+    if (!selectedVenue) return [];
+    const liveItems =
+      convex?.isLive &&
+      convex.liveVenueReviews.venueId === selectedVenue.id
+        ? convex.liveVenueReviews.items
+        : [];
+    if (convex?.isLive && convex.user) {
+      return liveItems;
+    }
+    const localEntry = localTried[selectedVenue.id];
+    if (!localEntry) return liveItems;
+    const localReview: UserVenueReview = {
+      id: `local-${selectedVenue.id}`,
+      venueId: selectedVenue.id,
+      authorName: user?.displayName || "You",
+      authorHandle: user?.handle || "@you",
+      rating: localEntry.rating,
+      comment: localEntry.note,
+      photoUrl: localEntry.photoUrl,
+      ...(localEntry.wouldReturn ? { wouldReturn: localEntry.wouldReturn } : {}),
+      ...(localEntry.dishes && localEntry.dishes.length > 0
+        ? { dishes: localEntry.dishes }
+        : {}),
+      triedAt: localEntry.triedAt ?? Date.now(),
+      triedAtLabel: localEntry.triedAtLabel || "Just now",
+      isMine: true,
+      isLocal: true
+    };
+    return [localReview, ...liveItems];
+  }, [
+    selectedVenue,
+    convex?.isLive,
+    convex?.user,
+    convex?.liveVenueReviews,
+    localTried,
+    user
+  ]);
+
   const nonHqVenues = useMemo(
     () => venues.filter((v) => v.tier !== "hq" && v.tier !== "precinct"),
     [venues]
   );
+
+  const nearbyRadarMatch = useMemo(() => {
+    if (!radarActive || !radarCoords) return null;
+    return detectNearbyVenue(
+      radarCoords.lat,
+      radarCoords.lng,
+      radarCoords.accuracy,
+      nonHqVenues
+    );
+  }, [radarActive, radarCoords, nonHqVenues]);
+
+  const nearestRadarCandidates = useMemo(() => {
+    if (!radarActive || !radarCoords) return [];
+    return findNearestVenues(radarCoords.lat, radarCoords.lng, nonHqVenues, 5);
+  }, [radarActive, radarCoords, nonHqVenues]);
+
+  const liveWaitByVenue = useMemo<Record<string, LiveWaitSummary>>(() => {
+    const localAgg = aggregateLiveWaitReports(localWaitReports, promptTick);
+    if (!convex?.isLive) return localAgg;
+    return {
+      ...localAgg,
+      ...convex.liveWaitByVenue
+    };
+  }, [convex?.isLive, convex?.liveWaitByVenue, localWaitReports, promptTick]);
+
+  const tasteProfile = useMemo(
+    () =>
+      buildTasteProfile({
+        venues,
+        triedMap,
+        savedIds,
+        userLists: allLists,
+        intents: allIntents,
+        dislikedIds
+      }),
+    [venues, triedMap, savedIds, allLists, allIntents, dislikedIds]
+  );
+
+  const sydneyHourNow = getCityClock(activeCity).hourFloat;
+  const sydneyMealWindow = useMemo(
+    () => getSydneyMealWindow(sydneyHourNow),
+    [sydneyHourNow]
+  );
+
+  const forYouRecommendations = useMemo(
+    () =>
+      recommendVenues({
+        venues,
+        profile: tasteProfile,
+        triedMap,
+        savedIds,
+        benchScoreFn: (v) => computeBench(v, reviewStatsByVenue[v.id]).score,
+        isOpenNowFn: (v) => getCityOpenStatus(v).isOpenNow,
+        crewKey: forYouCrewKey,
+        dislikedIds,
+        dietaryLocks: tasteDietaryLocks,
+        maxPriceTier: tasteMaxPrice,
+        sydneyHour: sydneyHourNow,
+        excludeSaved: forYouNewOnly,
+        openNowOnly: forYouOpenNow,
+        limit: 12
+      }),
+    [
+      venues,
+      tasteProfile,
+      triedMap,
+      savedIds,
+      reviewStatsByVenue,
+      forYouCrewKey,
+      dislikedIds,
+      tasteDietaryLocks,
+      tasteMaxPrice,
+      sydneyHourNow,
+      forYouNewOnly,
+      forYouOpenNow
+    ]
+  );
+
+  const handleDislikeVenue = useCallback(
+    (venueId: string) => {
+      const venueName = venues.find((v) => v.id === venueId)?.name || "spot";
+      const epoch = sessionEpochRef.current;
+      setDislikedIds((prev) => {
+        const next = new Set(prev);
+        next.add(venueId);
+        persistUserStorage("wg_disliked", Array.from(next));
+        pushToast(`Hid ${venueName} from For You`, () => {
+          if (epoch !== sessionEpochRef.current) return;
+          setDislikedIds((cur) => {
+            const reverted = new Set(cur);
+            reverted.delete(venueId);
+            persistUserStorage("wg_disliked", Array.from(reverted));
+            return reverted;
+          });
+        });
+        return next;
+      });
+    },
+    [venues, persistUserStorage, pushToast]
+  );
+
+  const handleResetDisliked = useCallback(() => {
+    setDislikedIds(new Set());
+    persistUserStorage("wg_disliked", []);
+    pushToast("Restored hidden venues in For You");
+  }, [persistUserStorage, pushToast]);
+
+  const toggleTasteDietaryLock = useCallback(
+    (tag: string) => {
+      setTasteDietaryLocks((prev) => {
+        const next = prev.includes(tag)
+          ? prev.filter((t) => t !== tag)
+          : [...prev, tag];
+        persistUserStorage("wg_taste_prefs", {
+          dietaryLocks: next,
+          maxPrice: tasteMaxPrice
+        });
+        return next;
+      });
+    },
+    [persistUserStorage, tasteMaxPrice]
+  );
+
+  const selectTasteMaxPrice = useCallback(
+    (price: PriceTierLock | null) => {
+      setTasteMaxPrice((prev) => {
+        const next = prev === price ? null : price;
+        persistUserStorage("wg_taste_prefs", {
+          dietaryLocks: tasteDietaryLocks,
+          maxPrice: next
+        });
+        return next;
+      });
+    },
+    [persistUserStorage, tasteDietaryLocks]
+  );
+
+  const forYouMap = useMemo(
+    () => new Map(forYouRecommendations.map((r) => [r.venue.id, r])),
+    [forYouRecommendations]
+  );
+
+  const selectedVenueSimilar = useMemo(
+    () =>
+      selectedVenue
+        ? findSimilarVenues(
+            selectedVenue,
+            venues,
+            (v) => computeBench(v, reviewStatsByVenue[v.id]).score,
+            3
+          )
+        : [],
+    [selectedVenue, venues, reviewStatsByVenue]
+  );
+
+  // Google Maps-style post-visit review prompts + opt-in browser notifications
+  useEffect(() => {
+    setVisitPromptStore((prev) => {
+      const next = reconcileVisitPrompts(prev, {
+        venues: nonHqVenues,
+        triedMap,
+        intents: allIntents,
+        radarCoords,
+        radarMatch: nearbyRadarMatch,
+        nowMs: Date.now()
+      });
+      if (
+        JSON.stringify(prev.activeDwell) === JSON.stringify(next.activeDwell) &&
+        JSON.stringify(prev.prompts) === JSON.stringify(next.prompts)
+      ) {
+        return prev;
+      }
+      persistUserStorage("wg_visit_prompts", next);
+      return next;
+    });
+  }, [
+    nonHqVenues,
+    triedMap,
+    allIntents,
+    radarCoords,
+    nearbyRadarMatch,
+    promptTick,
+    persistUserStorage
+  ]);
+
+  useEffect(() => {
+    const refresh = () => setPromptTick(Date.now());
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const intervalId = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  const duePrompts = useMemo(
+    () => getDueReviewPrompts(visitPromptStore, promptTick),
+    [visitPromptStore, promptTick]
+  );
+
+  const handleOpenReviewPrompt = useCallback(
+    (venueId: string, presetRating?: number) => {
+      setFocusReviewOnOpen(true);
+      setPromptPresetRating(
+        presetRating && presetRating >= 1 && presetRating <= 5
+          ? presetRating
+          : null
+      );
+      setSelectedVenueId(venueId);
+    },
+    []
+  );
+
+  const handleDismissPrompt = useCallback(
+    (venueId: string) => {
+      setVisitPromptStore((prev) => {
+        const next = dismissPrompt(prev, venueId, Date.now());
+        persistUserStorage("wg_visit_prompts", next);
+        return next;
+      });
+    },
+    [persistUserStorage]
+  );
+
+  const handleSnoozePrompt = useCallback(
+    (venueId: string) => {
+      setVisitPromptStore((prev) => {
+        const next = snoozePrompt(prev, venueId, Date.now());
+        persistUserStorage("wg_visit_prompts", next);
+        return next;
+      });
+      pushToast("Got it — we'll remind you in 1 hour.");
+    },
+    [persistUserStorage, pushToast]
+  );
+
+  const toggleReviewAlerts = useCallback(async () => {
+    if (reviewAlertsEnabled) {
+      setReviewAlertsEnabled(false);
+      persistUserStorage("wg_review_alerts", false);
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager?.getSubscription();
+          if (sub) {
+            const ep = sub.endpoint;
+            await sub.unsubscribe().catch(() => {});
+            await convex?.onRemovePushSubscription(ep).catch(() => {});
+          }
+        } catch {
+          // Ignore push unsubscribe errors
+        }
+      }
+      pushToast("Post-visit review notifications paused.");
+      return;
+    }
+    if (typeof Notification === "undefined") {
+      setNotifPermission("unsupported");
+      setReviewAlertsEnabled(true);
+      persistUserStorage("wg_review_alerts", true);
+      pushToast("In-app review reminders enabled (browser alerts unsupported).");
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm === "default") {
+      try {
+        perm = await Notification.requestPermission();
+      } catch {
+        perm = Notification.permission;
+      }
+    }
+    setNotifPermission(perm);
+    setReviewAlertsEnabled(true);
+    persistUserStorage("wg_review_alerts", true);
+
+    const vapidKey =
+      convex?.vapidPublicKey || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (
+      perm === "granted" &&
+      vapidKey &&
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator
+    ) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg?.pushManager) {
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(vapidKey)
+            });
+          }
+          if (sub && convex?.isLive && convex.user) {
+            await convex.onSavePushSubscription({
+              endpoint: sub.endpoint,
+              p256dh: arrayBufferToBase64Url(sub.getKey("p256dh")),
+              auth: arrayBufferToBase64Url(sub.getKey("auth")),
+              userAgent:
+                typeof navigator !== "undefined"
+                  ? navigator.userAgent.slice(0, 160)
+                  : undefined
+            });
+          }
+        }
+      } catch {
+        // Local notification fallback still active
+      }
+    }
+
+    pushToast(
+      perm === "granted"
+        ? "Post-visit review notifications enabled!"
+        : "In-app review prompts enabled (allow browser notifications to get desktop/mobile alerts)."
+    );
+  }, [reviewAlertsEnabled, convex, persistUserStorage, pushToast]);
+
+  const handlePreviewReviewPrompt = useCallback(() => {
+    const unreviewedVisited = Object.values(triedMap).find(
+      (e) => !isVenueReviewed(e)
+    );
+    const unvisitedIntent = allIntents.find((i) => !triedMap[i.venueId]);
+    const candidateId =
+      unreviewedVisited?.venueId ||
+      unvisitedIntent?.venueId ||
+      forYouRecommendations[0]?.venue.id ||
+      nonHqVenues[0]?.id;
+    if (!candidateId) return;
+    const now = Date.now();
+    setVisitPromptStore((prev) => {
+      const next = enqueueTestPrompt(prev, candidateId, now);
+      persistUserStorage("wg_visit_prompts", next);
+      return next;
+    });
+    setPromptTick(now);
+    const targetName =
+      venues.find((v) => v.id === candidateId)?.name || "this spot";
+    pushToast(`Review prompt queued for ${targetName}`);
+  }, [
+    triedMap,
+    allIntents,
+    forYouRecommendations,
+    nonHqVenues,
+    venues,
+    persistUserStorage,
+    pushToast
+  ]);
+
+  useEffect(() => {
+    if (
+      !reviewAlertsEnabled ||
+      typeof Notification === "undefined" ||
+      Notification.permission !== "granted"
+    ) {
+      return;
+    }
+    const nextUnnotified = duePrompts.find((p) => !p.notifiedAt);
+    if (!nextUnnotified) return;
+    const venue = venues.find((v) => v.id === nextUnnotified.venueId);
+    if (!venue) return;
+
+    setVisitPromptStore((prev) => {
+      const updated = markPromptNotified(prev, venue.id, Date.now());
+      persistUserStorage("wg_visit_prompts", updated);
+      return updated;
+    });
+
+    try {
+      const body =
+        nextUnnotified.trigger === "gps_departed"
+          ? `Looks like you just left ${venue.name}. Tap to rate it & share whether you'd go again.`
+          : nextUnnotified.trigger === "post_checkin"
+            ? `Finished at ${venue.name}? Add a quick star rating, photo & dining note.`
+            : `Did you end up visiting ${venue.name}? Rate it to sharpen your Taste Profile.`;
+      const options = {
+        body,
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: `wg-review-${venue.id}`,
+        data: { venueId: venue.id }
+      };
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        void navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => {
+            if (reg && typeof reg.showNotification === "function") {
+              return reg.showNotification(`How was ${venue.name}?`, options);
+            }
+            const notif = new Notification(`How was ${venue.name}?`, options);
+            notif.onclick = () => {
+              window.focus();
+              handleOpenReviewPrompt(venue.id);
+              notif.close();
+            };
+          })
+          .catch(() => {
+            const notif = new Notification(`How was ${venue.name}?`, options);
+            notif.onclick = () => {
+              window.focus();
+              handleOpenReviewPrompt(venue.id);
+              notif.close();
+            };
+          });
+      } else {
+        const notif = new Notification(`How was ${venue.name}?`, options);
+        notif.onclick = () => {
+          window.focus();
+          handleOpenReviewPrompt(venue.id);
+          notif.close();
+        };
+      }
+    } catch {
+      // Ignore browser notification construction restrictions
+    }
+  }, [
+    reviewAlertsEnabled,
+    duePrompts,
+    venues,
+    persistUserStorage,
+    handleOpenReviewPrompt
+  ]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    void navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const onSwMessage = (event: MessageEvent) => {
+      if (
+        event.data &&
+        event.data.type === "OPEN_REVIEW_PROMPT" &&
+        typeof event.data.venueId === "string"
+      ) {
+        handleOpenReviewPrompt(event.data.venueId);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onSwMessage);
+    };
+  }, [handleOpenReviewPrompt]);
 
   const openNowTotal = useMemo(
     () =>
@@ -1274,45 +3297,54 @@ export function SydneyTableApp({
   const spinRoulette = useCallback(
     (overrideMood?: RouletteMood) => {
       const m = overrideMood || rouletteMood;
-      const pool = nonHqVenues.filter(
-        (v) => v.business_status !== "CLOSED_PERMANENTLY"
-      );
-      let candidates = pool;
-      if (m === "open_close") {
-        const oc = pool.filter(
-          (v) => getCityOpenStatus(v).isOpenNow && v.walk_min <= 18
+      let top: Venue[];
+      if (m === "for_you" && forYouRecommendations.length > 0) {
+        top = forYouRecommendations.slice(0, 8).map((r) => r.venue);
+      } else {
+        const pool = nonHqVenues.filter(
+          (v) => v.business_status !== "CLOSED_PERMANENTLY"
         );
-        candidates = oc.length ? oc : pool.filter((v) => v.walk_min <= 20);
-      } else if (m === "coffee") {
-        candidates = pool.filter((v) =>
-          ["Coffee & Brunch", "Bakery & Croissants"].includes(v.cuisine)
-        );
-      } else if (m === "lunch") {
-        candidates = pool.filter(
-          (v) =>
-            v.walk_min <= 18 &&
-            ![
-              "Coffee & Brunch",
-              "Bakery & Croissants",
-              "Gelato & Desserts"
+        let candidates = pool;
+        if (m === "open_close") {
+          const oc = pool.filter(
+            (v) => getCityOpenStatus(v).isOpenNow && v.walk_min <= 18
+          );
+          candidates = oc.length ? oc : pool.filter((v) => v.walk_min <= 20);
+        } else if (m === "coffee") {
+          candidates = pool.filter((v) =>
+            ["Coffee & Brunch", "Bakery & Croissants"].includes(v.cuisine)
+          );
+        } else if (m === "lunch") {
+          candidates = pool.filter(
+            (v) =>
+              v.walk_min <= 18 &&
+              ![
+                "Coffee & Brunch",
+                "Bakery & Croissants",
+                "Gelato & Desserts"
+              ].includes(v.cuisine)
+          );
+        } else if (m === "dinner") {
+          candidates = pool.filter((v) =>
+            [
+              "Steakhouse & Grill",
+              "French & Italian",
+              "Chinese & Cantonese",
+              "Korean",
+              "Japanese"
             ].includes(v.cuisine)
-        );
-      } else if (m === "dinner") {
-        candidates = pool.filter((v) =>
-          [
-            "Steakhouse & Grill",
-            "French & Italian",
-            "Chinese & Cantonese",
-            "Korean",
-            "Japanese"
-          ].includes(v.cuisine)
-        );
-      } else if (m === "deal") {
-        candidates = pool.filter((v) => Boolean(v.deal));
+          );
+        } else if (m === "deal") {
+          candidates = pool.filter((v) => Boolean(v.deal));
+        }
+        top = candidates
+          .sort(
+            (a, b) =>
+              computeBench(b, reviewStatsByVenue[b.id]).score -
+              computeBench(a, reviewStatsByVenue[a.id]).score
+          )
+          .slice(0, 12);
       }
-      const top = candidates
-        .sort((a, b) => computeBench(b).score - computeBench(a).score)
-        .slice(0, 12);
       if (top.length === 0) return;
 
       const finalPick = top[Math.floor(Math.random() * top.length)];
@@ -1325,10 +3357,17 @@ export function SydneyTableApp({
           clearInterval(timer);
           setSpinning(false);
           setRoulettePickId(finalPick.id);
+          void recordIntent(finalPick.id, "roulette");
         }
       }, 70);
     },
-    [nonHqVenues, rouletteMood]
+    [
+      nonHqVenues,
+      rouletteMood,
+      reviewStatsByVenue,
+      recordIntent,
+      forYouRecommendations
+    ]
   );
 
   const roulettePick = useMemo(
@@ -1448,7 +3487,7 @@ export function SydneyTableApp({
   // Update sliding indicator position on tab switch & resize
   const syncIndicator = useCallback(() => {
     const el = navBtnRefs.current[tab];
-    if (!el) return;
+    if (!el || !el.offsetWidth) return;
     const nextLeft = el.offsetLeft;
     const nextWidth = el.offsetWidth;
     setIndicatorStyle((prev) =>
@@ -1470,6 +3509,18 @@ export function SydneyTableApp({
       window.removeEventListener("resize", syncIndicator);
     };
   }, [syncIndicator, filteredVenues.length]);
+
+  const selectNavTab = (nextTab: TabId) => {
+    setActiveListVenueIds(null);
+    setActiveListCustomPlaces([]);
+    if (nextTab === "timeline") {
+      setFilters((f) => ({ ...f, savedOnly: false }));
+    }
+    setTab(nextTab);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  };
 
   // Global Cmd+K / / Command Palette shortcut
   const cmdOptions = useMemo(() => {
@@ -1532,7 +3583,7 @@ export function SydneyTableApp({
       .map((v) => ({
         id: v.id,
         title: v.name,
-        sub: `${v.cuisine} · ${v.neighborhood} · Bench ${computeBench(v).score}`,
+        sub: `${v.cuisine} · ${v.neighborhood} · Bench ${computeBench(v, reviewStatsByVenue[v.id]).score}`,
         kind: "OPEN" as const,
         run: () => setSelectedVenueId(v.id)
       }));
@@ -1543,7 +3594,7 @@ export function SydneyTableApp({
         a.sub.toLowerCase().includes(q)
     );
     return [...vList, ...aList].slice(0, 10);
-  }, [cmdQuery, venues, spinRoulette]);
+  }, [cmdQuery, venues, spinRoulette, reviewStatsByVenue]);
 
   useEffect(() => {
     setCmdIndex(0);
@@ -1582,6 +3633,91 @@ export function SydneyTableApp({
     setSocialSub("meetups");
     setTab("social");
   }, []);
+
+  const handleTogglePushAlerts = useCallback(async () => {
+    if (!convex?.isLive) {
+      pushToast("Live sync is required for lock-screen table alerts");
+      return;
+    }
+    if (!convex.user) {
+      setAuthOpen(true);
+      pushToast("Sign in to turn on lock-screen table alerts");
+      return;
+    }
+    if (!convex.vapidPublicKey) {
+      pushToast("Push alerts are still finishing setup");
+      return;
+    }
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+      pushToast(
+        isIos
+          ? "On iPhone, tap Share -> Add to Home Screen first to enable lock-screen alerts."
+          : "This browser does not support Web Push notifications."
+      );
+      return;
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (convex.pushEnabled && existing) {
+        const ep = existing.endpoint;
+        await existing.unsubscribe();
+        await convex.onRemovePushSubscription(ep);
+        pushToast("Turned off lock-screen table alerts");
+        return;
+      }
+
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+      if (perm !== "granted") {
+        pushToast("Notifications were blocked in browser settings");
+        return;
+      }
+
+      const padding = "=".repeat((4 - (convex.vapidPublicKey.length % 4)) % 4);
+      const b64 = (convex.vapidPublicKey + padding)
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+      const raw = atob(b64);
+      const appServerKey = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) {
+        appServerKey[i] = raw.charCodeAt(i);
+      }
+
+      const sub =
+        existing ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey
+        }));
+      const json = sub.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+        throw new Error("Browser returned an incomplete push subscription.");
+      }
+      await convex.onSavePushSubscription({
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        userAgent: navigator.userAgent?.slice(0, 160)
+      });
+      pushToast("Lock-screen table alerts enabled!");
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : "Could not enable lock-screen alerts"
+      );
+    }
+  }, [convex, pushToast]);
 
   const getDistanceLabel = (v: Venue) => {
     const km = haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng);
@@ -1665,23 +3801,25 @@ export function SydneyTableApp({
   };
 
   return (
-    <div className="min-h-screen bg-mist text-ink pb-20 md:pb-10">
+    <div className="min-h-screen bg-mist text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
       {/* Sticky Frosted Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-mist/85 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveListVenueIds(null);
-                setFilters((f) => ({ ...f, cuisine: "All" }));
-                setTab("timeline");
-              }}
-              aria-label="wheresgood.food Home"
-              className="flex items-center text-left min-h-[38px] shrink-0"
-            >
-              <BrandLogo size="md" />
-            </button>
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveListVenueIds(null);
+              setActiveListCustomPlaces([]);
+              setFilters((f) => ({ ...f, cuisine: "All" }));
+              selectNavTab("timeline");
+            }}
+            aria-label="wheresgood.food Home"
+            className="flex items-center text-left min-h-[38px] shrink-0"
+          >
+            <BrandLogo size="md" />
+          </button>
+
+          <div className="order-3 w-full lg:order-none lg:w-auto flex items-center justify-between lg:justify-start gap-2 pt-1.5 lg:pt-0 border-t border-line/60 lg:border-t-0 lg:mr-auto">
             <div
               role="group"
               aria-label="Select city atlas"
@@ -1708,10 +3846,13 @@ export function SydneyTableApp({
             <button
               type="button"
               onClick={() => setCityModalOpen(true)}
-              className="hidden lg:inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 lg:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
               title="Switch city or vote for the next city edition"
             >
-              <span>
+              <span className="lg:hidden">
+                {activeCity === "melbourne" ? "MEL" : "SYD"} · More
+              </span>
+              <span className="hidden lg:inline">
                 {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
                 {activeSyncedLabel}
               </span>
@@ -1736,7 +3877,7 @@ export function SydneyTableApp({
             <button
               type="button"
               onClick={() => setCalendarOpen(true)}
-              className={`btn-press rounded-full border px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ${
+              className={`btn-press rounded-full border px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ${
                 calendarEvents.length > 0
                   ? "bg-matcha-soft border-matcha-border text-matcha-ink"
                   : "bg-surface border-line text-ink hover:border-ink"
@@ -1762,26 +3903,69 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setImportOpen(true)}
               aria-label="Add TikTok or Instagram Video"
-              className="btn-press rounded-full border border-line bg-surface px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press rounded-full border border-line bg-surface px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
             >
-              +<span className="hidden sm:inline"> Video</span>
+              +<span className="sm:hidden"> Vid</span>
+              <span className="hidden sm:inline"> Video</span>
+            </button>
+            {duePrompts.length > 0 && (() => {
+              const topPromptVenue = venues.find(
+                (v) => v.id === duePrompts[0].venueId
+              );
+              return (
+                <button
+                  type="button"
+                  onClick={() => handleOpenReviewPrompt(duePrompts[0].venueId)}
+                  title={
+                    topPromptVenue
+                      ? `Leave a quick review for ${topPromptVenue.name}`
+                      : "Pending restaurant review prompt"
+                  }
+                  className="btn-press rounded-full border border-honey-border bg-honey-soft px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-honey-ink tabular hover:border-honey"
+                >
+                  🔔 Review ({duePrompts.length})
+                </button>
+              );
+            })()}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveListVenueIds(null);
+                setTab("lists");
+              }}
+              title="Places you've been, return picks, & conversion"
+              className={`btn-press rounded-full border px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold tabular ${
+                tab === "lists"
+                  ? "bg-matcha text-white border-matcha"
+                  : triedEntriesCount > 0
+                    ? "bg-matcha-soft border-matcha-border text-matcha-ink hover:border-matcha"
+                    : "bg-surface border-line text-ink hover:border-ink"
+              }`}
+            >
+              Been ({triedEntriesCount})
             </button>
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="btn-press rounded-full bg-ink px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular"
+              aria-label={user ? "Account and saved places" : "Sign in"}
+              className="btn-press rounded-full bg-ink px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular whitespace-nowrap max-w-[118px] sm:max-w-none truncate"
             >
-              {user
-                ? `${user.displayName} (${savedIds.size})`
-                : `Saved (${savedIds.size})`}
+              {user ? (
+                <>
+                  {user.displayName}
+                  <span className="hidden sm:inline"> ({savedIds.size})</span>
+                </>
+              ) : (
+                "Sign in"
+              )}
             </button>
           </div>
         </div>
 
-        {/* 6-Tab Sliding-Indicator Pill Nav */}
+        {/* 6-Tab Sliding-Indicator Pill Nav (desktop/tablet; mobile uses bottom nav) */}
         <nav
           aria-label="Primary sections"
-          className="mx-auto max-w-7xl px-3.5 sm:px-6 pb-2.5 flex justify-start md:justify-center"
+          className="hidden md:flex mx-auto max-w-7xl px-3.5 sm:px-6 pb-2.5 justify-center"
         >
           <div
             ref={navWrapRef}
@@ -1806,7 +3990,8 @@ export function SydneyTableApp({
                   type="button"
                   onClick={() => {
                     setActiveListVenueIds(null);
-                    setTab(item.id);
+                    setActiveListCustomPlaces([]);
+                    selectNavTab(item.id);
                   }}
                   className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                     active ? "text-white" : "text-muted hover:text-ink"
@@ -1832,12 +4017,234 @@ export function SydneyTableApp({
       </header>
 
       <main className="mx-auto max-w-7xl px-3.5 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
+        {pendingSharedMeal && (() => {
+          const mealVenue = venues.find(
+            (v) => v.id === pendingSharedMeal.venueId
+          );
+          if (!mealVenue) return null;
+          return (
+            <div className="anim-arc-in rounded-2xl border border-matcha-border bg-[#F4FBF6] px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0 flex-1">
+                <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                  Shared Meal Invite
+                </span>
+                <div className="text-xs sm:text-sm font-bold text-ink">
+                  @{pendingSharedMeal.host} tagged a meal with you at{" "}
+                  {mealVenue.name}
+                </div>
+                {pendingSharedMeal.dishes.length > 0 && (
+                  <p className="text-[11px] text-muted">
+                    Dishes ordered: {pendingSharedMeal.dishes.join(", ")}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const existing = triedMap[mealVenue.id];
+                    await saveTried({
+                      venueId: mealVenue.id,
+                      rating: existing?.rating ?? 5,
+                      note: existing?.note ?? "",
+                      wouldReturn: existing?.wouldReturn,
+                      companions: sanitizeCompanionsClient([
+                        ...(existing?.companions ?? []),
+                        pendingSharedMeal.host
+                      ]),
+                      dishes:
+                        pendingSharedMeal.dishes.length > 0
+                          ? sanitizeDishesClient([
+                              ...(existing?.dishes ?? []),
+                              ...pendingSharedMeal.dishes
+                            ])
+                          : existing?.dishes,
+                      waitTier: pendingSharedMeal.waitTier
+                    }).catch(() => {});
+                    setPendingSharedMeal(null);
+                    try {
+                      const nextUrl = new URL(window.location.href);
+                      nextUrl.searchParams.delete("shared_meal");
+                      nextUrl.searchParams.delete("host");
+                      nextUrl.searchParams.delete("dishes");
+                      nextUrl.searchParams.delete("wait");
+                      window.history.replaceState({}, "", nextUrl.toString());
+                    } catch {
+                      // Ignore history rewrite error
+                    }
+                    handleOpenReviewPrompt(mealVenue.id, 5);
+                  }}
+                  className="btn-press rounded-xl bg-matcha px-3.5 py-2 text-xs font-bold text-white hover:bg-matcha-hover"
+                >
+                  ✓ Confirm I Ate Here &amp; Review
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingSharedMeal(null);
+                    try {
+                      const nextUrl = new URL(window.location.href);
+                      nextUrl.searchParams.delete("shared_meal");
+                      nextUrl.searchParams.delete("host");
+                      nextUrl.searchParams.delete("dishes");
+                      nextUrl.searchParams.delete("wait");
+                      window.history.replaceState({}, "", nextUrl.toString());
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  className="btn-press rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-semibold text-muted hover:text-ink"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {duePrompts.length > 0 && (() => {
+          const topPrompt = duePrompts[0];
+          const pVenue = venues.find((v) => v.id === topPrompt.venueId);
+          if (!pVenue) return null;
+          const headline =
+            topPrompt.trigger === "gps_departed"
+              ? `Looks like you just left ${pVenue.name}`
+              : topPrompt.trigger === "post_checkin"
+                ? `How was ${pVenue.name}?`
+                : topPrompt.trigger === "manual_test"
+                  ? `Review reminder preview for ${pVenue.name}`
+                  : `Did you end up visiting ${pVenue.name}?`;
+          const subline =
+            topPrompt.trigger === "gps_departed"
+              ? "Tap a star to rate your visit — your review updates RestaurantBench and sharpens your Taste Profile."
+              : topPrompt.trigger === "post_checkin"
+                ? "Add a star rating, photo, and whether you'd go again."
+                : "If you went, tap a star below to log it and tune future recommendations.";
+          return (
+            <div className="anim-arc-in rounded-2xl border border-honey-border bg-[#FFFDF6] px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-honey-ink">
+                    Post-Visit Review Prompt
+                  </span>
+                  {duePrompts.length > 1 && (
+                    <span className="text-[11px] font-semibold text-muted">
+                      +{duePrompts.length - 1} more pending
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-ink">
+                  {headline}
+                </div>
+                <p className="text-[11px] text-muted">{subline}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface p-1"
+                  role="group"
+                  aria-label={`Quick rate ${pVenue.name}`}
+                >
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => handleOpenReviewPrompt(pVenue.id, star)}
+                      className="btn-press rounded-lg px-2 py-1 text-xs font-bold text-honey-ink hover:bg-honey-soft"
+                      title={`Rate ${pVenue.name} ${star} star${star > 1 ? "s" : ""}`}
+                    >
+                      {star}★
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenReviewPrompt(pVenue.id)}
+                  className="btn-press rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+                >
+                  Write Review &amp; Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSnoozePrompt(pVenue.id)}
+                  className="btn-press rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-semibold text-muted hover:text-ink"
+                >
+                  Remind in 1h
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDismissPrompt(pVenue.id)}
+                  className="btn-press rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-semibold text-muted hover:text-ink"
+                >
+                  Didn&apos;t go
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {radarActive &&
+          nearbyRadarMatch?.withinGeofence &&
+          !triedMap[nearbyRadarMatch.venue.id] &&
+          dismissedRadarVenueId !== nearbyRadarMatch.venue.id && (
+            <div className="anim-arc-in rounded-2xl border border-matcha-border bg-matcha-soft px-4 py-3 shadow-card flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-matcha-ink">
+                <strong>Live Visit Radar:</strong> You&apos;re ~
+                {nearbyRadarMatch.distanceMeters}m from{" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedVenueId(nearbyRadarMatch.venue.id)
+                  }
+                  className="font-bold underline"
+                >
+                  {nearbyRadarMatch.venue.name}
+                </button>
+                . Check in here to log your visit &amp; track conversion?
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void quickCheckIn(
+                      nearbyRadarMatch.venue,
+                      nearbyRadarMatch.distanceMeters,
+                      nearbyRadarMatch.withinGeofence
+                    );
+                    setSelectedVenueId(nearbyRadarMatch.venue.id);
+                  }}
+                  className="btn-press rounded-xl bg-matcha px-3 py-1.5 text-xs font-bold text-white"
+                >
+                  ✓ Yes, I Went Here
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDismissedRadarVenueId(nearbyRadarMatch.venue.id)
+                  }
+                  className="rounded-xl border border-matcha-border bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-matcha-ink"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
         {activeListVenueIds && (
-          <div className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-accent-ink">
-            <span>Viewing custom list ({activeListVenueIds.length} spots)</span>
+          <div className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-accent-ink">
+            <span>
+              Viewing custom list (
+              {activeListVenueIds.length + activeListCustomPlaces.length} spots
+              {activeListCustomPlaces.length > activeListCustomVenues.length
+                ? ` · ${activeListCustomPlaces.length - activeListCustomVenues.length} without map pins`
+                : ""}
+              )
+            </span>
             <button
               type="button"
-              onClick={() => setActiveListVenueIds(null)}
+              onClick={() => {
+                setActiveListVenueIds(null);
+                setActiveListCustomPlaces([]);
+              }}
               className="underline"
             >
               Show all spots
@@ -1989,8 +4396,12 @@ export function SydneyTableApp({
                   </div>
 
                   {roulettePick && (() => {
-                    const rBench = computeBench(roulettePick);
+                    const rBench = computeBench(
+                      roulettePick,
+                      reviewStatsByVenue[roulettePick.id]
+                    );
                     const rOpen = getCityOpenStatus(roulettePick);
+                    const rMatch = forYouMap.get(roulettePick.id);
                     const safeWalkHref = isSafeHttpUrl(roulettePick.urls.directions_from_here)
                       ? roulettePick.urls.directions_from_here
                       : undefined;
@@ -2009,6 +4420,11 @@ export function SydneyTableApp({
                             >
                               {rBench.score} · {rBench.grade}
                             </span>
+                            {rMatch && tasteProfile.signalCount > 0 && (
+                              <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular border border-accent/25 bg-accent-soft text-accent-ink">
+                                ✨ {rMatch.matchPercent}% match
+                              </span>
+                            )}
                             <strong className="text-xs font-bold text-ink truncate">
                               {roulettePick.name}
                             </strong>
@@ -2024,6 +4440,9 @@ export function SydneyTableApp({
                             >
                               {rOpen.label}
                             </span>
+                            {rMatch && tasteProfile.signalCount > 0 && rMatch.reasons[0]
+                              ? ` · ${rMatch.reasons[0]}`
+                              : ""}
                           </div>
                         </div>
                         <div className="flex gap-1.5">
@@ -2046,6 +4465,9 @@ export function SydneyTableApp({
                               href={safeWalkHref}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() =>
+                                void recordIntent(roulettePick.id, "directions")
+                              }
                               className="btn-press rounded-full bg-accent-soft border border-accent/25 px-3 py-1 text-[11px] font-semibold text-accent-ink"
                             >
                               Walk
@@ -2062,8 +4484,16 @@ export function SydneyTableApp({
                 <VectorClusterMap
                   city={activeCity}
                   venues={filteredVenues}
-                  selectedVenueId={selectedVenueId}
-                  onSelectVenue={(v) => setSelectedVenueId(v.id)}
+                  selectedVenueId={selectedVenueId || selectedCustomVenue?.id || null}
+                  onSelectVenue={(v) => {
+                    if (v.tier === "custom") {
+                      setSelectedVenueId(null);
+                      setSelectedCustomVenue(v);
+                    } else {
+                      setSelectedCustomVenue(null);
+                      setSelectedVenueId(v.id);
+                    }
+                  }}
                   userLocation={userLocation}
                   maxDistanceKm={filters.maxDistanceKm}
                 />
@@ -2080,13 +4510,26 @@ export function SydneyTableApp({
               />
             )}
 
-            {/* Explore Segmented Switcher: By Time of Day | A-Z Index */}
+            {/* Explore Segmented Switcher: For You | By Time of Day | A-Z Index */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div
                 role="tablist"
                 aria-label="Explore view mode"
                 className="inline-flex rounded-full border border-line bg-surface p-1"
               >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={exploreView === "for_you"}
+                  onClick={() => setExploreView("for_you")}
+                  className={`btn-press rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                    exploreView === "for_you"
+                      ? "bg-accent text-white"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  ✨ For You
+                </button>
                 <button
                   type="button"
                   role="tab"
@@ -2115,15 +4558,238 @@ export function SydneyTableApp({
                 </button>
               </div>
               <span className="text-xs text-muted">
-                {exploreView === "az"
-                  ? `${azGroups.total} spots indexed A–Z`
-                  : hasNarrowFilter
-                    ? `Showing all ${filteredVenues.filter((v) => v.tier !== "hq").length} matching spots`
-                    : `Curated by ${cfg.name} dining window`}
+                {exploreView === "for_you"
+                  ? tasteProfile.signalCount > 0
+                    ? `Personalized from ${tasteProfile.signalCount} tracked & rated spots (${tasteProfile.confidencePct}% tuned)`
+                    : "Save, rate, or visit spots to tune your recommendations"
+                  : exploreView === "az"
+                    ? `${azGroups.total} spots indexed A–Z`
+                    : hasNarrowFilter
+                      ? `Showing all ${filteredVenues.filter((v) => v.tier !== "hq").length} matching spots`
+                      : `Curated by ${cfg.name} dining window`}
               </span>
             </div>
 
-            {exploreView === "az" ? (
+            {exploreView === "for_you" ? (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5 shadow-card space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
+                          ✨ Personalized Taste Engine
+                        </span>
+                        <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 text-[10px] font-bold text-accent-ink uppercase tabular">
+                          {tasteProfile.confidence} · {tasteProfile.confidencePct}%
+                        </span>
+                        <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10px] font-bold text-matcha-ink">
+                          🕒 {sydneyMealWindow.label}
+                        </span>
+                      </div>
+                      <h2 className="font-display text-lg font-bold text-ink">
+                        Recommended for Your Palate
+                      </h2>
+                      <p className="text-xs text-muted">
+                        {tasteProfile.summaryLine}
+                      </p>
+                    </div>
+                    {forYouRecommendations.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveListVenueIds(
+                            forYouRecommendations.map((r) => r.venue.id)
+                          );
+                          setTab("map");
+                        }}
+                        className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2 shrink-0"
+                      >
+                        View {forYouRecommendations.length} Picks on Map
+                      </button>
+                    )}
+                  </div>
+
+                  {tasteProfile.signalCount > 0 && (
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      {tasteProfile.topCuisines.map((c) => (
+                        <span
+                          key={c}
+                          className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-semibold text-matcha-ink"
+                        >
+                          ♥ {c}
+                        </span>
+                      ))}
+                      {tasteProfile.topNeighborhoods.map((n) => (
+                        <span
+                          key={n}
+                          className="rounded-full bg-subtle border border-line px-2.5 py-0.5 font-semibold text-ink"
+                        >
+                          📍 {n}
+                        </span>
+                      ))}
+                      {tasteProfile.preferredPrice && (
+                        <span className="rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 font-semibold text-honey-ink">
+                          {tasteProfile.preferredPrice} comfort zone
+                        </span>
+                      )}
+                      {tasteProfile.typicalWalkMin && (
+                        <span className="rounded-full bg-subtle border border-line px-2.5 py-0.5 font-semibold text-muted">
+                          ~{tasteProfile.typicalWalkMin}m typical walk
+                        </span>
+                      )}
+                      {tasteProfile.avoidedCuisines.map((c) => (
+                        <span
+                          key={c}
+                          className="rounded-full bg-closed-soft border border-closed-border px-2.5 py-0.5 font-semibold text-closed-ink"
+                        >
+                          Skip: {c}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line/70">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-bold uppercase text-muted mr-1">
+                        For Crew:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setForYouCrewKey(null)}
+                        className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                          forYouCrewKey === null
+                            ? "bg-ink text-white border-ink"
+                            : "bg-subtle text-ink border-line hover:border-ink"
+                        }`}
+                      >
+                        Overall
+                      </button>
+                      {Object.values(tasteProfile.crewProfiles)
+                        .sort((a, b) => b.count - a.count)
+                        .map((crew) => (
+                          <button
+                            key={crew.key}
+                            type="button"
+                            onClick={() =>
+                              setForYouCrewKey((prev) =>
+                                prev === crew.key ? null : crew.key
+                              )
+                            }
+                            className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                              forYouCrewKey === crew.key
+                                ? "bg-accent text-white border-accent"
+                                : "bg-subtle text-ink border-line hover:border-ink"
+                            }`}
+                          >
+                            {crew.name === "Solo" ? "Solo" : `@${crew.name}`} ({crew.count})
+                          </button>
+                        ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(["$", "$$", "$$$"] as const).map((tier) => (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => selectTasteMaxPrice(tier)}
+                          className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                            tasteMaxPrice === tier
+                              ? "bg-ink text-white border-ink"
+                              : "bg-subtle text-muted border-line hover:text-ink"
+                          }`}
+                        >
+                          ≤ {tier}
+                        </button>
+                      ))}
+                      {(
+                        [
+                          { id: "vegetarian", label: "Veg" },
+                          { id: "halal_friendly", label: "Halal" },
+                          { id: "gluten_free", label: "GF" },
+                          { id: "walk_in", label: "Walk-in" }
+                        ] as const
+                      ).map((d) => {
+                        const active = tasteDietaryLocks.includes(d.id);
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => toggleTasteDietaryLock(d.id)}
+                            className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                              active
+                                ? "bg-matcha-soft border-matcha text-matcha-ink"
+                                : "bg-subtle text-muted border-line hover:text-ink"
+                            }`}
+                          >
+                            {active ? `✓ ${d.label}` : d.label}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => setForYouNewOnly((v) => !v)}
+                        className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                          forYouNewOnly
+                            ? "bg-accent-soft border-accent text-accent-ink"
+                            : "bg-subtle text-muted border-line hover:text-ink"
+                        }`}
+                      >
+                        {forYouNewOnly ? "✓ New Spots Only" : "New Spots Only"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForYouOpenNow((v) => !v)}
+                        className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                          forYouOpenNow
+                            ? "bg-matcha-soft border-matcha text-matcha-ink"
+                            : "bg-subtle text-muted border-line hover:text-ink"
+                        }`}
+                      >
+                        {forYouOpenNow ? "✓ Open Now" : "Open Now"}
+                      </button>
+                      {dislikedIds.size > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleResetDisliked}
+                          className="btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border border-closed-border bg-closed-soft text-closed-ink"
+                        >
+                          Reset hidden ({dislikedIds.size})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {forYouRecommendations.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {forYouRecommendations.map((rec, i) => (
+                      <VenueCard
+                        key={rec.venue.id}
+                        venue={rec.venue}
+                        index={i}
+                        saved={savedIds.has(rec.venue.id)}
+                        tried={Boolean(triedMap[rec.venue.id])}
+                        reviewStats={reviewStatsByVenue[rec.venue.id]}
+                        liveWaitBadge={liveWaitByVenue[rec.venue.id]}
+                        matchPercent={
+                          tasteProfile.signalCount > 0 ? rec.matchPercent : undefined
+                        }
+                        matchReason={rec.reasons.join(" · ")}
+                        onToggleSave={toggleSave}
+                        onToggleTried={quickToggleTried}
+                        onDislike={handleDislikeVenue}
+                        onOpen={(item) => setSelectedVenueId(item.id)}
+                        distanceLabel={getDistanceLabel(rec.venue)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-line bg-surface p-6 text-center text-xs text-muted">
+                    No unvisited spots match those For You filters right now. Try turning off &ldquo;Open Now&rdquo; or &ldquo;New Spots Only&rdquo;.
+                  </div>
+                )}
+              </div>
+            ) : exploreView === "az" ? (
               <div className="space-y-5">
                 <div
                   aria-label="Jump to letter"
@@ -2178,6 +4844,8 @@ export function SydneyTableApp({
                           index={i}
                           saved={savedIds.has(v.id)}
                           tried={Boolean(triedMap[v.id])}
+                          reviewStats={reviewStatsByVenue[v.id]}
+                          liveWaitBadge={liveWaitByVenue[v.id]}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onHostTable={handleInstaHost}
@@ -2200,6 +4868,8 @@ export function SydneyTableApp({
                       index={i}
                       saved={savedIds.has(v.id)}
                       tried={Boolean(triedMap[v.id])}
+                      reviewStats={reviewStatsByVenue[v.id]}
+                      liveWaitBadge={liveWaitByVenue[v.id]}
                       onToggleSave={toggleSave}
                       onToggleTried={quickToggleTried}
                       onHostTable={handleInstaHost}
@@ -2210,6 +4880,48 @@ export function SydneyTableApp({
               </div>
             ) : (
               <div className="space-y-6">
+                {tasteProfile.signalCount > 0 && forYouRecommendations.length > 0 && (
+                  <section className="rounded-2xl border border-accent/25 bg-[#FFFDFB] p-4 shadow-card space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
+                          ✨ Picked For You ({tasteProfile.confidencePct}% tuned)
+                        </span>
+                        <h2 className="font-display text-base sm:text-lg font-bold text-ink">
+                          Top Matches Based on Your Taste
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setExploreView("for_you")}
+                        className="btn-press rounded-full border border-accent/30 bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink hover:border-accent"
+                      >
+                        See All {forYouRecommendations.length} Picks →
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                      {forYouRecommendations.slice(0, 3).map((rec, i) => (
+                        <VenueCard
+                          key={rec.venue.id}
+                          venue={rec.venue}
+                          index={i}
+                          saved={savedIds.has(rec.venue.id)}
+                          tried={Boolean(triedMap[rec.venue.id])}
+                          reviewStats={reviewStatsByVenue[rec.venue.id]}
+                          liveWaitBadge={liveWaitByVenue[rec.venue.id]}
+                          matchPercent={rec.matchPercent}
+                          matchReason={rec.reasons.join(" · ")}
+                          onToggleSave={toggleSave}
+                          onToggleTried={quickToggleTried}
+                          onDislike={handleDislikeVenue}
+                          onOpen={(item) => setSelectedVenueId(item.id)}
+                          distanceLabel={getDistanceLabel(rec.venue)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 {timelineBuckets.map((bucket) => (
                   <section key={bucket.id} className="space-y-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-2">
@@ -2231,6 +4943,8 @@ export function SydneyTableApp({
                           index={i}
                           saved={savedIds.has(v.id)}
                           tried={Boolean(triedMap[v.id])}
+                          reviewStats={reviewStatsByVenue[v.id]}
+                          liveWaitBadge={liveWaitByVenue[v.id]}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onHostTable={handleInstaHost}
@@ -2250,8 +4964,16 @@ export function SydneyTableApp({
           <VectorClusterMap
             city={activeCity}
             venues={filteredVenues}
-            selectedVenueId={selectedVenueId}
-            onSelectVenue={(v) => setSelectedVenueId(v.id)}
+            selectedVenueId={selectedVenueId || selectedCustomVenue?.id || null}
+            onSelectVenue={(v) => {
+              if (v.tier === "custom") {
+                setSelectedVenueId(null);
+                setSelectedCustomVenue(v);
+              } else {
+                setSelectedCustomVenue(null);
+                setSelectedVenueId(v.id);
+              }
+            }}
             userLocation={userLocation}
             maxDistanceKm={filters.maxDistanceKm}
             fullHeight
@@ -2263,6 +4985,7 @@ export function SydneyTableApp({
             cityName={cfg.name}
             venues={venues}
             triedMap={triedMap}
+            reviewStatsMap={reviewStatsByVenue}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onToggleTried={quickToggleTried}
             onHostTable={handleInstaHost}
@@ -2276,50 +4999,131 @@ export function SydneyTableApp({
             savedIds={savedIds}
             triedMap={triedMap}
             lists={allLists}
-            onCreateList={async ({ title, description, venueIds, isPublic }) => {
-              const authorName = user?.displayName || `${cfg.name} Diner`;
-              const authorHandle = user?.handle || "@diner";
-              if (convex?.isLive) {
+            exportHistory={localExportHistory}
+            calendarEvents={calendarEvents}
+            onOpenCalendarSync={() => setCalendarOpen(true)}
+            onOpenCollabList={(list) => setCollabModalListId(list.id)}
+            pendingJoinInvite={pendingJoinInvite}
+            onAcceptJoinInvite={handleAcceptJoinInvite}
+            onDismissJoinInvite={() => setPendingJoinInvite(null)}
+            externalEditList={externalEditList}
+            onConsumeExternalEdit={() => setExternalEditList(null)}
+            sharedListId={sharedListId}
+            autoWatchSharedList={autoWatchSharedList}
+            onDismissSharedList={() => {
+              setSharedListId(null);
+              setAutoWatchSharedList(false);
+            }}
+            intents={allIntents}
+            radarActive={radarActive}
+            radarStatus={radarStatus}
+            nearbyDetected={nearbyRadarMatch}
+            nearestCandidates={nearestRadarCandidates}
+            tasteProfile={tasteProfile}
+            reviewAlertsEnabled={reviewAlertsEnabled}
+            notificationPermission={notifPermission}
+            duePromptsCount={duePrompts.length}
+            onToggleRadar={toggleRadar}
+            onToggleReviewAlerts={toggleReviewAlerts}
+            onPreviewReviewPrompt={handlePreviewReviewPrompt}
+            onExploreForYou={() => {
+              setExploreView("for_you");
+              setTab("timeline");
+            }}
+            onQuickCheckIn={quickCheckIn}
+            onUpdateTriedQuick={quickUpdateTried}
+            onToggleVenueInList={handleToggleVenueInList}
+            onCreateList={handleCreateCustomList}
+            onUpdateList={async (
+              listId,
+              {
+                title,
+                description,
+                venueIds,
+                customPlaces,
+                attachedVideos,
+                isPublic,
+                collaborative
+              }
+            ) => {
+              if (convex?.isLive && !listId.startsWith("list-")) {
                 if (!convex.user) {
                   setAuthOpen(true);
-                  pushToast("Sign in to publish live to wheresgood.food");
+                  pushToast("Sign in to save changes");
                   return false;
                 }
                 try {
-                  await convex.onCreateList({
+                  await convex.onUpdateList({
+                    listId,
                     title,
                     description,
-                    authorName,
-                    authorHandle,
                     venueIds,
-                    isPublic
+                    ...(customPlaces.length > 0 ? { customPlaces } : {}),
+                    ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
+                    isPublic,
+                    collaborative
                   });
                 } catch (err) {
                   pushToast(
-                    err instanceof Error ? err.message : "Could not publish list"
+                    err instanceof Error ? err.message : "Could not update list"
                   );
                   return false;
                 }
               } else {
-                const next: UserListItem = {
-                  id: `list-${Date.now()}`,
-                  title,
-                  description,
-                  authorName,
-                  authorHandle,
-                  venueIds,
-                  isPublic,
-                  upvotes: 1,
-                  upvotedByMe: true,
-                  createdAtLabel: "Just now"
-                };
-                const updated = [next, ...localLists];
+                const updated = localLists.map((item) =>
+                  item.id === listId
+                    ? {
+                        ...item,
+                        title,
+                        description,
+                        venueIds,
+                        customPlaces:
+                          customPlaces.length > 0 ? customPlaces : undefined,
+                        attachedVideos:
+                          attachedVideos.length > 0 ? attachedVideos : undefined,
+                        isPublic,
+                        collaborative,
+                        ...(collaborative && !item.inviteCode
+                          ? { inviteCode: generateLocalInviteHex() }
+                          : {}),
+                        lastEditedByHandle: user?.handle || item.authorHandle,
+                        lastEditedAtLabel: "Just now"
+                      }
+                    : item
+                );
                 setLocalLists(updated);
                 persistUserStorage("wg_lists", updated);
               }
-              pushToast(`Published "${title}"`);
+              pushToast(`Updated "${title}"`);
               return true;
             }}
+            onDeleteList={async (listId) => {
+              if (convex?.isLive && !listId.startsWith("list-")) {
+                if (!convex.user) {
+                  setAuthOpen(true);
+                  return false;
+                }
+                try {
+                  await convex.onDeleteList(listId);
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not delete list"
+                  );
+                  return false;
+                }
+              } else {
+                const updated = localLists.filter((item) => item.id !== listId);
+                setLocalLists(updated);
+                persistUserStorage("wg_lists", updated);
+              }
+              if (sharedListId === listId) {
+                setSharedListId(null);
+              }
+              pushToast("Deleted list");
+              return true;
+            }}
+            onToggleSave={toggleSave}
+            onToggleTried={quickToggleTried}
             onUpvoteList={async (listId) => {
               if (convex?.isLive && convex.user && !listId.startsWith("seed-")) {
                 await convex.onUpvoteList(listId);
@@ -2331,9 +5135,42 @@ export function SydneyTableApp({
               setLocalUpvotedIds(next);
               persistUserStorage("wg_votes", Array.from(next));
             }}
-            onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onTrackListExport={handleTrackListExport}
+            onShareList={handleShareList}
+            onAttachVenueYoutube={handleAttachVenueYoutube}
+            onOpenVenue={(v) => {
+              setSelectedCustomVenue(null);
+              setFocusReviewOnOpen(false);
+              setPromptPresetRating(null);
+              setSelectedVenueId(v.id);
+            }}
+            onOpenCustomPlace={(place, author) => {
+              setSelectedVenueId(null);
+              setFocusReviewOnOpen(false);
+              setPromptPresetRating(null);
+              setSelectedCustomVenue(
+                customPlaceToVenue(place, 0, author, activeCity)
+              );
+            }}
             onHostTable={handleInstaHost}
-            onViewListOnMap={(ids) => {
+            onViewListOnMap={(ids, custom) => {
+              const listCustom = custom ?? [];
+              setActiveListVenueIds(ids);
+              setActiveListCustomPlaces(listCustom);
+              setActiveListAuthorName(user?.displayName || `${cfg.name} Diner`);
+              setTab("map");
+              const unpinned = listCustom.filter(
+                (p) => typeof p.lat !== "number" || typeof p.lng !== "number"
+              ).length;
+              if (unpinned > 0) {
+                pushToast(
+                  `Showing pinned spots on map (${unpinned} custom spot${
+                    unpinned === 1 ? "" : "s"
+                  } without coordinates)`
+                );
+              }
+            }}
+            onViewAllVisitedOnMap={(ids) => {
               setActiveListVenueIds(ids);
               setTab("map");
             }}
@@ -2519,6 +5356,10 @@ export function SydneyTableApp({
                   }
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
+                onOpenGroupMatch={() => setSocialSub("match")}
+                pushAvailable={Boolean(convex?.isLive && convex.vapidPublicKey)}
+                pushEnabled={Boolean(convex?.pushEnabled)}
+                onTogglePushAlerts={handleTogglePushAlerts}
                 defaultVenue={hostTargetVenue}
                 defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}
@@ -2532,6 +5373,14 @@ export function SydneyTableApp({
                 matches={matches}
                 venues={venues}
                 cuisines={cuisines}
+                tasteProfile={tasteProfile}
+                triedMap={triedMap}
+                dislikedIds={dislikedIds}
+                onOpenVenue={(v) => setSelectedVenueId(v.id)}
+                onHostMeetupAtVenue={(v) => {
+                  setHostTargetVenue(v);
+                  setSocialSub("meetups");
+                }}
                 matchStates={matchStates}
                 calendarEvents={calendarEvents}
                 referralOverrides={referralOverrides}
@@ -2606,7 +5455,6 @@ export function SydneyTableApp({
                     });
                   }
                 }}
-                onOpenVenue={(v) => setSelectedVenueId(v.id)}
                 onPublishToMeetups={async (meetup) => {
                   if (convex?.isLive && convex.user) {
                     await convex.onCreateMeetup(meetup);
@@ -2823,10 +5671,10 @@ export function SydneyTableApp({
         </div>
       </footer>
 
-      {/* MOBILE FIXED BOTTOM TAB BAR (5 Clean 44px+ Thumb Targets) */}
+      {/* MOBILE FIXED BOTTOM TAB BAR (6 Clean 44px+ Thumb Targets) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md px-2 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 shadow-float"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md px-1.5 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-6 gap-0.5 shadow-float"
       >
         {(
           [
@@ -2834,7 +5682,8 @@ export function SydneyTableApp({
             ["map", "Map"],
             ["bench", "Bench"],
             ["lists", "Lists"],
-            ["social", "Social"]
+            ["social", "Social"],
+            ["deals", "Deals"]
           ] as Array<[TabId, string]>
         ).map(([tid, label]) => {
           const active = tab === tid;
@@ -2842,13 +5691,9 @@ export function SydneyTableApp({
             <button
               key={tid}
               type="button"
-              onClick={() => {
-                if (tid === "timeline") {
-                  setFilters((f) => ({ ...f, savedOnly: false }));
-                }
-                setTab(tid);
-              }}
-              className={`min-h-[44px] flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold transition ${
+              aria-current={active ? "page" : undefined}
+              onClick={() => selectNavTab(tid)}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 rounded-xl text-[10px] font-bold leading-tight whitespace-nowrap transition ${
                 active ? "text-accent bg-accent-soft" : "text-muted"
               }`}
             >
@@ -2894,6 +5739,22 @@ export function SydneyTableApp({
                   <circle cx="9" cy="9" r="3" />
                   <circle cx="16" cy="10" r="2.5" />
                   <path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4.5 4.5 0 0 1 7 0" />
+                </svg>
+              )}
+              {tid === "deals" && (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.9}
+                  className="w-5 h-5"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="7" cy="7" r="1.5" fill="currentColor" stroke="none" />
                 </svg>
               )}
               <span>{label}</span>
@@ -2995,7 +5856,7 @@ export function SydneyTableApp({
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-5 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 md:max-w-sm pointer-events-none"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 left-4 md:left-auto z-50 flex flex-col gap-2 md:max-w-sm pointer-events-none"
         >
           {toasts.map((t) => (
             <div
@@ -3021,14 +5882,63 @@ export function SydneyTableApp({
       )}
 
       <VenueSheet
-        venue={selectedVenue}
-        saved={selectedVenue ? savedIds.has(selectedVenue.id) : false}
-        triedEntry={selectedVenue ? triedMap[selectedVenue.id] : undefined}
-        verification={selectedVenue ? verifications[selectedVenue.id] : undefined}
+        venue={selectedVenue || selectedCustomVenue}
+        saved={
+          (selectedVenue || selectedCustomVenue)
+            ? savedIds.has((selectedVenue || selectedCustomVenue)!.id)
+            : false
+        }
+        triedEntry={
+          (selectedVenue || selectedCustomVenue)
+            ? triedMap[(selectedVenue || selectedCustomVenue)!.id]
+            : undefined
+        }
+        userReviews={selectedVenue ? selectedVenueUserReviews : []}
+        reviewStats={
+          selectedVenue ? reviewStatsByVenue[selectedVenue.id] : undefined
+        }
+        isSignedIn={Boolean(user)}
+        isConvexLive={Boolean(convex?.isLive)}
+        onOpenAuth={() => setAuthOpen(true)}
+        verification={
+          (selectedVenue || selectedCustomVenue)
+            ? verifications[(selectedVenue || selectedCustomVenue)!.id]
+            : undefined
+        }
         calendarEvents={calendarEvents}
         referralOverrides={referralOverrides}
-        onClose={() => setSelectedVenueId(null)}
+        myLists={editableLists}
+        recentCompanions={recentCompanions}
+        focusReview={focusReviewOnOpen}
+        initialPromptRating={promptPresetRating}
+        liveWaitSummary={
+          selectedVenue ? liveWaitByVenue[selectedVenue.id] : undefined
+        }
+        userDisplayName={user?.displayName || `${cfg.name} Diner`}
+        similarVenues={selectedVenue ? selectedVenueSimilar : []}
+        onSelectSimilarVenue={(v) => {
+          setSelectedCustomVenue(null);
+          setFocusReviewOnOpen(false);
+          setPromptPresetRating(null);
+          setSelectedVenueId(v.id);
+        }}
+        onClose={() => {
+          setSelectedVenueId(null);
+          setSelectedCustomVenue(null);
+          setFocusReviewOnOpen(false);
+          setPromptPresetRating(null);
+        }}
         onToggleSave={toggleSave}
+        onRecordIntent={recordIntent}
+        onToggleVenueInList={handleToggleVenueInList}
+        onCreateListWithVenue={({ title, venueId, isPublic }) =>
+          handleCreateCustomList({
+            title,
+            description: "Custom Sydney shortlist.",
+            venueIds: [venueId],
+            isPublic
+          })
+        }
         onSaveTried={saveTried}
         onVerifyVenue={(vid, status) => {
           const entry = {
@@ -3067,6 +5977,7 @@ export function SydneyTableApp({
         }}
         onHostMeetupAtVenue={(v) => {
           setSelectedVenueId(null);
+          setSelectedCustomVenue(null);
           setHostTargetVenue(v);
           setSocialSub("meetups");
           setTab("social");
@@ -3130,6 +6041,11 @@ export function SydneyTableApp({
           setSubmitSpotOpen(true);
         }}
         onMatchedVenueSave={async (venueId, embed, meta) => {
+          if (convex?.isLive && !convex.authResolved) {
+            throw new Error(
+              "Still checking your sign-in status — please tap Save again in a moment."
+            );
+          }
           if (convex?.isLive && convex.user) {
             if (!convex.savedLoaded) {
               throw new Error(
@@ -3156,11 +6072,15 @@ export function SydneyTableApp({
             }
           }
           if (embed) {
-            attachMediaToVenue(venueId, {
-              tiktok: embed.tiktok,
-              reel: embed.reel,
-              youtube: embed.youtube ? [embed.youtube] : undefined
-            });
+            attachMediaToVenue(
+              venueId,
+              {
+                tiktok: embed.tiktok,
+                reel: embed.reel,
+                youtube: embed.youtube ? [embed.youtube] : undefined
+              },
+              { persist: false }
+            );
           }
           pushToast("Pinned social video & saved venue");
         }}
@@ -3213,6 +6133,128 @@ export function SydneyTableApp({
             `Submitted ${spot.name} for review — it will appear on the ${CITY_CONFIGS[spot.city].name} map once approved.`
           );
         }}
+      />
+
+      <ListCollabModal
+        open={Boolean(collabModalListId)}
+        onClose={() => setCollabModalListId(null)}
+        list={allLists.find((l) => l.id === collabModalListId) ?? null}
+        venues={venues}
+        isSignedIn={Boolean(user)}
+        onRequireAuth={() => setAuthOpen(true)}
+        onManageCollab={async ({ listId, action }) => {
+          if (convex?.isLive && !listId.startsWith("list-")) {
+            if (!convex.user) {
+              setAuthOpen(true);
+              return;
+            }
+            const res = await convex.onManageListCollab({ listId, action });
+            pushToast(
+              action === "disable"
+                ? "Co-editing paused"
+                : action === "rotate_invite"
+                  ? "Generated a fresh invite link"
+                  : "Co-editing enabled — share the invite link!"
+            );
+            return res;
+          }
+          let resultState: { collaborative: boolean; inviteCode?: string } = {
+            collaborative: action !== "disable"
+          };
+          const updated = localLists.map((item) => {
+            if (item.id !== listId) return item;
+            if (action === "disable") {
+              resultState = { collaborative: false };
+              return { ...item, collaborative: false };
+            }
+            const nextCode =
+              action === "rotate_invite" || !item.inviteCode
+                ? generateLocalInviteHex()
+                : item.inviteCode;
+            resultState = { collaborative: true, inviteCode: nextCode };
+            return { ...item, collaborative: true, inviteCode: nextCode };
+          });
+          setLocalLists(updated);
+          persistUserStorage("wg_lists", updated);
+          pushToast(
+            action === "disable"
+              ? "Co-editing paused"
+              : action === "rotate_invite"
+                ? "Rotated invite link"
+                : "Co-editing enabled"
+          );
+          return resultState;
+        }}
+        onRemoveCollaborator={async ({ listId, handle }) => {
+          if (convex?.isLive && !listId.startsWith("list-")) {
+            const res = await convex.onRemoveListCollaborator({
+              listId,
+              handle
+            });
+            pushToast(
+              handle
+                ? `Removed ${handle} from co-editors`
+                : "Left collaborative list"
+            );
+            return res.removed;
+          }
+          const updated = localLists.map((item) => {
+            if (item.id !== listId) return item;
+            if (!handle) {
+              return { ...item, isCollaborator: false };
+            }
+            return {
+              ...item,
+              collaborators: (item.collaborators ?? []).filter(
+                (c) => c.handle.toLowerCase() !== handle.toLowerCase()
+              )
+            };
+          });
+          setLocalLists(updated);
+          persistUserStorage("wg_lists", updated);
+          pushToast(handle ? `Removed ${handle}` : "Left list");
+          return true;
+        }}
+        onAddSpotToList={async ({ listId, venueId }) => {
+          if (convex?.isLive && !listId.startsWith("list-")) {
+            if (!convex.user) {
+              setAuthOpen(true);
+              return false;
+            }
+            try {
+              await convex.onAddSpotToList({ listId, venueId });
+              const vName =
+                venues.find((v) => v.id === venueId)?.name || "spot";
+              pushToast(`Added ${vName} to shared list`);
+              return true;
+            } catch (err) {
+              pushToast(
+                err instanceof Error ? err.message : "Could not add spot"
+              );
+              return false;
+            }
+          }
+          const updated = localLists.map((item) => {
+            if (item.id !== listId) return item;
+            if (item.venueIds.includes(venueId)) return item;
+            return {
+              ...item,
+              venueIds: [...item.venueIds, venueId],
+              lastEditedByHandle: user?.handle || item.authorHandle,
+              lastEditedAtLabel: "Just now"
+            };
+          });
+          setLocalLists(updated);
+          persistUserStorage("wg_lists", updated);
+          const vName = venues.find((v) => v.id === venueId)?.name || "spot";
+          pushToast(`Added ${vName}`);
+          return true;
+        }}
+        onOpenFullEditor={(targetList) => {
+          setExternalEditList(targetList);
+          setTab("lists");
+        }}
+        onToast={pushToast}
       />
 
       <CitySwitcherModal

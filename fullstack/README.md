@@ -8,8 +8,9 @@ Real-time full-stack social food atlas for NeurIPS 2026 Sydney powered by **Conv
 - **Authentication:** **Convex Auth** (`@convex-dev/auth` with Password + Resend 8-digit OTP email verification and password reset, plus optional 1-tap Google Sign-In).
 - **Daily Open-Status, Multi-Platform & Best-Review Crons:** `convex/crons.ts` + `convex/refreshActions.ts` (`"use node";`), scheduled daily at 5:00 AM – 5:30 AM Sydney AEDT (`18:00–18:30 UTC`), syncing Google Places, OpenStreetMap Overpass, Yelp Fusion, Foursquare Places, TripAdvisor, Zomato Partner Bridge, Reddit `r/FoodSydney`, and Sydney editorial guides.
 - **Auto-Pulled Restaurant Video Embeds & Multi-Platform Integrations:** `/api/venue-media`, `/api/venue-integrations`, & `/api/parse-social`.
+  - Best-effort TikTok + Instagram Reel/Post + YouTube Shorts/Video discovery: curates preloaded embeds and optionally unlocks server-side search via `SERPER_API_KEY` or `BRAVE_SEARCH_API_KEY`, plus local CLI curation (`python scripts/sync_social_media.py --verify` / `--ingest` / `--discover`).
   - Zero-key integrations active out of the box: **OpenStreetMap Overpass** live hours/amenities/contact details, **OpenTable AU** / **SevenRooms** / **Resy** parameter-aware reservation links (`dateTime` & `covers`/`seats`), **Yelp AU**, **Zomato** (archive/global link + partner bridge), **TripAdvisor**, **Foursquare**, **Broadsheet**, **Good Food**, **Time Out**, **Concrete Playground**, **Uber Eats AU**, **DoorDash AU**, and **Uber Ride**.
-  - Optional live API keys (server-side only): `YELP_API_KEY`, `FSQ_API_KEY`, `TRIPADVISOR_API_KEY`, `OPENTABLE_API_BASE` + `OPENTABLE_API_KEY`, `ZOMATO_API_URL` + `ZOMATO_API_KEY`, and `GOOGLE_PLACES_API_KEY`.
+  - Optional live API keys (server-side only): `SERPER_API_KEY`, `BRAVE_SEARCH_API_KEY`, `YELP_API_KEY`, `FSQ_API_KEY`, `TRIPADVISOR_API_KEY`, `OPENTABLE_API_BASE` + `OPENTABLE_API_KEY`, `ZOMATO_API_URL` + `ZOMATO_API_KEY`, and `GOOGLE_PLACES_API_KEY`.
 
 ## Local Setup (2 Commands)
 ```bash

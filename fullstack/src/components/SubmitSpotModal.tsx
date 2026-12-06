@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { UserProfile } from "@/lib/types";
 
@@ -80,6 +81,9 @@ export function SubmitSpotModal({
   const [geoBusy, setGeoBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
+  const [vpBounds, setVpBounds] = useState<{ top: number; height: number } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!open) {
@@ -149,15 +153,59 @@ export function SubmitSpotModal({
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || typeof window === "undefined") {
+      setVpBounds(null);
+      return;
+    }
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    const vp = window.visualViewport;
+    const syncViewport = () => {
+      if (!vp) {
+        setVpBounds(null);
+        return;
+      }
+      const keyboardOpen = vp.height < window.innerHeight - 80;
+      const viewportShifted = vp.offsetTop > 0;
+      if (!keyboardOpen && !viewportShifted) {
+        setVpBounds((prev) => (prev === null ? prev : null));
+        return;
+      }
+      const nextTop = Math.max(0, Math.round(vp.offsetTop));
+      const nextHeight = Math.max(200, Math.round(vp.height));
+      setVpBounds((prev) =>
+        prev && prev.top === nextTop && prev.height === nextHeight
+          ? prev
+          : { top: nextTop, height: nextHeight }
+      );
+    };
+
+    syncViewport();
+    if (vp) {
+      vp.addEventListener("resize", syncViewport);
+      vp.addEventListener("scroll", syncViewport);
+    }
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !busy) onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      if (vp) {
+        vp.removeEventListener("resize", syncViewport);
+        vp.removeEventListener("scroll", syncViewport);
+      }
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, busy, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const handleGeocode = async () => {
     const query = `${name.trim()} ${address.trim() || neighborhood.trim()} ${cfg.name} Australia`;
@@ -284,9 +332,14 @@ export function SubmitSpotModal({
     }
   };
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]"
+      style={
+        vpBounds
+          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
+          : undefined
+      }
+      className={`fixed ${vpBounds ? "" : "inset-0 "}z-[70] flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
       onPointerDown={(e) => {
         pointerDownOnBackdropRef.current = e.target === e.currentTarget;
       }}
@@ -302,7 +355,7 @@ export function SubmitSpotModal({
       aria-label={`Submit a missing ${cfg.name} spot`}
     >
       <div
-        className="anim-modal-fade w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4 max-h-[90vh] overflow-y-auto"
+        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -321,7 +374,7 @@ export function SubmitSpotModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
+            className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink hover:bg-subtle active:scale-95"
           >
             ×
           </button>
@@ -525,4 +578,6 @@ export function SubmitSpotModal({
       </div>
     </div>
   );
+
+  return createPortal(modalNode, document.body);
 }
