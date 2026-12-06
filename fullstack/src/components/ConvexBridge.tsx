@@ -155,12 +155,19 @@ export interface ConvexRuntimeBridge {
   }) => Promise<void>;
   onUpvoteList: (listId: string) => Promise<void>;
   onCreateMeetup: (item: MeetupItem) => Promise<void>;
+  onCancelMeetup: (meetupId: string) => Promise<void>;
+  onMarkAttendance: (args: {
+    meetupId: string;
+    attendeeUserId: string;
+    attendance: "attended" | "no_show" | "excused";
+  }) => Promise<void>;
   onToggleRsvp: (
     meetupId: string,
     status: "going" | "interested"
   ) => Promise<{ status: "going" | "interested" | null; syncing?: boolean } | void>;
   onAddSnapshot: (s: SnapshotItem) => Promise<void>;
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
+  onCancelTableDrop: (dropId: string) => Promise<void>;
   onAttachMedia: (
     venueId: string,
     payload: {
@@ -309,9 +316,12 @@ function ConvexConnectedShell(props: ShellProps) {
   const createListMut = useMutation(api.social.createUserList);
   const upvoteListMut = useMutation(api.social.toggleListUpvote);
   const createMeetupMut = useMutation(api.meetups.create);
+  const cancelMeetupMut = useMutation(api.meetups.cancelMeetup);
+  const markAttendanceMut = useMutation(api.meetups.markAttendance);
   const toggleRsvpMut = useMutation(api.meetups.toggleRsvp);
   const addSnapshotMut = useMutation(api.social.addSnapshot);
   const joinDropMut = useMutation(api.social.joinTableDrop);
+  const cancelDropMut = useMutation(api.social.cancelTableDrop);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
@@ -402,6 +412,16 @@ function ConvexConnectedShell(props: ShellProps) {
     onToggleRsvp: async (meetupId, status) => {
       return await toggleRsvpMut({ meetupKey: meetupId, status });
     },
+    onCancelMeetup: async (meetupId) => {
+      await cancelMeetupMut({ meetupId: meetupId as Id<"meetups"> });
+    },
+    onMarkAttendance: async ({ meetupId, attendeeUserId, attendance }) => {
+      await markAttendanceMut({
+        meetupId: meetupId as Id<"meetups">,
+        attendeeUserId: attendeeUserId as Id<"users">,
+        attendance
+      });
+    },
     onAddSnapshot: async (s) => {
       await addSnapshotMut({
         venueId: s.venueId,
@@ -430,6 +450,9 @@ function ConvexConnectedShell(props: ShellProps) {
         firstTableOptIn: m.firstTableOptIn,
         vibeNote: m.vibeNote
       });
+    },
+    onCancelTableDrop: async (dropId) => {
+      await cancelDropMut({ dropId: dropId as Id<"tableDrops"> });
     },
     onAttachMedia: async (venueId, payload) => {
       if (payload.tiktok) {

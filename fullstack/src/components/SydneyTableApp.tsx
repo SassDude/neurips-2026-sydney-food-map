@@ -1510,6 +1510,13 @@ export function SydneyTableApp({
     return () => window.removeEventListener("keydown", onKey);
   }, [cmdOpen, authOpen, importOpen, calendarOpen, submitSpotOpen, cityModalOpen]);
 
+  const handleInstaHost = useCallback((v: Venue) => {
+    setSelectedVenueId(null);
+    setHostTargetVenue(v);
+    setSocialSub("meetups");
+    setTab("social");
+  }, []);
+
   const getDistanceLabel = (v: Venue) => {
     const km = haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng);
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
@@ -1962,6 +1969,13 @@ export function SydneyTableApp({
                           >
                             Inspect
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleInstaHost(roulettePick)}
+                            className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                          >
+                            + Host
+                          </button>
                           {safeWalkHref && (
                             <a
                               href={safeWalkHref}
@@ -2101,6 +2115,7 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[v.id])}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
+                          onHostTable={handleInstaHost}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(v)}
                         />
@@ -2122,6 +2137,7 @@ export function SydneyTableApp({
                       tried={Boolean(triedMap[v.id])}
                       onToggleSave={toggleSave}
                       onToggleTried={quickToggleTried}
+                      onHostTable={handleInstaHost}
                       onOpen={(item) => setSelectedVenueId(item.id)}
                       distanceLabel={getDistanceLabel(v)}
                     />
@@ -2152,6 +2168,7 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[v.id])}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
+                          onHostTable={handleInstaHost}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(v)}
                         />
@@ -2183,6 +2200,7 @@ export function SydneyTableApp({
             triedMap={triedMap}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onToggleTried={quickToggleTried}
+            onHostTable={handleInstaHost}
           />
         )}
 
@@ -2249,6 +2267,7 @@ export function SydneyTableApp({
               persistUserStorage("wg_votes", Array.from(next));
             }}
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onHostTable={handleInstaHost}
             onViewListOnMap={(ids) => {
               setActiveListVenueIds(ids);
               setTab("map");
@@ -2296,6 +2315,9 @@ export function SydneyTableApp({
                 venues={venues}
                 rsvpState={rsvpState}
                 rsvpsIncludedInCounts={Boolean(convex?.isLive && convex.user)}
+                savedIds={savedIds}
+                lists={allLists}
+                isConvexLive={Boolean(convex?.isLive)}
                 calendarEvents={calendarEvents}
                 referralOverrides={referralOverrides}
                 onToggleRsvp={toggleRsvp}
@@ -2322,6 +2344,49 @@ export function SydneyTableApp({
                   setHostTargetVenue(null);
                   pushToast("Published group table");
                   return true;
+                }}
+                onCancelMeetup={async (meetupId) => {
+                  if (convex?.isLive) {
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to cancel your table");
+                      return;
+                    }
+                    try {
+                      await convex.onCancelMeetup(meetupId);
+                      pushToast("Cancelled group table");
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not cancel group table"
+                      );
+                    }
+                  } else {
+                    setLocalMeetups((prev) =>
+                      prev.filter((m) => m.id !== meetupId)
+                    );
+                    pushToast("Cancelled group table");
+                  }
+                }}
+                onMarkAttendance={async (args) => {
+                  if (!convex?.isLive || !convex.user) return;
+                  try {
+                    await convex.onMarkAttendance(args);
+                    pushToast(
+                      args.attendance === "attended"
+                        ? "Marked attendee as Showed Up"
+                        : args.attendance === "no_show"
+                          ? "Marked attendee as No-Show"
+                          : "Marked attendee as Excused"
+                    );
+                  } catch (err) {
+                    pushToast(
+                      err instanceof Error
+                        ? err.message
+                        : "Could not update attendance"
+                    );
+                  }
                 }}
                 onOpenCalendarSync={() => setCalendarOpen(true)}
                 defaultVenue={hostTargetVenue}
@@ -2352,10 +2417,37 @@ export function SydneyTableApp({
                       return false;
                     }
                   } else {
-                    setLocalMatches((prev) => [m, ...prev]);
+                    setLocalMatches((prev) => [
+                      { ...m, isMine: true },
+                      ...prev
+                    ]);
                   }
                   pushToast("Joined Table Drop");
                   return true;
+                }}
+                onCancelTableDrop={async (dropId) => {
+                  if (convex?.isLive) {
+                    if (!convex.user) {
+                      setAuthOpen(true);
+                      pushToast("Sign in to withdraw your drop");
+                      return;
+                    }
+                    try {
+                      await convex.onCancelTableDrop(dropId);
+                      pushToast("Withdrew from Table Drop");
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not withdraw Table Drop"
+                      );
+                    }
+                  } else {
+                    setLocalMatches((prev) =>
+                      prev.filter((m) => m.id !== dropId)
+                    );
+                    pushToast("Withdrew from Table Drop");
+                  }
                 }}
                 userDisplayName={user?.displayName || `${cfg.name} Diner`}
               />
@@ -2809,6 +2901,8 @@ export function SydneyTableApp({
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
+        savedCount={savedIds.size}
+        onViewSaved={() => setTab("lists")}
         googleAuthEnabled={convex?.googleAuthEnabled}
         onGoogleSignIn={convex?.onGoogleSignIn}
         onPasswordAuth={convex?.onPasswordAuth}

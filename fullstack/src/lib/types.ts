@@ -248,7 +248,16 @@ export interface MeetupItem {
   sourceLabel: string;
   description: string;
   isOfficialSideEvent: boolean;
+  isHost?: boolean;
   attendeeHandles: string[];
+}
+
+export interface MeetupAttendeeRow {
+  userId: string;
+  displayName: string;
+  handle: string;
+  isHost: boolean;
+  attendance: "pending" | "attended" | "no_show" | "excused";
 }
 
 export interface SnapshotItem {
@@ -279,6 +288,7 @@ export interface TableMatchProfile {
   dietary: string;
   firstTableOptIn: boolean;
   vibeNote: string;
+  isMine?: boolean;
   neuripsTrack: string;
 }
 

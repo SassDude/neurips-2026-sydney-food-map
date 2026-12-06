@@ -87,6 +87,8 @@ export function AuthModal({
   open,
   onClose,
   user,
+  savedCount = 0,
+  onViewSaved,
   googleAuthEnabled,
   onGoogleSignIn,
   onPasswordAuth,
@@ -96,6 +98,8 @@ export function AuthModal({
   open: boolean;
   onClose: () => void;
   user: UserProfile | null;
+  savedCount?: number;
+  onViewSaved?: () => void;
   googleAuthEnabled?: boolean;
   onGoogleSignIn?: () => Promise<void>;
   onPasswordAuth?: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
@@ -464,6 +468,18 @@ export function AuthModal({
                 {user.handle} · {user.email}
               </div>
             </div>
+            {onViewSaved && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onViewSaved();
+                }}
+                className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2"
+              >
+                View My Saved Places ({savedCount})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -477,6 +493,18 @@ export function AuthModal({
           </div>
         ) : (
           <div className="space-y-3">
+            {onViewSaved && savedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onViewSaved();
+                }}
+                className="btn-press w-full rounded-xl border border-line bg-subtle py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                View Your Saved Places ({savedCount})
+              </button>
+            )}
             {cloudReady &&
               googleAuthEnabled &&
               onGoogleSignIn &&

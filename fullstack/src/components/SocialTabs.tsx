@@ -413,12 +413,14 @@ export function TableMatchView({
   matches,
   cuisines,
   onJoinMatch,
+  onCancelTableDrop,
   userDisplayName
 }: {
   city?: CitySlug;
   matches: TableMatchProfile[];
   cuisines: string[];
   onJoinMatch: (m: TableMatchProfile) => Promise<boolean> | boolean | void;
+  onCancelTableDrop?: (dropId: string) => Promise<void> | void;
   userDisplayName: string;
 }) {
   const cfg = CITY_CONFIGS[city];
@@ -680,9 +682,20 @@ export function TableMatchView({
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-ink">{m.displayName}</span>
-                  <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink tabular">
-                    {computeMatchPct(m)}% match
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink tabular">
+                      {computeMatchPct(m)}% match
+                    </span>
+                    {m.isMine && onCancelTableDrop && (
+                      <button
+                        type="button"
+                        onClick={() => onCancelTableDrop(m.id)}
+                        className="btn-press rounded-full border border-line bg-subtle px-2 py-0.5 text-[10.5px] font-semibold text-muted hover:border-closed hover:text-closed"
+                      >
+                        Withdraw
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="font-mono text-[11px] font-semibold text-accent">
                   {m.timeWindow}
