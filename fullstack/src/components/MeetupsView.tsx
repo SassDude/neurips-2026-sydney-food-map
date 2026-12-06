@@ -14,6 +14,7 @@ interface MeetupsViewProps {
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
   onCreateMeetup: (item: MeetupItem) => Promise<boolean> | boolean | void;
   onOpenCalendarSync?: () => void;
+  onOpenGroupMatch?: () => void;
   defaultVenue?: Venue | null;
   userDisplayName: string;
 }
@@ -27,6 +28,7 @@ export function MeetupsView({
   onToggleRsvp,
   onCreateMeetup,
   onOpenCalendarSync,
+  onOpenGroupMatch,
   defaultVenue,
   userDisplayName
 }: MeetupsViewProps) {
@@ -131,6 +133,15 @@ export function MeetupsView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenGroupMatch && (
+            <button
+              type="button"
+              onClick={onOpenGroupMatch}
+              className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent-ink hover:border-accent"
+            >
+              Group Taste Match →
+            </button>
+          )}
           {onOpenCalendarSync && (
             <button
               type="button"

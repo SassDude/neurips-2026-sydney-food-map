@@ -1,19 +1,36 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import type { TriedEntry, UserListItem, Venue } from "@/lib/types";
+import type {
+  TriedEntry,
+  UserListItem,
+  Venue,
+  VenueIntentItem,
+  VenueReviewStats,
+  WouldReturnChoice
+} from "@/lib/types";
+import type { TasteProfile } from "@/lib/taste";
 import { computeBench } from "@/lib/bench";
+import {
+  computeConversionSummary,
+  formatWaitTierLabel,
+  sanitizeCompanionsClient,
+  sanitizeDishesClient
+} from "@/lib/visits";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
-import { CuisineIcon, StarIcon } from "./CuisineIcon";
+import { isSafeReviewPhotoUrl } from "@/lib/url-safety";
+import { CameraIcon, CuisineIcon, StarIcon } from "./CuisineIcon";
 
 export function BenchView({
   venues,
   triedMap,
+  reviewStatsMap = {},
   onOpenVenue,
   onToggleTried
 }: {
   venues: Venue[];
   triedMap: Record<string, TriedEntry>;
+  reviewStatsMap?: Record<string, VenueReviewStats>;
   onOpenVenue: (v: Venue) => void;
   onToggleTried: (venueId: string) => void;
 }) {
@@ -28,9 +45,9 @@ export function BenchView({
           v.tier !== "precinct" &&
           v.business_status !== "CLOSED_PERMANENTLY"
       )
-      .map((v) => ({ venue: v, bench: computeBench(v) }))
+      .map((v) => ({ venue: v, bench: computeBench(v, reviewStatsMap[v.id]) }))
       .sort((a, b) => b.bench.score - a.bench.score);
-  }, [venues]);
+  }, [venues, reviewStatsMap]);
 
   const cuisines = useMemo(() => {
     return Array.from(new Set(ranked.map((r) => r.venue.cuisine))).sort();
@@ -67,11 +84,12 @@ export function BenchView({
           </div>
         </div>
         <p className="text-xs text-muted leading-relaxed max-w-3xl">
-          Scores every open Sydney venue on 5 transparent telemetry signals:{" "}
+          Scores every open Sydney venue on 5 transparent telemetry signals blended with{" "}
+          <strong>live diner reviews &amp; photos</strong>:{" "}
           <strong>Community Recs (30)</strong> +{" "}
           <strong>Google Rating × Volume (30)</strong> +{" "}
-          <strong>Online Sentiment (20)</strong> +{" "}
-          <strong>30d Buzz &amp; Videos (10)</strong> +{" "}
+          <strong>Online &amp; Diner Sentiment (20)</strong> +{" "}
+          <strong>30d Buzz, Videos &amp; Photos (10)</strong> +{" "}
           <strong>Walkability &amp; Deals (10)</strong>.
         </p>
 
@@ -166,6 +184,24 @@ export function BenchView({
                         {v.deal.badge}
                       </span>
                     )}
+                    {bench.reviewCount > 0 && bench.avgUserRating !== undefined && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border tabular ${
+                          bench.userDelta < 0
+                            ? "bg-rush-soft text-rush-ink border-rush-border"
+                            : "bg-matcha-soft text-matcha-ink border-matcha-border"
+                        }`}
+                      >
+                        <StarIcon className="w-2.5 h-2.5 text-current" />
+                        {bench.avgUserRating.toFixed(1)} ({bench.reviewCount})
+                        {bench.photoReviewCount > 0 && (
+                          <CameraIcon className="w-2.5 h-2.5 text-current" />
+                        )}
+                        {bench.userDelta !== 0
+                          ? ` · ${bench.userDelta > 0 ? "+" : ""}${bench.userDelta} Bench`
+                          : ""}
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="font-display text-base font-bold text-ink truncate">
@@ -258,16 +294,64 @@ export function ListsView({
   savedIds,
   triedMap,
   lists,
+  intents = [],
+  radarActive = false,
+  radarStatus = null,
+  nearbyDetected = null,
+  nearestCandidates = [],
+  tasteProfile,
+  reviewAlertsEnabled = false,
+  notificationPermission = "default",
+  duePromptsCount = 0,
+  onToggleRadar,
+  onToggleReviewAlerts,
+  onPreviewReviewPrompt,
+  onExploreForYou,
+  onQuickCheckIn,
+  onUpdateTriedQuick,
+  onToggleVenueInList,
   onCreateList,
   onUpvoteList,
   onOpenVenue,
   onViewListOnMap,
+  onViewAllVisitedOnMap,
   userDisplayName
 }: {
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
   lists: UserListItem[];
+  intents?: VenueIntentItem[];
+  radarActive?: boolean;
+  radarStatus?: string | null;
+  nearbyDetected?: {
+    venue: Venue;
+    distanceMeters: number;
+    withinGeofence: boolean;
+  } | null;
+  nearestCandidates?: Array<{ venue: Venue; distanceMeters: number }>;
+  tasteProfile?: TasteProfile;
+  reviewAlertsEnabled?: boolean;
+  notificationPermission?: NotificationPermission | "unsupported";
+  duePromptsCount?: number;
+  onToggleRadar?: () => void;
+  onToggleReviewAlerts?: () => void;
+  onPreviewReviewPrompt?: () => void;
+  onExploreForYou?: () => void;
+  onQuickCheckIn?: (
+    venue: Venue,
+    distanceMeters?: number,
+    gpsVerified?: boolean
+  ) => Promise<void> | void;
+  onUpdateTriedQuick?: (args: {
+    venueId: string;
+    wouldReturn?: WouldReturnChoice;
+    companions?: string[];
+  }) => Promise<void> | void;
+  onToggleVenueInList?: (
+    listId: string,
+    venueId: string
+  ) => Promise<void> | void;
   onCreateList: (list: {
     title: string;
     description: string;
@@ -277,6 +361,7 @@ export function ListsView({
   onUpvoteList: (listId: string) => void;
   onOpenVenue: (v: Venue) => void;
   onViewListOnMap: (venueIds: string[]) => void;
+  onViewAllVisitedOnMap?: (venueIds: string[]) => void;
   userDisplayName: string;
 }) {
   const [showBuilder, setShowBuilder] = useState(false);
@@ -286,6 +371,17 @@ export function ListsView({
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [pickSearch, setPickSearch] = useState("");
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [visitFilter, setVisitFilter] = useState<
+    "all" | "yes" | "maybe" | "no" | "gps" | "converted"
+  >("all");
+  const [crewFilter, setCrewFilter] = useState<string | null>(null);
+  const [listPickerVenueId, setListPickerVenueId] = useState<string | null>(
+    null
+  );
+  const [quickBusyVenueId, setQuickBusyVenueId] = useState<string | null>(null);
+  const [crewBusyMsg, setCrewBusyMsg] = useState<string | null>(null);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
+  const [wrappedCopied, setWrappedCopied] = useState(false);
 
   const venueMap = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
@@ -294,7 +390,118 @@ export function ListsView({
   const physicalCount = venues.filter(
     (v) => v.tier !== "hq" && v.tier !== "precinct"
   ).length;
-  const triedEntries = Object.values(triedMap);
+  const triedEntries = useMemo(
+    () =>
+      Object.values(triedMap).sort(
+        (a, b) => (b.triedAt || 0) - (a.triedAt || 0)
+      ),
+    [triedMap]
+  );
+  const conversion = useMemo(
+    () => computeConversionSummary(triedEntries, intents, savedIds),
+    [triedEntries, intents, savedIds]
+  );
+  const wouldReturnYesIds = useMemo(
+    () =>
+      triedEntries
+        .filter((e) => e.wouldReturn === "yes")
+        .map((e) => e.venueId),
+    [triedEntries]
+  );
+  const editableLists = useMemo(
+    () => lists.filter((l) => l.isOwner),
+    [lists]
+  );
+
+  const wrappedQuery = useMemo(() => {
+    const favoriteEntry =
+      [...triedEntries].sort(
+        (a, b) =>
+          (b.wouldReturn === "yes" ? 1 : 0) - (a.wouldReturn === "yes" ? 1 : 0) ||
+          b.rating - a.rating ||
+          (b.visitCount ?? 1) - (a.visitCount ?? 1)
+      )[0] ?? null;
+    const favoriteVenueName = favoriteEntry
+      ? venueMap.get(favoriteEntry.venueId)?.name || "Sydney Picks"
+      : "Exploring ICC Sydney";
+    const params = new URLSearchParams();
+    params.set("mode", "passport");
+    params.set("name", (userDisplayName || "Sydney Diner").slice(0, 28));
+    params.set("visited", String(triedEntries.length));
+    params.set("goAgain", String(conversion.wouldReturnYes));
+    params.set("conv", String(conversion.conversionRatePct));
+    params.set("crew", String(conversion.crewCounts.length));
+    params.set(
+      "cuisine",
+      tasteProfile?.topCuisines.slice(0, 2).join(" & ") || "Sydney Dining"
+    );
+    params.set(
+      "suburb",
+      tasteProfile?.topNeighborhoods[0] || "Darling Harbour"
+    );
+    params.set("top", favoriteVenueName.slice(0, 38));
+    if (tasteProfile && tasteProfile.topDishes.length > 0) {
+      params.set("dishes", tasteProfile.topDishes.slice(0, 3).join(", "));
+    }
+    return `/api/og?${params.toString()}`;
+  }, [triedEntries, venueMap, userDisplayName, conversion, tasteProfile]);
+
+  const handleCopyWrappedLink = async () => {
+    if (typeof window === "undefined") return;
+    const fullUrl = `${window.location.origin}${wrappedQuery}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setWrappedCopied(true);
+      setTimeout(() => setWrappedCopied(false), 2500);
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
+  const handleDownloadWrappedPng = async () => {
+    try {
+      const resp = await fetch(wrappedQuery);
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = "sydney-food-wrapped.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      // Download failed
+    }
+  };
+
+  const filteredTriedEntries = useMemo(() => {
+    return triedEntries.filter((entry) => {
+      if (visitFilter === "yes" && entry.wouldReturn !== "yes") return false;
+      if (visitFilter === "maybe" && entry.wouldReturn !== "maybe") return false;
+      if (visitFilter === "no" && entry.wouldReturn !== "no") return false;
+      if (visitFilter === "gps" && !entry.gpsVerified) return false;
+      if (
+        visitFilter === "converted" &&
+        !conversion.convertedVenueIds.includes(entry.venueId)
+      ) {
+        return false;
+      }
+
+      if (crewFilter === "__solo__") {
+        if (sanitizeCompanionsClient(entry.companions ?? []).length > 0) {
+          return false;
+        }
+      } else if (crewFilter) {
+        const clean = sanitizeCompanionsClient(entry.companions ?? []).map(
+          (c) => c.toLowerCase()
+        );
+        if (!clean.includes(crewFilter)) return false;
+      }
+      return true;
+    });
+  }, [triedEntries, visitFilter, crewFilter, conversion.convertedVenueIds]);
 
   const searchableVenues = useMemo(() => {
     const q = pickSearch.trim().toLowerCase();
@@ -340,43 +547,193 @@ export function ListsView({
     setShowBuilder(false);
   };
 
+  const handleCreateQuickList = async (venueIdsToAdd: string[]) => {
+    if (venueIdsToAdd.length === 0) return;
+    setCrewBusyMsg(null);
+    const existingGoAgain = editableLists.find((l) =>
+      l.title.toLowerCase().includes("would go again")
+    );
+    if (existingGoAgain && onToggleVenueInList && venueIdsToAdd.length === 1) {
+      await onToggleVenueInList(existingGoAgain.id, venueIdsToAdd[0]);
+      setCrewBusyMsg(`Updated "${existingGoAgain.title}".`);
+      return;
+    }
+    const ok = await onCreateList({
+      title: "Would Go Again · Sydney",
+      description: "Restaurants I visited and definitely want to revisit.",
+      venueIds: venueIdsToAdd,
+      isPublic: false
+    });
+    if (ok !== false) {
+      setCrewBusyMsg(
+        `Created private list "Would Go Again · Sydney" (${venueIdsToAdd.length} spot${venueIdsToAdd.length === 1 ? "" : "s"}).`
+      );
+      setListPickerVenueId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
-          <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
-            Your Tried Passport
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
+              Places You&apos;ve Gone
+            </div>
+            <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
+              {triedEntries.length}{" "}
+              <span className="text-sm font-normal text-muted">
+                / {physicalCount} spots
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {conversion.wouldReturnYes} would go again ·{" "}
+              {conversion.gpsVerifiedCount} GPS verified.
+            </p>
           </div>
-          <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
-            {triedEntries.length}{" "}
-            <span className="text-sm font-normal text-muted">
-              / {physicalCount} spots
-            </span>
+          <div className="flex flex-wrap gap-1.5">
+            {triedEntries.length > 0 && onViewAllVisitedOnMap && (
+              <button
+                type="button"
+                onClick={() =>
+                  onViewAllVisitedOnMap(triedEntries.map((e) => e.venueId))
+                }
+                className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+              >
+                View All on Map
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setWrappedOpen((v) => !v)}
+              className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink hover:border-accent"
+            >
+              {wrappedOpen ? "Hide Wrapped Card" : "Share My Food Wrapped"}
+            </button>
           </div>
-          <p className="mt-1 text-xs text-muted">
-            Check off every Sydney restaurant you visit and rate it 1–5 stars.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
-          <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
-            Saved Want-to-Try
-          </div>
-          <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
-            {savedIds.size}
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            Syncs across devices automatically when signed in via Convex.
-          </p>
         </div>
 
         <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
           <div>
             <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
-              Publish a Custom List
+              Plan → Visit Conversion
+            </div>
+            <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
+              {conversion.conversionRatePct}%{" "}
+              <span className="text-sm font-normal text-muted tabular">
+                ({conversion.convertedVenueIds.length}/
+                {conversion.totalIntendedVenues})
+              </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Share your public list for upvotes or keep it private.
+              {conversion.unvisitedIntendedVenueIds.length} planned unvisited ·{" "}
+              {conversion.otherVisitedVenueIds.length} spontaneous / other spots.
+            </p>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+            <div
+              className="h-full rounded-full bg-matcha transition-all"
+              style={{ width: `${conversion.conversionRatePct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
+                On-Device Visit Radar
+              </div>
+              {duePromptsCount > 0 && (
+                <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 text-[10px] font-bold text-honey-ink tabular">
+                  {duePromptsCount} prompt{duePromptsCount === 1 ? "" : "s"} due
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {nearbyDetected
+                ? `Detected near ${nearbyDetected.venue.name} (~${nearbyDetected.distanceMeters}m).`
+                : radarStatus ||
+                  "Checks proximity inside your browser only — raw GPS never leaves your device."}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              {onToggleRadar && (
+                <button
+                  type="button"
+                  onClick={onToggleRadar}
+                  className={`btn-press flex-1 rounded-xl px-3 py-2 text-xs font-semibold border ${
+                    radarActive
+                      ? "bg-matcha text-white border-matcha"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  {radarActive ? "● Radar Active (Stop)" : "Enable Visit Radar"}
+                </button>
+              )}
+              {nearbyDetected && onQuickCheckIn && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onQuickCheckIn(
+                      nearbyDetected.venue,
+                      nearbyDetected.distanceMeters,
+                      nearbyDetected.withinGeofence
+                    )
+                  }
+                  className="btn-press rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white"
+                >
+                  Check In
+                </button>
+              )}
+            </div>
+            {(onToggleReviewAlerts || onPreviewReviewPrompt) && (
+              <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                {onToggleReviewAlerts && (
+                  <button
+                    type="button"
+                    onClick={onToggleReviewAlerts}
+                    className={`btn-press rounded-lg border px-2.5 py-1 text-[10.5px] font-semibold ${
+                      reviewAlertsEnabled
+                        ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                        : "bg-subtle border-line text-muted hover:text-ink"
+                    }`}
+                  >
+                    {reviewAlertsEnabled
+                      ? notificationPermission === "granted"
+                        ? "🔔 Review Alerts On"
+                        : "🔔 In-App Alerts On"
+                      : "🔕 Enable Review Alerts"}
+                  </button>
+                )}
+                {onPreviewReviewPrompt && (
+                  <button
+                    type="button"
+                    onClick={onPreviewReviewPrompt}
+                    className="btn-press rounded-lg border border-line bg-surface px-2 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                  >
+                    Test Prompt
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
+              Saved &amp; Custom Lists
+            </div>
+            <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
+              {savedIds.size}{" "}
+              <span className="text-sm font-normal text-muted">
+                saved · {lists.length} lists
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              Keep private revisit lists or publish recommendations.
             </p>
           </div>
           <button
@@ -393,6 +750,107 @@ export function ListsView({
           </button>
         </div>
       </div>
+
+      {wrappedOpen && (
+        <div className="anim-arc-in rounded-2xl border border-line-strong bg-surface p-4 sm:p-5 shadow-card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-mono text-[10.5px] font-bold uppercase text-accent">
+                Shareable Sydney Food Wrapped
+              </div>
+              <h3 className="font-display text-base font-bold text-ink">
+                Your 1200×630 NeurIPS 2026 Dining Passport Card
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownloadWrappedPng()}
+                className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+              >
+                Download PNG
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyWrappedLink()}
+                className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                {wrappedCopied ? "✓ Link Copied" : "Copy Card Link"}
+              </button>
+              <a
+                href={`https://x.com/intent/tweet?text=${encodeURIComponent(
+                  `My NeurIPS 2026 Sydney Food Wrapped: ${triedEntries.length} spots visited (${conversion.wouldReturnYes} would go again) via wheresgood.food`
+                )}&url=${encodeURIComponent("https://wheresgood.food")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-press rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-bold text-accent-ink hover:border-accent"
+              >
+                Share on X
+              </a>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-line bg-subtle">
+            <img
+              src={wrappedQuery}
+              alt="Sydney Food Wrapped summary card"
+              className="w-full h-auto block"
+            />
+          </div>
+        </div>
+      )}
+
+      {tasteProfile && tasteProfile.signalCount > 0 && (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
+                ✨ Learned Taste Profile
+              </span>
+              <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 text-[10px] font-bold text-accent-ink uppercase tabular">
+                {tasteProfile.confidence} · {tasteProfile.confidencePct}%
+              </span>
+            </div>
+            <p className="text-xs font-medium text-ink">
+              {tasteProfile.summaryLine}
+            </p>
+            <div className="flex flex-wrap gap-1.5 text-[10.5px]">
+              {tasteProfile.topCuisines.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-semibold text-matcha-ink"
+                >
+                  ♥ {c}
+                </span>
+              ))}
+              {tasteProfile.topNeighborhoods.map((n) => (
+                <span
+                  key={n}
+                  className="rounded-full bg-subtle border border-line px-2.5 py-0.5 font-semibold text-ink"
+                >
+                  📍 {n}
+                </span>
+              ))}
+              {tasteProfile.avoidedCuisines.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-full bg-closed-soft border border-closed-border px-2.5 py-0.5 font-semibold text-closed-ink"
+                >
+                  Skip: {c}
+                </span>
+              ))}
+            </div>
+          </div>
+          {onExploreForYou && (
+            <button
+              type="button"
+              onClick={onExploreForYou}
+              className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover shrink-0"
+            >
+              See For You Picks →
+            </button>
+          )}
+        </div>
+      )}
 
       {showBuilder && (
         <form
@@ -502,38 +960,530 @@ export function ListsView({
         </form>
       )}
 
+      {(intents.length > 0 ||
+        nearbyDetected ||
+        nearestCandidates.length > 0 ||
+        conversion.detours.length > 0 ||
+        conversion.otherVisitedVenueIds.length > 0) && (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm font-bold text-ink">
+                Visit Radar, Conversion &amp; Detours
+              </h3>
+              <p className="text-[11px] text-muted">
+                Tracks planned spots you actually visited vs. last-minute switches and other discoveries.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-semibold text-matcha-ink tabular">
+                Converted: {conversion.convertedVenueIds.length}
+              </span>
+              <span className="rounded-full bg-subtle border border-line px-2.5 py-0.5 font-semibold text-ink tabular">
+                Unvisited Plans: {conversion.unvisitedIntendedVenueIds.length}
+              </span>
+              <span className="rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 font-semibold text-honey-ink tabular">
+                Detours: {conversion.detours.length}
+              </span>
+              <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-semibold text-accent-ink tabular">
+                Other / Spontaneous: {conversion.otherVisitedVenueIds.length}
+              </span>
+            </div>
+          </div>
+
+          {nearbyDetected && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-matcha-ink">
+                <strong>At {nearbyDetected.venue.name}?</strong> Radar detects ~
+                {nearbyDetected.distanceMeters}m away.
+              </div>
+              <div className="flex items-center gap-2">
+                {onQuickCheckIn && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onQuickCheckIn(
+                        nearbyDetected.venue,
+                        nearbyDetected.distanceMeters,
+                        nearbyDetected.withinGeofence
+                      )
+                    }
+                    className="btn-press rounded-lg bg-matcha px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    ✓ Check In (GPS)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onOpenVenue(nearbyDetected.venue)}
+                  className="btn-press rounded-lg border border-matcha-border bg-surface px-3 py-1.5 text-xs font-semibold text-matcha-ink"
+                >
+                  Add Review &amp; Companions
+                </button>
+              </div>
+            </div>
+          )}
+
+          {nearestCandidates.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Closest Spots Near You
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {nearestCandidates.map(({ venue: cand, distanceMeters }) => (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    onClick={() => onOpenVenue(cand)}
+                    className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink hover:border-ink"
+                  >
+                    📍 {cand.name} · {distanceMeters}m
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {conversion.detours.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Switched Plans / Detours
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {conversion.detours.slice(0, 6).map((d, idx) => {
+                  const planned = venueMap.get(d.plannedVenueId);
+                  const visited = venueMap.get(d.visitedVenueId);
+                  if (!visited) return null;
+                  return (
+                    <button
+                      key={`${d.plannedVenueId}-${d.visitedVenueId}-${idx}`}
+                      type="button"
+                      onClick={() => onOpenVenue(visited)}
+                      className="btn-press rounded-full border border-honey-border bg-honey-soft px-2.5 py-1 text-[11px] font-semibold text-honey-ink"
+                    >
+                      Planned {planned?.name ?? d.plannedVenueId} → Went to{" "}
+                      {visited.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {conversion.unvisitedIntendedVenueIds.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Planned / Saved But Not Visited Yet (
+                {conversion.unvisitedIntendedVenueIds.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {conversion.unvisitedIntendedVenueIds.slice(0, 8).map((vid) => {
+                  const v = venueMap.get(vid);
+                  if (!v) return null;
+                  return (
+                    <div
+                      key={vid}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-subtle pl-2.5 pr-1 py-0.5 text-[11px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenVenue(v)}
+                        className="font-medium text-ink hover:underline"
+                      >
+                        {v.name}
+                      </button>
+                      {onQuickCheckIn && (
+                        <button
+                          type="button"
+                          onClick={() => void onQuickCheckIn(v)}
+                          className="btn-press rounded-full bg-matcha-soft border border-matcha-border px-1.5 py-0.5 text-[10px] font-bold text-matcha-ink"
+                          title={`Mark ${v.name} visited`}
+                        >
+                          ✓ Went
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {conversion.otherVisitedVenueIds.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Other / Spontaneous Spots Visited (
+                {conversion.otherVisitedVenueIds.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {conversion.otherVisitedVenueIds.slice(0, 8).map((vid) => {
+                  const v = venueMap.get(vid);
+                  if (!v) return null;
+                  return (
+                    <button
+                      key={vid}
+                      type="button"
+                      onClick={() => onOpenVenue(v)}
+                      className="btn-press rounded-full border border-accent/25 bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-accent-ink"
+                    >
+                      {v.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {triedEntries.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-display text-sm font-bold text-ink">
-            Places You&apos;ve Tried ({triedEntries.length})
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
+              Places You&apos;ve Gone ({filteredTriedEntries.length}
+              {filteredTriedEntries.length !== triedEntries.length
+                ? ` of ${triedEntries.length}`
+                : ""}
+              )
+            </h3>
+            {wouldReturnYesIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleCreateQuickList(wouldReturnYesIds)}
+                className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+              >
+                + Save &ldquo;Would Go Again&rdquo; List ({wouldReturnYesIds.length})
+              </button>
+            )}
+          </div>
+
+          {crewBusyMsg && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink">
+              {crewBusyMsg}
+            </div>
+          )}
+
+          {/* Visit filters + Dining Crew ("Who you went with") filters */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: `All (${triedEntries.length})` },
+                { id: "yes", label: `👍 Go Again (${conversion.wouldReturnYes})` },
+                { id: "maybe", label: `🤔 Maybe (${conversion.wouldReturnMaybe})` },
+                { id: "no", label: `👎 One-Time (${conversion.wouldReturnNo})` },
+                { id: "gps", label: `📍 GPS Verified (${conversion.gpsVerifiedCount})` },
+                {
+                  id: "converted",
+                  label: `✓ Converted (${conversion.convertedVenueIds.length})`
+                }
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setVisitFilter(tab.id)}
+                className={`btn-press rounded-full px-3 py-1 text-xs font-semibold border ${
+                  visitFilter === tab.id
+                    ? "bg-ink text-white border-ink"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {(conversion.crewCounts.length > 0 || conversion.soloCount > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted mr-1">
+                Dining Crew:
+              </span>
+              <button
+                type="button"
+                onClick={() => setCrewFilter(null)}
+                className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                  crewFilter === null
+                    ? "bg-accent text-white border-accent"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                Everyone ({triedEntries.length})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCrewFilter((prev) =>
+                    prev === "__solo__" ? null : "__solo__"
+                  )
+                }
+                className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                  crewFilter === "__solo__"
+                    ? "bg-accent text-white border-accent"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                Solo ({conversion.soloCount})
+              </button>
+              {conversion.crewCounts.map((member) => {
+                const key = member.name.toLowerCase();
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setCrewFilter((prev) => (prev === key ? null : key))
+                    }
+                    className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                      crewFilter === key
+                        ? "bg-accent text-white border-accent"
+                        : "bg-subtle text-ink border-line hover:border-ink"
+                    }`}
+                  >
+                    @{member.name} ({member.count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {triedEntries.map((entry) => {
+            {filteredTriedEntries.map((entry) => {
               const v = venueMap.get(entry.venueId);
               if (!v) return null;
+              const allowLocalConvex =
+                typeof window !== "undefined" &&
+                (window.location.hostname === "localhost" ||
+                  window.location.hostname === "127.0.0.1");
+              const hasPhoto = isSafeReviewPhotoUrl(
+                entry.photoUrl,
+                allowLocalConvex
+              );
+              const cleanCompanions = sanitizeCompanionsClient(
+                entry.companions ?? []
+              );
+              const cleanDishes = sanitizeDishesClient(entry.dishes ?? []);
+              const switchedVenue = entry.switchedFromVenueId
+                ? venueMap.get(entry.switchedFromVenueId)
+                : undefined;
+              const pickerOpen = listPickerVenueId === entry.venueId;
+              const cardBusy = quickBusyVenueId === entry.venueId;
+
               return (
                 <article
                   key={entry.venueId}
                   onClick={() => onOpenVenue(v)}
-                  className="hover-lift rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card cursor-pointer space-y-1.5"
+                  className="hover-lift rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card cursor-pointer space-y-2.5"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-matcha-ink">✓ {v.name}</span>
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-bold text-honey-ink tabular">
+                  {hasPhoto && entry.photoUrl && (
+                    <div className="h-28 w-full overflow-hidden rounded-xl border border-line bg-subtle">
+                      <img
+                        src={entry.photoUrl}
+                        alt={`Your photo at ${v.name}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="font-bold text-matcha-ink truncate">
+                      ✓ {v.name}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-bold text-honey-ink tabular">
                       <StarIcon className="w-3 h-3 text-honey" />
                       {entry.rating}/5
                     </span>
                   </div>
                   <div className="text-[11px] text-muted">
-                    {v.cuisine} · {v.neighborhood} · Tried {entry.triedAtLabel}
+                    {v.cuisine} · {v.neighborhood} · Visited {entry.triedAtLabel}
+                    {(entry.visitCount ?? 1) > 1
+                      ? ` · ${entry.visitCount}x visits`
+                      : ""}
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                    {entry.lastWaitTier && (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
+                        {formatWaitTierLabel(entry.lastWaitTier)}
+                      </span>
+                    )}
+                    {entry.gpsVerified && (
+                      <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-semibold text-matcha-ink">
+                        📍 GPS Verified
+                        {entry.distanceMeters !== undefined
+                          ? ` (${entry.distanceMeters}m)`
+                          : ""}
+                      </span>
+                    )}
+                    {entry.convertedFromIntent && (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
+                        ✓ Converted ({entry.convertedFromIntent})
+                      </span>
+                    )}
+                    {entry.switchedFromVenueId && (
+                      <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-semibold text-honey-ink">
+                        Detour from {switchedVenue?.name ?? entry.switchedFromVenueId}
+                      </span>
+                    )}
+                    {cleanCompanions.length > 0 ? (
+                      <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-semibold text-accent-ink">
+                        with {cleanCompanions.join(", ")}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-medium text-muted">
+                        Solo
+                      </span>
+                    )}
+                  </div>
+
+                  {cleanDishes.length > 0 && (
+                    <div className="flex flex-wrap gap-1 text-[10px]">
+                      {cleanDishes.map((d) => (
+                        <span
+                          key={d}
+                          className="rounded-md bg-honey-soft border border-honey-border px-1.5 py-0.5 font-semibold text-honey-ink"
+                        >
+                          🍽 {d}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {entry.note && (
                     <p className="text-xs text-ink">&ldquo;{entry.note}&rdquo;</p>
                   )}
+
+                  {/* Quick Would Go Again + Save to List controls */}
+                  <div
+                    className="pt-2 border-t border-line/70 space-y-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div
+                        className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[10.5px] font-semibold"
+                        role="group"
+                        aria-label={`Would you go again to ${v.name}`}
+                      >
+                        {(
+                          [
+                            { id: "yes", label: "👍 Go Again" },
+                            { id: "maybe", label: "🤔 Maybe" },
+                            { id: "no", label: "👎 No" }
+                          ] as const
+                        ).map((opt) => {
+                          const active = entry.wouldReturn === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={cardBusy || !onUpdateTriedQuick}
+                              onClick={async () => {
+                                if (!onUpdateTriedQuick) return;
+                                setQuickBusyVenueId(entry.venueId);
+                                try {
+                                  await onUpdateTriedQuick({
+                                    venueId: entry.venueId,
+                                    wouldReturn: opt.id
+                                  });
+                                  if (opt.id === "yes") {
+                                    setListPickerVenueId(entry.venueId);
+                                  }
+                                } finally {
+                                  setQuickBusyVenueId(null);
+                                }
+                              }}
+                              className={`rounded-md px-2 py-0.5 transition ${
+                                active
+                                  ? opt.id === "yes"
+                                    ? "bg-matcha text-white"
+                                    : opt.id === "maybe"
+                                      ? "bg-honey text-white"
+                                      : "bg-ink text-white"
+                                  : "text-muted hover:text-ink"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setListPickerVenueId((prev) =>
+                            prev === entry.venueId ? null : entry.venueId
+                          )
+                        }
+                        className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                      >
+                        {pickerOpen ? "Hide Lists" : "+ Save to List"}
+                      </button>
+                    </div>
+
+                    {pickerOpen && (
+                      <div className="rounded-xl border border-line bg-surface p-2.5 space-y-1.5">
+                        <div className="text-[10.5px] font-bold text-ink">
+                          Save {v.name} to a list:
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {editableLists.map((list) => {
+                            const inList = list.venueIds.includes(entry.venueId);
+                            return (
+                              <button
+                                key={list.id}
+                                type="button"
+                                disabled={!onToggleVenueInList}
+                                onClick={() =>
+                                  void onToggleVenueInList?.(
+                                    list.id,
+                                    entry.venueId
+                                  )
+                                }
+                                className={`btn-press rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold border ${
+                                  inList
+                                    ? "bg-matcha text-white border-matcha"
+                                    : "bg-subtle text-ink border-line hover:border-ink"
+                                }`}
+                              >
+                                {inList ? "✓ " : "+ "}
+                                {list.title}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCreateQuickList([entry.venueId])
+                            }
+                            className="btn-press rounded-full border border-dashed border-accent px-2.5 py-0.5 text-[10.5px] font-semibold text-accent-ink hover:bg-accent-soft"
+                          >
+                            + New &ldquo;Would Go Again&rdquo; List
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </article>
               );
             })}
           </div>
+
+          {filteredTriedEntries.length === 0 && (
+            <div className="rounded-2xl border border-line bg-surface p-6 text-center text-xs text-muted">
+              No visited spots match the active filters.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setVisitFilter("all");
+                  setCrewFilter(null);
+                }}
+                className="font-semibold text-accent underline"
+              >
+                Reset visit filters
+              </button>
+            </div>
+          )}
         </div>
       )}
 

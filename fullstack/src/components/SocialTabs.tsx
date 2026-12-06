@@ -1,10 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { track } from "@vercel/analytics";
-import type { SnapshotItem, TableMatchProfile, Venue } from "@/lib/types";
+import type {
+  SnapshotItem,
+  TableMatchProfile,
+  TriedEntry,
+  Venue
+} from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { isSafeSnapshotImageUrl } from "@/lib/url-safety";
+import { computeBench } from "@/lib/bench";
+import { getSydneyClock, getSydneyOpenStatus } from "@/lib/hours";
+import {
+  recommendForGroup,
+  tableDropToGroupMember,
+  type GroupMemberPreference,
+  type TasteProfile
+} from "@/lib/taste";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { CuisineIcon } from "./CuisineIcon";
 
@@ -378,13 +391,28 @@ export function TableMatchView({
   matches,
   cuisines,
   onJoinMatch,
-  userDisplayName
+  userDisplayName,
+  venues = [],
+  tasteProfile,
+  triedMap = {},
+  dislikedIds,
+  onOpenVenue,
+  onHostMeetupAtVenue
 }: {
   matches: TableMatchProfile[];
   cuisines: string[];
   onJoinMatch: (m: TableMatchProfile) => Promise<boolean> | boolean | void;
   userDisplayName: string;
+  venues?: Venue[];
+  tasteProfile?: TasteProfile;
+  triedMap?: Record<string, TriedEntry>;
+  dislikedIds?: Set<string>;
+  onOpenVenue?: (v: Venue) => void;
+  onHostMeetupAtVenue?: (v: Venue) => void;
 }) {
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
+  const [groupDietaryFilter, setGroupDietaryFilter] = useState<string>("");
+  const [groupBudgetCap, setGroupBudgetCap] = useState<string>("");
   const [area, setArea] = useState(SYDNEY_AREAS[0]);
   const [lookingFor, setLookingFor] = useState(LOOKING_FOR_OPTIONS[0]);
   const [selectedCuisines, setSelectedCuisines] = useState<string[]>([
@@ -444,8 +472,224 @@ export function TableMatchView({
     setVibeNote("");
   };
 
+  const toggleGroupMember = (id: string) => {
+    setSelectedGroupIds((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length >= 4
+          ? [...prev.slice(1), id]
+          : [...prev, id]
+    );
+  };
+
+  const groupCandidateOptions = useMemo<GroupMemberPreference[]>(() => {
+    const opts: GroupMemberPreference[] = [];
+    if (tasteProfile) {
+      for (const crew of Object.values(tasteProfile.crewProfiles)) {
+        if (crew.key === "__solo__") continue;
+        opts.push({
+          id: `crew:${crew.key}`,
+          label: `@${crew.name}`,
+          crewKey: crew.key,
+          cuisines: crew.topCuisines,
+          neighborhoods: crew.topNeighborhoods
+        });
+      }
+    }
+    for (const drop of matches.slice(0, 8)) {
+      opts.push(tableDropToGroupMember(drop));
+    }
+    if (opts.length === 0) {
+      opts.push(
+        {
+          id: "preset:icc-quick",
+          label: "ICC Poster Crew ($–$$)",
+          cuisines: ["Malaysian & SE Asian", "Vietnamese", "Japanese"],
+          neighborhoods: ["Haymarket", "Darling Harbour"],
+          budgetTier: "$$"
+        },
+        {
+          id: "preset:veg-friend",
+          label: "Vegetarian Friend",
+          dietary: "Vegetarian",
+          budgetTier: "$$"
+        }
+      );
+    }
+    return opts;
+  }, [tasteProfile, matches]);
+
+  const activeGroupMembers = useMemo<GroupMemberPreference[]>(() => {
+    const picked = groupCandidateOptions.filter((o) =>
+      selectedGroupIds.includes(o.id)
+    );
+    const base =
+      picked.length > 0 ? picked : groupCandidateOptions.slice(0, 1);
+    if (!groupDietaryFilter && !groupBudgetCap) return base;
+    return [
+      ...base,
+      {
+        id: "group-constraint",
+        label: "Group Rule",
+        ...(groupDietaryFilter ? { dietary: groupDietaryFilter } : {}),
+        ...(groupBudgetCap ? { budgetTier: groupBudgetCap } : {})
+      }
+    ];
+  }, [
+    groupCandidateOptions,
+    selectedGroupIds,
+    groupDietaryFilter,
+    groupBudgetCap
+  ]);
+
+  const groupRecommendations = useMemo(() => {
+    if (!venues.length || !tasteProfile) return [];
+    const clk = getSydneyClock();
+    return recommendForGroup({
+      venues,
+      baseProfile: tasteProfile,
+      groupMembers: activeGroupMembers,
+      triedMap,
+      dislikedIds,
+      benchScoreFn: (v) => computeBench(v).score,
+      isOpenNowFn: (v) => getSydneyOpenStatus(v).isOpenNow,
+      sydneyHour: clk.hourFloat,
+      limit: 4
+    });
+  }, [venues, tasteProfile, activeGroupMembers, triedMap, dislikedIds]);
+
   return (
     <div className="space-y-5">
+      {venues.length > 0 && tasteProfile && (
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-3.5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
+                Group Taste Match
+              </div>
+              <h2 className="font-display text-xl font-bold text-ink">
+                Where Should Our Group Eat?
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                Blends your Taste Profile with your dining companions or live Table Drop buddies and filters by group dietary/budget rules.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {(["$", "$$", "$$$"] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() =>
+                    setGroupBudgetCap((prev) => (prev === tier ? "" : tier))
+                  }
+                  className={`btn-press rounded-full border px-2.5 py-1 font-semibold ${
+                    groupBudgetCap === tier
+                      ? "bg-ink text-white border-ink"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  ≤ {tier}
+                </button>
+              ))}
+              {(
+                [
+                  { id: "vegetarian", label: "Veg" },
+                  { id: "halal_friendly", label: "Halal" },
+                  { id: "gluten_free", label: "GF" }
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() =>
+                    setGroupDietaryFilter((prev) => (prev === d.id ? "" : d.id))
+                  }
+                  className={`btn-press rounded-full border px-2.5 py-1 font-semibold ${
+                    groupDietaryFilter === d.id
+                      ? "bg-matcha text-white border-matcha"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[10px] font-bold uppercase text-muted mr-1">
+              Dining with:
+            </span>
+            {groupCandidateOptions.map((opt) => {
+              const selected = selectedGroupIds.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => toggleGroupMember(opt.id)}
+                  className={`btn-press rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    selected
+                      ? "bg-accent text-white border-accent"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  {selected ? "✓ " : "+ "}
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {groupRecommendations.map((rec) => (
+              <div
+                key={rec.venue.id}
+                className="rounded-xl border border-line bg-subtle p-3.5 flex flex-col justify-between gap-2.5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-ink truncate">
+                      {rec.venue.name}
+                    </span>
+                    <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10.5px] font-bold text-matcha-ink shrink-0 tabular">
+                      {rec.matchPercent}% · {rec.satisfiesCount}/{rec.totalMembers} match
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-muted mt-0.5">
+                    {rec.venue.cuisine} · {rec.venue.neighborhood}
+                    {rec.venue.price ? ` · ${rec.venue.price}` : ""} ·{" "}
+                    {rec.venue.walk_min}m walk
+                  </div>
+                  <p className="text-[11px] font-medium text-matcha-ink mt-1">
+                    {rec.reasons.join(" · ")}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {onOpenVenue && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenVenue(rec.venue)}
+                      className="btn-press rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      Inspect
+                    </button>
+                  )}
+                  {onHostMeetupAtVenue && (
+                    <button
+                      type="button"
+                      onClick={() => onHostMeetupAtVenue(rec.venue)}
+                      className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
+                    >
+                      Host Table Here
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-card">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] font-bold text-accent">
           <span>TIMELEFT-STYLE DROPS</span>

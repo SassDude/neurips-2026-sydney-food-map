@@ -930,6 +930,8 @@
           </button>
           <button class="btn" id="openCalBtn" type="button"><span class="hide-xs">Sync </span>Cal</button>
           <button class="btn" id="openImportBtn" type="button" aria-label="Add TikTok or Instagram Video">+<span class="hide-xs"> Video</span></button>
+          <button class="btn hidden" id="openReviewPromptBtn" type="button" style="border-color:var(--honey-border);background:var(--honey-soft);color:var(--honey-ink);" title="Rate a recent restaurant you visited">🔔 Review (<span class="tabular" id="reviewPromptCountBadge">0</span>)</button>
+          <button class="btn" id="openBeenBtn" type="button" title="Places you've gone, conversion & dining crew">Been (<span class="tabular" id="beenCountBadge">0</span>)</button>
           <button class="btn btn-dark" id="openAccountBtn" type="button">Saved (<span class="tabular" id="savedCountBadge">0</span>)</button>
         </div>
       </div>
@@ -949,6 +951,9 @@
   </header>
 
   <main class="container stack">
+    <div id="sharedMealBanner" class="panel hidden" style="border-color:var(--matcha-border);background:#F4FBF6;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"></div>
+    <div id="postVisitPromptBanner" class="panel hidden" style="border-color:var(--honey-border);background:#FFFDF6;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"></div>
+    <div id="visitRadarBanner" class="panel hidden" style="border-color:var(--matcha-border);background:var(--matcha-soft);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
     <!-- Progressive Disclosure Filter Dock -->
     <section class="filter-dock" id="filterDock" aria-label="Atlas filters">
       <!-- MOBILE COMPACT BAR (< 768px) -->
@@ -1143,6 +1148,7 @@
               <button type="button" id="spinPickBtn" class="btn btn-accent spin-btn">Spin a Pick</button>
             </div>
             <div class="roulette-moods" id="rouletteMoods">
+              <button type="button" class="mood-chip" data-mood="for_you">✨ For You</button>
               <button type="button" class="mood-chip active" data-mood="open_close">Open &amp; Close</button>
               <button type="button" class="mood-chip" data-mood="coffee">Coffee &amp; Pastry</button>
               <button type="button" class="mood-chip" data-mood="lunch">Quick Lunch</button>
@@ -1159,6 +1165,7 @@
       <!-- Explore View Switcher + Active Context Banner -->
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
         <div class="seg-bar" id="exploreSegBar" role="tablist" aria-label="Explore view mode">
+          <button type="button" class="seg-btn" data-eview="for_you" role="tab" aria-selected="false">✨ For You</button>
           <button type="button" class="seg-btn active" data-eview="time" role="tab" aria-selected="true">By Time of Day</button>
           <button type="button" class="seg-btn" data-eview="az" role="tab" aria-selected="false">A–Z Index</button>
         </div>
@@ -1166,6 +1173,7 @@
       </div>
 
       <div id="azRibbonWrap" class="az-ribbon hidden" aria-label="Jump to letter"></div>
+      <div id="forYouShelf" class="stack hidden"></div>
       <div id="timelineBuckets" class="stack"></div>
     </section>
 
@@ -1188,7 +1196,7 @@
           </div>
         </div>
         <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted);line-height:1.5;max-width:760px;">
-          Scores every open Sydney venue on 5 transparent telemetry signals: <strong>Recs (30)</strong> + <strong>Google (30)</strong> + <strong>Sentiment (20)</strong> + <strong>30d Buzz (10)</strong> + <strong>Walkability &amp; Deals (10)</strong>.
+          Scores every open Sydney venue on 5 transparent telemetry signals blended with <strong>live diner reviews &amp; photos</strong>: <strong>Recs (30)</strong> + <strong>Google (30)</strong> + <strong>Sentiment (20)</strong> + <strong>30d Buzz &amp; Photos (10)</strong> + <strong>Walkability &amp; Deals (10)</strong>.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;" id="benchTierBar">
           <button type="button" class="chip-toggle active" data-btier="All">All Ranked</button>
@@ -1205,25 +1213,59 @@
 
     <!-- VIEW: LISTS, TRIED PASSPORT & WALKING TRAILS -->
     <section id="view-lists" class="stack hidden">
-      <div class="grid-3">
-        <div class="panel">
-          <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--matcha);">Your Tried Passport</div>
-          <div id="triedPassportCount" class="display tabular" style="font-size:26px;font-weight:700;margin-top:4px;">0 spots</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Mark every restaurant you visit and score it 1–5 stars.</div>
-        </div>
-        <div class="panel">
-          <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--ink);">Saved Want-to-Try</div>
-          <div id="savedPassportCount" class="display tabular" style="font-size:26px;font-weight:700;margin-top:4px;">0 spots</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Stored locally with instant offline access.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
+        <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--matcha);">Places You&apos;ve Gone</div>
+            <div id="triedPassportCount" class="display tabular" style="font-size:24px;font-weight:700;margin-top:4px;">0 spots</div>
+            <div id="triedPassportSub" style="font-size:12px;color:var(--muted);margin-top:4px;">0 would go again · 0 GPS verified</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="viewAllVisitedMapBtn" class="btn btn-matcha-soft btn-rect hidden" style="flex:1;">View All on Map</button>
+            <button type="button" id="toggleWrappedBtn" class="btn btn-accent-soft btn-rect" style="flex:1;">Share Food Wrapped</button>
+          </div>
         </div>
         <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
           <div>
-            <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;">Publish a Custom List</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">Create a public upvotable shortlist or keep it private.</div>
+            <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--ink);">Plan → Visit Conversion</div>
+            <div id="conversionRateVal" class="display tabular" style="font-size:24px;font-weight:700;margin-top:4px;">0%</div>
+            <div id="conversionRateSub" style="font-size:12px;color:var(--muted);margin-top:4px;">0 planned unvisited · 0 spontaneous spots</div>
+          </div>
+          <div style="height:6px;width:100%;border-radius:999px;background:var(--surface-subtle);overflow:hidden;">
+            <div id="conversionBarFill" style="height:100%;width:0%;background:var(--matcha);transition:width 180ms ease;"></div>
+          </div>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;">On-Device Visit Radar</div>
+              <span id="radarDuePromptsBadge" class="badge badge-honey hidden" style="font-size:10px;">0 due</span>
+            </div>
+            <div id="radarStatusText" style="font-size:12px;color:var(--muted);margin-top:4px;">Checks proximity inside your browser only — raw GPS never leaves your device.</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="toggleRadarBtn" class="btn btn-rect" style="flex:1;">Enable Visit Radar</button>
+              <button type="button" id="radarQuickCheckBtn" class="btn btn-accent btn-rect hidden">Check In</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <button type="button" id="toggleReviewAlertsBtn" class="btn" style="min-height:28px;padding:3px 9px;font-size:10.5px;">🔕 Enable Review Alerts</button>
+              <button type="button" id="testReviewPromptBtn" class="btn" style="min-height:28px;padding:3px 9px;font-size:10.5px;">Test Prompt</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;">Saved &amp; Custom Lists</div>
+            <div id="savedPassportCount" class="display tabular" style="font-size:24px;font-weight:700;margin-top:4px;">0 spots</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">Keep private revisit lists or publish recommendations.</div>
           </div>
           <button type="button" id="toggleListBuilderBtn" class="btn btn-dark btn-rect">+ Create New List</button>
         </div>
       </div>
+
+      <div id="wrappedCardPanel" class="panel hidden" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div id="learnedTastePanel" class="panel hidden" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"></div>
 
       <!-- Curated Walking Trails -->
       <div class="panel" style="display:flex;flex-direction:column;gap:10px;">
@@ -1255,6 +1297,9 @@
         </div>
       </form>
 
+      <div id="conversionRadarPanel" class="panel hidden" style="display:flex;flex-direction:column;gap:12px;"></div>
+      <div id="diningCrewBar" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;"></div>
+      <div id="placesGoneHeader" class="hidden" style="display:flex;flex-direction:column;gap:8px;"></div>
       <div id="triedPassportGrid" class="grid-3"></div>
       <div id="communityListsGrid" class="grid-3"></div>
     </section>
@@ -1310,6 +1355,7 @@
 
       <!-- SUB: TABLE DROPS -->
       <div id="sub-match" class="stack hidden">
+        <div id="groupMatchPanel" class="panel" style="display:flex;flex-direction:column;gap:10px;"></div>
         <div class="panel">
           <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--accent);">TIMELEFT-STYLE DROPS · MON DEC 7 – SAT DEC 12 · REVEALED 2H PRIOR</div>
           <h2 class="display" style="margin:6px 0 4px;font-size:22px;font-weight:700;">NeurIPS Week Table Drops</h2>
@@ -1652,6 +1698,17 @@
   <!-- Sonner-Style Toast Stack -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
+  <!-- Review Photo Lightbox -->
+  <div class="modal-wrap" id="photoLightbox" role="dialog" aria-modal="true" aria-label="Enlarged review photo">
+    <div class="modal-box" style="max-width:680px;padding:0;overflow:hidden;">
+      <div style="position:relative;background:#141B17;">
+        <button type="button" id="closeLightboxBtn" class="btn" style="position:absolute;right:12px;top:12px;z-index:2;padding:4px 11px;background:rgba(20,27,23,0.82);color:#fff;border-color:rgba(255,255,255,0.2);" aria-label="Close photo">×</button>
+        <img id="lightboxImg" src="" alt="Diner photo" style="width:100%;max-height:74vh;object-fit:contain;display:block;" />
+      </div>
+      <div id="lightboxCaption" style="padding:10px 14px;font-size:12px;color:var(--ink);border-top:1px solid var(--line);background:var(--surface);"></div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
@@ -1700,7 +1757,33 @@
       mapStyle: 'positron',
       saved: new Set(JSON.parse(localStorage.getItem('st_saved_v4') || '[]')),
       tried: JSON.parse(localStorage.getItem('wg_tried_v6') || '{}'),
+      intents: JSON.parse(localStorage.getItem('wg_intents_v1') || '[]'),
       userLists: JSON.parse(localStorage.getItem('wg_lists_v6') || '[]'),
+      visitFilter: 'all',
+      crewFilter: null,
+      radarActive: false,
+      radarStatus: '',
+      radarCoords: null,
+      radarWatchId: null,
+      dismissedRadarId: null,
+      listPickerVenueId: null,
+      showSheetListPromptFor: null,
+      visitPromptStore: JSON.parse(localStorage.getItem('wg_visit_prompts_v1') || '{"activeDwell":null,"prompts":[]}'),
+      reviewAlertsEnabled: JSON.parse(localStorage.getItem('wg_review_alerts_v1') || 'false'),
+      forYouCrewKey: null,
+      forYouNewOnly: false,
+      forYouOpenNow: false,
+      disliked: new Set(JSON.parse(localStorage.getItem('wg_disliked_v1') || '[]')),
+      tasteDietaryLocks: (JSON.parse(localStorage.getItem('wg_taste_prefs_v1') || '{}').dietaryLocks) || [],
+      tasteMaxPrice: (JSON.parse(localStorage.getItem('wg_taste_prefs_v1') || '{}').maxPrice) || null,
+      waitReports: JSON.parse(localStorage.getItem('wg_wait_reports_v1') || '[]'),
+      wrappedOpen: false,
+      pendingSharedMeal: null,
+      groupMembersSelected: [],
+      groupDietary: '',
+      groupBudgetCap: '',
+      pendingFocusReview: false,
+      pendingPromptRating: null,
       votes: new Set(JSON.parse(localStorage.getItem('wg_votes_v6') || '[]')),
       calEvents: JSON.parse(localStorage.getItem('wg_cal_v6') || '[]'),
       rsvps: JSON.parse(localStorage.getItem('st_rsvps_v4') || '{}'),
@@ -1718,6 +1801,718 @@
     ];
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const INTENT_PRIORITY = { booking: 5, deal: 4, directions: 3, saved: 2, roulette: 1 };
+    function sanitizeCompanions(raw) {
+      const seen = new Set();
+      const out = [];
+      for (const item of (Array.isArray(raw) ? raw : [])) {
+        const cleaned = String(item ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48);
+        if (!cleaned) continue;
+        const key = cleaned.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(cleaned);
+        if (out.length >= 12) break;
+      }
+      return out;
+    }
+    function recentCompanionsList() {
+      const counts = new Map();
+      for (const entry of Object.values(state.tried || {})) {
+        for (const name of sanitizeCompanions(entry?.companions)) {
+          const k = name.toLowerCase();
+          const cur = counts.get(k);
+          if (cur) cur.count += 1;
+          else counts.set(k, { name, count: 1 });
+        }
+      }
+      return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).map(x => x.name);
+    }
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      return haversineKm(lat1, lng1, lat2, lng2) * 1000;
+    }
+    function detectNearbyVenue(lat, lng, accuracyMeters, pool) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      const radiusUsedMeters = Math.max(75, Math.min(140, Math.round(typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters) ? accuracyMeters : 85)));
+      let bestVenue = null, bestDist = Infinity;
+      for (const v of (pool || VENUES)) {
+        if (v.tier === 'hq' || v.tier === 'precinct' || v.business_status === 'CLOSED_PERMANENTLY') continue;
+        const d = haversineMeters(lat, lng, v.lat, v.lng);
+        if (d < bestDist) { bestDist = d; bestVenue = v; }
+      }
+      if (!bestVenue) return null;
+      const distanceMeters = Math.round(bestDist);
+      return { venue: bestVenue, distanceMeters, withinGeofence: distanceMeters <= radiusUsedMeters, radiusUsedMeters };
+    }
+    function findNearestVenues(lat, lng, pool, limit = 5) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+      return (pool || VENUES)
+        .filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && v.business_status !== 'CLOSED_PERMANENTLY')
+        .map(venue => ({ venue, distanceMeters: Math.round(haversineMeters(lat, lng, venue.lat, venue.lng)) }))
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .slice(0, limit);
+    }
+    function recordIntent(venueId, intentType) {
+      if (!venueId || !byId.has(venueId)) return;
+      const now = Date.now();
+      const filtered = (state.intents || []).filter(it => !(it.venueId === venueId && it.intentType === intentType));
+      state.intents = [{ id: `${venueId}-${intentType}`, venueId, intentType, createdAt: now }, ...filtered].slice(0, 300);
+      try { localStorage.setItem('wg_intents_v1', JSON.stringify(state.intents)); } catch {}
+      renderAll();
+    }
+    function resolveVisitConversion(venueId, nowMs = Date.now()) {
+      let bestSameIntent, bestSamePriority = -1, bestSameTime = -1;
+      let recentOtherVenueId, recentOtherTime = -1;
+      const lookbackStart = nowMs - 30 * 24 * 60 * 60 * 1000;
+      const detourStart = nowMs - 4 * 60 * 60 * 1000;
+      for (const intent of (state.intents || [])) {
+        if (!intent || intent.createdAt > nowMs || intent.createdAt < lookbackStart) continue;
+        if (intent.venueId === venueId) {
+          const p = INTENT_PRIORITY[intent.intentType] || 0;
+          if (p > bestSamePriority || (p === bestSamePriority && intent.createdAt > bestSameTime)) {
+            bestSamePriority = p; bestSameTime = intent.createdAt; bestSameIntent = intent.intentType;
+          }
+        } else if (intent.createdAt >= detourStart && intent.createdAt > recentOtherTime) {
+          recentOtherTime = intent.createdAt; recentOtherVenueId = intent.venueId;
+        }
+      }
+      if (bestSameIntent) return { convertedFromIntent: bestSameIntent };
+      if (recentOtherVenueId) return { switchedFromVenueId: recentOtherVenueId };
+      return {};
+    }
+    function computeConversionSummary() {
+      const triedEntries = Object.entries(state.tried || {}).map(([venueId, entry]) => ({ venueId, ...entry })).sort((a, b) => (b.triedAt || 0) - (a.triedAt || 0));
+      const visitedSet = new Set(triedEntries.map(e => e.venueId));
+      const intendedSet = new Set(state.saved);
+      for (const it of (state.intents || [])) { if (it?.venueId) intendedSet.add(it.venueId); }
+      for (const e of triedEntries) { if (e.convertedFromIntent) intendedSet.add(e.venueId); }
+      let wouldReturnYes = 0, wouldReturnMaybe = 0, wouldReturnNo = 0, gpsVerifiedCount = 0, soloCount = 0;
+      const convertedVenueIds = [], otherVisitedVenueIds = [], detours = [], crewMap = new Map();
+      for (const e of triedEntries) {
+        if (e.wouldReturn === 'yes') wouldReturnYes++;
+        else if (e.wouldReturn === 'maybe') wouldReturnMaybe++;
+        else if (e.wouldReturn === 'no') wouldReturnNo++;
+        if (e.gpsVerified) gpsVerifiedCount++;
+        if (intendedSet.has(e.venueId) || e.convertedFromIntent) convertedVenueIds.push(e.venueId);
+        else otherVisitedVenueIds.push(e.venueId);
+        if (e.switchedFromVenueId && e.switchedFromVenueId !== e.venueId) detours.push({ plannedVenueId: e.switchedFromVenueId, visitedVenueId: e.venueId });
+        const crew = sanitizeCompanions(e.companions);
+        if (!crew.length) soloCount++;
+        else {
+          for (const member of crew) {
+            const k = member.toLowerCase();
+            const cur = crewMap.get(k) || { key: k, name: member, count: 0 };
+            cur.count++;
+            crewMap.set(k, cur);
+          }
+        }
+      }
+      const unvisitedIntendedVenueIds = Array.from(intendedSet).filter(id => !visitedSet.has(id));
+      const totalIntendedVenues = intendedSet.size;
+      const conversionRatePct = totalIntendedVenues > 0 ? Math.round((convertedVenueIds.length / totalIntendedVenues) * 100) : 0;
+      const crewCounts = Array.from(crewMap.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+      return { triedEntries, totalVisited: triedEntries.length, wouldReturnYes, wouldReturnMaybe, wouldReturnNo, gpsVerifiedCount, totalIntendedVenues, convertedVenueIds, unvisitedIntendedVenueIds, conversionRatePct, otherVisitedVenueIds, detours, crewCounts, soloCount };
+    }
+    function sanitizeDishes(raw) {
+      const seen = new Set(), out = [];
+      for (const item of (Array.isArray(raw) ? raw : [])) {
+        const cleaned = String(item ?? '').replace(/[\r\n\t<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+        if (!cleaned) continue;
+        const k = cleaned.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(cleaned);
+        if (out.length >= 8) break;
+      }
+      return out;
+    }
+    function formatWaitTier(tier) {
+      if (tier === 'no_wait') return 'Walk-in';
+      if (tier === 'wait_15') return '~15m wait';
+      if (tier === 'wait_30_plus') return '30m+ wait';
+      return '';
+    }
+    function aggregateLiveWaits(nowMs = Date.now()) {
+      const ttl = 3 * 3600 * 1000;
+      const buckets = new Map();
+      for (const r of (state.waitReports || [])) {
+        if (!r?.venueId || !Number.isFinite(r.createdAt) || nowMs - r.createdAt > ttl) continue;
+        if (!['no_wait', 'wait_15', 'wait_30_plus'].includes(r.waitTier)) continue;
+        const w = Math.max(0.25, 1 - Math.max(0, nowMs - r.createdAt) / ttl);
+        const acc = buckets.get(r.venueId) || { scores: { no_wait: 0, wait_15: 0, wait_30_plus: 0 }, reportCount: 0, latestAt: 0 };
+        acc.scores[r.waitTier] += w;
+        acc.reportCount += 1;
+        if (r.createdAt > acc.latestAt) acc.latestAt = r.createdAt;
+        buckets.set(r.venueId, acc);
+      }
+      const out = {};
+      for (const [vid, acc] of buckets.entries()) {
+        const bestTier = ['no_wait', 'wait_15', 'wait_30_plus'].sort((a, b) => acc.scores[b] - acc.scores[a])[0];
+        out[vid] = { venueId: vid, dominantTier: bestTier, label: formatWaitTier(bestTier), reportCount: acc.reportCount, latestAt: acc.latestAt };
+      }
+      return out;
+    }
+    function buildSharedMealLink(venueId, dishes, waitTier) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(venueId)) return window.location.href;
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.searchParams.set('shared_meal', venueId);
+      url.searchParams.set('host', 'A friend');
+      const d = sanitizeDishes(dishes).slice(0, 4);
+      if (d.length) url.searchParams.set('dishes', d.join(', '));
+      if (waitTier) url.searchParams.set('wait', waitTier);
+      return url.toString();
+    }
+    function upsertTriedVisit(venueId, opts) {
+      const existing = state.tried[venueId] || {};
+      const now = Date.now();
+      const dateLbl = new Date(now).toLocaleDateString('en-AU', { month: 'short', day: 'numeric' });
+      const conv = resolveVisitConversion(venueId, now);
+      const nextCompanions = opts.companions !== undefined ? sanitizeCompanions(opts.companions) : sanitizeCompanions(existing.companions);
+      const nextDishes = opts.dishes !== undefined ? sanitizeDishes(opts.dishes) : sanitizeDishes(existing.dishes);
+      const nextWaitTier = ['no_wait', 'wait_15', 'wait_30_plus'].includes(opts.waitTier) ? opts.waitTier : undefined;
+      const nextLastWait = nextWaitTier || existing.lastWaitTier;
+      const nextWouldReturn = opts.wouldReturn !== undefined ? opts.wouldReturn : existing.wouldReturn;
+      const nextGpsVerified = Boolean(opts.gpsVerified || existing.gpsVerified);
+      const nextDistance = opts.distanceMeters !== undefined ? opts.distanceMeters : existing.distanceMeters;
+      const nextConverted = existing.convertedFromIntent || conv.convertedFromIntent;
+      const nextSwitched = nextConverted ? undefined : (existing.switchedFromVenueId || conv.switchedFromVenueId);
+      const nextPhoto = opts.clearPhoto ? '' : (opts.photo !== undefined ? opts.photo : (existing.photo || ''));
+      const rating = Math.max(1, Math.min(5, Math.round(opts.rating ?? existing.rating ?? 5)));
+      const note = String(opts.note !== undefined ? opts.note : (existing.note ?? '')).trim();
+      const logItem = { visitedAt: now, visitedAtLabel: dateLbl, rating, ...(note ? { note } : {}), ...(nextCompanions.length ? { companions: nextCompanions } : {}), ...(nextDishes.length ? { dishes: nextDishes } : {}), ...(nextWaitTier ? { waitTier: nextWaitTier } : {}), ...(nextGpsVerified ? { gpsVerified: true } : {}) };
+      const hadPrev = Boolean(existing && existing.triedAt);
+      const prevHist = Array.isArray(existing.visitHistory) ? existing.visitHistory : (hadPrev ? [{ visitedAt: existing.triedAt, visitedAtLabel: existing.date || dateLbl, rating: existing.rating || 5, ...(existing.note ? { note: existing.note } : {}), ...(existing.companions?.length ? { companions: existing.companions } : {}), ...(existing.dishes?.length ? { dishes: existing.dishes } : {}), ...(existing.lastWaitTier ? { waitTier: existing.lastWaitTier } : {}) }] : []);
+      const visitCount = !hadPrev ? 1 : (opts.logNewVisit ? (existing.visitCount || 1) + 1 : (existing.visitCount || 1));
+      const visitHistory = !hadPrev ? [logItem] : (opts.logNewVisit ? [logItem, ...prevHist].slice(0, 20) : [logItem, ...prevHist.slice(1)].slice(0, 20));
+      if (nextWaitTier) {
+        state.waitReports = [{ venueId, waitTier: nextWaitTier, createdAt: now }, ...(state.waitReports || []).filter(w => now - w.createdAt <= 3 * 3600 * 1000)].slice(0, 100);
+        try { localStorage.setItem('wg_wait_reports_v1', JSON.stringify(state.waitReports)); } catch {}
+      }
+      const entry = {
+        rating,
+        note,
+        ...(nextPhoto && safePhotoSrc(nextPhoto) ? { photo: nextPhoto } : {}),
+        ...(nextWouldReturn ? { wouldReturn: nextWouldReturn } : {}),
+        ...(nextCompanions.length ? { companions: nextCompanions } : {}),
+        ...(nextDishes.length ? { dishes: nextDishes } : {}),
+        visitCount,
+        visitHistory,
+        ...(nextLastWait ? { lastWaitTier: nextLastWait } : {}),
+        visitSource: opts.visitSource || existing.visitSource || (nextConverted ? 'converted_intent' : (nextGpsVerified ? 'gps_checkin' : 'manual')),
+        ...(nextGpsVerified ? { gpsVerified: true } : {}),
+        ...(nextDistance !== undefined ? { distanceMeters: nextDistance } : {}),
+        ...(nextConverted ? { convertedFromIntent: nextConverted } : {}),
+        ...(nextSwitched ? { switchedFromVenueId: nextSwitched } : {}),
+        triedAt: now,
+        date: dateLbl
+      };
+      const nextMap = { ...state.tried, [venueId]: entry };
+      localStorage.setItem('wg_tried_v6', JSON.stringify(nextMap));
+      state.tried = nextMap;
+      return entry;
+    }
+    function toggleVenueInUserList(listId, venueId) {
+      const target = state.userLists.find(l => l.id === listId);
+      if (!target) return null;
+      const exists = target.ids.includes(venueId);
+      if (!exists && target.ids.length >= 100) {
+        showToast('Each list can hold up to 100 spots.');
+        return null;
+      }
+      target.ids = exists ? target.ids.filter(x => x !== venueId) : [...target.ids, venueId];
+      localStorage.setItem('wg_lists_v6', JSON.stringify(state.userLists));
+      const v = byId.get(venueId);
+      showToast(exists ? `Removed ${v?.name || 'spot'} from "${target.title}"` : `Added ${v?.name || 'spot'} to "${target.title}"`);
+      renderAll();
+      return !exists;
+    }
+    function createQuickUserList(title, venueIds, desc) {
+      const cleanTitle = String(title || '').trim().slice(0, 80);
+      if (!cleanTitle || !venueIds.length) return null;
+      const item = { id: 'ul-' + Date.now(), title: cleanTitle, desc: desc || 'Custom Sydney revisit list.', author: '@you', vis: 'private', upvotes: 1, ids: Array.from(new Set(venueIds)).slice(0, 100) };
+      state.userLists.unshift(item);
+      localStorage.setItem('wg_lists_v6', JSON.stringify(state.userLists));
+      renderAll();
+      showToast(`Saved list "${cleanTitle}"`);
+      return item;
+    }
+    function stopVisitRadar() {
+      if (state.radarWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(state.radarWatchId);
+      }
+      state.radarWatchId = null;
+      state.radarActive = false;
+      state.radarCoords = null;
+      state.radarStatus = '';
+    }
+    function toggleVisitRadar() {
+      if (state.radarActive) {
+        stopVisitRadar();
+        renderAll();
+        return;
+      }
+      if (!navigator.geolocation) {
+        state.radarStatus = 'Geolocation is unavailable in this browser.';
+        renderAll();
+        return;
+      }
+      state.radarActive = true;
+      state.radarStatus = 'Scanning nearby Sydney spots on-device...';
+      state.radarWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          state.radarCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null };
+          state.radarStatus = 'Visit Radar listening on-device (raw GPS stays local).';
+          renderAll();
+        },
+        (err) => {
+          state.radarStatus = err.code === 1 ? 'Location permission denied — radar turned off.' : 'Could not read GPS location right now.';
+          if (err.code === 1) stopVisitRadar();
+          renderAll();
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+      );
+      renderAll();
+    }
+    window.addEventListener('beforeunload', stopVisitRadar);
+
+    function venueCreators(v) {
+      const s = new Set();
+      (v.handles || []).forEach(h => { if (h?.handle) s.add(h.handle.trim().toLowerCase()); });
+      return Array.from(s);
+    }
+    const PRICE_TIER_RANK = { '$': 1, '$$': 2, '$$$': 3, '$$$$': 4 };
+    function normalizeDietKey(raw) {
+      const low = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      if (!low || low === 'all' || low === 'no_restrictions' || low === 'none') return '';
+      if (low.includes('vegan') || low.includes('veg')) return 'vegetarian';
+      if (low.includes('halal')) return 'halal_friendly';
+      if (low.includes('gluten') || low === 'gf') return 'gluten_free';
+      if (low.includes('walk')) return 'walk_in';
+      return low;
+    }
+    function venueMatchesDietaryLock(v, lock) {
+      const k = normalizeDietKey(lock);
+      if (!k) return true;
+      const tags = (v.dietary_tags || []).map(t => t.toLowerCase());
+      if (tags.includes(k)) return true;
+      const hay = `${v.tips || ''} ${(v.pros || []).join(' ')}`.toLowerCase();
+      if (k === 'vegetarian') return /\b(?:vegetarian|vegan|plant[- ]based|veggie)\b/i.test(hay);
+      if (k === 'halal_friendly') return /\bhalal\b/i.test(hay);
+      if (k === 'gluten_free') return /\b(?:gluten[- ]free|coeliac|celiac|\bgf\b)\b/i.test(hay);
+      if (k === 'walk_in') return /\bwalk[- ]in\b/i.test(hay);
+      return false;
+    }
+    function venueWithinPriceCap(v, maxP) {
+      if (!maxP || !PRICE_TIER_RANK[maxP]) return true;
+      const vr = v.price ? PRICE_TIER_RANK[v.price] : null;
+      return vr ? vr <= PRICE_TIER_RANK[maxP] : PRICE_TIER_RANK[maxP] >= 3;
+    }
+    function getSydneyMealWin(h) {
+      const hr = ((h % 24) + 24) % 24;
+      if (hr >= 5 && hr < 11.5) return { id: 'morning', label: 'Morning · Coffee & Brunch' };
+      if (hr >= 11.5 && hr < 15.5) return { id: 'lunch', label: 'Lunch · Quick & Walkable' };
+      if (hr >= 15.5 && hr < 17.5) return { id: 'afternoon', label: 'Afternoon · Coffee & Sweets' };
+      if (hr >= 17.5 && hr < 21.5) return { id: 'dinner', label: 'Dinner · Prime Evening' };
+      return { id: 'late', label: 'Late Night · Bars & Dessert' };
+    }
+    function getTimeOfDayFit(v, h) {
+      const w = getSydneyMealWin(h);
+      const c = (v.cuisine || '').toLowerCase(), cat = (v.category || '').toLowerCase();
+      if (w.id === 'morning') {
+        if (c.includes('coffee') || c.includes('brunch') || c.includes('bakery') || cat.includes('cafe')) return { boost: 0.34, reason: 'Great for Sydney morning' };
+        if (c.includes('steakhouse') || c.includes('pubs')) return { boost: -0.18 };
+        return { boost: 0 };
+      }
+      if (w.id === 'lunch') {
+        if ((v.walk_min <= 15 || v.price === '$' || v.price === '$$') && !c.includes('steakhouse')) return { boost: 0.24, reason: 'Quick lunch fit' };
+        return { boost: 0 };
+      }
+      if (w.id === 'afternoon') {
+        if (c.includes('coffee') || c.includes('bakery') || c.includes('gelato') || c.includes('dessert')) return { boost: 0.24, reason: 'Great afternoon pick' };
+        return { boost: 0 };
+      }
+      if (w.id === 'dinner') {
+        if (/steakhouse|french|italian|japanese|malaysian|korean|chinese|seafood|pubs/.test(c)) return { boost: 0.28, reason: 'Prime Sydney dinner pick' };
+        return { boost: 0 };
+      }
+      if (/pubs|wine bar|gelato|dessert/.test(c)) return { boost: 0.32, reason: 'Great for late night' };
+      if (c.includes('coffee') || c.includes('bakery')) return { boost: -0.18 };
+      return { boost: 0 };
+    }
+    function buildTasteProfile() {
+      const nowMs = Date.now();
+      const RATING_W = { 5: 3.2, 4: 1.9, 3: 0.4, 2: -1.6, 1: -2.8 };
+      const INTENT_W = { booking: 1.5, deal: 1.1, directions: 1.0, saved: 0.4, roulette: 0.25 };
+      const vWeights = new Map();
+      const addVW = (id, d) => { if (byId.has(id) && d) vWeights.set(id, (vWeights.get(id) || 0) + d); };
+      const crewRaw = new Map();
+      const dishKeywords = {};
+      const addMapW = (m, k, d) => { if (k && Number.isFinite(d) && d) m[k] = (m[k] || 0) + d; };
+      for (const [vid, tr] of Object.entries(state.tried || {})) {
+        const v = byId.get(vid); if (!v) continue;
+        const rk = Math.max(1, Math.min(5, Math.round(tr.rating || 4)));
+        let w = RATING_W[rk] ?? 0.4;
+        if (tr.wouldReturn === 'yes') w += 1.8;
+        else if (tr.wouldReturn === 'maybe') w += 0.2;
+        else if (tr.wouldReturn === 'no') w -= 1.5;
+        const reps = Math.max(1, tr.visitCount || tr.visitHistory?.length || 1);
+        if (reps > 1) w += 0.6 * Math.min(3, reps - 1);
+        if (tr.gpsVerified) w += 0.6;
+        if (tr.convertedFromIntent) w += 0.4;
+        if (tr.switchedFromVenueId) { w += 0.5; if (!state.tried[tr.switchedFromVenueId]) addVW(tr.switchedFromVenueId, -0.35); }
+        if ((tr.note && tr.note.trim()) || safePhotoSrc(tr.photo)) w += w >= 0 ? 0.3 : -0.3;
+        addVW(vid, w);
+        const dishDelta = w >= 0 ? Math.min(2.5, Math.max(0.5, w * 0.45)) : -1.0;
+        const allD = [...sanitizeDishes(tr.dishes), ...(tr.visitHistory || []).flatMap(h => sanitizeDishes(h.dishes))];
+        const dKeys = new Set();
+        allD.forEach(ds => {
+          const low = ds.toLowerCase();
+          if (low.length >= 3) dKeys.add(low);
+          low.split(/[^a-z0-9]+/).forEach(tok => { if (tok.length >= 3 && !['the','and','with','for'].includes(tok)) dKeys.add(tok); });
+        });
+        dKeys.forEach(k => addMapW(dishKeywords, k, dishDelta));
+        const crewW = Math.max(0.4, Math.min(4.0, w));
+        const crew = sanitizeCompanions(tr.companions);
+        const targets = crew.length ? crew.map(c => ({ key: c.toLowerCase(), name: c })) : [{ key: '__solo__', name: 'Solo' }];
+        for (const m of targets) {
+          const acc = crewRaw.get(m.key) || { key: m.key, name: m.name, count: 0, cuisines: {}, neighborhoods: {}, priceTiers: {} };
+          acc.count++;
+          addMapW(acc.cuisines, v.cuisine, crewW);
+          addMapW(acc.neighborhoods, v.neighborhood, crewW);
+          addMapW(acc.priceTiers, v.price, crewW);
+          crewRaw.set(m.key, acc);
+        }
+      }
+      for (const id of state.saved) addVW(id, state.tried[id] ? 0.5 : 1.4);
+      for (const l of (state.userLists || [])) {
+        const b = /go again|fav|best|top/i.test(l.title || '') ? 1.6 : 1.2;
+        (l.ids || []).forEach(id => addVW(id, b));
+      }
+      for (const it of (state.intents || [])) {
+        if (!it?.venueId) continue;
+        const ageDays = Math.max(0, (nowMs - (it.createdAt || nowMs)) / 86400000);
+        addVW(it.venueId, (INTENT_W[it.intentType] || 0.3) * Math.max(0.4, 1 - ageDays / 45));
+      }
+      for (const did of state.disliked) addVW(did, -2.4);
+      const cuisines = {}, neighborhoods = {}, priceTiers = {}, dietaryTags = {}, creators = {};
+      let dealNum = 0, dealDen = 0, walkNum = 0, walkDen = 0, signalCount = 0;
+      for (const [vid, w] of vWeights.entries()) {
+        const v = byId.get(vid);
+        if (!v || v.tier === 'hq' || v.tier === 'precinct') continue;
+        signalCount++;
+        addMapW(cuisines, v.cuisine, w);
+        addMapW(neighborhoods, v.neighborhood, w);
+        addMapW(priceTiers, v.price, w);
+        (v.dietary_tags || []).forEach(t => addMapW(dietaryTags, t, w * 0.75));
+        venueCreators(v).forEach(h => addMapW(creators, h, w * 0.85));
+        if (v.deal) dealNum += w;
+        dealDen += Math.abs(w);
+        if (w > 0 && Number.isFinite(v.walk_min) && v.walk_min > 0) { walkNum += v.walk_min * w; walkDen += w; }
+      }
+      const topKeys = (m, lim, minW = 0.2) => Object.entries(m).filter(([,val]) => val > minW).sort((a,b) => b[1]-a[1]).slice(0, lim).map(([k]) => k);
+      const topCuisines = topKeys(cuisines, 3, 0.2);
+      const avoidedCuisines = Object.entries(cuisines).filter(([,v]) => v < -1.2).sort((a,b) => a[1]-b[1]).slice(0, 3).map(([k]) => k);
+      const topNeighborhoods = topKeys(neighborhoods, 3, 0.2);
+      const topDishes = topKeys(dishKeywords, 4, 0.35);
+      const preferredPrice = topKeys(priceTiers, 1, 0.2)[0] || null;
+      const dealAffinity = dealDen > 0 ? Math.max(-1, Math.min(1, dealNum / dealDen)) : 0;
+      const typicalWalkMin = walkDen > 0 ? Math.round(walkNum / walkDen) : null;
+      const confidence = signalCount === 0 ? 'cold' : signalCount <= 2 ? 'warming' : signalCount <= 6 ? 'tuned' : 'dialed';
+      const confidencePct = Math.min(99, Math.round((signalCount / 8) * 100));
+      const crewProfiles = {};
+      for (const [k, acc] of crewRaw.entries()) crewProfiles[k] = acc;
+      let summaryLine = 'Save, rate, or visit spots so we can learn what you love around Sydney.';
+      if (signalCount > 0) {
+        const parts = [];
+        if (topCuisines.length) parts.push(topCuisines.slice(0, 2).join(' & '));
+        if (topNeighborhoods.length) parts.push('around ' + topNeighborhoods[0]);
+        if (preferredPrice) parts.push(preferredPrice + ' vibe');
+        summaryLine = parts.length ? `Learned from ${signalCount} spot${signalCount === 1 ? '' : 's'}: leans ${parts.join(' · ')}.` : `Learned from ${signalCount} interacted spots.`;
+      }
+      return { signalCount, confidence, confidencePct, cuisines, neighborhoods, priceTiers, dietaryTags, creators, dishKeywords, topDishes, dealAffinity, prefersDeals: dealAffinity > 0.35, typicalWalkMin, topCuisines, avoidedCuisines, topNeighborhoods, preferredPrice, crewProfiles, summaryLine };
+    }
+    function normTasteMap(map, floor = 2.0) {
+      let mAbs = floor;
+      for (const v of Object.values(map || {})) if (Math.abs(v) > mAbs) mAbs = Math.abs(v);
+      const out = {};
+      for (const [k, v] of Object.entries(map || {})) out[k] = Math.max(-1, Math.min(1, v / mAbs));
+      return out;
+    }
+    function recommendVenues(profile, opts = {}) {
+      const limit = opts.limit || 12;
+      const nCui = normTasteMap(profile.cuisines), nSub = normTasteMap(profile.neighborhoods), nPri = normTasteMap(profile.priceTiers), nDie = normTasteMap(profile.dietaryTags), nCre = normTasteMap(profile.creators);
+      const nDishes = normTasteMap(profile.dishKeywords || {}, 1.2);
+      const posDishes = Object.entries(nDishes).filter(([, w]) => w > 0.2).sort((a, b) => b[1] - a[1]);
+      const activeCrew = opts.crewKey && profile.crewProfiles[opts.crewKey] ? profile.crewProfiles[opts.crewKey] : null;
+      const cCui = activeCrew ? normTasteMap(activeCrew.cuisines, 1.5) : null;
+      const cSub = activeCrew ? normTasteMap(activeCrew.neighborhoods, 1.5) : null;
+      const cPri = activeCrew ? normTasteMap(activeCrew.priceTiers, 1.5) : null;
+      const sydneyH = typeof opts.sydneyHour === 'number' ? opts.sydneyHour : (getSydneyClock().hourInt + new Date().getMinutes() / 60);
+      const dLocks = opts.dietaryLocks || state.tasteDietaryLocks || [];
+      const maxP = opts.maxPriceTier !== undefined ? opts.maxPriceTier : state.tasteMaxPrice;
+      const scored = [];
+      for (const v of VENUES) {
+        if (v.tier === 'hq' || v.tier === 'precinct' || v.business_status === 'CLOSED_PERMANENTLY') continue;
+        if (state.tried[v.id] || state.disliked.has(v.id)) continue;
+        if (opts.excludeSaved && state.saved.has(v.id)) continue;
+        if (dLocks.length && !dLocks.every(lk => venueMatchesDietaryLock(v, lk))) continue;
+        if (!venueWithinPriceCap(v, maxP)) continue;
+        const isOpen = openStatusFor(v).open;
+        if (opts.openNowOnly && !isOpen) continue;
+        const bench = computeBench(v).score;
+        const cuiA = activeCrew ? 0.65 * (cCui[v.cuisine] || 0) + 0.35 * (nCui[v.cuisine] || 0) : (nCui[v.cuisine] || 0);
+        const subA = activeCrew ? 0.65 * (cSub[v.neighborhood] || 0) + 0.35 * (nSub[v.neighborhood] || 0) : (nSub[v.neighborhood] || 0);
+        const priA = v.price ? (activeCrew ? 0.65 * (cPri[v.price] || 0) + 0.35 * (nPri[v.price] || 0) : (nPri[v.price] || 0)) : 0;
+        let creA = 0, bestCre = '';
+        for (const h of venueCreators(v)) { const a = nCre[h] || 0; if (Math.abs(a) > Math.abs(creA)) { creA = a; if (a > 0) bestCre = h; } }
+        let dieA = 0; const tags = v.dietary_tags || [];
+        if (tags.length) dieA = Math.max(-1, Math.min(1, tags.reduce((s, t) => s + (nDie[t] || 0), 0) / tags.length));
+        const dealA = v.deal ? profile.dealAffinity : 0;
+        const walkA = profile.typicalWalkMin !== null && Number.isFinite(v.walk_min) ? Math.max(-0.3, 1 - Math.abs(v.walk_min - profile.typicalWalkMin) / 18) : 0;
+        let dishA = 0, mDish = '';
+        if (posDishes.length) {
+          const dHay = `${v.name} ${v.tips || ''} ${(v.pros || []).join(' ')}`.toLowerCase();
+          for (const [dk, dw] of posDishes) if (dHay.includes(dk) && dw > dishA) { dishA = dw; mDish = dk; }
+        }
+        const timeFit = getTimeOfDayFit(v, sydneyH);
+        const rawTaste = cuiA * 0.36 + subA * 0.22 + priA * 0.12 + creA * 0.12 + dieA * 0.08 + dealA * 0.05 + walkA * 0.05 + dishA * 0.1;
+        const taste100 = Math.max(0, Math.min(1, (rawTaste + 0.25) / 1.15)) * 100;
+        const base = profile.signalCount > 0 ? taste100 * 0.65 + bench * 0.35 + (!opts.excludeSaved && state.saved.has(v.id) ? 4 : 0) : bench;
+        const score = base + (isOpen ? 3 : 0) + (timeFit.boost * 12);
+        const matchPercent = Math.max(52, Math.min(99, Math.round(base + timeFit.boost * 6)));
+        const reasons = [];
+        if (activeCrew && (cCui[v.cuisine] || 0) > 0.25) reasons.push(`Fits your ${activeCrew.name === 'Solo' ? 'Solo' : '@' + activeCrew.name} ${v.cuisine} runs`);
+        else if (cuiA > 0.2) reasons.push(`Matches your love for ${v.cuisine}`);
+        if (mDish && reasons.length < 2) reasons.push(`Matches your dish favs (${mDish})`);
+        if (timeFit.reason && reasons.length < 2) reasons.push(timeFit.reason);
+        if (subA > 0.2 && reasons.length < 2) reasons.push(`In ${v.neighborhood} where you tend to dine`);
+        if (!opts.excludeSaved && state.saved.has(v.id) && reasons.length < 2) reasons.push('Already on your Want-to-Try list');
+        if (bestCre && reasons.length < 2) reasons.push(`Curated by ${bestCre}`);
+        if (!reasons.length) reasons.push(`Top ${bench}/100 Bench pick in ${v.neighborhood}`);
+        scored.push({ venue: v, matchPercent, score, reasons: reasons.slice(0, 2) });
+      }
+      scored.sort((a, b) => b.score - a.score || (b.venue.citations || 0) - (a.venue.citations || 0));
+      const picked = [], deferred = [], counts = new Map();
+      for (const item of scored) {
+        const u = counts.get(item.venue.cuisine) || 0;
+        if (picked.length < 6 && u >= 2) { deferred.push(item); continue; }
+        counts.set(item.venue.cuisine, u + 1);
+        picked.push(item);
+        if (picked.length >= limit) break;
+      }
+      for (const item of deferred) { if (picked.length >= limit) break; picked.push(item); }
+      return picked;
+    }
+    function recommendForGroup(profile, members) {
+      const nCui = normTasteMap(profile.cuisines), nSub = normTasteMap(profile.neighborhoods);
+      const total = 1 + members.length;
+      const out = [];
+      for (const v of VENUES) {
+        if (v.tier === 'hq' || v.tier === 'precinct' || v.business_status === 'CLOSED_PERMANENTLY' || state.disliked.has(v.id)) continue;
+        const bench = computeBench(v).score;
+        let sat = ((profile.signalCount === 0) || (nCui[v.cuisine] || 0) >= 0 || (nSub[v.neighborhood] || 0) > 0) ? 1 : 0;
+        let mSum = 0; const hits = [];
+        for (const m of members) {
+          let sc = 0, fail = false;
+          if (m.dietary && normalizeDietKey(m.dietary) && !venueMatchesDietaryLock(v, m.dietary)) fail = true;
+          if (m.budget && !venueWithinPriceCap(v, m.budget)) fail = true;
+          if (m.crewKey && profile.crewProfiles[m.crewKey]) {
+            const cp = profile.crewProfiles[m.crewKey];
+            sc += (normTasteMap(cp.cuisines, 1.5)[v.cuisine] || 0) * 0.65 + (normTasteMap(cp.neighborhoods, 1.5)[v.neighborhood] || 0) * 0.35;
+          }
+          if (m.cuisines?.some(c => v.cuisine.toLowerCase().includes(c.toLowerCase()))) sc += 0.75;
+          if (m.area && v.neighborhood.toLowerCase().includes(m.area.toLowerCase().split(' ')[0])) sc += 0.45;
+          if (fail) mSum -= 0.9;
+          else { if (sc > 0.15 || (!m.cuisines?.length && !m.crewKey)) { sat++; if (m.label && sc > 0.15) hits.push(m.label); } mSum += Math.min(1, sc); }
+        }
+        const matchPct = Math.max(50, Math.min(99, Math.round(42 + (sat / total) * 34 + Math.max(-0.4, (members.length ? mSum / members.length : 0)) * 14 + (bench / 100) * 10)));
+        out.push({ venue: v, matchPercent: matchPct, score: matchPct + (openStatusFor(v).open ? 3 : 0), satisfiesCount: sat, totalMembers: total, reason: hits.length ? `Matches ${hits.slice(0,2).join(' & ')} (${v.cuisine})` : `Consensus ${v.cuisine} pick (${sat}/${total})` });
+      }
+      return out.sort((a, b) => b.satisfiesCount - a.satisfiesCount || b.score - a.score).slice(0, 4);
+    }
+    function buildFoodWrappedPngUrl(summary, profile) {
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 630;
+      const g = c.getContext('2d'); if (!g) return '';
+      g.fillStyle = '#F8F3EC'; g.fillRect(0, 0, 1200, 630);
+      g.fillStyle = '#FFFFFF'; g.strokeStyle = '#E2D7CA'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(54, 48, 340, 44, 22); g.fill(); g.stroke();
+      g.fillStyle = '#1F7A54'; g.beginPath(); g.arc(80, 70, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#161413'; g.font = 'bold 16px sans-serif'; g.fillText('SYDNEY FOOD WRAPPED · 2026', 98, 76);
+      g.fillStyle = '#161413'; g.beginPath(); g.roundRect(970, 48, 176, 44, 22); g.fill();
+      g.fillStyle = '#FFFFFF'; g.font = 'bold 16px sans-serif'; g.fillText('wheresgood.food', 998, 76);
+      g.fillStyle = '#161413'; g.font = 'bold 46px sans-serif'; g.fillText('Your Sydney Dining Passport', 56, 165);
+      g.fillStyle = '#575049'; g.font = '21px sans-serif'; g.fillText('Tracked visits, conversion & curated favorites around ICC Sydney', 56, 204);
+      const tiles = [
+        ['SPOTS VISITED', String(summary.totalVisited), '#1F7A54'],
+        ['WOULD GO AGAIN', String(summary.wouldReturnYes), '#C8286B'],
+        ['PLAN -> VISIT', `${summary.conversionRatePct}%`, '#161413'],
+        ['DINING CREW', String(summary.crewCounts.length), '#B45309']
+      ];
+      tiles.forEach((t, i) => {
+        const x = 56 + i * 276;
+        g.fillStyle = '#FFFFFF'; g.strokeStyle = '#E2D7CA'; g.lineWidth = 2;
+        g.beginPath(); g.roundRect(x, 244, 258, 148, 22); g.fill(); g.stroke();
+        g.fillStyle = '#70685F'; g.font = 'bold 13px sans-serif'; g.fillText(t[0], x + 24, 278);
+        g.fillStyle = t[2]; g.font = 'bold 46px sans-serif'; g.fillText(t[1], x + 24, 355);
+      });
+      g.fillStyle = '#161413'; g.beginPath(); g.roundRect(56, 434, 1088, 138, 24); g.fill();
+      const fav = summary.triedEntries[0] ? (byId.get(summary.triedEntries[0].venueId)?.name || 'Sydney Pick') : 'Exploring ICC';
+      const cols = [
+        ['TOP CUISINE', profile.topCuisines.slice(0, 2).join(' & ') || 'Sydney Dining', '#FFFFFF'],
+        ['HOME BASE', profile.topNeighborhoods[0] || 'Darling Harbour', '#FFFFFF'],
+        ['FAVORITE SPOT', fav.slice(0, 26), '#FDBA74'],
+        ['TOP DISHES', profile.topDishes.slice(0, 2).join(', ') || 'Curating plates', '#86EFAC']
+      ];
+      cols.forEach((col, i) => {
+        const x = 86 + i * 268;
+        g.fillStyle = '#9CA3AF'; g.font = 'bold 12px sans-serif'; g.fillText(col[0], x, 476);
+        g.fillStyle = col[2]; g.font = 'bold 19px sans-serif'; g.fillText(col[1], x, 514);
+      });
+      return c.toDataURL('image/png');
+    }
+    function findSimilarVenues(targetV, limit = 3) {
+      const tCre = new Set(venueCreators(targetV)), tTags = new Set(targetV.dietary_tags || []);
+      const out = [];
+      for (const v of VENUES) {
+        if (v.id === targetV.id || v.tier === 'hq' || v.tier === 'precinct' || v.business_status === 'CLOSED_PERMANENTLY') continue;
+        let sim = 0; const ov = [];
+        if (v.cuisine === targetV.cuisine) { sim += 45; ov.push('Same ' + v.cuisine); }
+        if (v.neighborhood === targetV.neighborhood) { sim += 25; ov.push(v.neighborhood); }
+        if (v.price && targetV.price && v.price === targetV.price) sim += 10;
+        if (venueCreators(v).some(c => tCre.has(c))) { sim += 15; if (ov.length < 2) ov.push('Shared curators'); }
+        if ((v.dietary_tags || []).some(t => tTags.has(t))) sim += 6;
+        if (sim > 0) out.push({ venue: v, score: sim + computeBench(v).score * 0.2, reason: ov.slice(0, 2).join(' · ') || v.neighborhood });
+      }
+      return out.sort((a, b) => b.score - a.score).slice(0, limit);
+    }
+
+    function isVenueReviewed(entry) {
+      return Boolean(entry && ((entry.note || '').trim() || safePhotoSrc(entry.photo) || entry.wouldReturn));
+    }
+    function saveVisitPromptsStorage() {
+      try { localStorage.setItem('wg_visit_prompts_v1', JSON.stringify(state.visitPromptStore)); } catch {}
+    }
+    function reconcileVisitPrompts() {
+      const nowMs = Date.now();
+      const nonHq = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct');
+      const nearby = state.radarActive && state.radarCoords ? detectNearbyVenue(state.radarCoords.lat, state.radarCoords.lng, state.radarCoords.accuracy, nonHq) : null;
+      const store = state.visitPromptStore || { activeDwell: null, prompts: [] };
+      const byVenue = new Map();
+      for (const p of (store.prompts || [])) {
+        if (!isVenueReviewed(state.tried[p.venueId])) byVenue.set(p.venueId, p);
+      }
+      const enqueue = (p) => { if (!isVenueReviewed(state.tried[p.venueId]) && !byVenue.has(p.venueId)) byVenue.set(p.venueId, p); };
+      let dwell = store.activeDwell ? { ...store.activeDwell } : null;
+      if (dwell && isVenueReviewed(state.tried[dwell.venueId])) dwell = null;
+      const within = nearby && nearby.withinGeofence ? nearby : null;
+      if (dwell) {
+        const dv = byId.get(dwell.venueId);
+        const span = dwell.lastSeenAt - dwell.arrivedAt;
+        const switched = Boolean(within && within.venue.id !== dwell.venueId);
+        const far = Boolean(dv && state.radarCoords && haversineMeters(state.radarCoords.lat, state.radarCoords.lng, dv.lat, dv.lng) > 180);
+        const stale = nowMs - dwell.lastSeenAt >= 15 * 60 * 1000;
+        if (far || stale || switched) {
+          if (span >= 90_000) enqueue({ venueId: dwell.venueId, trigger: 'gps_departed', detectedAt: nowMs, dwellDurationMs: span });
+          dwell = null;
+        }
+      }
+      if (within && !isVenueReviewed(state.tried[within.venue.id])) {
+        if (dwell && dwell.venueId === within.venue.id) {
+          dwell.lastSeenAt = nowMs;
+          dwell.minDistanceMeters = Math.min(dwell.minDistanceMeters, within.distanceMeters);
+        } else if (!dwell) {
+          dwell = { venueId: within.venue.id, arrivedAt: nowMs, lastSeenAt: nowMs, minDistanceMeters: within.distanceMeters };
+        }
+      }
+      for (const [vid, tr] of Object.entries(state.tried || {})) {
+        if (isVenueReviewed(tr)) continue;
+        const el = nowMs - (tr.triedAt || nowMs);
+        if (el >= 15 * 60 * 1000 && el <= 48 * 3600 * 1000) enqueue({ venueId: vid, trigger: 'post_checkin', detectedAt: nowMs });
+      }
+      for (const it of (state.intents || [])) {
+        if (!it || !['booking', 'directions', 'deal'].includes(it.intentType) || state.tried[it.venueId]) continue;
+        const el = nowMs - (it.createdAt || nowMs);
+        if (el >= 45 * 60 * 1000 && el <= 48 * 3600 * 1000) enqueue({ venueId: it.venueId, trigger: 'post_intent', intentType: it.intentType, detectedAt: nowMs });
+      }
+      state.visitPromptStore = { activeDwell: dwell, prompts: Array.from(byVenue.values()).sort((a, b) => b.detectedAt - a.detectedAt).slice(0, 30) };
+      saveVisitPromptsStorage();
+      fireDueBrowserNotifications();
+    }
+    function getDueReviewPrompts() {
+      const nowMs = Date.now();
+      return (state.visitPromptStore?.prompts || []).filter(p => !p.dismissedAt && (!p.snoozedUntil || p.snoozedUntil <= nowMs)).sort((a, b) => b.detectedAt - a.detectedAt);
+    }
+    function fireDueBrowserNotifications() {
+      if (!state.reviewAlertsEnabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const due = getDueReviewPrompts();
+      const target = due.find(p => !p.notifiedAt);
+      if (!target) return;
+      const v = byId.get(target.venueId);
+      if (!v) return;
+      target.notifiedAt = Date.now();
+      saveVisitPromptsStorage();
+      try {
+        const body = target.trigger === 'gps_departed'
+          ? `Looks like you just left ${v.name}. Tap to rate it & share whether you'd go again.`
+          : `How was ${v.name}? Tap to add a star rating & review for your Taste Profile.`;
+        const n = new Notification(`How was ${v.name}?`, { body, tag: `wg-review-${v.id}` });
+        n.onclick = () => { window.focus(); openReviewPromptFor(v.id); n.close(); };
+      } catch {}
+    }
+    function openReviewPromptFor(venueId, presetRating) {
+      const v = byId.get(venueId); if (!v) return;
+      state.pendingFocusReview = true;
+      state.pendingPromptRating = presetRating || null;
+      openVenueSheet(v);
+    }
+    function dismissVisitPrompt(venueId) {
+      const now = Date.now();
+      state.visitPromptStore.prompts = (state.visitPromptStore.prompts || []).map(p => p.venueId === venueId ? { ...p, dismissedAt: now } : p);
+      saveVisitPromptsStorage();
+      renderAll();
+    }
+    function snoozeVisitPrompt(venueId) {
+      const until = Date.now() + 60 * 60 * 1000;
+      state.visitPromptStore.prompts = (state.visitPromptStore.prompts || []).map(p => p.venueId === venueId ? { ...p, snoozedUntil: until } : p);
+      saveVisitPromptsStorage();
+      renderAll();
+      showToast("Got it — we'll remind you in 1 hour.");
+    }
+    async function toggleReviewAlerts() {
+      if (state.reviewAlertsEnabled) {
+        state.reviewAlertsEnabled = false;
+        try { localStorage.setItem('wg_review_alerts_v1', 'false'); } catch {}
+        renderAll();
+        showToast('Post-visit review notifications paused.');
+        return;
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch {}
+      }
+      state.reviewAlertsEnabled = true;
+      try { localStorage.setItem('wg_review_alerts_v1', 'true'); } catch {}
+      fireDueBrowserNotifications();
+      renderAll();
+      showToast(typeof Notification !== 'undefined' && Notification.permission === 'granted' ? 'Post-visit review notifications enabled!' : 'In-app review prompts enabled.');
+    }
+    function enqueueTestReviewPrompt() {
+      const unrev = Object.entries(state.tried || {}).find(([, e]) => !isVenueReviewed(e))?.[0];
+      const intentId = (state.intents || []).find(i => !state.tried[i.venueId])?.venueId;
+      const topRec = recommendVenues(buildTasteProfile(), { limit: 1 })[0]?.venue?.id;
+      const vid = unrev || intentId || topRec;
+      if (!vid) return;
+      const filtered = (state.visitPromptStore?.prompts || []).filter(p => p.venueId !== vid);
+      state.visitPromptStore.prompts = [{ venueId: vid, trigger: 'manual_test', detectedAt: Date.now() }, ...filtered].slice(0, 30);
+      saveVisitPromptsStorage();
+      fireDueBrowserNotifications();
+      renderAll();
+      showToast(`Review prompt queued for ${byId.get(vid)?.name || 'spot'}`);
+    }
+    const promptIntervalId = setInterval(() => { reconcileVisitPrompts(); renderAll(); }, 60000);
+    window.addEventListener('beforeunload', () => clearInterval(promptIntervalId));
+    window.addEventListener('focus', () => { reconcileVisitPrompts(); renderAll(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { reconcileVisitPrompts(); renderAll(); } });
     function safeHttpUrl(raw) {
       try {
         const u = new URL(String(raw ?? '').trim());
@@ -1734,7 +2529,61 @@
     }
     function safePhotoSrc(raw) {
       const s = String(raw ?? '').trim();
-      return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
+      return s.length <= 350000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
+    }
+    function openPhotoLightbox(src, caption) {
+      const safe = safePhotoSrc(src);
+      if (!safe) return;
+      document.getElementById('lightboxImg').src = safe;
+      document.getElementById('lightboxCaption').textContent = caption || 'Diner photo';
+      document.getElementById('photoLightbox').classList.add('open');
+    }
+    function compressAtlasPhoto(file) {
+      return new Promise((resolve, reject) => {
+        const mime = String(file?.type || '').toLowerCase();
+        if (!mime || mime === 'image/svg+xml' || !mime.startsWith('image/')) {
+          reject(new Error('Please choose a JPEG, PNG, or WebP photo.'));
+          return;
+        }
+        if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
+          reject(new Error('Photo must be under 15 MB.'));
+          return;
+        }
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        const cleanup = () => URL.revokeObjectURL(objUrl);
+        img.onload = () => {
+          try {
+            const w0 = img.naturalWidth || img.width;
+            const h0 = img.naturalHeight || img.height;
+            const scale = Math.min(1, 640 / Math.max(w0, h0));
+            const w = Math.max(1, Math.round(w0 * scale));
+            const h = Math.max(1, Math.round(h0 * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) { cleanup(); reject(new Error('Canvas unavailable.')); return; }
+            ctx.drawImage(img, 0, 0, w, h);
+            let dataUrl = '';
+            for (const q of [0.72, 0.56, 0.42]) {
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+              if (dataUrl.length <= 145000) break;
+            }
+            cleanup();
+            if (!safePhotoSrc(dataUrl) || dataUrl.length > 260000) {
+              reject(new Error('Compressed photo is still too large for local browser storage.'));
+              return;
+            }
+            resolve(dataUrl);
+          } catch (err) {
+            cleanup();
+            reject(err);
+          }
+        };
+        img.onerror = () => { cleanup(); reject(new Error('Could not decode selected photo.')); };
+        img.src = objUrl;
+      });
     }
     const byId = new Map(VENUES.map(v => [v.id, v]));
 
@@ -1761,25 +2610,55 @@
       stack.appendChild(el);
     }
 
-    function computeBench(v) {
-      if (v.business_status === 'CLOSED_PERMANENTLY') return { score: 0, grade: 'C', tier: 'Local Gem', b: { c:0, g:0, s:0, z:0, a:0 } };
+    function classifyBench(score) {
+      const grade = score >= 82 ? 'S' : score >= 70 ? 'A' : score >= 58 ? 'B' : 'C';
+      const tier = score >= 82 ? 'Must Visit' : score >= 70 ? 'Need to Try' : score >= 58 ? 'Strong Pick' : 'Local Gem';
+      return { grade, tier };
+    }
+
+    function computeBench(v, overrideTried) {
+      const tr = overrideTried !== undefined ? overrideTried : state.tried[v.id];
+      const hasPhoto = Boolean(tr && safePhotoSrc(tr.photo));
+      if (v.business_status === 'CLOSED_PERMANENTLY') {
+        return { score: 0, grade: 'C', tier: 'Local Gem', baseScore: 0, userDelta: 0, reviewCount: tr ? 1 : 0, avgUserRating: tr ? Math.max(1, Math.min(5, Math.round(tr.rating || 5))) : undefined, photoCount: hasPhoto ? 1 : 0, b: { c:0, g:0, s:0, z:0, a:0 } };
+      }
       const cites = v.citations || 0;
-      const c = Math.min(30, cites >= 5 ? 30 : cites === 4 ? 27 : cites === 3 ? 24 : cites === 2 ? 19 : cites === 1 ? 12 : 8);
-      let g = 16;
+      const c0 = Math.min(30, cites >= 5 ? 30 : cites === 4 ? 27 : cites === 3 ? 24 : cites === 2 ? 19 : cites === 1 ? 12 : 8);
+      let g0 = 16;
       if (v.google_rating) {
         const rn = Math.max(0, Math.min(1, (v.google_rating - 3.2) / 1.7));
         const vb = Math.min(1, Math.log10(Math.max(10, v.google_reviews || 250)) / 3.8);
-        g = Math.round((rn * 0.72 + vb * 0.28) * 30);
+        g0 = Math.round((rn * 0.72 + vb * 0.28) * 30);
       }
-      const s = v.sentiment_score ? Math.round((Math.max(40, Math.min(100, v.sentiment_score)) / 100) * 20) : 13;
-      let z = 2 + (v.hot_30d ? 4 : 0) + ((v.sources || []).includes('tiktok') ? 2 : 0) + (((v.sources || []).includes('instagram') || v.instagram_handle) ? 1 : 0) + ((v.youtube_videos || []).length > 0 ? 1 : 0);
-      z = Math.min(10, z);
+      const baseSentPct = v.sentiment_score ? Math.max(40, Math.min(100, v.sentiment_score)) : 65;
+      const s0 = v.sentiment_score ? Math.round((baseSentPct / 100) * 20) : 13;
+      let z0 = 2 + (v.hot_30d ? 4 : 0) + ((v.sources || []).includes('tiktok') ? 2 : 0) + (((v.sources || []).includes('instagram') || v.instagram_handle) ? 1 : 0) + ((v.youtube_videos || []).length > 0 ? 1 : 0);
+      z0 = Math.min(10, z0);
       let a = (v.walk_min <= 10 ? 8 : v.walk_min <= 18 ? 6 : v.walk_min <= 30 ? 4 : 3) + (v.deal ? 2 : 0) + (v.hours_verified ? 1 : 0);
       a = Math.min(10, a);
-      const score = Math.min(99, c + g + s + z + a);
-      const grade = score >= 82 ? 'S' : score >= 70 ? 'A' : score >= 58 ? 'B' : 'C';
-      const tier = score >= 82 ? 'Must Visit' : score >= 70 ? 'Need to Try' : score >= 58 ? 'Strong Pick' : 'Local Gem';
-      return { score, grade, tier, b: { c, g, s, z, a } };
+      const baseScore = Math.min(99, c0 + g0 + s0 + z0 + a);
+      if (!tr) {
+        const cls = classifyBench(baseScore);
+        return { score: baseScore, grade: cls.grade, tier: cls.tier, baseScore, userDelta: 0, reviewCount: 0, photoCount: 0, b: { c: c0, g: g0, s: s0, z: z0, a } };
+      }
+      const avg = Math.max(1, Math.min(5, Math.round(tr.rating || 5)));
+      const netPos = (avg >= 4 ? 1 : 0) - (avg <= 2 ? 1 : 0);
+      const cAdj = Math.round(Math.max(-6, Math.min(6, (netPos / (Math.abs(netPos) + 2)) * 6)));
+      const c = Math.max(2, Math.min(30, c0 + cAdj));
+      let g = g0;
+      if (!v.google_rating) {
+        const userGgl = Math.round(6 + ((avg - 1) / 4) * 22);
+        g = Math.round(g0 * 0.75 + userGgl * 0.25);
+      }
+      const userSentPct = Math.max(15, Math.min(100, avg * 20));
+      const blendedSentPct = baseSentPct * 0.75 + userSentPct * 0.25;
+      const s = Math.round((Math.max(15, Math.min(100, blendedSentPct)) / 100) * 20);
+      let z = z0;
+      if (avg >= 3.5) z = Math.min(10, z + 1 + (hasPhoto ? 1 : 0));
+      else if (avg <= 2.2) z = Math.max(0, z - 1);
+      const score = Math.max(1, Math.min(99, c + g + s + z + a));
+      const cls = classifyBench(score);
+      return { score, grade: cls.grade, tier: cls.tier, baseScore, userDelta: score - baseScore, reviewCount: 1, avgUserRating: avg, photoCount: hasPhoto ? 1 : 0, b: { c, g, s, z, a } };
     }
 
     function parseIcsText(txt) {
@@ -1915,6 +2794,7 @@
     }
 
     const starSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.6z"/></svg>';
+    const camSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-2h4.6l1.2 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9z"/><circle cx="12" cy="13" r="3.2"/></svg>';
 
     function avatarHtml(handle, large = false) {
       const clean = String(handle || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '');
@@ -1971,7 +2851,7 @@
       });
     }
 
-    function cardHtml(v, idx = 0) {
+    function cardHtml(v, idx = 0, rec = null) {
       const origin = state.userLoc || { lat: -33.8752, lng: 151.1997 };
       const km = haversineKm(origin.lat, origin.lng, v.lat, v.lng);
       const distLbl = km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
@@ -2013,11 +2893,16 @@
               <span style="color:${os.open ? 'var(--matcha-ink)' : isClosed ? 'var(--closed-ink)' : 'var(--muted)'};font-weight:${os.open ? '700' : '500'};">${esc(os.label)}</span>
             </div>
             <div class="vmetrics">
+              ${!isClosed && rec && rec.matchPercent ? `<span class="badge badge-accent-soft">✨ ${rec.matchPercent}% match</span>` : ''}
               ${!isClosed && (bench.tier === 'Must Visit' || bench.tier === 'Need to Try') ? `<span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : 'badge-accent'}">${bench.score} · ${bench.grade}</span>` : ''}
               ${v.citations > 0 ? `<span class="badge badge-neutral">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
               ${v.google_rating ? `<span class="badge badge-honey"><span style="color:var(--honey);display:inline-flex;">${starSvg}</span> ${Number(v.google_rating).toFixed(1)}</span>` : ''}
+              ${!isClosed && bench.reviewCount > 0 ? `<span class="badge badge-matcha-soft"><span style="color:var(--matcha);display:inline-flex;">${starSvg}</span> ${bench.avgUserRating}.0 (1)${bench.photoCount > 0 ? ` <span style="display:inline-flex;">${camSvg}</span>` : ''}</span>` : ''}
+              ${(() => { const w = !isClosed ? aggregateLiveWaits()[v.id] : null; return w ? `<span class="badge ${w.dominantTier === 'no_wait' ? 'badge-matcha-soft' : w.dominantTier === 'wait_15' ? 'badge-honey' : 'badge-rush'}">⏱ ${esc(w.label)}</span>` : ''; })()}
+              ${rec ? `<button type="button" data-dislike-venue="${esc(v.id)}" class="badge" style="border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 6px;cursor:pointer;" aria-label="Not for me: ${esc(v.name)}" title="Not for me">👎</button>` : ''}
               <button type="button" data-tried-venue="${esc(v.id)}" class="badge pop-trigger" style="border:1px solid ${state.tried[v.id] ? 'var(--matcha-border)' : 'var(--line)'};background:${state.tried[v.id] ? 'var(--matcha-soft)' : 'var(--surface)'};color:${state.tried[v.id] ? 'var(--matcha-ink)' : 'var(--muted)'};border-radius:6px;padding:2px 7px;cursor:pointer;">${state.tried[v.id] ? '✓ Tried' : '+ Tried'}</button>
             </div>
+            ${rec && rec.reasons?.length ? `<div style="margin-top:6px;font-size:11px;font-weight:700;color:var(--matcha-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Why: ${esc(rec.reasons.join(' · '))}</div>` : ''}
             <p class="vtip">${v.pros && v.pros[0] ? `Standout: ${esc(v.pros[0])}. ` : ''}${esc(v.tips || '')}</p>
           </div>
           <div class="vfoot">
@@ -2174,6 +3059,10 @@
 
     /* Quick Decide Roulette Logic */
     function getMoodCandidates(mood) {
+      if (mood === 'for_you') {
+        const recs = recommendVenues(buildTasteProfile(), { limit: 8 });
+        if (recs.length) return recs.map(r => r.venue);
+      }
       const pool = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && v.business_status !== 'CLOSED_PERMANENTLY');
       let match = pool;
       if (mood === 'open_close') {
@@ -2196,20 +3085,23 @@
       const v = state.roulettePickId ? byId.get(state.roulettePickId) : null;
       if (!v) { out.classList.add('hidden'); return; }
       const b = computeBench(v), os = openStatusFor(v);
+      const prof = buildTasteProfile();
+      const recMatch = prof.signalCount > 0 ? recommendVenues(prof, { limit: 40 }).find(r => r.venue.id === v.id) : null;
       out.classList.remove('hidden');
       out.innerHTML = `
         <div style="min-width:0;flex:1 1 210px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="badge ${b.tier === 'Must Visit' ? 'badge-honey' : b.tier === 'Need to Try' ? 'badge-accent' : 'badge-ink'}">${b.score} · ${b.grade}</span>
+            ${recMatch ? `<span class="badge badge-accent-soft">✨ ${recMatch.matchPercent}% match</span>` : ''}
             <strong style="font-size:13.5px;">${esc(v.name)}</strong>
           </div>
           <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">
-            ${esc(v.neighborhood)} · ${v.walk_min}m from ICC · <span style="color:${os.open ? 'var(--matcha-ink)' : 'var(--muted)'};font-weight:600;">${esc(os.label)}</span>
+            ${esc(v.neighborhood)} · ${v.walk_min}m from ICC · <span style="color:${os.open ? 'var(--matcha-ink)' : 'var(--muted)'};font-weight:600;">${esc(os.label)}</span>${recMatch && recMatch.reasons?.[0] ? ` · ${esc(recMatch.reasons[0])}` : ''}
           </div>
         </div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="btn btn-dark" style="min-height:32px;padding:4px 11px;" data-open-venue="${esc(v.id)}">Inspect</button>
-          <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft" style="min-height:32px;padding:4px 11px;">Walk</a>
+          <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="directions" data-intent-vid="${esc(v.id)}" class="btn btn-accent-soft" style="min-height:32px;padding:4px 11px;">Walk</a>
         </div>`;
     }
 
@@ -2228,6 +3120,7 @@
           clearInterval(timer);
           btn.classList.remove('spinning');
           state.roulettePickId = chosen.id;
+          recordIntent(chosen.id, 'roulette');
           renderRouletteResult();
         }
       }, 70);
@@ -2239,21 +3132,47 @@
       const sh = document.getElementById('venueSheet');
       sh.style.transform = '';
       sh.style.transition = '';
+      state.showSheetListPromptFor = null;
+      state.pendingFocusReview = false;
+      state.pendingPromptRating = null;
       ov.classList.remove('open');
     }
 
     function openVenueSheet(v) {
+      const shouldFocusReview = Boolean(state.pendingFocusReview);
+      const presetRating = state.pendingPromptRating;
+      state.pendingFocusReview = false;
+      state.pendingPromptRating = null;
       const isClosed = v.business_status === 'CLOSED_PERMANENTLY';
       const isSaved = state.saved.has(v.id);
       const os = openStatusFor(v);
       const hm = hoursMetaFor(v);
       const clk = getSydneyClock();
       const bench = computeBench(v);
+      const triedEntry = state.tried[v.id];
+      const existingReviewPhoto = triedEntry && safePhotoSrc(triedEntry.photo) ? safePhotoSrc(triedEntry.photo) : '';
       const ytVids = v.youtube_videos || [];
       const customMedia = state.userMedia[v.id] || [];
       const totalVids = ytVids.length + customMedia.length;
       const reviews = v.featured_reviews || [];
       const verif = state.verifications[v.id];
+      const ratingDescs = { 1: '1 · Skip', 2: '2 · Meh', 3: '3 · Solid', 4: '4 · Great', 5: '5 · Must Visit' };
+      let draftRating = presetRating && presetRating >= 1 && presetRating <= 5
+        ? Math.round(presetRating)
+        : (triedEntry ? Math.max(1, Math.min(5, Math.round(triedEntry.rating || 5))) : 5);
+      let draftNote = triedEntry?.note || '';
+      let draftPhoto = existingReviewPhoto;
+      let draftWouldReturn = triedEntry?.wouldReturn || null;
+      let draftCompanions = sanitizeCompanions(triedEntry?.companions);
+      let draftDishes = sanitizeDishes(triedEntry?.dishes);
+      let draftWaitTier = triedEntry?.lastWaitTier || null;
+      let draftLogNew = false;
+      const liveWaitSum = aggregateLiveWaits()[v.id] || null;
+      let draftGpsVerified = Boolean(triedEntry?.gpsVerified);
+      let draftDistance = triedEntry?.distanceMeters;
+      const showListPrompt = state.showSheetListPromptFor === v.id;
+      const recentCrew = recentCompanionsList();
+      const similarSpots = findSimilarVenues(v, 3);
 
       const sheet = document.getElementById('venueSheet');
       sheet.style.transform = '';
@@ -2275,13 +3194,19 @@
               <span class="banner-open" style="${os.open ? '' : 'background:var(--surface);border-color:var(--line);color:var(--muted);'}">${esc(os.label)}</span>
               ${v.hot_30d ? '<span class="badge badge-accent" style="padding:4px 10px;font-size:11px;">Hot 30d</span>' : ''}
               ${v.deal ? `<span class="badge badge-deal" style="padding:4px 10px;font-size:11px;">${esc(v.deal.badge)}</span>` : ''}
+              ${liveWaitSum ? `<span class="badge ${liveWaitSum.dominantTier === 'no_wait' ? 'badge-matcha-soft' : liveWaitSum.dominantTier === 'wait_15' ? 'badge-honey' : 'badge-rush'}" style="padding:4px 10px;font-size:11px;">⏱ ${esc(liveWaitSum.label)} · ${liveWaitSum.reportCount} report(s)</span>` : ''}
             </div>
           `}
           <div style="--s-i:1;">
             <h2 class="display" style="margin:0;font-size:24px;font-weight:700;letter-spacing:-0.025em;">${esc(v.name)}</h2>
             <p style="margin:4px 0 0;font-size:13px;color:var(--muted);">${esc(v.address)} · ${esc(v.transit_label || '')}</p>
           </div>
-          ${safePhotoSrc(v.photo_b64) ? `<img style="--s-i:1;width:100%;height:195px;object-fit:cover;border-radius:14px;border:1px solid var(--line);" src="${safePhotoSrc(v.photo_b64)}" alt="${esc(v.name)}" />` : ''}
+          ${(existingReviewPhoto || safePhotoSrc(v.photo_b64)) ? `
+            <div style="--s-i:1;display:grid;grid-template-columns:${existingReviewPhoto && safePhotoSrc(v.photo_b64) ? '1fr 1fr' : '1fr'};gap:8px;">
+              ${existingReviewPhoto ? `<button type="button" id="sheetGalleryUserPhoto" style="position:relative;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:zoom-in;background:var(--surface);"><img style="width:100%;height:185px;object-fit:cover;display:block;" src="${existingReviewPhoto}" alt="Your photo at ${esc(v.name)}" /><span class="badge badge-matcha" style="position:absolute;left:8px;top:8px;">Your Photo</span></button>` : ''}
+              ${safePhotoSrc(v.photo_b64) ? `<button type="button" id="sheetGalleryCoverPhoto" style="padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:zoom-in;background:var(--surface);"><img style="width:100%;height:185px;object-fit:cover;display:block;" src="${safePhotoSrc(v.photo_b64)}" alt="${esc(v.name)}" /></button>` : ''}
+            </div>
+          ` : ''}
 
           <div class="stat-4" style="--s-i:2;">
             <div class="panel" style="padding:10px;">
@@ -2331,20 +3256,177 @@
 
           <!-- Booking & Calendar Check -->
           <div class="panel" style="--s-i:4;display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Book a Table &amp; Calendar Check</span>
-              <span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : bench.tier === 'Need to Try' ? 'badge-accent' : 'badge-ink'}">Bench ${bench.score}/100 · ${bench.tier}</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : bench.tier === 'Need to Try' ? 'badge-accent' : 'badge-ink'}">Bench ${bench.score}/100 · ${bench.tier}</span>
+                ${(bench.userDelta !== 0 || bench.reviewCount > 0) ? `<span class="badge ${bench.userDelta < 0 ? 'badge-rush' : 'badge-matcha-soft'}">${bench.userDelta !== 0 ? `${bench.userDelta > 0 ? '+' : ''}${bench.userDelta} from your review` : 'Reviewed by you'}</span>` : ''}
+              </div>
             </div>
             <div class="action-2">
               <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
-              <a href="${esc(safeHttpUrl(v.booking_url || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
+              <a href="${esc(safeHttpUrl(v.booking_url || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-accent btn-rect">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve / Check Availability'}</a>
             </div>
             <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
           </div>
 
+          <!-- Visit Check-In, Review, Would Go Again & Companions -->
+          <form id="sheetReviewForm" class="panel" style="--s-i:4;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Visit Check-In, Review &amp; Photo</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Went to ${esc(v.name)}? Log your visit, mark if you&apos;d return &amp; who joined you.</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="sheetGpsCheckBtn" class="btn ${draftGpsVerified ? 'btn-matcha-soft' : ''}" style="min-height:30px;padding:3px 10px;font-size:11px;">${draftGpsVerified ? `✓ GPS Verified${draftDistance !== undefined ? ` (${draftDistance}m)` : ''}` : '📍 Check In Here (GPS)'}</button>
+                ${triedEntry ? `<button type="button" id="sheetLogNewVisitBtn" class="btn" style="min-height:30px;padding:3px 10px;font-size:11px;">+ Log Another Visit</button><button type="button" id="sheetReviewDelete" style="border:0;background:none;color:var(--muted);font-size:11px;text-decoration:underline;cursor:pointer;">Delete visit</button>` : ''}
+              </div>
+            </div>
+            <div id="sheetGpsStatusBanner" class="hidden" style="border-radius:10px;padding:8px 10px;font-size:11.5px;font-weight:600;border:1px solid var(--line);background:var(--surface-subtle);"></div>
+            ${(triedEntry?.convertedFromIntent || triedEntry?.switchedFromVenueId) ? `
+              <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:10.5px;">
+                ${triedEntry.convertedFromIntent ? `<span class="badge badge-matcha-soft">✓ Converted from ${esc(triedEntry.convertedFromIntent)}</span>` : ''}
+                ${triedEntry.switchedFromVenueId ? `<span class="badge badge-honey">Detour from ${esc(byId.get(triedEntry.switchedFromVenueId)?.name || triedEntry.switchedFromVenueId)}</span>` : ''}
+              </div>
+            ` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:5px;" id="sheetReviewStars">
+                ${[1,2,3,4,5].map(n => `<button type="button" data-draft-star="${n}" class="btn pop-trigger" style="min-height:32px;padding:4px 10px;border-radius:9px;${n <= draftRating ? 'background:var(--honey-soft);border-color:var(--honey);color:var(--honey-ink);' : ''}">${starSvg} ${n}</button>`).join('')}
+              </div>
+              <span id="sheetReviewRatingLbl" class="mono" style="font-size:11px;font-weight:700;color:var(--ink);">${ratingDescs[draftRating]}</span>
+            </div>
+            <textarea id="sheetReviewNote" rows="2" maxlength="500" class="search-input" style="min-height:64px;padding:8px 11px;resize:vertical;" placeholder="What did you order at ${esc(v.name)}? Queue tips, standout dish...">${esc(draftNote)}</textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
+              <span id="sheetReviewProjBench"></span>
+              <span id="sheetReviewCharCount" class="mono">${draftNote.length}/500</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Would you go again?</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;" id="sheetWouldReturnBar">
+                <button type="button" data-would-return="yes" class="btn btn-rect" style="min-height:34px;font-size:11px;">👍 Would Go Again</button>
+                <button type="button" data-would-return="maybe" class="btn btn-rect" style="min-height:34px;font-size:11px;">🤔 Maybe</button>
+                <button type="button" data-would-return="no" class="btn btn-rect" style="min-height:34px;font-size:11px;">👎 One-Time</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Who did you go with? (Private)</span>
+                <button type="button" id="sheetSoloBtn" class="chip-toggle" style="min-height:24px;padding:2px 9px;font-size:10.5px;">Solo</button>
+              </div>
+              <div id="sheetCompanionsRow" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+              <div style="display:flex;gap:6px;">
+                <input id="sheetCompanionInput" type="text" maxlength="48" class="search-input" style="min-height:34px;padding:5px 10px;font-size:12px;" placeholder="Add companion name or @handle (Enter)" />
+                <button type="button" id="sheetCompanionAddBtn" class="btn btn-rect" style="min-height:34px;padding:4px 12px;font-size:11.5px;">+ Add</button>
+              </div>
+              <div id="sheetRecentCrewRow" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"></div>
+            </div>
+
+            <div class="action-2">
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Standout Dishes</span>
+                <div id="sheetDishesRow" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+                <div style="display:flex;gap:5px;">
+                  <input id="sheetDishInput" type="text" maxlength="40" class="search-input" style="min-height:32px;padding:4px 9px;font-size:11.5px;" placeholder="e.g. Char Kway Teow" />
+                  <button type="button" id="sheetDishAddBtn" class="btn btn-rect" style="min-height:32px;padding:4px 10px;font-size:11px;">+ Dish</button>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Wait Time Right Now</span>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;" id="sheetWaitBar">
+                  <button type="button" data-wait-tier="no_wait" class="btn btn-rect" style="min-height:32px;font-size:10.5px;">Walk-in</button>
+                  <button type="button" data-wait-tier="wait_15" class="btn btn-rect" style="min-height:32px;font-size:10.5px;">~15m wait</button>
+                  <button type="button" data-wait-tier="wait_30_plus" class="btn btn-rect" style="min-height:32px;font-size:10.5px;">30m+ wait</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label class="btn" style="min-height:34px;cursor:pointer;font-size:12px;">
+                  <span style="display:inline-flex;">${camSvg}</span>
+                  <span id="sheetReviewPhotoBtnLbl">${draftPhoto ? 'Change photo' : 'Add photo'}</span>
+                  <input id="sheetReviewPhotoInput" type="file" accept="image/jpeg,image/png,image/webp,image/*" style="display:none;" />
+                </label>
+                <div id="sheetReviewPhotoPreviewWrap" class="${draftPhoto ? '' : 'hidden'}" style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" id="sheetReviewPreviewThumbBtn" style="padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:40px;height:40px;cursor:zoom-in;background:var(--surface);">
+                    <img id="sheetReviewPreviewImg" src="${draftPhoto || ''}" alt="Review photo preview" style="width:100%;height:100%;object-fit:cover;display:block;" />
+                  </button>
+                  <button type="button" id="sheetReviewClearPhoto" style="border:0;background:none;color:var(--muted);font-size:11px;text-decoration:underline;cursor:pointer;">Remove photo</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="sheetShareMealBtn" class="btn btn-accent-soft btn-rect" style="min-height:36px;font-size:11.5px;">Share Meal Invite</button>
+                <button type="submit" id="sheetReviewSubmitBtn" class="btn btn-rect ${triedEntry ? 'btn-matcha' : 'btn-dark'}" style="min-height:36px;">${triedEntry ? '✓ Update Visit &amp; Review' : 'Post Review &amp; Log Visit'}</button>
+              </div>
+            </div>
+            ${(triedEntry?.visitHistory && triedEntry.visitHistory.length > 1) ? `
+              <div style="border:1px solid var(--line);background:var(--surface-subtle);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:4px;">
+                <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Your Visit History (${triedEntry.visitCount || triedEntry.visitHistory.length} visits)</span>
+                ${triedEntry.visitHistory.map(h => `<div style="display:flex;justify-content:space-between;font-size:11px;gap:8px;"><strong>${esc(h.visitedAtLabel)} · ${h.rating}★${h.companions?.length ? ' with ' + esc(h.companions.join(', ')) : ''}</strong><span style="color:var(--muted);truncate;">${h.note ? '"' + esc(h.note.slice(0, 48)) + '"' : ''}</span></div>`).join('')}
+              </div>` : ''}
+            <div id="sheetReviewErr" class="inline-error hidden"></div>
+
+            <div id="sheetListPrompt" class="${showListPrompt ? '' : 'hidden'}" style="border:1px solid var(--matcha-border);background:#F4FBF6;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong style="font-size:12.5px;color:var(--matcha-ink);">${draftWouldReturn === 'yes' ? `Glad you'd go back! Save ${esc(v.name)} to a list?` : `Visit logged for ${esc(v.name)}. Save it to a list?`}</strong>
+                <button type="button" id="sheetPromptDismissBtn" style="border:0;background:none;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer;">Done</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;" id="sheetPromptListButtons">
+                <button type="button" id="sheetPromptToggleSave" class="chip-toggle ${isSaved ? 'accent-toggle active' : ''}" style="min-height:30px;padding:4px 10px;font-size:11px;">${isSaved ? '✓ In Want-to-Try' : '+ Save to Want-to-Try'}</button>
+                ${state.userLists.map(l => {
+                  const inList = l.ids.includes(v.id);
+                  return `<button type="button" data-prompt-list-id="${esc(l.id)}" class="chip-toggle ${inList ? 'active' : ''}" style="min-height:30px;padding:4px 10px;font-size:11px;${inList ? 'background:var(--matcha);color:#fff;border-color:var(--matcha);' : ''}">${inList ? '✓ ' : '+ '}${esc(l.title)} (${l.ids.length})</button>`;
+                }).join('')}
+                ${!state.userLists.some(l => String(l.title || '').toLowerCase().includes('would go again')) ? `<button type="button" id="sheetPromptQuickCreate" class="chip-toggle" style="min-height:30px;padding:4px 10px;font-size:11px;border-style:dashed;border-color:var(--matcha);color:var(--matcha-ink);">+ Create &ldquo;Would Go Again · Sydney&rdquo;</button>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;">
+                <input id="sheetPromptNewListName" type="text" maxlength="80" class="search-input" style="min-height:32px;padding:4px 10px;font-size:11.5px;background:#fff;" placeholder="Or name a new private list..." />
+                <button type="button" id="sheetPromptNewListBtn" class="btn btn-dark btn-rect" style="min-height:32px;padding:4px 11px;font-size:11px;">Create &amp; Save</button>
+              </div>
+            </div>
+          </form>
+
+          <!-- User Review Display on Restaurant -->
+          <div class="panel" style="--s-i:4;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Your Diner Review (${triedEntry ? 1 : 0})</span>
+              ${bench.userDelta !== 0 ? `<span class="badge ${bench.userDelta > 0 ? 'badge-matcha-soft' : 'badge-rush'}">${bench.userDelta > 0 ? '+' : ''}${bench.userDelta} Bench impact</span>` : ''}
+            </div>
+            ${triedEntry ? `
+              <div style="background:var(--surface-subtle);border:1px solid var(--line);border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="font-size:12px;font-weight:700;">You · <span style="color:var(--muted);font-weight:500;">${esc(triedEntry.date || 'Just now')}</span></span>
+                    ${triedEntry.wouldReturn ? `<span class="badge ${triedEntry.wouldReturn === 'yes' ? 'badge-matcha-soft' : triedEntry.wouldReturn === 'maybe' ? 'badge-honey' : 'badge-neutral'}">${triedEntry.wouldReturn === 'yes' ? 'Would go again' : triedEntry.wouldReturn === 'maybe' ? 'Maybe again' : 'One-time visit'}</span>` : ''}
+                  </div>
+                  <span class="badge badge-honey">${starSvg} ${Math.max(1, Math.min(5, Math.round(triedEntry.rating || 5)))}.0</span>
+                </div>
+                ${triedEntry.note ? `<p style="margin:0;font-size:12.5px;line-height:1.5;color:var(--ink);">"${esc(triedEntry.note)}"</p>` : ''}
+                ${existingReviewPhoto ? `<button type="button" id="sheetSavedReviewPhotoBtn" style="padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:zoom-in;width:100%;background:var(--surface);"><img src="${existingReviewPhoto}" alt="Your dish photo at ${esc(v.name)}" style="width:100%;height:190px;object-fit:cover;display:block;" /></button>` : ''}
+              </div>
+            ` : `<div style="border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--muted);background:var(--surface-subtle);">No review saved yet for ${esc(v.name)}. Leave a rating, comment, and photo above to update RestaurantBench!</div>`}
+          </div>
+
+          ${similarSpots.length ? `
+            <div class="panel" style="--s-i:4;display:flex;flex-direction:column;gap:8px;">
+              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">More Spots Like ${esc(v.name)}</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+                ${similarSpots.map(s => `
+                  <button type="button" data-open-venue="${esc(s.venue.id)}" class="btn btn-rect" style="text-align:left;align-items:flex-start;flex-direction:column;gap:3px;padding:9px 11px;min-height:0;background:var(--surface-subtle);">
+                    <strong style="font-size:12px;color:var(--ink);">${esc(s.venue.name)}</strong>
+                    <span style="font-size:10.5px;font-weight:700;color:var(--matcha-ink);">${esc(s.reason)}</span>
+                    <span style="font-size:10px;color:var(--muted);">${esc(s.venue.cuisine)} · ${s.venue.walk_min}m from ICC</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
           <div class="action-2" style="--s-i:5;">
             <a href="${esc(safeHttpUrl(v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect">Exact Pin (Google Maps)</a>
-            <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">Walk from Here</a>
+            <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="directions" data-intent-vid="${esc(v.id)}" class="btn btn-rect">Walk from Here</a>
             <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">${v.instagram_handle ? 'IG @' + esc(v.instagram_handle) : 'Open Instagram'}</a>
             <a href="${esc(safeHttpUrl(v.urls.tiktok_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-rect">TikTok #Tag Videos</a>
           </div>
@@ -2414,8 +3496,8 @@
           ` : ''}
         </div>
         <div class="sheet-sticky-bar">
-          <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect">Walk There</a>
-          <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">Instagram</a>
+          <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="directions" data-intent-vid="${esc(v.id)}" class="btn btn-dark btn-rect">Walk There</a>
+          <a href="${esc(safeHttpUrl(v.urls.instagram_direct) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-accent-soft btn-rect">${isSaved ? 'Instagram' : 'Instagram'}</a>
           <button type="button" id="sheetSaveBtnMob" class="btn btn-rect ${isSaved ? 'btn-accent' : ''}">${isSaved ? 'Saved' : 'Save Spot'}</button>
         </div>`;
 
@@ -2481,6 +3563,331 @@
       document.getElementById('sheetCloseBtn').onclick = closeVenueSheet;
       document.getElementById('sheetSaveBtn').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
       document.getElementById('sheetSaveBtnMob').onclick = () => { toggleSave(v.id); openVenueSheet(v); };
+
+      const galleryUserBtn = document.getElementById('sheetGalleryUserPhoto');
+      if (galleryUserBtn && existingReviewPhoto) {
+        galleryUserBtn.onclick = () => openPhotoLightbox(existingReviewPhoto, `Your photo at ${v.name}`);
+      }
+      const galleryCoverBtn = document.getElementById('sheetGalleryCoverPhoto');
+      if (galleryCoverBtn && safePhotoSrc(v.photo_b64)) {
+        galleryCoverBtn.onclick = () => openPhotoLightbox(safePhotoSrc(v.photo_b64), v.name);
+      }
+      const savedRevPhotoBtn = document.getElementById('sheetSavedReviewPhotoBtn');
+      if (savedRevPhotoBtn && existingReviewPhoto) {
+        savedRevPhotoBtn.onclick = () => openPhotoLightbox(existingReviewPhoto, triedEntry?.note ? `${v.name} — ${triedEntry.note}` : `Your photo at ${v.name}`);
+      }
+
+      const updateDraftPreviewUi = () => {
+        sheet.querySelectorAll('[data-draft-star]').forEach(btn => {
+          const n = Number(btn.dataset.draftStar);
+          const on = n <= draftRating;
+          btn.style.background = on ? 'var(--honey-soft)' : '';
+          btn.style.borderColor = on ? 'var(--honey)' : '';
+          btn.style.color = on ? 'var(--honey-ink)' : '';
+        });
+        sheet.querySelectorAll('[data-would-return]').forEach(btn => {
+          const on = btn.dataset.wouldReturn === draftWouldReturn;
+          btn.classList.toggle('btn-matcha-soft', on && draftWouldReturn === 'yes');
+          btn.classList.toggle('btn-dark', on && draftWouldReturn === 'no');
+          btn.style.background = on && draftWouldReturn === 'maybe' ? 'var(--honey-soft)' : '';
+          btn.style.borderColor = on && draftWouldReturn === 'maybe' ? 'var(--honey)' : '';
+          btn.style.color = on && draftWouldReturn === 'maybe' ? 'var(--honey-ink)' : '';
+        });
+        const soloBtn = document.getElementById('sheetSoloBtn');
+        if (soloBtn) soloBtn.classList.toggle('active', draftCompanions.length === 0);
+        const crewRow = document.getElementById('sheetCompanionsRow');
+        if (crewRow) {
+          crewRow.innerHTML = draftCompanions.map(c =>
+            `<button type="button" data-remove-comp="${esc(c)}" class="chip-toggle accent-toggle active" style="min-height:26px;padding:2px 9px;font-size:11px;">@${esc(c)} ×</button>`
+          ).join('');
+          crewRow.querySelectorAll('[data-remove-comp]').forEach(b => {
+            b.onclick = () => {
+              const targetLower = b.dataset.removeComp.toLowerCase();
+              draftCompanions = draftCompanions.filter(x => x.toLowerCase() !== targetLower);
+              updateDraftPreviewUi();
+            };
+          });
+        }
+        const recRow = document.getElementById('sheetRecentCrewRow');
+        if (recRow) {
+          recRow.innerHTML = recentCrew.length
+            ? `<span style="font-size:10.5px;color:var(--muted);">Recent:</span>` + recentCrew.slice(0, 6).map(p => {
+                const active = draftCompanions.some(c => c.toLowerCase() === p.toLowerCase());
+                return `<button type="button" data-toggle-rec="${esc(p)}" class="chip-toggle ${active ? 'accent-toggle active' : ''}" style="min-height:24px;padding:2px 8px;font-size:10.5px;">${active ? '✓ ' : '+ '}${esc(p)}</button>`;
+              }).join('')
+            : '';
+          recRow.querySelectorAll('[data-toggle-rec]').forEach(b => {
+            b.onclick = () => {
+              const name = b.dataset.toggleRec;
+              const lower = name.toLowerCase();
+              draftCompanions = draftCompanions.some(c => c.toLowerCase() === lower)
+                ? draftCompanions.filter(c => c.toLowerCase() !== lower)
+                : sanitizeCompanions([...draftCompanions, name]);
+              updateDraftPreviewUi();
+            };
+          });
+        }
+        document.getElementById('sheetReviewRatingLbl').textContent = ratingDescs[draftRating] || `${draftRating}/5`;
+        document.getElementById('sheetReviewCharCount').textContent = `${draftNote.length}/500`;
+        const proj = computeBench(v, { rating: draftRating, note: draftNote, photo: draftPhoto || undefined });
+        const step = proj.score - bench.score;
+        const projEl = document.getElementById('sheetReviewProjBench');
+        projEl.innerHTML = `Projected Bench: <strong style="color:var(--ink);">${proj.score}/100 (${proj.grade})</strong>` +
+          (step !== 0 ? ` <strong style="color:${step > 0 ? 'var(--matcha-ink)' : 'var(--rush-ink)'};">(${step > 0 ? '+' : ''}${step} vs current)</strong>` : '');
+        const wrap = document.getElementById('sheetReviewPhotoPreviewWrap');
+        const dishRow = document.getElementById('sheetDishesRow');
+        if (dishRow) {
+          dishRow.innerHTML = draftDishes.map(d => `<button type="button" data-remove-dish="${esc(d)}" class="chip-toggle active" style="min-height:24px;padding:2px 8px;font-size:10.5px;background:var(--honey-soft);border-color:var(--honey-border);color:var(--honey-ink);">🍽 ${esc(d)} ×</button>`).join('');
+          dishRow.querySelectorAll('[data-remove-dish]').forEach(b => {
+            b.onclick = () => {
+              const low = b.dataset.removeDish.toLowerCase();
+              draftDishes = draftDishes.filter(x => x.toLowerCase() !== low);
+              updateDraftPreviewUi();
+            };
+          });
+        }
+        sheet.querySelectorAll('[data-wait-tier]').forEach(b => {
+          const on = b.dataset.waitTier === draftWaitTier;
+          b.style.background = on ? (draftWaitTier === 'no_wait' ? 'var(--matcha-soft)' : draftWaitTier === 'wait_15' ? 'var(--honey-soft)' : 'var(--rush-soft)') : '';
+          b.style.borderColor = on ? (draftWaitTier === 'no_wait' ? 'var(--matcha)' : draftWaitTier === 'wait_15' ? 'var(--honey)' : 'var(--rush)') : '';
+        });
+        const logNewBtn = document.getElementById('sheetLogNewVisitBtn');
+        if (logNewBtn && triedEntry) {
+          logNewBtn.classList.toggle('btn-accent', draftLogNew);
+          logNewBtn.textContent = draftLogNew ? `Logging Visit #${(triedEntry.visitCount || 1) + 1}` : '+ Log Another Visit';
+        }
+        const subBtn = document.getElementById('sheetReviewSubmitBtn');
+        if (subBtn && triedEntry) {
+          subBtn.textContent = draftLogNew ? `✓ Log Visit #${(triedEntry.visitCount || 1) + 1}` : '✓ Update Visit & Review';
+        }
+        const img = document.getElementById('sheetReviewPreviewImg');
+        const lbl = document.getElementById('sheetReviewPhotoBtnLbl');
+        if (draftPhoto && safePhotoSrc(draftPhoto)) {
+          wrap.classList.remove('hidden');
+          wrap.style.display = 'flex';
+          img.src = draftPhoto;
+          lbl.textContent = 'Change photo';
+        } else {
+          wrap.classList.add('hidden');
+          wrap.style.display = 'none';
+          img.src = '';
+          lbl.textContent = 'Add photo';
+        }
+      };
+      updateDraftPreviewUi();
+
+      sheet.querySelectorAll('[data-draft-star]').forEach(btn => {
+        btn.onclick = () => {
+          draftRating = Number(btn.dataset.draftStar);
+          updateDraftPreviewUi();
+        };
+      });
+      sheet.querySelectorAll('[data-would-return]').forEach(btn => {
+        btn.onclick = () => {
+          draftWouldReturn = draftWouldReturn === btn.dataset.wouldReturn ? null : btn.dataset.wouldReturn;
+          updateDraftPreviewUi();
+        };
+      });
+      const commitComp = () => {
+        const inp = document.getElementById('sheetCompanionInput');
+        const val = inp?.value.trim();
+        if (!val) return;
+        draftCompanions = sanitizeCompanions([...draftCompanions, val]);
+        inp.value = '';
+        updateDraftPreviewUi();
+      };
+      document.getElementById('sheetSoloBtn').onclick = () => {
+        draftCompanions = [];
+        const inp = document.getElementById('sheetCompanionInput');
+        if (inp) inp.value = '';
+        updateDraftPreviewUi();
+      };
+      document.getElementById('sheetCompanionAddBtn').onclick = commitComp;
+      document.getElementById('sheetCompanionInput').onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commitComp(); }
+      };
+      const commitDish = () => {
+        const inp = document.getElementById('sheetDishInput');
+        const val = inp?.value.trim();
+        if (!val) return;
+        draftDishes = sanitizeDishes([...draftDishes, val]);
+        inp.value = '';
+        updateDraftPreviewUi();
+      };
+      document.getElementById('sheetDishAddBtn')?.addEventListener('click', commitDish);
+      document.getElementById('sheetDishInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commitDish(); }
+      });
+      sheet.querySelectorAll('[data-wait-tier]').forEach(btn => {
+        btn.onclick = () => {
+          draftWaitTier = draftWaitTier === btn.dataset.waitTier ? null : btn.dataset.waitTier;
+          updateDraftPreviewUi();
+        };
+      });
+      document.getElementById('sheetLogNewVisitBtn')?.addEventListener('click', () => {
+        draftLogNew = !draftLogNew;
+        if (draftLogNew) {
+          draftNote = '';
+          const nEl = document.getElementById('sheetReviewNote');
+          if (nEl) nEl.value = '';
+        } else {
+          draftNote = triedEntry?.note || '';
+          const nEl = document.getElementById('sheetReviewNote');
+          if (nEl) nEl.value = draftNote;
+        }
+        updateDraftPreviewUi();
+      });
+      document.getElementById('sheetShareMealBtn')?.addEventListener('click', () => {
+        const pendingD = document.getElementById('sheetDishInput')?.value.trim();
+        const dList = pendingD ? sanitizeDishes([...draftDishes, pendingD]) : draftDishes;
+        const url = buildSharedMealLink(v.id, dList, draftWaitTier);
+        navigator.clipboard?.writeText(url).catch(() => {});
+        showToast('Copied shared meal invite link!');
+      });
+      document.getElementById('sheetGpsCheckBtn').onclick = () => {
+        const banner = document.getElementById('sheetGpsStatusBanner');
+        const showGpsMsg = (msg, ok) => {
+          banner.textContent = msg;
+          banner.classList.remove('hidden');
+          banner.style.background = ok ? 'var(--matcha-soft)' : 'var(--surface-subtle)';
+          banner.style.borderColor = ok ? 'var(--matcha-border)' : 'var(--line)';
+          banner.style.color = ok ? 'var(--matcha-ink)' : 'var(--muted)';
+        };
+        if (!navigator.geolocation) { showGpsMsg('Location is unavailable in this browser.', false); return; }
+        const btn = document.getElementById('sheetGpsCheckBtn');
+        btn.textContent = 'Checking GPS...';
+        btn.disabled = true;
+        navigator.geolocation.getCurrentPosition((pos) => {
+          btn.disabled = false;
+          const dist = Math.round(haversineMeters(pos.coords.latitude, pos.coords.longitude, v.lat, v.lng));
+          const nearby = detectNearbyVenue(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, [v]);
+          const isAtVenue = Boolean(nearby && nearby.withinGeofence);
+          draftDistance = dist;
+          draftGpsVerified = isAtVenue;
+          if (isAtVenue) {
+            try {
+              upsertTriedVisit(v.id, { rating: draftRating, note: draftNote, photo: draftPhoto, wouldReturn: draftWouldReturn, companions: draftCompanions, visitSource: 'gps_checkin', gpsVerified: true, distanceMeters: dist });
+              state.showSheetListPromptFor = v.id;
+              renderAll();
+              openVenueSheet(v);
+              showToast(`✓ GPS Verified at ${v.name} (${dist}m away)`);
+            } catch {
+              showGpsMsg('Browser storage is full — remove an old photo to save GPS check-in.', false);
+            }
+          } else {
+            btn.textContent = '📍 Check In Here (GPS)';
+            showGpsMsg(`You appear ~${dist}m from ${v.name}. Save manually below if you already went.`, false);
+          }
+        }, (err) => {
+          btn.disabled = false;
+          btn.textContent = draftGpsVerified ? `✓ GPS Verified` : '📍 Check In Here (GPS)';
+          showGpsMsg(err.code === 1 ? 'Location permission denied — you can still log this visit manually.' : 'Could not read GPS location right now.', false);
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      };
+      document.getElementById('sheetReviewNote').oninput = (e) => {
+        draftNote = e.target.value;
+        updateDraftPreviewUi();
+      };
+      document.getElementById('sheetReviewPhotoInput').onchange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const errEl = document.getElementById('sheetReviewErr');
+        errEl.classList.add('hidden');
+        try {
+          draftPhoto = await compressAtlasPhoto(file);
+          updateDraftPreviewUi();
+        } catch (err) {
+          errEl.textContent = err?.message || 'Could not process photo.';
+          errEl.classList.remove('hidden');
+          e.target.value = '';
+        }
+      };
+      document.getElementById('sheetReviewPreviewThumbBtn').onclick = () => {
+        if (draftPhoto) openPhotoLightbox(draftPhoto, `${v.name} · Draft photo`);
+      };
+      document.getElementById('sheetReviewClearPhoto').onclick = () => {
+        draftPhoto = '';
+        document.getElementById('sheetReviewPhotoInput').value = '';
+        updateDraftPreviewUi();
+      };
+      const delBtn = document.getElementById('sheetReviewDelete');
+      if (delBtn) {
+        delBtn.onclick = () => {
+          delete state.tried[v.id];
+          state.showSheetListPromptFor = null;
+          localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+          renderAll();
+          openVenueSheet(v);
+          showToast(`Removed review for ${v.name}`);
+        };
+      }
+      document.getElementById('sheetReviewForm').onsubmit = (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('sheetReviewErr');
+        errEl.classList.add('hidden');
+        const inpVal = document.getElementById('sheetCompanionInput')?.value.trim();
+        const finalCrew = inpVal ? sanitizeCompanions([...draftCompanions, inpVal]) : draftCompanions;
+        const dishVal = document.getElementById('sheetDishInput')?.value.trim();
+        const finalDishes = dishVal ? sanitizeDishes([...draftDishes, dishVal]) : draftDishes;
+        try {
+          upsertTriedVisit(v.id, {
+            rating: draftRating,
+            note: draftNote,
+            photo: draftPhoto,
+            clearPhoto: !draftPhoto,
+            wouldReturn: draftWouldReturn,
+            companions: finalCrew,
+            dishes: finalDishes,
+            waitTier: draftWaitTier,
+            logNewVisit: draftLogNew,
+            visitSource: draftGpsVerified ? 'gps_checkin' : 'manual',
+            gpsVerified: draftGpsVerified,
+            distanceMeters: draftDistance
+          });
+          state.showSheetListPromptFor = v.id;
+        } catch {
+          errEl.textContent = 'Browser storage is full — try removing an older review photo first.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        renderAll();
+        openVenueSheet(v);
+        showToast(`Saved review for ${v.name}`);
+      };
+      document.getElementById('sheetPromptDismissBtn')?.addEventListener('click', () => {
+        state.showSheetListPromptFor = null;
+        document.getElementById('sheetListPrompt')?.classList.add('hidden');
+      });
+      if (shouldFocusReview) {
+        setTimeout(() => {
+          document.getElementById('sheetReviewForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 140);
+      }
+      document.getElementById('sheetPromptToggleSave')?.addEventListener('click', () => {
+        toggleSave(v.id);
+        openVenueSheet(v);
+      });
+      sheet.querySelectorAll('[data-prompt-list-id]').forEach(btn => {
+        btn.onclick = () => {
+          toggleVenueInUserList(btn.dataset.promptListId, v.id);
+          openVenueSheet(v);
+        };
+      });
+      document.getElementById('sheetPromptQuickCreate')?.addEventListener('click', () => {
+        createQuickUserList('Would Go Again · Sydney', [v.id], 'Sydney spots I visited and want to revisit.');
+        openVenueSheet(v);
+      });
+      const createPromptList = () => {
+        const inp = document.getElementById('sheetPromptNewListName');
+        const val = inp?.value.trim();
+        if (!val) return;
+        createQuickUserList(val, [v.id], 'Custom Sydney list.');
+        openVenueSheet(v);
+      };
+      document.getElementById('sheetPromptNewListBtn')?.addEventListener('click', createPromptList);
+      document.getElementById('sheetPromptNewListName')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); createPromptList(); }
+      });
       document.getElementById('sheetEmbedForm').onsubmit = (e) => {
         e.preventDefault();
         const url = document.getElementById('sheetEmbedUrl').value.trim();
@@ -2520,6 +3927,9 @@
       if (wasSaved) state.saved.delete(id);
       else state.saved.add(id);
       localStorage.setItem('st_saved_v4', JSON.stringify(Array.from(state.saved)));
+      if (!wasSaved) {
+        recordIntent(id, 'saved');
+      }
       const v = byId.get(id);
       if (btnEl) {
         btnEl.classList.remove('popping');
@@ -2531,12 +3941,21 @@
     }
 
     function toggleTried(id, btnEl) {
-      const wasTried = Boolean(state.tried[id]);
-      const prev = state.tried[id];
-      if (wasTried) delete state.tried[id];
-      else state.tried[id] = { rating: 5, date: new Date().toLocaleDateString('en-AU', { month: 'short', day: 'numeric' }) };
-      localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+      const existing = state.tried[id];
       const v = byId.get(id);
+      if (existing && ((existing.note || '').trim() || safePhotoSrc(existing.photo))) {
+        if (v) openVenueSheet(v);
+        showToast('Opened your review so you don\'t lose your comment or photo');
+        return;
+      }
+      const wasTried = Boolean(existing);
+      const prev = existing;
+      if (wasTried) {
+        delete state.tried[id];
+        localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
+      } else {
+        upsertTriedVisit(id, { rating: 5, note: '' });
+      }
       if (btnEl) {
         btnEl.classList.remove('popping');
         void btnEl.offsetWidth;
@@ -2544,7 +3963,7 @@
       }
       renderAll();
       if (v) {
-        showToast(wasTried ? `Unmarked ${v.name}` : `Marked ${v.name} tried`, () => {
+        showToast(wasTried ? `Unmarked ${v.name}` : `Marked ${v.name} visited`, () => {
           if (wasTried && prev) state.tried[id] = prev;
           else delete state.tried[id];
           localStorage.setItem('wg_tried_v6', JSON.stringify(state.tried));
@@ -2660,6 +4079,125 @@
       const dealVenues = VENUES.filter(v => v.deal);
 
       document.getElementById('savedCountBadge').textContent = state.saved.size;
+      reconcileVisitPrompts();
+      const duePrompts = getDueReviewPrompts();
+      const promptHdrBtn = document.getElementById('openReviewPromptBtn');
+      const promptHdrCnt = document.getElementById('reviewPromptCountBadge');
+      if (promptHdrBtn && promptHdrCnt) {
+        promptHdrBtn.classList.toggle('hidden', duePrompts.length === 0);
+        promptHdrCnt.textContent = String(duePrompts.length);
+      }
+      const mealBannerEl = document.getElementById('sharedMealBanner');
+      if (mealBannerEl) {
+        if (state.pendingSharedMeal && byId.has(state.pendingSharedMeal.venueId)) {
+          const mv = byId.get(state.pendingSharedMeal.venueId);
+          mealBannerEl.classList.remove('hidden');
+          mealBannerEl.innerHTML = `
+            <div style="min-width:0;flex:1 1 260px;">
+              <span class="badge badge-matcha-soft">Shared Meal Invite</span>
+              <div style="font-size:13.5px;font-weight:700;margin-top:4px;">@${esc(state.pendingSharedMeal.host)} tagged a meal with you at ${esc(mv.name)}</div>
+              ${state.pendingSharedMeal.dishes?.length ? `<div style="font-size:11.5px;color:var(--muted);">Dishes ordered: ${esc(state.pendingSharedMeal.dishes.join(', '))}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="confirmSharedMealBtn" class="btn btn-matcha btn-rect" style="min-height:34px;font-size:11.5px;">✓ Confirm I Ate Here &amp; Review</button>
+              <button type="button" id="dismissSharedMealBtn" class="btn btn-rect" style="min-height:34px;font-size:11.5px;">Dismiss</button>
+            </div>`;
+          document.getElementById('confirmSharedMealBtn').onclick = () => {
+            const ex = state.tried[mv.id] || {};
+            upsertTriedVisit(mv.id, {
+              rating: ex.rating || 5,
+              note: ex.note || '',
+              companions: [...(ex.companions || []), state.pendingSharedMeal.host],
+              dishes: [...(ex.dishes || []), ...(state.pendingSharedMeal.dishes || [])],
+              waitTier: state.pendingSharedMeal.waitTier
+            });
+            state.pendingSharedMeal = null;
+            try { window.history.replaceState({}, '', window.location.pathname); } catch {}
+            renderAll();
+            openReviewPromptFor(mv.id, 5);
+          };
+          document.getElementById('dismissSharedMealBtn').onclick = () => {
+            state.pendingSharedMeal = null;
+            try { window.history.replaceState({}, '', window.location.pathname); } catch {}
+            renderAll();
+          };
+        } else {
+          mealBannerEl.classList.add('hidden');
+          mealBannerEl.innerHTML = '';
+        }
+      }
+      const promptBannerEl = document.getElementById('postVisitPromptBanner');
+      if (promptBannerEl) {
+        if (duePrompts.length > 0 && byId.has(duePrompts[0].venueId)) {
+          const topP = duePrompts[0];
+          const pv = byId.get(topP.venueId);
+          const headline = topP.trigger === 'gps_departed'
+            ? `Looks like you just left ${pv.name}`
+            : topP.trigger === 'post_checkin'
+              ? `How was ${pv.name}?`
+              : topP.trigger === 'manual_test'
+                ? `Review reminder preview for ${pv.name}`
+                : `Did you end up visiting ${pv.name}?`;
+          promptBannerEl.classList.remove('hidden');
+          promptBannerEl.innerHTML = `
+            <div style="min-width:0;flex:1 1 260px;display:flex;flex-direction:column;gap:3px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="badge badge-honey">Post-Visit Review Prompt</span>
+                ${duePrompts.length > 1 ? `<span style="font-size:11px;font-weight:700;color:var(--muted);">+${duePrompts.length - 1} more pending</span>` : ''}
+              </div>
+              <strong style="font-size:13.5px;color:var(--ink);">${esc(headline)}</strong>
+              <span style="font-size:11.5px;color:var(--muted);">Tap a star to rate your visit — your review updates RestaurantBench and sharpens your Taste Profile.</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <div style="display:inline-flex;gap:2px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:3px;">
+                ${[1,2,3,4,5].map(st => `<button type="button" data-prompt-star="${st}" data-prompt-vid="${esc(pv.id)}" class="btn" style="min-height:28px;padding:2px 8px;border:0;font-size:11.5px;color:var(--honey-ink);">${st}★</button>`).join('')}
+              </div>
+              <button type="button" data-prompt-open="${esc(pv.id)}" class="btn btn-dark btn-rect" style="min-height:32px;padding:4px 12px;font-size:11.5px;">Write Review &amp; Photo</button>
+              <button type="button" data-prompt-snooze="${esc(pv.id)}" class="btn btn-rect" style="min-height:32px;padding:4px 10px;font-size:11px;">Remind in 1h</button>
+              <button type="button" data-prompt-dismiss="${esc(pv.id)}" class="btn btn-rect" style="min-height:32px;padding:4px 10px;font-size:11px;">Didn&apos;t go</button>
+            </div>`;
+        } else {
+          promptBannerEl.classList.add('hidden');
+          promptBannerEl.innerHTML = '';
+        }
+      }
+      const summary = computeConversionSummary();
+      const tasteProfile = buildTasteProfile();
+      const forYouRecs = recommendVenues(tasteProfile, {
+        crewKey: state.forYouCrewKey,
+        excludeSaved: state.forYouNewOnly,
+        openNowOnly: state.forYouOpenNow,
+        limit: 12
+      });
+      const beenBadge = document.getElementById('beenCountBadge');
+      if (beenBadge) beenBadge.textContent = summary.totalVisited;
+      const openBeenBtn = document.getElementById('openBeenBtn');
+      if (openBeenBtn) {
+        openBeenBtn.classList.toggle('btn-matcha', state.tab === 'lists');
+        openBeenBtn.classList.toggle('btn-matcha-soft', state.tab !== 'lists' && summary.totalVisited > 0);
+      }
+      const nonHqPool = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct');
+      const nearbyRadar = state.radarActive && state.radarCoords ? detectNearbyVenue(state.radarCoords.lat, state.radarCoords.lng, state.radarCoords.accuracy, nonHqPool) : null;
+      const nearestCands = state.radarActive && state.radarCoords ? findNearestVenues(state.radarCoords.lat, state.radarCoords.lng, nonHqPool, 5) : [];
+      const radarBannerEl = document.getElementById('visitRadarBanner');
+      if (radarBannerEl) {
+        if (state.radarActive && nearbyRadar && nearbyRadar.withinGeofence && !state.tried[nearbyRadar.venue.id] && state.dismissedRadarId !== nearbyRadar.venue.id) {
+          radarBannerEl.classList.remove('hidden');
+          radarBannerEl.innerHTML = `
+            <div style="font-size:12px;color:var(--matcha-ink);">
+              <strong>Live Visit Radar:</strong> You&apos;re ~${nearbyRadar.distanceMeters}m from
+              <button type="button" data-open-venue="${esc(nearbyRadar.venue.id)}" style="border:0;background:none;padding:0;font-weight:700;text-decoration:underline;cursor:pointer;color:inherit;">${esc(nearbyRadar.venue.name)}</button>.
+              Check in here to log your visit &amp; track conversion?
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" data-radar-checkin="${esc(nearbyRadar.venue.id)}" data-radar-dist="${nearbyRadar.distanceMeters}" class="btn btn-matcha" style="min-height:30px;padding:4px 10px;font-size:11.5px;">✓ Yes, I Went Here</button>
+              <button type="button" data-radar-dismiss="${esc(nearbyRadar.venue.id)}" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;">Dismiss</button>
+            </div>`;
+        } else {
+          radarBannerEl.classList.add('hidden');
+          radarBannerEl.innerHTML = '';
+        }
+      }
       document.getElementById('cntTimeline').textContent = nonHq.length;
       document.getElementById('cntMap').textContent = nonHq.length;
       document.getElementById('cntLists').textContent = allLists.length;
@@ -2702,10 +4240,12 @@
       updateMapData(list);
       renderRouletteResult();
 
-      // Explore View (By Time of Day vs A-Z Specimen Index)
+      // Explore View (For You | By Time of Day | A-Z Specimen Index)
       const dining = nonHq.filter(v => v.tier !== 'precinct');
       const ctxEl = document.getElementById('exploreContextInfo');
       const azRib = document.getElementById('azRibbonWrap');
+      const forYouEl = document.getElementById('forYouShelf');
+      const tlBucketsEl = document.getElementById('timelineBuckets');
       const hasNarrowFilter = Boolean(state.search || state.creator !== 'all' || state.activeListIds || state.cuisine !== 'All' || state.savedOnly || state.triedOnly || state.dealsOnly);
 
       document.querySelectorAll('#exploreSegBar .seg-btn').forEach(b => {
@@ -2714,7 +4254,58 @@
         b.setAttribute('aria-selected', String(on));
       });
 
-      if (state.exploreView === 'az') {
+      if (state.exploreView === 'for_you') {
+        azRib.classList.add('hidden');
+        ctxEl.textContent = tasteProfile.signalCount > 0
+          ? `Personalized from ${tasteProfile.signalCount} tracked & rated spots (${tasteProfile.confidencePct}% tuned)`
+          : 'Save, rate, or visit spots to tune your recommendations';
+        const crewArr = Object.values(tasteProfile.crewProfiles || {}).sort((a, b) => b.count - a.count);
+        forYouEl.classList.remove('hidden');
+        forYouEl.innerHTML = `
+          <div class="panel" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">✨ Personalized Taste Engine</span>
+                  <span class="badge badge-accent-soft">${esc(tasteProfile.confidence.toUpperCase())} · ${tasteProfile.confidencePct}%</span>
+                  <span class="badge badge-matcha-soft">🕒 ${esc(getSydneyMealWin(getSydneyClock().hourInt).label)}</span>
+                </div>
+                <h2 class="display" style="margin:4px 0 2px;font-size:18px;font-weight:700;">Recommended for Your Palate</h2>
+                <div style="font-size:12px;color:var(--muted);">${esc(tasteProfile.summaryLine)}</div>
+              </div>
+              ${forYouRecs.length ? `<button type="button" data-map-list="${esc(forYouRecs.map(r => r.venue.id).join(','))}" class="btn btn-dark btn-rect">View ${forYouRecs.length} Picks on Map</button>` : ''}
+            </div>
+            ${tasteProfile.signalCount > 0 ? `
+              <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:11px;">
+                ${tasteProfile.topCuisines.map(c => `<span class="badge badge-matcha-soft">♥ ${esc(c)}</span>`).join('')}
+                ${tasteProfile.topNeighborhoods.map(n => `<span class="badge badge-neutral">📍 ${esc(n)}</span>`).join('')}
+                ${tasteProfile.preferredPrice ? `<span class="badge badge-honey">${esc(tasteProfile.preferredPrice)} comfort zone</span>` : ''}
+                ${tasteProfile.typicalWalkMin ? `<span class="badge badge-neutral">~${tasteProfile.typicalWalkMin}m walk</span>` : ''}
+                ${tasteProfile.avoidedCuisines.map(c => `<span class="badge badge-closed">Skip: ${esc(c)}</span>`).join('')}
+              </div>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line);">
+              <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+                <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">For Crew:</span>
+                <button type="button" data-for-you-crew="" class="chip-toggle ${!state.forYouCrewKey ? 'active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;${!state.forYouCrewKey ? 'background:var(--ink);color:#fff;border-color:var(--ink);' : ''}">Overall</button>
+                ${crewArr.map(c => `<button type="button" data-for-you-crew="${esc(c.key)}" class="chip-toggle ${state.forYouCrewKey === c.key ? 'accent-toggle active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">${c.name === 'Solo' ? 'Solo' : '@' + esc(c.name)} (${c.count})</button>`).join('')}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                ${['$', '$$', '$$$'].map(pt => `<button type="button" data-taste-price="${pt}" class="chip-toggle ${state.tasteMaxPrice === pt ? 'active' : ''}" style="min-height:28px;padding:3px 9px;font-size:11px;${state.tasteMaxPrice === pt ? 'background:var(--ink);color:#fff;border-color:var(--ink);' : ''}">≤ ${pt}</button>`).join('')}
+                ${[['vegetarian','Veg'],['halal_friendly','Halal'],['gluten_free','GF'],['walk_in','Walk-in']].map(([dk, dl]) => `<button type="button" data-taste-diet="${dk}" class="chip-toggle ${state.tasteDietaryLocks.includes(dk) ? 'active' : ''}" style="min-height:28px;padding:3px 9px;font-size:11px;${state.tasteDietaryLocks.includes(dk) ? 'background:var(--matcha-soft);border-color:var(--matcha);color:var(--matcha-ink);' : ''}">${dl}</button>`).join('')}
+                <button type="button" id="forYouNewOnlyBtn" class="chip-toggle ${state.forYouNewOnly ? 'accent-toggle active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">${state.forYouNewOnly ? '✓ New Spots Only' : 'New Spots Only'}</button>
+                <button type="button" id="forYouOpenNowBtn" class="chip-toggle ${state.forYouOpenNow ? 'active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;${state.forYouOpenNow ? 'background:var(--matcha-soft);border-color:var(--matcha);color:var(--matcha-ink);' : ''}">${state.forYouOpenNow ? '✓ Open Now' : 'Open Now'}</button>
+                ${state.disliked.size ? `<button type="button" id="resetDislikedBtn" class="chip-toggle" style="min-height:28px;padding:3px 9px;font-size:11px;border-color:var(--closed-border);background:var(--closed-soft);color:var(--closed-ink);">Reset hidden (${state.disliked.size})</button>` : ''}
+              </div>
+            </div>
+          </div>
+          ${forYouRecs.length
+            ? `<div class="grid-3">${forYouRecs.map((rec, i) => cardHtml(rec.venue, i, tasteProfile.signalCount > 0 ? rec : { reasons: rec.reasons })).join('')}</div>`
+            : '<div class="panel" style="text-align:center;color:var(--muted);font-size:12px;">No unvisited spots match those For You filters right now.</div>'}
+        `;
+        tlBucketsEl.innerHTML = '';
+      } else if (state.exploreView === 'az') {
+        forYouEl.classList.add('hidden');
+        forYouEl.innerHTML = '';
         const sortedAZ = [...nonHq].sort((a, b) => a.name.localeCompare(b.name));
         const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         const present = new Set(sortedAZ.map(v => {
@@ -2734,7 +4325,7 @@
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(v);
         });
-        document.getElementById('timelineBuckets').innerHTML = groups.size ? Array.from(groups.entries()).map(([letter, items]) => `
+        tlBucketsEl.innerHTML = groups.size ? Array.from(groups.entries()).map(([letter, items]) => `
           <div>
             <div class="az-specimen-head">
               <span class="az-specimen-glyph">${esc(letter)}</span>
@@ -2745,19 +4336,38 @@
       } else {
         azRib.classList.add('hidden');
         if (hasNarrowFilter) {
+          forYouEl.classList.add('hidden');
+          forYouEl.innerHTML = '';
           ctxEl.textContent = `Showing all ${nonHq.length} matching spots`;
-          document.getElementById('timelineBuckets').innerHTML = nonHq.length
+          tlBucketsEl.innerHTML = nonHq.length
             ? `<div class="grid-3">${nonHq.map((v, i) => cardHtml(v, i)).join('')}</div>`
             : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No Sydney spots match your active filters. Try turning off Open Now or resetting filters.</div>';
         } else {
           ctxEl.textContent = 'Curated by Sydney dining window';
+          if (tasteProfile.signalCount > 0 && forYouRecs.length > 0) {
+            forYouEl.classList.remove('hidden');
+            forYouEl.innerHTML = `
+              <div class="panel" style="border-color:rgba(200,40,107,0.24);background:#FFFDFB;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">✨ Picked For You (${tasteProfile.confidencePct}% tuned)</div>
+                    <strong class="display" style="font-size:16.5px;">Top Matches Based on Your Taste</strong>
+                  </div>
+                  <button type="button" data-switch-explore="for_you" class="btn btn-accent-soft" style="min-height:32px;padding:4px 12px;font-size:11.5px;">See All ${forYouRecs.length} Picks →</button>
+                </div>
+                <div class="grid-3">${forYouRecs.slice(0, 3).map((rec, i) => cardHtml(rec.venue, i, rec)).join('')}</div>
+              </div>`;
+          } else {
+            forYouEl.classList.add('hidden');
+            forYouEl.innerHTML = '';
+          }
           const buckets = [
             { tag: '07:00 – 11:00 AEDT', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & flaky croissants before keynotes', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
             { tag: '11:30 – 15:00 AEDT', title: 'Quick Lunch Walk (<18m from ICC)', sub: 'Fast dumplings, pork rolls, laksa & seafood', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts'].includes(v.cuisine)).slice(0, 6) },
             { tag: '18:00 – 22:30 AEDT', title: 'Dinner, Steakhouses & Group Banquets', sub: 'Book-ahead icons & 50% off First Table sittings', items: dining.filter(v => ['Steakhouse & Grill','French & Italian','Chinese & Cantonese','Korean','Japanese'].includes(v.cuisine)).slice(0, 6) },
             { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Post-poster sweet runs & basement bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) }
           ].filter(b => b.items.length > 0);
-          document.getElementById('timelineBuckets').innerHTML = buckets.length ? buckets.map(b => `
+          tlBucketsEl.innerHTML = buckets.length ? buckets.map(b => `
             <div>
               <div class="bucket-head">
                 <div><div class="mono" style="font-size:11px;font-weight:700;color:var(--accent);">${b.tag}</div><h2 class="bucket-title">${b.title}</h2></div>
@@ -2785,6 +4395,7 @@
               <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:3px;">
                 <span class="badge ${b.tier === 'Must Visit' ? 'badge-honey' : b.tier === 'Need to Try' ? 'badge-accent' : 'badge-neutral'}">${b.tier}</span>
                 ${v.deal ? `<span class="badge badge-deal">${esc(v.deal.badge)}</span>` : ''}
+                ${b.reviewCount > 0 ? `<span class="badge ${b.userDelta < 0 ? 'badge-rush' : 'badge-matcha-soft'}">${starSvg} ${b.avgUserRating}.0 (1)${b.photoCount > 0 ? ` ${camSvg}` : ''}${b.userDelta !== 0 ? ` · ${b.userDelta > 0 ? '+' : ''}${b.userDelta} Bench` : ''}</span>` : ''}
               </div>
               <div class="display" style="font-weight:700;font-size:15.5px;">${esc(v.name)}</div>
               <div style="font-size:12px;color:var(--muted);">${esc(v.cuisine)} · ${esc(v.neighborhood)} ${v.google_rating ? `· <span style="color:var(--honey-ink);font-weight:600;">${Number(v.google_rating).toFixed(1)}★</span>` : ''} ${v.citations ? `· ${v.citations}x X` : ''}</div>
@@ -2805,10 +4416,98 @@
           </div>
         </article>`).join('');
 
-      // Lists, Trails & Tried Passport
-      const triedKeys = Object.keys(state.tried);
-      document.getElementById('triedPassportCount').textContent = `${triedKeys.length} / ${totalNonHq} tried`;
-      document.getElementById('savedPassportCount').textContent = `${state.saved.size} saved`;
+      // Lists, Trails, Visit Conversion, Crew & Places You've Gone Passport
+      document.getElementById('triedPassportCount').textContent = `${summary.totalVisited} / ${totalNonHq} spots`;
+      document.getElementById('triedPassportSub').textContent = `${summary.wouldReturnYes} would go again · ${summary.gpsVerifiedCount} GPS verified`;
+      const viewAllVisitedBtn = document.getElementById('viewAllVisitedMapBtn');
+      if (viewAllVisitedBtn) {
+        viewAllVisitedBtn.classList.toggle('hidden', summary.totalVisited === 0);
+        viewAllVisitedBtn.onclick = () => {
+          state.activeListIds = summary.triedEntries.map(e => e.venueId);
+          setTab('map');
+        };
+      }
+      document.getElementById('conversionRateVal').textContent = `${summary.conversionRatePct}% (${summary.convertedVenueIds.length}/${summary.totalIntendedVenues})`;
+      document.getElementById('conversionRateSub').textContent = `${summary.unvisitedIntendedVenueIds.length} planned unvisited · ${summary.otherVisitedVenueIds.length} spontaneous / other spots`;
+      document.getElementById('conversionBarFill').style.width = `${summary.conversionRatePct}%`;
+      const radarBtn = document.getElementById('toggleRadarBtn');
+      if (radarBtn) {
+        radarBtn.textContent = state.radarActive ? '● Radar Active (Stop)' : 'Enable Visit Radar';
+        radarBtn.className = state.radarActive ? 'btn btn-matcha btn-rect' : 'btn btn-rect';
+      }
+      const dueBadgeEl = document.getElementById('radarDuePromptsBadge');
+      if (dueBadgeEl) {
+        dueBadgeEl.classList.toggle('hidden', duePrompts.length === 0);
+        dueBadgeEl.textContent = `${duePrompts.length} due`;
+      }
+      const alertsBtn = document.getElementById('toggleReviewAlertsBtn');
+      if (alertsBtn) {
+        const granted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+        alertsBtn.textContent = state.reviewAlertsEnabled
+          ? (granted ? '🔔 Review Alerts On' : '🔔 In-App Alerts On')
+          : '🔕 Enable Review Alerts';
+        alertsBtn.className = state.reviewAlertsEnabled ? 'btn btn-matcha-soft' : 'btn';
+      }
+      document.getElementById('radarStatusText').textContent = nearbyRadar
+        ? `Detected near ${nearbyRadar.venue.name} (~${nearbyRadar.distanceMeters}m).`
+        : (state.radarStatus || 'Checks proximity inside your browser only — raw GPS never leaves your device.');
+      const radarQuickBtn = document.getElementById('radarQuickCheckBtn');
+      if (radarQuickBtn) {
+        radarQuickBtn.classList.toggle('hidden', !nearbyRadar);
+        if (nearbyRadar) {
+          radarQuickBtn.onclick = () => {
+            upsertTriedVisit(nearbyRadar.venue.id, { visitSource: 'gps_radar', gpsVerified: nearbyRadar.withinGeofence, distanceMeters: nearbyRadar.distanceMeters });
+            state.showSheetListPromptFor = nearbyRadar.venue.id;
+            renderAll();
+            openVenueSheet(nearbyRadar.venue);
+            showToast(`Checked in at ${nearbyRadar.venue.name}`);
+          };
+        }
+      }
+      document.getElementById('savedPassportCount').textContent = `${state.saved.size} saved · ${allLists.length} lists`;
+      const wrappedPanelEl = document.getElementById('wrappedCardPanel');
+      if (wrappedPanelEl) {
+        wrappedPanelEl.classList.toggle('hidden', !state.wrappedOpen);
+        if (state.wrappedOpen) {
+          const dataUrl = buildFoodWrappedPngUrl(summary, tasteProfile);
+          wrappedPanelEl.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div>
+                <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">Shareable Sydney Food Wrapped</div>
+                <strong class="display" style="font-size:16px;">Your 1200×630 NeurIPS 2026 Dining Passport Card</strong>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a href="${dataUrl}" download="sydney-food-wrapped.png" class="btn btn-dark btn-rect" style="min-height:34px;font-size:11.5px;">Download PNG</a>
+              </div>
+            </div>
+            <img src="${dataUrl}" alt="Sydney Food Wrapped card" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line);display:block;" />`;
+        } else {
+          wrappedPanelEl.innerHTML = '';
+        }
+      }
+      const learnedPanel = document.getElementById('learnedTastePanel');
+      if (learnedPanel) {
+        if (tasteProfile.signalCount > 0) {
+          learnedPanel.classList.remove('hidden');
+          learnedPanel.innerHTML = `
+            <div style="min-width:0;flex:1 1 260px;display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">✨ Learned Taste Profile</span>
+                <span class="badge badge-accent-soft">${esc(tasteProfile.confidence.toUpperCase())} · ${tasteProfile.confidencePct}%</span>
+              </div>
+              <div style="font-size:12px;font-weight:600;color:var(--ink);">${esc(tasteProfile.summaryLine)}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                ${tasteProfile.topCuisines.map(c => `<span class="badge badge-matcha-soft">♥ ${esc(c)}</span>`).join('')}
+                ${tasteProfile.topNeighborhoods.map(n => `<span class="badge badge-neutral">📍 ${esc(n)}</span>`).join('')}
+                ${tasteProfile.avoidedCuisines.map(c => `<span class="badge badge-closed">Skip: ${esc(c)}</span>`).join('')}
+              </div>
+            </div>
+            <button type="button" data-switch-explore="for_you" class="btn btn-accent btn-rect">See For You Picks →</button>`;
+        } else {
+          learnedPanel.classList.add('hidden');
+          learnedPanel.innerHTML = '';
+        }
+      }
 
       document.getElementById('trailsGrid').innerHTML = TRAILS.map(tr => `
         <div class="panel" style="background:var(--surface-subtle);display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
@@ -2826,13 +4525,169 @@
           </div>
         </div>`).join('');
 
-      document.getElementById('triedPassportGrid').innerHTML = triedKeys.map(vid => {
+      const convPanel = document.getElementById('conversionRadarPanel');
+      const showConvPanel = Boolean(state.intents.length || nearbyRadar || nearestCands.length || summary.detours.length || summary.otherVisitedVenueIds.length || summary.unvisitedIntendedVenueIds.length);
+      convPanel.classList.toggle('hidden', !showConvPanel);
+      if (showConvPanel) {
+        convPanel.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong class="display" style="font-size:15px;">Visit Radar, Conversion &amp; Detours</strong>
+              <div style="font-size:11.5px;color:var(--muted);">Tracks planned spots you actually visited vs. last-minute switches and other discoveries.</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:11px;">
+              <span class="badge badge-matcha-soft">Converted: ${summary.convertedVenueIds.length}</span>
+              <span class="badge badge-neutral">Unvisited Plans: ${summary.unvisitedIntendedVenueIds.length}</span>
+              <span class="badge badge-honey">Detours: ${summary.detours.length}</span>
+              <span class="badge badge-accent-soft">Other / Spontaneous: ${summary.otherVisitedVenueIds.length}</span>
+            </div>
+          </div>
+          ${nearbyRadar ? `
+            <div style="border:1px solid var(--matcha-border);background:var(--matcha-soft);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12px;color:var(--matcha-ink);"><strong>At ${esc(nearbyRadar.venue.name)}?</strong> Radar detects ~${nearbyRadar.distanceMeters}m away.</span>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-radar-checkin="${esc(nearbyRadar.venue.id)}" data-radar-dist="${nearbyRadar.distanceMeters}" class="btn btn-matcha" style="min-height:30px;padding:4px 10px;font-size:11.5px;">✓ Check In (GPS)</button>
+                <button type="button" data-open-venue="${esc(nearbyRadar.venue.id)}" class="btn" style="min-height:30px;padding:4px 10px;font-size:11.5px;">Add Review &amp; Crew</button>
+              </div>
+            </div>` : ''}
+          ${nearestCands.length ? `
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Closest Spots Near You</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">${nearestCands.map(c => `<button type="button" data-open-venue="${esc(c.venue.id)}" class="chip-toggle" style="min-height:28px;padding:3px 10px;font-size:11px;">📍 ${esc(c.venue.name)} · ${c.distanceMeters}m</button>`).join('')}</div>
+            </div>` : ''}
+          ${summary.detours.length ? `
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Switched Plans / Detours</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">${summary.detours.slice(0, 6).map(d => {
+                const planned = byId.get(d.plannedVenueId), visited = byId.get(d.visitedVenueId);
+                return visited ? `<button type="button" data-open-venue="${esc(visited.id)}" class="badge badge-honey" style="cursor:pointer;padding:4px 9px;">Planned ${esc(planned?.name || d.plannedVenueId)} → Went to ${esc(visited.name)}</button>` : '';
+              }).join('')}</div>
+            </div>` : ''}
+          ${summary.unvisitedIntendedVenueIds.length ? `
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Planned / Saved But Not Visited Yet (${summary.unvisitedIntendedVenueIds.length})</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">${summary.unvisitedIntendedVenueIds.slice(0, 8).map(vid => {
+                const v = byId.get(vid);
+                return v ? `<span style="display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--surface-subtle);border-radius:999px;padding:2px 4px 2px 10px;font-size:11.5px;">
+                  <button type="button" data-open-venue="${esc(vid)}" style="border:0;background:none;padding:0;font-weight:600;cursor:pointer;color:var(--ink);">${esc(v.name)}</button>
+                  <button type="button" data-quick-went="${esc(vid)}" class="badge badge-matcha-soft" style="cursor:pointer;font-size:10px;padding:2px 7px;">✓ Went</button>
+                </span>` : '';
+              }).join('')}</div>
+            </div>` : ''}
+          ${summary.otherVisitedVenueIds.length ? `
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Other / Spontaneous Spots Visited (${summary.otherVisitedVenueIds.length})</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">${summary.otherVisitedVenueIds.slice(0, 8).map(vid => {
+                const v = byId.get(vid);
+                return v ? `<button type="button" data-open-venue="${esc(vid)}" class="badge badge-accent-soft" style="cursor:pointer;padding:4px 9px;">${esc(v.name)}</button>` : '';
+              }).join('')}</div>
+            </div>` : ''}
+        `;
+      } else {
+        convPanel.innerHTML = '';
+      }
+
+      const crewBar = document.getElementById('diningCrewBar');
+      const showCrew = summary.totalVisited > 0;
+      crewBar.classList.toggle('hidden', !showCrew);
+      if (showCrew) {
+        crewBar.innerHTML = `<span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-right:4px;">Dining Crew:</span>` +
+          `<button type="button" data-crew-filter="" class="chip-toggle ${!state.crewFilter ? 'accent-toggle active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">Everyone (${summary.totalVisited})</button>` +
+          `<button type="button" data-crew-filter="__solo__" class="chip-toggle ${state.crewFilter === '__solo__' ? 'accent-toggle active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">Solo (${summary.soloCount})</button>` +
+          summary.crewCounts.map(m => `<button type="button" data-crew-filter="${esc(m.key)}" class="chip-toggle ${state.crewFilter === m.key ? 'accent-toggle active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;">@${esc(m.name)} (${m.count})</button>`).join('');
+      } else {
+        crewBar.innerHTML = '';
+      }
+
+      const filteredTried = summary.triedEntries.filter(entry => {
+        if (state.visitFilter === 'yes' && entry.wouldReturn !== 'yes') return false;
+        if (state.visitFilter === 'maybe' && entry.wouldReturn !== 'maybe') return false;
+        if (state.visitFilter === 'no' && entry.wouldReturn !== 'no') return false;
+        if (state.visitFilter === 'gps' && !entry.gpsVerified) return false;
+        if (state.visitFilter === 'converted' && !summary.convertedVenueIds.includes(entry.venueId)) return false;
+        if (state.crewFilter === '__solo__' && sanitizeCompanions(entry.companions).length > 0) return false;
+        if (state.crewFilter && state.crewFilter !== '__solo__') {
+          const clean = sanitizeCompanions(entry.companions).map(c => c.toLowerCase());
+          if (!clean.includes(state.crewFilter)) return false;
+        }
+        return true;
+      });
+
+      const placesHdr = document.getElementById('placesGoneHeader');
+      placesHdr.classList.toggle('hidden', summary.totalVisited === 0);
+      if (summary.totalVisited > 0) {
+        const goAgainIds = summary.triedEntries.filter(e => e.wouldReturn === 'yes').map(e => e.venueId);
+        placesHdr.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <strong class="display" style="font-size:15px;">Places You&apos;ve Gone (${filteredTried.length}${filteredTried.length !== summary.totalVisited ? ` of ${summary.totalVisited}` : ''})</strong>
+            ${goAgainIds.length ? `<button type="button" id="saveGoAgainBulkBtn" class="btn btn-matcha-soft btn-rect" style="min-height:32px;padding:4px 12px;font-size:11.5px;">+ Save &ldquo;Would Go Again&rdquo; List (${goAgainIds.length})</button>` : ''}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${[
+              ['all', `All (${summary.totalVisited})`],
+              ['yes', `👍 Go Again (${summary.wouldReturnYes})`],
+              ['maybe', `🤔 Maybe (${summary.wouldReturnMaybe})`],
+              ['no', `👎 One-Time (${summary.wouldReturnNo})`],
+              ['gps', `📍 GPS (${summary.gpsVerifiedCount})`],
+              ['converted', `✓ Converted (${summary.convertedVenueIds.length})`]
+            ].map(([fid, lbl]) => `<button type="button" data-visit-filter="${fid}" class="chip-toggle ${state.visitFilter === fid ? 'active' : ''}" style="min-height:28px;padding:3px 10px;font-size:11px;${state.visitFilter === fid ? 'background:var(--ink);color:#fff;border-color:var(--ink);' : ''}">${lbl}</button>`).join('')}
+          </div>`;
+        document.getElementById('saveGoAgainBulkBtn')?.addEventListener('click', () => {
+          createQuickUserList('Would Go Again · Sydney', goAgainIds, 'Sydney restaurants I visited and want to revisit.');
+        });
+      } else {
+        placesHdr.innerHTML = '';
+      }
+
+      document.getElementById('triedPassportGrid').innerHTML = filteredTried.map(tr => {
+        const vid = tr.venueId;
         const v = byId.get(vid); if (!v) return '';
-        return `<div class="panel" data-open-venue="${esc(vid)}" style="cursor:pointer;border-color:var(--matcha-border);background:#FAFDFB;">
-          <div style="display:flex;justify-content:space-between;font-size:13px;"><strong style="color:var(--matcha-ink);">✓ ${esc(v.name)}</strong><span class="badge badge-honey">${state.tried[vid].rating}/5 ★</span></div>
-          <div style="font-size:11px;color:var(--muted);margin-top:3px;">${esc(v.cuisine)} · ${esc(v.neighborhood)} · Tried ${esc(state.tried[vid].date || '')}</div>
+        const safeP = tr && safePhotoSrc(tr.photo) ? safePhotoSrc(tr.photo) : '';
+        const cleanCrew = sanitizeCompanions(tr.companions);
+        const switchedV = tr.switchedFromVenueId ? byId.get(tr.switchedFromVenueId) : null;
+        const pickerOpen = state.listPickerVenueId === vid;
+        return `<div class="panel" data-open-venue="${esc(vid)}" style="cursor:pointer;border-color:var(--matcha-border);background:#FAFDFB;display:flex;flex-direction:column;gap:8px;">
+          ${safeP ? `<img src="${safeP}" alt="Your photo at ${esc(v.name)}" style="width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line);" />` : ''}
+          <div style="display:flex;justify-content:space-between;font-size:13px;gap:6px;"><strong style="color:var(--matcha-ink);">✓ ${esc(v.name)}</strong><span class="badge badge-honey">${tr.rating}/5 ★</span></div>
+          <div style="font-size:11px;color:var(--muted);">${esc(v.cuisine)} · ${esc(v.neighborhood)} · Visited ${esc(tr.date || '')}${(tr.visitCount || 1) > 1 ? ` · ${tr.visitCount}x visits` : ''}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px;">
+            ${tr.lastWaitTier ? `<span class="badge badge-neutral">${esc(formatWaitTier(tr.lastWaitTier))}</span>` : ''}
+            ${tr.gpsVerified ? `<span class="badge badge-matcha-soft">📍 GPS Verified${tr.distanceMeters !== undefined ? ` (${tr.distanceMeters}m)` : ''}</span>` : ''}
+            ${tr.convertedFromIntent ? `<span class="badge badge-neutral">✓ Converted (${esc(tr.convertedFromIntent)})</span>` : ''}
+            ${tr.switchedFromVenueId ? `<span class="badge badge-honey">Detour from ${esc(switchedV?.name || tr.switchedFromVenueId)}</span>` : ''}
+            ${cleanCrew.length ? `<span class="badge badge-accent-soft">with ${esc(cleanCrew.join(', '))}</span>` : '<span class="badge badge-neutral">Solo</span>'}
+          </div>
+          ${sanitizeDishes(tr.dishes).length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${sanitizeDishes(tr.dishes).map(d => `<span class="badge badge-honey">🍽 ${esc(d)}</span>`).join('')}</div>` : ''}
+          ${tr.note ? `<div style="font-size:12px;color:var(--ink);">"${esc(tr.note)}"</div>` : ''}
+          <div style="padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;" onclick="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <div style="display:inline-flex;gap:3px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px;">
+                ${[
+                  ['yes', '👍 Go Again'],
+                  ['maybe', '🤔 Maybe'],
+                  ['no', '👎 No']
+                ].map(([val, label]) => {
+                  const active = tr.wouldReturn === val;
+                  const bg = active ? (val === 'yes' ? 'var(--matcha)' : val === 'maybe' ? 'var(--honey)' : 'var(--ink)') : 'transparent';
+                  return `<button type="button" data-quick-return="${esc(vid)}" data-return-val="${val}" style="border:0;border-radius:6px;padding:3px 7px;font-size:10.5px;font-weight:700;cursor:pointer;background:${bg};color:${active ? '#fff' : 'var(--muted)'};">${label}</button>`;
+                }).join('')}
+              </div>
+              <button type="button" data-toggle-list-picker="${esc(vid)}" class="btn" style="min-height:26px;padding:3px 9px;font-size:10.5px;">${pickerOpen ? 'Hide Lists' : '+ Save to List'}</button>
+            </div>
+            ${pickerOpen ? `
+              <div style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:5px;">
+                <div style="font-size:10.5px;font-weight:700;">Save ${esc(v.name)} to a list:</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                  ${state.userLists.map(l => {
+                    const inL = l.ids.includes(vid);
+                    return `<button type="button" data-card-toggle-list="${esc(l.id)}" data-card-vid="${esc(vid)}" class="chip-toggle ${inL ? 'active' : ''}" style="min-height:24px;padding:2px 8px;font-size:10.5px;${inL ? 'background:var(--matcha);color:#fff;border-color:var(--matcha);' : ''}">${inL ? '✓ ' : '+ '}${esc(l.title)}</button>`;
+                  }).join('')}
+                  <button type="button" data-card-new-goagain="${esc(vid)}" class="chip-toggle" style="min-height:24px;padding:2px 8px;font-size:10.5px;border-style:dashed;border-color:var(--accent);color:var(--accent-ink);">+ New &ldquo;Would Go Again&rdquo; List</button>
+                </div>
+              </div>` : ''}
+          </div>
         </div>`;
-      }).join('');
+      }).join('') || (summary.totalVisited > 0 ? '<div class="panel" style="grid-column:1/-1;text-align:center;font-size:12px;color:var(--muted);">No visited spots match the active filters.</div>' : '');
 
       document.getElementById('communityListsGrid').innerHTML = allLists.map(l => {
         const voted = state.votes.has(l.id);
@@ -2919,6 +4774,54 @@
           </div>
         </article>`).join('');
 
+      const gmPanel = document.getElementById('groupMatchPanel');
+      if (gmPanel) {
+        const gOpts = [];
+        for (const c of Object.values(tasteProfile.crewProfiles || {})) {
+          if (c.key === '__solo__') continue;
+          gOpts.push({ id: 'crew:' + c.key, label: '@' + c.name, crewKey: c.key });
+        }
+        (state.userMatches || []).slice(0, 6).forEach((m, idx) => {
+          gOpts.push({ id: 'drop:' + idx, label: m.name, cuisines: [m.cuisine], area: m.area, budget: m.budget, dietary: m.dietary });
+        });
+        if (!gOpts.length) {
+          gOpts.push({ id: 'preset:veg', label: 'Vegetarian Friend', dietary: 'Vegetarian', budget: '$$' }, { id: 'preset:icc', label: 'ICC Poster Crew ($–$$)', cuisines: ['Malaysian', 'Japanese'], area: 'Haymarket', budget: '$$' });
+        }
+        const pickedG = gOpts.filter(o => state.groupMembersSelected.includes(o.id));
+        const activeG = [...(pickedG.length ? pickedG : [gOpts[0]])];
+        if (state.groupDietary || state.groupBudgetCap) activeG.push({ id: 'rule', label: 'Group Rule', dietary: state.groupDietary, budget: state.groupBudgetCap });
+        const gRecs = recommendForGroup(tasteProfile, activeG);
+        gmPanel.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--matcha);">Group Taste Match</div>
+              <h2 class="display" style="margin:3px 0 2px;font-size:19px;font-weight:700;">Where Should Our Group Eat?</h2>
+              <div style="font-size:12px;color:var(--muted);">Blends your Taste Profile with selected crew or Table Drop buddies.</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;">
+              ${['$','$$','$$$'].map(pt => `<button type="button" data-group-budget="${pt}" class="chip-toggle ${state.groupBudgetCap === pt ? 'active' : ''}" style="min-height:26px;padding:2px 9px;font-size:11px;${state.groupBudgetCap === pt ? 'background:var(--ink);color:#fff;border-color:var(--ink);' : ''}">≤ ${pt}</button>`).join('')}
+              ${[['vegetarian','Veg'],['halal_friendly','Halal'],['gluten_free','GF']].map(([dk, dl]) => `<button type="button" data-group-diet="${dk}" class="chip-toggle ${state.groupDietary === dk ? 'active' : ''}" style="min-height:26px;padding:2px 9px;font-size:11px;${state.groupDietary === dk ? 'background:var(--matcha-soft);border-color:var(--matcha);color:var(--matcha-ink);' : ''}">${dl}</button>`).join('')}
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+            <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Dining with:</span>
+            ${gOpts.map(o => { const on = state.groupMembersSelected.includes(o.id); return `<button type="button" data-group-member="${esc(o.id)}" class="chip-toggle ${on ? 'accent-toggle active' : ''}" style="min-height:26px;padding:2px 9px;font-size:11px;">${on ? '✓ ' : '+ '}${esc(o.label)}</button>`; }).join('')}
+          </div>
+          <div class="grid-2">${gRecs.map(r => `
+            <div style="border:1px solid var(--line);background:var(--surface-subtle);border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div style="min-width:0;">
+                <strong style="font-size:13.5px;">${esc(r.venue.name)}</strong>
+                <div style="font-size:11px;color:var(--muted);">${esc(r.venue.cuisine)} · ${esc(r.venue.neighborhood)} · ${r.venue.walk_min}m</div>
+                <div style="font-size:11px;color:var(--matcha-ink);font-weight:600;margin-top:2px;">${esc(r.reason)}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                <span class="badge badge-matcha-soft">${r.matchPercent}% · ${r.satisfiesCount}/${r.totalMembers}</span>
+                <button type="button" data-open-venue="${esc(r.venue.id)}" class="btn btn-dark" style="min-height:28px;padding:3px 10px;font-size:11px;">Inspect</button>
+              </div>
+            </div>`).join('')}
+          </div>`;
+      }
+
       document.getElementById('matchList').innerHTML = state.userMatches.length ? state.userMatches.map(m => `
         <div class="panel">
           <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
@@ -2941,7 +4844,7 @@
             <p style="margin:8px 0 0;font-size:12px;color:var(--ink);line-height:1.5;">${esc(v.deal.detail)}</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.url); return `<a href="${esc(safeHttpUrl(d.url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
+            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.url); return `<a href="${esc(safeHttpUrl(d.url) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="deal" data-intent-vid="${esc(v.id)}" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
           </div>
         </div>`).join('');
 
@@ -3121,6 +5024,15 @@
       renderAll();
     });
 
+    document.getElementById('openBeenBtn').onclick = () => { state.activeListIds = null; setTab('lists'); };
+    document.getElementById('openReviewPromptBtn').onclick = () => {
+      const due = getDueReviewPrompts();
+      if (due.length) openReviewPromptFor(due[0].venueId);
+    };
+    document.getElementById('toggleRadarBtn').onclick = toggleVisitRadar;
+    document.getElementById('toggleWrappedBtn')?.addEventListener('click', () => { state.wrappedOpen = !state.wrappedOpen; renderAll(); });
+    document.getElementById('toggleReviewAlertsBtn').onclick = () => { void toggleReviewAlerts(); };
+    document.getElementById('testReviewPromptBtn').onclick = enqueueTestReviewPrompt;
     document.getElementById('toggleListBuilderBtn').onclick = () => document.getElementById('listBuilderForm').classList.toggle('hidden');
     document.getElementById('cancelListBuilderBtn').onclick = () => document.getElementById('listBuilderForm').classList.add('hidden');
     document.getElementById('listBuilderForm').onsubmit = (e) => {
@@ -3222,9 +5134,10 @@
 
     document.getElementById('openMobileFilterBtn').onclick = () => document.getElementById('mobileFilterModal').classList.add('open');
     document.getElementById('applyMobFiltersBtn').onclick = () => document.getElementById('mobileFilterModal').classList.remove('open');
-    ['mobileFilterModal', 'calModal', 'importModal', 'accountModal'].forEach(mid => {
+    ['mobileFilterModal', 'calModal', 'importModal', 'accountModal', 'photoLightbox'].forEach(mid => {
       document.getElementById(mid).addEventListener('click', (e) => { if (e.target.id === mid) e.currentTarget.classList.remove('open'); });
     });
+    document.getElementById('closeLightboxBtn').onclick = () => document.getElementById('photoLightbox').classList.remove('open');
 
     document.getElementById('cuisineStrip').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cuisine]');
@@ -3247,6 +5160,192 @@
 
     // Global delegated clicks + keyboard accessibility on cards
     document.addEventListener('click', (e) => {
+      const pStar = e.target.closest('[data-prompt-star]');
+      if (pStar) {
+        e.stopPropagation();
+        openReviewPromptFor(pStar.dataset.promptVid, Number(pStar.dataset.promptStar));
+        return;
+      }
+      const pOpen = e.target.closest('[data-prompt-open]');
+      if (pOpen) {
+        e.stopPropagation();
+        openReviewPromptFor(pOpen.dataset.promptOpen);
+        return;
+      }
+      const pSnooze = e.target.closest('[data-prompt-snooze]');
+      if (pSnooze) {
+        e.stopPropagation();
+        snoozeVisitPrompt(pSnooze.dataset.promptSnooze);
+        return;
+      }
+      const pDismiss = e.target.closest('[data-prompt-dismiss]');
+      if (pDismiss) {
+        e.stopPropagation();
+        dismissVisitPrompt(pDismiss.dataset.promptDismiss);
+        return;
+      }
+      const fyCrew = e.target.closest('[data-for-you-crew]');
+      if (fyCrew) {
+        const val = fyCrew.dataset.forYouCrew || null;
+        state.forYouCrewKey = state.forYouCrewKey === val ? null : val;
+        renderAll();
+        return;
+      }
+      if (e.target.closest('#forYouNewOnlyBtn')) {
+        state.forYouNewOnly = !state.forYouNewOnly;
+        renderAll();
+        return;
+      }
+      if (e.target.closest('#forYouOpenNowBtn')) {
+        state.forYouOpenNow = !state.forYouOpenNow;
+        renderAll();
+        return;
+      }
+      const dislikeEl = e.target.closest('[data-dislike-venue]');
+      if (dislikeEl) {
+        e.stopPropagation();
+        const vid = dislikeEl.dataset.dislikeVenue;
+        state.disliked.add(vid);
+        try { localStorage.setItem('wg_disliked_v1', JSON.stringify(Array.from(state.disliked))); } catch {}
+        renderAll();
+        showToast(`Hid ${byId.get(vid)?.name || 'spot'} from For You`, () => {
+          state.disliked.delete(vid);
+          try { localStorage.setItem('wg_disliked_v1', JSON.stringify(Array.from(state.disliked))); } catch {}
+          renderAll();
+        });
+        return;
+      }
+      if (e.target.closest('#resetDislikedBtn')) {
+        state.disliked.clear();
+        try { localStorage.setItem('wg_disliked_v1', '[]'); } catch {}
+        renderAll();
+        showToast('Restored hidden venues in For You');
+        return;
+      }
+      const tPriceEl = e.target.closest('[data-taste-price]');
+      if (tPriceEl) {
+        const pt = tPriceEl.dataset.tastePrice;
+        state.tasteMaxPrice = state.tasteMaxPrice === pt ? null : pt;
+        try { localStorage.setItem('wg_taste_prefs_v1', JSON.stringify({ dietaryLocks: state.tasteDietaryLocks, maxPrice: state.tasteMaxPrice })); } catch {}
+        renderAll();
+        return;
+      }
+      const tDietEl = e.target.closest('[data-taste-diet]');
+      if (tDietEl) {
+        const dk = tDietEl.dataset.tasteDiet;
+        state.tasteDietaryLocks = state.tasteDietaryLocks.includes(dk) ? state.tasteDietaryLocks.filter(x => x !== dk) : [...state.tasteDietaryLocks, dk];
+        try { localStorage.setItem('wg_taste_prefs_v1', JSON.stringify({ dietaryLocks: state.tasteDietaryLocks, maxPrice: state.tasteMaxPrice })); } catch {}
+        renderAll();
+        return;
+      }
+      const gMemEl = e.target.closest('[data-group-member]');
+      if (gMemEl) {
+        const gid = gMemEl.dataset.groupMember;
+        state.groupMembersSelected = state.groupMembersSelected.includes(gid) ? state.groupMembersSelected.filter(x => x !== gid) : [...state.groupMembersSelected.slice(-3), gid];
+        renderAll();
+        return;
+      }
+      const gBudEl = e.target.closest('[data-group-budget]');
+      if (gBudEl) {
+        const b = gBudEl.dataset.groupBudget;
+        state.groupBudgetCap = state.groupBudgetCap === b ? '' : b;
+        renderAll();
+        return;
+      }
+      const gDieEl = e.target.closest('[data-group-diet]');
+      if (gDieEl) {
+        const d = gDieEl.dataset.groupDiet;
+        state.groupDietary = state.groupDietary === d ? '' : d;
+        renderAll();
+        return;
+      }
+      const swExp = e.target.closest('[data-switch-explore]');
+      if (swExp) {
+        state.exploreView = swExp.dataset.switchExplore;
+        state.tab = 'timeline';
+        setTab('timeline');
+        return;
+      }
+      const intentEl = e.target.closest('[data-record-intent]');
+      if (intentEl) {
+        e.stopPropagation();
+        recordIntent(intentEl.dataset.intentVid, intentEl.dataset.recordIntent);
+        return;
+      }
+      const radarCheckBtn = e.target.closest('[data-radar-checkin]');
+      if (radarCheckBtn) {
+        e.stopPropagation();
+        const vid = radarCheckBtn.dataset.radarCheckin;
+        const dist = Number(radarCheckBtn.dataset.radarDist);
+        const v = byId.get(vid);
+        upsertTriedVisit(vid, { visitSource: 'gps_radar', gpsVerified: true, ...(Number.isFinite(dist) ? { distanceMeters: dist } : {}) });
+        state.showSheetListPromptFor = vid;
+        renderAll();
+        if (v) { openVenueSheet(v); showToast(`Checked in at ${v.name}!`); }
+        return;
+      }
+      const radarDismissBtn = e.target.closest('[data-radar-dismiss]');
+      if (radarDismissBtn) {
+        e.stopPropagation();
+        state.dismissedRadarId = radarDismissBtn.dataset.radarDismiss;
+        renderAll();
+        return;
+      }
+      const quickWentBtn = e.target.closest('[data-quick-went]');
+      if (quickWentBtn) {
+        e.stopPropagation();
+        const vid = quickWentBtn.dataset.quickWent;
+        upsertTriedVisit(vid, { visitSource: 'converted_intent' });
+        renderAll();
+        showToast(`Marked ${byId.get(vid)?.name || 'spot'} visited!`);
+        return;
+      }
+      const visitFilterBtn = e.target.closest('[data-visit-filter]');
+      if (visitFilterBtn) {
+        state.visitFilter = visitFilterBtn.dataset.visitFilter;
+        renderAll();
+        return;
+      }
+      const crewFilterBtn = e.target.closest('[data-crew-filter]');
+      if (crewFilterBtn) {
+        const val = crewFilterBtn.dataset.crewFilter || null;
+        state.crewFilter = state.crewFilter === val ? null : val;
+        renderAll();
+        return;
+      }
+      const quickReturnBtn = e.target.closest('[data-quick-return]');
+      if (quickReturnBtn) {
+        e.stopPropagation();
+        const vid = quickReturnBtn.dataset.quickReturn;
+        const val = quickReturnBtn.dataset.returnVal;
+        upsertTriedVisit(vid, { wouldReturn: val });
+        if (val === 'yes') state.listPickerVenueId = vid;
+        renderAll();
+        return;
+      }
+      const pickerBtn = e.target.closest('[data-toggle-list-picker]');
+      if (pickerBtn) {
+        e.stopPropagation();
+        const vid = pickerBtn.dataset.toggleListPicker;
+        state.listPickerVenueId = state.listPickerVenueId === vid ? null : vid;
+        renderAll();
+        return;
+      }
+      const cardListBtn = e.target.closest('[data-card-toggle-list]');
+      if (cardListBtn) {
+        e.stopPropagation();
+        toggleVenueInUserList(cardListBtn.dataset.cardToggleList, cardListBtn.dataset.cardVid);
+        return;
+      }
+      const cardNewGoAgain = e.target.closest('[data-card-new-goagain]');
+      if (cardNewGoAgain) {
+        e.stopPropagation();
+        const vid = cardNewGoAgain.dataset.cardNewGoagain;
+        createQuickUserList('Would Go Again · Sydney', [vid], 'Sydney spots I visited and want to revisit.');
+        state.listPickerVenueId = null;
+        renderAll();
+        return;
+      }
       const verifyBtn = e.target.closest('[data-verify-venue]');
       if (verifyBtn) {
         e.stopPropagation();
@@ -3321,6 +5420,11 @@
         return;
       }
       if (e.key === 'Escape') {
+        const lb = document.getElementById('photoLightbox');
+        if (lb && lb.classList.contains('open')) {
+          lb.classList.remove('open');
+          return;
+        }
         closeCommandPalette();
         closeVenueSheet();
         morePop.classList.remove('open');
@@ -3456,16 +5560,30 @@
       showToast('Copied UX test summary');
     };
 
-    // Deep-link support for ?creator=@handle shareable lists
+    // Deep-link support for ?creator=@handle, ?venue=&review=1, ?shared_meal=
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('creator')) {
       state.creator = urlParams.get('creator');
       state.exploreView = 'az';
       state.tab = 'timeline';
     }
+    const qSharedMeal = urlParams.get('shared_meal');
+    if (qSharedMeal && /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(qSharedMeal)) {
+      state.pendingSharedMeal = {
+        venueId: qSharedMeal,
+        host: (urlParams.get('host') || 'A friend').replace(/[<>"'`]/g, ' ').trim().slice(0, 32) || 'A friend',
+        dishes: sanitizeDishes((urlParams.get('dishes') || '').split(',').map(s => s.trim()).filter(Boolean)).slice(0, 4),
+        waitTier: ['no_wait','wait_15','wait_30_plus'].includes(urlParams.get('wait')) ? urlParams.get('wait') : undefined
+      };
+    }
 
     initMap();
     setTab(state.tab);
+    const qVenue = urlParams.get('venue');
+    if (qVenue && byId.has(qVenue)) {
+      if (urlParams.get('review') === '1') state.pendingFocusReview = true;
+      openVenueSheet(byId.get(qVenue));
+    }
   })();
   </script>
 </body>

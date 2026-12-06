@@ -61,6 +61,50 @@ export function isSafeSnapshotImageUrl(raw: string | undefined | null): boolean 
   }
 }
 
+export function isSafeReviewPhotoUrl(
+  raw: string | undefined | null,
+  allowLocalHttp = false
+): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+
+  if (trimmed.startsWith("data:")) {
+    return (
+      trimmed.length <= MAX_SNAPSHOT_DATA_URL_LENGTH &&
+      /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)
+    );
+  }
+
+  if (trimmed.length > 500) return false;
+  try {
+    const u = new URL(trimmed);
+    if (u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    const isStoragePath = u.pathname.startsWith("/api/storage/");
+    if (!isStoragePath) return false;
+
+    if (
+      u.protocol === "https:" &&
+      host.endsWith(".convex.cloud") &&
+      host.length > ".convex.cloud".length
+    ) {
+      return true;
+    }
+
+    if (
+      allowLocalHttp &&
+      u.protocol === "http:" &&
+      (host === "127.0.0.1" || host === "localhost")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function isSafeEmbedUrl(raw: string | undefined | null): boolean {
   if (!raw) return false;
   const trimmed = raw.trim();
