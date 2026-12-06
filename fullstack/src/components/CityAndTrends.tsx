@@ -29,6 +29,7 @@ export interface CronRunSummary {
 
 export interface CityVoteSummary {
   counts: Record<string, number>;
+  pendingCities?: string[];
   nominations: Record<
     string,
     Array<{ spot: string; socialUrl?: string; createdAt: number }>
@@ -367,6 +368,7 @@ export function CitySwitcherModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {EXPANSION_CITIES.filter((c) => c.slug !== "melbourne").map((c) => {
               const votes = cityVotes.counts[c.slug] || 0;
+              const isPending = Boolean(cityVotes.pendingCities?.includes(c.slug));
               const active = selectedCity === c.slug;
               return (
                 <button
@@ -385,7 +387,9 @@ export function CitySwitcherModal({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-ink">{c.name}</span>
                     <span className="rounded-full bg-subtle border border-line px-2 py-0.5 text-[10px] font-bold text-ink">
-                      {votes} {votes === 1 ? "vote" : "votes"}
+                      {isPending
+                        ? "Syncing…"
+                        : `${votes} ${votes === 1 ? "vote" : "votes"}`}
                     </span>
                   </div>
                   <p className="text-[11px] text-muted mt-0.5">{c.tag}</p>

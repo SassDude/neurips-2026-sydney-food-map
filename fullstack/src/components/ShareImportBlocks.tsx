@@ -22,7 +22,7 @@ export interface ParsedSocialApiResponse {
     | "maps"
     | "web"
     | "place";
-  sourceUrl: string;
+  sourceUrl?: string;
   videoId?: string;
   reelShortcode?: string;
   youtubeVideoId?: string;
@@ -169,7 +169,7 @@ export function buildMediaEmbedFromParsed(
   if (data.videoId && data.embedUrl) {
     embed.tiktok = {
       videoId: data.videoId,
-      url: data.sourceUrl,
+      url: data.sourceUrl || data.embedUrl,
       embedUrl: data.embedUrl,
       author: data.authorName || "TikTok Creator",
       caption: data.caption || label,
@@ -178,7 +178,7 @@ export function buildMediaEmbedFromParsed(
   } else if (data.reelShortcode && data.embedUrl) {
     embed.reel = {
       shortcode: data.reelShortcode,
-      url: data.sourceUrl,
+      url: data.sourceUrl || data.embedUrl,
       embedUrl: data.embedUrl,
       author: "Instagram Reel",
       caption: data.caption || label
@@ -188,7 +188,7 @@ export function buildMediaEmbedFromParsed(
       videoId: data.youtubeVideoId,
       title: data.caption || label,
       author: data.authorName || "YouTube Creator",
-      url: data.sourceUrl,
+      url: data.sourceUrl || data.embedUrl,
       embedUrl: data.embedUrl,
       thumbnailUrl:
         data.thumbnailUrl ||

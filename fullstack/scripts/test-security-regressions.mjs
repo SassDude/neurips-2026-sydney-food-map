@@ -25,6 +25,7 @@ import {
 import { extractSharePayload } from "../src/lib/share-intent.ts";
 import { matchVenuesFromShare } from "../src/lib/venue-match.ts";
 import {
+  extractTikTokAuthorHandle,
   isAllowedGoogleMapsRedirectHost,
   isAllowedInstagramRedirectHost,
   isAllowedTikTokRedirectHost,
@@ -40,6 +41,7 @@ import {
   parseSocialUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
+  resolveTikTokSourceUrl,
   sanitizePhoneHref,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
@@ -78,10 +80,12 @@ import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
+  computeMeetupDeltaForTransition,
   createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
   escapeHtmlBasic,
   generateNumericOtp,
+  isBackfillRowAccountedFor,
   isValidCommunityCoords,
   isValidResendApiKey,
   isValidSnapshotImageUrl,
@@ -91,6 +95,7 @@ import {
   resolveResendFromAddress,
   sanitizeCommunitySourceUrl,
   sanitizePasswordFlowParams,
+  shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
   validateEmail,
   validateSeatsTotal,
@@ -2148,6 +2153,168 @@ test("auth-errors.ts unwraps ConvexError messages and prevents InvalidAccountId 
   assert.match(formatAuthError(invalidAccErr, "forgot-password"), /Unable to send a reset code right now/i);
   assert.equal(formatAuthError(invalidAccErr, "signIn"), "Incorrect email or password.");
   assert.equal(formatAuthError(invalidAccErr, "signUp"), "Incorrect email or password.");
+});
+
+test("url-safety.ts and parse-social avoid @tiktok fabrication and resolve provider-confirmed TikTok attribution", () => {
+  assert.equal(
+    extractTikTokAuthorHandle("https://www.tiktok.com/@sydneyfoodie/", "ignored_fallback"),
+    "sydneyfoodie"
+  );
+  assert.equal(extractTikTokAuthorHandle("https://evil.example/@spoof", "real_creator"), "real_creator");
+  assert.equal(extractTikTokAuthorHandle("https://www.tiktok.com/@bad/extra/path", "@ok_user.1"), "ok_user.1");
+  assert.equal(extractTikTokAuthorHandle("javascript:alert(1)", "bad/handle"), undefined);
+
+  // Short links retain validated provider short link when author handle is unavailable
+  assert.equal(
+    resolveTikTokSourceUrl({
+      videoId: "7456123456789012345",
+      isShortLink: true,
+      oembedTargetUrl: "https://vt.tiktok.com/ZSY12345/",
+      providerAuthorHandle: undefined
+    }),
+    "https://vt.tiktok.com/ZSY12345/"
+  );
+  // Short links or direct links with provider-confirmed handle use canonical @handle URL
+  assert.equal(
+    resolveTikTokSourceUrl({
+      videoId: "7456123456789012345",
+      isShortLink: false,
+      oembedTargetUrl: "https://www.tiktok.com/@spoofed/video/7456123456789012345",
+      providerAuthorHandle: "realcreator"
+    }),
+    "https://www.tiktok.com/@realcreator/video/7456123456789012345"
+  );
+  // Direct links without provider confirmation omit unverified author URL (never fabricate @tiktok)
+  assert.equal(
+    resolveTikTokSourceUrl({
+      videoId: "7456123456789012345",
+      isShortLink: false,
+      oembedTargetUrl: "https://www.tiktok.com/@unverified/video/7456123456789012345",
+      providerAuthorHandle: undefined
+    }),
+    undefined
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const parseSocialSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "parse-social", "route.ts"),
+    "utf8"
+  );
+  assert.doesNotMatch(parseSocialSrc, /@tiktok/);
+  assert.match(parseSocialSrc, /resolveTikTokSourceUrl/);
+});
+
+test("convex/validation.ts backfill watermarks, deltas, and live UI counter invariants hold", () => {
+  const watermark = {
+    cutoffCreationTime: 1000,
+    scannedUpTo: 500,
+    scannedLastId: "rsvp_100"
+  };
+
+  // Pre-cursor & same-timestamp <= scannedLastId already scanned -> accounted for
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 400, _id: "rsvp_999" }, watermark),
+    true
+  );
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 500, _id: "rsvp_099" }, watermark),
+    true
+  );
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 500, _id: "rsvp_100" }, watermark),
+    true
+  );
+  // Ahead of cursor at same or later <= cutoff creationTime -> future page will read directly
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 500, _id: "rsvp_101" }, watermark),
+    false
+  );
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 750, _id: "rsvp_001" }, watermark),
+    false
+  );
+  // Postdates snapshot cutoff -> future pages stop at cutoff -> accounted via live delta
+  assert.equal(
+    isBackfillRowAccountedFor({ _creationTime: 1001, _id: "rsvp_000" }, watermark),
+    true
+  );
+
+  assert.deepEqual(computeMeetupDeltaForTransition(null, "going"), { going: 1, interested: 0 });
+  assert.deepEqual(computeMeetupDeltaForTransition("going", null), { going: -1, interested: 0 });
+  assert.deepEqual(computeMeetupDeltaForTransition("going", "interested"), { going: -1, interested: 1 });
+  assert.deepEqual(computeMeetupDeltaForTransition("interested", "going"), { going: 1, interested: -1 });
+  assert.deepEqual(computeMeetupDeltaForTransition(null, "interested"), { going: 0, interested: 1 });
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const venuesSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const meetupsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "meetups.ts"),
+    "utf8"
+  );
+  const meetupsViewSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "MeetupsView.tsx"),
+    "utf8"
+  );
+  const citySrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CityAndTrends.tsx"),
+    "utf8"
+  );
+
+  assert.doesNotMatch(venuesSrc, /\.collect\s*\(/);
+  assert.doesNotMatch(meetupsSrc, /\.collect\s*\(/);
+  assert.match(venuesSrc, /export const startCityVoteBackfill = internalMutation/);
+  assert.match(venuesSrc, /internal\.venues\.startCityVoteBackfill/);
+  assert.match(venuesSrc, /continueCityVoteBackfill/);
+  assert.match(meetupsSrc, /continueMeetupCountBackfill/);
+  assert.match(meetupsSrc, /LIST_LIVE_FALLBACK_READ_BUDGET/);
+  assert.match(meetupsViewSrc, /!rsvpsIncludedInCounts && myStatus === "going"/);
+  assert.match(meetupsViewSrc, /!rsvpsIncludedInCounts && myStatus === "interested"/);
+  assert.match(citySrc, /pendingCities/);
+
+  const venueSheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  assert.match(venueSheetSrc, /url:\s*data\.sourceUrl \|\| data\.embedUrl/);
+
+  // Verify city-vote backfill liveDelta reconciliation handles post-cutoff and cursor boundaries
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:z", _creationTime: 1001 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: "user:m" }
+    ),
+    true
+  );
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:a", _creationTime: 1000 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: "user:m" }
+    ),
+    true
+  );
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:z", _creationTime: 1000 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: "user:m" }
+    ),
+    false
+  );
+  assert.equal(
+    shouldIncrementCityVoteLiveDelta(
+      { voterKey: "user:z", _creationTime: 1000 },
+      { cutoffCreationTime: 1000, scannedLastVoterKey: undefined }
+    ),
+    false
+  );
 });
 
 test("convex-errors.ts and submitCommunityVenue preserve ConvexError validation messages and production logging guard", () => {

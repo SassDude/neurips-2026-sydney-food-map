@@ -105,7 +105,8 @@ export interface ConvexRuntimeBridge {
   liveLists: UserListItem[];
   liveMeetups: MeetupItem[];
   liveRsvpState: Record<string, "going" | "interested">;
-  liveRsvpCounts: Record<string, { going: number; interested: number }>;
+  liveRsvpCounts: Record<string, { going: number; interested: number; exact?: boolean }>;
+  liveRsvpPendingKeys: string[];
   liveSnapshots: SnapshotItem[];
   liveTableDrops: TableMatchProfile[];
   liveTrendsByCity: Record<CitySlug, TrendingDiscoveryItem[]>;
@@ -157,7 +158,7 @@ export interface ConvexRuntimeBridge {
   onToggleRsvp: (
     meetupId: string,
     status: "going" | "interested"
-  ) => Promise<void>;
+  ) => Promise<{ status: "going" | "interested" | null; syncing?: boolean } | void>;
   onAddSnapshot: (s: SnapshotItem) => Promise<void>;
   onJoinTableDrop: (m: TableMatchProfile) => Promise<void>;
   onAttachMedia: (
@@ -329,6 +330,7 @@ function ConvexConnectedShell(props: ShellProps) {
     liveMeetups: (liveMeetupData?.meetups as MeetupItem[] | undefined) ?? [],
     liveRsvpState: liveMeetupData?.myRsvps ?? {},
     liveRsvpCounts: liveMeetupData?.countsByKey ?? {},
+    liveRsvpPendingKeys: liveMeetupData?.pendingKeys ?? [],
     liveSnapshots: (liveSnapshots as SnapshotItem[] | undefined) ?? [],
     liveTableDrops: (liveDrops as TableMatchProfile[] | undefined) ?? [],
     liveTrendsByCity: {
@@ -398,7 +400,7 @@ function ConvexConnectedShell(props: ShellProps) {
       });
     },
     onToggleRsvp: async (meetupId, status) => {
-      await toggleRsvpMut({ meetupKey: meetupId, status });
+      return await toggleRsvpMut({ meetupKey: meetupId, status });
     },
     onAddSnapshot: async (s) => {
       await addSnapshotMut({

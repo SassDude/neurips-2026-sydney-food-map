@@ -561,13 +561,16 @@ export function SydneyTableApp({
   const meetups = useMemo(() => {
     const baseOfficial = cityBundle.realEvents.map((m) => {
       const liveCounts = convex?.liveRsvpCounts?.[m.id];
-      return liveCounts
-        ? {
-            ...m,
-            rsvpCount: liveCounts.going,
-            interestedCount: liveCounts.interested
-          }
-        : m;
+      const isPending = Boolean(convex?.liveRsvpPendingKeys?.includes(m.id));
+      if (liveCounts) {
+        return {
+          ...m,
+          rsvpCount: liveCounts.going,
+          interestedCount: liveCounts.interested,
+          countsPending: isPending
+        };
+      }
+      return isPending ? { ...m, countsPending: true } : m;
     });
     const community = convex?.isLive ? convex.liveMeetups : localMeetups;
     return [...community, ...baseOfficial];
@@ -909,8 +912,12 @@ export function SydneyTableApp({
   ) => {
     if (convex?.isLive && convex.user) {
       try {
-        await convex.onToggleRsvp(meetupId, status);
-        pushToast(`Updated RSVP (${status})`);
+        const res = await convex.onToggleRsvp(meetupId, status);
+        if (res && "syncing" in res && res.syncing) {
+          pushToast("Syncing meetup headcount — tap again in a moment.");
+        } else {
+          pushToast(`Updated RSVP (${status})`);
+        }
       } catch (err) {
         pushToast(
           err instanceof Error ? err.message : "Could not update RSVP right now"
@@ -2276,6 +2283,7 @@ export function SydneyTableApp({
                 meetups={meetups}
                 venues={venues}
                 rsvpState={rsvpState}
+                rsvpsIncludedInCounts={Boolean(convex?.isLive && convex.user)}
                 calendarEvents={calendarEvents}
                 referralOverrides={referralOverrides}
                 onToggleRsvp={toggleRsvp}

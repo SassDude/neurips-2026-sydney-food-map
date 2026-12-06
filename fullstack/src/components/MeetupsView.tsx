@@ -12,6 +12,7 @@ interface MeetupsViewProps {
   meetups: MeetupItem[];
   venues: Venue[];
   rsvpState: Record<string, "going" | "interested">;
+  rsvpsIncludedInCounts?: boolean;
   calendarEvents?: CalendarBusyEvent[];
   referralOverrides?: { ft: string; ec: string };
   onToggleRsvp: (meetupId: string, status: "going" | "interested") => void;
@@ -26,6 +27,7 @@ export function MeetupsView({
   meetups,
   venues,
   rsvpState,
+  rsvpsIncludedInCounts = false,
   calendarEvents = [],
   referralOverrides = { ft: "", ec: "" },
   onToggleRsvp,
@@ -364,9 +366,11 @@ export function MeetupsView({
       <div className="space-y-3">
         {visibleMeetups.map((m) => {
           const myStatus = rsvpState[m.id];
-          const goingCount = m.rsvpCount + (myStatus === "going" ? 1 : 0);
+          const goingCount =
+            m.rsvpCount + (!rsvpsIncludedInCounts && myStatus === "going" ? 1 : 0);
           const interestedCount =
-            m.interestedCount + (myStatus === "interested" ? 1 : 0);
+            m.interestedCount +
+            (!rsvpsIncludedInCounts && myStatus === "interested" ? 1 : 0);
           return (
             <article
               key={m.id}
@@ -429,7 +433,8 @@ export function MeetupsView({
                         : "bg-subtle text-ink border-line hover:border-ink"
                     }`}
                   >
-                    {myStatus === "going" ? "Going" : "Join Table"} ({goingCount})
+                    {myStatus === "going" ? "Going" : "Join Table"} (
+                    {m.countsPending ? "Syncing…" : goingCount})
                   </button>
                   <button
                     type="button"
@@ -440,7 +445,7 @@ export function MeetupsView({
                         : "bg-surface text-muted border-line hover:text-ink"
                     }`}
                   >
-                    Interested ({interestedCount})
+                    Interested ({m.countsPending ? "Syncing…" : interestedCount})
                   </button>
                 </div>
                 {isSafeHttpUrl(m.externalUrl) && m.externalUrl && (

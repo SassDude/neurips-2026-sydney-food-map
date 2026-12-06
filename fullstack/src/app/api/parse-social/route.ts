@@ -8,6 +8,7 @@ import {
   resolvePublicRedirectLocation
 } from "@/lib/ssrf";
 import {
+  extractTikTokAuthorHandle,
   isAllowedGoogleMapsRedirectHost,
   isAllowedInstagramRedirectHost,
   isAllowedTikTokRedirectHost,
@@ -17,6 +18,7 @@ import {
   parseSharedMapsUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
+  resolveTikTokSourceUrl,
   type DiningPlatform,
   type SocialPlatform
 } from "@/lib/url-safety";
@@ -43,7 +45,7 @@ const BodySchema = z
 
 export interface ParsedSocialResult {
   platform: SocialPlatform | DiningPlatform | "maps" | "web" | "place";
-  sourceUrl: string;
+  sourceUrl?: string;
   videoId?: string;
   reelShortcode?: string;
   youtubeVideoId?: string;
@@ -88,6 +90,7 @@ const tiktokCache = new Map<
   CacheEntry<{
     caption?: string;
     authorName?: string;
+    authorHandle?: string;
     thumbnailUrl?: string;
     videoId?: string;
   }>
@@ -132,12 +135,6 @@ function getBoundedCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | u
     return undefined;
   }
   return entry.value;
-}
-
-function sanitizeTikTokHandle(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const cleaned = raw.trim().replace(/^@+/, "");
-  return /^[A-Za-z0-9._]{1,30}$/.test(cleaned) ? cleaned : undefined;
 }
 
 function stripTagBlock(html: string, tagName: string): string {
@@ -308,7 +305,7 @@ export async function POST(request: Request) {
 
     const result: ParsedSocialResult = {
       platform: rawUrlInput ? "web" : "place",
-      sourceUrl: rawUrlInput
+      sourceUrl: rawUrlInput || undefined
     };
 
     let mapsLat: number | undefined;
@@ -359,6 +356,7 @@ export async function POST(request: Request) {
             const oembed = JSON.parse(oembedText) as {
               title?: string;
               author_name?: string;
+              author_unique_id?: string;
               author_url?: string;
               thumbnail_url?: string;
               embed_product_id?: string;
@@ -380,6 +378,10 @@ export async function POST(request: Request) {
                 typeof oembed.author_name === "string"
                   ? oembed.author_name.slice(0, 80)
                   : undefined,
+              authorHandle: extractTikTokAuthorHandle(
+                oembed.author_url,
+                oembed.author_unique_id
+              ),
               thumbnailUrl: validThumb,
               videoId: validProductId || resolvedPost.videoId
             };
@@ -392,11 +394,13 @@ export async function POST(request: Request) {
 
       const vid = ttMeta?.videoId || resolvedPost.videoId;
       if (vid && /^\d{10,24}$/.test(vid)) {
-        const handleSeg = sanitizeTikTokHandle(resolvedPost.username)
-          ? `@${sanitizeTikTokHandle(resolvedPost.username)}`
-          : "@tiktok";
         result.videoId = vid;
-        result.sourceUrl = `https://www.tiktok.com/${handleSeg}/video/${vid}`;
+        result.sourceUrl = resolveTikTokSourceUrl({
+          videoId: vid,
+          isShortLink: resolvedPost.isShortLink,
+          oembedTargetUrl: resolvedPost.oembedTargetUrl,
+          providerAuthorHandle: ttMeta?.authorHandle
+        });
         result.embedUrl = `https://www.tiktok.com/embed/v2/${vid}`;
       } else if (!resolvedPost.isShortLink) {
         return NextResponse.json(
@@ -579,7 +583,8 @@ export async function POST(request: Request) {
         : null;
     const inferredCity = parsed.data.city
       ? preferredCity
-      : coordsCity || resolveTargetCity(preferredCity, `${combinedMatchText} ${result.sourceUrl}`);
+      : coordsCity ||
+        resolveTargetCity(preferredCity, `${combinedMatchText} ${result.sourceUrl || ""}`);
 
     const { allVenues } = loadMultiCityAtlasData();
     const orderedVenues = [
