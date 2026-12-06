@@ -1484,8 +1484,8 @@
           </div>
         </form>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener" class="btn btn-matcha btn-rect">First Table Sydney</a>
-          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener" class="btn btn-deal btn-rect">EatClub Sydney</a>
+          <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-matcha btn-rect">First Table Sydney</a>
+          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-deal btn-rect">EatClub Sydney</a>
         </div>
       </div>
       <div id="dealsGrid" class="grid-3"></div>
@@ -1946,6 +1946,7 @@
         if (!sm && (!t.includes('.') || /\s/.test(t))) return '';
         try {
           const u = new URL(sm ? t : 'https://' + t);
+          if (u.username || u.password) return '';
           return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') ? u.toString() : '';
         } catch { return ''; }
       };

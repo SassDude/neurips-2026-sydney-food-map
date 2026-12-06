@@ -32,6 +32,9 @@ export function sanitizeExternalUrl(raw?: string): string | undefined {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return undefined;
     }
+    if (parsed.username || parsed.password) {
+      return undefined;
+    }
     if (!parsed.hostname || !parsed.hostname.includes(".")) {
       return undefined;
     }
@@ -168,21 +171,37 @@ export function hasAnySocials(socials?: SocialLinks): boolean {
   return Boolean(normalizeSocialLinks(socials));
 }
 
+function matchesHost(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+function getHostname(href: string): string {
+  try {
+    return new URL(href).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
 function detectScholarLabel(href: string): string {
-  const lower = href.toLowerCase();
-  if (lower.includes("scholar.google.")) return "Google Scholar";
-  if (lower.includes("semanticscholar.org")) return "Semantic Scholar";
-  if (lower.includes("orcid.org")) return "ORCID";
-  if (lower.includes("openreview.net")) return "OpenReview";
-  if (lower.includes("arxiv.org")) return "arXiv";
+  const host = getHostname(href);
+  if (!host) return "Scholar";
+  if (/^scholar\.google\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,3})$/.test(host)) {
+    return "Google Scholar";
+  }
+  if (matchesHost(host, "semanticscholar.org")) return "Semantic Scholar";
+  if (matchesHost(host, "orcid.org")) return "ORCID";
+  if (matchesHost(host, "openreview.net")) return "OpenReview";
+  if (matchesHost(host, "arxiv.org")) return "arXiv";
   return "Scholar";
 }
 
 function detectWebsiteLabel(href: string): string {
-  const lower = href.toLowerCase();
-  if (lower.includes("huggingface.co")) return "Hugging Face";
-  if (lower.includes("bsky.app")) return "Bluesky";
-  if (lower.includes("instagram.com")) return "Instagram";
+  const host = getHostname(href);
+  if (!host) return "Website";
+  if (matchesHost(host, "huggingface.co")) return "Hugging Face";
+  if (matchesHost(host, "bsky.app")) return "Bluesky";
+  if (matchesHost(host, "instagram.com")) return "Instagram";
   return "Website";
 }
 

@@ -124,4 +124,43 @@ describe("socials normalization & XSS safety", () => {
       normalizeSocialLinks({ researchTrack: "   " })
     ).toBeUndefined();
   });
+
+  it("uses hostname matching for scholar/website labels and rejects credentialed URLs", () => {
+    expect(
+      sanitizeExternalUrl("https://user:pass@alice.ai/profile")
+    ).toBeUndefined();
+
+    const scholarSpoof = getSocialLinkItems({
+      scholarUrl: "https://evil.example/?scholar.google.com"
+    });
+    expect(scholarSpoof).toEqual([
+      {
+        key: "scholar",
+        label: "Scholar",
+        href: "https://evil.example/?scholar.google.com"
+      }
+    ]);
+
+    expect(
+      getSocialLinkItems({
+        scholarUrl: "https://scholar.google.evil.com/citations?user=x"
+      })[0]?.label
+    ).toBe("Scholar");
+    expect(
+      getSocialLinkItems({
+        scholarUrl: "https://scholar.google.com.au/citations?user=x"
+      })[0]?.label
+    ).toBe("Google Scholar");
+
+    const websiteSpoof = getSocialLinkItems({
+      websiteUrl: "https://evil.example/?huggingface.co=1"
+    });
+    expect(websiteSpoof).toEqual([
+      {
+        key: "website",
+        label: "Website",
+        href: "https://evil.example/?huggingface.co=1"
+      }
+    ]);
+  });
 });

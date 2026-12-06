@@ -891,6 +891,9 @@ export function generateTableIcs(table: MatchedTable): string {
     .filter(Boolean)
     .join("\\n");
 
+  const cleanIcsText = (raw: string) =>
+    raw.replace(/[\r\n]+/g, " ").replace(/,/g, "\\,");
+
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -900,9 +903,9 @@ export function generateTableIcs(table: MatchedTable): string {
     `DTSTAMP:${toIcsUtcStamp(startMs)}`,
     `DTSTART:${toIcsUtcStamp(startMs)}`,
     `DTEND:${toIcsUtcStamp(endMs)}`,
-    `SUMMARY:${title.replace(/,/g, "\\,")}`,
-    `LOCATION:${location.replace(/,/g, "\\,")}`,
-    `DESCRIPTION:${desc.replace(/,/g, "\\,")}`,
+    `SUMMARY:${cleanIcsText(title)}`,
+    `LOCATION:${cleanIcsText(location)}`,
+    `DESCRIPTION:${cleanIcsText(desc)}`,
     "END:VEVENT",
     "END:VCALENDAR"
   ].join("\r\n");

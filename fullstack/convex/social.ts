@@ -6,6 +6,7 @@ import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanBoundedText,
+  computeNextTableMatchState,
   isValidSnapshotImageUrl,
   sanitizeProfileSocials,
   validateEmail,
@@ -476,105 +477,49 @@ export const upsertTableMatchState = mutation({
     if (!seedRow || seedRow.timeWindow !== cleanTimeWindow) {
       throw new Error("Matched table seed not found for this drop slot.");
     }
-    if ((myDrop.groupSize === 2) !== (seedRow.groupSize === 2)) {
-      throw new Error("Your drop preference does not match this table bucket.");
-    }
 
-    let cleanVenueId: string | undefined;
-    if (args.venueId !== undefined && args.venueId.trim() !== "") {
-      const vid = args.venueId.trim();
-      if (!CLAIMABLE_VENUE_IDS.has(vid)) {
-        throw new Error("Selected venue is not an approved Sydney venue.");
-      }
-      cleanVenueId = vid;
-    }
-
-    const existing = await ctx.db
+    const sameWindowMatches = await ctx.db
       .query("tableMatches")
-      .withIndex("by_matchKey", (q) => q.eq("matchKey", cleanMatchKey))
-      .unique();
+      .withIndex("by_timeWindow", (q) => q.eq("timeWindow", cleanTimeWindow))
+      .collect();
+    const existing =
+      sameWindowMatches.find((row) => row.matchKey === cleanMatchKey) ?? null;
 
-    const now = Date.now();
-    const cleanBookingNote =
-      args.bookingNote !== undefined
-        ? args.bookingNote.trim()
-          ? cleanBoundedText(args.bookingNote, 200, "bookingNote", 0)
-          : undefined
-        : existing?.bookingNote;
-
-    // Only allow caller to modify their own confirmation status; preserve all others verbatim.
-    const myDropId = String(myDrop._id);
-    const confById = new Map<
-      string,
-      { profileId: string; status: "pending" | "confirmed" | "declined"; updatedAt: number }
-    >();
-    for (const entry of existing?.confirmations ?? []) {
-      confById.set(entry.profileId, entry);
-    }
-    const mySubmittedConf = args.confirmations.find((c) => c.profileId === myDropId);
-    if (mySubmittedConf) {
-      confById.set(myDropId, {
-        profileId: myDropId,
-        status: mySubmittedConf.status,
-        updatedAt: now
-      });
-    }
-    const mergedConfirmations = Array.from(confById.values()).slice(0, 12);
-
-    // Prevent overwriting or hijacking another attendee's Table Captain claim.
-    let nextCaptainHandle = existing?.captainHandle;
-    if (args.captainHandle === undefined) {
-      if (existing?.captainHandle === callerHandle) {
-        nextCaptainHandle = undefined;
-      }
-    } else if (!existing?.captainHandle) {
-      nextCaptainHandle = callerHandle;
-    }
-    if (args.bookingStatus === "booked" && !nextCaptainHandle) {
-      nextCaptainHandle = callerHandle;
-    }
-
-    const canEditBooking =
-      !existing?.captainHandle || existing.captainHandle === callerHandle;
-    const nextBookingStatus = canEditBooking
-      ? args.bookingStatus
-      : existing?.bookingStatus ?? "unbooked";
-    const nextBookingNote = canEditBooking
-      ? cleanBookingNote
-      : existing?.bookingNote;
-
-    // Append at most 1 new server-attributed message while preserving history.
-    const existingMessages = [...(existing?.messages ?? [])];
-    const existingMsgIds = new Set(existingMessages.map((m) => m.id));
-    const newlySubmitted = args.messages.filter((m) => !existingMsgIds.has(m.id));
-    if (newlySubmitted.length > 0) {
-      if (confById.get(myDropId)?.status === "declined") {
-        throw new Error("Attendees who declined this table cannot post in its chat.");
-      }
-      const latest = newlySubmitted[newlySubmitted.length - 1];
-      const msgText = cleanBoundedText(latest.text, 280, "message", 1);
-      existingMessages.push({
-        id: `msg-${now}-${myDropId.slice(-6)}`,
-        authorName: callerName,
-        authorHandle: callerHandle,
-        text: msgText,
-        createdAt: now
-      });
-    }
-    const mergedMessages = existingMessages.slice(-50);
-
-    const payload = {
+    const payload = computeNextTableMatchState({
+      userId,
+      callerName,
+      callerHandle,
+      myDrop: {
+        _id: String(myDrop._id),
+        timeWindow: myDrop.timeWindow,
+        area: myDrop.area,
+        lookingFor: myDrop.lookingFor,
+        preferredCuisines: myDrop.preferredCuisines,
+        groupSize: myDrop.groupSize,
+        budgetTier: myDrop.budgetTier,
+        dietary: myDrop.dietary,
+        firstTableOptIn: myDrop.firstTableOptIn,
+        researchTrack: myDrop.researchTrack
+      },
+      seedRow: {
+        _id: String(seedRow._id),
+        timeWindow: seedRow.timeWindow,
+        area: seedRow.area,
+        lookingFor: seedRow.lookingFor,
+        preferredCuisines: seedRow.preferredCuisines,
+        groupSize: seedRow.groupSize,
+        budgetTier: seedRow.budgetTier,
+        dietary: seedRow.dietary,
+        firstTableOptIn: seedRow.firstTableOptIn,
+        researchTrack: seedRow.researchTrack
+      },
       matchKey: cleanMatchKey,
       timeWindow: cleanTimeWindow,
-      venueId: cleanVenueId ?? existing?.venueId,
-      captainHandle: nextCaptainHandle,
-      bookingStatus: nextBookingStatus,
-      bookingNote: nextBookingNote,
-      revealedEarly: Boolean(existing?.revealedEarly || args.revealedEarly),
-      confirmations: mergedConfirmations,
-      messages: mergedMessages,
-      updatedAt: now
-    };
+      sameWindowMatches,
+      existing,
+      args,
+      now: Date.now()
+    });
 
     if (existing) {
       await ctx.db.patch(existing._id, payload);

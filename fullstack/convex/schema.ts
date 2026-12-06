@@ -198,6 +198,7 @@ export default defineSchema({
     timeWindow: v.string(),
     venueId: v.optional(v.string()),
     captainHandle: v.optional(v.string()),
+    captainUserId: v.optional(v.id("users")),
     bookingStatus: v.union(v.literal("unbooked"), v.literal("booked")),
     bookingNote: v.optional(v.string()),
     revealedEarly: v.boolean(),
@@ -222,7 +223,9 @@ export default defineSchema({
       })
     ),
     updatedAt: v.number()
-  }).index("by_matchKey", ["matchKey"]),
+  })
+    .index("by_matchKey", ["matchKey"])
+    .index("by_timeWindow", ["timeWindow"]),
 
   // Restaurant owner claims & NeurIPS loyalty coupons
   restaurantClaims: defineTable({

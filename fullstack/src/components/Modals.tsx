@@ -151,6 +151,7 @@ export function AuthModal({
     setMode(nextMode);
     setStatusMsg(null);
     setInfoMsg(nextInfo);
+    setPassword("");
     setCode("");
     setNewPassword("");
   };
@@ -231,17 +232,6 @@ export function AuthModal({
           if (openEpochRef.current !== reqEpoch) return;
           setLoading(false);
           if (res.signingIn) {
-            if (previewSocials && onUpdateProfile) {
-              try {
-                await onUpdateProfile({
-                  displayName: displayName.trim() || undefined,
-                  socials: previewSocials
-                });
-              } catch {
-                // Token hydration may lag immediately after signup; user can save in profile panel.
-              }
-            }
-            if (openEpochRef.current !== reqEpoch) return;
             onClose();
           } else {
             setResendCooldown(30);
@@ -260,13 +250,13 @@ export function AuthModal({
             setStatusMsg("Please enter the 8-digit code from your email.");
             return;
           }
-          await onPasswordAuth({
+          const res = await onPasswordAuth({
             flow: "email-verification",
             email: trimmedEmail,
             code: cleanedCode
           });
           if (openEpochRef.current !== reqEpoch) return;
-          if (previewSocials && onUpdateProfile) {
+          if (res?.signingIn !== false && previewSocials && onUpdateProfile) {
             try {
               await onUpdateProfile({
                 displayName: displayName.trim() || undefined,

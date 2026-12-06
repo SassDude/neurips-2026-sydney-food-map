@@ -1056,3 +1056,392 @@ export async function createOrUpdateIsolatedUser<TUserId extends string>(
 
   return (await ctx.db.insert("users", userData)) as TUserId;
 }
+
+const ADJACENT_SYDNEY_AREAS: Record<string, string[]> = {
+  "Darling Harbour / ICC Sydney": [
+    "Haymarket / Chinatown / Ultimo",
+    "CBD / Barangaroo / Circular Quay",
+    "Pyrmont / Glebe"
+  ],
+  "CBD / Barangaroo / Circular Quay": [
+    "Darling Harbour / ICC Sydney",
+    "Haymarket / Chinatown / Ultimo",
+    "Surry Hills / Darlinghurst",
+    "Pyrmont / Glebe"
+  ],
+  "Haymarket / Chinatown / Ultimo": [
+    "Darling Harbour / ICC Sydney",
+    "CBD / Barangaroo / Circular Quay",
+    "Surry Hills / Darlinghurst",
+    "Pyrmont / Glebe"
+  ],
+  "Surry Hills / Darlinghurst": [
+    "CBD / Barangaroo / Circular Quay",
+    "Haymarket / Chinatown / Ultimo",
+    "Newtown / Marrickville / Inner West"
+  ],
+  "Pyrmont / Glebe": [
+    "Darling Harbour / ICC Sydney",
+    "Haymarket / Chinatown / Ultimo",
+    "CBD / Barangaroo / Circular Quay",
+    "Newtown / Marrickville / Inner West"
+  ],
+  "Newtown / Marrickville / Inner West": [
+    "Pyrmont / Glebe",
+    "Surry Hills / Darlinghurst"
+  ],
+  "Bondi / Coogee / Eastern Suburbs": ["Surry Hills / Darlinghurst"]
+};
+
+const COMPLEMENTARY_VIBE_PAIRS = new Set<string>([
+  "Casual research chat (no pitch decks)::Solo traveller friendly table",
+  "Casual research chat (no pitch decks)::Founders, AI infra & engineering",
+  "Casual research chat (no pitch decks)::Quiet 1-on-1 specialty coffee",
+  "Foodie deep-dive (split the best dishes)::Post-poster late-night bite & drinks",
+  "Foodie deep-dive (split the best dishes)::Solo traveller friendly table",
+  "Post-poster late-night bite & drinks::Solo traveller friendly table"
+]);
+
+function budgetTierRank(tier: string | undefined): number {
+  const cleaned = (tier || "$$").trim();
+  if (cleaned === "$") return 1;
+  if (cleaned === "$$") return 2;
+  if (cleaned === "$$$") return 3;
+  return 2;
+}
+
+export interface TableDropCandidateLike {
+  _id: string;
+  timeWindow: string;
+  area: string;
+  lookingFor: string;
+  preferredCuisines: string[];
+  groupSize: number;
+  budgetTier: "$" | "$$" | "$$$";
+  dietary: string;
+  firstTableOptIn: boolean;
+  researchTrack?: string;
+}
+
+export interface TableConfirmationRecord {
+  profileId: string;
+  status: "pending" | "confirmed" | "declined";
+  updatedAt: number;
+}
+
+export interface TableChatMessageRecord {
+  id: string;
+  authorName: string;
+  authorHandle: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface TableMatchRowLike<TUserId extends string = string> {
+  matchKey: string;
+  timeWindow: string;
+  venueId?: string;
+  captainHandle?: string;
+  captainUserId?: TUserId;
+  bookingStatus: "unbooked" | "booked";
+  bookingNote?: string;
+  revealedEarly: boolean;
+  confirmations: TableConfirmationRecord[];
+  messages: TableChatMessageRecord[];
+}
+
+export function isDropCompatibleWithSeed(
+  candidate: TableDropCandidateLike,
+  seed: TableDropCandidateLike
+): boolean {
+  if (candidate.timeWindow !== seed.timeWindow) return false;
+  if ((candidate.groupSize === 2) !== (seed.groupSize === 2)) return false;
+
+  const bA = budgetTierRank(candidate.budgetTier);
+  const bB = budgetTierRank(seed.budgetTier);
+  if (Math.abs(bA - bB) >= 2) return false;
+
+  const dA = (candidate.dietary || "No restrictions").trim() || "No restrictions";
+  const dB = (seed.dietary || "No restrictions").trim() || "No restrictions";
+  let dietaryScore = 0;
+  if (dA === dB || dA === "No restrictions" || dB === "No restrictions") {
+    dietaryScore = 5;
+  } else if (
+    (dA === "Vegan" && dB === "Vegetarian") ||
+    (dA === "Vegetarian" && dB === "Vegan")
+  ) {
+    dietaryScore = 4;
+  } else {
+    return false;
+  }
+
+  let score = dietaryScore;
+
+  if (candidate.area === seed.area) {
+    score += 25;
+  } else if (ADJACENT_SYDNEY_AREAS[candidate.area]?.includes(seed.area)) {
+    score += 14;
+  } else {
+    score += 4;
+  }
+
+  const sharedCuisines = candidate.preferredCuisines.filter((c) =>
+    seed.preferredCuisines.includes(c)
+  );
+  if (sharedCuisines.length >= 2) {
+    score += 20;
+  } else if (sharedCuisines.length === 1) {
+    score += 14;
+  }
+
+  if (candidate.lookingFor === seed.lookingFor) {
+    score += 15;
+  } else if (
+    COMPLEMENTARY_VIBE_PAIRS.has(`${candidate.lookingFor}::${seed.lookingFor}`) ||
+    COMPLEMENTARY_VIBE_PAIRS.has(`${seed.lookingFor}::${candidate.lookingFor}`)
+  ) {
+    score += 9;
+  } else {
+    score += 4;
+  }
+
+  score += bA === bB ? 8 : 3;
+
+  if (candidate.firstTableOptIn && seed.firstTableOptIn) {
+    score += 2;
+  } else if (!candidate.firstTableOptIn && !seed.firstTableOptIn) {
+    score += 1;
+  }
+
+  const trackA = validateResearchTrack(candidate.researchTrack);
+  const trackB = validateResearchTrack(seed.researchTrack);
+  if (
+    trackA &&
+    trackB &&
+    trackA !== "Any / Open" &&
+    trackB !== "Any / Open" &&
+    trackA.toLowerCase() === trackB.toLowerCase()
+  ) {
+    score += 6;
+  }
+
+  return score >= 28;
+}
+
+export function computeNextTableMatchState<TUserId extends string>(input: {
+  userId: TUserId;
+  callerName: string;
+  callerHandle: string;
+  myDrop: TableDropCandidateLike;
+  seedRow: TableDropCandidateLike;
+  matchKey: string;
+  timeWindow: string;
+  sameWindowMatches: TableMatchRowLike<TUserId>[];
+  existing: TableMatchRowLike<TUserId> | null;
+  args: {
+    venueId?: string;
+    captainHandle?: string;
+    bookingStatus: "unbooked" | "booked";
+    bookingNote?: string;
+    revealedEarly: boolean;
+    confirmations: TableConfirmationRecord[];
+    messages: TableChatMessageRecord[];
+  };
+  now: number;
+}): TableMatchRowLike<TUserId> & { updatedAt: number } {
+  const cleanTimeWindow = cleanBoundedText(input.timeWindow, 80, "timeWindow");
+  const cleanMatchKey = cleanBoundedText(input.matchKey, 140, "matchKey");
+  if (!cleanMatchKey.startsWith(`${cleanTimeWindow}::`)) {
+    throw new Error("Invalid table match key for this drop slot.");
+  }
+  if (
+    input.myDrop.timeWindow !== cleanTimeWindow ||
+    input.seedRow.timeWindow !== cleanTimeWindow
+  ) {
+    throw new Error("Matched table seed not found for this drop slot.");
+  }
+  if ((input.myDrop.groupSize === 2) !== (input.seedRow.groupSize === 2)) {
+    throw new Error("Your drop preference does not match this table bucket.");
+  }
+
+  const myDropId = String(input.myDrop._id);
+  const seedDropId = String(input.seedRow._id);
+
+  // Build persisted confirmations FIRST so prior declined lockout is evaluated before caller args.
+  const confById = new Map<string, TableConfirmationRecord>();
+  for (const entry of input.existing?.confirmations ?? []) {
+    confById.set(entry.profileId, entry);
+  }
+  const priorConf = confById.get(myDropId);
+  if (priorConf?.status === "declined") {
+    throw new Error(
+      "You have declined this table and can no longer modify or post to it."
+    );
+  }
+
+  // Block callers who are actively seated or serving as captain on another table in the same slot.
+  const activeElsewhere = input.sameWindowMatches.some(
+    (row) =>
+      row.matchKey !== cleanMatchKey &&
+      (row.captainUserId === input.userId ||
+        row.confirmations.some(
+          (c) => c.profileId === myDropId && c.status !== "declined"
+        ))
+  );
+  if (activeElsewhere) {
+    throw new Error(
+      "You are already active on another matched table in this time slot."
+    );
+  }
+
+  // Non-seed newcomers must pass compatibility and seat-capacity gates.
+  if (myDropId !== seedDropId && !priorConf) {
+    if (!isDropCompatibleWithSeed(input.myDrop, input.seedRow)) {
+      throw new Error(
+        "Your drop profile is not compatible with this matched table."
+      );
+    }
+    const targetCap =
+      input.seedRow.groupSize === 2
+        ? 2
+        : Math.max(4, Math.min(6, Math.trunc(input.seedRow.groupSize)));
+    const activeSeats = new Set<string>([seedDropId]);
+    for (const c of input.existing?.confirmations ?? []) {
+      if (c.status !== "declined") {
+        activeSeats.add(c.profileId);
+      }
+    }
+    if (activeSeats.size >= targetCap) {
+      throw new Error("This matched table is already full.");
+    }
+  }
+
+  const mySubmittedConf = input.args.confirmations.find(
+    (c) => c.profileId === myDropId
+  );
+
+  const existingMessages = [...(input.existing?.messages ?? [])];
+  const existingMsgIds = new Set(existingMessages.map((m) => m.id));
+  const newlySubmitted = input.args.messages.filter(
+    (m) => !existingMsgIds.has(m.id)
+  );
+
+  const existingCaptainUserId = input.existing?.captainUserId;
+  const existingCaptainHandle = input.existing?.captainHandle;
+  const hasCaptain = Boolean(existingCaptainUserId || existingCaptainHandle);
+  const isCaptain = Boolean(
+    existingCaptainUserId && existingCaptainUserId === input.userId
+  );
+
+  // A call submitting status: "declined" can only mark the caller declined (and release captaincy if caller holds captainUserId).
+  if (mySubmittedConf?.status === "declined") {
+    if (newlySubmitted.length > 0) {
+      throw new Error(
+        "Attendees who declined this table cannot post in its chat."
+      );
+    }
+    confById.set(myDropId, {
+      profileId: myDropId,
+      status: "declined",
+      updatedAt: input.now
+    });
+    return {
+      matchKey: cleanMatchKey,
+      timeWindow: cleanTimeWindow,
+      venueId: input.existing?.venueId,
+      captainHandle: isCaptain ? undefined : existingCaptainHandle,
+      captainUserId: isCaptain ? undefined : existingCaptainUserId,
+      bookingStatus: input.existing?.bookingStatus ?? "unbooked",
+      bookingNote: input.existing?.bookingNote,
+      revealedEarly: Boolean(input.existing?.revealedEarly),
+      confirmations: Array.from(confById.values()).slice(0, 12),
+      messages: existingMessages.slice(-50),
+      updatedAt: input.now
+    };
+  }
+
+  let cleanVenueId: string | undefined;
+  if (input.args.venueId !== undefined && input.args.venueId.trim() !== "") {
+    const vid = input.args.venueId.trim();
+    if (!CLAIMABLE_VENUE_IDS.has(vid)) {
+      throw new Error("Selected venue is not an approved Sydney venue.");
+    }
+    cleanVenueId = vid;
+  }
+
+  const cleanBookingNote =
+    input.args.bookingNote !== undefined
+      ? input.args.bookingNote.trim()
+        ? cleanBoundedText(input.args.bookingNote, 200, "bookingNote", 0)
+        : undefined
+      : input.existing?.bookingNote;
+
+  if (mySubmittedConf) {
+    confById.set(myDropId, {
+      profileId: myDropId,
+      status: mySubmittedConf.status,
+      updatedAt: input.now
+    });
+  } else if (!priorConf) {
+    confById.set(myDropId, {
+      profileId: myDropId,
+      status: "pending",
+      updatedAt: input.now
+    });
+  }
+  const mergedConfirmations = Array.from(confById.values()).slice(0, 12);
+
+  let nextCaptainHandle = existingCaptainHandle;
+  let nextCaptainUserId = existingCaptainUserId;
+  if (input.args.captainHandle === undefined) {
+    if (isCaptain) {
+      nextCaptainHandle = undefined;
+      nextCaptainUserId = undefined;
+    }
+  } else if (!hasCaptain) {
+    nextCaptainHandle = input.callerHandle;
+    nextCaptainUserId = input.userId;
+  }
+  if (
+    input.args.bookingStatus === "booked" &&
+    !nextCaptainHandle &&
+    !nextCaptainUserId
+  ) {
+    nextCaptainHandle = input.callerHandle;
+    nextCaptainUserId = input.userId;
+  }
+
+  const canEditBooking = !hasCaptain || isCaptain;
+  const nextBookingStatus = canEditBooking
+    ? input.args.bookingStatus
+    : (input.existing?.bookingStatus ?? "unbooked");
+  const nextBookingNote = canEditBooking
+    ? cleanBookingNote
+    : input.existing?.bookingNote;
+
+  if (newlySubmitted.length > 0) {
+    const latest = newlySubmitted[newlySubmitted.length - 1];
+    const msgText = cleanBoundedText(latest.text, 280, "message", 1);
+    existingMessages.push({
+      id: `msg-${input.now}-${myDropId.slice(-6)}`,
+      authorName: input.callerName,
+      authorHandle: input.callerHandle,
+      text: msgText,
+      createdAt: input.now
+    });
+  }
+
+  return {
+    matchKey: cleanMatchKey,
+    timeWindow: cleanTimeWindow,
+    venueId: cleanVenueId ?? input.existing?.venueId,
+    captainHandle: nextCaptainHandle,
+    captainUserId: nextCaptainUserId,
+    bookingStatus: nextBookingStatus,
+    bookingNote: nextBookingNote,
+    revealedEarly: Boolean(input.existing?.revealedEarly || input.args.revealedEarly),
+    confirmations: mergedConfirmations,
+    messages: existingMessages.slice(-50),
+    updatedAt: input.now
+  };
+}

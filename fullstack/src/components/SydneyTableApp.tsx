@@ -2020,6 +2020,7 @@ export function SydneyTableApp({
 
             {socialSub === "match" && (
               <TableMatchView
+                key={sessionResetKey}
                 matches={matches}
                 venues={venues}
                 cuisines={cuisines}
