@@ -1,0 +1,166 @@
+name: Auto-Tweet Feature Releases on X
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "data/**"
+      - "feedback/**"
+      - "docs/**"
+      - "**/*.md"
+      - "index.html"
+      - "*.kml"
+      - "*.csv"
+      - "*.geojson"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview release tweet without posting to X or modifying state"
+        required: false
+        type: boolean
+        default: false
+      commit_sha:
+        description: "Optional commit SHA to announce (defaults to HEAD)"
+        required: false
+        type: string
+        default: ""
+      force:
+        description: "Bypass feat prefix, non-feature path, dedupe, and 24h cap guards"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: autopost-releases
+  cancel-in-progress: false
+
+jobs:
+  autopost-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Reconcile state from bot/release-autopost-state branch if present
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/contents/data/release_autopost_state.json?ref=bot/release-autopost-state" --jq '.content' > /tmp/remote_release_state.b64 2>/dev/null; then
+            python -c "import base64, pathlib; pathlib.Path('/tmp/remote_release_autopost_state.json').write_bytes(base64.b64decode(pathlib.Path('/tmp/remote_release_state.b64').read_text()))"
+            python scripts/autopost_release.py --merge-state /tmp/remote_release_autopost_state.json --merge-only
+          else
+            echo "No remote bot/release-autopost-state branch found; using main state."
+          fi
+
+      - name: Evaluate shipped feature commit and post release tweet if eligible
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          X_USER_ACCESS_TOKEN: ${{ secrets.X_USER_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_COMMIT_SHA: ${{ inputs.commit_sha }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          TARGET_SHA="$GITHUB_SHA"
+          if [ -n "$INPUT_COMMIT_SHA" ]; then
+            CLEAN_SHA="${INPUT_COMMIT_SHA//[[:space:]]/}"
+            if [[ "$CLEAN_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+              TARGET_SHA="$CLEAN_SHA"
+            else
+              echo "Invalid commit_sha input supplied." >&2
+              exit 1
+            fi
+          fi
+
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" --jq '.[0] // empty' > /tmp/release_pr.json 2>/dev/null || true
+
+          ARGS=(
+            --commit "$TARGET_SHA"
+            --summary-json /tmp/release_autopost_summary.json
+          )
+          if [ -s /tmp/release_pr.json ]; then
+            ARGS+=(--pr-json /tmp/release_pr.json)
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "$INPUT_FORCE" = "true" ]; then
+            ARGS+=(--force)
+          fi
+
+          python scripts/autopost_release.py "${ARGS[@]}"
+
+          if [ -f /tmp/release_autopost_summary.json ]; then
+            python -c "import json, pathlib; s = json.loads(pathlib.Path('/tmp/release_autopost_summary.json').read_text(encoding='utf-8')); lines = ['## Feature Release Auto-Tweet Run', f'- Mode - \`{s.get(\"mode\")}\`', f'- Commit - \`{s.get(\"short_sha\")}\`', f'- Eligible - \`{s.get(\"eligible\")}\` | Posted - \`{s.get(\"posted\")}\`']; s.get('skipped_reason') and lines.append(f'- Skipped reason - \`{s[\"skipped_reason\"]}\`'); s.get('tweet_id') and lines.append(f'- Tweet ID - \`{s[\"tweet_id\"]}\`'); s.get('tweet_text') and lines.append(f'\n> {s[\"tweet_text\"].replace(chr(10), chr(10) + \"> \")}'); print('\n'.join(lines))" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Persist updated data/release_autopost_state.json when live release tweet posted
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DID_POST="false"
+          if [ -f /tmp/release_autopost_summary.json ]; then
+            DID_POST="$(python -c "import json, pathlib; print('true' if json.loads(pathlib.Path('/tmp/release_autopost_summary.json').read_text(encoding='utf-8')).get('posted') else 'false')")"
+          fi
+          if [ "$DID_POST" != "true" ]; then
+            echo "No live release tweet was posted; skipping state persistence."
+            exit 0
+          fi
+
+          if git diff --quiet data/release_autopost_state.json; then
+            echo "No release_autopost_state.json changes to persist."
+            exit 0
+          fi
+
+          CONTENT_B64="$(python -c "import base64, pathlib; print(base64.b64encode(pathlib.Path('data/release_autopost_state.json').read_bytes()).decode('ascii'))")"
+          MAIN_FILE_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/contents/data/release_autopost_state.json?ref=main" --jq '.sha' 2>/dev/null || true)"
+
+          PUT_ARGS=(-f message="chore(autopost): record release feature tweet [skip ci]" -f content="$CONTENT_B64" -f branch="main")
+          if [ -n "$MAIN_FILE_SHA" ]; then
+            PUT_ARGS+=(-f sha="$MAIN_FILE_SHA")
+          fi
+          if gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/data/release_autopost_state.json" "${PUT_ARGS[@]}" >/dev/null 2>&1; then
+            echo "Committed updated data/release_autopost_state.json directly to main."
+            exit 0
+          fi
+
+          echo "Direct push to main rejected; updating bot/release-autopost-state branch and PR."
+          MAIN_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/bot/release-autopost-state" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/bot/release-autopost-state" -f sha="$MAIN_HEAD_SHA" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/heads/bot/release-autopost-state" -f sha="$MAIN_HEAD_SHA" >/dev/null
+          fi
+
+          BRANCH_FILE_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/contents/data/release_autopost_state.json?ref=bot/release-autopost-state" --jq '.sha' 2>/dev/null || true)"
+          BRANCH_PUT_ARGS=(-f message="chore(autopost): record release feature tweet [skip ci]" -f content="$CONTENT_B64" -f branch="bot/release-autopost-state")
+          if [ -n "$BRANCH_FILE_SHA" ]; then
+            BRANCH_PUT_ARGS+=(-f sha="$BRANCH_FILE_SHA")
+          fi
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/data/release_autopost_state.json" "${BRANCH_PUT_ARGS[@]}" >/dev/null
+
+          if ! gh pr list --head bot/release-autopost-state --state open --json number --jq '.[0].number' | grep -q .; then
+            gh pr create \
+              --title "chore(autopost): record release feature tweet" \
+              --body "Automated state sync recording shipped feature tweets in \`data/release_autopost_state.json\`." \
+              --base main \
+              --head bot/release-autopost-state
+          fi

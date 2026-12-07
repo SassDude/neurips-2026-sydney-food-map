@@ -1,6 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getLiveAtlasSnapshot, jsonApiResponse } from "@/lib/agent-live";
+import {
+  createFeedbackGitHubPr,
+  notifyT3FeedbackWebhook
+} from "@/lib/feedback-server";
 import { readRequestTextBounded } from "@/lib/ssrf";
 import { processXMention } from "@/lib/twitter-bot";
 import {
@@ -156,7 +160,13 @@ export async function POST(request: Request) {
         persistence: bridge ?? undefined,
         dryRun,
         botHandle: config.botHandle,
-        botUserId
+        botUserId,
+        ...(!dryRun && process.env.GITHUB_FEEDBACK_TOKEN?.trim()
+          ? { createFeedbackPr: createFeedbackGitHubPr }
+          : {}),
+        ...(!dryRun && process.env.T3_FEEDBACK_WEBHOOK_URL?.trim()
+          ? { notifyFeedbackWebhook: notifyT3FeedbackWebhook }
+          : {})
       });
 
       if (!processed.shouldReply) {

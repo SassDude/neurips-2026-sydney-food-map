@@ -965,3 +965,270 @@ test("6. Security, OAuth 1.0a signing, webhook HMAC, idempotency, rate limits, s
     }
   }
 });
+
+test("X bot: app feedback / change request parsing, PR creation, sanitization & queued fallback", async () => {
+  // 1. Natural language app change / feature / bug / wrong_info parsing vs restaurant add_place
+  const nlFeature = twitterParser.parseTwitterMention(
+    makeMention({
+      text: "@wheresgoodfood can you add a vegan filter button to the app"
+    })
+  );
+  assert.equal(nlFeature.type, "app_feedback");
+  assert.equal(nlFeature.isWriteAction, true);
+  assert.equal(nlFeature.commandMode, "nl");
+  assert.equal(nlFeature.category, "feature");
+
+  const nlBug = twitterParser.parseTwitterMention(
+    makeMention({
+      text: "@wheresgoodfood bug: map pins won't open on safari"
+    })
+  );
+  assert.equal(nlBug.type, "app_feedback");
+  assert.equal(nlBug.category, "bug");
+
+  const nlDark = twitterParser.parseTwitterMention(
+    makeMention({
+      text: "@wheresgoodfood would love dark mode on the site"
+    })
+  );
+  assert.equal(nlDark.type, "app_feedback");
+  assert.equal(nlDark.category, "feature");
+
+  const nlWrongInfo = twitterParser.parseTwitterMention(
+    makeMention({
+      text: "@wheresgoodfood wrong hours for Bistecca, they close later on Friday"
+    })
+  );
+  assert.equal(nlWrongInfo.type, "app_feedback");
+  assert.equal(nlWrongInfo.category, "wrong_info");
+
+  const nlExport = twitterParser.parseTwitterMention(
+    makeMention({
+      text: "@wheresgoodfood can we export saved spots to Apple Maps?"
+    })
+  );
+  assert.equal(nlExport.type, "app_feedback");
+  assert.equal(nlExport.category, "feature");
+
+  // 2. CLI feedback / bug / feature commands
+  const cliFeature = twitterParser.parseTwitterMention(
+    makeMention({
+      text: '@wheresgoodfood feature "Export saved spots to Apple Maps"'
+    })
+  );
+  assert.equal(cliFeature.type, "app_feedback");
+  assert.equal(cliFeature.commandMode, "cli");
+  assert.equal(cliFeature.category, "feature");
+
+  const cliBug = twitterParser.parseTwitterMention(
+    makeMention({
+      text: '@wheresgoodfood bug "Scroll stuck in modal"'
+    })
+  );
+  assert.equal(cliBug.type, "app_feedback");
+  assert.equal(cliBug.commandMode, "cli");
+  assert.equal(cliBug.category, "bug");
+
+  const cliUx = twitterParser.parseTwitterMention(
+    makeMention({
+      text: '@wheresgoodfood feedback --category ux "Make filters sticky" --city melbourne'
+    })
+  );
+  assert.equal(cliUx.type, "app_feedback");
+  assert.equal(cliUx.commandMode, "cli");
+  assert.equal(cliUx.category, "ux");
+  assert.equal(cliUx.city, "melbourne");
+
+  // 3. Non-regression: place additions & food queries MUST NOT misroute into app_feedback,
+  // while "add <UI feature> to the map" DOES route cleanly to app_feedback
+  const nlFilterToMap = twitterParser.parseTwitterMention(
+    makeMention({ text: "@wheresgoodfood can you add a vegan filter to the map" })
+  );
+  assert.equal(nlFilterToMap.type, "app_feedback");
+  assert.equal(nlFilterToMap.category, "feature");
+
+  const addPlaceFilterCoffee = twitterParser.parseTwitterMention(
+    makeMention({ text: "@wheresgoodfood add Filter Coffee to the map" })
+  );
+  assert.equal(addPlaceFilterCoffee.type, "add_place");
+
+  const addPlace1 = twitterParser.parseTwitterMention(
+    makeMention({ text: "@wheresgoodfood add Pina in Potts Point" })
+  );
+  assert.equal(addPlace1.type, "add_place");
+
+  const addPlace2 = twitterParser.parseTwitterMention(
+    makeMention({ text: "@wheresgoodfood add Bella Brutta to the map" })
+  );
+  assert.equal(addPlace2.type, "add_place");
+
+  const rec1 = twitterParser.parseTwitterMention(
+    makeMention({ text: "@wheresgoodfood ramen near ICC" })
+  );
+  assert.equal(rec1.type, "recommend");
+
+  const rec2 = twitterParser.parseTwitterMention(
+    makeMention({ text: "@wheresgoodfood can we have late-night ramen spots?" })
+  );
+  assert.equal(rec2.type, "recommend");
+
+  // 4. End-to-end live processing with createFeedbackPr callback + sanitization
+  const adapter = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => DINNER_NOW.getTime()
+  });
+  let prCalls = 0;
+  let webhookCalls = 0;
+  let capturedArtifact = null;
+
+  const maliciousMention = makeMention({
+    authorId: "300000000000000001",
+    authorHandle: "@tester_x",
+    text: '@wheresgoodfood can you change the filter drawer button to show <script>alert(1)</script> contact me dev@example.com ghp_1234567890abcdefghij @victim closes #42'
+  });
+
+  const liveRes = await twitterBot.processXMention(maliciousMention, {
+    snapshot: {
+      venues: sydneyAtlas.venues,
+      melbourneVenues: melbourneAtlas.venues,
+      publicLists: SEED_PUBLIC_LISTS,
+      meetups: [],
+      tableDrops: [],
+      placeRequests: []
+    },
+    persistence: adapter,
+    now: DINNER_NOW,
+    dryRun: false,
+    async createFeedbackPr(input) {
+      prCalls += 1;
+      capturedArtifact = input;
+      return {
+        prNumber: 77,
+        prUrl: "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/77",
+        branchName: `feedback/${input.feedbackKey}`
+      };
+    },
+    async notifyFeedbackWebhook(payload) {
+      webhookCalls += 1;
+      assert.equal(payload.mode, "pr_opened");
+      assert.equal(payload.prNumber, 77);
+      return true;
+    }
+  });
+
+  assert.equal(liveRes.intent, "app_feedback");
+  assert.equal(liveRes.shouldReply, true);
+  assert.equal(liveRes.createdEntityType, "app_feedback");
+  assert.match(liveRes.createdEntityId, /^fb-20261208-[0-9a-f]{8}$/);
+  assert.equal(prCalls, 1);
+  assert.equal(webhookCalls, 1);
+  assert.ok(liveRes.replyText.includes("/pull/77"));
+  assert.ok(
+    xApi.measureWeightedTweetLength(liveRes.replyText) <= 280,
+    "Reply exceeded 280 weighted chars"
+  );
+
+  // Verify sanitization stripped HTML, email, ghp_ token, bare @mention, and auto-close keyword
+  assert.ok(capturedArtifact);
+  assert.equal(capturedArtifact.title.includes("<script>"), false);
+  assert.equal(capturedArtifact.details.includes("<script>"), false);
+  assert.equal(capturedArtifact.details.includes("dev@example.com"), false);
+  assert.equal(capturedArtifact.details.includes("ghp_1234567890"), false);
+  assert.ok(capturedArtifact.details.includes("`#42`"));
+  assert.equal(adapter.appFeedback.length, 1);
+  assert.equal(adapter.appFeedback[0].status, "pr_opened");
+  assert.equal(adapter.appFeedback[0].prNumber, 77);
+
+  // 5. Idempotency: duplicate tweetId ignored
+  const dupRes = await twitterBot.processXMention(maliciousMention, {
+    snapshot: {
+      venues: sydneyAtlas.venues,
+      melbourneVenues: melbourneAtlas.venues,
+      publicLists: SEED_PUBLIC_LISTS,
+      meetups: [],
+      tableDrops: [],
+      placeRequests: []
+    },
+    persistence: adapter,
+    now: DINNER_NOW,
+    dryRun: false
+  });
+  assert.equal(dupRes.shouldReply, false);
+  assert.equal(dupRes.ignoredReason, "duplicate");
+
+  // 6. Queued fallback when createFeedbackPr is absent or throws (no error leaked)
+  const fallbackRes = await twitterBot.processXMention(
+    makeMention({
+      authorId: "300000000000000002",
+      authorHandle: "@melb_user",
+      text: "@wheresgoodfood please fix the dark mode toggle on Melbourne mobile view"
+    }),
+    {
+      snapshot: {
+        venues: sydneyAtlas.venues,
+        melbourneVenues: melbourneAtlas.venues,
+        publicLists: SEED_PUBLIC_LISTS,
+        meetups: [],
+        tableDrops: [],
+        placeRequests: []
+      },
+      persistence: adapter,
+      now: DINNER_NOW,
+      dryRun: false,
+      async createFeedbackPr() {
+        throw new Error("GitHub API 500 internal details");
+      }
+    }
+  );
+  assert.equal(fallbackRes.shouldReply, true);
+  assert.equal(fallbackRes.createdEntityType, "app_feedback");
+  assert.match(fallbackRes.replyText, /\[ref fb-20261208-[0-9a-f]{8}\]/);
+  assert.equal(fallbackRes.replyText.includes("GitHub API"), false);
+  assert.equal(adapter.appFeedback[1].status, "queued");
+  assert.equal(adapter.appFeedback[1].city, "melbourne");
+
+  // 7. Per-author 3/hour write rate-limit applies to app_feedback
+  const rlAuthor = "300000000000000003";
+  for (let i = 0; i < 3; i += 1) {
+    const r = await twitterBot.processXMention(
+      makeMention({
+        authorId: rlAuthor,
+        text: `@wheresgoodfood feature "Rate limit test idea ${i} with enough chars"`
+      }),
+      {
+        snapshot: {
+          venues: sydneyAtlas.venues,
+          melbourneVenues: melbourneAtlas.venues,
+          publicLists: SEED_PUBLIC_LISTS,
+          meetups: [],
+          tableDrops: [],
+          placeRequests: []
+        },
+        persistence: adapter,
+        now: DINNER_NOW,
+        dryRun: false
+      }
+    );
+    assert.equal(r.shouldReply, true);
+  }
+  const fourth = await twitterBot.processXMention(
+    makeMention({
+      authorId: rlAuthor,
+      text: '@wheresgoodfood feature "Fourth write should be throttled cleanly"'
+    }),
+    {
+      snapshot: {
+        venues: sydneyAtlas.venues,
+        melbourneVenues: melbourneAtlas.venues,
+        publicLists: SEED_PUBLIC_LISTS,
+        meetups: [],
+        tableDrops: [],
+        placeRequests: []
+      },
+      persistence: adapter,
+      now: DINNER_NOW,
+      dryRun: false
+    }
+  );
+  assert.equal(fourth.shouldReply, false);
+  assert.equal(fourth.rateLimited, true);
+});

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   getAtlasMeta,
   getPublicListDetail,
@@ -19,6 +20,16 @@ import {
   fetchVenueBookingSlots
 } from "./booking-availability";
 import { CITY_CONFIGS, type CitySlug } from "./cities";
+import {
+  FEEDBACK_CATEGORY_META,
+  sanitizeForPublicPr,
+  type FeedbackArtifactInput,
+  type FeedbackCategory
+} from "./feedback";
+import type {
+  CreateFeedbackPrResult,
+  FeedbackWebhookPayload
+} from "./feedback-server";
 import type { Venue } from "./types";
 import {
   mapToCanonicalDropArea,
@@ -48,9 +59,28 @@ export interface CompleteMentionArgs {
   status: "replied" | "ignored" | "rate_limited" | "error" | "dry_run";
   replyTweetId?: string;
   replyText?: string;
-  createdEntityType?: "meetup" | "table_drop" | "place_request";
+  createdEntityType?: "meetup" | "table_drop" | "place_request" | "app_feedback";
   createdEntityId?: string;
   errorMessage?: string;
+}
+
+export interface CreateAppFeedbackFromXArgs {
+  feedbackKey: string;
+  category: "bug" | "feature" | "wrong_info" | "ux";
+  title: string;
+  details: string;
+  city: "sydney" | "melbourne";
+  xAuthorId: string;
+  xHandle: string;
+  sourceTweetId: string;
+  sourceTweetUrl?: string;
+}
+
+export interface AttachAppFeedbackPrArgs {
+  feedbackKey: string;
+  prNumber: number;
+  prUrl: string;
+  branchName: string;
 }
 
 export interface CreateMeetupFromXArgs {
@@ -131,6 +161,16 @@ export interface BotPersistenceAdapter {
     requestCount: number;
     status: string;
   }>;
+  createAppFeedback?: (
+    args: CreateAppFeedbackFromXArgs
+  ) => Promise<{
+    feedbackKey: string;
+    status: string;
+    alreadyRecorded: boolean;
+    prNumber?: number;
+    prUrl?: string;
+  }>;
+  attachAppFeedbackPr?: (args: AttachAppFeedbackPrArgs) => Promise<void>;
 }
 
 export interface MentionProcessResult {
@@ -142,10 +182,10 @@ export interface MentionProcessResult {
   rateLimited?: boolean;
   replyText: string;
   mentionRecordId?: string;
-  createdEntityType?: "meetup" | "table_drop" | "place_request";
+  createdEntityType?: "meetup" | "table_drop" | "place_request" | "app_feedback";
   createdEntityId?: string;
   previewAction?: {
-    kind: "meetup" | "table_drop" | "place_request";
+    kind: "meetup" | "table_drop" | "place_request" | "app_feedback";
     payload: unknown;
   };
 }
@@ -177,7 +217,15 @@ export function createDryRunPersistenceAdapter(): BotPersistenceAdapter {
         requestCount: 1,
         status: "pending"
       };
-    }
+    },
+    async createAppFeedback(args) {
+      return {
+        feedbackKey: args.feedbackKey,
+        status: "queued",
+        alreadyRecorded: false
+      };
+    },
+    async attachAppFeedbackPr() {}
   };
 }
 
@@ -196,6 +244,15 @@ export function createInMemoryPersistenceAdapter(opts?: {
       createdAt: number;
     }
   >;
+  appFeedback: Array<
+    CreateAppFeedbackFromXArgs & {
+      status: string;
+      prNumber?: number;
+      prUrl?: string;
+      branchName?: string;
+      createdAt: number;
+    }
+  >;
 } {
   const nowFn = opts?.nowFn ?? (() => Date.now());
   const mentions = new Map<string, Record<string, unknown>>();
@@ -210,6 +267,15 @@ export function createInMemoryPersistenceAdapter(opts?: {
       createdAt: number;
     }
   > = [];
+  const appFeedback: Array<
+    CreateAppFeedbackFromXArgs & {
+      status: string;
+      prNumber?: number;
+      prUrl?: string;
+      branchName?: string;
+      createdAt: number;
+    }
+  > = [];
   let seq = 1;
 
   return {
@@ -217,6 +283,7 @@ export function createInMemoryPersistenceAdapter(opts?: {
     meetups,
     tableDrops,
     placeRequests,
+    appFeedback,
     async claimMention(args) {
       if (mentions.has(args.tweetId)) {
         return { claimed: false, reason: "duplicate" };
@@ -338,6 +405,39 @@ export function createInMemoryPersistenceAdapter(opts?: {
         requestCount: 1,
         status: "pending"
       };
+    },
+    async createAppFeedback(args) {
+      const existing = appFeedback.find(
+        (f) => f.sourceTweetId === args.sourceTweetId
+      );
+      if (existing) {
+        return {
+          feedbackKey: existing.feedbackKey,
+          status: existing.status,
+          alreadyRecorded: true,
+          ...(existing.prNumber ? { prNumber: existing.prNumber } : {}),
+          ...(existing.prUrl ? { prUrl: existing.prUrl } : {})
+        };
+      }
+      appFeedback.push({
+        ...args,
+        status: "queued",
+        createdAt: nowFn()
+      });
+      return {
+        feedbackKey: args.feedbackKey,
+        status: "queued",
+        alreadyRecorded: false
+      };
+    },
+    async attachAppFeedbackPr(args) {
+      const row = appFeedback.find((f) => f.feedbackKey === args.feedbackKey);
+      if (row) {
+        row.status = "pr_opened";
+        row.prNumber = args.prNumber;
+        row.prUrl = args.prUrl;
+        row.branchName = args.branchName;
+      }
     }
   };
 }
@@ -755,6 +855,12 @@ export async function processXMention(
     botUserId?: string;
     fetchImpl?: typeof fetch;
     bypassBookingCache?: boolean;
+    createFeedbackPr?: (
+      input: FeedbackArtifactInput
+    ) => Promise<CreateFeedbackPrResult>;
+    notifyFeedbackWebhook?: (
+      payload: FeedbackWebhookPayload
+    ) => Promise<boolean>;
   }
 ): Promise<MentionProcessResult> {
   const now = deps.now ?? new Date();
@@ -848,7 +954,9 @@ export async function processXMention(
           ? parsed.area ?? ""
           : parsed.type === "add_place"
             ? `${parsed.area ?? ""} ${parsed.city ?? ""}`.trim()
-            : "";
+            : parsed.type === "app_feedback"
+              ? `${parsed.city ?? ""} ${parsed.details}`.trim()
+              : "";
 
   const loc = resolveMentionLocation({
     mention,
@@ -1925,6 +2033,119 @@ export async function processXMention(
         createdEntityType: "place_request",
         createdEntityId: created.requestId,
         previewAction: { kind: "place_request", payload }
+      };
+    }
+
+    if (parsed.type === "app_feedback") {
+      if (!persistence.createAppFeedback) {
+        throw new Error("App feedback persistence is not configured.");
+      }
+
+      const safeTitleRaw = sanitizeForPublicPr(parsed.title, 120);
+      const safeTitle =
+        safeTitleRaw.length >= 4 ? safeTitleRaw : "App change request from X";
+      const sourceTweetUrl = `https://x.com/${cleanAuthorHandle.slice(1)}/status/${mention.id}`;
+      const refBlock =
+        parsed.referenceUrls.length > 0
+          ? `\n\nReference links:\n${parsed.referenceUrls.map((u) => `- ${u}`).join("\n")}`
+          : "";
+      const rawBody = sanitizeForPublicPr(parsed.details, 1600);
+      const composedDetails = `${rawBody}${refBlock}\n\nSubmitted via X by ${stripUnsafeMentions(cleanAuthorHandle)}\nSource X post: ${sourceTweetUrl}`;
+      const safeDetails = composedDetails.slice(0, 2000);
+      const city: "sydney" | "melbourne" =
+        parsed.city === "melbourne" || loc.city === "melbourne"
+          ? "melbourne"
+          : "sydney";
+      const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
+      const feedbackKey = dryRun
+        ? `fb-${ymd}-preview1`
+        : `fb-${ymd}-${randomBytes(4).toString("hex")}`;
+
+      const payload: CreateAppFeedbackFromXArgs = {
+        feedbackKey,
+        category: parsed.category,
+        title: safeTitle,
+        details: safeDetails,
+        city,
+        xAuthorId: mention.authorId,
+        xHandle: cleanAuthorHandle,
+        sourceTweetId: mention.id,
+        sourceTweetUrl
+      };
+
+      const created = await persistence.createAppFeedback(payload);
+      let prNumber = created.prNumber;
+      let prUrl = created.prUrl;
+
+      if (!dryRun && !created.alreadyRecorded && deps.createFeedbackPr) {
+        try {
+          const artifactInput: FeedbackArtifactInput = {
+            feedbackKey: created.feedbackKey,
+            category: parsed.category as FeedbackCategory,
+            title: safeTitle,
+            details: safeDetails,
+            city,
+            activeTab: "x-mention",
+            pagePath: "/x-mention",
+            authorHandle: cleanAuthorHandle,
+            submittedAtIso: now.toISOString()
+          };
+          const prResult = await deps.createFeedbackPr(artifactInput);
+          prNumber = prResult.prNumber;
+          prUrl = prResult.prUrl;
+          if (persistence.attachAppFeedbackPr) {
+            await persistence.attachAppFeedbackPr({
+              feedbackKey: created.feedbackKey,
+              prNumber: prResult.prNumber,
+              prUrl: prResult.prUrl,
+              branchName: prResult.branchName
+            });
+          }
+        } catch {
+          // Keep feedback queued in Convex so the scheduled T3 Auto-PR task picks it up
+        }
+      }
+
+      if (!dryRun && !created.alreadyRecorded && deps.notifyFeedbackWebhook) {
+        try {
+          await deps.notifyFeedbackWebhook({
+            feedbackKey: created.feedbackKey,
+            category: parsed.category,
+            title: safeTitle,
+            city,
+            ...(prNumber ? { prNumber } : {}),
+            ...(prUrl ? { prUrl } : {}),
+            mode: prUrl ? "pr_opened" : "queued",
+            submittedAt: now.toISOString()
+          });
+        } catch {
+          // Best-effort webhook alert
+        }
+      }
+
+      const categoryLabel = FEEDBACK_CATEGORY_META[parsed.category].shortLabel;
+      const shortTitle = stripUnsafeMentions(safeTitle).slice(0, 72);
+      const replyText =
+        prUrl && prNumber
+          ? fitReplyToTweetLimit([
+              `Opened PR #${prNumber} for team review (${categoryLabel}): "${shortTitle}"`,
+              prUrl
+            ])
+          : fitReplyToTweetLimit([
+              `Logged your ${categoryLabel} request for team review [ref ${created.feedbackKey}]: "${shortTitle}" — a PR will be opened shortly!`,
+              SITE_BASE_URL
+            ]);
+
+      return {
+        tweetId: mention.id,
+        intent: parsed.type,
+        location: loc,
+        shouldReply: true,
+        replyText,
+        mentionRecordId,
+        createdEntityType: "app_feedback",
+        createdEntityId: created.feedbackKey,
+        previewAction: { kind: "app_feedback", payload }
       };
     }
 

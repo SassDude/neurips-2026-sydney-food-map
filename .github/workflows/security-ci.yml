@@ -46,6 +46,9 @@ jobs:
       - name: Run X sync pipeline unit tests
         run: python -m unittest scripts/test_sync_from_x.py -v
 
+      - name: Run release feature autopost unit tests
+        run: python -m unittest scripts/test_autopost_release.py -v
+
       - name: Run X autopost & creator map unit tests
         run: |
           sudo apt-get update

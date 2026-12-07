@@ -3,7 +3,12 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, query } from "./_generated/server";
 import {
   cleanBoundedText,
+  cleanFeedbackDetails,
   sanitizeProfileSocials,
+  validateFeedbackBranchName,
+  validateFeedbackCategory,
+  validateFeedbackKey,
+  validateFeedbackPrUrl,
   validateResearchTrack,
   validateSeatsTotal,
   validateStartsAtIso
@@ -350,7 +355,8 @@ export const completeMention = internalMutation({
       v.union(
         v.literal("meetup"),
         v.literal("table_drop"),
-        v.literal("place_request")
+        v.literal("place_request"),
+        v.literal("app_feedback")
       )
     ),
     createdEntityId: v.optional(v.string()),
@@ -816,6 +822,138 @@ export const moderatePlaceRequest = internalMutation({
       updatedAt: Date.now()
     });
     return { updated: true, status: args.status };
+  }
+});
+
+export const createAppFeedbackFromX = internalMutation({
+  args: {
+    feedbackKey: v.string(),
+    category: v.union(
+      v.literal("bug"),
+      v.literal("feature"),
+      v.literal("wrong_info"),
+      v.literal("ux")
+    ),
+    title: v.string(),
+    details: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    xAuthorId: v.string(),
+    xHandle: v.string(),
+    sourceTweetId: v.string(),
+    sourceTweetUrl: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const feedbackKey = validateFeedbackKey(args.feedbackKey);
+    const category = validateFeedbackCategory(args.category);
+    const xAuthorId = validateNumericXId(args.xAuthorId, "xAuthorId");
+    const xHandle = normalizeXHandle(args.xHandle);
+    const sourceTweetId = validateNumericXId(args.sourceTweetId, "sourceTweetId");
+    const sourceTweetUrl = sanitizeSourceTweetUrl(
+      args.sourceTweetUrl,
+      xHandle,
+      sourceTweetId
+    );
+    const title = cleanBoundedText(args.title, 120, "Feedback title", 4);
+    const details = cleanFeedbackDetails(args.details, 2000, 10);
+
+    const existingByTweet = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_sourceTweetId", (q) => q.eq("sourceTweetId", sourceTweetId))
+      .first();
+    if (existingByTweet) {
+      return {
+        feedbackKey: existingByTweet.feedbackKey,
+        status: existingByTweet.status,
+        alreadyRecorded: true,
+        ...(existingByTweet.prNumber ? { prNumber: existingByTweet.prNumber } : {}),
+        ...(existingByTweet.prUrl ? { prUrl: existingByTweet.prUrl } : {})
+      };
+    }
+
+    const existingByKey = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_feedbackKey", (q) => q.eq("feedbackKey", feedbackKey))
+      .unique();
+    if (existingByKey) {
+      return {
+        feedbackKey: existingByKey.feedbackKey,
+        status: existingByKey.status,
+        alreadyRecorded: true,
+        ...(existingByKey.prNumber ? { prNumber: existingByKey.prNumber } : {}),
+        ...(existingByKey.prUrl ? { prUrl: existingByKey.prUrl } : {})
+      };
+    }
+
+    const now = Date.now();
+    const hourAgo = now - 3_600_000;
+    const recent = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_createdAt", (q) => q.gt("createdAt", hourAgo))
+      .take(26);
+    if (recent.length >= 25) {
+      throw new Error("Feedback queue is busy right now. Please try again shortly.");
+    }
+
+    await ctx.db.insert("userFeedback", {
+      feedbackKey,
+      category,
+      title,
+      details,
+      city: args.city,
+      activeTab: "x-mention",
+      pagePath: "/x-mention",
+      authorHandle: xHandle,
+      sourceTweetId,
+      sourceTweetUrl,
+      status: "queued",
+      createdAt: now
+    });
+
+    void xAuthorId;
+    return {
+      feedbackKey,
+      status: "queued" as const,
+      alreadyRecorded: false
+    };
+  }
+});
+
+export const attachAppFeedbackPrFromX = internalMutation({
+  args: {
+    feedbackKey: v.string(),
+    prNumber: v.number(),
+    prUrl: v.string(),
+    branchName: v.string()
+  },
+  handler: async (ctx, args) => {
+    const feedbackKey = validateFeedbackKey(args.feedbackKey);
+    if (!Number.isSafeInteger(args.prNumber) || args.prNumber <= 0) {
+      throw new Error("Invalid pull request number.");
+    }
+    const prUrl = validateFeedbackPrUrl(args.prUrl);
+    const branchName = validateFeedbackBranchName(args.branchName);
+
+    const row = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_feedbackKey", (q) => q.eq("feedbackKey", feedbackKey))
+      .unique();
+    if (!row) {
+      throw new Error("Feedback entry not found.");
+    }
+
+    await ctx.db.patch(row._id, {
+      status: "pr_opened",
+      prNumber: args.prNumber,
+      prUrl,
+      branchName
+    });
+    return {
+      updated: true,
+      feedbackKey,
+      status: "pr_opened" as const,
+      prNumber: args.prNumber,
+      prUrl
+    };
   }
 });
 
