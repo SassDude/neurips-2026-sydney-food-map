@@ -203,6 +203,9 @@ import {
   validateDishes,
   validateDistanceMeters,
   validateEmail,
+  validateFeedbackBranchName,
+  validateFeedbackKey,
+  validateFeedbackPrUrl,
   validateListAttachedVideos,
   validateListCity,
   validateListExportFormat,
@@ -238,6 +241,21 @@ import {
   planStorageOwnershipTransition,
   writeAccountScopedStorage
 } from "../src/lib/storage-ownership.ts";
+import {
+  buildFeedbackMarkdown,
+  detectInAppBrowser,
+  isValidFeedbackBranchName,
+  isValidFeedbackKey,
+  isValidFeedbackPrUrl,
+  sanitizeForPublicPr
+} from "../src/lib/feedback.ts";
+import { signWebhookPayload } from "../src/lib/feedback-server.ts";
+import {
+  classifyExitOutcome,
+  classifyReturnGapBucket,
+  normalizeReferrerHost,
+  readOrAdvanceVisitHistory
+} from "../src/lib/telemetry.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -7168,4 +7186,197 @@ test("Codex review media hardenings: thumbnail parity/canonicalization, TikTok e
 
   assert.match(sheetSrc, /cacheControl\.includes\("no-store"\)/);
   assert.match(sheetSrc, /if\s*\(!hasTransientStatus\)\s*\{\s*autoFetchedVenues\.add\(cacheKey\)/);
+});
+
+test("feedback pipeline sanitization, PR URL/branch validation, webhook HMAC, and in-app browser detection", () => {
+  // 1. Public PR sanitization strips HTML, emails, tokens, markdown images, @mentions, and auto-closing keywords
+  const dirty =
+    "Check <script>alert(1)</script> email alice@example.com token ghp_1234567890abcdef sk_live_1234567890abcdef eyJhbGciOiJIUzI1NiJ9.payload123456.sig ![x](https://evil.test/p.png) @octocat fixes #42";
+  const cleaned = sanitizeForPublicPr(dirty);
+  assert.equal(cleaned.includes("<script>"), false);
+  assert.equal(cleaned.includes("alice@example.com"), false);
+  assert.equal(cleaned.includes("[redacted-email]"), true);
+  assert.equal(cleaned.includes("ghp_1234567890abcdef"), false);
+  assert.equal(cleaned.includes("sk_live_1234567890abcdef"), false);
+  assert.equal(cleaned.includes("eyJhbGciOiJIUzI1NiJ9"), false);
+  assert.equal(cleaned.includes("[redacted-token]"), true);
+  assert.equal(cleaned.includes("![x]"), false);
+  assert.equal(cleaned.includes("[image omitted]"), true);
+  assert.equal(cleaned.includes("`@octocat`"), true);
+  assert.equal(cleaned.includes("fixes `#42`"), true);
+
+  // 2. Strict PR URL, branch, and key validators (client + Convex parity)
+  assert.equal(isValidFeedbackKey("fb-20261207-a1b2c3d4"), true);
+  assert.equal(validateFeedbackKey("fb-20261207-a1b2c3d4"), "fb-20261207-a1b2c3d4");
+  assert.equal(isValidFeedbackKey("../etc/passwd"), false);
+  assert.throws(() => validateFeedbackKey("bad-key"), /Invalid feedback key/i);
+
+  assert.equal(isValidFeedbackBranchName("feedback/fb-20261207-a1b2c3d4"), true);
+  assert.equal(
+    validateFeedbackBranchName("feedback/fb-20261207-a1b2c3d4"),
+    "feedback/fb-20261207-a1b2c3d4"
+  );
+  assert.equal(isValidFeedbackBranchName("main"), false);
+  assert.throws(() => validateFeedbackBranchName("feedback/../main"), /Invalid feedback branch/i);
+
+  assert.equal(
+    isValidFeedbackPrUrl("https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"),
+    true
+  );
+  assert.equal(
+    validateFeedbackPrUrl("https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"),
+    "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"
+  );
+  for (const badUrl of [
+    "https://github.com/evil/repo/pull/1",
+    "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99?x=1",
+    "https://github.com/SassDude/neurips-2026-sydney-food-map/issues/99",
+    "http://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"
+  ]) {
+    assert.equal(isValidFeedbackPrUrl(badUrl), false, `Expected rejection for ${badUrl}`);
+    assert.throws(() => validateFeedbackPrUrl(badUrl), /Invalid feedback PR URL/i);
+  }
+
+  // 3. HMAC webhook signature format
+  const sig = signWebhookPayload("super-secret", '{"feedbackKey":"fb-20261207-a1b2c3d4"}');
+  assert.match(sig, /^sha256=[0-9a-f]{64}$/);
+
+  // 4. In-app browser detection
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Twitter for iPhone"),
+    "twitter"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Instagram 312.0"),
+    "instagram"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14) BytedanceWebview/d8a21c6 TikTok"),
+    "tiktok"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1"),
+    "none"
+  );
+
+  // 5. Markdown artifact never leaks private contact & includes untrusted-data framing
+  const md = buildFeedbackMarkdown({
+    feedbackKey: "fb-20261207-a1b2c3d4",
+    category: "bug",
+    rating: 4,
+    title: "Google button issue @team",
+    details: "Saw error with secret ghp_1234567890abcdef and mail me@example.com",
+    city: "sydney",
+    activeTab: "timeline",
+    viewport: "mobile",
+    inAppBrowser: "twitter",
+    submittedAtIso: "2026-12-07T08:45:00.000Z"
+  });
+  assert.match(md, /Untrusted user feedback submission/i);
+  assert.equal(md.includes("ghp_1234567890abcdef"), false);
+  assert.equal(md.includes("me@example.com"), false);
+  assert.equal(md.includes("`@team`"), true);
+
+  // 6. Verify /api/feedback route & Convex listPendingFeedback never leak privateContact
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const feedbackRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "feedback", "route.ts"),
+    "utf8"
+  );
+  assert.match(feedbackRouteSrc, /export const runtime = "nodejs"/);
+  assert.match(feedbackRouteSrc, /checkRateLimitDistributed\(/);
+  assert.match(feedbackRouteSrc, /readRequestTextBounded\(/);
+
+  const venuesConvexSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const pendingFnMatch = venuesConvexSrc.match(
+    /export const listPendingFeedback[\s\S]*?export const updateFeedbackPipelineState/
+  );
+  assert.ok(pendingFnMatch, "listPendingFeedback must exist in convex/venues.ts");
+  assert.equal(
+    pendingFnMatch[0].includes("privateContact"),
+    false,
+    "listPendingFeedback must never return privateContact"
+  );
+  assert.equal(
+    pendingFnMatch[0].includes("attachTokenHash"),
+    false,
+    "listPendingFeedback must never return attachTokenHash"
+  );
+});
+
+test("retention telemetry classifier, visit cohort gaps, referrer sanitizer, and /api/telemetry bounds", () => {
+  // 1. All 7 exit outcomes classify deterministically
+  const base = {
+    hasOutbound: false,
+    hasEngagedSave: false,
+    authOpened: false,
+    authCompleted: false,
+    zeroResultHits: 0,
+    venuesOpenedCount: 0,
+    actionsCount: 0,
+    dwellSec: 20,
+    maxScrollPct: 25
+  };
+  assert.equal(classifyExitOutcome({ ...base, hasOutbound: true, authOpened: true }), "happy_outbound");
+  assert.equal(classifyExitOutcome({ ...base, hasEngagedSave: true }), "engaged_saved");
+  assert.equal(classifyExitOutcome({ ...base, authOpened: true, authCompleted: false }), "auth_abandoned");
+  assert.equal(classifyExitOutcome({ ...base, zeroResultHits: 1, venuesOpenedCount: 0 }), "zero_results_exit");
+  assert.equal(classifyExitOutcome({ ...base, dwellSec: 5, actionsCount: 0, maxScrollPct: 0 }), "instant_bounce");
+  assert.equal(classifyExitOutcome({ ...base, dwellSec: 15, actionsCount: 1, venuesOpenedCount: 0 }), "quick_exit");
+  assert.equal(classifyExitOutcome({ ...base, dwellSec: 45, venuesOpenedCount: 2, actionsCount: 2 }), "browsed_no_action");
+
+  // 2. Return gap buckets & visit history progression (zero PII)
+  const t0 = Date.UTC(2026, 11, 7, 1, 0, 0);
+  assert.equal(classifyReturnGapBucket(null, t0), "first");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 25 * 60_000), "<1h");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 3 * 3_600_000), "1-6h");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 12 * 3_600_000), "6-24h");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 36 * 3_600_000), "1-3d");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 96 * 3_600_000), "3d+");
+
+  const memStore = new Map();
+  const fakeStorage = {
+    getItem: (k) => memStore.get(k) ?? null,
+    setItem: (k, v) => memStore.set(k, String(v))
+  };
+  const v1 = readOrAdvanceVisitHistory(t0, fakeStorage);
+  assert.equal(v1.visitNumber, 1);
+  assert.equal(v1.daysSinceFirst, 0);
+  assert.equal(v1.returnGapBucket, "first");
+
+  const vSameWin = readOrAdvanceVisitHistory(t0 + 5 * 60_000, fakeStorage);
+  assert.equal(vSameWin.visitNumber, 1);
+
+  const vNextDay = readOrAdvanceVisitHistory(t0 + 26 * 3_600_000, fakeStorage);
+  assert.equal(vNextDay.visitNumber, 2);
+  assert.equal(vNextDay.daysSinceFirst, 1);
+  assert.equal(vNextDay.returnGapBucket, "1-3d");
+
+  // 3. Referrer normalization strips path/query/self-referrals
+  assert.equal(normalizeReferrerHost(""), "direct");
+  assert.equal(normalizeReferrerHost("https://wheresgood.food/melbourne?tab=map"), "direct");
+  assert.equal(normalizeReferrerHost("https://www.wheresgood.bar/"), "direct");
+  assert.equal(normalizeReferrerHost("https://t.co/abc123?foo=bar"), "t.co");
+  assert.equal(normalizeReferrerHost("https://www.google.com/search?q=sydney"), "google.com");
+
+  // 4. /api/telemetry route & Convex retention summary bounds
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const telemetryRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "telemetry", "route.ts"),
+    "utf8"
+  );
+  assert.match(telemetryRouteSrc, /export const runtime = "nodejs"/);
+  assert.match(telemetryRouteSrc, /readRequestTextBounded\(request,\s*MAX_BODY_BYTES\)/);
+  assert.match(telemetryRouteSrc, /checkRateLimitDistributed\(/);
+  assert.match(telemetryRouteSrc, /isAllowedAppOrigin\(request\)/);
+
+  const venuesConvexSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  assert.match(venuesConvexSrc, /export const upsertSessionSummary = mutation\(/);
+  assert.match(venuesConvexSrc, /getRetentionReport = internalQuery\([\s\S]*?\.take\(1000\)/);
 });
