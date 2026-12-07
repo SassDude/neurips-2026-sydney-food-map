@@ -65,6 +65,13 @@ export function formatAuthError(err: unknown, mode: AuthModalMode): string {
   if (/Request timed out|timed out/i.test(cleaned)) {
     return "Connection timed out. Please check your connection and try again.";
   }
+  if (
+    /Failed to fetch|NetworkError|Load failed|network request failed|AbortError/i.test(
+      cleaned
+    )
+  ) {
+    return "Network error — please check your connection and try again.";
+  }
   if (/Invalid auth flow/i.test(cleaned)) {
     return "Invalid sign-in request. Please refresh and try again.";
   }

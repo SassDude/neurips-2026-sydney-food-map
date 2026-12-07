@@ -13,6 +13,11 @@ import { getCityOpenStatus } from "@/lib/hours";
 import { buildAllVenuePlatformUrls } from "@/lib/integrations";
 import { buildDirectDirectionsUrl, buildExactGoogleMapsUrl, buildNativeInstagramUrl, buildTikTokDirectTagUrl } from "@/lib/referrals";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
+import {
+  ACCOUNT_SCOPED_STORAGE_KEYS,
+  purgeAccountScopedStorage,
+  writeAccountScopedStorage
+} from "@/lib/storage-ownership";
 import type { UserProfile, Venue } from "@/lib/types";
 import { BrandLogo } from "./BrandLogo";
 import type { CommunityVenueRow, PasswordAuthArgs } from "./ConvexBridge";
@@ -70,20 +75,7 @@ interface ShareConvexBridge {
   onSignOut: () => Promise<boolean>;
 }
 
-const SHARE_RESET_STORAGE_KEYS = [
-  "wg_saved",
-  "wg_tried",
-  "wg_lists",
-  "wg_votes",
-  "wg_calendar",
-  "wg_refs",
-  "wg_rsvps",
-  "wg_user",
-  "wg_verifications_v1",
-  "wg_ux_pulse_v1",
-  "wg_imported_media",
-  "wg_storage_owner"
-] as const;
+const SHARE_RESET_STORAGE_KEYS = ACCOUNT_SCOPED_STORAGE_KEYS;
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
@@ -108,17 +100,23 @@ function safeReadSavedLocal(): string[] {
   }
 }
 
-function safeWriteSavedLocal(ids: Set<string>, ownerId = "local") {
+function safeWriteSavedLocal(
+  ids: Set<string>,
+  ownerId = "local",
+  isLive = false,
+  authResolved = true
+) {
   if (typeof window === "undefined") return;
   try {
-    const storedOwner = window.localStorage.getItem("wg_storage_owner");
-    if (storedOwner && storedOwner !== ownerId) {
-      for (const k of SHARE_RESET_STORAGE_KEYS) {
-        window.localStorage.removeItem(k);
-      }
-    }
-    window.localStorage.setItem("wg_saved", JSON.stringify(Array.from(ids)));
-    window.localStorage.setItem("wg_storage_owner", ownerId);
+    writeAccountScopedStorage({
+      storage: window.localStorage,
+      keys: SHARE_RESET_STORAGE_KEYS,
+      key: "wg_saved",
+      value: Array.from(ids),
+      isLive,
+      authResolved,
+      userId: ownerId === "local" ? null : ownerId
+    });
   } catch {
     // Ignore storage errors
   }
@@ -333,13 +331,7 @@ function ShareReceiverView({
   const clearedForUserIdRef = useRef<string | null>(null);
 
   const clearShareStorageOnly = useCallback(() => {
-    for (const k of SHARE_RESET_STORAGE_KEYS) {
-      try {
-        window.localStorage.removeItem(k);
-      } catch {
-        // Ignore
-      }
-    }
+    purgeAccountScopedStorage(window.localStorage, SHARE_RESET_STORAGE_KEYS);
   }, []);
 
   const clearShareSessionAndStorage = useCallback(() => {
@@ -397,11 +389,21 @@ function ShareReceiverView({
       clearedForUserIdRef.current = null;
       try {
         const owner = window.localStorage.getItem("wg_storage_owner");
-        if (owner && owner !== curId) {
+        const hasUnownedKeys =
+          owner === null &&
+          SHARE_RESET_STORAGE_KEYS.some(
+            (k) => window.localStorage.getItem(k) !== null
+          );
+        if ((owner && owner !== curId) || hasUnownedKeys) {
           clearShareStorageOnly();
           setLocalUser(null);
           setLocalSavedIds(new Set());
-          if (!(owner === "local" && pendingCloudSyncRef.current !== null)) {
+          if (
+            !(
+              (owner === "local" || owner === null) &&
+              pendingCloudSyncRef.current !== null
+            )
+          ) {
             setSavedCard(null);
             pendingCloudSyncRef.current = null;
           }
@@ -410,7 +412,7 @@ function ShareReceiverView({
       } catch {
         // Ignore storage errors
       }
-    } else if (convex?.isLive && convex.authResolved) {
+    } else if (!convex?.isLive || convex.authResolved) {
       try {
         const owner = window.localStorage.getItem("wg_storage_owner");
         if (owner && owner !== "local") {
@@ -457,6 +459,22 @@ function ShareReceiverView({
   }, [convex?.isLive, convex?.authResolved]);
 
   const user = convex?.isLive ? convex.user : localUser;
+  const handleCloseAuth = useCallback(() => setAuthOpen(false), []);
+  const wasAnonymousAuthOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (!authOpen) {
+      wasAnonymousAuthOpenRef.current = false;
+      return;
+    }
+    if (!user) {
+      wasAnonymousAuthOpenRef.current = true;
+    } else if (wasAnonymousAuthOpenRef.current) {
+      wasAnonymousAuthOpenRef.current = false;
+      setAuthOpen(false);
+    }
+  }, [authOpen, user]);
+
   const savedIds = useMemo(
     () =>
       convex?.isLive && convex.user
@@ -510,9 +528,17 @@ function ShareReceiverView({
           const next = new Set(localSavedIds);
           next.add(venue.id);
           setLocalSavedIds(next);
-          safeWriteSavedLocal(next, "local");
+          safeWriteSavedLocal(
+            next,
+            "local",
+            Boolean(convex?.isLive),
+            convex ? Boolean(convex.authResolved) : true
+          );
           if (embed.tiktok || embed.reel || embed.youtube) {
-            appendLocalImportedMedia(venue.id, embed, "local");
+            appendLocalImportedMedia(venue.id, embed, "local", {
+              isLive: Boolean(convex?.isLive),
+              authResolved: convex ? Boolean(convex.authResolved) : true
+            });
           }
           pendingCloudSyncRef.current = { venueId: venue.id, embed, meta };
           setMatchedPreview(null);
@@ -686,7 +712,12 @@ function ShareReceiverView({
         const next = new Set(localSavedIds);
         next.delete(venue.id);
         setLocalSavedIds(next);
-        safeWriteSavedLocal(next, "local");
+        safeWriteSavedLocal(
+          next,
+          "local",
+          Boolean(convex?.isLive),
+          convex ? Boolean(convex.authResolved) : true
+        );
       }
     }
     pendingCloudSyncRef.current = null;
@@ -704,7 +735,12 @@ function ShareReceiverView({
         const next = new Set(localSavedIds);
         next.delete(savedCard.venue.id);
         setLocalSavedIds(next);
-        safeWriteSavedLocal(next, "local");
+        safeWriteSavedLocal(
+          next,
+          "local",
+          Boolean(convex?.isLive),
+          convex ? Boolean(convex.authResolved) : true
+        );
       }
     }
     const embed = parsedData
@@ -1140,7 +1176,7 @@ function ShareReceiverView({
       <AuthModal
         key={`share-auth-${sessionResetKey}`}
         open={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={handleCloseAuth}
         user={user}
         googleAuthEnabled={convex?.googleAuthEnabled}
         onGoogleSignIn={convex?.onGoogleSignIn}
@@ -1148,8 +1184,15 @@ function ShareReceiverView({
         onLocalSignIn={(profile) => {
           setLocalUser(profile);
           try {
-            window.localStorage.setItem("wg_user", JSON.stringify(profile));
-            window.localStorage.setItem("wg_storage_owner", "local");
+            writeAccountScopedStorage({
+              storage: window.localStorage,
+              keys: SHARE_RESET_STORAGE_KEYS,
+              key: "wg_user",
+              value: profile,
+              isLive: false,
+              authResolved: true,
+              userId: null
+            });
           } catch {
             // Ignore
           }
@@ -1206,6 +1249,7 @@ function ShareConvexConnected(props: {
   const [signingOut, setSigningOut] = useState(false);
   const [locallySignedOut, setLocallySignedOut] = useState(false);
   const signOutInFlightRef = useRef<Promise<boolean> | null>(null);
+  const authEpochRef = useRef(0);
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
   const [liveSydneyCommunityVenues, setLiveSydneyCommunityVenues] = useState<
     CommunityVenueRow[]
@@ -1298,11 +1342,18 @@ function ShareConvexConnected(props: {
       await submitCommunityVenueMut(spot);
     },
     onGoogleSignIn: async () => {
-      setLocallySignedOut(false);
-      await signIn("google");
+      authEpochRef.current += 1;
+      signOutInFlightRef.current = null;
+      setSigningOut(false);
+      const res = await signIn("google");
+      if (res?.signingIn) {
+        setLocallySignedOut(false);
+      }
     },
     onPasswordAuth: async (args) => {
-      setLocallySignedOut(false);
+      authEpochRef.current += 1;
+      signOutInFlightRef.current = null;
+      setSigningOut(false);
       const normalizedEmail = args.email.trim().toLowerCase();
       let payload: Record<string, string>;
       if (args.flow === "signUp") {
@@ -1340,28 +1391,42 @@ function ShareConvexConnected(props: {
         };
       }
       const res = await signIn("password", payload);
-      return { signingIn: Boolean(res?.signingIn) };
+      const signingIn = Boolean(res?.signingIn);
+      if (signingIn) {
+        setLocallySignedOut(false);
+      }
+      return { signingIn };
     },
     onSignOut: async () => {
       if (signOutInFlightRef.current) {
         return await signOutInFlightRef.current;
       }
+      const signOutEpoch = ++authEpochRef.current;
       setSigningOut(true);
-      const task = (async () => {
+      let task!: Promise<boolean>;
+      task = (async () => {
         try {
           const result = await performConvexSignOut({
             revokeServerSession: () => revokeSessionMut({}),
             clientSignOut: () => signOut(),
             clearClientAuth: () => convexClient.clearAuth(),
-            storageNamespace: convexClient.url
+            storageNamespace: convexClient.url,
+            shouldSkipLocalCleanup: () => authEpochRef.current !== signOutEpoch
           });
-          if (!result.localSignOutCompleted) {
+          if (
+            !result.localSignOutCompleted &&
+            authEpochRef.current === signOutEpoch
+          ) {
             setLocallySignedOut(true);
           }
           return result.revokedServer;
         } finally {
-          setSigningOut(false);
-          signOutInFlightRef.current = null;
+          if (authEpochRef.current === signOutEpoch) {
+            setSigningOut(false);
+          }
+          if (signOutInFlightRef.current === task) {
+            signOutInFlightRef.current = null;
+          }
         }
       })();
       signOutInFlightRef.current = task;

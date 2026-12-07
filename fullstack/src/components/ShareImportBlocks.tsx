@@ -2,6 +2,11 @@
 
 import React, { useMemo, useState } from "react";
 import type { CitySlug } from "@/lib/cities";
+import {
+  ACCOUNT_SCOPED_STORAGE_KEYS,
+  purgeAccountScopedStorage,
+  writeAccountScopedStorage
+} from "@/lib/storage-ownership";
 import type {
   Venue,
   VenueInstagramReel,
@@ -80,7 +85,11 @@ export function readLocalImportedMedia(
   try {
     if (expectedOwnerId !== undefined) {
       const storedOwner = window.localStorage.getItem("wg_storage_owner");
-      if (storedOwner && storedOwner !== expectedOwnerId) {
+      const ownerMatches =
+        (expectedOwnerId === "local" &&
+          (!storedOwner || storedOwner === "local")) ||
+        storedOwner === expectedOwnerId;
+      if (!ownerMatches) {
         return {};
       }
     }
@@ -98,16 +107,28 @@ export function readLocalImportedMedia(
 export function appendLocalImportedMedia(
   venueId: string,
   embed: ShareMediaEmbed,
-  ownerId = "local"
+  ownerId = "local",
+  storageContext?: { isLive: boolean; authResolved: boolean }
 ): ImportedVenueMediaMap {
+  const isLive = storageContext?.isLive ?? false;
+  const authResolved = storageContext?.authResolved ?? true;
+  if (isLive && !authResolved) {
+    return readLocalImportedMedia(ownerId);
+  }
   let existing: ImportedVenueMediaMap = {};
   if (typeof window !== "undefined") {
     try {
       const storedOwner = window.localStorage.getItem("wg_storage_owner");
-      if (!storedOwner || storedOwner === ownerId) {
-        existing = readLocalImportedMedia();
+      const ownerMatches =
+        (ownerId === "local" && (!storedOwner || storedOwner === "local")) ||
+        storedOwner === ownerId;
+      if (ownerMatches) {
+        existing = readLocalImportedMedia(ownerId);
       } else {
-        window.localStorage.removeItem(IMPORTED_MEDIA_STORAGE_KEY);
+        purgeAccountScopedStorage(
+          window.localStorage,
+          ACCOUNT_SCOPED_STORAGE_KEYS
+        );
       }
     } catch {
       existing = {};
@@ -150,11 +171,15 @@ export function appendLocalImportedMedia(
 
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(
-        IMPORTED_MEDIA_STORAGE_KEY,
-        JSON.stringify(nextMap)
-      );
-      window.localStorage.setItem("wg_storage_owner", ownerId);
+      writeAccountScopedStorage({
+        storage: window.localStorage,
+        keys: ACCOUNT_SCOPED_STORAGE_KEYS,
+        key: IMPORTED_MEDIA_STORAGE_KEY,
+        value: nextMap,
+        isLive,
+        authResolved,
+        userId: ownerId === "local" ? null : ownerId
+      });
     } catch {
       // Ignore storage quota errors
     }

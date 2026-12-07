@@ -85,12 +85,14 @@ export function isValidFeedbackRepo(raw: string): boolean {
 export function detectInAppBrowser(ua: string): InAppBrowserKind {
   const s = typeof ua === "string" ? ua : "";
   if (!s) return "none";
-  if (/Twitter|X-Client/i.test(s)) return "twitter";
+  if (/Twitter|X-Client|TwitterAndroid/i.test(s)) return "twitter";
   if (/Instagram/i.test(s)) return "instagram";
   if (/Musical_ly|BytedanceWebview|TikTok/i.test(s)) return "tiktok";
   if (/FBAN|FBAV|FB_IAB/i.test(s)) return "facebook";
   if (/LinkedInApp/i.test(s)) return "linkedin";
-  if (/MicroMessenger|Line\/|Snapchat|Pinterest/i.test(s)) return "other_inapp";
+  if (/MicroMessenger|Line\/|Snapchat|Pinterest|;\s*wv\)|WebView/i.test(s)) {
+    return "other_inapp";
+  }
   return "none";
 }
 

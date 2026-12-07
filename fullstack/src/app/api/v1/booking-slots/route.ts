@@ -9,7 +9,7 @@ import {
   fetchCityTonightAvailability,
   fetchVenueBookingSlots
 } from "@/lib/booking-availability";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +47,11 @@ export async function OPTIONS() {
 
 export async function GET(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`api-v1-booking-slots:${clientIp}`, 60, 60_000);
+  const rl = await checkRateLimitDistributed(
+    `api-v1-booking-slots:${clientIp}`,
+    30,
+    60_000
+  );
   if (!rl.allowed) {
     return jsonApiResponse(
       { error: "Rate limit exceeded. Try again shortly." },

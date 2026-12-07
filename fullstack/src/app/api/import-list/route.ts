@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { normalizeCitySlug, type CitySlug } from "@/lib/cities";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import {
   readRequestTextBounded,
   readStreamTextBounded,
   safeFetchPublicText
 } from "@/lib/ssrf";
-import { isAllowedTikTokThumbnailUrl } from "@/lib/url-safety";
+import {
+  isAllowedGoogleMapsRedirectHost,
+  isAllowedTikTokRedirectHost,
+  sanitizeTikTokThumbnailUrl
+} from "@/lib/url-safety";
 import { loadAtlasData } from "@/lib/venues-data";
 import {
   MAX_IMPORT_ITEMS,
@@ -214,7 +218,8 @@ async function geocodeCityPlace(
   city: CitySlug,
   name: string,
   address?: string,
-  neighborhood?: string
+  neighborhood?: string,
+  deadlineMs?: number
 ): Promise<GeocodeResult | null> {
   const geoCfg = CITY_GEOCODE_CONFIG[city];
   const q = [name.trim(), address?.trim() || neighborhood?.trim(), geoCfg.suffix]
@@ -226,11 +231,17 @@ async function geocodeCityPlace(
   const cached = getBoundedCache(photonCache, key);
   if (cached !== undefined) return cached;
 
+  const remainingMs = deadlineMs ? deadlineMs - Date.now() : 6000;
+  if (remainingMs <= 300) return null;
+
   let result: GeocodeResult | null = null;
   try {
     const resp = await fetch(
       `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${geoCfg.biasLat}&lon=${geoCfg.biasLon}&limit=1`,
-      { signal: AbortSignal.timeout(6000) }
+      {
+        redirect: "error",
+        signal: AbortSignal.timeout(Math.min(6000, remainingMs))
+      }
     );
     if (resp.ok) {
       const text = await readStreamTextBounded(resp, MAX_UPSTREAM_JSON_BYTES);
@@ -474,7 +485,7 @@ function extractTikTokCollectionItemsFromHtml(
 
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`import-list:${clientIp}`, 20, 60_000);
+  const rl = await checkRateLimitDistributed(`import-list:${clientIp}`, 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many list import requests. Try again shortly." },
@@ -510,12 +521,29 @@ export async function POST(request: Request) {
   const city = normalizeCitySlug(parsedReq.data.city);
   const { venues } = loadAtlasData(city);
   const warnings: string[] = [];
+  const requestDeadline = Date.now() + 15_000;
+  const remainingBudgetMs = (capMs: number) =>
+    Math.max(0, Math.min(capMs, requestDeadline - Date.now()));
 
   if (parsedReq.data.mode === "geocode_batch") {
     const pairs = await mapWithConcurrency(
       parsedReq.data.places,
       3,
-      async (p) => [p.tempId, await geocodeCityPlace(city, p.name, p.address, p.neighborhood)] as const
+      async (p) => {
+        if (remainingBudgetMs(1000) <= 500) {
+          return [p.tempId, null] as const;
+        }
+        return [
+          p.tempId,
+          await geocodeCityPlace(
+            city,
+            p.name,
+            p.address,
+            p.neighborhood,
+            requestDeadline
+          )
+        ] as const;
+      }
     );
     const results: Record<string, GeocodeResult | null> = {};
     for (const [id, res] of pairs) {
@@ -529,6 +557,10 @@ export async function POST(request: Request) {
     let suggestedTitle: string | undefined;
 
     for (let i = 0; i < parsedReq.data.urls.length; i += 1) {
+      if (remainingBudgetMs(1000) <= 500) {
+        warnings.push("Import timed out before processing all Google Maps links.");
+        break;
+      }
       const rawUrl = parsedReq.data.urls[i];
       let active = parseGoogleMapsUrl(rawUrl);
       if (!active) {
@@ -538,12 +570,18 @@ export async function POST(request: Request) {
 
       let prefetchedHtml: string | undefined;
       if (active.kind === "short_link") {
+        const stepTimeout = remainingBudgetMs(8000);
+        if (stepTimeout <= 500) {
+          warnings.push("Import timed out before resolving remaining Google Maps links.");
+          break;
+        }
         try {
           const resp = await safeFetchPublicText(active.normalizedUrl, {
-            timeoutMs: 8000,
+            timeoutMs: stepTimeout,
             maxBytes: 1_200_000,
             maxRedirects: 5,
-            userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)"
+            userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)",
+            allowedHostCheck: isAllowedGoogleMapsRedirectHost
           });
           const resolved = parseGoogleMapsUrl(resp.finalUrl);
           if (!resolved) {
@@ -561,12 +599,18 @@ export async function POST(request: Request) {
       }
 
       if (active.kind === "mymaps") {
+        const stepTimeout = remainingBudgetMs(8000);
+        if (stepTimeout <= 500) {
+          warnings.push("Import timed out before fetching remaining Google My Maps links.");
+          break;
+        }
         try {
           const kmlResp = await safeFetchPublicText(active.kmlUrl, {
-            timeoutMs: 8000,
+            timeoutMs: stepTimeout,
             maxBytes: 1_500_000,
             maxRedirects: 3,
-            userAgent: "WheresGoodListImporter/1.0"
+            userAgent: "WheresGoodListImporter/1.0",
+            allowedHostCheck: isAllowedGoogleMapsRedirectHost
           });
           if (kmlResp.status >= 200 && kmlResp.status < 300) {
             const kmlBundle = parseKmlImport(kmlResp.text);
@@ -588,13 +632,14 @@ export async function POST(request: Request) {
 
       if (active.kind === "shared_list") {
         let html = prefetchedHtml;
-        if (!html) {
+        if (!html && remainingBudgetMs(1000) > 500) {
           try {
             const listResp = await safeFetchPublicText(active.normalizedUrl, {
-              timeoutMs: 8000,
+              timeoutMs: remainingBudgetMs(8000),
               maxBytes: 1_200_000,
               maxRedirects: 3,
-              userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)"
+              userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)",
+              allowedHostCheck: isAllowedGoogleMapsRedirectHost
             });
             if (parseGoogleMapsUrl(listResp.finalUrl)) {
               html = listResp.text;
@@ -609,21 +654,24 @@ export async function POST(request: Request) {
         }
 
         let foundListPlaces: ParsedImportPlace[] = [];
-        try {
-          const entityUrl = `https://www.google.com/maps/preview/entitylist/getlist?authuser=0&hl=en&gl=au&pb=!1m1!1s${encodeURIComponent(active.listId)}!2e2!3e2!4i500!16b1`;
-          const entityResp = await safeFetchPublicText(entityUrl, {
-            timeoutMs: 8000,
-            maxBytes: 1_200_000,
-            maxRedirects: 2,
-            userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)"
-          });
-          if (entityResp.status >= 200 && entityResp.status < 300) {
-            const parsedList = extractPlacesFromGoogleEntityListPayload(entityResp.text);
-            if (parsedList.title && !suggestedTitle) suggestedTitle = parsedList.title;
-            foundListPlaces = parsedList.places;
+        if (remainingBudgetMs(1000) > 500) {
+          try {
+            const entityUrl = `https://www.google.com/maps/preview/entitylist/getlist?authuser=0&hl=en&gl=au&pb=!1m1!1s${encodeURIComponent(active.listId)}!2e2!3e2!4i500!16b1`;
+            const entityResp = await safeFetchPublicText(entityUrl, {
+              timeoutMs: remainingBudgetMs(8000),
+              maxBytes: 1_200_000,
+              maxRedirects: 2,
+              userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)",
+              allowedHostCheck: isAllowedGoogleMapsRedirectHost
+            });
+            if (entityResp.status >= 200 && entityResp.status < 300) {
+              const parsedList = extractPlacesFromGoogleEntityListPayload(entityResp.text);
+              if (parsedList.title && !suggestedTitle) suggestedTitle = parsedList.title;
+              foundListPlaces = parsedList.places;
+            }
+          } catch {
+            // Shared list endpoint unavailable or gated
           }
-        } catch {
-          // Shared list endpoint unavailable or gated
         }
 
         if (foundListPlaces.length > 0) {
@@ -646,13 +694,14 @@ export async function POST(request: Request) {
       let coords = active.coords;
       if (!placeName) {
         let html = prefetchedHtml;
-        if (!html) {
+        if (!html && remainingBudgetMs(1000) > 500) {
           try {
             const placeResp = await safeFetchPublicText(active.normalizedUrl, {
-              timeoutMs: 7000,
+              timeoutMs: remainingBudgetMs(7000),
               maxBytes: 1_000_000,
               maxRedirects: 3,
-              userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)"
+              userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)",
+              allowedHostCheck: isAllowedGoogleMapsRedirectHost
             });
             if (parseGoogleMapsUrl(placeResp.finalUrl)) {
               html = placeResp.text;
@@ -718,12 +767,17 @@ export async function POST(request: Request) {
           warnings.push("You can resolve up to 3 TikTok collection URLs per import.");
           continue;
         }
+        if (remainingBudgetMs(1000) <= 500) {
+          warnings.push("Import timed out before fetching remaining TikTok collections.");
+          break;
+        }
         try {
           const colResp = await safeFetchPublicText(parsed.normalizedUrl, {
-            timeoutMs: 8000,
+            timeoutMs: remainingBudgetMs(8000),
             maxBytes: 1_500_000,
             maxRedirects: 4,
-            userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)"
+            userAgent: "Mozilla/5.0 (compatible; WheresGoodListImporter/1.0)",
+            allowedHostCheck: isAllowedTikTokRedirectHost
           });
           if (!parseTikTokImportUrl(colResp.finalUrl)) {
             warnings.push("Collection link redirected outside TikTok.");
@@ -773,44 +827,46 @@ export async function POST(request: Request) {
         let meta = getBoundedCache(tiktokOembedCache, item.targetUrl);
         if (!meta) {
           meta = {};
-          try {
-            const resp = await fetch(
-              `https://www.tiktok.com/oembed?url=${encodeURIComponent(item.targetUrl)}`,
-              {
-                headers: { "User-Agent": "SydneyTableBot/1.0" },
-                signal: AbortSignal.timeout(8000)
+          const stepTimeout = remainingBudgetMs(8000);
+          if (stepTimeout > 300) {
+            try {
+              const resp = await fetch(
+                `https://www.tiktok.com/oembed?url=${encodeURIComponent(item.targetUrl)}`,
+                {
+                  headers: { "User-Agent": "SydneyTableBot/1.0" },
+                  redirect: "error",
+                  signal: AbortSignal.timeout(stepTimeout)
+                }
+              );
+              if (resp.ok) {
+                const text = await readStreamTextBounded(resp, MAX_UPSTREAM_JSON_BYTES);
+                const data = JSON.parse(text) as {
+                  title?: string;
+                  author_name?: string;
+                  thumbnail_url?: string;
+                  embed_product_id?: string;
+                };
+                const validProductId =
+                  typeof data.embed_product_id === "string" &&
+                  /^\d{10,24}$/.test(data.embed_product_id)
+                    ? data.embed_product_id
+                    : undefined;
+                const validThumb = sanitizeTikTokThumbnailUrl(data.thumbnail_url);
+                meta = {
+                  caption:
+                    typeof data.title === "string" ? data.title.slice(0, 300) : undefined,
+                  authorName:
+                    typeof data.author_name === "string"
+                      ? data.author_name.slice(0, 80)
+                      : undefined,
+                  thumbnailUrl: validThumb,
+                  videoId: validProductId || item.videoId
+                };
+                setBoundedCache(tiktokOembedCache, item.targetUrl, meta);
               }
-            );
-            if (resp.ok) {
-              const text = await readStreamTextBounded(resp, MAX_UPSTREAM_JSON_BYTES);
-              const data = JSON.parse(text) as {
-                title?: string;
-                author_name?: string;
-                thumbnail_url?: string;
-                embed_product_id?: string;
-              };
-              const validProductId =
-                typeof data.embed_product_id === "string" &&
-                /^\d{10,24}$/.test(data.embed_product_id)
-                  ? data.embed_product_id
-                  : undefined;
-              const validThumb = isAllowedTikTokThumbnailUrl(data.thumbnail_url)
-                ? data.thumbnail_url
-                : undefined;
-              meta = {
-                caption:
-                  typeof data.title === "string" ? data.title.slice(0, 300) : undefined,
-                authorName:
-                  typeof data.author_name === "string"
-                    ? data.author_name.slice(0, 80)
-                    : undefined,
-                thumbnailUrl: validThumb,
-                videoId: validProductId || item.videoId
-              };
-              setBoundedCache(tiktokOembedCache, item.targetUrl, meta);
+            } catch {
+              // Non-fatal TikTok oEmbed fallback
             }
-          } catch {
-            // Non-fatal TikTok oEmbed fallback
           }
         }
         return { item, meta };
@@ -906,39 +962,45 @@ export async function POST(request: Request) {
         let meta = getBoundedCache(youtubeOembedCache, item.targetUrl);
         if (!meta) {
           meta = {};
-          try {
-            const resp = await fetch(
-              `https://www.youtube.com/oembed?url=${encodeURIComponent(item.targetUrl)}&format=json`,
-              { signal: AbortSignal.timeout(6000) }
-            );
-            if (resp.ok) {
-              const text = await readStreamTextBounded(resp, MAX_UPSTREAM_JSON_BYTES);
-              const data = JSON.parse(text) as {
-                title?: string;
-                author_name?: string;
-                width?: number;
-                height?: number;
-              };
-              const caption =
-                typeof data.title === "string" ? data.title.slice(0, 300) : undefined;
-              const portrait =
-                Number(data.height) > 0 &&
-                Number(data.width) > 0 &&
-                Number(data.height) > Number(data.width);
-              meta = {
-                caption,
-                authorName:
-                  typeof data.author_name === "string"
-                    ? data.author_name.slice(0, 80)
-                    : undefined,
-                isShort: Boolean(
-                  item.isShort || portrait || (caption && /#shorts?\b/i.test(caption))
-                )
-              };
-              setBoundedCache(youtubeOembedCache, item.targetUrl, meta);
+          const stepTimeout = remainingBudgetMs(6000);
+          if (stepTimeout > 300) {
+            try {
+              const resp = await fetch(
+                `https://www.youtube.com/oembed?url=${encodeURIComponent(item.targetUrl)}&format=json`,
+                {
+                  redirect: "error",
+                  signal: AbortSignal.timeout(stepTimeout)
+                }
+              );
+              if (resp.ok) {
+                const text = await readStreamTextBounded(resp, MAX_UPSTREAM_JSON_BYTES);
+                const data = JSON.parse(text) as {
+                  title?: string;
+                  author_name?: string;
+                  width?: number;
+                  height?: number;
+                };
+                const caption =
+                  typeof data.title === "string" ? data.title.slice(0, 300) : undefined;
+                const portrait =
+                  Number(data.height) > 0 &&
+                  Number(data.width) > 0 &&
+                  Number(data.height) > Number(data.width);
+                meta = {
+                  caption,
+                  authorName:
+                    typeof data.author_name === "string"
+                      ? data.author_name.slice(0, 80)
+                      : undefined,
+                  isShort: Boolean(
+                    item.isShort || portrait || (caption && /#shorts?\b/i.test(caption))
+                  )
+                };
+                setBoundedCache(youtubeOembedCache, item.targetUrl, meta);
+              }
+            } catch {
+              // Non-fatal YouTube oEmbed fallback
             }
-          } catch {
-            // Non-fatal YouTube oEmbed fallback
           }
         }
         return { item, meta };
@@ -1041,14 +1103,21 @@ export async function POST(request: Request) {
     const geoPairs = await mapWithConcurrency(
       toGeocode,
       3,
-      async (r) =>
-        [
+      async (r) => {
+        if (remainingBudgetMs(1000) <= 300) {
+          return [r.tempId, null] as const;
+        }
+        return [
           r.tempId,
           await geocodeCityPlace(
             city,
-            r.name.startsWith("@") ? r.name.slice(1) : r.name
+            r.name.startsWith("@") ? r.name.slice(1) : r.name,
+            undefined,
+            undefined,
+            requestDeadline
           )
-        ] as const
+        ] as const;
+      }
     );
     const geoMap = new Map(geoPairs);
     for (const r of resolved) {

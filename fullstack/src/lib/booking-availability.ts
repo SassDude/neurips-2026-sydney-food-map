@@ -373,6 +373,16 @@ export async function fetchVenueBookingSlots(
   };
 }
 
+export function snapTimeToHalfHour(time24: string): string {
+  const m = String(time24 || "")
+    .trim()
+    .match(/^(\d{2}):(\d{2})$/);
+  if (!m) return "19:00";
+  const hh = Math.min(23, Math.max(0, Number(m[1])));
+  const mm = Number(m[2]) >= 30 ? "30" : "00";
+  return `${String(hh).padStart(2, "0")}:${mm}`;
+}
+
 export async function fetchCityTonightAvailability(
   venues: Venue[],
   city: CitySlug,
@@ -383,6 +393,7 @@ export async function fetchCityTonightAvailability(
     now?: Date;
     concurrency?: number;
     timeoutMs?: number;
+    batchTimeoutMs?: number;
     fetchImpl?: typeof fetch;
     bypassCache?: boolean;
   }
@@ -392,7 +403,8 @@ export async function fetchCityTonightAvailability(
   const rawDate = (opts?.date || "").trim();
   const rawTime = (opts?.time || "").trim();
   const dtCandidate = `${/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : tonight.date}T${/^\d{2}:\d{2}$/.test(rawTime) ? rawTime : tonight.time}`;
-  const { date, time } = normalizeBookingDateTime(dtCandidate);
+  const { date, time: normalizedTime } = normalizeBookingDateTime(dtCandidate);
+  const time = snapTimeToHalfHour(normalizedTime);
 
   const parsedGuests = Number(opts?.guests ?? 2);
   const guests = Number.isFinite(parsedGuests)
@@ -423,12 +435,16 @@ export async function fetchCityTonightAvailability(
     );
 
     const concurrency = Math.max(1, Math.min(10, opts?.concurrency ?? 6));
-    const timeoutMs = opts?.timeoutMs ?? 4500;
+    const baseTimeoutMs = opts?.timeoutMs ?? 4500;
+    const batchDeadlineMs =
+      Date.now() + Math.max(1000, opts?.batchTimeoutMs ?? 12_000);
     const perVenue: Array<{ venue: Venue; res: VenueBookingSlotsResult }> = [];
     let cursor = 0;
 
     async function worker() {
       while (cursor < candidates.length) {
+        const remainingMs = batchDeadlineMs - Date.now();
+        if (remainingMs <= 400) break;
         const idx = cursor++;
         const venue = candidates[idx];
         const res = await fetchVenueBookingSlots(venue, {
@@ -436,7 +452,7 @@ export async function fetchCityTonightAvailability(
           time,
           guests,
           now,
-          timeoutMs,
+          timeoutMs: Math.min(baseTimeoutMs, remainingMs),
           fetchImpl: opts?.fetchImpl,
           bypassCache: opts?.bypassCache
         });

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
+import https from "node:https";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
@@ -13,6 +15,7 @@ import {
   isPrivateOrReservedIp,
   readStreamTextBounded,
   resolvePublicRedirectLocation,
+  safeFetchPublicText,
   SsrfBlockedError,
   validatePublicHttpTarget
 } from "../src/lib/ssrf.ts";
@@ -205,6 +208,7 @@ import {
   NEURIPS_RESEARCH_TRACKS,
   normalizeOtpCode,
   parseCityLocalDateTimeMs,
+  projectTableMatchForViewer,
   resolveResendFromAddress,
   sanitizeClientExportKey,
   sanitizeCommunitySourceUrl,
@@ -246,6 +250,12 @@ import {
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
+import {
+  isAuthSignInAction,
+  isAuthSignOutAction,
+  resolveResilientAuthStorage,
+  shouldUseHttpAuthSignIn
+} from "../src/lib/convex-auth-transport.ts";
 import { formatCommunityVenueError } from "../src/lib/convex-errors.ts";
 import {
   clearStoredConvexAuthTokens,
@@ -256,8 +266,10 @@ import {
   performConvexSignOut
 } from "../src/lib/convex-signout.ts";
 import {
+  ACCOUNT_SCOPED_STORAGE_KEYS,
   evaluateStorageOwnership,
   planStorageOwnershipTransition,
+  purgeAccountScopedStorage,
   writeAccountScopedStorage
 } from "../src/lib/storage-ownership.ts";
 import {
@@ -1811,7 +1823,8 @@ test("PWA service worker, manifest share_target, headers, and sign-out cleanup s
   assert.match(nextCfgSrc, /Service-Worker-Allowed/);
   assert.match(nextCfgSrc, /no-cache,\s*no-store,\s*must-revalidate/);
 
-  assert.match(appSrc, /"wg_imported_media"/);
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_imported_media"));
+  assert.match(appSrc, /WG_STORAGE_KEYS\s*=\s*ACCOUNT_SCOPED_STORAGE_KEYS/);
   assert.match(appSrc, /window\.history\.replaceState/);
 
   assert.match(parseRouteSrc, /resolvePublicRedirectLocation/);
@@ -3014,7 +3027,12 @@ test("src/app/api/import-list/route.ts maintains SSRF, rate-limit, and bounded-i
     "utf8"
   );
 
-  assert.match(routeSrc, /checkRateLimit\(/);
+  assert.match(routeSrc, /checkRateLimitDistributed\(/);
+  assert.match(routeSrc, /requestDeadline/);
+  assert.match(routeSrc, /allowedHostCheck:\s*isAllowedGoogleMapsRedirectHost/);
+  assert.match(routeSrc, /allowedHostCheck:\s*isAllowedTikTokRedirectHost/);
+  assert.match(routeSrc, /sanitizeTikTokThumbnailUrl\(/);
+  assert.match(routeSrc, /redirect:\s*"error"/);
   assert.match(routeSrc, /readRequestTextBounded\(/);
   assert.match(routeSrc, /safeFetchPublicText\(/);
   assert.match(routeSrc, /parseGoogleMapsUrl\(resp\.finalUrl\)/);
@@ -5080,9 +5098,22 @@ test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner an
     "utf8"
   );
 
-  // ShareImportBlocks refuses cross-owner wg_imported_media reads/merges
+  // ShareImportBlocks refuses cross-owner wg_imported_media reads/merges and purges all keys via storage-ownership
   assert.match(blocksSrc, /expectedOwnerId\s*!==\s*undefined[\s\S]*wg_storage_owner/);
-  assert.match(blocksSrc, /if\s*\(!storedOwner\s*\|\|\s*storedOwner\s*===\s*ownerId\)[\s\S]*removeItem\(IMPORTED_MEDIA_STORAGE_KEY\)/);
+  assert.match(blocksSrc, /storedOwner\s*===\s*ownerId/);
+  assert.match(
+    blocksSrc,
+    /purgeAccountScopedStorage\(\s*window\.localStorage,\s*ACCOUNT_SCOPED_STORAGE_KEYS/
+  );
+  assert.match(blocksSrc, /writeAccountScopedStorage\(/);
+  assert.match(
+    shareClientSrc,
+    /SHARE_RESET_STORAGE_KEYS\s*=\s*ACCOUNT_SCOPED_STORAGE_KEYS/
+  );
+  assert.match(
+    shareClientSrc,
+    /purgeAccountScopedStorage\(\s*window\.localStorage,\s*SHARE_RESET_STORAGE_KEYS/
+  );
 
   // ShareReceiverClient validates wg_storage_owner, tracks prevConvexUserIdRef, clears all form/parsed/modal state, and keys modals
   assert.match(shareClientSrc, /prevConvexUserIdRef/);
@@ -6136,9 +6167,28 @@ test("List ownership guards, Watch swipe controls, and scheduled Shorts workflow
     "utf8"
   );
   assert.match(wfSrc, /^permissions:\s*\{\}/m);
-  assert.match(wfSrc, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
-  assert.match(wfSrc, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
-  assert.match(wfSrc, /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/);
+  assert.match(
+    wfSrc,
+    /actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/
+  );
+  assert.match(
+    wfSrc,
+    /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/
+  );
+  assert.match(
+    wfSrc,
+    /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/
+  );
+  assert.match(wfSrc, /persist-credentials:\s*false/);
+  assert.match(wfSrc, /npm --prefix fullstack ci --ignore-scripts/);
+  assert.match(wfSrc, /needs:\s*seed-shorts/);
+  assert.match(wfSrc, /actions\/upload-artifact@/);
+  assert.match(wfSrc, /actions\/download-artifact@/);
+  assert.match(
+    wfSrc,
+    /peter-evans\/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676/
+  );
+  assert.match(wfSrc, /python scripts\/sync_social_media\.py --verify/);
   assert.match(wfSrc, /--experimental-strip-types\s+fullstack\/scripts\/seed-top-videos\.mjs/);
   assert.match(wfSrc, /--city\s+all/);
   assert.match(wfSrc, /melbourne_enriched_media\.json/);
@@ -6441,7 +6491,8 @@ test("multi-platform TikTok player/v1, IG /p/ posts, venue-media LRU/no-store, a
   assert.match(sheetSrc, /persist:\s*false/);
   assert.match(sheetSrc, /referrerPolicy="no-referrer"/);
 
-  assert.match(appSrc, /WG_STORAGE_KEYS\s*=\s*\[[\s\S]*"wg_venue_media_v1"/);
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_venue_media_v1"));
+  assert.match(appSrc, /WG_STORAGE_KEYS\s*=\s*ACCOUNT_SCOPED_STORAGE_KEYS/);
   assert.match(appSrc, /persistUserStorage\("wg_venue_media_v1"/);
 });
 
@@ -7680,4 +7731,341 @@ test("shortlist-share.ts validates IDs/bounds, strips unsafe title chars, and ?s
   assert.equal(spotsBlockMatch[0].includes("persistUserStorage"), false);
   assert.equal(spotsBlockMatch[0].includes("onToggleSave"), false);
   assert.equal(spotsBlockMatch[0].includes("localStorage"), false);
+});
+
+test("tableMatches projection redacts private chat and booking notes from non-participants and declined users", () => {
+  const matchRow = {
+    matchKey: "fri-dinner::drop_seed",
+    timeWindow: "fri-dinner",
+    venueId: "bistecca",
+    captainUserId: "user_captain",
+    captainHandle: "@captain",
+    bookingStatus: "booked",
+    bookingNote: "Secret table under Alex pin 4421",
+    revealedEarly: false,
+    confirmations: [
+      { profileId: "drop_seed", handle: "@captain", status: "confirmed" },
+      { profileId: "drop_member", handle: "@member", status: "pending" },
+      { profileId: "drop_declined", handle: "@declined", status: "declined" }
+    ],
+    messages: [
+      { id: "m1", handle: "@captain", text: "meet at bar", createdAt: 1000 }
+    ],
+    updatedAt: 2000
+  };
+
+  const anon = projectTableMatchForViewer(matchRow, null, new Map());
+  assert.equal(anon.bookingNote, undefined);
+  assert.deepEqual(anon.messages, []);
+  assert.equal("captainUserId" in anon, false);
+
+  const stranger = projectTableMatchForViewer(matchRow, "user_stranger", new Map());
+  assert.equal(stranger.bookingNote, undefined);
+  assert.deepEqual(stranger.messages, []);
+  assert.equal("captainUserId" in stranger, false);
+
+  const declinedDrops = new Map([["fri-dinner", new Set(["drop_declined"])]]);
+  const declined = projectTableMatchForViewer(matchRow, "user_declined", declinedDrops);
+  assert.equal(declined.bookingNote, undefined);
+  assert.deepEqual(declined.messages, []);
+
+  const memberDrops = new Map([["fri-dinner", new Set(["drop_member"])]]);
+  const member = projectTableMatchForViewer(matchRow, "user_member", memberDrops);
+  assert.equal(member.bookingNote, "Secret table under Alex pin 4421");
+  assert.equal(member.messages.length, 1);
+  assert.equal("captainUserId" in member, false);
+
+  const seedDrops = new Map([["fri-dinner", new Set(["drop_seed"])]]);
+  const seedViewer = projectTableMatchForViewer(matchRow, "user_seed", seedDrops);
+  assert.equal(seedViewer.bookingNote, "Secret table under Alex pin 4421");
+  assert.equal(seedViewer.messages.length, 1);
+
+  const captain = projectTableMatchForViewer(matchRow, "user_captain", new Map());
+  assert.equal(captain.bookingNote, "Secret table under Alex pin 4421");
+  assert.equal(captain.messages.length, 1);
+  assert.equal("captainUserId" in captain, false);
+
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const socialSrc = fs.readFileSync(path.join(fullstackDir, "convex", "social.ts"), "utf8");
+  const listMatchBlock =
+    socialSrc.split("export const listTableMatchStates = query(")[1]?.split("export const")[0] || "";
+  assert.match(listMatchBlock, /getActiveAuthUserId\(ctx\)/);
+  assert.match(
+    listMatchBlock,
+    /projectTableMatchForViewer\(row,\s*userId,\s*myDropIdsByWindow\)/
+  );
+});
+
+test("storage-ownership.ts, /share, ShareImportBlocks, and SydneyTableApp purge all 26 account-scoped keys consistently", () => {
+  assert.equal(ACCOUNT_SCOPED_STORAGE_KEYS.length, 26);
+  for (const requiredKey of [
+    "wg_saved",
+    "wg_bookings",
+    "wg_exit_pulse_seen_v1",
+    "wg_imported_media",
+    "wg_venue_media_v1",
+    "wg_storage_owner"
+  ]) {
+    assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes(requiredKey), `Missing key ${requiredKey}`);
+  }
+
+  const backing = new Map();
+  for (const k of ACCOUNT_SCOPED_STORAGE_KEYS) {
+    backing.set(k, "stale");
+  }
+  backing.set("unrelated_key", "keep");
+  const mockStorage = {
+    getItem: (k) => backing.get(k) ?? null,
+    setItem: (k, v) => {
+      backing.set(k, v);
+    },
+    removeItem: (k) => {
+      backing.delete(k);
+    }
+  };
+  purgeAccountScopedStorage(mockStorage, ACCOUNT_SCOPED_STORAGE_KEYS);
+  for (const k of ACCOUNT_SCOPED_STORAGE_KEYS) {
+    assert.equal(backing.has(k), false, `Expected purged key ${k}`);
+  }
+  assert.equal(backing.get("unrelated_key"), "keep");
+
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const blocksSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareImportBlocks.tsx"),
+    "utf8"
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  assert.match(
+    blocksSrc,
+    /if\s*\(isLive\s*&&\s*!authResolved\)\s*\{\s*return readLocalImportedMedia\(ownerId\)/
+  );
+  assert.match(shareClientSrc, /hasUnownedKeys/);
+  assert.match(
+    shareClientSrc,
+    /else\s+if\s*\(!convex\?\.isLive\s*\|\|\s*convex\.authResolved\)/
+  );
+  assert.match(shareClientSrc, /writeAccountScopedStorage\(/);
+});
+
+test("seed-top-videos.mjs, ssrf.ts allowedHostCheck, and parseGoogleMapsUrl enforce strict SSRF and host bounds", async () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const seederSrc = fs.readFileSync(
+    path.join(fullstackDir, "scripts", "seed-top-videos.mjs"),
+    "utf8"
+  );
+  assert.match(seederSrc, /redirect:\s*"error"/);
+  assert.match(seederSrc, /readStreamTextBounded\(/);
+  assert.match(seederSrc, /parseSupportedSocialPost\(/);
+  assert.match(seederSrc, /buildTikTokEmbedUrl\(/);
+  assert.match(seederSrc, /sanitizeTikTokThumbnailUrl\(/);
+
+  await assert.rejects(
+    () =>
+      safeFetchPublicText("https://evil.example/short", {
+        allowedHostCheck: isAllowedGoogleMapsRedirectHost
+      }),
+    SsrfBlockedError
+  );
+
+  const origHttpsRequest = https.request;
+  https.request = ((_url, _opts, cb) => {
+    const req = new EventEmitter();
+    req.setTimeout = () => req;
+    req.destroy = () => req;
+    req.end = () => {
+      const res = new EventEmitter();
+      res.statusCode = 302;
+      res.headers = { location: "https://evil.example/steal" };
+      res.destroy = () => res;
+      if (typeof cb === "function") cb(res);
+    };
+    return req;
+  });
+  try {
+    await assert.rejects(
+      () =>
+        safeFetchPublicText(
+          "https://maps.app.goo.gl/abc",
+          { allowedHostCheck: isAllowedGoogleMapsRedirectHost, maxRedirects: 2 },
+          async () => [{ address: "93.184.216.34", family: 4 }]
+        ),
+      SsrfBlockedError
+    );
+  } finally {
+    https.request = origHttpsRequest;
+  }
+
+  assert.equal(parseGoogleMapsUrl("https://maps.google.com/search?q=test"), null);
+  assert.ok(parseGoogleMapsUrl("https://maps.google.com/?q=bistecca"));
+  assert.ok(parseGoogleMapsUrl("https://maps.google.com/maps/place/Bistecca"));
+});
+
+test("schema.ts, meetups.ts, social.ts, and pushActions.ts enforce caps, email/push throttling, export privacy, and opaque collaborator IDs", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const schemaSrc = fs.readFileSync(path.join(fullstackDir, "convex", "schema.ts"), "utf8");
+  const meetupsSrc = fs.readFileSync(path.join(fullstackDir, "convex", "meetups.ts"), "utf8");
+  const socialSrc = fs.readFileSync(path.join(fullstackDir, "convex", "social.ts"), "utf8");
+  const pushSrc = fs.readFileSync(path.join(fullstackDir, "convex", "pushActions.ts"), "utf8");
+  const collabModalSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ListCollabModal.tsx"),
+    "utf8"
+  );
+
+  // Finding #5 & #8c
+  assert.match(schemaSrc, /\.index\("by_host_status",\s*\["hostUserId",\s*"status"\]\)/);
+  assert.match(schemaSrc, /\.index\("by_host_createdAt",\s*\["hostUserId",\s*"createdAt"\]\)/);
+  assert.match(schemaSrc, /meetupEmailLogs:\s*defineTable\(/);
+  assert.match(
+    schemaSrc,
+    /\.index\("by_user_meetup_kind",\s*\["userId",\s*"meetupId",\s*"kind"\]\)/
+  );
+  assert.match(schemaSrc, /\.index\("by_user_sentAt",\s*\["userId",\s*"sentAt"\]\)/);
+
+  assert.match(meetupsSrc, /\.withIndex\("by_host_status"/);
+  assert.match(meetupsSrc, /\.withIndex\("by_host_createdAt"/);
+  assert.match(meetupsSrc, /async function scheduleRsvpConfirmationIfAllowed\(/);
+  const attendeesBlock =
+    meetupsSrc.split("export const listHostAttendees = query(")[1]?.split("export const")[0] || "";
+  assert.match(attendeesBlock, /getServerAuthorIdentity\(ctx,\s*r\.userId\)/);
+  assert.doesNotMatch(attendeesBlock, /\.email\.split\("@"\)/);
+
+  // Finding #7
+  assert.match(schemaSrc, /lastPushNotifiedAt:\s*v\.optional\(v\.number\(\)\)/);
+  assert.match(pushSrc, /!args\.url\.startsWith\("\/\/"\)/);
+  assert.match(pushSrc, /item\.city === "melbourne" \? "\/melbourne" : "\/"/);
+  assert.match(socialSrc, /if\s*\(doc\.collaborative\s*!==\s*true\)\s*return;/);
+  assert.match(socialSrc, /cooldownMs\s*=\s*15_000/);
+  assert.match(socialSrc, /lastPushNotifiedAt:\s*now/);
+  assert.match(socialSrc, /if\s*\(!didChange\)\s*\{\s*return\s*\{\s*added:\s*false/);
+  assert.match(socialSrc, /vote === "must_go"\s*&&\s*existing\?\.vote !== "must_go"/);
+
+  // Finding #8a & #8b
+  const exportStatsBlock =
+    socialSrc.split("export const listExportStats = query(")[1]?.split("export const")[0] || "";
+  assert.match(exportStatsBlock, /!KNOWN_SEED_LIST_KEYS\.has\(row\.listKey\)/);
+  assert.match(exportStatsBlock, /doc\.isPublic !== true/);
+  assert.match(socialSrc, /shouldPublishCount/);
+  assert.match(
+    socialSrc,
+    /export const removeListCollaborator = mutation\([\s\S]*collaboratorId:\s*v\.optional\(v\.id\("listCollaborators"\)\)/
+  );
+  assert.match(
+    socialSrc,
+    /Multiple co-editors share this handle; specify collaboratorId to remove\./
+  );
+  assert.match(socialSrc, /function formatCollaborators\([\s\S]*id:\s*String\(r\._id\)/);
+  assert.match(collabModalSrc, /c\.id \? \{ collaboratorId: c\.id \} : \{\}/);
+});
+
+test("auth sign-in/sign-out transport, timeout/network errors, WebView storage fallback, and sign-out race guards hold", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const providerSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexClientProvider.tsx"),
+    "utf8"
+  );
+  const modalsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "Modals.tsx"),
+    "utf8"
+  );
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const shareClientSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ShareReceiverClient.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  // 1. ConvexClientProvider attaches resilient HTTP signIn/signOut transport & storage probe
+  assert.match(providerSrc, /attachResilientAuthSignInAction\(/);
+  assert.match(providerSrc, /resolveResilientAuthStorage\(\)/);
+  assert.match(providerSrc, /<ConvexAuthProvider\s+client=\{client\}\s+storage=\{authStorage\}/);
+
+  // 2. AuthModal wraps onGoogleSignIn in withAuthTimeout, uses detectInAppBrowser, separates pendingAction, handles visibilitychange & synchronous close, and renders statusMsg above submit
+  assert.match(modalsSrc, /withAuthTimeout\(onGoogleSignIn\(\)\)/);
+  assert.match(modalsSrc, /\bpendingAction\b/);
+  assert.match(modalsSrc, /\bdetectInAppBrowser\b/);
+  assert.doesNotMatch(modalsSrc, /\bisLikelyInAppBrowser\b/);
+  assert.match(modalsSrc, /visibilitychange/);
+  assert.match(modalsSrc, /if\s*\(user\s*&&\s*wasAnonymousWhileOpenRef\.current\)\s*return\s*null;/);
+  const alertIdx = modalsSrc.indexOf('role="alert"');
+  const submitIdx = modalsSrc.indexOf('type="submit"\n                disabled={loading}');
+  assert.ok(alertIdx > 0 && submitIdx > alertIdx, "AuthModal alert must render above submit button");
+
+  // 3. ConvexBridge & ShareReceiverClient guard sign-out/sign-in races and close authOpen across sessionResetKey remounts
+  for (const [label, src] of [
+    ["ConvexBridge", bridgeSrc],
+    ["ShareReceiverClient", shareClientSrc]
+  ]) {
+    assert.match(src, /\bauthEpochRef\b/, `${label} must track authEpochRef`);
+    assert.match(src, /shouldSkipLocalCleanup:/, `${label} must pass shouldSkipLocalCleanup`);
+    assert.doesNotMatch(
+      src,
+      /onPasswordAuth:\s*async\s*\(args\)\s*=>\s*\{\s*setLocallySignedOut\(false\)/,
+      `${label} must not clear locallySignedOut before signIn resolves`
+    );
+    assert.match(
+      src,
+      /if\s*\(signingIn\)\s*\{\s*setLocallySignedOut\(false\);/,
+      `${label} must clear locallySignedOut only when signingIn is true`
+    );
+  }
+  assert.match(appSrc, /\bwasAnonymousAuthOpenRef\b/);
+  assert.match(shareClientSrc, /\bwasAnonymousAuthOpenRef\b/);
+
+  // 4. formatAuthError maps browser network errors cleanly
+  for (const errMsg of [
+    "TypeError: Failed to fetch",
+    "NetworkError when attempting to fetch resource.",
+    "Load failed",
+    "AbortError: The operation was aborted."
+  ]) {
+    assert.equal(
+      formatAuthError(new Error(errMsg), "signIn"),
+      "Network error — please check your connection and try again."
+    );
+  }
+
+  // 5. detectInAppBrowser detects TwitterAndroid and generic ; wv) Android WebViews without flagging standard Chrome/Safari
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 TwitterAndroid"),
+    "twitter"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36"),
+    "other_inapp"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36"),
+    "none"
+  );
+
+  // 6. Transport predicates & WebView storage probe invariants
+  assert.equal(isAuthSignInAction("auth:signIn"), true);
+  assert.equal(isAuthSignInAction("auth:signOut"), false);
+  assert.equal(isAuthSignOutAction("auth:signOut"), true);
+  assert.equal(isAuthSignOutAction("auth:signIn"), false);
+  assert.equal(shouldUseHttpAuthSignIn({ provider: "password", params: { flow: "signIn" } }), true);
+  assert.equal(shouldUseHttpAuthSignIn({ provider: "google", params: {} }), true);
+  assert.equal(shouldUseHttpAuthSignIn({ provider: undefined, params: { code: "abc" } }), true);
+  assert.equal(shouldUseHttpAuthSignIn({ provider: undefined, refreshToken: "rt" }), true);
+  assert.equal(shouldUseHttpAuthSignIn({ provider: "other" }), false);
+  const throwingStorage = resolveResilientAuthStorage({
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+    removeItem: () => {}
+  });
+  assert.ok(throwingStorage && typeof throwingStorage.setItem === "function");
 });

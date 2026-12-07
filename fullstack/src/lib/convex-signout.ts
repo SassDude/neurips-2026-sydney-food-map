@@ -18,6 +18,7 @@ export interface PerformConvexSignOutOptions {
   clearClientAuth: () => void;
   storageNamespace: string;
   storage?: StorageLike | null;
+  shouldSkipLocalCleanup?: () => boolean;
   beforeRevokeTimeoutMs?: number;
   revokeTimeoutMs?: number;
   signOutTimeoutMs?: number;
@@ -294,18 +295,27 @@ export async function performConvexSignOut(
   const signOutWaitMs = revokeTimedOut ? signOutAfterTimeoutMs : signOutTimeoutMs;
   let localSignOutCompleted = false;
 
+  if (options.shouldSkipLocalCleanup?.()) {
+    return {
+      revokedServer,
+      localSignOutCompleted: false
+    };
+  }
+
   try {
     const signOutPromise = Promise.resolve().then(() => options.clientSignOut());
     const raced = await raceWithTimeout(signOutPromise, signOutWaitMs);
     if (!raced.timedOut) {
       localSignOutCompleted = true;
-      clearStoredConvexAuthTokens(storage, options.storageNamespace);
+      if (!options.shouldSkipLocalCleanup?.()) {
+        clearStoredConvexAuthTokens(storage, options.storageNamespace);
+      }
     }
   } catch {
     localSignOutCompleted = false;
   }
 
-  if (!localSignOutCompleted) {
+  if (!localSignOutCompleted && !options.shouldSkipLocalCleanup?.()) {
     clearStoredConvexAuthTokens(storage, options.storageNamespace);
     try {
       options.clearClientAuth();

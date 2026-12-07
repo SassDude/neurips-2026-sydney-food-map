@@ -2286,7 +2286,7 @@ export function CalendarSyncModal({
 
           <div
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-4 sm:px-6 sm:pb-5 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
             <p className="text-xs text-muted leading-relaxed">
               Import your Google Calendar, Apple Calendar, Outlook, or NeurIPS `.ics` file/URL. Every Meetup and Booking slot automatically shows whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
@@ -2375,16 +2375,16 @@ export function CalendarSyncModal({
                 ))}
               </div>
             )}
+          </div>
 
-            <div className="pt-1 flex justify-end">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="btn-press min-h-[40px] cursor-pointer touch-manipulation rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
-              >
-                Done
-              </button>
-            </div>
+          <div className="shrink-0 border-t border-line bg-surface px-5 py-3 sm:px-6 flex justify-end">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="btn-press min-h-[40px] cursor-pointer touch-manipulation rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}

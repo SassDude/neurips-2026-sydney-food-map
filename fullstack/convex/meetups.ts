@@ -763,13 +763,35 @@ export const create = mutation({
     }
     const identity = await getServerAuthorIdentity(ctx, userId);
 
-    const existingHosted = await ctx.db
-      .query("meetups")
-      .withIndex("by_hostUserId", (q) => q.eq("hostUserId", userId))
-      .take(25);
-    const activeHosted = existingHosted.filter((m) => m.status !== "cancelled");
-    if (activeHosted.length >= 15) {
+    const [activeTagged, legacyUntagged] = await Promise.all([
+      ctx.db
+        .query("meetups")
+        .withIndex("by_host_status", (q) =>
+          q.eq("hostUserId", userId).eq("status", "active")
+        )
+        .take(15),
+      ctx.db
+        .query("meetups")
+        .withIndex("by_host_status", (q) =>
+          q.eq("hostUserId", userId).eq("status", undefined)
+        )
+        .take(15)
+    ]);
+    if (activeTagged.length + legacyUntagged.length >= 15) {
       throw new Error("You have reached the limit of 15 active hosted meetups.");
+    }
+
+    const now = Date.now();
+    const createdLast24h = await ctx.db
+      .query("meetups")
+      .withIndex("by_host_createdAt", (q) =>
+        q.eq("hostUserId", userId).gt("createdAt", now - 24 * 3_600_000)
+      )
+      .take(25);
+    if (createdLast24h.length >= 25) {
+      throw new Error(
+        "Daily hosted meetup creation limit reached (25 tables per 24 hours)."
+      );
     }
 
     const startsAtIso = validateStartsAtIso(args.startsAtIso);
@@ -800,7 +822,6 @@ export const create = mutation({
           ? "Host EatClub Table"
           : "Community Table";
 
-    const now = Date.now();
     const meetupId = await ctx.db.insert("meetups", {
       hostUserId: userId,
       hostName: identity.displayName,
@@ -1348,18 +1369,11 @@ export const listHostAttendees = query({
 
     const attendees = [];
     for (const r of rows) {
-      const u = await ctx.db.get(r.userId);
-      const rawName =
-        u && typeof u.name === "string" && u.name.trim()
-          ? u.name.trim()
-          : u && typeof u.email === "string"
-            ? u.email.split("@")[0]
-            : "Guest";
-      const handle = `@${rawName.toLowerCase().replace(/[^a-z0-9]/g, "") || "guest"}`;
+      const identity = await getServerAuthorIdentity(ctx, r.userId);
       attendees.push({
         userId: String(r.userId),
-        displayName: rawName,
-        handle,
+        displayName: identity.displayName,
+        handle: identity.handle,
         isHost: r.userId === userId,
         attendance: r.attendance ?? "pending"
       });
@@ -1442,6 +1456,49 @@ export const markAttendance = mutation({
     return { updated: true, attendance: args.attendance };
   }
 });
+
+async function scheduleRsvpConfirmationIfAllowed(
+  ctx: MutationCtx,
+  meetupId: Id<"meetups">,
+  userId: Id<"users">,
+  now: number
+): Promise<boolean> {
+  const alreadySentForMeetup = await ctx.db
+    .query("meetupEmailLogs")
+    .withIndex("by_user_meetup_kind", (q) =>
+      q
+        .eq("userId", userId)
+        .eq("meetupId", meetupId)
+        .eq("kind", "rsvp_confirmation")
+    )
+    .first();
+  if (alreadySentForMeetup) {
+    return false;
+  }
+
+  const recentEmails = await ctx.db
+    .query("meetupEmailLogs")
+    .withIndex("by_user_sentAt", (q) =>
+      q.eq("userId", userId).gt("sentAt", now - 3_600_000)
+    )
+    .take(10);
+  if (recentEmails.length >= 10) {
+    return false;
+  }
+
+  await ctx.db.insert("meetupEmailLogs", {
+    userId,
+    meetupId,
+    kind: "rsvp_confirmation",
+    sentAt: now
+  });
+  await ctx.scheduler.runAfter(
+    0,
+    internal.meetupEmails.sendRsvpConfirmationEmail,
+    { meetupId, userId }
+  );
+  return true;
+}
 
 export const toggleRsvp = mutation({
   args: {
@@ -1684,10 +1741,11 @@ export const toggleRsvp = mutation({
         meetupDoc &&
         meetupDoc.hostUserId !== userId
       ) {
-        await ctx.scheduler.runAfter(
-          0,
-          internal.meetupEmails.sendRsvpConfirmationEmail,
-          { meetupId: meetupDoc._id, userId }
+        await scheduleRsvpConfirmationIfAllowed(
+          ctx,
+          meetupDoc._id,
+          userId,
+          now
         );
       }
       return { status: args.status };
@@ -1719,10 +1777,11 @@ export const toggleRsvp = mutation({
       meetupDoc &&
       meetupDoc.hostUserId !== userId
     ) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.meetupEmails.sendRsvpConfirmationEmail,
-        { meetupId: meetupDoc._id, userId }
+      await scheduleRsvpConfirmationIfAllowed(
+        ctx,
+        meetupDoc._id,
+        userId,
+        now
       );
     }
     return { status: args.status };

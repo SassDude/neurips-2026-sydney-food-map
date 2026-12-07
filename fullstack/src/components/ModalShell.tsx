@@ -93,6 +93,7 @@ export function ModalShell({
 
   const modalNode = (
     <div
+      data-modal-shell="true"
       style={
         keyboardPaddingBottom > 0
           ? { paddingBottom: `${keyboardPaddingBottom}px` }
@@ -113,6 +114,7 @@ export function ModalShell({
     >
       <button
         type="button"
+        data-modal-backdrop="true"
         tabIndex={-1}
         aria-label={backdropAriaLabel ?? `Close ${ariaLabel}`}
         className={`fixed inset-0 z-0 cursor-pointer border-0 p-0 touch-none ${backdropClassName}`}

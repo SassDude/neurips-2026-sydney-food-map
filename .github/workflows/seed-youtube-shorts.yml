@@ -21,17 +21,15 @@ jobs:
   seed-shorts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write
-      pull-requests: write
+    permissions: {}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "npm"
@@ -40,10 +38,10 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install fullstack dependencies
-        run: npm --prefix fullstack ci
+        run: npm --prefix fullstack ci --ignore-scripts
 
       - name: Run verified YouTube Shorts seeder (Sydney + Melbourne)
         env:
@@ -63,29 +61,60 @@ jobs:
           node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
           python scripts/test_security_regressions.py -v
 
-      - name: Open or update pull request if media catalog changed
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload seeded Shorts media catalog and static atlas
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seeded-youtube-shorts
+          if-no-files-found: error
+          path: |
+            data/enriched_media_and_events.json
+            fullstack/data/enriched_media_and_events.json
+            data/melbourne_enriched_media.json
+            fullstack/data/melbourne_enriched_media.json
+            index.html
+
+  open-pr:
+    needs: seed-shorts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Download seeded Shorts media catalog and static atlas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: seeded-youtube-shorts
+
+      - name: Re-verify media catalog parity and security regressions
         run: |
-          if git diff --quiet data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json data/melbourne_enriched_media.json fullstack/data/melbourne_enriched_media.json index.html; then
-            echo "No new verified YouTube Shorts discovered in this batch."
-            exit 0
-          fi
+          python scripts/sync_social_media.py --verify
+          python scripts/test_security_regressions.py -v
 
-          BRANCH="chore/seed-youtube-shorts"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
-          git add data/enriched_media_and_events.json fullstack/data/enriched_media_and_events.json data/melbourne_enriched_media.json fullstack/data/melbourne_enriched_media.json index.html
-          git commit -m "chore(media): seed verified YouTube Shorts for Sydney & Melbourne venues"
-          git push -f origin "$BRANCH"
-
-          if gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
-            echo "Updated existing YouTube Shorts PR."
-          else
-            gh pr create \
-              --title "chore(media): seed verified YouTube Shorts for Sydney & Melbourne venues" \
-              --body "Automated weekly run of \`fullstack/scripts/seed-top-videos.mjs --city all\` adding oEmbed-verified YouTube Shorts to Sydney & Melbourne catalogs and rebuilding static atlas files." \
-              --base main \
-              --head "$BRANCH"
-          fi
+      - name: Open or update pull request if media catalog changed
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: chore/seed-youtube-shorts
+          delete-branch: false
+          commit-message: "chore(media): seed verified YouTube Shorts for Sydney & Melbourne venues"
+          title: "chore(media): seed verified YouTube Shorts for Sydney & Melbourne venues"
+          body: "Automated weekly run of fullstack/scripts/seed-top-videos.mjs --city all adding oEmbed-verified YouTube Shorts to Sydney and Melbourne catalogs and rebuilding static atlas files."
+          author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          committer: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          add-paths: |
+            data/enriched_media_and_events.json
+            fullstack/data/enriched_media_and_events.json
+            data/melbourne_enriched_media.json
+            fullstack/data/melbourne_enriched_media.json
+            index.html

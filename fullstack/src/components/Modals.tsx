@@ -42,8 +42,10 @@ function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
 
 async function withAuthTimeout<T>(
   promise: Promise<T>,
-  timeoutMs = 20_000
+  timeoutMs = 16_000
 ): Promise<T> {
+  // Suppress unhandled rejections if the timeout wins before the promise settles.
+  Promise.resolve(promise).catch(() => {});
   let timerId: number | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timerId = window.setTimeout(() => {
@@ -112,32 +114,50 @@ export function AuthModal({
   const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"google" | "password" | null>(
+    null
+  );
+  const [inAppBrowser, setInAppBrowser] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const openEpochRef = useRef(0);
   const wasAnonymousWhileOpenRef = useRef(false);
+  const autoClosedRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined") {
+      setInAppBrowser(detectInAppBrowser(navigator.userAgent || "") !== "none");
+    }
+  }, []);
+
+  const clearPending = useCallback(() => {
+    setLoading(false);
+    setPendingAction(null);
+  }, []);
 
   const handleDismiss = useCallback(() => {
     blurActiveElement();
     openEpochRef.current += 1;
-    setLoading(false);
+    clearPending();
     onClose();
-  }, [onClose]);
+  }, [clearPending, onClose]);
 
   const resolvedSocials = user?.socials || socials;
 
   useEffect(() => {
     if (!open) {
       wasAnonymousWhileOpenRef.current = false;
+      autoClosedRef.current = false;
       return;
     }
     if (!user) {
       wasAnonymousWhileOpenRef.current = true;
-    } else if (wasAnonymousWhileOpenRef.current) {
-      wasAnonymousWhileOpenRef.current = false;
-      setLoading(false);
+      autoClosedRef.current = false;
+    } else if (wasAnonymousWhileOpenRef.current && !autoClosedRef.current) {
+      autoClosedRef.current = true;
+      clearPending();
       onClose();
     }
-  }, [open, user, onClose]);
+  }, [open, user, clearPending, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -164,11 +184,26 @@ export function AuthModal({
   useEffect(() => {
     if (!open) return;
     const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setLoading(false);
+      if (e.persisted) {
+        clearPending();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        pendingAction === "google"
+      ) {
+        clearPending();
+      }
     };
     window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, [open]);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [open, pendingAction, clearPending]);
 
   useEffect(() => {
     if (!open || resendCooldown <= 0) return;
@@ -190,11 +225,12 @@ export function AuthModal({
     setInfoMsg(null);
     setResendCooldown(0);
     setMode("signUp");
-    setLoading(false);
+    clearPending();
     setShowPassword(false);
-  }, [open]);
+  }, [open, clearPending]);
 
   if (!open) return null;
+  if (user && wasAnonymousWhileOpenRef.current) return null;
 
   const cloudReady = isConvexConfigured() && Boolean(onPasswordAuth);
 
@@ -230,7 +266,7 @@ export function AuthModal({
 
   const switchMode = (nextMode: AuthModalMode, nextInfo: string | null = null) => {
     openEpochRef.current += 1;
-    setLoading(false);
+    clearPending();
     setMode(nextMode);
     setStatusMsg(null);
     setInfoMsg(nextInfo);
@@ -254,20 +290,21 @@ export function AuthModal({
     if (!trimmedEmail) return;
     const reqEpoch = openEpochRef.current;
     setLoading(true);
+    setPendingAction("password");
     setStatusMsg(null);
     try {
       await withAuthTimeout(
         onPasswordAuth({ flow: "reset", email: trimmedEmail })
       );
       if (openEpochRef.current !== reqEpoch) return;
-      setLoading(false);
+      clearPending();
       setResendCooldown(30);
       setInfoMsg(
         `If an account exists for ${trimmedEmail}, we sent a fresh 8-digit reset code.`
       );
     } catch (err) {
       if (openEpochRef.current !== reqEpoch) return;
-      setLoading(false);
+      clearPending();
       setStatusMsg(formatAuthError(err, mode));
     }
   };
@@ -330,6 +367,7 @@ export function AuthModal({
 
     const reqEpoch = openEpochRef.current;
     setLoading(true);
+    setPendingAction("password");
     setStatusMsg(null);
     setInfoMsg(null);
 
@@ -345,7 +383,7 @@ export function AuthModal({
             })
           );
           if (openEpochRef.current !== reqEpoch) return;
-          setLoading(false);
+          clearPending();
           if (res.signingIn) {
             if (previewSocials && onUpdateProfile) {
               void Promise.resolve(
@@ -376,7 +414,7 @@ export function AuthModal({
             })
           );
           if (openEpochRef.current !== reqEpoch) return;
-          setLoading(false);
+          clearPending();
           if (res.signingIn) {
             onClose();
           } else {
@@ -393,7 +431,7 @@ export function AuthModal({
         if (mode === "verify-email") {
           const cleanedCode = code.replace(/\s+/g, "");
           if (!/^\d{8}$/.test(cleanedCode)) {
-            setLoading(false);
+            clearPending();
             setStatusMsg("Please enter the 8-digit code from your email.");
             return;
           }
@@ -405,7 +443,7 @@ export function AuthModal({
             })
           );
           if (openEpochRef.current !== reqEpoch) return;
-          setLoading(false);
+          clearPending();
           if (res?.signingIn !== false && previewSocials && onUpdateProfile) {
             void Promise.resolve(
               onUpdateProfile({
@@ -426,7 +464,7 @@ export function AuthModal({
             })
           );
           if (openEpochRef.current !== reqEpoch) return;
-          setLoading(false);
+          clearPending();
           setEmail(trimmedEmail);
           setResendCooldown(30);
           switchMode(
@@ -438,7 +476,7 @@ export function AuthModal({
 
         const cleanedCode = code.replace(/\s+/g, "");
         if (!/^\d{8}$/.test(cleanedCode)) {
-          setLoading(false);
+          clearPending();
           setStatusMsg("Please enter the 8-digit reset code from your email.");
           return;
         }
@@ -457,12 +495,12 @@ export function AuthModal({
         setCode("");
         setDisplayName("");
         setStatusMsg(null);
-        setLoading(false);
+        clearPending();
         setShowPassword(false);
         onClose();
       } catch (err) {
         if (openEpochRef.current !== reqEpoch) return;
-        setLoading(false);
+        clearPending();
         setStatusMsg(formatAuthError(err, mode));
       }
       return;
@@ -480,7 +518,7 @@ export function AuthModal({
     setPassword("");
     setDisplayName("");
     setStatusMsg(null);
-    setLoading(false);
+    clearPending();
     setShowPassword(false);
     onClose();
   };
@@ -626,7 +664,7 @@ export function AuthModal({
 
           <div
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-10 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
         <div
@@ -743,29 +781,39 @@ export function AuthModal({
                     onClick={async () => {
                       const reqEpoch = openEpochRef.current;
                       setLoading(true);
+                      setPendingAction("google");
                       setStatusMsg(null);
                       try {
-                        await onGoogleSignIn();
+                        await withAuthTimeout(onGoogleSignIn());
                         if (openEpochRef.current !== reqEpoch) return;
-                        setLoading(false);
-                      } catch {
+                        clearPending();
+                      } catch (err) {
                         if (openEpochRef.current !== reqEpoch) return;
-                        setLoading(false);
+                        clearPending();
+                        const formatted = formatAuthError(err, mode);
+                        const isTimeoutOrNetwork =
+                          formatted.startsWith("Connection timed out") ||
+                          formatted.startsWith("Network error");
                         setStatusMsg(
-                          "Unable to sign in with Google right now. Please try again."
+                          isTimeoutOrNetwork
+                            ? formatted
+                            : "Unable to sign in with Google right now. Please try again."
                         );
                       }
                     }}
                     className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition disabled:opacity-50"
                   >
-                    <span>Continue with Google</span>
+                    <span>
+                      {loading && pendingAction === "google"
+                        ? "Redirecting to Google..."
+                        : "Continue with Google"}
+                    </span>
                   </button>
-                  {typeof window !== "undefined" &&
-                    detectInAppBrowser(window.navigator.userAgent || "") !== "none" && (
-                      <p className="rounded-lg border border-honey-border bg-honey-soft px-2.5 py-1.5 text-[11px] font-medium text-honey-ink">
-                        In-app browsers (X/Instagram) block Google Sign-In — use Email below or open in Safari/Chrome.
-                      </p>
-                    )}
+                  {inAppBrowser && (
+                    <p className="rounded-lg border border-honey-border bg-honey-soft px-2.5 py-1.5 text-[11px] font-medium text-honey-ink">
+                      In-app browsers (X/Instagram) block Google Sign-In — use Email below or open in Safari/Chrome.
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
                     <span className="h-px flex-1 bg-line" />
                     <span>or email</span>
@@ -999,12 +1047,21 @@ export function AuthModal({
                 </div>
               )}
 
+              {statusMsg && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-accent/25 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink"
+                >
+                  {statusMsg}
+                </p>
+              )}
+
               <button
                 type="submit"
                 disabled={loading}
                 className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
               >
-                {loading
+                {loading && pendingAction !== "google"
                   ? "Connecting..."
                   : !cloudReady
                     ? "Continue with Local Profile"
@@ -1087,12 +1144,6 @@ export function AuthModal({
                     Back to Sign In
                   </button>
                 </div>
-              )}
-
-              {statusMsg && (
-                <p role="alert" className="text-xs font-semibold text-accent-ink">
-                  {statusMsg}
-                </p>
               )}
             </form>
           </div>
@@ -1368,7 +1419,7 @@ export function SocialImportModal({
 
           <div
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-10 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
         <p className="text-xs text-muted leading-relaxed">

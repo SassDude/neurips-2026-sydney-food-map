@@ -37,6 +37,7 @@ export type SupportedMcpVersion = (typeof SUPPORTED_MCP_VERSIONS)[number];
 
 export const DEFAULT_MCP_VERSION: SupportedMcpVersion = "2025-03-26";
 export const MAX_MCP_BATCH_SIZE = 10;
+export const MAX_MCP_BOOKING_SLOT_CALLS_PER_BATCH = 2;
 export const MAX_MCP_BODY_BYTES = 32 * 1024;
 
 export interface McpSnapshotData {
@@ -1241,7 +1242,37 @@ export async function handleMcpPayload(
 
     const responses: JsonRpcResponse[] = [];
     let effectiveVersion: SupportedMcpVersion = headerVersion;
+    let bookingSlotCallsInBatch = 0;
     for (const item of payload) {
+      if (
+        isPlainRecord(item) &&
+        item.jsonrpc === "2.0" &&
+        item.method === "tools/call" &&
+        isPlainRecord(item.params) &&
+        item.params.name === "check_booking_slots"
+      ) {
+        bookingSlotCallsInBatch += 1;
+        if (bookingSlotCallsInBatch > MAX_MCP_BOOKING_SLOT_CALLS_PER_BATCH) {
+          const hasId = Object.prototype.hasOwnProperty.call(item, "id");
+          if (hasId) {
+            const rawId = item.id;
+            const errId: JsonRpcId =
+              rawId === null ||
+              typeof rawId === "string" ||
+              typeof rawId === "number"
+                ? rawId
+                : null;
+            responses.push(
+              makeRpcError(
+                errId,
+                -32029,
+                "Rate limit exceeded: at most 2 check_booking_slots calls per MCP batch."
+              )
+            );
+          }
+          continue;
+        }
+      }
       const out = await handleSingleRpcItem(
         item,
         getSnapshot,

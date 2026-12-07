@@ -934,9 +934,17 @@ test("static security & parity invariants hold across /api/v1/*, /api/mcp, and S
     const src = fs.readFileSync(filePath, "utf8");
     assert.match(src, /export const runtime = "nodejs"/, filePath);
     assert.match(src, /export const dynamic = "force-dynamic"/, filePath);
-    assert.match(src, /checkRateLimit\(/, filePath);
+    assert.match(src, /checkRateLimit(?:Distributed)?\(/, filePath);
     assert.match(src, /getClientIp\(/, filePath);
     assert.match(src, /status:\s*429/, filePath);
+  }
+
+  for (const distRoute of [
+    path.join(fullstackDir, "src", "app", "api", "v1", "booking-slots", "route.ts"),
+    path.join(fullstackDir, "src", "app", "api", "mcp", "route.ts")
+  ]) {
+    const distSrc = fs.readFileSync(distRoute, "utf8");
+    assert.match(distSrc, /checkRateLimitDistributed\(/, distRoute);
   }
 
   const mcpRouteSrc = fs.readFileSync(
@@ -1324,4 +1332,61 @@ test("booking metadata filters (bookable/inAppBookable) and check_booking_slots 
     snap
   );
   assert.equal(missingRes.body.result.isError, true);
+
+  // Snap half-hour times & MCP batch cap (Finding #6)
+  assert.equal(bookingAvailability.snapTimeToHalfHour("19:07"), "19:00");
+  assert.equal(bookingAvailability.snapTimeToHalfHour("19:44"), "19:30");
+  assert.equal(bookingAvailability.snapTimeToHalfHour("bad"), "19:00");
+  assert.equal(mcpServer.MAX_MCP_BOOKING_SLOT_CALLS_PER_BATCH, 2);
+
+  let fetchCalls = 0;
+  const countingFetch = async (url, init) => {
+    fetchCalls += 1;
+    return mockFetch(url, init);
+  };
+  const cappedBatchRes = await mcpServer.handleMcpPayload(
+    [
+      {
+        jsonrpc: "2.0",
+        id: 301,
+        method: "tools/call",
+        params: {
+          name: "check_booking_slots",
+          arguments: { city: "sydney", date: "2026-12-08", time: "18:00", guests: 2 }
+        }
+      },
+      {
+        jsonrpc: "2.0",
+        id: 302,
+        method: "tools/call",
+        params: {
+          name: "check_booking_slots",
+          arguments: { city: "sydney", date: "2026-12-08", time: "19:00", guests: 2 }
+        }
+      },
+      {
+        jsonrpc: "2.0",
+        id: 303,
+        method: "tools/call",
+        params: {
+          name: "check_booking_slots",
+          arguments: { city: "sydney", date: "2026-12-08", time: "20:00", guests: 2 }
+        }
+      }
+    ],
+    snap,
+    { fetchImpl: countingFetch, bypassBookingCache: true }
+  );
+  assert.equal(Array.isArray(cappedBatchRes.body), true);
+  assert.equal(cappedBatchRes.body.length, 3);
+  assert.equal(cappedBatchRes.body[2].id, 303);
+  assert.equal(cappedBatchRes.body[2].error.code, -32029);
+  assert.equal(fetchCalls, 2);
+
+  const availSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
+  assert.match(availSrc, /batchTimeoutMs\?: number/);
+  assert.match(availSrc, /snapTimeToHalfHour\(normalizedTime\)/);
 });

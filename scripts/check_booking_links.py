@@ -14,6 +14,7 @@ import datetime as dt
 import ipaddress
 import json
 import re
+import socket
 import ssl
 import sys
 import urllib.error
@@ -41,7 +42,44 @@ SYDNEY_TZ = ZoneInfo("Australia/Sydney")
 USER_AGENT = "wheresgood-food-link-audit/1.0 (+https://wheresgood.food)"
 
 
-def is_safe_public_audit_url(raw: str | None) -> bool:
+_CGNAT_NET = ipaddress.IPv4Network("100.64.0.0/10")
+_NAT64_NET = ipaddress.IPv6Network("64:ff9b::/96")
+_SIXLOW_6TO4_NET = ipaddress.IPv6Network("2002::/16")
+_OBFUSCATED_IP_LABEL_RE = re.compile(r"^(?:0x[0-9a-f]+|\d+)$")
+
+
+def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+        or getattr(ip, "is_site_local", False)
+    ):
+        return False
+    if isinstance(ip, ipaddress.IPv4Address):
+        if ip in _CGNAT_NET:
+            return False
+        return True
+    if ip.ipv4_mapped is not None:
+        return _is_public_ip(ip.ipv4_mapped)
+    if ip in _NAT64_NET or ip in _SIXLOW_6TO4_NET or ip.teredo is not None:
+        return False
+    return True
+
+
+def _is_obfuscated_ip_host(host: str) -> bool:
+    labels = host.split(".")
+    return 1 <= len(labels) <= 4 and all(
+        _OBFUSCATED_IP_LABEL_RE.match(label) for label in labels
+    )
+
+
+def is_safe_public_audit_url(
+    raw: str | None, *, resolve_dns: bool = False
+) -> bool:
     """Validate an HTTPS public URL with no credentials or private/loopback hosts."""
     if not raw or not isinstance(raw, str):
         return False
@@ -60,9 +98,18 @@ def is_safe_public_audit_url(raw: str | None) -> bool:
         return False
     if parsed.username or parsed.password:
         return False
+    if "\\" in parsed.netloc or "@" in parsed.netloc:
+        return False
+
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    if port not in (None, 443):
+        return False
 
     host = (parsed.hostname or "").strip("[]").rstrip(".").lower()
-    if not host:
+    if not host or ".." in host:
         return False
     if (
         host == "localhost"
@@ -76,29 +123,29 @@ def is_safe_public_audit_url(raw: str | None) -> bool:
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
+        if _is_obfuscated_ip_host(host):
+            return False
+        if resolve_dns:
+            try:
+                addrinfos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+            except OSError:
+                return False
+            if not addrinfos:
+                return False
+            for info in addrinfos:
+                sockaddr = info[4]
+                if not sockaddr:
+                    return False
+                resolved_raw = str(sockaddr[0]).split("%", 1)[0]
+                try:
+                    resolved_ip = ipaddress.ip_address(resolved_raw)
+                except ValueError:
+                    return False
+                if not _is_public_ip(resolved_ip):
+                    return False
         return True
 
-    if (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    ):
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        mapped = ip.ipv4_mapped
-        if (
-            mapped.is_private
-            or mapped.is_loopback
-            or mapped.is_link_local
-            or mapped.is_multicast
-            or mapped.is_reserved
-            or mapped.is_unspecified
-        ):
-            return False
-    return True
+    return _is_public_ip(ip)
 
 
 def _is_google_maps_url(raw: str | None) -> bool:
@@ -285,7 +332,7 @@ class _SafePublicRedirectHandler(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         resolved = urllib.parse.urljoin(req.full_url, newurl)
-        if not is_safe_public_audit_url(resolved):
+        if not is_safe_public_audit_url(resolved, resolve_dns=True):
             raise ValueError(f"Blocked unsafe redirect target: {resolved}")
         count = getattr(req, "_redirect_hops", 0) + 1
         if count > MAX_REDIRECTS:
@@ -375,7 +422,7 @@ def _check_sevenrooms_venue(city: str, venue: dict[str, Any]) -> dict[str, Any]:
 def _check_public_url(
     city: str, venue_id: str, kind: str, url: str
 ) -> dict[str, Any]:
-    if not is_safe_public_audit_url(url):
+    if not is_safe_public_audit_url(url, resolve_dns=True):
         return {
             "city": city,
             "venueId": venue_id,

@@ -660,6 +660,7 @@ export interface ListAttachedVideo {
 }
 
 export interface ListCollaborator {
+  id?: string;
   handle: string;
   displayName: string;
   role: "editor";

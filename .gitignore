@@ -9,4 +9,7 @@ credentials.json
 .vercel
 data/pending_social_review.json
 data/pending_review.json
+fullstack/playwright-report/
+fullstack/test-results/
+fullstack/blob-report/
 

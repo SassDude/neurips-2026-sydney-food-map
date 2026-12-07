@@ -64,6 +64,9 @@ jobs:
       - name: TypeScript typecheck
         run: npm --prefix fullstack run typecheck
 
+      - name: Run Vitest unit & component tests
+        run: npm --prefix fullstack test
+
       - name: Run JS/Convex security regressions
         run: node --experimental-strip-types fullstack/scripts/test-security-regressions.mjs
 

@@ -37,7 +37,10 @@ async function deliverPushToUsers(
   const payload = JSON.stringify({
     title: args.title.slice(0, 100),
     body: args.body.slice(0, 240),
-    url: args.url.startsWith("/") ? args.url : "/?tab=meetups",
+    url:
+      args.url.startsWith("/") && !args.url.startsWith("//")
+        ? args.url
+        : "/?tab=meetups",
     tag: args.tag.slice(0, 64)
   });
 
@@ -120,7 +123,8 @@ export const sendUpcomingBookingReminders = internalAction({
           ? `Starting in ~30m: ${item.venueName}`
           : `Dinner in ~2 hours: ${item.venueName}`;
       const body = `${item.guests}p reservation at ${item.venueName} (${item.neighborhood})${timePart ? ` · ${timePart}` : ""}.`;
-      const url = `/?venue=${encodeURIComponent(item.venueId)}`;
+      const basePath = item.city === "melbourne" ? "/melbourne" : "/";
+      const url = `${basePath}?venue=${encodeURIComponent(item.venueId)}`;
 
       await deliverPushToUsers(ctx, {
         userIds: [item.userId],

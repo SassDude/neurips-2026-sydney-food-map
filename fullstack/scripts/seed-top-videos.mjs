@@ -15,6 +15,15 @@ import {
   normalizeMediaMatchText,
   stripParentheticalVenueName
 } from "../src/lib/media-relevance.ts";
+import { readStreamTextBounded } from "../src/lib/ssrf.ts";
+import {
+  buildTikTokEmbedUrl,
+  parseSupportedSocialPost,
+  sanitizeTikTokThumbnailUrl
+} from "../src/lib/url-safety.ts";
+
+const MAX_OEMBED_BYTES = 128_000;
+const MAX_SEARCH_HTML_BYTES = 3_000_000;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FULLSTACK_DIR = path.resolve(__dirname, "..");
@@ -175,10 +184,11 @@ async function verifyYouTubeIdsViaOembed(
         : `https://www.youtube.com/watch?v=${vid}`;
       const oResp = await fetch(
         `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`,
-        { signal: AbortSignal.timeout(5000) }
+        { redirect: "error", signal: AbortSignal.timeout(5000) }
       );
       if (!oResp.ok) continue;
-      const meta = await oResp.json();
+      const oText = await readStreamTextBounded(oResp, MAX_OEMBED_BYTES);
+      const meta = JSON.parse(oText);
       const title = String(meta.title || "").trim();
       if (!isRelevantVenueVideoTitle(title, venueLabel, venue.neighborhood, cityName)) {
         continue;
@@ -253,13 +263,17 @@ async function fetchYouTubeSearchHtml(query) {
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept-Language": "en-AU,en;q=0.9"
       },
+      redirect: "error",
       signal: AbortSignal.timeout(8000)
     }
   );
   if (!searchResp.ok) {
     return { html: "", transportError: searchResp.status >= 429 };
   }
-  return { html: await searchResp.text(), transportError: false };
+  return {
+    html: await readStreamTextBounded(searchResp, MAX_SEARCH_HTML_BYTES),
+    transportError: false
+  };
 }
 
 async function fetchVerifiedYouTubeForVenue(venue, cityName) {
@@ -337,30 +351,30 @@ async function ingestTikTokFile(filePath, enriched) {
   let added = 0;
   for (const item of pairs) {
     if (!item?.venueId || !item?.url) continue;
-    const u = new URL(item.url);
-    const m = u.pathname.match(/\/video\/(\d{10,24})/);
-    if (!m) continue;
-    const vid = m[1];
+    const post = parseSupportedSocialPost(item.url);
+    if (!post || post.platform !== "tiktok" || post.isShortLink || !post.videoId) {
+      continue;
+    }
+    const vid = post.videoId;
     try {
       const oResp = await fetch(
-        `https://www.tiktok.com/oembed?url=${encodeURIComponent(item.url)}`,
-        { signal: AbortSignal.timeout(6000) }
+        `https://www.tiktok.com/oembed?url=${encodeURIComponent(post.oembedTargetUrl)}`,
+        { redirect: "error", signal: AbortSignal.timeout(6000) }
       );
       if (!oResp.ok) continue;
-      const meta = await oResp.json();
+      const oText = await readStreamTextBounded(oResp, MAX_OEMBED_BYTES);
+      const meta = JSON.parse(oText);
       if (!enriched.venues[item.venueId]) enriched.venues[item.venueId] = {};
       const list = enriched.venues[item.venueId].tiktok_videos || [];
       if (list.some((x) => x.videoId === vid)) continue;
+      const thumb = sanitizeTikTokThumbnailUrl(meta.thumbnail_url);
       list.push({
         videoId: vid,
-        url: item.url,
-        embedUrl: `https://www.tiktok.com/embed/v2/${vid}`,
+        url: post.sourceUrl || post.oembedTargetUrl,
+        embedUrl: buildTikTokEmbedUrl(vid),
         author: String(meta.author_name || "TikTok Creator").slice(0, 80),
         caption: String(meta.title || "").slice(0, 240),
-        ...(typeof meta.thumbnail_url === "string" &&
-        meta.thumbnail_url.startsWith("https://")
-          ? { thumbnailUrl: meta.thumbnail_url }
-          : {})
+        ...(thumb ? { thumbnailUrl: thumb } : {})
       });
       enriched.venues[item.venueId].tiktok_videos = list;
       added += 1;

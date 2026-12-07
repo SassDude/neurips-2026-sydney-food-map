@@ -1292,8 +1292,17 @@ class SecurityRegressionTests(unittest.TestCase):
             "https://127.0.0.1/book",
             "https://169.254.169.254/latest/meta-data",
             "https://10.0.0.1/internal",
+            "https://100.64.0.1/book",
+            "https://2130706433/book",
+            "https://0x7f000001/book",
+            "https://0177.0.0.1/book",
+            "https://127.1/book",
+            "https://sevenrooms.com:8443/reservations/xopp",
+            "https://sevenrooms.com\\@127.0.0.1/book",
             "https://[::1]/book",
             "https://[::ffff:127.0.0.1]/book",
+            "https://[64:ff9b::127.0.0.1]/book",
+            "https://[2002:7f00:0001::]/book",
             "https://user:pass@sevenrooms.com/reservations/bistecca",
             "javascript:alert(1)",
         ):
@@ -1306,6 +1315,33 @@ class SecurityRegressionTests(unittest.TestCase):
                 "https://www.sevenrooms.com/reservations/xopp"
             )
         )
+
+        # DNS resolution rejects private/CGNAT targets & lookup failures
+        for bad_ip in ("127.0.0.1", "100.64.1.2"):
+            with mock.patch(
+                "socket.getaddrinfo",
+                return_value=[(2, 1, 6, "", (bad_ip, 443))],
+            ):
+                self.assertFalse(
+                    check_booking_links.is_safe_public_audit_url(
+                        "https://rebind.example.com/book", resolve_dns=True
+                    )
+                )
+        with mock.patch("socket.getaddrinfo", side_effect=OSError("nxdomain")):
+            self.assertFalse(
+                check_booking_links.is_safe_public_audit_url(
+                    "https://rebind.example.com/book", resolve_dns=True
+                )
+            )
+        with mock.patch(
+            "socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        ):
+            self.assertTrue(
+                check_booking_links.is_safe_public_audit_url(
+                    "https://rebind.example.com/book", resolve_dns=True
+                )
+            )
 
         # Static audit must pass with 0 issues across expanded Sydney + Melbourne datasets
         report = check_booking_links.run_audit(static_only=True)
