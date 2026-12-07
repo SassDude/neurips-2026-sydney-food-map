@@ -11,6 +11,7 @@ import {
 import type { UserProfile } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/url-safety";
 import { ModalShell } from "./ModalShell";
+import { OfficialXLink } from "./OfficialXLink";
 
 export interface FeedbackPrefill {
   category?: FeedbackCategory;
@@ -224,6 +225,12 @@ export function FeedbackModal({
               <p className="text-xs text-muted mt-0.5">
                 Report a bug, wrong hours, missing spot, or UX friction. Filed as a review PR for the maintainer.
               </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <OfficialXLink variant="subtle" size="xs" />
+                <span className="text-[11px] text-muted">
+                  or tag us directly on X
+                </span>
+              </div>
             </div>
             <button
               type="button"

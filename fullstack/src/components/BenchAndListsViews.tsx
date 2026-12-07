@@ -7,6 +7,7 @@ import type {
   ListCustomPlace,
   ListExportFormat,
   ListExportLogEntry,
+  SpotVoteChoice,
   TriedEntry,
   UserListItem,
   Venue,
@@ -397,6 +398,7 @@ export function ListsView({
   calendarEvents = [],
   onOpenCalendarSync,
   onOpenCollabList,
+  onVoteListSpot,
   pendingJoinInvite,
   onAcceptJoinInvite,
   onDismissJoinInvite,
@@ -494,6 +496,12 @@ export function ListsView({
   calendarEvents?: CalendarBusyEvent[];
   onOpenCalendarSync?: () => void;
   onOpenCollabList?: (list: UserListItem) => void;
+  onVoteListSpot?: (args: {
+    listId: string;
+    spotKey: string;
+    vote: SpotVoteChoice | null;
+    note?: string;
+  }) => Promise<void> | void;
   pendingJoinInvite?: { listId: string; inviteCode: string } | null;
   onAcceptJoinInvite?: () => Promise<void> | void;
   onDismissJoinInvite?: () => void;
@@ -1623,7 +1631,7 @@ export function ListsView({
                 <article
                   key={entry.venueId}
                   onClick={() => onOpenVenue(v)}
-                  className="hover-lift rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card cursor-pointer space-y-2.5"
+                  className="hover-lift rounded-2xl border border-matcha-border bg-surface p-4 shadow-card cursor-pointer space-y-2.5"
                 >
                   {hasPhoto && entry.photoUrl && (
                     <div className="h-28 w-full overflow-hidden rounded-xl border border-line bg-subtle">
@@ -2177,6 +2185,8 @@ export function ListsView({
         onExportList={(l) => openExportModal(l.id, "export")}
         onShareList={onShareList}
         onAttachVenueYoutube={onAttachVenueYoutube}
+        onVoteSpot={onVoteListSpot}
+        onHostTableFromList={onHostTableFromList}
       />
     </div>
   );
@@ -2257,6 +2267,7 @@ export function CalendarSyncModal({
       ariaLabel="Sync Calendar"
       layer="modal"
       placement="center"
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

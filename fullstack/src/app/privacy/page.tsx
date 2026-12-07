@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import {
+  OFFICIAL_X_HANDLE,
+  OFFICIAL_X_URL,
+  OfficialXLink
+} from "@/components/OfficialXLink";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -34,6 +39,7 @@ export default function PrivacyPolicyPage() {
             <Link href="/terms" className="hover:text-ink transition-colors">
               Terms
             </Link>
+            <OfficialXLink variant="subtle" size="xs" />
           </nav>
         </header>
 
@@ -139,8 +145,17 @@ export default function PrivacyPolicyPage() {
                   className="font-medium text-accent-ink underline hover:text-accent"
                 >
                   GitHub issue tracker
-                </a>
-                .
+                </a>{" "}
+                or reach out to{" "}
+                <a
+                  href={OFFICIAL_X_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-accent-ink underline hover:text-accent"
+                >
+                  {OFFICIAL_X_HANDLE}
+                </a>{" "}
+                on X.
               </p>
             </section>
           </div>

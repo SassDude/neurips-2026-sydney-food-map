@@ -31,12 +31,23 @@ export async function GET(
     );
   }
 
+  const { searchParams } = new URL(request.url);
+  const rawCity = searchParams.get("city")?.trim().toLowerCase();
+  if (rawCity && rawCity !== "sydney" && rawCity !== "melbourne") {
+    return jsonApiResponse(
+      { error: "Invalid city parameter. Use sydney or melbourne." },
+      { status: 400 }
+    );
+  }
+
   const snapshot = await getLiveAtlasSnapshot();
-  const allVenues = [
-    ...snapshot.venues,
-    ...(snapshot.melbourneVenues ?? [])
-  ];
-  const detail = getVenueDetail(allVenues, cleanId);
+  const pool =
+    rawCity === "melbourne"
+      ? (snapshot.melbourneVenues ?? [])
+      : rawCity === "sydney"
+        ? snapshot.venues
+        : [...snapshot.venues, ...(snapshot.melbourneVenues ?? [])];
+  const detail = getVenueDetail(pool, cleanId);
   if (!detail.found) {
     return jsonApiResponse(
       {

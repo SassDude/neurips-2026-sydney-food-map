@@ -247,12 +247,30 @@ async function fetchCreatorBasemapTiles(
   };
 }
 
+function pickTopConsensusKey(
+  spotVotes: Record<string, { score: number; mustGo: number }> | undefined
+): string | null {
+  if (!spotVotes) return null;
+  let bestKey: string | null = null;
+  let bestScore = 0;
+  let bestMustGo = -1;
+  for (const [key, summary] of Object.entries(spotVotes)) {
+    if (!summary || summary.score <= 0) continue;
+    if (
+      summary.score > bestScore ||
+      (summary.score === bestScore && summary.mustGo > bestMustGo)
+    ) {
+      bestKey = key;
+      bestScore = summary.score;
+      bestMustGo = summary.mustGo;
+    }
+  }
+  return bestKey;
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const city = parseCitySlug(searchParams.get("city"));
-  const cfg = CITY_CONFIGS[city];
-  const defaultLat = cfg.center.lat;
-  const defaultLng = cfg.center.lng;
+  const requestedCity = parseCitySlug(searchParams.get("city"));
 
   if (searchParams.get("mode") === "passport") {
     const dinerName = cleanText(searchParams.get("name"), 28) || "Sydney Diner";
@@ -509,6 +527,14 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const matchedList = await resolvePublicListForShare(
+    cleanText(searchParams.get("list"), 64)
+  );
+  const city = matchedList?.city ?? requestedCity;
+  const cfg = CITY_CONFIGS[city];
+  const defaultLat = cfg.center.lat;
+  const defaultLng = cfg.center.lng;
+
   const latParsed = clampCoord(
     searchParams.get("lat"),
     cfg.bounds.minLat - 0.1,
@@ -577,9 +603,6 @@ export async function GET(req: NextRequest) {
       : undefined);
   const creatorParam =
     resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
-  const matchedList = await resolvePublicListForShare(
-    cleanText(searchParams.get("list"), 64)
-  );
   const cuisineParam = matchedCuisine?.label || "";
 
   const listCustomVenues: Venue[] = matchedList
@@ -788,12 +811,22 @@ export async function GET(req: NextRequest) {
       !matchedCuisine
   );
   const openCountNow = pool.filter((e) => e.open.isOpenNow).length;
+  const topConsensusKey = pickTopConsensusKey(matchedList?.spotVotes);
 
   // Rank candidates: open right now first, then combine proximity + RestaurantBench score
   const ranked = [...pool].sort((a, b) => {
     if (focused) {
       if (a.venue.id === focused.venue.id) return -1;
       if (b.venue.id === focused.venue.id) return 1;
+    }
+    if (matchedList?.spotVotes) {
+      if (topConsensusKey) {
+        if (a.venue.id === topConsensusKey) return -1;
+        if (b.venue.id === topConsensusKey) return 1;
+      }
+      const sa = matchedList.spotVotes[a.venue.id]?.score ?? 0;
+      const sb = matchedList.spotVotes[b.venue.id]?.score ?? 0;
+      if (sb !== sa) return sb - sa;
     }
     if (a.open.isOpenNow !== b.open.isOpenNow) return a.open.isOpenNow ? -1 : 1;
     const areaBonusA =
@@ -895,11 +928,20 @@ export async function GET(req: NextRequest) {
   } else if (matchedList) {
     const totalSpots =
       matchedList.venueIds.length + matchedList.customPlaces.length;
+    const topSpotName = topConsensusKey
+      ? listMatchedVenues.find((v) => v.id === topConsensusKey)?.name ||
+        matchedList.customPlaces.find((c) => c.id === topConsensusKey)?.name
+      : undefined;
+    const collabEditors = matchedList.collaborative
+      ? `${(matchedList.collaborators?.length ?? 0) + 1} editors`
+      : "";
     headline = truncate(matchedList.title, 34);
     subline = [
       `Curated by ${matchedList.authorHandle}`,
-      `${totalSpots} spots`,
-      matchedList.attachedVideos.length > 0
+      `${totalSpots} ${cfg.name} spots`,
+      collabEditors,
+      topSpotName ? `★ Top Pick: ${truncate(topSpotName, 20)}` : "",
+      !topSpotName && matchedList.attachedVideos.length > 0
         ? `${matchedList.attachedVideos.length} reels`
         : "",
       matchedList.exportCount > 0
@@ -908,7 +950,7 @@ export async function GET(req: NextRequest) {
     ]
       .filter(Boolean)
       .join(" · ");
-    radarLabel = "CURATED LIST";
+    radarLabel = matchedList.collaborative ? "COLLAB GROUP LIST" : "CURATED LIST";
   } else if (isBarMode) {
     headline =
       openCountNow > 0

@@ -184,6 +184,14 @@ import {
   selectNearestBookingSlots
 } from "../src/lib/bookings.ts";
 import {
+  VIRAL_SHEET_PRESETS,
+  buildCustomViralSheet,
+  buildViralSheet,
+  buildViralTweetCopy,
+  parseViralPresetParam,
+  sanitizeSheetQueryParams
+} from "../src/lib/viral-sheets.ts";
+import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
@@ -6167,14 +6175,17 @@ test("List ownership guards, Watch swipe controls, and scheduled Shorts workflow
     "utf8"
   );
   assert.match(wfSrc, /^permissions:\s*\{\}/m);
+  assert.match(wfSrc, /actions\/checkout@[0-9a-f]{40}/);
   assert.match(
     wfSrc,
     /actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/
   );
+  assert.match(wfSrc, /actions\/setup-node@[0-9a-f]{40}/);
   assert.match(
     wfSrc,
     /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/
   );
+  assert.match(wfSrc, /actions\/setup-python@[0-9a-f]{40}/);
   assert.match(
     wfSrc,
     /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/
@@ -6917,6 +6928,35 @@ test("Stage 2 collab voting validators, Melbourne itinerary parity, media releva
     const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
     assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
   }
+
+  // 6. WatchListModal voting/host wiring, OG shared-list city/consensus cards, & API v1 rate-limit/city checks
+  const watchSrc = fs.readFileSync(
+    path.join(fullstackDir, "src/components/WatchListModal.tsx"),
+    "utf8"
+  );
+  assert.match(watchSrc, /\bonVoteSpot\b/);
+  assert.match(watchSrc, /\bonHostTableFromList\b/);
+  assert.match(watchSrc, /Host Here/);
+
+  const ogSrc = fs.readFileSync(
+    path.join(fullstackDir, "src/app/api/og/route.tsx"),
+    "utf8"
+  );
+  assert.match(ogSrc, /matchedList\?\.city/);
+  assert.match(ogSrc, /COLLAB GROUP LIST/);
+  assert.doesNotMatch(ogSrc, /inviteCode|userId/);
+
+  for (const routeRel of [
+    "src/app/api/v1/venues/route.ts",
+    "src/app/api/v1/venues/[id]/route.ts",
+    "src/app/api/v1/pick/route.ts",
+    "src/app/api/v1/meta/route.ts"
+  ]) {
+    const rSrc = fs.readFileSync(path.join(fullstackDir, routeRel), "utf8");
+    assert.match(rSrc, /checkRateLimit\(/, `${routeRel} must rate-limit`);
+    assert.match(rSrc, /status:\s*429\b/, `${routeRel} must return 429 on limit`);
+    assert.match(rSrc, /melbourne/, `${routeRel} must support melbourne city routing`);
+  }
 });
 
 test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-slots API guards", () => {
@@ -7392,6 +7432,49 @@ test("Booking v2 security: Convex userBookings validation, auth-gating, post_boo
   const rootSkill = fs.readFileSync(path.join(repoRoot, "cli", "SKILL.md"), "utf8");
   const publicSkill = fs.readFileSync(path.join(fullstackDir, "public", "skill.md"), "utf8");
   assert.equal(rootSkill, publicSkill, "cli/SKILL.md and fullstack/public/skill.md must stay identical");
+});
+
+test("Booking v3 UI follow-ups: party/day selectors, clickable slot chips, map highlight & MeetupsView live slots", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const filterSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CommandFilterBar.tsx"),
+    "utf8"
+  );
+  assert.match(filterSrc, /tablesTonightGuests/);
+  assert.match(filterSrc, /tablesTonightDay/);
+  assert.match(filterSrc, /\(\[2,\s*4,\s*6\]\s*as const\)/);
+
+  const cardSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueCard.tsx"),
+    "utf8"
+  );
+  assert.match(cardSrc, /onBookSlot\(venue,\s*slot\.time24\)/);
+  assert.match(cardSrc, /tonightSlotDayLabel/);
+
+  const mapSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VectorClusterMap.tsx"),
+    "utf8"
+  );
+  assert.match(mapSrc, /has_tonight_table/);
+  assert.match(mapSrc, /tonight_count/);
+  assert.match(mapSrc, /#0F9D58/);
+
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  assert.match(appSrc, /resolveCityBookingDateIso/);
+  assert.match(appSrc, /handleBookTonightSlot/);
+  assert.match(appSrc, /guests=\$\{tablesTonightGuests\}/);
+
+  const meetupsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "MeetupsView.tsx"),
+    "utf8"
+  );
+  assert.match(meetupsSrc, /\/api\/booking-slots\?venueId=/);
+  assert.match(meetupsSrc, /new AbortController\(\)/);
+  assert.match(meetupsSrc, /controller\.abort\(\)/);
+  assert.match(meetupsSrc, /supportsLiveSevenRooms/);
 });
 
 test("Codex review media hardenings: thumbnail parity/canonicalization, TikTok embed post parsing, delta sync, and cache propagation", () => {
@@ -8068,4 +8151,198 @@ test("auth sign-in/sign-out transport, timeout/network errors, WebView storage f
     removeItem: () => {}
   });
   assert.ok(throwingStorage && typeof throwingStorage.setItem === "function");
+});
+
+test("Official @wheresgoodfood X account links are safely wired across fullstack and static atlas", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repoDir = path.resolve(fullstackDir, "..");
+
+  const xLinkSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "OfficialXLink.tsx"),
+    "utf8"
+  );
+  assert.equal(xLinkSrc.trimStart().startsWith('"use client"'), false);
+  assert.equal(
+    xLinkSrc.includes('OFFICIAL_X_URL = "https://x.com/wheresgoodfood"'),
+    true
+  );
+  assert.equal(xLinkSrc.includes('target="_blank"'), true);
+  assert.equal(xLinkSrc.includes('rel="noopener noreferrer"'), true);
+
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  assert.equal(appSrc.includes('<OfficialXLink variant="header"'), true);
+  const heroXMatches = appSrc.match(/<OfficialXLink variant="ink" size="xs"/g) || [];
+  assert.ok(heroXMatches.length >= 2, "Expected OfficialXLink in both mobile and desktop hero");
+  assert.equal(appSrc.includes('<OfficialXLink variant="ink" size="sm"'), true);
+
+  for (const relPath of [
+    ["src", "components", "SocialTabs.tsx"],
+    ["src", "components", "FeedbackModal.tsx"],
+    ["src", "app", "privacy", "page.tsx"],
+    ["src", "app", "terms", "page.tsx"]
+  ]) {
+    const src = fs.readFileSync(path.join(fullstackDir, ...relPath), "utf8");
+    assert.equal(
+      src.includes("OfficialXLink"),
+      true,
+      `Expected OfficialXLink in ${relPath.join("/")}`
+    );
+  }
+
+  for (const relHtml of [
+    path.join("scripts", "atlas_template.html"),
+    "index.html"
+  ]) {
+    const html = fs.readFileSync(path.join(repoDir, relHtml), "utf8");
+    const pillAnchor =
+      '<a class="x-follow-pill" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer"';
+    const sliceBetween = (startMarker, endMarker) => {
+      const start = html.indexOf(startMarker);
+      if (start < 0) return "";
+      const end = html.indexOf(endMarker, start + startMarker.length);
+      return end < 0 ? html.slice(start) : html.slice(start, end);
+    };
+    const topbarSlice = sliceBetween('<div class="city-switcher-slot">', '<div class="top-actions">');
+    assert.equal(
+      topbarSlice.includes(pillAnchor),
+      true,
+      `Expected @wheresgoodfood pill inside .city-switcher-slot in ${relHtml}`
+    );
+    const heroSlice = sliceBetween('<div class="hero-kicker-row">', '<h1 class="hero-title"');
+    assert.equal(
+      heroSlice.includes(pillAnchor),
+      true,
+      `Expected @wheresgoodfood pill inside .hero-kicker-row in ${relHtml}`
+    );
+    const curatorsSlice = sliceBetween('<div id="sub-curators"', 'id="curatorsGrid"');
+    assert.equal(
+      curatorsSlice.includes(pillAnchor),
+      true,
+      `Expected @wheresgoodfood pill inside #sub-curators in ${relHtml}`
+    );
+    const footerSlice = sliceBetween('<footer class="atlas-footer">', '</footer>');
+    assert.equal(
+      footerSlice.includes('href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer"'),
+      true,
+      `Expected safe @wheresgoodfood link in footer of ${relHtml}`
+    );
+  }
+});
+
+test("viral-sheets.ts & /api/sheet-image enforce preset parity, custom filtering, XSS sanitization, and safe headers", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const loadCityBundle = (city, masterFile, enrichedFile) => {
+    const raw = JSON.parse(fs.readFileSync(path.join(fullstackDir, "data", masterFile), "utf8"));
+    const enr = JSON.parse(fs.readFileSync(path.join(fullstackDir, "data", enrichedFile), "utf8"));
+    return {
+      city,
+      venues: raw.venues.map((v) => {
+        const extra = enr.venues?.[v.id] || {};
+        return {
+          ...v,
+          city,
+          business_status: extra.business_status || v.business_status || "OPERATIONAL",
+          walk_min: v.walk_min ?? 0,
+          citations: v.citations ?? 0,
+          hours_schedule: extra.hours_schedule
+        };
+      }),
+      lastSyncedLabel: raw.last_synced_label || "Dec 7, 2026",
+      threadCount: raw.thread_count || 56,
+      realEvents: enr.real_neurips_events || enr.real_events || []
+    };
+  };
+
+  const sydney = loadCityBundle("sydney", "venues_master.json", "enriched_media_and_events.json");
+  const melbourne = loadCityBundle("melbourne", "melbourne_venues_master.json", "melbourne_enriched_media.json");
+
+  for (const preset of VIRAL_SHEET_PRESETS) {
+    const sheet = buildViralSheet(preset.id, sydney);
+    assert.equal(sheet.id, preset.id);
+    assert.equal(sheet.city, "sydney");
+    assert.ok(sheet.groups.length >= 3, `Expected >=3 groups for ${preset.id}`);
+    assert.ok(sheet.rowCount >= 10 && sheet.rowCount <= 12, `Unexpected rowCount ${sheet.rowCount} for ${preset.id}`);
+    assert.ok(sheet.footerCta.endsWith("→"));
+    const rowIds = sheet.groups.flatMap((g) => g.rows.map((r) => r.id));
+    assert.equal(new Set(rowIds).size, rowIds.length, `Duplicate row IDs in ${preset.id}`);
+
+    const copy = buildViralTweetCopy(sheet, `https://wheresgood.food/sheets?preset=${preset.id}`);
+    assert.ok(copy.mainPost.length > 30);
+    assert.equal(copy.mainPost.includes("https://"), false);
+    assert.ok(copy.selfReply.includes(`https://wheresgood.food/sheets?preset=${preset.id}`));
+  }
+
+  const mostCited = buildViralSheet("most-cited", sydney);
+  assert.equal(mostCited.totalMatchingCount, 218);
+
+  for (const preset of VIRAL_SHEET_PRESETS.filter((p) => !p.sydneyOnly)) {
+    const melSheet = buildViralSheet(preset.id, melbourne);
+    assert.equal(melSheet.city, "melbourne");
+    assert.ok(melSheet.groups.length >= 2);
+    assert.ok(melSheet.rowCount >= 8);
+  }
+  assert.equal(buildViralSheet("events", melbourne).id, "most-cited");
+
+  const custom = buildCustomViralSheet(sydney, {
+    category: "Coffee & Cafes",
+    maxWalkMin: 15,
+    titlePrefix: "Top\n<script>",
+    titleAccent: "Espresso\t<b>",
+    titleSuffix: "Runs",
+    titleLine2: "Near\rICC"
+  });
+  assert.equal(custom.id, "custom");
+  assert.equal(custom.motif, "coffee");
+  assert.ok(custom.rowCount > 0 && custom.rowCount <= 12);
+  assert.doesNotMatch(custom.titlePrefix, /[<>]/);
+  assert.doesNotMatch(custom.titleAccent, /[<>]/);
+  assert.doesNotMatch(custom.titleLine2, /[\r\n]/);
+
+  const dealsCustom = buildCustomViralSheet(sydney, { dealsOnly: true, maxWalkMin: 20 });
+  assert.equal(dealsCustom.motif, "deals");
+  assert.ok(dealsCustom.rowCount > 0);
+  for (const g of dealsCustom.groups) {
+    for (const r of g.rows) {
+      assert.match(r.rightStat, /50%|40%|EatClub/);
+    }
+  }
+
+  const lateCustom = buildCustomViralSheet(sydney, { lateOnly: true });
+  assert.equal(lateCustom.motif, "late-night");
+  assert.ok(lateCustom.rowCount > 0);
+
+  const explicitCustom = buildCustomViralSheet(sydney, {
+    venueIds: ["single-o", "edition-roasters", "reuben-hills"]
+  });
+  assert.equal(explicitCustom.rowCount, 3);
+
+  assert.equal(parseViralPresetParam("COFFEE"), "coffee");
+  assert.equal(parseViralPresetParam("unknown-preset"), "most-cited");
+  const parsed = sanitizeSheetQueryParams(
+    new URLSearchParams("preset=custom&category=Coffee+%26+Cafes&area=CBD&maxWalk=15&deals=1&late=true&ids=single-o,reuben-hills&titleAccent=%3Cb%3EFood%3C/b%3E")
+  );
+  assert.equal(parsed.preset, "custom");
+  assert.equal(parsed.customFilters.category, "Coffee & Cafes");
+  assert.equal(parsed.customFilters.neighborhood, "CBD");
+  assert.equal(parsed.customFilters.maxWalkMin, 15);
+  assert.equal(parsed.customFilters.dealsOnly, true);
+  assert.equal(parsed.customFilters.lateOnly, true);
+  assert.deepEqual(parsed.customFilters.venueIds, ["single-o", "reuben-hills"]);
+  assert.equal(parsed.customFilters.titleAccent?.includes("<"), false);
+
+  const sheetImageSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "sheet-image", "route.tsx"),
+    "utf8"
+  );
+  assert.match(sheetImageSrc, /replace\(\/\[\^a-z0-9-\]\/gi,\s*"-"\)/);
+  assert.match(sheetImageSrc, /sanitizeSheetQueryParams\(/);
+
+  const sheetCardSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ViralSheetCard.tsx"),
+    "utf8"
+  );
+  assert.match(sheetCardSrc, /isSafeHttpUrl\(row\.externalUrl\)/);
 });

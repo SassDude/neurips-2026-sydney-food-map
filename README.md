@@ -3,6 +3,7 @@
 Interactive, zero-API-key Sydney dining map and Google My Maps pack compiled from audited X/Twitter recommendation threads for NeurIPS 2026 attendees at ICC Sydney.
 
 - **Live Interactive Map:** https://sassdude.github.io/neurips-2026-sydney-food-map/
+- **Official X (Twitter):** [@wheresgoodfood](https://x.com/wheresgoodfood)
 - **Google My Maps KML (All 95 pins, 8 layers):** `neurips_2026_sydney_food_google_mymaps.kml`
 - **Google My Maps KML (Top 10 + ICC only):** `neurips_2026_sydney_food_top10.kml`
 - **CSV / GeoJSON:** `neurips_2026_sydney_food.csv` · `neurips_2026_sydney_food.geojson`

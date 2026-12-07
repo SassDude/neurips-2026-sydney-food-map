@@ -629,10 +629,11 @@ export const listCityVotes = query({
         .withIndex("by_city", (q) => q.eq("citySlug", slug))
         .order("desc")
         .take(50);
+      const maxNominations = slug === "suburb-request" ? 16 : 8;
       for (const r of recentRows) {
         if (!r.voterKey.startsWith("user:") || !r.spotSuggestion) continue;
         if (!nominations[slug]) nominations[slug] = [];
-        if (nominations[slug].length < 8) {
+        if (nominations[slug].length < maxNominations) {
           nominations[slug].push({
             spot: r.spotSuggestion,
             socialUrl: sanitizeVoteSocialUrl(r.socialUrl),

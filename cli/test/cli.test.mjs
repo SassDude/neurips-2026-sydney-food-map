@@ -628,3 +628,61 @@ test("cli: --city melbourne, drops, requests, and tweet simulate commands work c
   assert.equal(JSON.parse(calls[3].body).text, "coffee in Fitzroy");
   assert.match(tweetIo.getOut(), /Intent: recommend · Location: Fitzroy \(melbourne\)/);
 });
+
+test("cli: Melbourne parity flags (--city melbourne) on search, open, pick, venue, and meta", async () => {
+  const requested = [];
+  const mockFetch = async (url) => {
+    requested.push(url);
+    const u = new URL(url);
+    if (u.pathname === "/api/v1/meta") {
+      return jsonResponse({
+        name: "wheresgood.food Melbourne",
+        citySlug: "melbourne",
+        localTime: "7:00 PM Melbourne",
+        localDay: "Mon",
+        lastSyncedLabel: "Dec 7, 2026",
+        counts: { totalDiningVenues: 184, openNowCount: 80, dealsCount: 10, meetupsCount: 0 },
+        facets: { cuisines: ["Bakery & Croissants"], dietaryTags: ["walk_in"], moods: ["coffee"], landmarks: [{ key: "fitzroy" }] },
+        endpoints: { apiBase: "https://wheresgood.food/api/v1", mcpEndpoint: "https://wheresgood.food/api/mcp" }
+      });
+    }
+    if (u.pathname === "/api/v1/pick") {
+      return jsonResponse({
+        meta: { city: "melbourne", localTime: "7:00 PM Melbourne", origin: { label: "Flinders Lane" }, mood: "dinner", candidatePool: 5 },
+        picks: [{ id: "cumulus-inc", name: "Cumulus Inc.", cuisine: "Modern Australian", neighborhood: "CBD", reasons: ["Bench 88/100"], url: "https://wheresgood.food/melbourne?venue=cumulus-inc" }]
+      });
+    }
+    if (u.pathname.startsWith("/api/v1/venues/")) {
+      return jsonResponse({
+        meta: { city: "melbourne", localTime: "7:00 PM Melbourne" },
+        venue: { id: "lune-fitzroy", city: "melbourne", name: "Lune Croissanterie", cuisine: "Bakery & Croissants", neighborhood: "Fitzroy", address: "119 Rose St", walkMin: 18, distanceKm: 1.5, originLabel: "Melbourne CBD", openLabel: "Open now", hoursSummary: "7:30 AM - 3 PM", benchScore: 89, benchGrade: "S", benchTier: "Must Visit", citations: 4, pros: ["Best croissants"], url: "https://wheresgood.food/melbourne?venue=lune-fitzroy" }
+      });
+    }
+    return jsonResponse({
+      meta: { city: "melbourne", localTime: "7:00 PM Melbourne", origin: { label: "Fitzroy" }, returned: 1, total: 1 },
+      venues: [{ id: "lune-fitzroy", city: "melbourne", name: "Lune Croissanterie", cuisine: "Bakery & Croissants", neighborhood: "Fitzroy", benchScore: 89, benchGrade: "S", walkMin: 2, distanceKm: 0.15, openNow: true, openLabel: "Open now", tips: "Arrive early.", url: "https://wheresgood.food/melbourne?venue=lune-fitzroy" }]
+    });
+  };
+
+  const searchIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["search", "--city", "melbourne", "--near", "fitzroy"], searchIo), 0);
+  const sUrl = new URL(requested[0]);
+  assert.equal(sUrl.searchParams.get("city"), "melbourne");
+  assert.equal(sUrl.searchParams.get("near"), "fitzroy");
+  assert.match(searchIo.getOut(), /Melbourne.*Lune Croissanterie/s);
+
+  const pickIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["pick", "--city", "melbourne", "--mood", "dinner"], pickIo), 0);
+  assert.equal(new URL(requested[1]).searchParams.get("city"), "melbourne");
+  assert.match(pickIo.getOut(), /Cumulus Inc\./);
+
+  const venueIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["venue", "lune-fitzroy", "--city", "melbourne"], venueIo), 0);
+  assert.equal(new URL(requested[2]).searchParams.get("city"), "melbourne");
+  assert.match(venueIo.getOut(), /Melbourne CBD/);
+
+  const metaIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["meta", "--city", "melbourne"], metaIo), 0);
+  assert.equal(new URL(requested[3]).searchParams.get("city"), "melbourne");
+  assert.match(metaIo.getOut(), /wheresgood\.food Melbourne/);
+});

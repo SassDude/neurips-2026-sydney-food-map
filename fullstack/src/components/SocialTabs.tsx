@@ -7,6 +7,7 @@ import type { SnapshotItem, Venue } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
+import { OfficialXLink } from "./OfficialXLink";
 export { TableMatchView } from "./TableMatchView";
 
 export function CuratorsView({
@@ -100,6 +101,12 @@ export function CuratorsView({
         <p className="mt-1 text-xs text-muted">
           Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
         </p>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <OfficialXLink variant="ink" size="sm" />
+          <span className="text-[11px] text-muted">
+            Follow or tag us on X with any food thread to get listed.
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">

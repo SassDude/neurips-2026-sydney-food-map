@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com https://www.instagram.com https://www.sevenrooms.com https://bookings.nowbookit.com https://www.opentable.com.au; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org https://photon.komoot.io; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com https://www.instagram.com https://www.sevenrooms.com https://bookings.nowbookit.com https://www.opentable.com.au; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#EFF3F0" />
+  <script>(function(){try{var p=localStorage.getItem('wg_theme');if(p!=='light'&&p!=='dark')p='system';var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var r=p==='dark'||(p==='system'&&d)?'dark':'light';var el=document.documentElement;el.dataset.theme=r;el.dataset.themePref=p;el.style.colorScheme=r;}catch(e){}})();</script>
   <title>wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas</title>
   <meta name="description" content="wheresgood.food (Sydney · NeurIPS 2026): RestaurantBench ratings, live Sydney opening & busy hours, auto-pulled video reviews, direct bookings, calendar sync, Tried passport, upvotable lists, and 14 First Table & EatClub deals." />
   <link rel="canonical" href="https://sassdude.github.io/neurips-2026-sydney-food-map/" />
@@ -91,6 +92,133 @@
       --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
     }
 
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-mist: #0C110E;
+      --surface: #141C18;
+      --surface-glass: rgba(20, 28, 24, 0.86);
+      --surface-subtle: #1B2520;
+      --line: #2A3931;
+      --line-strong: #445A4E;
+      --ink: #ECF3EE;
+      --ink-2: #CFDDD5;
+      --muted: #9AADA2;
+      --muted-soft: #25322B;
+      --accent: #E84B8A;
+      --accent-hover: #F0659D;
+      --accent-soft: #401529;
+      --accent-ink: #FFB8D6;
+      --accent-glow: rgba(232, 75, 138, 0.22);
+      --matcha: #22B06B;
+      --matcha-hover: #2DC47A;
+      --matcha-soft: #123423;
+      --matcha-ink: #86EFAC;
+      --matcha-border: #216140;
+      --matcha-glow: rgba(34, 176, 107, 0.24);
+      --honey: #F59E0B;
+      --honey-soft: #3D2A0C;
+      --honey-ink: #FDE08A;
+      --honey-border: #855A16;
+      --rush: #F97316;
+      --rush-soft: #421F0E;
+      --rush-ink: #FDBA74;
+      --rush-border: #944018;
+      --closed: #EF4444;
+      --closed-soft: #451418;
+      --closed-ink: #FCA5A5;
+      --closed-border: #8F262C;
+      --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px -12px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-pill: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 30px -12px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 52px -16px rgba(0, 0, 0, 0.78), 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    html[data-theme="dark"] body {
+      background-image:
+        radial-gradient(ellipse 55% 380px at 22% -90px, rgba(232, 75, 138, 0.16), transparent 70%),
+        radial-gradient(ellipse 55% 380px at 78% -90px, rgba(34, 176, 107, 0.12), transparent 70%),
+        radial-gradient(rgba(236, 243, 238, 0.05) 0.75px, transparent 0.75px);
+    }
+    html[data-theme="dark"] header.topbar { background: rgba(12, 17, 14, 0.86); }
+    html[data-theme="dark"] .btn-dark,
+    html[data-theme="dark"] .nav-btn.active,
+    html[data-theme="dark"] .city-btn.active,
+    html[data-theme="dark"] .seg-btn.active,
+    html[data-theme="dark"] .chip-toggle.active,
+    html[data-theme="dark"] .cuisine-pill.active,
+    html[data-theme="dark"] .mood-chip.active,
+    html[data-theme="dark"] .map-style-btn.active,
+    html[data-theme="dark"] .badge-ink { color: #0D1310; }
+    html[data-theme="dark"] .cuisine-pill.active svg { color: #0D1310; }
+    html[data-theme="dark"] .nav-btn.active .nav-count { background: rgba(13, 19, 16, 0.15); color: #0D1310; }
+    html[data-theme="dark"] .btn-dark:hover { background: #D7E4DC; border-color: #D7E4DC; }
+    html[data-theme="dark"] .filter-popover,
+    html[data-theme="dark"] .map-legend,
+    html[data-theme="dark"] .map-hud-coords,
+    html[data-theme="dark"] .map-style-bar,
+    html[data-theme="dark"] .map-locate-btn,
+    html[data-theme="dark"] .map-uncovered-overlay { background: rgba(20, 28, 24, 0.94); }
+    html[data-theme="dark"] .sheet-header { background: rgba(12, 17, 14, 0.92); }
+    html[data-theme="dark"] .sheet-sticky-bar { background: rgba(20, 28, 24, 0.96); }
+    html[data-theme="dark"] .vcard.closed { background: rgba(69, 20, 24, 0.55); }
+    html[data-theme="dark"] .search-input:focus { background: var(--surface); }
+    html[data-theme="dark"] .chip-toggle.deal-toggle { background: var(--surface); }
+    html[data-theme="dark"] .save-icon-btn { background: rgba(20, 28, 24, 0.92); border-color: var(--line); }
+    html[data-theme="dark"] .toast-item { color: #0D1310; border-color: rgba(0, 0, 0, 0.2); }
+    html[data-theme="dark"] .toast-undo { color: #0D1310; border-color: rgba(0, 0, 0, 0.25); background: rgba(0, 0, 0, 0.08); }
+    html[data-theme="dark"] .modal-wrap,
+    html[data-theme="dark"] .cmd-wrap { background: rgba(0, 0, 0, 0.72); }
+    html[data-theme="dark"] .map-shell { background: var(--muted-soft); }
+
+    .theme-toggle-pill {
+      display: inline-flex; align-items: center; gap: 2px;
+      border-radius: 999px; border: 1px solid var(--line);
+      background: var(--surface); padding: 2px; box-shadow: var(--shadow-pill); flex-shrink: 0;
+    }
+    .theme-icon-btn {
+      width: 28px; height: 28px; border-radius: 999px; border: 0;
+      background: transparent; color: var(--ink); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .theme-icon-btn:hover { background: var(--surface-subtle); }
+    .theme-auto-btn {
+      border: 0; background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 700; cursor: pointer;
+    }
+    .theme-auto-btn.active { background: var(--ink); color: #fff; }
+    html[data-theme="dark"] .theme-auto-btn.active { color: #0D1310; }
+    .map-locate-btn {
+      position: absolute; right: 10px; bottom: 88px; z-index: 10;
+      display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(10px);
+      color: var(--ink); font-size: 11px; font-weight: 700; padding: 6px 11px;
+      cursor: pointer; box-shadow: var(--shadow-pill);
+    }
+    .map-uncovered-overlay {
+      position: absolute; left: 10px; right: 10px; top: 44px; z-index: 15;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px);
+      border: 1px solid var(--accent); border-radius: 14px; padding: 11px 13px;
+      box-shadow: var(--shadow-float); display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .wheel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 820px) { .wheel-grid { grid-template-columns: 1fr; } }
+    .wheel-stage {
+      position: relative; width: 290px; height: 290px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: center; user-select: none;
+    }
+    .wheel-pointer {
+      position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+      z-index: 4; transition: transform 80ms ease-out;
+    }
+    .wheel-pointer.tick { transform: translateX(-50%) rotate(-12deg) scale(1.06); }
+    .wheel-center-btn {
+      position: absolute; z-index: 3; width: 52px; height: 52px; border-radius: 999px;
+      border: 0; background: var(--accent); color: #fff; font-family: 'Space Grotesk', sans-serif;
+      font-size: 11px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-pill);
+    }
+    @media (max-width: 640px) { .hero-copy { display: none; } }
+
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: clip; }
     body {
@@ -161,7 +289,25 @@
     @media (max-width: 820px) { .telemetry-chip { display: none; } }
 
     .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
-    .city-switcher-slot { display: inline-flex; align-items: center; }
+    .city-switcher-slot { display: inline-flex; align-items: center; gap: 8px; }
+    .x-follow-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 999px; border: 1px solid var(--ink);
+      background: var(--ink); color: #fff;
+      font-size: 11px; font-weight: 600; padding: 5px 10px;
+      text-decoration: none; white-space: nowrap;
+      transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+    .x-follow-pill:active { transform: scale(0.97); }
+    .x-follow-pill svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .x-pill-short { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .x-follow-pill:hover { background: var(--ink-2); border-color: var(--ink-2); }
+    }
+    @media (max-width: 420px) {
+      .x-pill-full { display: none; }
+      .x-pill-short { display: inline; }
+    }
     .show-xs { display: none; }
     @media (max-width: 640px) {
       .brand-mark { width: 26px; height: 26px; }
@@ -386,6 +532,7 @@
       padding: 20px; box-shadow: var(--shadow-card);
       display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
     }
+    .hero-kicker-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .hero-kicker {
       display: inline-flex; align-items: center; gap: 7px; width: fit-content;
       background: var(--surface); border: 1px solid var(--line); color: var(--ink);
@@ -961,9 +1108,18 @@
             <button type="button" class="city-btn active" data-city="sydney">Sydney</button>
             <button type="button" class="city-btn" data-city="melbourne">Melbourne</button>
           </div>
+          <a class="x-follow-pill" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer" aria-label="Follow @wheresgoodfood on X" title="Follow @wheresgoodfood on X">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            <span class="x-pill-full">@wheresgoodfood</span>
+            <span class="x-pill-short">Follow</span>
+          </a>
         </div>
 
         <div class="top-actions">
+          <div class="theme-toggle-pill" role="group" aria-label="Appearance theme">
+            <button type="button" class="theme-icon-btn" id="themeToggleBtn" aria-label="Toggle light or dark mode" title="Toggle light/dark mode">☾</button>
+            <button type="button" class="theme-auto-btn active" id="themeAutoBtn" aria-pressed="true" title="Follow system theme">Auto</button>
+          </div>
           <button class="btn" id="openCmdBtn" type="button" title="Quick Command Palette (Cmd+K)">
             <span>Search</span>
             <span class="kbd-hint">/</span>
@@ -991,9 +1147,10 @@
   </header>
 
   <main class="container stack">
-    <div id="sharedMealBanner" class="panel hidden" style="border-color:var(--matcha-border);background:#F4FBF6;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"></div>
-    <div id="postVisitPromptBanner" class="panel hidden" style="border-color:var(--honey-border);background:#FFFDF6;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"></div>
+    <div id="sharedMealBanner" class="panel hidden" style="border-color:var(--matcha-border);background:var(--matcha-soft);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"></div>
+    <div id="postVisitPromptBanner" class="panel hidden" style="border-color:var(--honey-border);background:var(--honey-soft);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"></div>
     <div id="visitRadarBanner" class="panel hidden" style="border-color:var(--matcha-border);background:var(--matcha-soft);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
+    <div id="uncoveredAreaBanner" class="panel hidden" style="border-color:var(--accent);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
     <!-- Progressive Disclosure Filter Dock -->
     <section class="filter-dock" id="filterDock" aria-label="Atlas filters">
       <!-- MOBILE COMPACT BAR (< 768px) -->
@@ -1144,13 +1301,20 @@
       <div class="hero-grid">
         <div class="hero-card">
           <div>
-            <span class="hero-kicker">
-              <span class="live-pulse-dot" aria-hidden="true"></span>
-              <span id="heroKickerText">__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__</span>
-            </span>
+            <div class="hero-kicker-row">
+              <span class="hero-kicker">
+                <span class="live-pulse-dot" aria-hidden="true"></span>
+                <span id="heroKickerText">__VENUE_COUNT__ SYDNEY SPOTS · VERIFIED __SYNCED_LABEL__</span>
+              </span>
+              <a class="x-follow-pill" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer" aria-label="Follow @wheresgoodfood on X" title="Follow @wheresgoodfood on X">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                <span>@wheresgoodfood</span>
+              </a>
+              <button type="button" id="heroLocBtn" class="chip-toggle" style="min-height:26px;padding:3px 9px;font-size:10.5px;">📍 Use Live Location</button>
+            </div>
             <h1 class="hero-title" id="heroTitle">Find where&apos;s actually good in Sydney right now.</h1>
             <p class="hero-copy" id="heroCopy">
-              Community-cited NeurIPS &amp; local spots, live Sydney opening &amp; busy curves, 5-factor RestaurantBench scoring, on-platform food reels, and 50% off First Table &amp; EatClub deals.
+              Live opening hours, 5-factor RestaurantBench ratings, video reviews &amp; 50% off First Table &amp; EatClub deals.
             </p>
           </div>
 
@@ -1179,16 +1343,21 @@
             </div>
           </div>
 
-          <!-- Interactive "Quick Decide" Roulette Micro-App -->
+          <!-- Interactive Spin Wheel & Quick Decide Micro-App -->
           <div class="roulette-box">
             <div class="roulette-head">
               <div>
-                <div class="mono" style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;">Quick Decide Roulette</div>
-                <strong style="font-size:13px;">Zero-friction pick for right now</strong>
+                <div class="mono" style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;">Food Spin Wheel &amp; Quick Decide</div>
+                <strong style="font-size:13px;">Spin spots within 5 km or add friends&apos; picks</strong>
               </div>
-              <button type="button" id="spinPickBtn" class="btn btn-accent spin-btn">Spin a Pick</button>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" id="openWheelNearbyBtn" class="btn btn-accent">🎡 Spin Wheel</button>
+                <button type="button" id="openWheelFriendsBtn" class="btn btn-accent-soft">+ Friends&apos; Picks</button>
+                <button type="button" id="spinPickBtn" class="btn spin-btn">Quick Pick</button>
+              </div>
             </div>
             <div class="roulette-moods" id="rouletteMoods">
+              <button type="button" class="chip-toggle matcha-toggle" id="within5KmHeroBtn" style="min-height:28px;padding:3px 9px;font-size:11px;">Within 5 km</button>
               <button type="button" class="mood-chip" data-mood="for_you">✨ For You</button>
               <button type="button" class="mood-chip active" data-mood="open_close">Open &amp; Close</button>
               <button type="button" class="mood-chip" data-mood="coffee">Coffee &amp; Pastry</button>
@@ -1539,6 +1708,13 @@
           <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">Creator Leaderboard &amp; Shareable Lists</div>
           <h2 class="display" style="margin:4px 0;font-size:20px;font-weight:700;">Top NeurIPS &amp; Sydney Food Recommenders</h2>
           <p style="margin:0;font-size:12.5px;color:var(--muted);">Tap any recommender to filter the atlas to their picks, or copy a shareable list link (<code>?creator=@handle</code>).</p>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;">
+            <a class="x-follow-pill" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer" aria-label="Follow @wheresgoodfood on X" title="Follow @wheresgoodfood on X">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>@wheresgoodfood</span>
+            </a>
+            <span style="font-size:11.5px;color:var(--muted);">Follow or tag us on X to get listed</span>
+          </div>
         </div>
         <div id="curatorsGrid" class="grid-3"></div>
       </div>
@@ -1597,7 +1773,7 @@
           <a id="footerKmlTop10" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food_top10.kml" download>Top 10 KML</a>
           <a id="footerCsv" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.csv" download>CSV</a>
           <a id="footerGeo" class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="neurips_2026_sydney_food.geojson" download>GeoJSON</a>
-          <a class="btn" style="min-height:30px;padding:4px 10px;font-size:11px;" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer">@wheresgoodfood on X</a>
+          <a class="btn btn-dark" style="min-height:30px;padding:4px 10px;font-size:11px;" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer" aria-label="Follow @wheresgoodfood on X"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@wheresgoodfood on X</a>
         </div>
       </div>
 
@@ -1667,6 +1843,8 @@
         </div>
         <div class="map-hud-coords" id="mapHudClock">33.8752°S 151.1997°E · SYD</div>
       </div>
+      <div id="mapUncoveredOverlay" class="map-uncovered-overlay hidden"></div>
+      <button type="button" class="map-locate-btn" id="mapLocateBtn" aria-label="Center map on my live location">📍 Locate Me</button>
       <div class="map-style-bar">
         <button type="button" class="map-style-btn active" data-style="positron">Minimal</button>
         <button type="button" class="map-style-btn" data-style="liberty">Street</button>
@@ -1910,6 +2088,152 @@
     </div>
   </div>
 
+  <!-- Spin Wheel Modal -->
+  <div class="modal-wrap" id="spinWheelModal" role="dialog" aria-modal="true" aria-labelledby="spinWheelTitle">
+    <div class="modal-box" style="max-width:860px;width:100%;max-height:92vh;overflow-y:auto;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px;">
+        <div>
+          <div class="mono" style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--matcha);">Interactive Food Wheel</div>
+          <h2 id="spinWheelTitle" class="display" style="margin:2px 0 0;font-size:20px;line-height:1.2;">Spin to Pick Where You Eat</h2>
+          <p id="wheelStatusLine" style="margin:4px 0 0;font-size:12px;color:var(--muted);">Spin verified spots within 5 km or load everyone&apos;s picks.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="wheelShareBtn" class="btn btn-rect" style="min-height:34px;font-size:12px;">Share Wheel</button>
+          <button type="button" id="spinWheelCloseBtn" class="btn btn-rect" aria-label="Close spin wheel" style="min-height:34px;min-width:34px;font-size:15px;">✕</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div id="wheelModeTabs" style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="chip-toggle active" data-wheel-mode="nearby">Within Radius (5 km)</button>
+          <button type="button" class="chip-toggle" data-wheel-mode="friends">Friends&apos; Choices</button>
+        </div>
+        <span id="wheelCountBadge" class="mono" style="font-size:11.5px;font-weight:700;color:var(--muted);">0 slices ready</span>
+      </div>
+
+      <div class="wheel-grid">
+        <!-- Wheel Stage -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-subtle);">
+          <div class="wheel-stage">
+            <div id="wheelPointer" class="wheel-pointer" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M12 22L3 4h18L12 22z" fill="var(--ink)" stroke="var(--surface)" stroke-width="2" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <svg id="wheelSvg" viewBox="-160 -160 320 320" width="290" height="290" style="overflow:visible;border-radius:50%;box-shadow:var(--shadow-card);background:var(--surface);">
+              <g id="wheelSliceGroup" style="transform-origin:0px 0px;"></g>
+            </svg>
+            <button type="button" id="wheelCenterSpinBtn" class="wheel-center-btn" aria-label="Spin wheel">SPIN</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%;">
+            <button type="button" id="wheelSpinBtn" class="btn btn-dark btn-rect" style="flex:1;min-width:140px;min-height:40px;font-weight:800;">🎡 Spin the Wheel</button>
+            <button type="button" id="wheelShuffleBtn" class="btn btn-rect" style="min-height:40px;font-size:12px;">↻ New Mix</button>
+          </div>
+          <div id="wheelWinnerBox" class="hidden" style="width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--matcha-border);background:var(--surface);"></div>
+        </div>
+
+        <!-- Wheel Controls & Choices -->
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div id="wheelNearbyControls" style="display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);">Distance from your pin</span>
+              <button type="button" id="wheelGpsBtn" class="btn btn-rect" style="min-height:28px;font-size:11px;padding:4px 10px;">📍 Use Live Location</button>
+            </div>
+            <div id="wheelRadiusPills" style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button type="button" class="chip-toggle" data-wheel-radius="1">1 km</button>
+              <button type="button" class="chip-toggle" data-wheel-radius="2">2 km</button>
+              <button type="button" class="chip-toggle active" data-wheel-radius="5">5 km</button>
+              <button type="button" class="chip-toggle" data-wheel-radius="10">10 km</button>
+              <button type="button" class="chip-toggle" data-wheel-radius="all">All</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button type="button" id="wheelOpenNowBtn" class="chip-toggle matcha-toggle">Open Now</button>
+              <button type="button" id="wheelDealsBtn" class="chip-toggle deal-toggle">Deals Only</button>
+              <button type="button" id="wheelSavedOnlyBtn" class="chip-toggle accent-toggle">Saved Only</button>
+            </div>
+            <div id="wheelMoodPills" class="roulette-moods">
+              <button type="button" class="mood-chip active" data-wheel-mood="all">Any Mood</button>
+              <button type="button" class="mood-chip" data-wheel-mood="open_close">Open &amp; Close</button>
+              <button type="button" class="mood-chip" data-wheel-mood="coffee">Coffee &amp; Bakery</button>
+              <button type="button" class="mood-chip" data-wheel-mood="lunch">Quick Lunch</button>
+              <button type="button" class="mood-chip" data-wheel-mood="dinner">Group Dinner</button>
+              <button type="button" class="mood-chip" data-wheel-mood="deal">50% Deals</button>
+            </div>
+          </div>
+
+          <div id="wheelFriendSection" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle);">
+            <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);">Add Your &amp; Friends&apos; Choices</div>
+            <div style="display:grid;grid-template-columns:108px 1fr auto;gap:6px;align-items:center;">
+              <input id="wheelFriendInput" class="search-input" type="text" maxlength="24" placeholder="Name (opt)" aria-label="Friend name" style="min-height:36px;padding:6px 10px;font-size:12px;" />
+              <div style="position:relative;min-width:0;">
+                <input id="wheelChoiceInput" class="search-input" type="text" maxlength="60" placeholder="Venue or custom spot..." aria-label="Venue or custom choice" autocomplete="off" style="width:100%;min-height:36px;padding:6px 10px;font-size:12px;" />
+                <div id="wheelAutocomplete" class="hidden" style="position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-float);max-height:190px;overflow-y:auto;"></div>
+              </div>
+              <button type="button" id="wheelAddBtn" class="btn btn-matcha btn-rect" style="min-height:36px;font-size:12px;">+ Add</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" id="wheelLoadNearbyBtn" class="btn btn-rect" style="min-height:30px;font-size:11px;">+ Fill Within 5 km</button>
+                <button type="button" id="wheelSeedSavedBtn" class="btn btn-rect" style="min-height:30px;font-size:11px;">+ Load Saved</button>
+              </div>
+              <button type="button" id="wheelClearFriendsBtn" class="btn btn-rect" style="min-height:30px;font-size:11px;">Clear Choices</button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);">On the Wheel</span>
+              <button type="button" id="wheelResetElimBtn" class="btn btn-rect hidden" style="min-height:26px;font-size:11px;padding:2px 8px;">Restore Eliminated</button>
+            </div>
+            <div id="wheelRoster" style="display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Request Area Coverage Modal -->
+  <div class="modal-wrap" id="requestAreaModal" role="dialog" aria-modal="true" aria-labelledby="requestAreaTitle">
+    <div class="modal-box" style="max-width:480px;width:100%;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;">
+        <div>
+          <div class="mono" style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--matcha);">Map Expansion</div>
+          <h2 id="requestAreaTitle" class="display" style="margin:2px 0 0;font-size:19px;">Request Your Suburb or City</h2>
+          <p id="requestAreaSubtitle" style="margin:4px 0 0;font-size:12px;color:var(--muted);">Live coverage spans Sydney &amp; Melbourne right now. Save a request so we add your area next.</p>
+        </div>
+        <button type="button" id="requestAreaCloseBtn" class="btn btn-rect" aria-label="Close request modal" style="min-height:34px;min-width:34px;font-size:15px;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">
+          Suburb, neighbourhood or city
+          <input id="requestAreaInput" class="search-input" type="text" maxlength="80" placeholder="e.g. Parramatta, Brisbane CBD, Fremantle" style="min-height:38px;" />
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;">
+          Region / priority queue
+          <select id="requestAreaCitySelect" class="pop-select" style="min-height:38px;">
+            <option value="suburb-request">Custom Suburb / Area Request</option>
+            <option value="brisbane">Brisbane</option>
+            <option value="perth">Perth</option>
+            <option value="adelaide">Adelaide</option>
+            <option value="canberra">Canberra</option>
+            <option value="gold-coast">Gold Coast</option>
+            <option value="tokyo">Tokyo</option>
+            <option value="sf">San Francisco</option>
+            <option value="london">London</option>
+            <option value="nyc">New York</option>
+            <option value="singapore">Singapore</option>
+          </select>
+        </label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button type="button" id="requestAreaSubmitBtn" class="btn btn-matcha btn-rect" style="min-height:38px;font-weight:700;">Save Area Request</button>
+          <a href="https://wheresgood.food" target="_blank" rel="noopener noreferrer" class="btn btn-rect" style="min-height:38px;font-size:12px;">Vote Live on wheresgood.food ↗</a>
+        </div>
+        <div id="requestAreaStatus" style="font-size:12px;color:var(--matcha-ink);min-height:18px;"></div>
+        <div id="requestAreaSavedList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
@@ -2076,7 +2400,23 @@
       activeListIds: null,
       lbPicked: [],
       userLoc: null,
+      liveAreaLabel: null,
+      locationCoverage: null,
       mapStyle: 'positron',
+      userPickedMapStyle: false,
+      wheelMode: 'nearby',
+      wheelRadiusKm: 5,
+      wheelMood: 'all',
+      wheelOpenNow: false,
+      wheelDealsOnly: false,
+      wheelSavedOnly: false,
+      wheelFriendsEntries: safeStore.getJson('wg_wheel_friends_v1', []),
+      requestedAreas: safeStore.getJson('wg_requested_areas_v1', []),
+      wheelRotation: 0,
+      wheelSpinning: false,
+      wheelWinner: null,
+      wheelExcludedIds: new Set(),
+      wheelShuffleOffset: 0,
       saved: new Set(safeStore.getJson('st_saved_v4', [])),
       tried: safeStore.getJson('wg_tried_v6', {}),
       intents: safeStore.getJson('wg_intents_v1', []),
@@ -3737,8 +4077,656 @@
         cuisines.map(c => `<button type="button" class="cuisine-pill ${state.cuisine === c ? 'active' : ''}" data-cuisine="${esc(c)}">${cuisineSvg(c)}<span>${esc(c)}</span></button>`).join('');
     }
 
+    /* Theme Reactivity (System Default + User Override + MapLibre Style Sync) */
+    const THEME_STORAGE_KEY = 'wg_theme';
+    function parseThemePref(raw) {
+      return raw === 'light' || raw === 'dark' || raw === 'system' ? raw : 'system';
+    }
+    function readThemePref() {
+      try {
+        return parseThemePref(window.localStorage.getItem(THEME_STORAGE_KEY));
+      } catch {
+        return 'system';
+      }
+    }
+    function writeThemePref(pref) {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, pref);
+      } catch {}
+    }
+    function systemPrefersDark() {
+      try {
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      } catch {
+        return false;
+      }
+    }
+    function resolvedAtlasTheme(pref) {
+      if (pref === 'dark') return 'dark';
+      if (pref === 'light') return 'light';
+      return systemPrefersDark() ? 'dark' : 'light';
+    }
+    function applyAtlasTheme(pref, syncMap = true) {
+      const normalized = parseThemePref(pref);
+      const resolved = resolvedAtlasTheme(normalized);
+      const root = document.documentElement;
+      root.dataset.theme = resolved;
+      root.dataset.themePref = normalized;
+      root.style.colorScheme = resolved;
+      try {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0C110E' : '#EFF3F0');
+      } catch {}
+
+      const toggleBtn = document.getElementById('themeToggleBtn');
+      const autoBtn = document.getElementById('themeAutoBtn');
+      if (toggleBtn) {
+        toggleBtn.textContent = resolved === 'dark' ? '☀' : '☾';
+        const lbl = resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        toggleBtn.setAttribute('aria-label', lbl);
+        toggleBtn.title = lbl;
+      }
+      if (autoBtn) {
+        const isAuto = normalized === 'system';
+        autoBtn.classList.toggle('active', isAuto);
+        autoBtn.setAttribute('aria-pressed', String(isAuto));
+        autoBtn.title = isAuto ? 'Following system theme' : 'Follow system theme';
+      }
+
+      if (!state.userPickedMapStyle) {
+        const targetStyle = resolved === 'dark' ? 'dark' : 'positron';
+        const changed = state.mapStyle !== targetStyle;
+        state.mapStyle = targetStyle;
+        document.querySelectorAll('.map-style-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.style === targetStyle);
+        });
+        if (syncMap && changed && map) {
+          mapLoaded = false;
+          map.setStyle(STYLE_URLS[targetStyle]);
+          map.once('styledata', () => { mapLoaded = true; addMapLayers(); updateMapData(getFiltered()); });
+        }
+      }
+      return resolved;
+    }
+
+    /* Live Location Coverage Detection & Uncovered Area Requests */
+    const STATIC_EXPANSION_REGIONS = [
+      { slug: 'brisbane', name: 'Brisbane', lat: -27.4698, lng: 153.0251, radiusKm: 45, aliases: ['brisbane', 'fortitude valley', 'west end', 'south bank', 'newstead'] },
+      { slug: 'perth', name: 'Perth', lat: -31.9505, lng: 115.8605, radiusKm: 50, aliases: ['perth', 'fremantle', 'northbridge', 'subiaco', 'leederville'] },
+      { slug: 'adelaide', name: 'Adelaide', lat: -34.9285, lng: 138.6007, radiusKm: 40, aliases: ['adelaide', 'glenelg', 'norwood', 'gouger'] },
+      { slug: 'canberra', name: 'Canberra', lat: -35.2809, lng: 149.1300, radiusKm: 35, aliases: ['canberra', 'braddon', 'dickson', 'kingston act'] },
+      { slug: 'gold-coast', name: 'Gold Coast', lat: -28.0167, lng: 153.4000, radiusKm: 40, aliases: ['gold coast', 'burleigh', 'broadbeach', 'surfers paradise'] },
+      { slug: 'tokyo', name: 'Tokyo', lat: 35.6762, lng: 139.6503, radiusKm: 45, aliases: ['tokyo', 'shibuya', 'shinjuku', 'ginza'] },
+      { slug: 'sf', name: 'San Francisco', lat: 37.7749, lng: -122.4194, radiusKm: 45, aliases: ['san francisco', 'sf', 'oakland', 'berkeley'] },
+      { slug: 'london', name: 'London', lat: 51.5072, lng: -0.1276, radiusKm: 45, aliases: ['london', 'soho', 'shoreditch', 'borough'] },
+      { slug: 'nyc', name: 'New York', lat: 40.7128, lng: -74.0060, radiusKm: 45, aliases: ['new york', 'nyc', 'manhattan', 'brooklyn'] },
+      { slug: 'singapore', name: 'Singapore', lat: 1.3521, lng: 103.8198, radiusKm: 35, aliases: ['singapore', 'tiong bahru', 'katong', 'orchard'] }
+    ];
+
+    function sanitizeGeoText(raw, maxLen = 48) {
+      return String(raw ?? '').replace(/[\u0000-\u001F\u007F<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+    }
+
+    function classifyStaticCoverage(lat, lng) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return { status: 'uncovered', matchedLiveCity: null, countWithin5Km: 0, nearestVenue: null, matchedExpansionSlug: null, fallbackAreaLabel: 'Your area' };
+      }
+      let nearestVenue = null;
+      const countsByCity = { sydney: 0, melbourne: 0 };
+      for (const cityKey of ['sydney', 'melbourne']) {
+        const list = (DATASETS[cityKey] && DATASETS[cityKey].venues) || [];
+        for (const v of list) {
+          if (v.tier === 'hq' || v.business_status === 'CLOSED_PERMANENTLY') continue;
+          const d = haversineKm(lat, lng, v.lat, v.lng);
+          if (d <= 5) countsByCity[cityKey] += 1;
+          if (!nearestVenue || d < nearestVenue.distKm) {
+            nearestVenue = { id: v.id, name: v.name, neighborhood: v.neighborhood, city: cityKey, distKm: Number(d.toFixed(2)) };
+          }
+        }
+      }
+      if (nearestVenue && countsByCity[nearestVenue.city] > 0) {
+        return {
+          status: 'covered',
+          matchedLiveCity: nearestVenue.city,
+          countWithin5Km: countsByCity[nearestVenue.city],
+          nearestVenue,
+          matchedExpansionSlug: null,
+          fallbackAreaLabel: nearestVenue.neighborhood || CITY_META[nearestVenue.city].name
+        };
+      }
+      let edgeCity = null, edgeDist = Infinity;
+      for (const cityKey of ['sydney', 'melbourne']) {
+        const hub = CITY_META[cityKey].hub;
+        const dist = haversineKm(lat, lng, hub.lat, hub.lng);
+        if (dist <= 45 && dist < edgeDist) {
+          edgeCity = cityKey;
+          edgeDist = dist;
+        }
+      }
+      if (edgeCity) {
+        return {
+          status: 'metro_edge',
+          matchedLiveCity: edgeCity,
+          countWithin5Km: 0,
+          nearestVenue,
+          matchedExpansionSlug: null,
+          fallbackAreaLabel: `${CITY_META[edgeCity].name} area`
+        };
+      }
+      let matchedRegion = null, bestRegDist = Infinity;
+      for (const reg of STATIC_EXPANSION_REGIONS) {
+        const d = haversineKm(lat, lng, reg.lat, reg.lng);
+        if (d <= reg.radiusKm && d < bestRegDist) {
+          matchedRegion = reg;
+          bestRegDist = d;
+        }
+      }
+      return {
+        status: 'uncovered',
+        matchedLiveCity: null,
+        countWithin5Km: 0,
+        nearestVenue,
+        matchedExpansionSlug: matchedRegion ? matchedRegion.slug : null,
+        fallbackAreaLabel: matchedRegion ? matchedRegion.name : 'Your area'
+      };
+    }
+
+    async function reverseGeocodeAreaStatic(lat, lng) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || typeof fetch !== 'function') return null;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+      try {
+        const resp = await fetch(`https://photon.komoot.io/reverse?lon=${encodeURIComponent(lng.toFixed(5))}&lat=${encodeURIComponent(lat.toFixed(5))}`, { signal: ctrl?.signal });
+        if (!resp.ok) return null;
+        const json = await resp.json();
+        const p = json?.features?.[0]?.properties;
+        if (!p) return null;
+        const primary = sanitizeGeoText(p.district || p.suburb || p.locality || p.town || p.city);
+        const secondary = sanitizeGeoText(p.city && p.city !== primary ? p.city : (p.state || p.country), 32);
+        if (primary && secondary) return `${primary}, ${secondary}`;
+        return primary || secondary || null;
+      } catch {
+        return null;
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    }
+
+    function renderUncoveredUi() {
+      const bannerEl = document.getElementById('uncoveredAreaBanner');
+      const overlayEl = document.getElementById('mapUncoveredOverlay');
+      const cov = state.locationCoverage;
+      if (!state.userLoc || !cov || cov.status === 'covered') {
+        if (bannerEl) { bannerEl.classList.add('hidden'); bannerEl.innerHTML = ''; }
+        if (overlayEl) { overlayEl.classList.add('hidden'); overlayEl.innerHTML = ''; }
+        return;
+      }
+      const areaLabel = state.liveAreaLabel || cov.fallbackAreaLabel || 'Your area';
+      const nearestMsg = cov.nearestVenue
+        ? `Closest mapped spot: ${cov.nearestVenue.name} (${cov.nearestVenue.distKm.toFixed(1)} km away in ${CITY_META[cov.nearestVenue.city].name}).`
+        : 'Live spots cover Sydney & Melbourne right now.';
+      if (bannerEl) {
+        bannerEl.classList.remove('hidden');
+        bannerEl.innerHTML = `
+          <div style="min-width:0;flex:1 1 260px;">
+            <span class="badge badge-accent">No Mapped Spots Within 5 km</span>
+            <div style="font-size:13.5px;font-weight:700;margin-top:4px;">Nothing mapped around ${esc(areaLabel)} yet</div>
+            <div style="font-size:11.5px;color:var(--muted);">${esc(nearestMsg)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-matcha btn-rect" data-request-area="${esc(areaLabel)}" style="min-height:34px;font-size:12px;">+ Request ${esc(areaLabel)}</button>
+            <button type="button" class="btn btn-rect" data-jump-city="${cov.nearestVenue ? cov.nearestVenue.city : state.city}" style="min-height:34px;font-size:12px;">Explore ${esc(CITY_META[cov.nearestVenue ? cov.nearestVenue.city : state.city].name)}</button>
+          </div>`;
+      }
+      if (overlayEl) {
+        overlayEl.classList.remove('hidden');
+        overlayEl.innerHTML = `
+          <div style="min-width:0;flex:1 1 200px;">
+            <div style="font-size:12px;font-weight:800;color:var(--ink);">No curated spots near ${esc(areaLabel)} yet</div>
+            <div style="font-size:11px;color:var(--muted);">${esc(nearestMsg)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-matcha btn-rect" data-request-area="${esc(areaLabel)}" style="min-height:30px;padding:4px 10px;font-size:11px;">Request This Area</button>
+            <button type="button" class="btn btn-rect" data-jump-city="${cov.nearestVenue ? cov.nearestVenue.city : state.city}" style="min-height:30px;padding:4px 10px;font-size:11px;">View ${esc(CITY_META[cov.nearestVenue ? cov.nearestVenue.city : state.city].name)}</button>
+          </div>`;
+      }
+    }
+
+    function renderRequestedAreasList() {
+      const el = document.getElementById('requestAreaSavedList');
+      if (!el) return;
+      const list = Array.isArray(state.requestedAreas) ? state.requestedAreas : [];
+      if (!list.length) {
+        el.innerHTML = '<div style="font-size:11.5px;color:var(--muted);">No saved area requests on this browser yet.</div>';
+        return;
+      }
+      el.innerHTML = `<div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Saved Requests (${list.length})</div>` +
+        list.slice(0, 6).map(item => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-subtle);font-size:12px;">
+            <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.area)}</strong>
+            <span class="badge badge-matcha-soft">${esc(item.region)}</span>
+          </div>`).join('');
+    }
+
+    function openRequestAreaModal(areaLabel) {
+      const modal = document.getElementById('requestAreaModal');
+      const input = document.getElementById('requestAreaInput');
+      const sel = document.getElementById('requestAreaCitySelect');
+      const status = document.getElementById('requestAreaStatus');
+      if (!modal || !input || !sel) return;
+      const cleanArea = sanitizeGeoText(areaLabel || state.liveAreaLabel || '', 80);
+      input.value = cleanArea;
+      const lower = cleanArea.toLowerCase();
+      const matched = STATIC_EXPANSION_REGIONS.find(r => r.slug === lower || r.name.toLowerCase() === lower || r.aliases.some(a => lower.includes(a)));
+      sel.value = matched ? matched.slug : (state.locationCoverage?.matchedExpansionSlug || 'suburb-request');
+      if (status) status.textContent = '';
+      renderRequestedAreasList();
+      modal.classList.add('open');
+      setTimeout(() => input.focus(), 60);
+    }
+
+    /* Interactive Food Spin Wheel Engine */
+    const WHEEL_COLORS = ['#C8286B','#157347','#24312A','#D97706','#0F766E','#7C3AED','#C2410C','#2563EB','#9D174D','#3F6212'];
+    let wheelAudioCtx = null;
+
+    function playWheelTickSound() {
+      try {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return;
+        if (!wheelAudioCtx) wheelAudioCtx = new Ctor();
+        if (wheelAudioCtx.state === 'suspended') wheelAudioCtx.resume().catch(() => {});
+        const osc = wheelAudioCtx.createOscillator();
+        const gain = wheelAudioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760, wheelAudioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(280, wheelAudioCtx.currentTime + 0.03);
+        gain.gain.setValueAtTime(0.05, wheelAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, wheelAudioCtx.currentTime + 0.035);
+        osc.connect(gain); gain.connect(wheelAudioCtx.destination);
+        osc.start(); osc.stop(wheelAudioCtx.currentTime + 0.04);
+      } catch {}
+    }
+
+    function playWheelWinSound() {
+      try {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return;
+        if (!wheelAudioCtx) wheelAudioCtx = new Ctor();
+        if (wheelAudioCtx.state === 'suspended') wheelAudioCtx.resume().catch(() => {});
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = wheelAudioCtx.createOscillator();
+          const gain = wheelAudioCtx.createGain();
+          const t0 = wheelAudioCtx.currentTime + idx * 0.075;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.07, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+          osc.connect(gain); gain.connect(wheelAudioCtx.destination);
+          osc.start(t0); osc.stop(t0 + 0.25);
+        });
+      } catch {}
+    }
+
+    function getSliceIndexAtPointerStatic(rotationDeg, sliceCount) {
+      if (sliceCount <= 0) return 0;
+      const sliceAngle = 360 / sliceCount;
+      const norm = ((rotationDeg % 360) + 360) % 360;
+      const pointerLocalAngle = (360 - norm) % 360;
+      return Math.floor(pointerLocalAngle / sliceAngle) % sliceCount;
+    }
+
+    function computeSpinTargetStatic(currentRotationDeg, sliceCount) {
+      if (sliceCount <= 1) return { winnerIndex: 0, nextRotationDeg: currentRotationDeg + 5 * 360 };
+      const r1 = Math.random();
+      const winnerIndex = Math.floor(r1 * sliceCount) % sliceCount;
+      const sliceAngle = 360 / sliceCount;
+      const offsetInSlice = (0.18 + 0.64 * Math.random()) * sliceAngle;
+      const targetLocalAngle = winnerIndex * sliceAngle + offsetInSlice;
+      const normTarget = (360 - (targetLocalAngle % 360) + 360) % 360;
+      const currentNorm = ((currentRotationDeg % 360) + 360) % 360;
+      const deltaMod = (normTarget - currentNorm + 360) % 360;
+      const turns = 5 + Math.floor(Math.random() * 3);
+      return { winnerIndex, nextRotationDeg: currentRotationDeg + turns * 360 + deltaMod };
+    }
+
+    function buildWheelNearby() {
+      const origin = state.userLoc || CITY_META[state.city].hub;
+      const radiusKm = state.wheelRadiusKm;
+      const pool = VENUES.filter(v => {
+        if (v.tier === 'hq' || v.tier === 'precinct' || v.business_status === 'CLOSED_PERMANENTLY') return false;
+        if (state.wheelExcludedIds.has(v.id)) return false;
+        if (state.wheelOpenNow && !openStatusFor(v).open) return false;
+        if (state.wheelDealsOnly && !v.deal) return false;
+        if (state.wheelSavedOnly && !state.saved.has(v.id)) return false;
+        if (state.wheelMood === 'open_close' && !openStatusFor(v).open) return false;
+        if (state.wheelMood === 'coffee' && !['Coffee & Brunch', 'Bakery & Croissants', 'Gelato & Desserts'].includes(v.cuisine)) return false;
+        if (state.wheelMood === 'lunch' && ['Coffee & Brunch', 'Bakery & Croissants', 'Gelato & Desserts'].includes(v.cuisine)) return false;
+        if (state.wheelMood === 'dinner' && !['Steakhouse & Grill', 'French & Italian', 'Chinese & Cantonese', 'Korean', 'Japanese', 'Malaysian & SE Asian', 'Vietnamese', 'Modern Australian'].includes(v.cuisine)) return false;
+        if (state.wheelMood === 'deal' && !v.deal) return false;
+        return true;
+      }).map(v => ({ venue: v, distKm: haversineKm(origin.lat, origin.lng, v.lat, v.lng) }))
+        .filter(item => radiusKm === null || item.distKm <= radiusKm);
+
+      pool.sort((a, b) => {
+        const sa = computeBench(a.venue).score, sb = computeBench(b.venue).score;
+        if (Math.abs(sb - sa) > 4) return sb - sa;
+        return a.distKm - b.distKm;
+      });
+      if (!pool.length) return { entries: [], totalMatching: 0 };
+      const limit = Math.min(8, pool.length);
+      const offset = ((state.wheelShuffleOffset % pool.length) + pool.length) % pool.length;
+      const entries = [];
+      for (let i = 0; i < limit; i++) {
+        const it = pool[(offset + i) % pool.length];
+        entries.push({
+          id: `v-${it.venue.id}`,
+          label: it.venue.name,
+          venueId: it.venue.id,
+          neighborhood: it.venue.neighborhood,
+          cuisine: it.venue.cuisine,
+          distKm: Number(it.distKm.toFixed(2)),
+          color: WHEEL_COLORS[i % WHEEL_COLORS.length]
+        });
+      }
+      return { entries, totalMatching: pool.length };
+    }
+
+    function getActiveWheelData() {
+      if (state.wheelMode === 'friends') {
+        const list = (state.wheelFriendsEntries || []).slice(0, 16).map((item, idx) => ({
+          ...item,
+          color: WHEEL_COLORS[idx % WHEEL_COLORS.length]
+        }));
+        return { entries: list, totalMatching: list.length };
+      }
+      return buildWheelNearby();
+    }
+
+    function polarPoint(r, angleFromTopDeg) {
+      const rad = ((angleFromTopDeg - 90) * Math.PI) / 180;
+      return { x: r * Math.cos(rad), y: r * Math.sin(rad) };
+    }
+
+    function renderWheelSvg(entries) {
+      const grp = document.getElementById('wheelSliceGroup');
+      if (!grp) return;
+      if (!entries.length) {
+        grp.innerHTML = `<circle cx="0" cy="0" r="144" fill="var(--surface-subtle)" stroke="var(--line)" stroke-width="2"></circle>` +
+          `<text x="0" y="4" text-anchor="middle" fill="var(--muted)" font-size="12" font-weight="700">No slices yet</text>`;
+        grp.style.transform = 'rotate(0deg)';
+        return;
+      }
+      if (entries.length === 1) {
+        const only = entries[0];
+        const short = only.label.length > 18 ? only.label.slice(0, 17) + '…' : only.label;
+        grp.innerHTML = `<circle cx="0" cy="0" r="144" fill="${only.color}" stroke="#FFFFFF" stroke-width="2"></circle>` +
+          `<text x="0" y="-44" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700">${esc(short)}</text>`;
+        grp.style.transform = `rotate(${state.wheelRotation}deg)`;
+        return;
+      }
+      const n = entries.length;
+      const sliceAngle = 360 / n;
+      const r = 144;
+      const labelR = n > 10 ? 92 : 84;
+      grp.innerHTML = entries.map((entry, idx) => {
+        const startDeg = idx * sliceAngle;
+        const endDeg = (idx + 1) * sliceAngle;
+        const p1 = polarPoint(r, startDeg);
+        const p2 = polarPoint(r, endDeg);
+        const largeArc = sliceAngle > 180 ? 1 : 0;
+        const d = `M 0 0 L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
+        const midDeg = startDeg + sliceAngle / 2;
+        const tp = polarPoint(labelR, midDeg);
+        const textRot = midDeg - 90;
+        const flip = midDeg > 180;
+        const short = entry.label.length > 16 ? entry.label.slice(0, 15) + '…' : entry.label;
+        return `<g>` +
+          `<path d="${d}" fill="${entry.color}" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"></path>` +
+          `<text x="${tp.x.toFixed(2)}" y="${tp.y.toFixed(2)}" fill="#FFFFFF" font-size="${n > 10 ? 9.5 : 10.8}" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(${flip ? textRot + 180 : textRot}, ${tp.x.toFixed(2)}, ${tp.y.toFixed(2)})">${esc(short)}</text>` +
+          `</g>`;
+      }).join('');
+      grp.style.transform = `rotate(${state.wheelRotation}deg)`;
+    }
+
+    function renderWheelWinnerBox() {
+      const box = document.getElementById('wheelWinnerBox');
+      if (!box) return;
+      const w = state.wheelWinner;
+      if (!w) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const v = w.venueId && byId.has(w.venueId) ? byId.get(w.venueId) : null;
+      const dirUrl = (v && safeHttpUrl(v.maps_url)) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v ? `${v.name} ${v.neighborhood} ${CITY_META[state.city].name}` : `${w.label} ${CITY_META[state.city].name}`)}`;
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-matcha-soft">Wheel Winner</span>
+          ${w.addedBy ? `<span class="badge badge-accent">Picked by ${esc(w.addedBy)}</span>` : (w.distKm !== undefined ? `<span class="mono" style="font-size:11px;color:var(--muted);">${w.distKm.toFixed(1)} km away</span>` : '')}
+        </div>
+        <h3 class="display" style="margin:6px 0 4px;font-size:18px;font-weight:700;">${esc(w.label)}</h3>
+        ${v ? `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">${esc(v.cuisine)} · ${esc(v.neighborhood)} · ${esc(openStatusFor(v).label)}</div>` : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Custom choice added to the wheel</div>`}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${v ? `<button type="button" class="btn btn-dark btn-rect" data-wheel-open-venue="${esc(v.id)}" style="min-height:32px;font-size:11.5px;">Inspect Details</button>` : ''}
+          <a href="${dirUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-rect" style="min-height:32px;font-size:11.5px;">Open in Google Maps ↗</a>
+          <button type="button" class="btn btn-rect" data-wheel-eliminate="${esc(w.id)}" style="min-height:32px;font-size:11.5px;">Eliminate &amp; Respin</button>
+        </div>`;
+    }
+
+    function renderWheelModal() {
+      const { entries, totalMatching } = getActiveWheelData();
+      const nearbyEl = document.getElementById('wheelNearbyControls');
+      const friendEl = document.getElementById('wheelFriendSection');
+      const statusEl = document.getElementById('wheelStatusLine');
+      const countEl = document.getElementById('wheelCountBadge');
+      const rosterEl = document.getElementById('wheelRoster');
+      const resetElimBtn = document.getElementById('wheelResetElimBtn');
+      const shuffleBtn = document.getElementById('wheelShuffleBtn');
+
+      document.querySelectorAll('#wheelModeTabs [data-wheel-mode]').forEach(b => {
+        b.classList.toggle('active', b.dataset.wheelMode === state.wheelMode);
+      });
+      if (nearbyEl) nearbyEl.classList.toggle('hidden', state.wheelMode !== 'nearby');
+      if (friendEl) friendEl.classList.toggle('hidden', state.wheelMode !== 'friends');
+      if (shuffleBtn) shuffleBtn.classList.toggle('hidden', state.wheelMode !== 'nearby');
+      if (resetElimBtn) resetElimBtn.classList.toggle('hidden', state.wheelMode !== 'nearby' || state.wheelExcludedIds.size === 0);
+
+      document.querySelectorAll('#wheelRadiusPills [data-wheel-radius]').forEach(b => {
+        const val = b.dataset.wheelRadius === 'all' ? null : Number(b.dataset.wheelRadius);
+        b.classList.toggle('active', val === state.wheelRadiusKm);
+      });
+      document.querySelectorAll('#wheelMoodPills [data-wheel-mood]').forEach(b => {
+        b.classList.toggle('active', b.dataset.wheelMood === state.wheelMood);
+      });
+      document.getElementById('wheelOpenNowBtn')?.classList.toggle('active', state.wheelOpenNow);
+      document.getElementById('wheelDealsBtn')?.classList.toggle('active', state.wheelDealsOnly);
+      document.getElementById('wheelSavedOnlyBtn')?.classList.toggle('active', state.wheelSavedOnly);
+
+      const areaName = state.liveAreaLabel || `${CITY_META[state.city].name} ${CITY_META[state.city].hubShort}`;
+      if (statusEl) {
+        statusEl.textContent = state.wheelMode === 'nearby'
+          ? `${totalMatching} verified ${CITY_META[state.city].name} spot${totalMatching === 1 ? '' : 's'} ${state.wheelRadiusKm ? `within ${state.wheelRadiusKm} km` : 'across all suburbs'} of ${areaName}.`
+          : `Friends & custom wheel (${entries.length}/16 choices). Type any Atlas venue or your own idea!`;
+      }
+      if (countEl) {
+        countEl.textContent = entries.length ? `${entries.length} slice${entries.length === 1 ? '' : 's'} ready` : 'Add slices to spin';
+      }
+
+      renderWheelSvg(entries);
+      renderWheelWinnerBox();
+
+      if (rosterEl) {
+        if (!entries.length) {
+          rosterEl.innerHTML = state.wheelMode === 'nearby'
+            ? `<div style="font-size:12px;color:var(--muted);padding:6px 0;">No spots matched within ${state.wheelRadiusKm || 'this'} km. Expand radius, reset filters, or switch to Friends&apos; Choices!</div>`
+            : `<div style="font-size:12px;color:var(--muted);padding:6px 0;">No choices yet — type a restaurant or idea above and press <strong>+ Add</strong>.</div>`;
+        } else {
+          rosterEl.innerHTML = entries.map(e => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span style="width:10px;height:10px;border-radius:999px;background:${e.color};flex-shrink:0;"></span>
+                <div style="min-width:0;">
+                  <div style="font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.label)}</div>
+                  <div style="font-size:10.5px;color:var(--muted);">${e.addedBy ? `by ${esc(e.addedBy)}` : (e.neighborhood ? esc(e.neighborhood) : 'Custom')}${e.distKm !== undefined ? ` · ${e.distKm.toFixed(1)} km` : ''}</div>
+                </div>
+              </div>
+              <button type="button" class="btn" data-wheel-remove="${esc(e.id)}" aria-label="Remove ${esc(e.label)}" style="min-height:26px;padding:2px 8px;font-size:11px;">×</button>
+            </div>`).join('');
+        }
+      }
+    }
+
+    function openSpinWheelModal(mode = 'nearby', radiusOverride) {
+      if (mode === 'friends' || mode === 'nearby') state.wheelMode = mode;
+      if (radiusOverride !== undefined) state.wheelRadiusKm = radiusOverride;
+      state.wheelWinner = null;
+      renderWheelModal();
+      document.getElementById('spinWheelModal')?.classList.add('open');
+    }
+
+    function spinInteractiveWheel() {
+      if (state.wheelSpinning) return;
+      const { entries } = getActiveWheelData();
+      if (!entries.length) { showToast('Add at least one choice first'); return; }
+      state.wheelSpinning = true;
+      state.wheelWinner = null;
+      renderWheelWinnerBox();
+      const spinBtn = document.getElementById('wheelSpinBtn');
+      const ctrBtn = document.getElementById('wheelCenterSpinBtn');
+      if (spinBtn) spinBtn.disabled = true;
+      if (ctrBtn) ctrBtn.disabled = true;
+
+      const startRot = state.wheelRotation;
+      const { winnerIndex, nextRotationDeg } = computeSpinTargetStatic(startRot, entries.length);
+      const duration = 3100;
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      let lastIdx = getSliceIndexAtPointerStatic(startRot, entries.length);
+      const pointerEl = document.getElementById('wheelPointer');
+      const grp = document.getElementById('wheelSliceGroup');
+
+      function finishSpin() {
+        state.wheelSpinning = false;
+        state.wheelRotation = nextRotationDeg % 3600;
+        if (spinBtn) spinBtn.disabled = false;
+        if (ctrBtn) ctrBtn.disabled = false;
+        const winEntry = entries[winnerIndex] || entries[0];
+        state.wheelWinner = winEntry;
+        if (winEntry?.venueId) recordIntent(winEntry.venueId, 'roulette');
+        playWheelWinSound();
+        renderWheelWinnerBox();
+      }
+
+      if (typeof requestAnimationFrame !== 'function') {
+        state.wheelRotation = nextRotationDeg;
+        if (grp) grp.style.transform = `rotate(${nextRotationDeg}deg)`;
+        finishSpin();
+        return;
+      }
+
+      function step(now) {
+        const elapsed = now - t0;
+        const p = Math.min(1, Math.max(0, elapsed / duration));
+        const eased = 1 - Math.pow(1 - p, 4);
+        const curRot = startRot + (nextRotationDeg - startRot) * eased;
+        state.wheelRotation = curRot;
+        if (grp) grp.style.transform = `rotate(${curRot}deg)`;
+        const idx = getSliceIndexAtPointerStatic(curRot, entries.length);
+        if (idx !== lastIdx) {
+          lastIdx = idx;
+          playWheelTickSound();
+          if (pointerEl) {
+            pointerEl.classList.add('tick');
+            setTimeout(() => pointerEl.classList.remove('tick'), 75);
+          }
+        }
+        if (p < 1) requestAnimationFrame(step);
+        else finishSpin();
+      }
+      requestAnimationFrame(step);
+    }
+
+    function encodeWheelShareToken() {
+      const { entries } = getActiveWheelData();
+      if (!entries.length) return null;
+      const compact = {
+        m: state.wheelMode === 'friends' ? 'f' : 'n',
+        ...(state.city === 'melbourne' ? { c: 'm' } : {}),
+        ...(state.wheelRadiusKm === 1 || state.wheelRadiusKm === 2 || state.wheelRadiusKm === 5 || state.wheelRadiusKm === 10 ? { r: state.wheelRadiusKm } : {}),
+        e: entries.slice(0, 16).map(x => ({
+          l: sanitizeGeoText(x.label, 60),
+          ...(x.addedBy ? { b: sanitizeGeoText(x.addedBy, 24) } : {}),
+          ...(x.venueId && /^[A-Za-z0-9_-]{1,80}$/.test(x.venueId) ? { v: x.venueId } : {})
+        })).filter(x => x.l)
+      };
+      try {
+        const json = JSON.stringify(compact);
+        if (typeof TextEncoder !== 'undefined' && typeof btoa === 'function') {
+          const bytes = new TextEncoder().encode(json);
+          let bin = '';
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+      } catch {}
+      return null;
+    }
+
+    function decodeWheelShareToken(raw) {
+      if (!raw || typeof raw !== 'string' || raw.length > 4000) return null;
+      try {
+        const padded = raw.trim().replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (raw.trim().length % 4)) % 4);
+        let decoded = '';
+        if (typeof TextDecoder !== 'undefined' && typeof atob === 'function') {
+          const bin = atob(padded);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          decoded = new TextDecoder().decode(bytes);
+        }
+        if (!decoded) return null;
+        const parsed = JSON.parse(decoded);
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.e)) return null;
+        const entries = parsed.e.slice(0, 16).map((rec, idx) => {
+          if (!rec || typeof rec !== 'object') return null;
+          const label = sanitizeGeoText(rec.l, 60);
+          if (!label) return null;
+          const addedBy = typeof rec.b === 'string' ? sanitizeGeoText(rec.b, 24) : undefined;
+          const venueId = typeof rec.v === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(rec.v) ? rec.v : undefined;
+          return { id: `sh-${idx}-${Date.now()}`, label, ...(addedBy ? { addedBy } : {}), ...(venueId ? { venueId } : {}), color: WHEEL_COLORS[idx % WHEEL_COLORS.length] };
+        }).filter(Boolean);
+        if (!entries.length) return null;
+        return {
+          mode: parsed.m === 'f' ? 'friends' : 'nearby',
+          city: parsed.c === 'm' ? 'melbourne' : 'sydney',
+          radiusKm: [1, 2, 5, 10].includes(parsed.r) ? parsed.r : null,
+          entries
+        };
+      } catch {
+        return null;
+      }
+    }
+
     /* MapLibre GL Vector Map (Strict 3-Color Pin Expressions) */
     let map = null, mapLoaded = false;
+
+    function buildUserLocGeoJson() {
+      if (!state.userLoc || !Number.isFinite(state.userLoc.lat) || !Number.isFinite(state.userLoc.lng)) {
+        return { type: 'FeatureCollection', features: [] };
+      }
+      const lat = state.userLoc.lat, lng = state.userLoc.lng;
+      const ringCoords = [];
+      const steps = 48, R = 6371, d = 5 / R;
+      const latRad = (lat * Math.PI) / 180, lngRad = (lng * Math.PI) / 180;
+      for (let i = 0; i <= steps; i++) {
+        const brng = (i / steps) * 2 * Math.PI;
+        const pLat = Math.asin(Math.sin(latRad) * Math.cos(d) + Math.cos(latRad) * Math.sin(d) * Math.cos(brng));
+        const pLng = lngRad + Math.atan2(Math.sin(brng) * Math.sin(d) * Math.cos(latRad), Math.cos(d) - Math.sin(latRad) * Math.sin(pLat));
+        ringCoords.push([(pLng * 180) / Math.PI, (pLat * 180) / Math.PI]);
+      }
+      return {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', properties: { kind: 'ring' }, geometry: { type: 'Polygon', coordinates: [ringCoords] } },
+          { type: 'Feature', properties: { kind: 'dot' }, geometry: { type: 'Point', coordinates: [lng, lat] } }
+        ]
+      };
+    }
 
     function buildGeoJson(list) {
       const hubShort = CITY_META[state.city].hubShort;
@@ -3760,10 +4748,22 @@
 
     function addMapLayers() {
       if (!map || map.getSource('venues')) return;
+      const isDarkMap = state.mapStyle === 'dark';
       map.addSource('venues', {
         type: 'geojson', data: buildGeoJson(getFiltered()),
         cluster: true, clusterMaxZoom: 15, clusterRadius: 46,
         clusterProperties: { hot_count: ['+', ['get', 'hot_30d']] }
+      });
+      map.addSource('user-loc', {
+        type: 'geojson', data: buildUserLocGeoJson()
+      });
+      map.addLayer({
+        id: 'user-loc-ring-fill', type: 'fill', source: 'user-loc', filter: ['==', ['get', 'kind'], 'ring'],
+        paint: { 'fill-color': '#C8286B', 'fill-opacity': 0.06 }
+      });
+      map.addLayer({
+        id: 'user-loc-ring-line', type: 'line', source: 'user-loc', filter: ['==', ['get', 'kind'], 'ring'],
+        paint: { 'line-color': '#C8286B', 'line-opacity': 0.45, 'line-width': 1.5, 'line-dasharray': [3, 2] }
       });
       map.addLayer({
         id: 'clusters', type: 'circle', source: 'venues', filter: ['has', 'point_count'],
@@ -3795,7 +4795,15 @@
       map.addLayer({
         id: 'unclustered-name', type: 'symbol', source: 'venues', minzoom: 13.4, filter: ['!', ['has', 'point_count']],
         layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.85], 'text-anchor': 'top', 'text-max-width': 12 },
-        paint: { 'text-color': '#141B17', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.8 }
+        paint: { 'text-color': isDarkMap ? '#ECF3EE' : '#141B17', 'text-halo-color': isDarkMap ? '#0C110E' : '#FFFFFF', 'text-halo-width': 1.8 }
+      });
+      map.addLayer({
+        id: 'user-loc-halo', type: 'circle', source: 'user-loc', filter: ['==', ['get', 'kind'], 'dot'],
+        paint: { 'circle-radius': 11, 'circle-color': 'rgba(200,40,107,0.22)' }
+      });
+      map.addLayer({
+        id: 'user-loc-dot', type: 'circle', source: 'user-loc', filter: ['==', ['get', 'kind'], 'dot'],
+        paint: { 'circle-radius': 6, 'circle-color': '#C8286B', 'circle-stroke-width': 2.5, 'circle-stroke-color': '#FFFFFF' }
       });
       map.on('click', 'clusters', async (e) => {
         const f = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0];
@@ -3824,10 +4832,11 @@
         return;
       }
       try {
+        const startCenter = state.userLoc ? [state.userLoc.lng, state.userLoc.lat] : CITY_META[state.city].center;
         map = new maplibregl.Map({
           container: 'vectorMap',
           style: STYLE_URLS[state.mapStyle],
-          center: CITY_META[state.city].center,
+          center: startCenter,
           zoom: 13.1,
           attributionControl: false
         });
@@ -3844,8 +4853,9 @@
     }
 
     function updateMapData(list) {
-      if (map && mapLoaded && map.getSource('venues')) {
-        map.getSource('venues').setData(buildGeoJson(list));
+      if (map && mapLoaded) {
+        if (map.getSource('venues')) map.getSource('venues').setData(buildGeoJson(list));
+        if (map.getSource('user-loc')) map.getSource('user-loc').setData(buildUserLocGeoJson());
       }
     }
 
@@ -5225,7 +6235,10 @@
       document.getElementById('telDeals').textContent = dealVenues.length;
       const pct = Math.max(0.08, Math.min(1, openNowCount / Math.max(1, totalVenues.length)));
       document.getElementById('telOpenBar').style.transform = `scaleX(${pct.toFixed(3)})`;
-      document.getElementById('mapHudClock').textContent = `${CITY_META[state.city].coordStr} · ${getSydneyClock().label}`;
+      document.getElementById('mapHudClock').textContent = state.userLoc
+        ? `📍 Live · ${state.liveAreaLabel || CITY_META[state.city].name} · ${getSydneyClock().label}`
+        : `${CITY_META[state.city].coordStr} · ${getSydneyClock().label}`;
+      renderUncoveredUi();
 
       const ftMain = dealUrl('first_table');
       const ecMain = dealUrl('eatclub');
@@ -5344,20 +6357,47 @@
           </div>`).join('') : '<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No spots match this letter and active filters.</div>';
       } else {
         azRib.classList.add('hidden');
+        const renderEmptyExploreCard = () => {
+          const rawQ = state.search.trim();
+          const q = rawQ.toLowerCase();
+          const otherCity = state.city === 'sydney' ? 'melbourne' : 'sydney';
+          const otherMatches = q
+            ? (DATASETS[otherCity]?.venues || []).filter(v =>
+                v.tier !== 'hq' &&
+                `${v.name} ${v.cuisine} ${v.neighborhood}`.toLowerCase().includes(q)
+              )
+            : [];
+          const safeQ = esc(rawQ || CITY_META[state.city].name);
+          return `
+            <div class="panel" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 18px;">
+              <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent);">No ${esc(CITY_META[state.city].name)} Matches Yet</div>
+              <strong class="display" style="font-size:17px;">${rawQ ? `Nothing found for &ldquo;${safeQ}&rdquo; in ${esc(CITY_META[state.city].name)}` : `No ${esc(CITY_META[state.city].name)} spots match your active filters`}</strong>
+              <p style="margin:0;max-width:520px;font-size:12.5px;color:var(--muted);">
+                ${otherMatches.length > 0
+                  ? `Good news &mdash; &ldquo;${safeQ}&rdquo; matched ${otherMatches.length} curated spot${otherMatches.length === 1 ? '' : 's'} in ${esc(CITY_META[otherCity].name)}.`
+                  : 'Not on the map yet? Request this suburb or city so we add curated spots there next, or reset filters.'}
+              </p>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+                ${otherMatches.length > 0 ? `<button type="button" class="btn btn-dark btn-rect" data-switch-city-empty="${otherCity}" style="min-height:34px;font-size:12px;">Switch to ${esc(CITY_META[otherCity].name)} (${otherMatches.length} match${otherMatches.length === 1 ? '' : 'es'})</button>` : ''}
+                <button type="button" class="btn btn-matcha btn-rect" data-request-area="${esc(rawQ)}" style="min-height:34px;font-size:12px;">${rawQ ? `+ Request &ldquo;${safeQ}&rdquo; on Map` : '+ Request Suburb or City'}</button>
+                <button type="button" class="btn btn-rect" data-reset-filters="1" style="min-height:34px;font-size:12px;">Reset Filters</button>
+              </div>
+            </div>`;
+        };
         if (hasNarrowFilter) {
           forYouEl.classList.add('hidden');
           forYouEl.innerHTML = '';
           ctxEl.textContent = `Showing all ${nonHq.length} matching spots`;
           tlBucketsEl.innerHTML = nonHq.length
             ? `<div class="grid-3">${nonHq.map((v, i) => cardHtml(v, i)).join('')}</div>`
-            : `<div class="panel" style="text-align:center;color:var(--muted);font-size:13px;">No ${CITY_META[state.city].name} spots match your active filters. Try turning off Open Now or resetting filters.</div>`;
+            : renderEmptyExploreCard();
         } else {
           ctxEl.textContent = `Curated by ${CITY_META[state.city].name} dining window`;
           const hubShort = CITY_META[state.city].hubShort;
           if (tasteProfile.signalCount > 0 && forYouRecs.length > 0) {
             forYouEl.classList.remove('hidden');
             forYouEl.innerHTML = `
-              <div class="panel" style="border-color:rgba(200,40,107,0.24);background:#FFFDFB;display:flex;flex-direction:column;gap:12px;">
+              <div class="panel" style="border-color:rgba(200,40,107,0.24);background:var(--surface);display:flex;flex-direction:column;gap:12px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                   <div>
                     <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--accent);">✨ Picked For You (${tasteProfile.confidencePct}% tuned)</div>
@@ -6357,12 +7397,63 @@
       showToast('Filters reset');
     }
 
-    function triggerGps() {
-      if (!navigator.geolocation) return;
+    function triggerGps(opts = { silent: false, focusMap: true }) {
       const m = CITY_META[state.city];
+      if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        if (!opts.silent) {
+          state.userLoc = { lat: m.hub.lat, lng: m.hub.lng };
+          renderAll();
+          showToast(`Centered on ${m.name} ${m.hubShort}`);
+        }
+        return;
+      }
       navigator.geolocation.getCurrentPosition(
-        (p) => { state.userLoc = { lat: p.coords.latitude, lng: p.coords.longitude }; document.getElementById('gpsBtn').classList.add('active'); document.getElementById('gpsBtn').textContent = 'GPS On'; document.getElementById('gpsBtnMob').classList.add('active'); document.getElementById('gpsBtnMob').textContent = 'GPS On'; renderAll(); showToast('Sorting distance from your GPS'); },
-        () => { state.userLoc = { lat: m.hub.lat, lng: m.hub.lng }; renderAll(); showToast(`Centered on ${m.name} ${m.hubShort}`); }
+        (p) => {
+          const lat = p.coords.latitude, lng = p.coords.longitude;
+          state.userLoc = { lat, lng };
+          const cov = classifyStaticCoverage(lat, lng);
+          state.locationCoverage = cov;
+          state.liveAreaLabel = cov.fallbackAreaLabel;
+          if (cov.status === 'covered' && cov.matchedLiveCity && cov.matchedLiveCity !== state.city) {
+            setCity(cov.matchedLiveCity, false);
+          }
+          const gBtn = document.getElementById('gpsBtn');
+          const gMob = document.getElementById('gpsBtnMob');
+          const hBtn = document.getElementById('heroLocBtn');
+          if (gBtn) { gBtn.classList.add('active'); gBtn.textContent = cov.status === 'covered' ? 'GPS On' : '📍 Live'; }
+          if (gMob) { gMob.classList.add('active'); gMob.textContent = cov.status === 'covered' ? 'Near Me · On' : '📍 Live'; }
+          if (hBtn) {
+            hBtn.classList.add('active');
+            hBtn.textContent = cov.status === 'covered' ? `📍 ${cov.countWithin5Km} spots ≤5 km` : `📍 ${cov.fallbackAreaLabel}`;
+          }
+          if (opts.focusMap !== false && map) {
+            map.flyTo({ center: [lng, lat], zoom: cov.status === 'covered' ? 13.8 : 11.5, duration: 650 });
+          }
+          renderAll();
+          updateMapData(getFiltered());
+          if (document.getElementById('spinWheelModal')?.classList.contains('open')) renderWheelModal();
+          if (!opts.silent) {
+            if (cov.status === 'covered') showToast(`Centered on your live location (${cov.countWithin5Km} spots ≤5 km)`);
+            else showToast(`Centered on ${cov.fallbackAreaLabel} — request this area on the map`);
+          }
+          reverseGeocodeAreaStatic(lat, lng).then((label) => {
+            if (!label || !state.userLoc || state.userLoc.lat !== lat || state.userLoc.lng !== lng) return;
+            state.liveAreaLabel = label;
+            const heroEl = document.getElementById('heroLocBtn');
+            if (heroEl) heroEl.textContent = cov.status === 'covered' ? `📍 ${label} (${cov.countWithin5Km} ≤5 km)` : `📍 ${label}`;
+            renderAll();
+            if (document.getElementById('spinWheelModal')?.classList.contains('open')) renderWheelModal();
+          });
+        },
+        () => {
+          if (opts.silent) return;
+          state.userLoc = { lat: m.hub.lat, lng: m.hub.lng };
+          state.locationCoverage = null;
+          renderAll();
+          updateMapData(getFiltered());
+          showToast(`Centered on ${m.name} ${m.hubShort}`);
+        },
+        { enableHighAccuracy: false, timeout: 7000, maximumAge: 120000 }
       );
     }
 
@@ -6596,8 +7687,226 @@
     document.getElementById('fCreator').onchange = (e) => { state.creator = e.target.value; renderAll(); };
     document.getElementById('mfCreator').onchange = (e) => { state.creator = e.target.value; renderAll(); };
 
-    document.getElementById('gpsBtn').onclick = triggerGps;
-    document.getElementById('gpsBtnMob').onclick = triggerGps;
+    document.getElementById('gpsBtn').onclick = () => triggerGps({ silent: false, focusMap: true });
+    document.getElementById('gpsBtnMob').onclick = () => triggerGps({ silent: false, focusMap: true });
+    document.getElementById('heroLocBtn')?.addEventListener('click', () => triggerGps({ silent: false, focusMap: true }));
+    document.getElementById('mapLocateBtn')?.addEventListener('click', () => triggerGps({ silent: false, focusMap: true }));
+
+    // Theme Toggle + Reactive System Listener
+    document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+      const curResolved = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      const nextPref = curResolved === 'dark' ? 'light' : 'dark';
+      writeThemePref(nextPref);
+      applyAtlasTheme(nextPref, true);
+    });
+    document.getElementById('themeAutoBtn')?.addEventListener('click', () => {
+      writeThemePref('system');
+      applyAtlasTheme('system', true);
+    });
+    try {
+      const themeMql = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      const onSystemThemeChange = () => {
+        if (readThemePref() === 'system') applyAtlasTheme('system', true);
+      };
+      if (themeMql) {
+        if (typeof themeMql.addEventListener === 'function') themeMql.addEventListener('change', onSystemThemeChange);
+        else if (typeof themeMql.addListener === 'function') themeMql.addListener(onSystemThemeChange);
+      }
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === THEME_STORAGE_KEY) applyAtlasTheme(parseThemePref(ev.newValue), true);
+      });
+    } catch {}
+
+    // Spin Wheel & Friends Choices Bindings
+    document.getElementById('openWheelNearbyBtn')?.addEventListener('click', () => openSpinWheelModal('nearby', 5));
+    document.getElementById('openWheelFriendsBtn')?.addEventListener('click', () => openSpinWheelModal('friends'));
+    document.getElementById('within5KmHeroBtn')?.addEventListener('click', () => {
+      state.maxDistKm = 5;
+      renderAll();
+      openSpinWheelModal('nearby', 5);
+    });
+    document.getElementById('spinWheelCloseBtn')?.addEventListener('click', () => document.getElementById('spinWheelModal')?.classList.remove('open'));
+    document.getElementById('wheelGpsBtn')?.addEventListener('click', () => triggerGps({ silent: false, focusMap: true }));
+    document.getElementById('wheelSpinBtn')?.addEventListener('click', spinInteractiveWheel);
+    document.getElementById('wheelCenterSpinBtn')?.addEventListener('click', spinInteractiveWheel);
+    document.getElementById('wheelShuffleBtn')?.addEventListener('click', () => {
+      if (state.wheelSpinning) return;
+      state.wheelShuffleOffset += 1;
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelResetElimBtn')?.addEventListener('click', () => {
+      state.wheelExcludedIds.clear();
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelModeTabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wheel-mode]');
+      if (!btn || state.wheelSpinning) return;
+      state.wheelMode = btn.dataset.wheelMode === 'friends' ? 'friends' : 'nearby';
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelRadiusPills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wheel-radius]');
+      if (!btn || state.wheelSpinning) return;
+      state.wheelRadiusKm = btn.dataset.wheelRadius === 'all' ? null : Number(btn.dataset.wheelRadius);
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelMoodPills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wheel-mood]');
+      if (!btn || state.wheelSpinning) return;
+      state.wheelMood = btn.dataset.wheelMood || 'all';
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelOpenNowBtn')?.addEventListener('click', () => { state.wheelOpenNow = !state.wheelOpenNow; state.wheelWinner = null; renderWheelModal(); });
+    document.getElementById('wheelDealsBtn')?.addEventListener('click', () => { state.wheelDealsOnly = !state.wheelDealsOnly; state.wheelWinner = null; renderWheelModal(); });
+    document.getElementById('wheelSavedOnlyBtn')?.addEventListener('click', () => { state.wheelSavedOnly = !state.wheelSavedOnly; state.wheelWinner = null; renderWheelModal(); });
+
+    const wheelChoiceInputEl = document.getElementById('wheelChoiceInput');
+    const wheelFriendInputEl = document.getElementById('wheelFriendInput');
+    const wheelAutocompleteEl = document.getElementById('wheelAutocomplete');
+
+    function addFriendWheelChoice(rawText, matchedVenue) {
+      if (state.wheelSpinning) return;
+      if ((state.wheelFriendsEntries || []).length >= 16) {
+        showToast('Wheel supports up to 16 slices');
+        return;
+      }
+      const label = sanitizeGeoText(matchedVenue ? matchedVenue.name : rawText, 60);
+      if (!label) return;
+      const addedBy = sanitizeGeoText(wheelFriendInputEl ? wheelFriendInputEl.value : '', 24) || undefined;
+      const origin = state.userLoc || CITY_META[state.city].hub;
+      const distKm = matchedVenue ? Number(haversineKm(origin.lat, origin.lng, matchedVenue.lat, matchedVenue.lng).toFixed(2)) : undefined;
+      const entry = {
+        id: `fr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        label,
+        ...(addedBy ? { addedBy } : {}),
+        ...(matchedVenue ? { venueId: matchedVenue.id, neighborhood: matchedVenue.neighborhood, cuisine: matchedVenue.cuisine } : {}),
+        ...(distKm !== undefined ? { distKm } : {})
+      };
+      state.wheelFriendsEntries = [...(state.wheelFriendsEntries || []), entry];
+      safeStore.setJson('wg_wheel_friends_v1', state.wheelFriendsEntries);
+      if (wheelChoiceInputEl) wheelChoiceInputEl.value = '';
+      if (wheelAutocompleteEl) { wheelAutocompleteEl.classList.add('hidden'); wheelAutocompleteEl.innerHTML = ''; }
+      state.wheelMode = 'friends';
+      state.wheelWinner = null;
+      renderWheelModal();
+    }
+
+    if (wheelChoiceInputEl && wheelAutocompleteEl) {
+      wheelChoiceInputEl.addEventListener('input', () => {
+        const q = wheelChoiceInputEl.value.trim().toLowerCase();
+        if (!q) {
+          wheelAutocompleteEl.classList.add('hidden');
+          wheelAutocompleteEl.innerHTML = '';
+          return;
+        }
+        const hits = VENUES.filter(v => v.tier !== 'hq' && v.business_status !== 'CLOSED_PERMANENTLY' && `${v.name} ${v.neighborhood} ${v.cuisine}`.toLowerCase().includes(q)).slice(0, 6);
+        if (!hits.length) {
+          wheelAutocompleteEl.classList.add('hidden');
+          wheelAutocompleteEl.innerHTML = '';
+          return;
+        }
+        wheelAutocompleteEl.classList.remove('hidden');
+        wheelAutocompleteEl.innerHTML = hits.map(v => `
+          <button type="button" data-wheel-pick-venue="${esc(v.id)}" style="width:100%;text-align:left;padding:7px 10px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
+            <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(v.name)}</strong>
+            <span style="font-size:10.5px;color:var(--muted);flex-shrink:0;">${esc(v.neighborhood)}</span>
+          </button>`).join('');
+      });
+      wheelChoiceInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const raw = wheelChoiceInputEl.value.trim();
+          const exact = VENUES.find(v => v.tier !== 'hq' && v.name.toLowerCase() === raw.toLowerCase());
+          addFriendWheelChoice(raw, exact);
+        }
+      });
+      wheelAutocompleteEl.addEventListener('click', (e) => {
+        const pick = e.target.closest('[data-wheel-pick-venue]');
+        if (!pick || !byId.has(pick.dataset.wheelPickVenue)) return;
+        const v = byId.get(pick.dataset.wheelPickVenue);
+        addFriendWheelChoice(v.name, v);
+      });
+    }
+
+    document.getElementById('wheelAddBtn')?.addEventListener('click', () => {
+      const raw = wheelChoiceInputEl ? wheelChoiceInputEl.value.trim() : '';
+      const exact = VENUES.find(v => v.tier !== 'hq' && v.name.toLowerCase() === raw.toLowerCase());
+      addFriendWheelChoice(raw, exact);
+    });
+    document.getElementById('wheelLoadNearbyBtn')?.addEventListener('click', () => {
+      const prevRad = state.wheelRadiusKm;
+      state.wheelRadiusKm = 5;
+      const nearby = buildWheelNearby().entries.slice(0, 6);
+      state.wheelRadiusKm = prevRad;
+      if (!nearby.length) { showToast(`No ${CITY_META[state.city].name} spots within 5 km yet`); return; }
+      const existing = new Set((state.wheelFriendsEntries || []).map(x => x.label.toLowerCase()));
+      state.wheelFriendsEntries = [...(state.wheelFriendsEntries || []), ...nearby.filter(n => !existing.has(n.label.toLowerCase()))].slice(0, 16);
+      safeStore.setJson('wg_wheel_friends_v1', state.wheelFriendsEntries);
+      state.wheelMode = 'friends';
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelSeedSavedBtn')?.addEventListener('click', () => {
+      const savedList = Array.from(state.saved).map(id => byId.get(id)).filter(Boolean).slice(0, 16);
+      if (!savedList.length) { showToast('Save a few restaurants first!'); return; }
+      const origin = state.userLoc || CITY_META[state.city].hub;
+      state.wheelFriendsEntries = savedList.map((v, i) => ({
+        id: `sav-${v.id}-${i}`,
+        label: v.name,
+        venueId: v.id,
+        neighborhood: v.neighborhood,
+        cuisine: v.cuisine,
+        distKm: Number(haversineKm(origin.lat, origin.lng, v.lat, v.lng).toFixed(2))
+      }));
+      safeStore.setJson('wg_wheel_friends_v1', state.wheelFriendsEntries);
+      state.wheelMode = 'friends';
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelClearFriendsBtn')?.addEventListener('click', () => {
+      state.wheelFriendsEntries = [];
+      safeStore.setJson('wg_wheel_friends_v1', []);
+      state.wheelWinner = null;
+      renderWheelModal();
+    });
+    document.getElementById('wheelShareBtn')?.addEventListener('click', () => {
+      const tok = encodeWheelShareToken();
+      if (!tok) { showToast('Add slices before sharing'); return; }
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('wheel', tok);
+        navigator.clipboard?.writeText(u.toString()).catch(() => {});
+        showToast('Copied shareable wheel link!');
+      } catch {
+        showToast('Unable to copy link in this view');
+      }
+    });
+
+    // Request Area Modal Bindings
+    document.getElementById('requestAreaCloseBtn')?.addEventListener('click', () => document.getElementById('requestAreaModal')?.classList.remove('open'));
+    document.getElementById('requestAreaSubmitBtn')?.addEventListener('click', () => {
+      const input = document.getElementById('requestAreaInput');
+      const sel = document.getElementById('requestAreaCitySelect');
+      const status = document.getElementById('requestAreaStatus');
+      const area = sanitizeGeoText(input ? input.value : '', 80);
+      if (!area) {
+        if (status) status.textContent = 'Enter a suburb, neighbourhood or city name first.';
+        return;
+      }
+      const regionOpt = sel && sel.selectedOptions?.[0] ? sel.selectedOptions[0].textContent : 'Expansion queue';
+      const entry = { id: `req-${Date.now()}`, area, region: sanitizeGeoText(regionOpt, 48), slug: sel ? sel.value : 'suburb-request', createdAt: Date.now() };
+      const deduped = (state.requestedAreas || []).filter(r => r.area.toLowerCase() !== area.toLowerCase());
+      state.requestedAreas = [entry, ...deduped].slice(0, 20);
+      safeStore.setJson('wg_requested_areas_v1', state.requestedAreas);
+      if (status) status.textContent = `Saved request for "${area}"! Vote live on wheresgood.food too.`;
+      renderRequestedAreasList();
+      showToast(`Saved area request: ${area}`);
+    });
     document.getElementById('tOpenNow').onclick = () => { state.openNowOnly = !state.openNowOnly; renderAll(); };
     document.getElementById('tOpenNowMob').onclick = () => { state.openNowOnly = !state.openNowOnly; renderAll(); };
     document.getElementById('tHot').onclick = () => { state.hotOnly = !state.hotOnly; renderAll(); };
@@ -6613,8 +7922,8 @@
 
     document.getElementById('openMobileFilterBtn').onclick = () => document.getElementById('mobileFilterModal').classList.add('open');
     document.getElementById('applyMobFiltersBtn').onclick = () => document.getElementById('mobileFilterModal').classList.remove('open');
-    ['mobileFilterModal', 'calModal', 'importModal', 'accountModal', 'photoLightbox'].forEach(mid => {
-      document.getElementById(mid).addEventListener('click', (e) => { if (e.target.id === mid) e.currentTarget.classList.remove('open'); });
+    ['mobileFilterModal', 'calModal', 'importModal', 'accountModal', 'photoLightbox', 'spinWheelModal', 'requestAreaModal'].forEach(mid => {
+      document.getElementById(mid)?.addEventListener('click', (e) => { if (e.target.id === mid) e.currentTarget.classList.remove('open'); });
     });
     document.getElementById('closeLightboxBtn').onclick = () => document.getElementById('photoLightbox').classList.remove('open');
 
@@ -6628,11 +7937,12 @@
     document.querySelectorAll('.map-style-btn').forEach(btn => {
       btn.onclick = () => {
         state.mapStyle = btn.dataset.style;
+        state.userPickedMapStyle = true;
         document.querySelectorAll('.map-style-btn').forEach(x => x.classList.toggle('active', x === btn));
         if (map) {
           mapLoaded = false;
           map.setStyle(STYLE_URLS[state.mapStyle]);
-          map.once('styledata', () => { mapLoaded = true; addMapLayers(); });
+          map.once('styledata', () => { mapLoaded = true; addMapLayers(); updateMapData(getFiltered()); });
         }
       };
     });
@@ -6912,6 +8222,56 @@
         if (bv && bk) prefillMeetupFromBooking(bv, bk.dateTimeLocal, bk.guests);
         return;
       }
+      const switchCityEmpty = e.target.closest('[data-switch-city-empty],[data-jump-city]');
+      if (switchCityEmpty) {
+        const tc = switchCityEmpty.dataset.switchCityEmpty || switchCityEmpty.dataset.jumpCity;
+        if (tc) setCity(tc, false);
+        return;
+      }
+      const reqAreaBtn = e.target.closest('[data-request-area]');
+      if (reqAreaBtn) {
+        openRequestAreaModal(reqAreaBtn.dataset.requestArea || '');
+        return;
+      }
+      if (e.target.closest('[data-reset-filters]')) {
+        resetAllFilters();
+        return;
+      }
+      const wheelRemoveBtn = e.target.closest('[data-wheel-remove]');
+      if (wheelRemoveBtn) {
+        const rid = wheelRemoveBtn.dataset.wheelRemove;
+        if (state.wheelMode === 'friends') {
+          state.wheelFriendsEntries = (state.wheelFriendsEntries || []).filter(x => x.id !== rid);
+          safeStore.setJson('wg_wheel_friends_v1', state.wheelFriendsEntries);
+        } else if (rid && rid.startsWith('v-')) {
+          state.wheelExcludedIds.add(rid.slice(2));
+        }
+        state.wheelWinner = null;
+        renderWheelModal();
+        return;
+      }
+      const wheelOpenBtn = e.target.closest('[data-wheel-open-venue]');
+      if (wheelOpenBtn) {
+        const vid = wheelOpenBtn.dataset.wheelOpenVenue;
+        if (vid && byId.has(vid)) {
+          document.getElementById('spinWheelModal')?.classList.remove('open');
+          openVenueSheet(byId.get(vid));
+        }
+        return;
+      }
+      const wheelElimBtn = e.target.closest('[data-wheel-eliminate]');
+      if (wheelElimBtn) {
+        const rid = wheelElimBtn.dataset.wheelEliminate;
+        if (state.wheelMode === 'friends') {
+          state.wheelFriendsEntries = (state.wheelFriendsEntries || []).filter(x => x.id !== rid);
+          safeStore.setJson('wg_wheel_friends_v1', state.wheelFriendsEntries);
+        } else if (rid && rid.startsWith('v-')) {
+          state.wheelExcludedIds.add(rid.slice(2));
+        }
+        state.wheelWinner = null;
+        renderWheelModal();
+        return;
+      }
       const openCard = e.target.closest('[data-open-venue]');
       if (openCard && byId.has(openCard.dataset.openVenue)) { openVenueSheet(byId.get(openCard.dataset.openVenue)); }
     });
@@ -6941,7 +8301,7 @@
         closeCommandPalette();
         closeVenueSheet();
         morePop.classList.remove('open');
-        ['calModal','mobileFilterModal','importModal','accountModal'].forEach(id => document.getElementById(id).classList.remove('open'));
+        ['calModal','mobileFilterModal','importModal','accountModal','spinWheelModal','requestAreaModal'].forEach(id => document.getElementById(id)?.classList.remove('open'));
         return;
       }
       if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.matches?.('[data-open-venue]')) {
@@ -7471,13 +8831,40 @@
       window.history.replaceState(null, '', cleaned ? `${window.location.pathname}?${cleaned}` : window.location.pathname);
     }
 
+    applyAtlasTheme(readThemePref(), false);
     initMap();
     setTab(state.tab);
+    const qWheel = initUrlParams.get('wheel');
+    if (qWheel) {
+      const sharedWheel = decodeWheelShareToken(qWheel);
+      if (sharedWheel) {
+        if (sharedWheel.city && sharedWheel.city !== state.city) setCity(sharedWheel.city, true);
+        if (sharedWheel.mode === 'friends' && sharedWheel.entries.length) {
+          state.wheelFriendsEntries = sharedWheel.entries;
+        }
+        openSpinWheelModal(sharedWheel.mode, sharedWheel.radiusKm);
+      }
+    }
     const qVenue = initUrlParams.get('venue');
     if (qVenue && byId.has(qVenue)) {
       if (initUrlParams.get('review') === '1') state.pendingFocusReview = true;
       openVenueSheet(byId.get(qVenue));
     }
+    (function maybeAutoLocate() {
+      try {
+        if (window.location.protocol === 'file:' || navigator.webdriver) return;
+        if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') return;
+        if (qVenue || qWheel || initUrlParams.get('shared_meal')) return;
+        const invoke = () => triggerGps({ silent: true, focusMap: true });
+        if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+          navigator.permissions.query({ name: 'geolocation' })
+            .then((res) => { if (res && res.state !== 'denied') invoke(); })
+            .catch(() => {});
+        } else {
+          invoke();
+        }
+      } catch {}
+    })();
   })();
   </script>
 </body>

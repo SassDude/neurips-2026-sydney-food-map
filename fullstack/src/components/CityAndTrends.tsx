@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import { EXPANSION_REGIONS, resolveAreaRequestTarget } from "@/lib/location";
 import type { Venue } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/url-safety";
 import { FlameIcon } from "./CuisineIcon";
@@ -38,35 +39,16 @@ export interface CityVoteSummary {
 }
 
 export const EXPANSION_CITIES = [
+  ...EXPANSION_REGIONS,
   {
-    slug: "melbourne",
-    name: "Melbourne",
-    tag: "Laneway Coffee & Wine Bars",
-    region: "Australia"
-  },
-  {
-    slug: "tokyo",
-    name: "Tokyo",
-    tag: "Ramen, Kissaten & Izakayas",
-    region: "Japan"
-  },
-  {
-    slug: "sf",
-    name: "San Francisco",
-    tag: "Mission Tacos, Bakeries & Sourdough",
-    region: "USA"
-  },
-  {
-    slug: "london",
-    name: "London",
-    tag: "Soho, Borough & East End",
-    region: "UK"
-  },
-  {
-    slug: "nyc",
-    name: "New York",
-    tag: "Slices, Omakase & Late-Night",
-    region: "USA"
+    slug: "suburb-request",
+    name: "Specific Suburb / Other Area",
+    tag: "Request any unmapped suburb, neighbourhood, or city",
+    region: "Anywhere",
+    lat: 0,
+    lng: 0,
+    radiusKm: 0,
+    aliases: [] as string[]
   }
 ] as const;
 
@@ -244,7 +226,9 @@ export function CitySwitcherModal({
   onSwitchCity,
   onClose,
   cityVotes,
-  onVoteCity
+  onVoteCity,
+  initialRequestArea = null,
+  initialRequestSlug = null
 }: {
   open: boolean;
   activeCity?: CitySlug;
@@ -256,12 +240,32 @@ export function CitySwitcherModal({
     spotSuggestion?: string;
     socialUrl?: string;
   }) => Promise<void>;
+  initialRequestArea?: string | null;
+  initialRequestSlug?: string | null;
 }) {
-  const [selectedCity, setSelectedCity] = useState<string>("tokyo");
+  const [selectedCity, setSelectedCity] = useState<string>("brisbane");
   const [spot, setSpot] = useState("");
   const [socialUrl, setSocialUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setSavedMsg(null);
+    if (initialRequestArea || initialRequestSlug) {
+      const target = resolveAreaRequestTarget(
+        initialRequestArea || "",
+        initialRequestSlug
+      );
+      setSelectedCity(target.citySlug);
+      if (initialRequestArea) {
+        setSpot(target.displayLabel);
+      }
+    } else {
+      setSelectedCity("brisbane");
+      setSpot("");
+    }
+  }, [open, initialRequestArea, initialRequestSlug]);
 
   const handleVote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,13 +279,21 @@ export function CitySwitcherModal({
       });
       setSpot("");
       setSocialUrl("");
-      setSavedMsg("Vote & nomination recorded in Convex!");
+      setSavedMsg("Area request & nomination synced live!");
     } catch {
-      setSavedMsg("Saved locally. Sign in or try again to sync.");
+      setSpot("");
+      setSocialUrl("");
+      setSavedMsg(
+        "Requested! Saved on this device — sign in anytime to sync globally."
+      );
     } finally {
       setBusy(false);
     }
   };
+
+  const selectedEntry = EXPANSION_CITIES.find((c) => c.slug === selectedCity);
+  const recentSuburbRequests = cityVotes.nominations["suburb-request"] || [];
+  const selectedNominations = cityVotes.nominations[selectedCity] || [];
 
   return (
     <ModalShell
@@ -290,6 +302,7 @@ export function CitySwitcherModal({
       ariaLabel="City Editions"
       layer="modal"
       placement="center"
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div
@@ -304,10 +317,10 @@ export function CitySwitcherModal({
                 wheresgood<span className="text-accent">.food</span>
               </span>
               <h2 className="font-display text-lg font-bold text-ink">
-                City Editions &amp; Multi-City Rollout
+                City Editions &amp; Request Missing Areas
               </h2>
               <p className="text-xs text-muted mt-0.5">
-                Sydney &amp; Melbourne are live now. Vote on which city launches next or drop a spot lead.
+                Sydney &amp; Melbourne are live now. Request your suburb, city, or drop a spot lead.
               </p>
             </div>
             <button
@@ -359,7 +372,7 @@ export function CitySwitcherModal({
                   }}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     isViewing
-                      ? "bg-ink text-white"
+                      ? "bg-ink text-white dark:text-[#0D1310]"
                       : "border border-ink text-ink hover:bg-ink hover:text-white"
                   }`}
                 >
@@ -370,13 +383,13 @@ export function CitySwitcherModal({
           })}
         </div>
 
-        {/* Upcoming Cities */}
+        {/* Request Cities & Suburbs */}
         <div className="space-y-2">
           <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
-            Vote for Next City Edition
+            Request Your City or Suburb Next
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {EXPANSION_CITIES.filter((c) => c.slug !== "melbourne").map((c) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-0.5">
+            {EXPANSION_CITIES.map((c) => {
               const votes = cityVotes.counts[c.slug] || 0;
               const isPending = Boolean(cityVotes.pendingCities?.includes(c.slug));
               const active = selectedCity === c.slug;
@@ -388,42 +401,52 @@ export function CitySwitcherModal({
                     setSelectedCity(c.slug);
                     setSavedMsg(null);
                   }}
-                  className={`rounded-xl border p-3 text-left transition ${
+                  className={`rounded-xl border p-2.5 text-left transition ${
                     active
-                      ? "border-ink bg-surface shadow-card"
+                      ? "border-accent bg-surface shadow-card"
                       : "border-line bg-surface/75 hover:border-ink/40"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-ink">{c.name}</span>
-                    <span className="rounded-full bg-subtle border border-line px-2 py-0.5 text-[10px] font-bold text-ink">
+                    <span className="text-xs sm:text-sm font-bold text-ink truncate">
+                      {c.name}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-subtle border border-line px-2 py-0.5 text-[10px] font-bold text-ink tabular">
                       {isPending
                         ? "Syncing…"
-                        : `${votes} ${votes === 1 ? "vote" : "votes"}`}
+                        : `${votes} ${votes === 1 ? "req" : "reqs"}`}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted mt-0.5">{c.tag}</p>
+                  <p className="text-[10.5px] text-muted mt-0.5 line-clamp-1">
+                    {c.tag}
+                  </p>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Vote + Nominate Form */}
+        {/* Vote + Area Request Form */}
         <form
           onSubmit={handleVote}
           className="rounded-xl border border-line bg-surface p-3.5 space-y-2.5"
         >
           <div className="text-xs font-bold text-ink">
-            Upvote{" "}
-            {EXPANSION_CITIES.find((c) => c.slug === selectedCity)?.name} &amp;
-            optionally nominate a spot
+            Request{" "}
+            {selectedEntry?.slug === "suburb-request"
+              ? "a suburb or neighbourhood"
+              : selectedEntry?.name}{" "}
+            &amp; optionally name a spot
           </div>
           <input
             type="text"
             value={spot}
             onChange={(e) => setSpot(e.target.value)}
-            placeholder="Optional: must-try restaurant or bar name"
+            placeholder={
+              selectedCity === "suburb-request"
+                ? "Suburb, area, or spot (e.g. Parramatta, St Kilda, Cronulla...)"
+                : "Optional: suburb or must-try restaurant/bar name"
+            }
             className="w-full min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
           />
           <input
@@ -442,18 +465,21 @@ export function CitySwitcherModal({
               disabled={busy}
               className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
-              {busy ? "Saving..." : "Cast Vote"}
+              {busy ? "Saving..." : "Request Area"}
             </button>
           </div>
         </form>
 
-        {(cityVotes.nominations[selectedCity] || []).length > 0 && (
+        {(selectedNominations.length > 0 || recentSuburbRequests.length > 0) && (
           <div className="space-y-1.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              Recent Community Spot Leads
+              Recent Area &amp; Spot Requests
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {(cityVotes.nominations[selectedCity] || []).map((n, idx) => (
+              {(selectedNominations.length > 0
+                ? selectedNominations
+                : recentSuburbRequests
+              ).map((n, idx) => (
                 <span
                   key={`${n.spot}-${idx}`}
                   className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink"

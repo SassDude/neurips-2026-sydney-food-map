@@ -12,4 +12,6 @@ data/pending_review.json
 fullstack/playwright-report/
 fullstack/test-results/
 fullstack/blob-report/
+viral-pack/*.png
+viral-pack/*.mp4
 

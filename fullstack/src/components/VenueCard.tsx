@@ -19,6 +19,7 @@ interface VenueCardProps {
   reviewStats?: VenueReviewStats;
   liveWaitBadge?: LiveWaitSummary;
   tonightSlots?: BookingTimeSlot[];
+  tonightSlotDayLabel?: string;
   index?: number;
   matchPercent?: number;
   matchReason?: string;
@@ -26,6 +27,7 @@ interface VenueCardProps {
   onToggleTried?: (venueId: string) => void;
   onDislike?: (venueId: string) => void;
   onHostTable?: (venue: Venue) => void;
+  onBookSlot?: (venue: Venue, time24: string) => void;
   onOpen: (venue: Venue) => void;
   distanceLabel?: string;
 }
@@ -37,6 +39,7 @@ export function VenueCard({
   reviewStats,
   liveWaitBadge,
   tonightSlots,
+  tonightSlotDayLabel = "Tonight",
   index = 0,
   matchPercent,
   matchReason,
@@ -44,6 +47,7 @@ export function VenueCard({
   onToggleTried,
   onDislike,
   onHostTable,
+  onBookSlot,
   onOpen,
   distanceLabel
 }: VenueCardProps) {
@@ -101,7 +105,7 @@ export function VenueCard({
       style={{ "--stagger-i": index } as React.CSSProperties}
       className={`anim-card-enter hover-lift btn-press group relative min-w-0 overflow-hidden flex flex-col justify-between rounded-2xl border p-3.5 shadow-card cursor-pointer ${
         isClosedPerm
-          ? "border-dashed border-closed-border bg-[#FFF8F8] opacity-75"
+          ? "border-dashed border-closed-border bg-closed-soft/60 opacity-75"
           : "border-line bg-surface"
       }`}
     >
@@ -323,16 +327,31 @@ export function VenueCard({
         {!isClosedPerm && tonightSlots && tonightSlots.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px]">
             <span className="font-mono font-bold uppercase text-matcha-ink">
-              Tonight:
+              {tonightSlotDayLabel}:
             </span>
-            {tonightSlots.slice(0, 3).map((slot) => (
-              <span
-                key={slot.time24}
-                className="rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-mono font-semibold text-matcha-ink tabular"
-              >
-                {slot.label}
-              </span>
-            ))}
+            {tonightSlots.slice(0, 3).map((slot) =>
+              onBookSlot ? (
+                <button
+                  key={slot.time24}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBookSlot(venue, slot.time24);
+                  }}
+                  aria-label={`Book ${venue.name} ${tonightSlotDayLabel.toLowerCase()} at ${slot.label}`}
+                  className="btn-press rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-mono font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition tabular"
+                >
+                  {slot.label}
+                </button>
+              ) : (
+                <span
+                  key={slot.time24}
+                  className="rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-mono font-semibold text-matcha-ink tabular"
+                >
+                  {slot.label}
+                </span>
+              )
+            )}
             {tonightSlots.length > 3 && (
               <span className="font-mono text-[10px] font-semibold text-muted">
                 +{tonightSlots.length - 3}

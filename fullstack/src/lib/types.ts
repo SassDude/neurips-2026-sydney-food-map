@@ -715,13 +715,54 @@ export interface UserListItem {
   lastExportedLabel?: string;
 }
 
+export type FoodFeelingId =
+  | "roulette"
+  | "coffee"
+  | "lunch"
+  | "dinner"
+  | "bars"
+  | "dessert"
+  | "deal"
+  | "for_you";
+
+export type FoodCravingFilter =
+  | "all"
+  | "coffee"
+  | "lunch"
+  | "dinner"
+  | "bars"
+  | "dessert";
+
+export type FoodWhenId =
+  | "anytime"
+  | "now"
+  | "morning"
+  | "lunch"
+  | "tonight"
+  | "late";
+
+export type FoodDistanceId =
+  | "walk_10"
+  | "walk_20"
+  | "ride_short"
+  | "across_town"
+  | "any";
+
+export type PriceFilterId = "all" | "$" | "$$" | "$$$" | "treat";
+
+export type FoodPriorityId = "balanced" | "bench" | "value";
+
 export interface FilterState {
   search: string;
   cuisine: string;
+  craving: FoodCravingFilter;
+  whenWindow: FoodWhenId;
   source: string;
   creator: string;
   dietary: string;
   benchTier: string;
+  minBenchScore: number;
+  maxPrice: PriceFilterId;
   maxDistanceKm: number | null;
   minRating: number;
   minSentiment: number;

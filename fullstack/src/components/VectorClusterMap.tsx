@@ -6,6 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Venue } from "@/lib/types";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { getCityClock } from "@/lib/hours";
+import type { ResolvedTheme } from "@/lib/theme";
 
 type MapStyleId = "positron" | "liberty" | "dark";
 
@@ -15,6 +16,15 @@ const STYLE_URLS: Record<MapStyleId, string> = {
   dark: "https://tiles.openfreemap.org/styles/dark"
 };
 
+export interface UncoveredMapNotice {
+  areaLabel: string;
+  status: "metro_edge" | "uncovered";
+  nearestDistKm: number;
+  nearestCityName: string;
+  onRequestArea: () => void;
+  onJumpToCity: () => void;
+}
+
 interface VectorClusterMapProps {
   city?: CitySlug;
   venues: Venue[];
@@ -23,6 +33,15 @@ interface VectorClusterMapProps {
   userLocation: { lat: number; lng: number } | null;
   maxDistanceKm: number | null;
   fullHeight?: boolean;
+  tonightAvailableIds?: Set<string>;
+  tablesTonightActive?: boolean;
+  tablesTonightDayLabel?: string;
+  resolvedTheme?: ResolvedTheme;
+  locationFocusSeq?: number;
+  liveAreaLabel?: string | null;
+  locating?: boolean;
+  onLocateMe?: () => void;
+  uncoveredNotice?: UncoveredMapNotice | null;
 }
 
 function createCircleGeoJson(
@@ -57,14 +76,34 @@ export function VectorClusterMap({
   onSelectVenue,
   userLocation,
   maxDistanceKm,
-  fullHeight = false
+  fullHeight = false,
+  tonightAvailableIds,
+  tablesTonightActive = false,
+  tablesTonightDayLabel = "Tonight",
+  resolvedTheme = "light",
+  locationFocusSeq = 0,
+  liveAreaLabel = null,
+  locating = false,
+  onLocateMe,
+  uncoveredNotice = null
 }: VectorClusterMapProps) {
   const cfg = CITY_CONFIGS[city];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const [mapStyle, setMapStyle] = useState<MapStyleId>("positron");
+  const lastFocusedSeqRef = useRef<number>(0);
+  const lastThemeRef = useRef<ResolvedTheme>(resolvedTheme);
+  const [mapStyle, setMapStyle] = useState<MapStyleId>(
+    resolvedTheme === "dark" ? "dark" : "positron"
+  );
   const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => {
+    if (lastThemeRef.current !== resolvedTheme) {
+      lastThemeRef.current = resolvedTheme;
+      setMapStyle(resolvedTheme === "dark" ? "dark" : "positron");
+    }
+  }, [resolvedTheme]);
 
   const venuesById = useMemo(() => {
     const map = new Map<string, Venue>();
@@ -85,6 +124,7 @@ export function VectorClusterMap({
           is_hq: v.tier === "hq" ? 1 : 0,
           is_closed: v.business_status === "CLOSED_PERMANENTLY" ? 1 : 0,
           has_deal: v.deal ? 1 : 0,
+          has_tonight_table: tonightAvailableIds?.has(v.id) ? 1 : 0,
           rating: v.google_rating ?? 0,
           label:
             v.tier === "hq"
@@ -101,10 +141,12 @@ export function VectorClusterMap({
         }
       }))
     };
-  }, [venues, cfg.hubShort]);
+  }, [venues, cfg.hubShort, tonightAvailableIds]);
 
-  const addDataLayers = (map: maplibregl.Map) => {
+  const addDataLayers = (map: maplibregl.Map, styleId: MapStyleId) => {
     if (map.getSource("venues")) return;
+    const isDarkMap = styleId === "dark";
+    const strokeCol = isDarkMap ? "#141C18" : "#FFFFFF";
 
     map.addSource("venues", {
       type: "geojson",
@@ -114,7 +156,8 @@ export function VectorClusterMap({
       clusterRadius: 46,
       clusterProperties: {
         total_recs: ["+", ["get", "citations"]],
-        hot_count: ["+", ["get", "hot_30d"]]
+        hot_count: ["+", ["get", "hot_30d"]],
+        tonight_count: ["+", ["get", "has_tonight_table"]]
       }
     });
 
@@ -128,8 +171,8 @@ export function VectorClusterMap({
       type: "fill",
       source: "gps-radius",
       paint: {
-        "fill-color": "#C8286B",
-        "fill-opacity": 0.08
+        "fill-color": isDarkMap ? "#E84B8A" : "#C8286B",
+        "fill-opacity": isDarkMap ? 0.12 : 0.08
       }
     });
     map.addLayer({
@@ -137,8 +180,8 @@ export function VectorClusterMap({
       type: "line",
       source: "gps-radius",
       paint: {
-        "line-color": "#C8286B",
-        "line-width": 1.5,
+        "line-color": isDarkMap ? "#E84B8A" : "#C8286B",
+        "line-width": 1.6,
         "line-dasharray": [3, 3]
       }
     });
@@ -151,8 +194,10 @@ export function VectorClusterMap({
       paint: {
         "circle-color": [
           "case",
+          [">", ["get", "tonight_count"], 0],
+          "#0F9D58",
           [">", ["get", "hot_count"], 0],
-          "#141B17",
+          isDarkMap ? "#E84B8A" : "#141B17",
           "#33433B"
         ],
         "circle-radius": [
@@ -165,7 +210,7 @@ export function VectorClusterMap({
           30
         ],
         "circle-stroke-width": 3,
-        "circle-stroke-color": "#FFFFFF"
+        "circle-stroke-color": strokeCol
       }
     });
 
@@ -197,6 +242,8 @@ export function VectorClusterMap({
           "#141B17",
           ["==", ["get", "is_closed"], 1],
           "#B91C1C",
+          ["==", ["get", "has_tonight_table"], 1],
+          "#0F9D58",
           ["==", ["get", "hot_30d"], 1],
           "#C8286B",
           ["==", ["get", "has_deal"], 1],
@@ -207,12 +254,19 @@ export function VectorClusterMap({
           "case",
           ["==", ["get", "is_hq"], 1],
           15,
+          ["==", ["get", "has_tonight_table"], 1],
+          14,
           [">=", ["get", "citations"], 3],
           14,
           12
         ],
         "circle-stroke-width": 2.5,
-        "circle-stroke-color": "#FFFFFF"
+        "circle-stroke-color": [
+          "case",
+          ["==", ["get", "has_tonight_table"], 1],
+          "#D1FAE5",
+          strokeCol
+        ]
       }
     });
 
@@ -247,8 +301,8 @@ export function VectorClusterMap({
         "text-max-width": 12
       },
       paint: {
-        "text-color": "#141B17",
-        "text-halo-color": "#FFFFFF",
+        "text-color": isDarkMap ? "#ECF3EE" : "#141B17",
+        "text-halo-color": isDarkMap ? "#0C110E" : "#FFFFFF",
         "text-halo-width": 1.8
       }
     });
@@ -294,11 +348,22 @@ export function VectorClusterMap({
   useEffect(() => {
     if (!containerRef.current) return;
 
+    const initialCenter: [number, number] = userLocation
+      ? [userLocation.lng, userLocation.lat]
+      : cfg.mapCenter;
+    const initialZoom = userLocation
+      ? uncoveredNotice
+        ? 12.2
+        : maxDistanceKm === 5
+          ? 12.5
+          : 13.7
+      : cfg.mapZoom;
+
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: STYLE_URLS[mapStyle],
-      center: cfg.mapCenter,
-      zoom: cfg.mapZoom,
+      center: initialCenter,
+      zoom: initialZoom,
       attributionControl: false
     });
 
@@ -312,7 +377,7 @@ export function VectorClusterMap({
     );
 
     const mountLayers = () => {
-      addDataLayers(map);
+      addDataLayers(map, mapStyle);
       setMapReady(true);
     };
     map.on("style.load", mountLayers);
@@ -338,13 +403,13 @@ export function VectorClusterMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) return;
+    if (!map || !mapReady || userLocation) return;
     map.easeTo({
       center: cfg.mapCenter,
       zoom: cfg.mapZoom,
       duration: 500
     });
-  }, [city, cfg.mapCenter, cfg.mapZoom, mapReady]);
+  }, [city, cfg.mapCenter, cfg.mapZoom, mapReady, userLocation]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -373,14 +438,16 @@ export function VectorClusterMap({
     if (userLocation) {
       const el = document.createElement("div");
       el.className =
-        "w-4 h-4 rounded-full bg-accent border-2 border-white shadow-md ring-4 ring-accent/30";
+        "w-4 h-4 rounded-full bg-accent border-2 border-white shadow-md ring-4 ring-accent/35";
+      el.title = liveAreaLabel ? `Your location (${liveAreaLabel})` : "Your live location";
       userMarkerRef.current = new maplibregl.Marker({ element: el })
         .setLngLat([userLocation.lng, userLocation.lat])
         .addTo(map);
 
-      if (radiusSrc && maxDistanceKm) {
+      const circleKm = maxDistanceKm ?? (uncoveredNotice ? 5 : null);
+      if (radiusSrc && circleKm) {
         radiusSrc.setData(
-          createCircleGeoJson(userLocation.lat, userLocation.lng, maxDistanceKm)
+          createCircleGeoJson(userLocation.lat, userLocation.lng, circleKm)
         );
       } else if (radiusSrc) {
         radiusSrc.setData({ type: "FeatureCollection", features: [] });
@@ -388,13 +455,34 @@ export function VectorClusterMap({
     } else if (radiusSrc) {
       radiusSrc.setData({ type: "FeatureCollection", features: [] });
     }
-  }, [userLocation, maxDistanceKm, mapReady]);
+  }, [userLocation, maxDistanceKm, mapReady, liveAreaLabel, uncoveredNotice]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !userLocation) return;
+    if (locationFocusSeq <= 0 || locationFocusSeq === lastFocusedSeqRef.current) {
+      return;
+    }
+    lastFocusedSeqRef.current = locationFocusSeq;
+    const targetZoom = uncoveredNotice
+      ? 12.2
+      : maxDistanceKm === 5
+        ? 12.5
+        : maxDistanceKm === 3
+          ? 13.1
+          : 13.8;
+    map.flyTo({
+      center: [userLocation.lng, userLocation.lat],
+      zoom: targetZoom,
+      duration: 650
+    });
+  }, [locationFocusSeq, userLocation, mapReady, maxDistanceKm, uncoveredNotice]);
 
   const clk = getCityClock(city);
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-line bg-[#E3EAE5] shadow-card ${
+      className={`relative w-full overflow-hidden rounded-2xl border border-line bg-muted-soft shadow-card ${
         fullHeight
           ? "h-[520px] sm:h-[660px]"
           : "h-[300px] sm:h-full sm:min-h-[410px]"
@@ -402,13 +490,19 @@ export function VectorClusterMap({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Top tDR HUD Bar */}
+      {/* Top HUD Bar */}
       <div className="absolute left-2.5 right-2.5 top-2.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
         <div className="pointer-events-auto hidden sm:inline-flex items-center gap-2.5 rounded-full bg-surface/90 backdrop-blur-md px-3 py-1 shadow-pill border border-line text-[10.5px] font-semibold text-ink">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-accent inline-block" />
             Hot 30d
           </span>
+          {tablesTonightActive && (
+            <span className="inline-flex items-center gap-1.5 text-[#0F9D58] font-bold">
+              <span className="w-2 h-2 rounded-full bg-[#0F9D58] inline-block" />
+              Open {tablesTonightDayLabel}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-matcha inline-block" />
             Deal
@@ -423,10 +517,77 @@ export function VectorClusterMap({
           </span>
         </div>
 
-        <div className="pointer-events-auto rounded-full bg-surface/90 backdrop-blur-md px-2.5 py-1 shadow-pill border border-line font-mono text-[10px] font-semibold text-muted tabular">
-          {Math.abs(cfg.center.lat).toFixed(4)}°S {cfg.center.lng.toFixed(4)}°E · {clk.formattedTime}
+        <div className="pointer-events-auto rounded-full bg-surface/90 backdrop-blur-md px-2.5 py-1 shadow-pill border border-line font-mono text-[10px] font-semibold text-muted tabular truncate max-w-[260px] sm:max-w-none">
+          {userLocation
+            ? `📍 Live · ${liveAreaLabel || `${Math.abs(userLocation.lat).toFixed(3)}°, ${userLocation.lng.toFixed(3)}°`}`
+            : `${Math.abs(cfg.center.lat).toFixed(4)}°S ${cfg.center.lng.toFixed(4)}°E · ${clk.formattedTime}`}
         </div>
       </div>
+
+      {/* Uncovered / Missing Area Floating Overlay */}
+      {uncoveredNotice && (
+        <div className="anim-arc-in absolute left-2.5 right-2.5 top-12 z-20 rounded-2xl border border-accent/35 bg-surface/95 backdrop-blur-md p-3 shadow-float flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-accent-ink">
+                Area Not Mapped Yet
+              </span>
+              <span className="text-[11px] font-mono text-muted tabular">
+                {uncoveredNotice.nearestDistKm} km from {uncoveredNotice.nearestCityName}
+              </span>
+            </div>
+            <p className="text-xs font-semibold text-ink">
+              We don&apos;t have spots mapped around{" "}
+              <span className="text-accent font-bold">{uncoveredNotice.areaLabel}</span>{" "}
+              yet. Request this area or jump to our nearest live city.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={uncoveredNotice.onRequestArea}
+              className="btn-press rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white hover:bg-accent-hover"
+            >
+              Request {uncoveredNotice.areaLabel}
+            </button>
+            <button
+              type="button"
+              onClick={uncoveredNotice.onJumpToCity}
+              className="btn-press rounded-full border border-line bg-subtle px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+            >
+              Jump to {uncoveredNotice.nearestCityName}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Locate Me Button */}
+      {onLocateMe && (
+        <button
+          type="button"
+          onClick={onLocateMe}
+          disabled={locating}
+          aria-label="Center map on my live location"
+          title="Center map on my live location"
+          className="btn-press absolute right-2.5 bottom-24 sm:bottom-24 z-10 inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface/92 backdrop-blur-md px-3 text-[11px] font-bold text-ink shadow-pill hover:border-accent disabled:opacity-60"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            className={`w-3.5 h-3.5 ${userLocation ? "text-accent" : "text-ink"} ${locating ? "animate-pulse" : ""}`}
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v3M12 19v3M2 12h3M19 12h3"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span>{locating ? "Locating…" : userLocation ? "My Location" : "Locate Me"}</span>
+        </button>
+      )}
 
       {/* Style Switcher */}
       <div className="absolute left-2.5 bottom-11 sm:bottom-8 z-10 flex items-center gap-1 rounded-full bg-surface/92 backdrop-blur-md px-1.5 py-1 shadow-pill border border-line text-[11px] font-semibold">
@@ -437,7 +598,7 @@ export function VectorClusterMap({
             onClick={() => setMapStyle(s)}
             className={`px-2.5 py-1 rounded-full transition ${
               mapStyle === s
-                ? "bg-ink text-white"
+                ? "bg-ink text-white dark:text-[#0D1310]"
                 : "text-muted hover:text-ink"
             }`}
           >

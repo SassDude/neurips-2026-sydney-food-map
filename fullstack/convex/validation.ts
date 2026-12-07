@@ -246,10 +246,17 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
 
 export const ALLOWED_EXPANSION_CITIES = [
   "melbourne",
+  "brisbane",
+  "perth",
+  "adelaide",
+  "canberra",
+  "gold-coast",
   "tokyo",
   "sf",
   "london",
-  "nyc"
+  "nyc",
+  "singapore",
+  "suburb-request"
 ] as const;
 
 const APPROVED_SNAPSHOT_EXACT_HOSTS = new Set([

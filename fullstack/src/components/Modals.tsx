@@ -637,6 +637,7 @@ export function AuthModal({
       placement="center"
       dismissDisabled={loading}
       closeOnEscape={false}
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight }) => (
         <div
@@ -1389,6 +1390,7 @@ export function SocialImportModal({
       layer="modal"
       placement="center"
       dismissDisabled={loading}
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

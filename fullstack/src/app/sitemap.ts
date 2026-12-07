@@ -43,6 +43,42 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8
     },
     {
+      url: `${SITE_ORIGIN}/sheets`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.85
+    },
+    {
+      url: `${SITE_ORIGIN}/sheets?preset=most-cited`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8
+    },
+    {
+      url: `${SITE_ORIGIN}/sheets?preset=coffee`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8
+    },
+    {
+      url: `${SITE_ORIGIN}/sheets?preset=deals`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8
+    },
+    {
+      url: `${SITE_ORIGIN}/sheets?preset=late-night`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8
+    },
+    {
+      url: `${SITE_ORIGIN}/sheets?preset=events`,
+      lastModified: now,
+      changeFrequency: "daily",
+      priority: 0.8
+    },
+    {
       url: `${SITE_ORIGIN}/privacy`,
       lastModified: now,
       changeFrequency: "monthly",

@@ -1346,6 +1346,56 @@ class SecurityRegressionTests(unittest.TestCase):
         # Static audit must pass with 0 issues across expanded Sydney + Melbourne datasets
         report = check_booking_links.run_audit(static_only=True)
         self.assertEqual(report["summary"]["staticIssues"], 0, report["staticIssues"])
+        self.assertIn("sydney", report["datasets"])
+        self.assertIn("melbourne", report["datasets"])
+
+        # Markdown summary helper & CLI --markdown-summary output
+        md_static = check_booking_links.render_markdown_summary(report)
+        self.assertIn("## Booking & Deal Link Audit — ✅ PASS", md_static)
+        self.assertIn("| Sydney |", md_static)
+        self.assertIn("| Melbourne |", md_static)
+        sample_broken = {
+            "checkedAt": "2026-12-07T00:00:00Z",
+            "staticOnly": False,
+            "summary": {
+                "staticIssues": 0,
+                "liveChecked": 3,
+                "ok": 2,
+                "broken": 1,
+                "warnings": 0,
+                "skipped": 0,
+            },
+            "datasets": report["datasets"],
+            "byKind": {
+                "sevenrooms": {"checked": 3, "ok": 2, "broken": 1, "warnings": 0, "skipped": 0}
+            },
+            "staticIssues": [],
+            "broken": [
+                {
+                    "city": "sydney",
+                    "venueId": "broken-test",
+                    "kind": "sevenrooms",
+                    "httpStatus": 404,
+                    "error": "Not Found",
+                    "target": "https://www.sevenrooms.com/reservations/broken",
+                }
+            ],
+            "warnings": [],
+        }
+        md_broken = check_booking_links.render_markdown_summary(sample_broken)
+        self.assertIn("❌ ISSUES FOUND", md_broken)
+        self.assertIn("Live Checks Breakdown", md_broken)
+        self.assertIn("sydney:broken-test", md_broken)
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            md_path = pathlib.Path(tmpdir) / "summary.md"
+            rc = check_booking_links.main(
+                ["--static-only", "--strict", "--markdown-summary", str(md_path)]
+            )
+            self.assertEqual(rc, 0)
+            self.assertIn("## Booking & Deal Link Audit", md_path.read_text(encoding="utf-8"))
 
         # Expanded coverage check (>= 65 embedded venues across Sydney + Melbourne)
         total_embedded = 0
@@ -1356,12 +1406,14 @@ class SecurityRegressionTests(unittest.TestCase):
             )
         self.assertGreaterEqual(total_embedded, 65)
 
-        # Weekly audit workflow uses permissions: {}, persist-credentials: false, 40-char SHAs
+        # Weekly audit workflow uses permissions: {}, persist-credentials: false, step summary, 40-char SHAs
         wf_path = ROOT / ".github" / "workflows" / "booking-link-audit.yml"
         self.assertTrue(wf_path.exists(), "Missing booking-link-audit.yml workflow")
         wf_src = wf_path.read_text(encoding="utf-8")
         self.assertRegex(wf_src, r"(?m)^permissions:\s*\{\}$")
         self.assertIn("persist-credentials: false", wf_src)
+        self.assertIn("--markdown-summary booking-audit-summary.md", wf_src)
+        self.assertIn("GITHUB_STEP_SUMMARY", wf_src)
         uses_refs = re.findall(r"uses:\s*([^\s#]+)", wf_src)
         self.assertGreaterEqual(len(uses_refs), 3)
         for ref in uses_refs:
