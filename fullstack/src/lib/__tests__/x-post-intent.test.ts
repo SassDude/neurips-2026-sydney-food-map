@@ -9,6 +9,8 @@ import {
   buildTableMatchXPostDraft,
   buildXPostIntentUrl,
   estimateXPostLength,
+  sanitizeXViaHandle,
+  X_DEFAULT_VIA_HANDLE,
   X_INTENT_POST_BASE,
   X_MAX_POST_CHARS,
   X_MAX_TEXT_WITH_URL_CHARS
@@ -114,6 +116,28 @@ describe("x-post-intent helpers", () => {
     expect(
       estimateXPostLength(bodyText, "https://wheresgood.food/?tab=meetups")
     ).toBeLessThanOrEqual(X_MAX_POST_CHARS);
+
+    expect(sanitizeXViaHandle("@wheresgoodfood")).toBe(X_DEFAULT_VIA_HANDLE);
+    expect(sanitizeXViaHandle("bad handle!")).toBeNull();
+    expect(sanitizeXViaHandle("handle_over_fifteen_chars")).toBeNull();
+
+    const withVia = new URL(
+      buildXPostIntentUrl(longText, "https://wheresgood.food/t/abc", {
+        via: "@wheresgoodfood"
+      })
+    );
+    const viaBody = withVia.searchParams.get("text") ?? "";
+    expect(withVia.searchParams.get("via")).toBe(X_DEFAULT_VIA_HANDLE);
+    expect(
+      estimateXPostLength(
+        viaBody,
+        "https://wheresgood.food/t/abc",
+        X_DEFAULT_VIA_HANDLE
+      )
+    ).toBeLessThanOrEqual(X_MAX_POST_CHARS);
+    expect(
+      estimateXPostLength("Hi", "https://wheresgood.food/t/abc", "wheresgoodfood")
+    ).toBe(2 + 1 + 23 + 6 + 14);
   });
 
   it("formats open-seat, singular/plural, full-table, official side-event, and Melbourne drafts without duplicating venue names", () => {
@@ -134,7 +158,25 @@ describe("x-post-intent helpers", () => {
     expect(pluralDraft.text).toContain("RL & Agents Table at Ho Jiak (Haymarket)");
     expect(pluralDraft.text).toContain("(50% off First Table)");
     expect(pluralDraft.text).toContain("#NeurIPS2026");
+    expect(new URL(pluralDraft.intentUrl).searchParams.get("via")).toBe(
+      X_DEFAULT_VIA_HANDLE
+    );
     expect(pluralDraft.charCount).toBeLessThanOrEqual(X_MAX_POST_CHARS);
+
+    const noViaDraft = buildMeetupXPostDraft({
+      title: "RL & Agents Table",
+      venueName: "Ho Jiak",
+      neighborhood: "Haymarket",
+      dateGroup: "Tue Dec 8",
+      timeLabel: "6:00 PM",
+      seatsTotal: 4,
+      goingCount: 1,
+      bookingMode: "host_first_table",
+      city: "sydney",
+      inviteUrl: "https://wheresgood.food/t/abc123",
+      via: null
+    });
+    expect(new URL(noViaDraft.intentUrl).searchParams.get("via")).toBeNull();
     const pluralBsky = new URL(pluralDraft.blueskyIntentUrl);
     expect(`${pluralBsky.origin}${pluralBsky.pathname}`).toBe(
       BLUESKY_INTENT_COMPOSE_BASE
@@ -240,6 +282,9 @@ describe("x-post-intent helpers", () => {
     });
     expect(revealedDraft.text).toContain("Looking for 1 more person");
     expect(revealedDraft.text).toContain("at Ho Jiak Haymarket (Haymarket)");
+    expect(new URL(revealedDraft.intentUrl).searchParams.get("via")).toBe(
+      X_DEFAULT_VIA_HANDLE
+    );
     expect(revealedDraft.charCount).toBeLessThanOrEqual(X_MAX_POST_CHARS);
     expect(revealedDraft.blueskyIntentUrl.startsWith(BLUESKY_INTENT_COMPOSE_BASE)).toBe(true);
 

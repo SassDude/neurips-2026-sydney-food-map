@@ -1,3 +1,5 @@
+import { ConvexError } from "convex/values";
+
 export const STATIC_MEETUP_CAPACITIES: Record<string, number> = {
   "neurips-board-games-night": 120,
   "blackbird-neurips-warm-up": 120,
@@ -238,7 +240,8 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "tobys-estate-chippendale",
   "vin-cenzos",
   "wine-bar-at-the-international",
-  "yok-yor-thai-food-factory"
+  "yok-yor-thai-food-factory",
+  "woodcut"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [
@@ -264,13 +267,18 @@ const APPROVED_SNAPSHOT_SUFFIXES = [
 ];
 
 const MEDIA_THUMB_SUFFIXES = [
-  ".tiktokcdn.com",
-  ".tiktokcdn-us.com",
-  ".tiktokcdn-eu.com",
-  ".muscdn.com",
-  ".ibytedtos.com",
-  ".byteoversea.com"
+  "tiktokcdn.com",
+  "tiktokcdn-us.com",
+  "tiktokcdn-eu.com",
+  "tiktokcdn-in.com",
+  "tiktokv.com",
+  "muscdn.com",
+  "ibytedtos.com",
+  "byteoversea.com"
 ];
+
+const ASCII_MEDIA_THUMB_HOST_RE =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 const MIN_MEETUP_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
 const MAX_MEETUP_MS = Date.UTC(2027, 11, 31, 23, 59, 59);
@@ -290,15 +298,15 @@ export function cleanBoundedText(
 
 export function validateEmail(raw: unknown): string {
   if (typeof raw !== "string") {
-    throw new Error("A valid email address is required.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const email = raw.trim().toLowerCase();
   if (email.length < 3 || email.length > 254) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const parts = email.split("@");
   if (parts.length !== 2) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const [local, domain] = parts;
   if (
@@ -309,24 +317,24 @@ export function validateEmail(raw: unknown): string {
     local.includes("..") ||
     !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)
   ) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   if (!domain || domain.length < 4 || domain.length > 253) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const labels = domain.split(".");
   if (labels.length < 2) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   const labelRe = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
   for (const label of labels) {
     if (!label || label.length > 63 || !labelRe.test(label)) {
-      throw new Error("Please enter a valid email address.");
+      throw new ConvexError("Please enter a valid email address.");
     }
   }
   const tld = labels[labels.length - 1];
   if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/i.test(tld)) {
-    throw new Error("Please enter a valid email address.");
+    throw new ConvexError("Please enter a valid email address.");
   }
   return email;
 }
@@ -383,13 +391,40 @@ export function validateVenueMediaThumbnail(
 ): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 500) return undefined;
+  if (
+    !trimmed ||
+    trimmed.length > 500 ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u0020\u007f]/.test(trimmed)
+  ) {
+    return undefined;
+  }
   try {
     const u = new URL(trimmed);
-    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    if (
+      u.protocol !== "https:" ||
+      u.username ||
+      u.password ||
+      u.port ||
+      u.search ||
+      u.hash ||
+      u.pathname.length <= 1 ||
+      u.pathname.includes("\\")
+    ) {
+      return undefined;
+    }
     const host = u.hostname.toLowerCase();
-    if (host === "i.ytimg.com" || host === "upload.wikimedia.org") return trimmed;
-    if (MEDIA_THUMB_SUFFIXES.some((sfx) => host.endsWith(sfx))) return trimmed;
+    if (!ASCII_MEDIA_THUMB_HOST_RE.test(host)) return undefined;
+    if (host === "i.ytimg.com" || host === "upload.wikimedia.org") {
+      return `https://${host}${u.pathname}`;
+    }
+    if (
+      MEDIA_THUMB_SUFFIXES.some(
+        (sfx) => host === sfx || host.endsWith(`.${sfx}`)
+      )
+    ) {
+      return `https://${host}${u.pathname}`;
+    }
   } catch {
     return undefined;
   }
@@ -397,7 +432,11 @@ export function validateVenueMediaThumbnail(
 }
 
 export function buildCanonicalVenueMedia(
-  mediaType: "tiktok_video" | "instagram_reel" | "youtube_video",
+  mediaType:
+    | "tiktok_video"
+    | "instagram_reel"
+    | "instagram_post"
+    | "youtube_video",
   rawExternalId: string,
   rawThumbnailUrl?: string
 ): {
@@ -414,18 +453,19 @@ export function buildCanonicalVenueMedia(
     return {
       externalId,
       url: `https://www.tiktok.com/@tiktok/video/${externalId}`,
-      embedUrl: `https://www.tiktok.com/embed/v2/${externalId}`,
+      embedUrl: `https://www.tiktok.com/player/v1/${externalId}?description=1&music_info=1`,
       thumbnailUrl: validateVenueMediaThumbnail(rawThumbnailUrl)
     };
   }
-  if (mediaType === "instagram_reel") {
+  if (mediaType === "instagram_reel" || mediaType === "instagram_post") {
     if (!/^[A-Za-z0-9_-]{5,20}$/.test(externalId)) {
-      throw new Error("Invalid Instagram reel shortcode.");
+      throw new Error("Invalid Instagram shortcode.");
     }
+    const segment = mediaType === "instagram_post" ? "p" : "reel";
     return {
       externalId,
-      url: `https://www.instagram.com/reel/${externalId}/`,
-      embedUrl: `https://www.instagram.com/reel/${externalId}/embed/`,
+      url: `https://www.instagram.com/${segment}/${externalId}/`,
+      embedUrl: `https://www.instagram.com/${segment}/${externalId}/embed/`,
       thumbnailUrl: undefined
     };
   }
@@ -461,7 +501,11 @@ export function validateSeatsTotal(n: number): number {
   return n;
 }
 
-export function validateVenueIds(ids: string[], maxCount = 100): string[] {
+export function validateVenueIds(
+  ids: string[],
+  maxCount = 100,
+  allowEmpty = false
+): string[] {
   const seen = new Set<string>();
   const clean: string[] = [];
   for (const id of ids) {
@@ -471,7 +515,7 @@ export function validateVenueIds(ids: string[], maxCount = 100): string[] {
     clean.push(t);
     if (clean.length >= maxCount) break;
   }
-  if (clean.length === 0) {
+  if (!allowEmpty && clean.length === 0) {
     throw new Error("Please select at least one venue.");
   }
   return clean;
@@ -523,7 +567,7 @@ export function escapeHtmlBasic(raw: string): string {
 export function normalizeOtpCode(raw: unknown): string {
   const cleaned = String(raw ?? "").replace(/\s+/g, "");
   if (!/^\d{8}$/.test(cleaned)) {
-    throw new Error("Please enter the 8-digit code from your email.");
+    throw new ConvexError("Please enter the 8-digit code from your email.");
   }
   return cleaned;
 }
@@ -549,6 +593,13 @@ export async function verifyCredentialsSafely(
     ) {
       return false;
     }
+    if (
+      err instanceof Error &&
+      (err.message === "TooManyFailedAttempts" ||
+        /too many failed attempts/i.test(err.message))
+    ) {
+      throw new ConvexError("TooManyFailedAttempts");
+    }
     throw err;
   }
 }
@@ -571,11 +622,11 @@ export function sanitizePasswordFlowParams(
 ): Record<string, unknown> {
   const flow = rawParams?.flow;
   if (typeof flow !== "string" || !ALLOWED_PASSWORD_FLOWS.has(flow)) {
-    throw new Error("Invalid flow");
+    throw new ConvexError("Invalid auth flow");
   }
   if (flow === "signIn") {
     if (rawParams.code !== undefined) {
-      throw new Error("Invalid code");
+      throw new ConvexError("Invalid code");
     }
     return {
       flow: "signIn",
@@ -587,7 +638,7 @@ export function sanitizePasswordFlowParams(
   }
   if (flow === "signUp") {
     if (rawParams.code !== undefined) {
-      throw new Error("Invalid code");
+      throw new ConvexError("Invalid code");
     }
     return {
       flow: "signUp",
@@ -600,11 +651,11 @@ export function sanitizePasswordFlowParams(
   }
   if (flow === "email-verification") {
     if (typeof rawParams.code !== "string") {
-      throw new Error("Could not verify code");
+      throw new ConvexError("Could not verify code");
     }
     const cleanedCode = rawParams.code.replace(/\s+/g, "");
     if (!/^\d{8}$/.test(cleanedCode)) {
-      throw new Error("Could not verify code");
+      throw new ConvexError("Could not verify code");
     }
     return {
       flow: "email-verification",
@@ -619,11 +670,11 @@ export function sanitizePasswordFlowParams(
     };
   }
   if (typeof rawParams.code !== "string") {
-    throw new Error("Could not verify code");
+    throw new ConvexError("Could not verify code");
   }
   const cleanedCode = rawParams.code.replace(/\s+/g, "");
   if (!/^\d{8}$/.test(cleanedCode)) {
-    throw new Error("Could not verify code");
+    throw new ConvexError("Could not verify code");
   }
   return {
     flow: "reset-verification",
@@ -746,14 +797,14 @@ export function wrapUniformResetAuthorize<
             const acct = await deps.inspectAccount(email, ctx);
             if (!acct.accountExists || acct.emailVerified) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
           }
           try {
             const res = await realAuthorize(safeParams, ctx);
             if (res === null) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
             return res;
           } catch (err) {
@@ -764,7 +815,7 @@ export function wrapUniformResetAuthorize<
                 err.message === "Could not verify code")
             ) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
             throw err;
           }
@@ -776,7 +827,7 @@ export function wrapUniformResetAuthorize<
             const acct = await deps.inspectAccount(email, ctx);
             if (!acct.accountExists) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
           }
           try {
@@ -789,7 +840,7 @@ export function wrapUniformResetAuthorize<
                 err.message === "Could not verify code")
             ) {
               await padRemaining(startedAt);
-              throw new Error("Could not verify code");
+              throw new ConvexError("Could not verify code");
             }
             throw err;
           }
@@ -798,7 +849,7 @@ export function wrapUniformResetAuthorize<
         if (flow === "reset") {
           const rl = await deps.consumeRateLimit(email, "reset", ctx);
           if (!rl.allowed) {
-            throw new Error(
+            throw new ConvexError(
               `Please wait ${rl.retryAfterSec}s before requesting another code.`
             );
           }
@@ -867,11 +918,11 @@ export function wrapUniformResetAuthorize<
         if (flow === "signIn") {
           if (deps.inspectAccount) {
             if (typeof safeParams.password !== "string") {
-              throw new Error("Invalid credentials");
+              throw new ConvexError("Invalid credentials");
             }
             const acct = await deps.inspectAccount(email, ctx);
             if (!acct.accountExists) {
-              throw new Error("Invalid credentials");
+              throw new ConvexError("Invalid credentials");
             }
             if (!acct.emailVerified) {
               if (deps.verifyPasswordCredentials) {
@@ -881,11 +932,11 @@ export function wrapUniformResetAuthorize<
                   ctx
                 );
                 if (!ok) {
-                  throw new Error("Invalid credentials");
+                  throw new ConvexError("Invalid credentials");
                 }
               }
               if (deps.isResendConfigured && !deps.isResendConfigured()) {
-                throw new Error(
+                throw new ConvexError(
                   "Email delivery is temporarily unavailable. Please try again shortly."
                 );
               }
@@ -893,7 +944,7 @@ export function wrapUniformResetAuthorize<
                 ? await deps.consumeBothRateLimit(email, "verify", ctx)
                 : await deps.consumeRateLimit(email, "verify", ctx);
               if (!rl.allowed) {
-                throw new Error(
+                throw new ConvexError(
                   `Please wait ${rl.retryAfterSec}s before requesting another code.`
                 );
               }
@@ -905,10 +956,17 @@ export function wrapUniformResetAuthorize<
               } catch (err) {
                 if (
                   err instanceof Error &&
+                  (err.message === "TooManyFailedAttempts" ||
+                    /too many failed attempts/i.test(err.message))
+                ) {
+                  throw new ConvexError("TooManyFailedAttempts");
+                }
+                if (
+                  err instanceof Error &&
                   (err.message === "InvalidSecret" ||
                     err.message === "InvalidAccountId")
                 ) {
-                  throw new Error("Invalid credentials");
+                  throw new ConvexError("Invalid credentials");
                 }
                 throw err;
               } finally {
@@ -922,10 +980,17 @@ export function wrapUniformResetAuthorize<
             } catch (err) {
               if (
                 err instanceof Error &&
+                (err.message === "TooManyFailedAttempts" ||
+                  /too many failed attempts/i.test(err.message))
+              ) {
+                throw new ConvexError("TooManyFailedAttempts");
+              }
+              if (
+                err instanceof Error &&
                 (err.message === "InvalidSecret" ||
                   err.message === "InvalidAccountId")
               ) {
-                throw new Error("Invalid credentials");
+                throw new ConvexError("Invalid credentials");
               }
               throw err;
             }
@@ -946,7 +1011,7 @@ export function wrapUniformResetAuthorize<
                 (err.message === "TooManyFailedAttempts" ||
                   /too many failed attempts/i.test(err.message))
               ) {
-                throw new Error("TooManyFailedAttempts");
+                throw new ConvexError("TooManyFailedAttempts");
               }
               if (
                 err instanceof Error &&
@@ -954,7 +1019,7 @@ export function wrapUniformResetAuthorize<
                   err.message === "InvalidSecret" ||
                   err.message === "InvalidAccountId")
               ) {
-                throw new Error("Account already exists");
+                throw new ConvexError("Account already exists");
               }
               throw err;
             }
@@ -969,11 +1034,11 @@ export function wrapUniformResetAuthorize<
                   ctx
                 )))
             ) {
-              throw new Error("Account already exists");
+              throw new ConvexError("Account already exists");
             }
           }
           if (deps.isResendConfigured && !deps.isResendConfigured()) {
-            throw new Error(
+            throw new ConvexError(
               "Email delivery is temporarily unavailable. Please try again shortly."
             );
           }
@@ -981,7 +1046,7 @@ export function wrapUniformResetAuthorize<
             ? await deps.consumeBothRateLimit(email, "verify", ctx)
             : await deps.consumeRateLimit(email, "verify", ctx);
           if (!rl.allowed) {
-            throw new Error(
+            throw new ConvexError(
               `Please wait ${rl.retryAfterSec}s before requesting another code.`
             );
           }
@@ -996,10 +1061,10 @@ export function wrapUniformResetAuthorize<
               (err.message === "TooManyFailedAttempts" ||
                 /too many failed attempts/i.test(err.message))
             ) {
-              throw new Error("TooManyFailedAttempts");
+              throw new ConvexError("TooManyFailedAttempts");
             }
             if (err instanceof Error && /already exists/i.test(err.message)) {
-              throw new Error("Account already exists");
+              throw new ConvexError("Account already exists");
             }
             throw err;
           } finally {
@@ -1032,17 +1097,15 @@ export function mapGoogleOAuthProfile(profile: {
   const rawId =
     typeof profile.sub === "string" && profile.sub.trim()
       ? profile.sub.trim()
-      : typeof profile.id === "string" && profile.id.trim()
-        ? profile.id.trim()
-        : "";
+      : "";
   if (!rawId) {
     throw new Error("Google profile is missing a valid account subject.");
   }
-  const emailVerified = profile.email_verified === true;
   const email =
     typeof profile.email === "string" && profile.email.trim()
       ? validateEmail(profile.email)
       : undefined;
+  const emailVerified = Boolean(email) && profile.email_verified === true;
   const rawName =
     typeof profile.name === "string" && profile.name.trim()
       ? profile.name
@@ -1115,6 +1178,170 @@ const COMMUNITY_SOURCE_ALLOWLIST = new Set([
   "goodfood.com.au"
 ]);
 
+const LIST_PLACE_SOURCE_ALLOWLIST = new Set([
+  ...COMMUNITY_SOURCE_ALLOWLIST,
+  "google.com.au",
+  "maps.apple.com",
+  "instagr.am",
+  "tripadvisor.com",
+  "tripadvisor.com.au",
+  "foursquare.com",
+  "opentable.com",
+  "sevenrooms.com",
+  "resy.com",
+  "tiktokv.com"
+]);
+
+const ALLOWED_LIST_PLACE_PLATFORMS = new Set([
+  "manual",
+  "csv",
+  "google_maps",
+  "tiktok",
+  "instagram",
+  "youtube"
+] as const);
+
+/** Sanitize imported/custom list place URLs with Google Takeout HTTP->HTTPS upgrade. */
+export function sanitizeListPlaceSourceUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  let candidate = raw.trim();
+  if (/^http:\/\/(?:maps\.google\.com(?:\/|$)|www\.google\.com\/maps(?:\/|$))/i.test(candidate)) {
+    candidate = `https://${candidate.slice("http://".length)}`;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    for (const domain of LIST_PLACE_SOURCE_ALLOWLIST) {
+      if (host === domain || host.endsWith(`.${domain}`)) {
+        return parsed.toString().slice(0, 350);
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export interface ValidatedCustomPlace {
+  id: string;
+  name: string;
+  neighborhood?: string;
+  cuisine?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  note?: string;
+  sourceUrl?: string;
+  sourcePlatform:
+    | "manual"
+    | "csv"
+    | "google_maps"
+    | "tiktok"
+    | "instagram"
+    | "youtube";
+}
+
+/** Validate, bound, sanitize, and deduplicate custom/imported places on user lists. */
+export function validateCustomPlaces(
+  places: unknown,
+  maxCount = 150
+): ValidatedCustomPlace[] {
+  if (places === undefined || places === null) return [];
+  if (!Array.isArray(places)) {
+    throw new Error("Custom places must be provided as an array.");
+  }
+
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const clean: ValidatedCustomPlace[] = [];
+
+  for (let i = 0; i < places.length; i += 1) {
+    if (clean.length >= maxCount) break;
+    const raw = places[i];
+    if (!raw || typeof raw !== "object") continue;
+    const obj = raw as Record<string, unknown>;
+
+    const name = cleanBoundedText(
+      typeof obj.name === "string" ? obj.name : "",
+      100,
+      "Place name",
+      1
+    );
+    const nameKey = name.toLowerCase();
+
+    const rawId =
+      typeof obj.id === "string" && obj.id.trim()
+        ? cleanBoundedText(obj.id, 80, "Place id", 1)
+        : `custom-${clean.length + 1}-${nameKey.replace(/[^a-z0-9]/g, "").slice(0, 24) || "spot"}`;
+
+    if (seenIds.has(rawId) || seenNames.has(nameKey)) continue;
+    seenIds.add(rawId);
+    seenNames.add(nameKey);
+
+    const neighborhood =
+      typeof obj.neighborhood === "string" && obj.neighborhood.trim()
+        ? cleanBoundedText(obj.neighborhood, 60, "Neighborhood", 1)
+        : undefined;
+    const cuisine =
+      typeof obj.cuisine === "string" && obj.cuisine.trim()
+        ? cleanBoundedText(obj.cuisine, 50, "Cuisine", 1)
+        : undefined;
+    const address =
+      typeof obj.address === "string" && obj.address.trim()
+        ? cleanBoundedText(obj.address, 160, "Address", 1)
+        : undefined;
+    const note =
+      typeof obj.note === "string" && obj.note.trim()
+        ? cleanBoundedText(obj.note, 280, "Note", 1)
+        : undefined;
+
+    const rawLat = obj.lat;
+    const rawLng = obj.lng;
+    const validCoords =
+      typeof rawLat === "number" &&
+      typeof rawLng === "number" &&
+      Number.isFinite(rawLat) &&
+      Number.isFinite(rawLng) &&
+      rawLat >= -90 &&
+      rawLat <= 90 &&
+      rawLng >= -180 &&
+      rawLng <= 180 &&
+      !(rawLat === 0 && rawLng === 0);
+
+    const sourceUrl =
+      typeof obj.sourceUrl === "string"
+        ? sanitizeListPlaceSourceUrl(obj.sourceUrl)
+        : undefined;
+
+    const rawPlatform =
+      typeof obj.sourcePlatform === "string" ? obj.sourcePlatform.trim() : "";
+    const sourcePlatform = ALLOWED_LIST_PLACE_PLATFORMS.has(
+      rawPlatform as ValidatedCustomPlace["sourcePlatform"]
+    )
+      ? (rawPlatform as ValidatedCustomPlace["sourcePlatform"])
+      : "manual";
+
+    clean.push({
+      id: rawId,
+      name,
+      ...(neighborhood ? { neighborhood } : {}),
+      ...(cuisine ? { cuisine } : {}),
+      ...(address ? { address } : {}),
+      ...(validCoords ? { lat: rawLat, lng: rawLng } : {}),
+      ...(note ? { note } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
+      sourcePlatform
+    });
+  }
+
+  return clean;
+}
+
 /** Restrict community venue links to HTTPS, credential-free, allowlisted hosts. */
 export function sanitizeCommunitySourceUrl(
   raw: string | undefined | null
@@ -1152,6 +1379,318 @@ export function cleanInstagramHandle(
     throw new Error("Instagram handle contains invalid characters.");
   }
   return stripped;
+}
+
+export const KNOWN_SEED_LISTS: Record<
+  string,
+  { title: string; spotCount: number }
+> = {
+  "seed-icc-walk": {
+    title: "Skip Darling Harbour Tourist Traps (<15m walk from ICC)",
+    spotCount: 5
+  },
+  "seed-steak-jazz": {
+    title: "Sydney Basement Steakhouses & Late-Night Jazz",
+    spotCount: 5
+  },
+  "seed-melb-laneways": {
+    title: "Melbourne CBD Laneway Icons (Coffee, Boat Noodles & Wine)",
+    spotCount: 5
+  },
+  "seed-melb-fitzroy-crawl": {
+    title: "Fitzroy & Collingwood Morning-to-Midnight Crawl",
+    spotCount: 5
+  }
+};
+
+export const KNOWN_SEED_LIST_KEYS = new Set<string>(
+  Object.keys(KNOWN_SEED_LISTS)
+);
+
+export const ALLOWED_LIST_EXPORT_FORMATS = new Set([
+  "kml",
+  "csv",
+  "google_maps_route",
+  "google_maps_links"
+] as const);
+
+export type ListExportFormatValue =
+  | "kml"
+  | "csv"
+  | "google_maps_route"
+  | "google_maps_links";
+
+export function validateListExportFormat(raw: string): ListExportFormatValue {
+  const cleaned = raw.trim();
+  if (!ALLOWED_LIST_EXPORT_FORMATS.has(cleaned as ListExportFormatValue)) {
+    throw new Error("Unsupported list export format.");
+  }
+  return cleaned as ListExportFormatValue;
+}
+
+export function sanitizeClientExportKey(
+  raw: string | undefined | null
+): string {
+  if (!raw) return "global";
+  const cleaned = raw.trim();
+  if (!/^[A-Za-z0-9_-]{8,48}$/.test(cleaned)) {
+    return "global";
+  }
+  return cleaned;
+}
+
+export const MAX_REVIEW_PHOTO_BYTES = 2_500_000;
+
+export const ALLOWED_REVIEW_PHOTO_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+]);
+
+export function validateReviewVenueId(raw: string): string {
+  const cleaned = cleanBoundedText(raw, 80, "venueId", 1);
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}_-]{0,79}$/u.test(cleaned)) {
+    throw new Error("Invalid venueId format.");
+  }
+  return cleaned;
+}
+
+export interface ValidatedListAttachedVideo {
+  venueId?: string;
+  placeName: string;
+  platform: "tiktok" | "instagram" | "youtube";
+  externalId: string;
+  url: string;
+  embedUrl: string;
+  author?: string;
+  caption?: string;
+  thumbnailUrl?: string;
+}
+
+/** Validate, canonicalize, bound, and deduplicate social/video clips attached to user lists. */
+export function validateListAttachedVideos(
+  rawVideos: unknown,
+  maxCount = 60
+): ValidatedListAttachedVideo[] {
+  if (rawVideos === undefined || rawVideos === null) return [];
+  if (!Array.isArray(rawVideos)) {
+    throw new Error("Attached videos must be provided as an array.");
+  }
+
+  const seen = new Set<string>();
+  const clean: ValidatedListAttachedVideo[] = [];
+
+  for (const item of rawVideos) {
+    if (clean.length >= maxCount) break;
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+
+    const rawPlatform =
+      typeof obj.platform === "string" ? obj.platform.trim() : "";
+    if (
+      rawPlatform !== "tiktok" &&
+      rawPlatform !== "instagram" &&
+      rawPlatform !== "youtube"
+    ) {
+      throw new Error("Unsupported attached video platform.");
+    }
+
+    const mediaType =
+      rawPlatform === "tiktok"
+        ? "tiktok_video"
+        : rawPlatform === "instagram"
+          ? "instagram_reel"
+          : "youtube_video";
+
+    const rawExternalId =
+      typeof obj.externalId === "string" ? obj.externalId : "";
+    const rawThumb =
+      typeof obj.thumbnailUrl === "string" ? obj.thumbnailUrl : undefined;
+    const canonical = buildCanonicalVenueMedia(
+      mediaType,
+      rawExternalId,
+      rawThumb
+    );
+
+    const dedupeKey = `${rawPlatform}:${canonical.externalId}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const placeName = cleanBoundedText(
+      typeof obj.placeName === "string" ? obj.placeName : "",
+      100,
+      "Place name",
+      1
+    );
+    const venueId =
+      typeof obj.venueId === "string" && obj.venueId.trim()
+        ? cleanBoundedText(obj.venueId, 80, "venueId", 1)
+        : undefined;
+    const author =
+      typeof obj.author === "string" && obj.author.trim()
+        ? cleanBoundedText(obj.author, 80, "Author", 1)
+        : undefined;
+    const caption =
+      typeof obj.caption === "string" && obj.caption.trim()
+        ? cleanBoundedText(obj.caption, 240, "Caption", 1)
+        : undefined;
+
+    const canonicalUrl =
+      rawPlatform === "youtube" &&
+      typeof obj.url === "string" &&
+      obj.url.includes("/shorts/")
+        ? `https://www.youtube.com/shorts/${canonical.externalId}`
+        : canonical.url;
+
+    clean.push({
+      ...(venueId ? { venueId } : {}),
+      placeName,
+      platform: rawPlatform,
+      externalId: canonical.externalId,
+      url: canonicalUrl,
+      embedUrl: canonical.embedUrl,
+      ...(author ? { author } : {}),
+      ...(caption ? { caption } : {}),
+      ...(canonical.thumbnailUrl ? { thumbnailUrl: canonical.thumbnailUrl } : {})
+    });
+  }
+
+  return clean;
+}
+
+export function validateReviewRating(raw: number): number {
+  if (!Number.isInteger(raw) || raw < 1 || raw > 5) {
+    throw new Error("Rating must be a whole number between 1 and 5.");
+  }
+  return raw;
+}
+
+export function validateReviewPhotoMetadata(
+  meta: { contentType?: string | null; size?: number | null } | null
+): void {
+  if (!meta) {
+    throw new Error("Uploaded photo could not be found in storage.");
+  }
+  const contentType = (meta.contentType || "").trim().toLowerCase();
+  if (!ALLOWED_REVIEW_PHOTO_MIME_TYPES.has(contentType)) {
+    throw new Error("Review photos must be JPEG, PNG, or WebP images.");
+  }
+  if (
+    typeof meta.size !== "number" ||
+    !Number.isFinite(meta.size) ||
+    meta.size <= 0 ||
+    meta.size > MAX_REVIEW_PHOTO_BYTES
+  ) {
+    throw new Error("Review photo must be non-empty and under 2.5 MB.");
+  }
+}
+
+export function validateCompanions(raw: string[] | undefined): string[] {
+  if (!raw || raw.length === 0) return [];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of raw) {
+    const collapsed = String(item ?? "")
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!collapsed) continue;
+    const bounded = cleanBoundedText(collapsed, 48, "Companion name", 1);
+    const key = bounded.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(bounded);
+    if (clean.length >= 12) break;
+  }
+  return clean;
+}
+
+export function validateDistanceMeters(
+  raw: number | undefined
+): number | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0 || raw > 50_000) {
+    throw new Error("Distance must be between 0 and 50,000 meters.");
+  }
+  return Math.round(raw);
+}
+
+export function validateDishes(raw: string[] | undefined): string[] {
+  if (!raw || raw.length === 0) return [];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const item of raw) {
+    const collapsed = String(item ?? "")
+      .replace(/[\r\n\t<>]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!collapsed) continue;
+    const bounded = cleanBoundedText(collapsed, 40, "Dish name", 1);
+    const key = bounded.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(bounded);
+    if (clean.length >= 8) break;
+  }
+  return clean;
+}
+
+export function validateWaitTier(
+  raw: string | undefined
+): "no_wait" | "wait_15" | "wait_30_plus" | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === "no_wait" || raw === "wait_15" || raw === "wait_30_plus") {
+    return raw;
+  }
+  throw new Error("Wait tier must be no_wait, wait_15, or wait_30_plus.");
+}
+
+const PUSH_KEY_B64U_RE = /^[A-Za-z0-9_-]{12,256}=*$/;
+
+export function validatePushSubscription(input: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): { endpoint: string; p256dh: string; auth: string } {
+  const rawEndpoint = String(input?.endpoint ?? "").trim();
+  if (!rawEndpoint || rawEndpoint.length > 512) {
+    throw new Error("Invalid push subscription endpoint length.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawEndpoint);
+  } catch {
+    throw new Error("Invalid push subscription endpoint URL.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Push endpoint must use HTTPS without credentials.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.startsWith("[") ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+    host.includes(":")
+  ) {
+    throw new Error("Push endpoint host must be a public HTTPS hostname.");
+  }
+
+  const p256dh = String(input?.p256dh ?? "").trim();
+  const auth = String(input?.auth ?? "").trim();
+  if (p256dh.length < 20 || !PUSH_KEY_B64U_RE.test(p256dh)) {
+    throw new Error("Invalid push subscription p256dh key.");
+  }
+  if (!PUSH_KEY_B64U_RE.test(auth)) {
+    throw new Error("Invalid push subscription auth key.");
+  }
+  return {
+    endpoint: parsed.toString(),
+    p256dh,
+    auth
+  };
 }
 
 export const NEURIPS_RESEARCH_TRACKS = [
@@ -1356,6 +1895,7 @@ export function sanitizeProfileSocials(
 export async function createOrUpdateIsolatedUser<TUserId extends string>(
   ctx: {
     db: {
+      get?: (id: TUserId) => Promise<Record<string, unknown> | null>;
       patch: (id: TUserId, value: Record<string, unknown>) => Promise<void>;
       insert: (
         table: "users",
@@ -1395,15 +1935,58 @@ export async function createOrUpdateIsolatedUser<TUserId extends string>(
   const phoneVerified =
     args.type !== "credentials" && rawPhoneVerified === true;
 
+  const cleanProfile = Object.fromEntries(
+    Object.entries(restProfile).filter(
+      ([key, value]) => key !== "id" && value !== undefined
+    )
+  );
+
   const userData: Record<string, unknown> = {
-    ...restProfile,
+    ...cleanProfile,
     ...(emailVerified ? { emailVerificationTime: Date.now() } : {}),
     ...(phoneVerified ? { phoneVerificationTime: Date.now() } : {})
   };
-  delete userData.id;
 
   if (args.existingUserId !== null) {
-    await ctx.db.patch(args.existingUserId, userData);
+    const patchData: Record<string, unknown> = { ...userData };
+    const emailFieldPresent = "email" in cleanProfile;
+    const phoneFieldPresent = "phone" in cleanProfile;
+
+    if (
+      args.type === "oauth" &&
+      !emailVerified &&
+      (emailFieldPresent || rawEmailVerified === false)
+    ) {
+      patchData.emailVerificationTime = undefined;
+    } else if (
+      args.type === "credentials" &&
+      typeof cleanProfile.email === "string" &&
+      ctx.db.get
+    ) {
+      const existing = await ctx.db.get(args.existingUserId);
+      if (existing && existing.email !== cleanProfile.email) {
+        patchData.emailVerificationTime = undefined;
+      }
+    }
+
+    if (
+      args.type === "oauth" &&
+      !phoneVerified &&
+      (phoneFieldPresent || rawPhoneVerified === false)
+    ) {
+      patchData.phoneVerificationTime = undefined;
+    } else if (
+      args.type === "credentials" &&
+      typeof cleanProfile.phone === "string" &&
+      ctx.db.get
+    ) {
+      const existing = await ctx.db.get(args.existingUserId);
+      if (existing && existing.phone !== cleanProfile.phone) {
+        patchData.phoneVerificationTime = undefined;
+      }
+    }
+
+    await ctx.db.patch(args.existingUserId, patchData);
     return args.existingUserId;
   }
 
@@ -1861,4 +2444,325 @@ export function shouldIncrementCityVoteLiveDelta(
     return true;
   }
   return false;
+}
+
+export const MAX_COLLABORATORS_PER_LIST = 25;
+
+export function sanitizeListInviteCode(
+  raw: string | undefined | null
+): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function constantTimeStringEqual(a: string, b: string): boolean {
+  const len = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < len; i += 1) {
+    const ca = i < a.length ? a.charCodeAt(i) : 0;
+    const cb = i < b.length ? b.charCodeAt(i) : 0;
+    diff |= ca ^ cb;
+  }
+  return diff === 0;
+}
+
+export function generateInviteCodeHex(): string {
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== "function") {
+    throw new Error("Secure random generator is unavailable.");
+  }
+  const bytes = new Uint8Array(12);
+  cryptoObj.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const ALLOWED_SPOT_VOTES = new Set([
+  "must_go",
+  "maybe",
+  "pass"
+] as const);
+
+export type SpotVoteValue = "must_go" | "maybe" | "pass";
+
+export function validateSpotVote(raw: string): SpotVoteValue {
+  const cleaned = String(raw ?? "").trim();
+  if (!ALLOWED_SPOT_VOTES.has(cleaned as SpotVoteValue)) {
+    throw new Error("Spot vote must be must_go, maybe, or pass.");
+  }
+  return cleaned as SpotVoteValue;
+}
+
+export function validateSpotKey(raw: string): string {
+  const cleaned = cleanBoundedText(raw, 80, "spotKey", 1);
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(cleaned)) {
+    throw new Error("Invalid spot key format.");
+  }
+  return cleaned;
+}
+
+export function sanitizeSpotVoteNote(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
+  const collapsed = String(raw)
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!collapsed) return undefined;
+  return cleanBoundedText(collapsed, 120, "Vote note", 1);
+}
+
+export function computeSpotConsensusScore(counts: {
+  mustGo: number;
+  maybe: number;
+  pass: number;
+}): number {
+  return counts.mustGo * 3 + counts.maybe - counts.pass * 2;
+}
+
+export function validateListCity(
+  raw: string | undefined | null
+): "sydney" | "melbourne" {
+  const cleaned = String(raw ?? "").trim().toLowerCase();
+  if (cleaned === "melbourne" || cleaned === "melb") return "melbourne";
+  return "sydney";
+}
+
+export const MAX_USER_BOOKINGS = 60;
+const MIN_BOOKING_MS = Date.UTC(2025, 0, 1, 0, 0, 0);
+const MAX_BOOKING_MS = Date.UTC(2028, 11, 31, 23, 59, 59);
+
+/**
+ * Parse a local `YYYY-MM-DDTHH:mm` booking timestamp in the venue's city timezone
+ * (`Australia/Sydney` or `Australia/Melbourne`) into UTC epoch milliseconds.
+ */
+export function parseCityLocalDateTimeMs(
+  dateTimeLocal: string,
+  city: "sydney" | "melbourne" = "sydney"
+): number {
+  const cleaned = String(dateTimeLocal ?? "").trim();
+  const match = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!match) {
+    throw new Error("Booking dateTimeLocal must use YYYY-MM-DDTHH:mm format.");
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const verify = new Date(utcGuess);
+  if (
+    verify.getUTCFullYear() !== year ||
+    verify.getUTCMonth() !== month - 1 ||
+    verify.getUTCDate() !== day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    throw new Error("Invalid booking calendar date or time.");
+  }
+
+  const timeZone =
+    city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
+  let offsetMinutes = 11 * 60;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(utcGuess));
+    const getNum = (t: string) =>
+      Number(parts.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc)) {
+      offsetMinutes = Math.round((tzWallUtc - utcGuess) / 60_000);
+    }
+  } catch {
+    // Default AEDT (+11:00)
+  }
+
+  let resolvedMs = utcGuess - offsetMinutes * 60_000;
+  // Refine once across DST transitions
+  try {
+    const parts2 = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(resolvedMs));
+    const getNum = (t: string) =>
+      Number(parts2.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc2 = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc2)) {
+      const offsetMinutes2 = Math.round((tzWallUtc2 - resolvedMs) / 60_000);
+      resolvedMs = utcGuess - offsetMinutes2 * 60_000;
+    }
+  } catch {
+    // keep first pass
+  }
+
+  if (
+    !Number.isFinite(resolvedMs) ||
+    resolvedMs < MIN_BOOKING_MS ||
+    resolvedMs > MAX_BOOKING_MS
+  ) {
+    throw new Error("Booking timestamp is outside the supported 2025-2028 range.");
+  }
+  return resolvedMs;
+}
+
+export function validateBookingGuests(guests: number): number {
+  if (!Number.isInteger(guests) || guests < 1 || guests > 20) {
+    throw new Error("Booking guest count must be an integer between 1 and 20.");
+  }
+  return guests;
+}
+
+export function validateOptionalHttpsBookingUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 500) {
+    throw new Error("Booking URL exceeds 500 character limit.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Booking URL must be a valid HTTPS URL.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Booking URL must be an HTTPS URL with no credentials.");
+  }
+  return parsed.toString();
+}
+
+export function selectDueBookingReminderWindow(
+  startsAtMs: number,
+  nowMs: number,
+  reminder2hSentAt?: number,
+  reminder30mSentAt?: number
+): "2h" | "30m" | null {
+  if (!Number.isFinite(startsAtMs) || !Number.isFinite(nowMs)) return null;
+  const msUntilStart = startsAtMs - nowMs;
+  if (msUntilStart >= -5 * 60_000 && msUntilStart <= 45 * 60_000) {
+    return reminder30mSentAt ? null : "30m";
+  }
+  if (msUntilStart > 45 * 60_000 && msUntilStart <= 135 * 60_000) {
+    return reminder2hSentAt ? null : "2h";
+  }
+  return null;
+}
+
+export const FEEDBACK_CATEGORIES = [
+  "bug",
+  "feature",
+  "wrong_info",
+  "missing_spot",
+  "ux"
+] as const;
+
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+
+const FEEDBACK_CATEGORY_SET = new Set<string>(FEEDBACK_CATEGORIES);
+const FEEDBACK_KEY_RE = /^fb-\d{8}-[a-z0-9]{6,12}$/;
+const FEEDBACK_BRANCH_RE = /^feedback\/fb-\d{8}-[a-z0-9]{6,12}$/;
+const FEEDBACK_PR_URL_RE =
+  /^https:\/\/github\.com\/SassDude\/neurips-2026-sydney-food-map\/pull\/\d+$/;
+
+export function validateFeedbackCategory(raw: unknown): FeedbackCategory {
+  if (typeof raw !== "string" || !FEEDBACK_CATEGORY_SET.has(raw)) {
+    throw new ConvexError("Unsupported feedback category.");
+  }
+  return raw as FeedbackCategory;
+}
+
+export function validateFeedbackRating(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > 5) {
+    throw new ConvexError("Feedback rating must be an integer between 1 and 5.");
+  }
+  return raw;
+}
+
+export function validateFeedbackKey(raw: unknown): string {
+  if (typeof raw !== "string" || !FEEDBACK_KEY_RE.test(raw.trim())) {
+    throw new ConvexError("Invalid feedback key.");
+  }
+  return raw.trim();
+}
+
+export function validateFeedbackBranchName(raw: unknown): string {
+  if (typeof raw !== "string" || !FEEDBACK_BRANCH_RE.test(raw.trim())) {
+    throw new ConvexError("Invalid feedback branch name.");
+  }
+  return raw.trim();
+}
+
+export function validateFeedbackPrUrl(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new ConvexError("Invalid feedback PR URL.");
+  }
+  const trimmed = raw.trim();
+  if (!FEEDBACK_PR_URL_RE.test(trimmed)) {
+    throw new ConvexError("Invalid feedback PR URL.");
+  }
+  return trimmed;
+}
+
+export function cleanFeedbackDetails(
+  raw: unknown,
+  maxLen = 2000,
+  minLen = 10
+): string {
+  const cleaned = String(raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .trim();
+  if (cleaned.length < minLen) {
+    throw new ConvexError(
+      `Feedback details must be at least ${minLen} characters.`
+    );
+  }
+  return cleaned.slice(0, maxLen);
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }

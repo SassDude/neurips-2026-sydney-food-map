@@ -1,18 +1,29 @@
 import { z } from "zod";
 import {
   getAtlasMeta,
+  getPublicListDetail,
   getVenueDetail,
+  ItineraryQuerySchema,
+  ListQuerySchema,
   MeetupQuerySchema,
   pickVenues,
   PickQuerySchema,
+  planItineraryForAgent,
   queryMeetups,
+  queryPublicLists,
   queryVenues,
   SYDNEY_LANDMARKS,
   VALID_DIETARY_TAGS,
   VALID_MOODS,
   VALID_PRICE_TIERS,
-  VenueQuerySchema
+  VenueQuerySchema,
+  type PublicListInput
 } from "./agent-query";
+import {
+  fetchCityTonightAvailability,
+  fetchVenueBookingSlots
+} from "./booking-availability";
+import { SEED_PUBLIC_LISTS } from "./seed-lists";
 import type { MeetupItem, Venue } from "./types";
 
 export const SUPPORTED_MCP_VERSIONS = [
@@ -29,7 +40,9 @@ export const MAX_MCP_BODY_BYTES = 32 * 1024;
 
 export interface McpSnapshotData {
   venues: Venue[];
+  melbourneVenues?: Venue[];
   meetups: MeetupItem[];
+  publicLists?: PublicListInput[];
   lastSyncedLabel: string;
   liveOverlay: boolean;
 }
@@ -58,6 +71,27 @@ type JsonRpcResponse = JsonRpcErrorResponse | JsonRpcSuccessResponse;
 
 const GetVenueArgsSchema = z.object({
   id: z.string().trim().min(1).max(120)
+});
+
+const GetListArgsSchema = z.object({
+  id: z.string().trim().min(1).max(120)
+});
+
+const CheckBookingSlotsArgsSchema = z.object({
+  venueId: z.string().trim().min(1).max(120).optional(),
+  city: z.enum(["sydney", "melbourne"]).default("sydney"),
+  date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "date must use YYYY-MM-DD format")
+    .optional(),
+  time: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, "time must use HH:MM 24h format")
+    .optional(),
+  guests: z.number().int().min(1).max(12).default(2),
+  limit: z.number().int().min(1).max(30).default(15)
 });
 
 const MetaArgsSchema = z.object({});
@@ -112,6 +146,14 @@ const VENUE_FILTER_JSON_PROPERTIES = {
   hot: {
     type: "boolean",
     description: "If true, only return spots trending in the last 30 days."
+  },
+  bookable: {
+    type: "boolean",
+    description: "If true, only return spots accepting advance reservations."
+  },
+  inAppBookable: {
+    type: "boolean",
+    description: "If true, only return spots with live embedded SevenRooms/NowBookIt/OpenTable widgets."
   },
   tier: {
     type: "string",
@@ -288,6 +330,134 @@ export const MCP_TOOLS = [
       properties: {}
     },
     annotations: READ_ONLY_ANNOTATIONS
+  },
+  {
+    name: "list_public_lists",
+    description:
+      "Browse public curated & community dining lists (Sydney + Melbourne), including collaborative group lists and export counts. Private lists and invite codes are never exposed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne", "all"],
+          description: "Filter lists by city ('sydney', 'melbourne', or 'all')."
+        },
+        q: {
+          type: "string",
+          description: "Search title, description, author handle, or venue IDs."
+        },
+        collaborative: {
+          type: "boolean",
+          description: "If true, only return public collaborative group lists."
+        },
+        sort: {
+          type: "string",
+          enum: ["upvotes", "most_exported", "newest"],
+          description: "Sort order (default 'upvotes')."
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum lists to return (1-50, default 20)."
+        },
+        offset: {
+          type: "integer",
+          description: "Pagination offset (default 0)."
+        }
+      }
+    },
+    annotations: READ_ONLY_ANNOTATIONS
+  },
+  {
+    name: "get_public_list",
+    description:
+      "Get full spot details, custom pins, and a day-by-day precinct walk preview for one public dining list by ID or exact title.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: {
+          type: "string",
+          description: "Public list ID (e.g. 'seed-icc-walk', 'seed-melb-laneways') or exact title."
+        }
+      },
+      required: ["id"]
+    },
+    annotations: READ_ONLY_ANNOTATIONS
+  },
+  {
+    name: "plan_itinerary",
+    description:
+      "Generate a geographically clustered day-by-day food walk itinerary (Breakfast/Morning, Lunch, Coffee/Sweet, Dinner, Late/Bar) from a public list ID or venue IDs across Sydney or Melbourne.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        list: {
+          type: "string",
+          description: "Public list ID to turn into a day-by-day route (e.g. 'seed-melb-laneways')."
+        },
+        venues: {
+          type: "array",
+          items: { type: "string" },
+          description: "List of up to 25 venue IDs to route into daily precinct walks."
+        },
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne"],
+          description: "Optional hub override ('sydney' -> ICC Sydney, 'melbourne' -> Melbourne CBD)."
+        },
+        days: {
+          type: "integer",
+          description: "Target number of days (1-7, default 3)."
+        },
+        maxStops: {
+          type: "integer",
+          description: "Max stops per day (2-8, default 5)."
+        },
+        start: {
+          type: "string",
+          description: "Optional start date in YYYY-MM-DD format."
+        }
+      }
+    },
+    annotations: READ_ONLY_ANNOTATIONS
+  },
+  {
+    name: "check_booking_slots",
+    description:
+      "Check live SevenRooms reservation time slots for one venue across Sydney or Melbourne, or sweep all SevenRooms venues in a city to find restaurants with tables available tonight.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        venueId: {
+          type: "string",
+          description:
+            "Optional venue ID or name (e.g. 'bistecca', 'xopp-darling-square', 'embla'). Omit to sweep a whole city for open tables tonight."
+        },
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne"],
+          description:
+            "City for evening table sweep when venueId is omitted (default 'sydney')."
+        },
+        date: {
+          type: "string",
+          description: "Target date in YYYY-MM-DD format."
+        },
+        time: {
+          type: "string",
+          description: "Preferred seating time in HH:MM 24h format (e.g. '19:00')."
+        },
+        guests: {
+          type: "integer",
+          description: "Party size (1-12, default 2)."
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum open venues returned in city sweep mode (1-30, default 15)."
+        }
+      }
+    },
+    annotations: READ_ONLY_ANNOTATIONS
   }
 ] as const;
 
@@ -303,23 +473,32 @@ export const MCP_RESOURCES = [
     uri: "wheresgood://sydney/guide",
     name: "Agent Usage Guide",
     description:
-      "Concise instructions for searching open-now spots, deals, and NeurIPS 2026 meetups around ICC Sydney.",
+      "Concise instructions for searching open-now spots, deals, lists, itineraries, and NeurIPS 2026 meetups.",
     mimeType: "text/markdown"
+  },
+  {
+    uri: "wheresgood://sydney/lists",
+    name: "Public Curated & Community Dining Lists",
+    description:
+      "JSON directory of public curated & community dining lists across Sydney and Melbourne.",
+    mimeType: "application/json"
   }
 ] as const;
 
 function buildGuideMarkdown(): string {
   const landmarkKeys = Object.keys(SYDNEY_LANDMARKS).join(", ");
   return [
-    "# wheresgood.food Sydney MCP Guide",
+    "# wheresgood.food MCP Guide (Sydney + Melbourne)",
     "",
-    "- **Center point**: ICC Sydney (`-33.8752, 151.1997`).",
+    "- **Center points**: ICC Sydney (`-33.8752, 151.1997`) & Melbourne CBD (`-37.8136, 144.9631`).",
     "- **Live hours**: Evaluated in `Australia/Sydney` time (check `openNow` and `openLabel`).",
     "- **RestaurantBench (0-100)**: Grades `S` (>=82, Must Visit), `A` (>=70, Need to Try), `B` (>=58, Strong Pick), `C` (Local Gem).",
     `- **Landmarks for \`near\`**: ${landmarkKeys}`,
     `- **Dietary tags**: ${VALID_DIETARY_TAGS.join(", ")}`,
     `- **Mood presets**: ${VALID_MOODS.join(", ")}`,
-    "- **Always share links**: Include `url` (`https://wheresgood.food/?venue=<id>`) plus `bookingUrl` or `googleMapsUrl`."
+    "- **Public Lists & Itineraries**: Call `list_public_lists`, `get_public_list`, or `plan_itinerary` (read `wheresgood://sydney/lists` for curated trails).",
+    "- **Bookings & Live Tables**: Filter with `bookable=true` or `inAppBookable=true`, and call `check_booking_slots` for live SevenRooms times or city-wide tables tonight.",
+    "- **Always share links**: Include `url` (`https://wheresgood.food/?venue=<id>` or `?list=<id>`) plus `bookingUrl` or `googleMapsUrl`."
   ].join("\n");
 }
 
@@ -384,7 +563,11 @@ async function handleSingleRpcItem(
   item: unknown,
   getSnapshot: SnapshotProvider,
   headerVersion: SupportedMcpVersion,
-  now: Date
+  now: Date,
+  bookingOpts?: {
+    fetchImpl?: typeof fetch;
+    bypassBookingCache?: boolean;
+  }
 ): Promise<{
   response: JsonRpcResponse | null;
   negotiatedVersion?: SupportedMcpVersion;
@@ -448,7 +631,7 @@ async function handleSingleRpcItem(
           version: "1.0.0"
         },
         instructions:
-          "Read-only Sydney dining, bar, deal, and NeurIPS 2026 meetup guide around ICC Sydney. Use search_venues or pick_spot with openNow=true for live Australia/Sydney availability, and always share the returned wheresgood.food URL and map/booking link."
+          "Read-only Sydney dining, bar, deal, booking availability, and NeurIPS 2026 meetup guide around ICC Sydney & Melbourne. Use search_venues or pick_spot with openNow=true / bookable=true, check_booking_slots for live SevenRooms times or open tables tonight, and always share the returned wheresgood.food URL and map/booking link."
       })
     };
   }
@@ -652,15 +835,261 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
+      const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
       const meta = getAtlasMeta(
         snapshot.venues,
         snapshot.meetups,
         snapshot.lastSyncedLabel,
         snapshot.liveOverlay,
-        now
+        now,
+        { publicListsCount: lists.filter((l) => l.isPublic === true).length }
       );
       return {
         response: makeRpcSuccess(id, makeToolResult(meta, headerVersion))
+      };
+    }
+
+    if (toolName === "list_public_lists") {
+      const parsed = ListQuerySchema.safeParse(rawArgs);
+      if (!parsed.success) {
+        return {
+          response: makeRpcError(
+            id,
+            -32602,
+            `Invalid arguments for list_public_lists: ${parsed.error.issues.map((i) => i.message).join("; ")}`
+          )
+        };
+      }
+      const snapshot = await getSnapshot();
+      const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const res = queryPublicLists(lists, parsed.data, now);
+      if (!res.ok) {
+        return {
+          response: makeRpcSuccess(
+            id,
+            makeToolResult({ error: res.error }, headerVersion, true)
+          )
+        };
+      }
+      return {
+        response: makeRpcSuccess(
+          id,
+          makeToolResult(
+            {
+              meta: {
+                ...res.data.meta,
+                lastSyncedLabel: snapshot.lastSyncedLabel,
+                liveOverlay: snapshot.liveOverlay
+              },
+              lists: res.data.lists
+            },
+            headerVersion
+          )
+        )
+      };
+    }
+
+    if (toolName === "get_public_list") {
+      const parsed = GetListArgsSchema.safeParse(rawArgs);
+      if (!parsed.success) {
+        return {
+          response: makeRpcError(
+            id,
+            -32602,
+            `Invalid arguments for get_public_list: ${parsed.error.issues.map((i) => i.message).join("; ")}`
+          )
+        };
+      }
+      const snapshot = await getSnapshot();
+      const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const allVenues = [...snapshot.venues, ...(snapshot.melbourneVenues ?? [])];
+      const detail = getPublicListDetail(lists, allVenues, parsed.data.id, now);
+      if (!detail.found) {
+        return {
+          response: makeRpcSuccess(
+            id,
+            makeToolResult(
+              { error: "Public list not found", suggestions: detail.suggestions },
+              headerVersion,
+              true
+            )
+          )
+        };
+      }
+      return {
+        response: makeRpcSuccess(
+          id,
+          makeToolResult(
+            {
+              meta: {
+                ...detail.meta,
+                lastSyncedLabel: snapshot.lastSyncedLabel,
+                liveOverlay: snapshot.liveOverlay
+              },
+              list: detail.list
+            },
+            headerVersion
+          )
+        )
+      };
+    }
+
+    if (toolName === "plan_itinerary") {
+      const parsed = ItineraryQuerySchema.safeParse(rawArgs);
+      if (!parsed.success) {
+        return {
+          response: makeRpcError(
+            id,
+            -32602,
+            `Invalid arguments for plan_itinerary: ${parsed.error.issues.map((i) => i.message).join("; ")}`
+          )
+        };
+      }
+      const snapshot = await getSnapshot();
+      const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const allVenues = [...snapshot.venues, ...(snapshot.melbourneVenues ?? [])];
+      const plan = planItineraryForAgent(lists, allVenues, parsed.data, now);
+      if (!plan.ok) {
+        return {
+          response: makeRpcSuccess(
+            id,
+            makeToolResult({ error: plan.error }, headerVersion, true)
+          )
+        };
+      }
+      return {
+        response: makeRpcSuccess(
+          id,
+          makeToolResult(
+            {
+              meta: {
+                ...plan.data.meta,
+                lastSyncedLabel: snapshot.lastSyncedLabel,
+                liveOverlay: snapshot.liveOverlay
+              },
+              days: plan.data.days,
+              markdown: plan.data.markdown
+            },
+            headerVersion
+          )
+        )
+      };
+    }
+
+    if (toolName === "check_booking_slots") {
+      const parsed = CheckBookingSlotsArgsSchema.safeParse(rawArgs);
+      if (!parsed.success) {
+        return {
+          response: makeRpcError(
+            id,
+            -32602,
+            `Invalid arguments for check_booking_slots: ${parsed.error.issues.map((i) => i.message).join("; ")}`
+          )
+        };
+      }
+      const snapshot = await getSnapshot();
+      const allDining = [
+        ...snapshot.venues,
+        ...(snapshot.melbourneVenues ?? [])
+      ].filter((v) => v.tier !== "hq" && v.tier !== "precinct");
+
+      if (parsed.data.venueId) {
+        const detail = getVenueDetail(allDining, parsed.data.venueId, now);
+        if (!detail.found) {
+          return {
+            response: makeRpcSuccess(
+              id,
+              makeToolResult(
+                { error: "Venue not found", suggestions: detail.suggestions },
+                headerVersion,
+                true
+              )
+            )
+          };
+        }
+        const matched = allDining.find((v) => v.id === detail.venue.id);
+        if (!matched) {
+          return {
+            response: makeRpcSuccess(
+              id,
+              makeToolResult({ error: "Venue not found" }, headerVersion, true)
+            )
+          };
+        }
+
+        const booking = await fetchVenueBookingSlots(matched, {
+          date: parsed.data.date,
+          time: parsed.data.time,
+          guests: parsed.data.guests,
+          now,
+          fetchImpl: bookingOpts?.fetchImpl,
+          bypassCache: bookingOpts?.bypassBookingCache
+        });
+
+        return {
+          response: makeRpcSuccess(
+            id,
+            makeToolResult(
+              {
+                meta: {
+                  lastSyncedLabel: snapshot.lastSyncedLabel,
+                  liveOverlay: snapshot.liveOverlay
+                },
+                venue: {
+                  id: matched.id,
+                  name: matched.name,
+                  city:
+                    matched.city === "melbourne" ? "melbourne" : "sydney",
+                  cuisine: matched.cuisine,
+                  neighborhood: matched.neighborhood,
+                  url: `https://wheresgood.food/?venue=${encodeURIComponent(matched.id)}`
+                },
+                booking
+              },
+              headerVersion
+            )
+          )
+        };
+      }
+
+      const city = parsed.data.city;
+      const cityVenues =
+        city === "melbourne"
+          ? (snapshot.melbourneVenues ?? [])
+          : snapshot.venues;
+      const batch = await fetchCityTonightAvailability(cityVenues, city, {
+        date: parsed.data.date,
+        time: parsed.data.time,
+        guests: parsed.data.guests,
+        now,
+        fetchImpl: bookingOpts?.fetchImpl,
+        bypassCache: bookingOpts?.bypassBookingCache
+      });
+      const sliced = batch.venues.slice(0, parsed.data.limit);
+
+      return {
+        response: makeRpcSuccess(
+          id,
+          makeToolResult(
+            {
+              meta: {
+                city: batch.city,
+                date: batch.date,
+                time: batch.time,
+                guests: batch.guests,
+                checkedCount: batch.checkedCount,
+                availableCount: batch.availableCount,
+                returned: sliced.length,
+                fetchedAt: batch.fetchedAt,
+                cached: batch.cached,
+                lastSyncedLabel: snapshot.lastSyncedLabel,
+                liveOverlay: snapshot.liveOverlay
+              },
+              venues: sliced
+            },
+            headerVersion
+          )
+        )
       };
     }
 
@@ -687,12 +1116,14 @@ async function handleSingleRpcItem(
     const uri = params.uri.trim();
     if (uri === "wheresgood://sydney/meta") {
       const snapshot = await getSnapshot();
+      const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
       const meta = getAtlasMeta(
         snapshot.venues,
         snapshot.meetups,
         snapshot.lastSyncedLabel,
         snapshot.liveOverlay,
-        now
+        now,
+        { publicListsCount: lists.filter((l) => l.isPublic === true).length }
       );
       return {
         response: makeRpcSuccess(id, {
@@ -701,6 +1132,23 @@ async function handleSingleRpcItem(
               uri,
               mimeType: "application/json",
               text: JSON.stringify(meta)
+            }
+          ]
+        })
+      };
+    }
+
+    if (uri === "wheresgood://sydney/lists") {
+      const snapshot = await getSnapshot();
+      const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const res = queryPublicLists(lists, { city: "all", limit: 50 }, now);
+      return {
+        response: makeRpcSuccess(id, {
+          contents: [
+            {
+              uri,
+              mimeType: "application/json",
+              text: JSON.stringify(res.ok ? res.data : { lists: [] })
             }
           ]
         })
@@ -737,6 +1185,8 @@ export async function handleMcpPayload(
   options?: {
     protocolVersionHeader?: string | null;
     now?: Date;
+    fetchImpl?: typeof fetch;
+    bypassBookingCache?: boolean;
   }
 ): Promise<{
   status: 200 | 202;
@@ -745,6 +1195,10 @@ export async function handleMcpPayload(
 }> {
   const headerVersion = negotiateMcpProtocolVersion(options?.protocolVersionHeader);
   const now = options?.now ?? new Date();
+  const bookingOpts = {
+    fetchImpl: options?.fetchImpl,
+    bypassBookingCache: options?.bypassBookingCache
+  };
 
   if (Array.isArray(payload)) {
     if (payload.length === 0 || payload.length > MAX_MCP_BATCH_SIZE) {
@@ -762,7 +1216,13 @@ export async function handleMcpPayload(
     const responses: JsonRpcResponse[] = [];
     let effectiveVersion: SupportedMcpVersion = headerVersion;
     for (const item of payload) {
-      const out = await handleSingleRpcItem(item, getSnapshot, effectiveVersion, now);
+      const out = await handleSingleRpcItem(
+        item,
+        getSnapshot,
+        effectiveVersion,
+        now,
+        bookingOpts
+      );
       if (out.negotiatedVersion) effectiveVersion = out.negotiatedVersion;
       if (out.response) responses.push(out.response);
     }
@@ -781,7 +1241,13 @@ export async function handleMcpPayload(
     };
   }
 
-  const out = await handleSingleRpcItem(payload, getSnapshot, headerVersion, now);
+  const out = await handleSingleRpcItem(
+    payload,
+    getSnapshot,
+    headerVersion,
+    now,
+    bookingOpts
+  );
   const effectiveVersion = out.negotiatedVersion ?? headerVersion;
   if (!out.response) {
     return {

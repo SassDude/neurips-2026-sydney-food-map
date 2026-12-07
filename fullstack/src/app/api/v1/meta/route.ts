@@ -24,7 +24,9 @@ export async function GET(request: Request) {
     snapshot.venues,
     snapshot.meetups,
     snapshot.lastSyncedLabel,
-    snapshot.liveOverlay
+    snapshot.liveOverlay,
+    new Date(),
+    { publicListsCount: snapshot.publicLists.length }
   );
 
   return jsonApiResponse(meta);

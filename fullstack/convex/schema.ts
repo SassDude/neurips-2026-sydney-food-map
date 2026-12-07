@@ -29,12 +29,13 @@ export default defineSchema({
     .index("by_venueId", ["venueId"])
     .index("by_status", ["businessStatus"]),
 
-  // Embedded TikToks, Instagram Reels, and YouTube food reviews attached to venues
+  // Embedded TikToks, Instagram Reels/Posts, and YouTube food reviews attached to venues
   venueMedia: defineTable({
     venueId: v.string(),
     mediaType: v.union(
       v.literal("tiktok_video"),
       v.literal("instagram_reel"),
+      v.literal("instagram_post"),
       v.literal("youtube_video")
     ),
     externalId: v.string(),
@@ -49,7 +50,8 @@ export default defineSchema({
     .index("by_venueId", ["venueId"])
     .index("by_venue_external", ["venueId", "externalId"])
     .index("by_venue_user", ["venueId", "addedByUserId"])
-    .index("by_user_created", ["addedByUserId", "createdAt"]),
+    .index("by_user_created", ["addedByUserId", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
 
   // Daily indexed best reviews for still-open venues
   venueReviews: defineTable({
@@ -328,32 +330,220 @@ export default defineSchema({
     .index("by_venue_user", ["venueId", "submittedByUserId"])
     .index("by_userId", ["submittedByUserId"]),
 
-  // Personal Tried Passport (track every spot you have tried with 1-5 rating & note)
+  // Personal Tried Passport & Diner Reviews (rating, comment, optional photo, return intent & companions)
   triedPlaces: defineTable({
     userId: v.id("users"),
     venueId: v.string(),
+    authorName: v.optional(v.string()),
+    authorHandle: v.optional(v.string()),
     rating: v.number(),
     note: v.string(),
+    photoStorageId: v.optional(v.id("_storage")),
+    wouldReturn: v.optional(
+      v.union(v.literal("yes"), v.literal("maybe"), v.literal("no"))
+    ),
+    companions: v.optional(v.array(v.string())),
+    dishes: v.optional(v.array(v.string())),
+    visitCount: v.optional(v.number()),
+    lastWaitTier: v.optional(
+      v.union(
+        v.literal("no_wait"),
+        v.literal("wait_15"),
+        v.literal("wait_30_plus")
+      )
+    ),
+    visitHistory: v.optional(
+      v.array(
+        v.object({
+          visitedAt: v.number(),
+          rating: v.number(),
+          note: v.optional(v.string()),
+          companions: v.optional(v.array(v.string())),
+          dishes: v.optional(v.array(v.string())),
+          waitTier: v.optional(
+            v.union(
+              v.literal("no_wait"),
+              v.literal("wait_15"),
+              v.literal("wait_30_plus")
+            )
+          ),
+          gpsVerified: v.optional(v.boolean())
+        })
+      )
+    ),
+    visitSource: v.optional(
+      v.union(
+        v.literal("manual"),
+        v.literal("gps_checkin"),
+        v.literal("gps_radar"),
+        v.literal("converted_intent")
+      )
+    ),
+    gpsVerified: v.optional(v.boolean()),
+    distanceMeters: v.optional(v.number()),
+    convertedFromIntent: v.optional(
+      v.union(
+        v.literal("saved"),
+        v.literal("directions"),
+        v.literal("booking"),
+        v.literal("deal"),
+        v.literal("roulette")
+      )
+    ),
+    switchedFromVenueId: v.optional(v.string()),
     triedAt: v.number()
   })
     .index("by_userId", ["userId"])
-    .index("by_user_venue", ["userId", "venueId"]),
+    .index("by_user_venue", ["userId", "venueId"])
+    .index("by_venue_triedAt", ["venueId", "triedAt"])
+    .index("by_photoStorageId", ["photoStorageId"]),
+
+  // Live crowdsourced venue wait-time check-ins (anonymized at query time, zero GPS)
+  venueWaitReports: defineTable({
+    userId: v.id("users"),
+    venueId: v.string(),
+    waitTier: v.union(
+      v.literal("no_wait"),
+      v.literal("wait_15"),
+      v.literal("wait_30_plus")
+    ),
+    createdAt: v.number()
+  })
+    .index("by_venue_created", ["venueId", "createdAt"])
+    .index("by_user_created", ["userId", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Private per-user venue intents for conversion & detour tracking (stores zero raw GPS coords)
+  venueIntents: defineTable({
+    userId: v.id("users"),
+    venueId: v.string(),
+    intentType: v.union(
+      v.literal("saved"),
+      v.literal("directions"),
+      v.literal("booking"),
+      v.literal("deal"),
+      v.literal("roulette")
+    ),
+    createdAt: v.number()
+  })
+    .index("by_userId", ["userId", "createdAt"])
+    .index("by_user_venue_type", ["userId", "venueId", "intentType"]),
+
+  // Aggregated per-venue diner review telemetry for RestaurantBench scoring
+  venueReviewStats: defineTable({
+    venueId: v.string(),
+    count: v.number(),
+    ratingSum: v.number(),
+    positiveCount: v.number(),
+    negativeCount: v.number(),
+    photoCount: v.number(),
+    commentCount: v.number(),
+    updatedAt: v.number()
+  }).index("by_venueId", ["venueId"]),
+
+  // Per-user photo upload rate-limiting log
+  photoUploadLogs: defineTable({
+    userId: v.id("users"),
+    createdAt: v.number()
+  }).index("by_user_created", ["userId", "createdAt"]),
 
   // User-created custom lists (Public or Private) + Upvoting
   userLists: defineTable({
     userId: v.optional(v.id("users")),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
     authorName: v.string(),
     authorHandle: v.string(),
     title: v.string(),
     description: v.string(),
     venueIds: v.array(v.string()),
+    customPlaces: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          neighborhood: v.optional(v.string()),
+          cuisine: v.optional(v.string()),
+          address: v.optional(v.string()),
+          lat: v.optional(v.number()),
+          lng: v.optional(v.number()),
+          note: v.optional(v.string()),
+          sourceUrl: v.optional(v.string()),
+          sourcePlatform: v.optional(
+            v.union(
+              v.literal("manual"),
+              v.literal("csv"),
+              v.literal("google_maps"),
+              v.literal("tiktok"),
+              v.literal("instagram"),
+              v.literal("youtube")
+            )
+          )
+        })
+      )
+    ),
+    attachedVideos: v.optional(
+      v.array(
+        v.object({
+          venueId: v.optional(v.string()),
+          placeName: v.string(),
+          platform: v.union(
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube")
+          ),
+          externalId: v.string(),
+          url: v.string(),
+          embedUrl: v.string(),
+          author: v.optional(v.string()),
+          caption: v.optional(v.string()),
+          thumbnailUrl: v.optional(v.string())
+        })
+      )
+    ),
     isPublic: v.boolean(),
+    collaborative: v.optional(v.boolean()),
+    inviteCode: v.optional(v.string()),
+    lastEditedByName: v.optional(v.string()),
+    lastEditedByHandle: v.optional(v.string()),
+    lastEditedAt: v.optional(v.number()),
     upvoteCount: v.number(),
+    exportCount: v.optional(v.number()),
+    lastExportedAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_public", ["isPublic", "upvoteCount"])
     .index("by_userId", ["userId"]),
+
+  listCollaborators: defineTable({
+    listId: v.id("userLists"),
+    userId: v.id("users"),
+    displayName: v.string(),
+    handle: v.string(),
+    role: v.literal("editor"),
+    joinedAt: v.number()
+  })
+    .index("by_listId", ["listId"])
+    .index("by_userId", ["userId"])
+    .index("by_list_user", ["listId", "userId"]),
+
+  listSpotVotes: defineTable({
+    listId: v.id("userLists"),
+    spotKey: v.string(),
+    userId: v.id("users"),
+    displayName: v.string(),
+    handle: v.string(),
+    vote: v.union(
+      v.literal("must_go"),
+      v.literal("maybe"),
+      v.literal("pass")
+    ),
+    note: v.optional(v.string()),
+    updatedAt: v.number()
+  })
+    .index("by_list", ["listId"])
+    .index("by_list_spot_user", ["listId", "spotKey", "userId"])
+    .index("by_user", ["userId"]),
 
   listUpvotes: defineTable({
     listId: v.id("userLists"),
@@ -362,6 +552,31 @@ export default defineSchema({
   })
     .index("by_list_user", ["listId", "userId"])
     .index("by_userId", ["userId"]),
+
+  // Google Maps list export tracking (rate-limited audit log + per-list counters)
+  listExports: defineTable({
+    listKey: v.string(),
+    listTitle: v.string(),
+    format: v.union(
+      v.literal("kml"),
+      v.literal("csv"),
+      v.literal("google_maps_route"),
+      v.literal("google_maps_links")
+    ),
+    spotCount: v.number(),
+    exportedByUserId: v.optional(v.id("users")),
+    exporterKey: v.string(),
+    exportedAt: v.number()
+  })
+    .index("by_listKey_exportedAt", ["listKey", "exportedAt"])
+    .index("by_exporter_exportedAt", ["exporterKey", "exportedAt"])
+    .index("by_exportedAt", ["exportedAt"]),
+
+  listExportCounts: defineTable({
+    listKey: v.string(),
+    exportCount: v.number(),
+    lastExportedAt: v.number()
+  }).index("by_listKey", ["listKey"]),
 
   // Synced .ics calendar busy blocks per user
   calendarEvents: defineTable({
@@ -455,12 +670,113 @@ export default defineSchema({
       v.literal("booking_click"),
       v.literal("share_near_me"),
       v.literal("venue_open"),
-      v.literal("integration_click")
+      v.literal("integration_click"),
+      v.literal("session_start"),
+      v.literal("tab_switch"),
+      v.literal("filter_use"),
+      v.literal("directions_click"),
+      v.literal("save_toggle"),
+      v.literal("roulette_spin"),
+      v.literal("auth_open"),
+      v.literal("list_export"),
+      v.literal("watch_play"),
+      v.literal("feedback_open"),
+      v.literal("feedback_submit"),
+      v.literal("city_switch"),
+      v.literal("inapp_open_external")
     ),
     targetId: v.string(),
     label: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
     createdAt: v.number()
-  }).index("by_type_created", ["eventType", "createdAt"]),
+  })
+    .index("by_type_created", ["eventType", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // User feedback & bug reports queued or auto-filed as GitHub PRs
+  userFeedback: defineTable({
+    feedbackKey: v.string(),
+    category: v.union(
+      v.literal("bug"),
+      v.literal("feature"),
+      v.literal("wrong_info"),
+      v.literal("missing_spot"),
+      v.literal("ux")
+    ),
+    rating: v.optional(v.number()),
+    title: v.string(),
+    details: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    activeTab: v.optional(v.string()),
+    pagePath: v.optional(v.string()),
+    venueId: v.optional(v.string()),
+    venueName: v.optional(v.string()),
+    viewport: v.optional(v.union(v.literal("mobile"), v.literal("desktop"))),
+    inAppBrowser: v.optional(v.string()),
+    userId: v.optional(v.id("users")),
+    authorHandle: v.optional(v.string()),
+    privateContact: v.optional(v.string()),
+    attachTokenHash: v.optional(v.string()),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("pr_opened"),
+      v.literal("triaged"),
+      v.literal("resolved")
+    ),
+    prNumber: v.optional(v.number()),
+    prUrl: v.optional(v.string()),
+    branchName: v.optional(v.string()),
+    notifiedAt: v.optional(v.number()),
+    createdAt: v.number()
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_status_createdAt", ["status", "createdAt"])
+    .index("by_feedbackKey", ["feedbackKey"]),
+
+  // Zero-PII session drop-off & D0/D1/D7 retention summary (sent via /api/telemetry sendBeacon)
+  sessionSummaries: defineTable({
+    visitId: v.string(),
+    cohortDay: v.string(),
+    visitDay: v.string(),
+    daysSinceFirst: v.number(),
+    visitNumber: v.number(),
+    returnGapBucket: v.union(
+      v.literal("first"),
+      v.literal("<1h"),
+      v.literal("1-6h"),
+      v.literal("6-24h"),
+      v.literal("1-3d"),
+      v.literal("3d+")
+    ),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    entryReferrer: v.string(),
+    inAppBrowser: v.string(),
+    viewport: v.union(v.literal("mobile"), v.literal("desktop")),
+    dwellSec: v.number(),
+    maxScrollPct: v.number(),
+    firstActionSec: v.optional(v.number()),
+    actionsCount: v.number(),
+    tabsVisited: v.array(v.string()),
+    venuesOpenedCount: v.number(),
+    zeroResultHits: v.number(),
+    authOpened: v.boolean(),
+    authCompleted: v.boolean(),
+    exitOutcome: v.union(
+      v.literal("happy_outbound"),
+      v.literal("engaged_saved"),
+      v.literal("auth_abandoned"),
+      v.literal("zero_results_exit"),
+      v.literal("browsed_no_action"),
+      v.literal("quick_exit"),
+      v.literal("instant_bounce")
+    ),
+    lastAction: v.string(),
+    updatedAt: v.number(),
+    createdAt: v.number()
+  })
+    .index("by_visitId", ["visitId"])
+    .index("by_createdAt", ["createdAt"])
+    .index("by_cohortDay", ["cohortDay", "daysSinceFirst"]),
 
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({
@@ -479,5 +795,40 @@ export default defineSchema({
     updatedAt: v.number()
   })
     .index("by_bucketKey", ["bucketKey"])
-    .index("by_updatedAt", ["updatedAt"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  // Saved reservations synced per signed-in user for cross-device access & push reminders
+  userBookings: defineTable({
+    userId: v.id("users"),
+    bookingKey: v.string(),
+    venueId: v.string(),
+    venueName: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    neighborhood: v.string(),
+    dateTimeLocal: v.string(),
+    startsAtMs: v.number(),
+    guests: v.number(),
+    provider: v.optional(v.string()),
+    bookingUrl: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    reminder2hSentAt: v.optional(v.number()),
+    reminder30mSentAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  })
+    .index("by_userId", ["userId"])
+    .index("by_user_key", ["userId", "bookingKey"])
+    .index("by_startsAtMs", ["startsAtMs"]),
+
+  // Opt-in PWA Web Push subscriptions for lock-screen table reminders & chat alerts
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    userAgent: v.optional(v.string()),
+    createdAt: v.number()
+  })
+    .index("by_userId", ["userId"])
+    .index("by_endpoint", ["endpoint"])
 });

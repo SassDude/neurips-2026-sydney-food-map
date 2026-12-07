@@ -406,6 +406,7 @@ describe("TableMatchView — end-to-end people matching & post-match UI flows", 
       });
       const revealedHref = new URL(revealedLink.getAttribute("href")!);
       expect(revealedHref.searchParams.get("text")).toContain(secretVenueName);
+      expect(revealedHref.searchParams.get("via")).toBe("wheresgoodfood");
 
       const bskyRevealed = within(matchedSection).getByRole("link", {
         name: /^Bluesky$/i

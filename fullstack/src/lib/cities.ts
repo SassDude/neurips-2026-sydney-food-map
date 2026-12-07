@@ -71,7 +71,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     defaultAddress: "Sydney NSW",
     defaultNeighborhood: "Sydney",
     firstTableBase: "https://www.firsttable.com.au/sydney",
-    eatClubBase: "https://eatclub.com.au/sydney",
+    eatClubBase: "https://eatclub.com.au/venues/sydney",
     tiktokCitySuffix: "sydney",
     igFallbackTag: "sydneyfood",
     areas: [
@@ -137,7 +137,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
         description:
           "Fast specialty coffee, pork rolls, Penang laksa, and KBBQ right beside the convention centre.",
         authorName: "wheresgood.food Sydney",
-        authorHandle: "@wheresgood",
+        authorHandle: "@wheresgoodfood",
         venueIds: [
           "edition-roasters",
           "marrickville-pork-roll-darling-sq",
@@ -156,7 +156,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
         description:
           "Book-ahead icons for lab dinners and post-poster drinks in the CBD.",
         authorName: "wheresgood.food Sydney",
-        authorHandle: "@wheresgood",
+        authorHandle: "@wheresgoodfood",
         venueIds: [
           "bistecca",
           "the-gidley",
@@ -190,7 +190,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     defaultAddress: "Melbourne VIC",
     defaultNeighborhood: "Melbourne CBD",
     firstTableBase: "https://www.firsttable.com.au/melbourne",
-    eatClubBase: "https://eatclub.com.au/melbourne",
+    eatClubBase: "https://eatclub.com.au/venues/melbourne",
     tiktokCitySuffix: "melbourne",
     igFallbackTag: "melbournefood",
     areas: [
@@ -255,7 +255,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
         description:
           "Standing espresso at Patricia, Bakemono pastries, Soi 38 boat noodles, Embla, and Degraves St gelato.",
         authorName: "wheresgood.food Melbourne",
-        authorHandle: "@wheresgood",
+        authorHandle: "@wheresgoodfood",
         venueIds: [
           "patricia-coffee",
           "bakemono-bakers",
@@ -274,7 +274,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
         description:
           "Lune Rose St croissants, Proud Mary filter flights, Dua Bakehouse shiopan, Marion Wine Bar & Caretaker's Cottage.",
         authorName: "wheresgood.food Melbourne",
-        authorHandle: "@wheresgood",
+        authorHandle: "@wheresgoodfood",
         venueIds: [
           "lune-fitzroy",
           "proud-mary",

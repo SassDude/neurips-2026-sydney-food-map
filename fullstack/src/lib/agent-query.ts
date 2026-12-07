@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { computeBench, type BenchResult } from "./bench";
+import { resolveVenueBooking } from "./bookings";
 import { resolveCatalogCuisine } from "./catalog-filters";
 import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
 import { buildAllVenuePlatformUrls } from "./integrations";
@@ -10,9 +11,22 @@ import {
   buildNativeInstagramUrl,
   buildTikTokPlaceUrl
 } from "./referrals";
-import type { CitySlug } from "./cities";
+import { CITY_CONFIGS, type CitySlug } from "./cities";
+import {
+  buildDayByDayItinerary,
+  buildItineraryMarkdown,
+  resolveItineraryCityFromPlaces,
+  type ItineraryDay
+} from "./itinerary";
+import {
+  resolveListExportPlaces,
+  type ExportableAtlasVenue,
+  type ExportableCustomPlace
+} from "./list-export";
 import type {
+  BookingMode,
   BusinessStatus,
+  ListAttachedVideo,
   MeetupItem,
   Venue,
   VenueCreator,
@@ -226,6 +240,8 @@ const VenueQueryShape = {
   openNow: z.boolean().optional(),
   deals: z.boolean().optional(),
   hot: z.boolean().optional(),
+  bookable: z.boolean().optional(),
+  inAppBookable: z.boolean().optional(),
   tier: z
     .enum(["Must Visit", "Need to Try", "Strong Pick", "Local Gem"])
     .optional(),
@@ -308,6 +324,8 @@ export interface CompactVenue {
   };
   tips: string;
   watchOut?: string;
+  bookingMode: BookingMode;
+  inAppBookable: boolean;
   bookingUrl?: string;
   bookingProvider?: string;
   url: string;
@@ -316,6 +334,7 @@ export interface CompactVenue {
 }
 
 export interface VenueDetail extends CompactVenue {
+  bookingNote?: string;
   benchBreakdown: BenchResult["breakdown"];
   hoursSummary: string;
   busyPeak: string;
@@ -772,6 +791,8 @@ function extractBaseVenueParams(searchParams: URLSearchParams): Record<string, u
     "openNow",
     "deals",
     "hot",
+    "bookable",
+    "inAppBookable",
     "includeClosed",
     "includeNonDining"
   ] as const;
@@ -885,10 +906,14 @@ export function toCompactVenue(
   const safeDirectionsUrl = isSafeHttpUrl(rawDirections)
     ? rawDirections
     : undefined;
+  const resolvedBooking = resolveVenueBooking(venue);
   const safeBookingUrl =
-    venue.booking_url && isSafeHttpUrl(venue.booking_url)
-      ? venue.booking_url
-      : undefined;
+    resolvedBooking.externalUrl && isSafeHttpUrl(resolvedBooking.externalUrl)
+      ? resolvedBooking.externalUrl
+      : venue.booking_url && isSafeHttpUrl(venue.booking_url)
+        ? venue.booking_url
+        : undefined;
+  const bookingProvider = resolvedBooking.provider || venue.booking_provider;
 
   const deal = venue.deal
     ? {
@@ -928,9 +953,11 @@ export function toCompactVenue(
     ...(deal ? { deal } : {}),
     tips: truncateSafe(venue.tips || "", 240),
     ...(venue.watch_out ? { watchOut: truncateSafe(venue.watch_out, 180) } : {}),
+    bookingMode: resolvedBooking.mode,
+    inAppBookable: resolvedBooking.mode === "embedded",
     ...(safeBookingUrl ? { bookingUrl: safeBookingUrl } : {}),
-    ...(safeBookingUrl && venue.booking_provider
-      ? { bookingProvider: venue.booking_provider }
+    ...(safeBookingUrl && bookingProvider
+      ? { bookingProvider }
       : {}),
     url: `${SITE_BASE_URL}/?venue=${encodeURIComponent(venue.id)}`,
     ...(safeGoogleMapsUrl ? { googleMapsUrl: safeGoogleMapsUrl } : {}),
@@ -971,6 +998,7 @@ export function toVenueDetail(
 
   return {
     ...baseCompact,
+    ...(venue.booking_note ? { bookingNote: truncateSafe(venue.booking_note, 220) } : {}),
     tips: venue.tips || "",
     benchBreakdown: bench.breakdown,
     hoursSummary: hoursMeta.summary,
@@ -1219,6 +1247,8 @@ export function queryVenues(
     const compact = toCompactVenue(v, origin, customOrigin, now);
 
     if (params.openNow && !compact.openNow) continue;
+    if (params.bookable && compact.bookingMode === "walk_in") continue;
+    if (params.inAppBookable && !compact.inAppBookable) continue;
     if (params.tier && compact.benchTier !== params.tier) continue;
     if (params.grade && compact.benchGrade !== params.grade) continue;
     if (params.minScore !== undefined && compact.benchScore < params.minScore) {
@@ -1667,12 +1697,542 @@ export function queryMeetups(
   };
 }
 
+export interface PublicListInput {
+  id: string;
+  city?: CitySlug;
+  title: string;
+  description: string;
+  authorName: string;
+  authorHandle: string;
+  venueIds: string[];
+  customPlaces?: ExportableCustomPlace[];
+  attachedVideos?: ListAttachedVideo[];
+  isPublic: boolean;
+  collaborative?: boolean;
+  collaboratorCount?: number;
+  upvotes: number;
+  exportCount?: number;
+  createdAt?: number;
+  createdAtLabel?: string;
+}
+
+export interface CompactPublicList {
+  id: string;
+  city: CitySlug;
+  title: string;
+  description: string;
+  authorName: string;
+  authorHandle: string;
+  spotCount: number;
+  customCount: number;
+  videoCount: number;
+  venueIds: string[];
+  collaborative: boolean;
+  collaboratorCount: number;
+  upvotes: number;
+  exportCount: number;
+  createdAtLabel?: string;
+  url: string;
+}
+
+export interface PublicListDetail extends CompactPublicList {
+  venues: CompactVenue[];
+  customPlaces: Array<{
+    id: string;
+    name: string;
+    neighborhood?: string;
+    cuisine?: string;
+    address?: string;
+    lat?: number;
+    lng?: number;
+    note?: string;
+    sourceUrl?: string;
+  }>;
+  attachedVideosCount: number;
+  itineraryPreview: Array<{
+    dayNumber: number;
+    title: string;
+    precinct: string;
+    stopNames: string[];
+    estimatedWalkKm: number;
+    googleMapsRouteUrl: string | null;
+  }>;
+}
+
+export const ListQuerySchema = z.object({
+  city: z.enum(["sydney", "melbourne", "all"]).default("all"),
+  q: z.string().trim().max(120).optional(),
+  collaborative: z.boolean().optional(),
+  sort: z.enum(["upvotes", "most_exported", "newest"]).default("upvotes"),
+  limit: z.number().int().min(1).max(50).default(20),
+  offset: z.number().int().min(0).max(500).default(0)
+});
+export type ListQueryParams = z.infer<typeof ListQuerySchema>;
+export type ListQueryInput = z.input<typeof ListQuerySchema>;
+
+export const ItineraryQuerySchema = z.object({
+  list: z.string().trim().min(1).max(120).optional(),
+  venues: z.array(z.string().trim().min(1).max(120)).max(25).optional(),
+  city: z.enum(["sydney", "melbourne"]).optional(),
+  days: z.number().int().min(1).max(7).default(3),
+  maxStops: z.number().int().min(2).max(8).default(5),
+  start: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "start must use YYYY-MM-DD format")
+    .optional()
+});
+export type ItineraryQueryParams = z.infer<typeof ItineraryQuerySchema>;
+export type ItineraryQueryInput = z.input<typeof ItineraryQuerySchema>;
+
+export function parseListSearchParams(searchParams: URLSearchParams) {
+  const raw: Record<string, unknown> = {};
+  for (const key of ["city", "q", "sort"] as const) {
+    const val = searchParams.get(key);
+    if (val !== null && val.trim() !== "") raw[key] = val;
+  }
+  const collab = parseBoolParam(searchParams.get("collaborative"));
+  if (collab !== undefined) raw.collaborative = collab;
+  for (const key of ["limit", "offset"] as const) {
+    const num = parseNumParam(searchParams.get(key));
+    if (num !== undefined) raw[key] = num;
+  }
+  return ListQuerySchema.safeParse(raw);
+}
+
+export function parseItinerarySearchParams(searchParams: URLSearchParams) {
+  const raw: Record<string, unknown> = {};
+  for (const key of ["list", "city", "start"] as const) {
+    const val = searchParams.get(key);
+    if (val !== null && val.trim() !== "") raw[key] = val;
+  }
+  const venueIds = parseListParam(searchParams, "venues");
+  if (venueIds) raw.venues = venueIds;
+  for (const key of ["days", "maxStops"] as const) {
+    const num = parseNumParam(searchParams.get(key));
+    if (num !== undefined) raw[key] = num;
+  }
+  return ItineraryQuerySchema.safeParse(raw);
+}
+
+function toCompactPublicList(list: PublicListInput): CompactPublicList {
+  const city: CitySlug = list.city === "melbourne" ? "melbourne" : "sydney";
+  const customCount = list.customPlaces?.length ?? 0;
+  return {
+    id: list.id,
+    city,
+    title: truncateSafe(list.title, 120),
+    description: truncateSafe(list.description || "", 260),
+    authorName: truncateSafe(list.authorName || "wheresgood.food", 60),
+    authorHandle: truncateSafe(list.authorHandle || "@wheresgood", 40),
+    spotCount: list.venueIds.length + customCount,
+    customCount,
+    videoCount: list.attachedVideos?.length ?? 0,
+    venueIds: list.venueIds.slice(0, 30),
+    collaborative: Boolean(list.collaborative),
+    collaboratorCount: list.collaboratorCount ?? 0,
+    upvotes: list.upvotes ?? 0,
+    exportCount: list.exportCount ?? 0,
+    ...(list.createdAtLabel ? { createdAtLabel: list.createdAtLabel } : {}),
+    url: `${SITE_BASE_URL}/?list=${encodeURIComponent(list.id)}`
+  };
+}
+
+export interface ListQueryResult {
+  meta: {
+    sydneyTime: string;
+    sydneyDay: string;
+    city: "sydney" | "melbourne" | "all";
+    total: number;
+    returned: number;
+    offset: number;
+    limit: number;
+  };
+  lists: CompactPublicList[];
+}
+
+export function queryPublicLists(
+  lists: PublicListInput[],
+  input: ListQueryInput = {},
+  now: Date = new Date()
+): { ok: true; data: ListQueryResult } | { ok: false; error: string } {
+  const parsed = ListQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const params = parsed.data;
+  const clock = getSydneyClock(now);
+  const qTokens = params.q
+    ? params.q
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+    : [];
+
+  const filtered = lists.filter((l) => {
+    // Defense in depth: never return non-public lists via public/agent surfaces
+    if (l.isPublic !== true) return false;
+    const itemCity: CitySlug = l.city === "melbourne" ? "melbourne" : "sydney";
+    if (params.city !== "all" && itemCity !== params.city) return false;
+    if (params.collaborative !== undefined && Boolean(l.collaborative) !== params.collaborative) {
+      return false;
+    }
+    if (qTokens.length > 0) {
+      const hay = [
+        l.id,
+        l.title,
+        l.description,
+        l.authorName,
+        l.authorHandle,
+        itemCity,
+        ...l.venueIds
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!qTokens.every((tok) => hay.includes(tok))) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (params.sort === "most_exported") {
+      return (
+        (b.exportCount ?? 0) - (a.exportCount ?? 0) ||
+        b.upvotes - a.upvotes ||
+        a.id.localeCompare(b.id)
+      );
+    }
+    if (params.sort === "newest") {
+      return (
+        (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
+        b.upvotes - a.upvotes ||
+        a.id.localeCompare(b.id)
+      );
+    }
+    return (
+      b.upvotes - a.upvotes ||
+      (b.exportCount ?? 0) - (a.exportCount ?? 0) ||
+      a.id.localeCompare(b.id)
+    );
+  });
+
+  const compact = filtered
+    .slice(params.offset, params.offset + params.limit)
+    .map(toCompactPublicList);
+
+  return {
+    ok: true,
+    data: {
+      meta: {
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName,
+        city: params.city,
+        total: filtered.length,
+        returned: compact.length,
+        offset: params.offset,
+        limit: params.limit
+      },
+      lists: compact
+    }
+  };
+}
+
+function buildCityHubOrigin(city: CitySlug): OriginPoint {
+  const cfg = CITY_CONFIGS[city];
+  return {
+    label: city === "melbourne" ? "Melbourne CBD" : "ICC Sydney",
+    lat: cfg.center.lat,
+    lng: cfg.center.lng
+  };
+}
+
+function buildExportHelpersForVenues(allVenues: Venue[]) {
+  const venueById = new Map<string, Venue>();
+  const exportVenueMap = new Map<string, ExportableAtlasVenue>();
+  const metaMap = new Map<
+    string,
+    { cuisine?: string; walk_min?: number; hours_summary?: string }
+  >();
+  for (const v of allVenues) {
+    if (!venueById.has(v.id)) venueById.set(v.id, v);
+    if (!exportVenueMap.has(v.id)) {
+      exportVenueMap.set(v.id, {
+        id: v.id,
+        name: v.name,
+        cuisine: v.cuisine,
+        category: v.category,
+        neighborhood: v.neighborhood,
+        address: v.address,
+        lat: v.lat,
+        lng: v.lng,
+        tips: v.tips,
+        urls: {
+          google_maps_exact: v.urls.google_maps_exact,
+          directions_from_here: v.urls.directions_from_icc || v.urls.google_maps_exact
+        }
+      });
+    }
+    if (!metaMap.has(v.id)) {
+      metaMap.set(v.id, {
+        cuisine: v.cuisine,
+        walk_min: v.walk_min,
+        hours_summary: v.hours_summary
+      });
+    }
+  }
+  return { venueById, exportVenueMap, metaMap };
+}
+
+export function getPublicListDetail(
+  lists: PublicListInput[],
+  allVenues: Venue[],
+  idOrQuery: string,
+  now: Date = new Date()
+):
+  | {
+      found: true;
+      meta: { sydneyTime: string; sydneyDay: string };
+      list: PublicListDetail;
+    }
+  | {
+      found: false;
+      suggestions: Array<{ id: string; title: string; city: CitySlug }>;
+    } {
+  const publicOnly = lists.filter((l) => l.isPublic === true);
+  const clean = idOrQuery.trim();
+  const lower = clean.toLowerCase();
+  const matched =
+    publicOnly.find((l) => l.id === clean || l.id.toLowerCase() === lower) ??
+    publicOnly.find((l) => l.title.toLowerCase() === lower);
+
+  if (!matched) {
+    const suggestions = publicOnly
+      .filter(
+        (l) =>
+          l.id.toLowerCase().includes(lower) ||
+          l.title.toLowerCase().includes(lower) ||
+          l.description.toLowerCase().includes(lower)
+      )
+      .slice(0, 5)
+      .map((l) => ({
+        id: l.id,
+        title: l.title,
+        city: (l.city === "melbourne" ? "melbourne" : "sydney") as CitySlug
+      }));
+    return {
+      found: false,
+      suggestions:
+        suggestions.length > 0
+          ? suggestions
+          : publicOnly.slice(0, 4).map((l) => ({
+              id: l.id,
+              title: l.title,
+              city: (l.city === "melbourne" ? "melbourne" : "sydney") as CitySlug
+            }))
+    };
+  }
+
+  const clock = getSydneyClock(now);
+  const baseCompact = toCompactPublicList(matched);
+  const origin = buildCityHubOrigin(baseCompact.city);
+  const { venueById, exportVenueMap, metaMap } = buildExportHelpersForVenues(allVenues);
+
+  const venues: CompactVenue[] = [];
+  const seen = new Set<string>();
+  for (const vid of matched.venueIds) {
+    if (seen.has(vid)) continue;
+    const v = venueById.get(vid);
+    if (!v || v.tier === "hq" || v.tier === "precinct") continue;
+    seen.add(vid);
+    venues.push(
+      toCompactVenue(v, origin, baseCompact.city === "melbourne", now)
+    );
+  }
+
+  const resolvedBundle = resolveListExportPlaces(
+    matched.venueIds,
+    matched.customPlaces,
+    exportVenueMap
+  );
+  const days = buildDayByDayItinerary(resolvedBundle.places, metaMap, {
+    city: baseCompact.city,
+    maxDays: Math.min(4, Math.max(1, Math.ceil(resolvedBundle.places.length / 4))),
+    maxStopsPerDay: 5
+  });
+
+  const safeCustomPlaces = (matched.customPlaces ?? []).map((cp) => ({
+    id: cp.id,
+    name: truncateSafe(cp.name, 90),
+    ...(cp.neighborhood ? { neighborhood: truncateSafe(cp.neighborhood, 60) } : {}),
+    ...(cp.cuisine ? { cuisine: truncateSafe(cp.cuisine, 50) } : {}),
+    ...(cp.address ? { address: truncateSafe(cp.address, 140) } : {}),
+    ...(typeof cp.lat === "number" && Number.isFinite(cp.lat) ? { lat: cp.lat } : {}),
+    ...(typeof cp.lng === "number" && Number.isFinite(cp.lng) ? { lng: cp.lng } : {}),
+    ...(cp.note ? { note: truncateSafe(cp.note, 200) } : {}),
+    ...(cp.sourceUrl && isSafeHttpUrl(cp.sourceUrl)
+      ? { sourceUrl: cp.sourceUrl }
+      : {})
+  }));
+
+  return {
+    found: true,
+    meta: {
+      sydneyTime: clock.formattedTime,
+      sydneyDay: clock.dayName
+    },
+    list: {
+      ...baseCompact,
+      venues,
+      customPlaces: safeCustomPlaces,
+      attachedVideosCount: matched.attachedVideos?.length ?? 0,
+      itineraryPreview: days.map((d) => ({
+        dayNumber: d.dayNumber,
+        title: d.title,
+        precinct: d.precinct,
+        stopNames: d.stops.map((s) => s.place.name),
+        estimatedWalkKm: Number(d.estimatedWalkKm.toFixed(2)),
+        googleMapsRouteUrl: d.googleMapsRouteUrl
+      }))
+    }
+  };
+}
+
+export interface AgentItineraryResult {
+  meta: {
+    city: CitySlug;
+    cityName: string;
+    title: string;
+    listId?: string;
+    totalSpots: number;
+    daysCount: number;
+    maxStopsPerDay: number;
+    sydneyTime: string;
+    sydneyDay: string;
+    unknownVenueIds?: string[];
+  };
+  days: ItineraryDay[];
+  markdown: string;
+}
+
+export function planItineraryForAgent(
+  lists: PublicListInput[],
+  allVenues: Venue[],
+  input: ItineraryQueryInput = {},
+  now: Date = new Date()
+):
+  | { ok: true; data: AgentItineraryResult }
+  | { ok: false; status: 400 | 404; error: string } {
+  const parsed = ItineraryQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const params = parsed.data;
+  if (!params.list && (!params.venues || params.venues.length === 0)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Provide either 'list' (public list ID) or 'venues' (array of venue IDs)."
+    };
+  }
+
+  let matchedList: PublicListInput | undefined;
+  let targetVenueIds: string[] = [];
+  let customPlaces: ExportableCustomPlace[] | undefined;
+
+  if (params.list) {
+    const cleanList = params.list.trim();
+    matchedList = lists.find(
+      (l) =>
+        l.isPublic === true &&
+        (l.id === cleanList || l.id.toLowerCase() === cleanList.toLowerCase())
+    );
+    if (!matchedList) {
+      return {
+        ok: false,
+        status: 404,
+        error: `Public list "${cleanList}" not found.`
+      };
+    }
+    targetVenueIds = [...matchedList.venueIds];
+    customPlaces = matchedList.customPlaces;
+  }
+
+  if (params.venues && params.venues.length > 0) {
+    const extraSeen = new Set(targetVenueIds);
+    for (const vid of params.venues) {
+      if (!extraSeen.has(vid)) {
+        extraSeen.add(vid);
+        targetVenueIds.push(vid);
+      }
+    }
+  }
+
+  const { venueById, exportVenueMap, metaMap } = buildExportHelpersForVenues(allVenues);
+  const unknownVenueIds = targetVenueIds.filter((vid) => !venueById.has(vid));
+
+  const bundle = resolveListExportPlaces(targetVenueIds, customPlaces, exportVenueMap);
+  if (bundle.places.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      error: "No matching Atlas venues or places found for itinerary."
+    };
+  }
+
+  const resolvedCity: CitySlug =
+    params.city ??
+    matchedList?.city ??
+    resolveItineraryCityFromPlaces(bundle.places);
+
+  const planTitle =
+    matchedList?.title ||
+    `Custom ${CITY_CONFIGS[resolvedCity].name} Food Route`;
+
+  const days = buildDayByDayItinerary(bundle.places, metaMap, {
+    city: resolvedCity,
+    maxDays: params.days,
+    maxStopsPerDay: params.maxStops,
+    startDateIso: params.start
+  });
+  const markdown = buildItineraryMarkdown(planTitle, days, resolvedCity);
+  const clock = getSydneyClock(now);
+
+  return {
+    ok: true,
+    data: {
+      meta: {
+        city: resolvedCity,
+        cityName: CITY_CONFIGS[resolvedCity].name,
+        title: planTitle,
+        ...(matchedList ? { listId: matchedList.id } : {}),
+        totalSpots: bundle.places.length,
+        daysCount: days.length,
+        maxStopsPerDay: params.maxStops,
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName,
+        ...(unknownVenueIds.length > 0 ? { unknownVenueIds } : {})
+      },
+      days,
+      markdown
+    }
+  };
+}
+
 export function getAtlasMeta(
   venues: Venue[],
   meetups: MeetupItem[],
   lastSyncedLabel: string,
   liveOverlay: boolean,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options?: { publicListsCount?: number }
 ) {
   const clock = getSydneyClock(now);
   const dining = venues.filter(
@@ -1686,6 +2246,12 @@ export function getAtlasMeta(
     (v) => getSydneyOpenStatus(v, now).isOpenNow
   ).length;
   const dealsCount = dining.filter((v) => Boolean(v.deal)).length;
+  const bookableCount = dining.filter(
+    (v) => resolveVenueBooking(v).mode !== "walk_in"
+  ).length;
+  const inAppBookableCount = dining.filter(
+    (v) => resolveVenueBooking(v).mode === "embedded"
+  ).length;
 
   const cuisines = Array.from(new Set(dining.map((v) => v.cuisine))).sort();
   const neighborhoods = Array.from(
@@ -1712,7 +2278,12 @@ export function getAtlasMeta(
       totalDiningVenues: dining.length,
       openNowCount,
       dealsCount,
-      meetupsCount: meetups.length
+      bookableCount,
+      inAppBookableCount,
+      meetupsCount: meetups.length,
+      ...(options?.publicListsCount !== undefined
+        ? { publicListsCount: options.publicListsCount }
+        : {})
     },
     facets: {
       cuisines,
@@ -1725,6 +2296,9 @@ export function getAtlasMeta(
     endpoints: {
       site: SITE_BASE_URL,
       apiBase: `${SITE_BASE_URL}/api/v1`,
+      bookingSlots: `${SITE_BASE_URL}/api/v1/booking-slots`,
+      lists: `${SITE_BASE_URL}/api/v1/lists`,
+      itinerary: `${SITE_BASE_URL}/api/v1/itinerary`,
       mcpEndpoint: `${SITE_BASE_URL}/api/mcp`,
       llmsTxt: `${SITE_BASE_URL}/llms.txt`,
       skillMd: `${SITE_BASE_URL}/skill.md`

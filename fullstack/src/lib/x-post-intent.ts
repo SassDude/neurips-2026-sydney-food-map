@@ -5,6 +5,15 @@ export const X_INTENT_POST_BASE = "https://x.com/intent/post";
 export const X_MAX_POST_CHARS = 280;
 export const X_TCO_URL_WEIGHT = 23;
 export const X_MAX_TEXT_WITH_URL_CHARS = 255;
+export const X_DEFAULT_VIA_HANDLE = "wheresgoodfood";
+const X_VIA_HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
+
+export function sanitizeXViaHandle(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = String(raw).trim().replace(/^@+/, "");
+  if (!cleaned || !X_VIA_HANDLE_RE.test(cleaned)) return null;
+  return cleaned;
+}
 
 export const BLUESKY_INTENT_COMPOSE_BASE = "https://bsky.app/intent/compose";
 export const BLUESKY_MAX_POST_CHARS = 300;
@@ -180,24 +189,30 @@ export function buildBlueskyPostIntentUrl(
 
 export function estimateXPostLength(
   text: string,
-  url?: string | null
+  url?: string | null,
+  via?: string | null
 ): number {
   const cleanText = cleanIntentText(text);
   const safeUrl = sanitizeSafeHttpUrl(url);
-  if (!safeUrl) {
-    return cleanText.length;
-  }
-  return cleanText.length + (cleanText.length > 0 ? 1 : 0) + X_TCO_URL_WEIGHT;
+  const cleanVia = sanitizeXViaHandle(via);
+  const baseLen =
+    cleanText.length +
+    (safeUrl ? (cleanText.length > 0 ? 1 : 0) + X_TCO_URL_WEIGHT : 0);
+  return cleanVia ? baseLen + 6 + cleanVia.length : baseLen;
 }
 
 export function buildXPostIntentUrl(
   text: string,
-  url?: string | null
+  url?: string | null,
+  options?: { via?: string | null }
 ): string {
   const safeUrl = sanitizeSafeHttpUrl(url);
-  const maxTextChars = safeUrl
-    ? X_MAX_TEXT_WITH_URL_CHARS
-    : X_MAX_POST_CHARS;
+  const cleanVia = sanitizeXViaHandle(options?.via);
+  const viaOverhead = cleanVia ? cleanVia.length + 6 : 0;
+  const maxTextChars = Math.max(
+    0,
+    (safeUrl ? X_MAX_TEXT_WITH_URL_CHARS : X_MAX_POST_CHARS) - viaOverhead
+  );
   const cleanText = truncateWithEllipsis(cleanIntentText(text), maxTextChars);
   const params = new URLSearchParams();
   if (cleanText) {
@@ -205,6 +220,9 @@ export function buildXPostIntentUrl(
   }
   if (safeUrl) {
     params.set("url", safeUrl);
+  }
+  if (cleanVia) {
+    params.set("via", cleanVia);
   }
   const query = params.toString();
   return query ? `${X_INTENT_POST_BASE}?${query}` : X_INTENT_POST_BASE;
@@ -223,6 +241,7 @@ export function buildMeetupXPostDraft(args: {
   city?: CitySlug;
   inviteUrl: string;
   customNote?: string;
+  via?: string | null;
 }): MeetupXPostDraft {
   const totalSeats = Number.isFinite(args.seatsTotal)
     ? Math.max(0, Math.round(args.seatsTotal))
@@ -238,6 +257,13 @@ export function buildMeetupXPostDraft(args: {
   const cleanDate = cleanInlineField(args.dateGroup, 40) || "This week";
   const cleanTime = cleanInlineField(args.timeLabel, 30) || "soon";
   const cleanNote = cleanInlineField(args.customNote, 120);
+  const effectiveVia =
+    args.via === undefined ? X_DEFAULT_VIA_HANDLE : args.via;
+  const cleanVia = sanitizeXViaHandle(effectiveVia);
+  const maxTextChars = Math.max(
+    40,
+    X_MAX_TEXT_WITH_URL_CHARS - (cleanVia ? cleanVia.length + 6 : 0)
+  );
 
   let titleWithPlace = cleanTitle;
   if (cleanVenue) {
@@ -285,19 +311,19 @@ export function buildMeetupXPostDraft(args: {
     const withNote = `${body} ${cleanNote}`;
     if (
       withNote.length + (args.isOfficialSideEvent ? 0 : hashtag.length + 1) <=
-      X_MAX_TEXT_WITH_URL_CHARS
+      maxTextChars
     ) {
       body = withNote;
     }
   }
 
   const text = args.isOfficialSideEvent
-    ? truncateWithEllipsis(cleanIntentText(body), X_MAX_TEXT_WITH_URL_CHARS)
-    : fitTextWithTrailingTag(body, hashtag, X_MAX_TEXT_WITH_URL_CHARS);
+    ? truncateWithEllipsis(cleanIntentText(body), maxTextChars)
+    : fitTextWithTrailingTag(body, hashtag, maxTextChars);
 
-  const intentUrl = buildXPostIntentUrl(text, safeInviteUrl);
+  const intentUrl = buildXPostIntentUrl(text, safeInviteUrl, { via: cleanVia });
   const blueskyIntentUrl = buildBlueskyPostIntentUrl(text, safeInviteUrl);
-  const charCount = estimateXPostLength(text, safeInviteUrl);
+  const charCount = estimateXPostLength(text, safeInviteUrl, cleanVia);
 
   return {
     text,
@@ -319,6 +345,7 @@ export function buildTableMatchXPostDraft(args: {
   firstTableEligible?: boolean;
   city?: CitySlug;
   inviteUrl: string;
+  via?: string | null;
 }): TableMatchXPostDraft {
   const openSeats = Number.isFinite(args.openSeats)
     ? Math.max(0, Math.round(args.openSeats))
@@ -330,6 +357,13 @@ export function buildTableMatchXPostDraft(args: {
     .map((c) => cleanInlineField(c, 32))
     .filter(Boolean)
     .slice(0, 2);
+  const effectiveVia =
+    args.via === undefined ? X_DEFAULT_VIA_HANDLE : args.via;
+  const cleanVia = sanitizeXViaHandle(effectiveVia);
+  const maxTextChars = Math.max(
+    40,
+    X_MAX_TEXT_WITH_URL_CHARS - (cleanVia ? cleanVia.length + 6 : 0)
+  );
 
   const ftTag = args.firstTableEligible ? " (50% off First Table)" : "";
   const hashtag = args.city === "melbourne" ? "#MelbourneFood" : "#NeurIPS2026";
@@ -351,10 +385,10 @@ export function buildTableMatchXPostDraft(args: {
     body = `Our ${cleanWindow} table in ${cleanArea} is locked in${venuePart}! Join another dinner drop 👇`;
   }
 
-  const text = fitTextWithTrailingTag(body, hashtag, X_MAX_TEXT_WITH_URL_CHARS);
-  const intentUrl = buildXPostIntentUrl(text, safeInviteUrl);
+  const text = fitTextWithTrailingTag(body, hashtag, maxTextChars);
+  const intentUrl = buildXPostIntentUrl(text, safeInviteUrl, { via: cleanVia });
   const blueskyIntentUrl = buildBlueskyPostIntentUrl(text, safeInviteUrl);
-  const charCount = estimateXPostLength(text, safeInviteUrl);
+  const charCount = estimateXPostLength(text, safeInviteUrl, cleanVia);
 
   return {
     text,

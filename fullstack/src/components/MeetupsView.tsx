@@ -29,6 +29,7 @@ import {
   buildMeetupXPostDraft,
   buildXPostIntentUrl,
   estimateXPostLength,
+  X_DEFAULT_VIA_HANDLE,
   X_MAX_TEXT_WITH_URL_CHARS
 } from "@/lib/x-post-intent";
 import { SocialLinksBadges } from "./SocialLinksBadges";
@@ -92,7 +93,11 @@ interface MeetupsViewProps {
     meetupId: string,
     body: string
   ) => Promise<void> | void;
+  pushEnabled?: boolean;
+  pushAvailable?: boolean;
+  onTogglePushAlerts?: () => Promise<void> | void;
   onOpenCalendarSync?: () => void;
+  onOpenGroupMatch?: () => void;
   defaultVenue?: Venue | null;
   defaultPreset?: HostTablePreset | null;
   userDisplayName: string;
@@ -363,7 +368,11 @@ export function MeetupsView({
   onCancelMeetup,
   onMarkAttendance,
   onPostTableMessage,
+  pushEnabled = false,
+  pushAvailable = false,
+  onTogglePushAlerts,
   onOpenCalendarSync,
+  onOpenGroupMatch,
   defaultVenue,
   defaultPreset,
   userDisplayName,
@@ -800,6 +809,28 @@ export function MeetupsView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {onOpenGroupMatch && (
+            <button
+              type="button"
+              onClick={onOpenGroupMatch}
+              className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent-ink hover:border-accent"
+            >
+              Group Taste Match →
+            </button>
+          )}
+          {pushAvailable && onTogglePushAlerts && (
+            <button
+              type="button"
+              onClick={() => onTogglePushAlerts()}
+              className={`btn-press rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                pushEnabled
+                  ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                  : "bg-subtle border-line text-ink hover:border-ink"
+              }`}
+            >
+              {pushEnabled ? "Table Alerts On" : "Enable Table Alerts"}
+            </button>
+          )}
           {onOpenCalendarSync && (
             <button
               type="button"
@@ -1144,7 +1175,9 @@ export function MeetupsView({
           <textarea
             aria-label="Edit X post draft"
             rows={3}
-            maxLength={X_MAX_TEXT_WITH_URL_CHARS}
+            maxLength={
+              X_MAX_TEXT_WITH_URL_CHARS - (X_DEFAULT_VIA_HANDLE.length + 6)
+            }
             value={publishedBanner.draftText}
             onChange={(e) =>
               setPublishedBanner((prev) =>
@@ -1161,9 +1194,10 @@ export function MeetupsView({
             <span className="font-mono font-semibold text-ink tabular">
               {estimateXPostLength(
                 publishedBanner.draftText,
-                publishedBanner.inviteUrl
+                publishedBanner.inviteUrl,
+                X_DEFAULT_VIA_HANDLE
               )}{" "}
-              / 280 chars (incl. link)
+              / 280 chars (incl. link &amp; @{X_DEFAULT_VIA_HANDLE})
             </span>
           </div>
 
@@ -1171,7 +1205,8 @@ export function MeetupsView({
             <a
               href={buildXPostIntentUrl(
                 publishedBanner.draftText,
-                publishedBanner.inviteUrl
+                publishedBanner.inviteUrl,
+                { via: X_DEFAULT_VIA_HANDLE }
               )}
               target="_blank"
               rel="noopener noreferrer"

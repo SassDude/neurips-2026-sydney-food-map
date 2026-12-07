@@ -38,9 +38,21 @@ const VENUE_BOOL_FLAGS = new Map([
   ["--open-now", "openNow"],
   ["--deals", "deals"],
   ["--hot", "hot"],
+  ["--bookable", "bookable"],
+  ["--in-app-bookable", "inAppBookable"],
   ["--include-closed", "includeClosed"],
   ["--include-non-dining", "includeNonDining"]
 ]);
+
+const SLOTS_VALUE_FLAGS = new Map([
+  ["--city", "city"],
+  ["--date", "date"],
+  ["--time", "time"],
+  ["--guests", "guests"],
+  ["--limit", "limit"]
+]);
+
+const SLOTS_BOOL_FLAGS = new Map([["--tonight", "tonight"]]);
 
 const PICK_EXTRA_VALUE_FLAGS = new Map([
   ["--group", "groupSize"],
@@ -58,6 +70,27 @@ const MEETUP_BOOL_FLAGS = new Map([
   ["--official", "officialOnly"],
   ["--open-seats", "hasOpenSeats"],
   ["--include-past", "includePast"]
+]);
+
+const LISTS_VALUE_FLAGS = new Map([
+  ["--city", "city"],
+  ["--sort", "sort"],
+  ["--limit", "limit"],
+  ["--offset", "offset"]
+]);
+
+const LISTS_BOOL_FLAGS = new Map([
+  ["--collaborative", "collaborative"],
+  ["--collab", "collaborative"]
+]);
+
+const ITINERARY_VALUE_FLAGS = new Map([
+  ["--list", "list"],
+  ["--venues", "venues"],
+  ["--city", "city"],
+  ["--days", "days"],
+  ["--max-stops", "maxStops"],
+  ["--start", "start"]
 ]);
 
 /**
@@ -119,6 +152,8 @@ function getHelpText(command) {
       "  --open-now             Only spots currently open in Sydney",
       "  --deals                Only spots with First Table 50% or EatClub deals",
       "  --hot                  Only spots trending in the last 30 days",
+      "  --bookable             Only spots accepting advance reservations",
+      "  --in-app-bookable      Only spots with embedded SevenRooms/NowBookIt/OpenTable",
       "  --creator <handle>     Filter by social curator handle",
       "  --min-score <0-100>    Minimum RestaurantBench score",
       "  --min-rating <0-5>     Minimum Google rating",
@@ -141,7 +176,25 @@ function getHelpText(command) {
       "  --mood <mood>          open_close | coffee | lunch | dinner | deal | bars",
       "  --group <1-30>         Party size (boosts group-friendly spots at 6+)",
       "  --count <1-5>          Number of recommendations (default 3)",
-      "  Plus all search filters (--near, --area, --cuisine, --dietary, --open-now, --deals, --max-walk, etc.)"
+      "  Plus all search filters (--near, --area, --cuisine, --dietary, --open-now, --deals, --bookable, --max-walk, etc.)"
+    ].join("\n");
+  }
+
+  if (command === "slots") {
+    return [
+      "Usage: wheresgood slots [<venue-id-or-name>] [options]",
+      "",
+      "Options:",
+      "  --tonight              Sweep all SevenRooms venues in a city for tonight's tables",
+      "  --city <city>          sydney | melbourne (default sydney in sweep mode)",
+      "  --date <YYYY-MM-DD>    Target date (defaults to tonight in sweep mode)",
+      "  --time <HH:MM>         Target 24h dining time (default 19:00)",
+      "  --guests <1-12>        Party size (default 2)",
+      "  --limit <1-50>         Max venues returned in sweep mode (default 20)",
+      "",
+      "Examples:",
+      "  wheresgood slots bistecca --date 2026-12-08 --guests 4",
+      "  wheresgood slots --tonight --city melbourne"
     ].join("\n");
   }
 
@@ -170,8 +223,45 @@ function getHelpText(command) {
     ].join("\n");
   }
 
+  if (command === "lists") {
+    return [
+      "Usage: wheresgood lists [query...] [options]",
+      "",
+      "Options:",
+      "  --city <city>          sydney | melbourne | all (default all)",
+      "  --collaborative        Only collaborative group lists",
+      "  --sort <key>           upvotes (default) | most_exported | newest",
+      "  --limit <1-50>         Results limit (default 20)",
+      "  --offset <n>           Pagination offset"
+    ].join("\n");
+  }
+
+  if (command === "list") {
+    return [
+      "Usage: wheresgood list <id-or-title> [--json|--text]",
+      "",
+      "Examples:",
+      "  wheresgood list seed-icc-walk",
+      "  wheresgood list seed-melb-laneways"
+    ].join("\n");
+  }
+
+  if (command === "itinerary") {
+    return [
+      "Usage: wheresgood itinerary [--list <id> | --venues <id1,id2,...>] [options]",
+      "",
+      "Options:",
+      "  --list <id>            Public list ID to turn into a precinct route",
+      "  --venues <ids>         Comma-separated venue IDs (max 25)",
+      "  --city <city>          sydney | melbourne hub override",
+      "  --days <1-7>           Number of days (default 3)",
+      "  --max-stops <2-8>      Max stops per day (default 5)",
+      "  --start <YYYY-MM-DD>   Start date in Australia/Sydney/Melbourne time"
+    ].join("\n");
+  }
+
   return [
-    `wheresgood v${CLI_VERSION} — Sydney dining, bars, deals & NeurIPS 2026 meetups`,
+    `wheresgood v${CLI_VERSION} — Sydney & Melbourne dining, bars, lists & NeurIPS 2026 meetups`,
     "",
     "Usage: wheresgood <command> [options]",
     "",
@@ -180,6 +270,10 @@ function getHelpText(command) {
     "  search [query...]      Filter 180+ Sydney spots by cuisine, area, dietary, deals, walk time",
     "  pick [query...]        Smart 1-5 picks for a mood, group size, and origin",
     "  venue <id>             Full hours, busy peak, pros, watch-outs, reviews, and links",
+    "  slots [<id>]           Live SevenRooms slots for one spot, or --tonight city sweep",
+    "  lists [query...]       Browse curated & community dining lists (Sydney + Melbourne)",
+    "  list <id>              Inspect spots & day-by-day preview of a public list",
+    "  itinerary              Build a precinct-clustered day-by-day food walk",
     "  meetups [query...]     NeurIPS 2026 food meetups and official side events",
     "  meta                   Live open-now counts and valid facets/landmarks",
     "  skill                  Print the bundled SKILL.md guide for AI agents",
@@ -442,13 +536,137 @@ function formatMeetupsText(data) {
 function formatMetaText(data) {
   const lines = [
     `${sanitizeTerminalText(data.name)} · ${sanitizeTerminalText(data.sydneyTime)} (${sanitizeTerminalText(data.sydneyDay)}) · Synced: ${sanitizeTerminalText(data.lastSyncedLabel)}`,
-    `Counts: ${data.counts?.totalDiningVenues ?? 0} dining venues (${data.counts?.openNowCount ?? 0} open now, ${data.counts?.dealsCount ?? 0} with deals) · ${data.counts?.meetupsCount ?? 0} meetups`,
+    `Counts: ${data.counts?.totalDiningVenues ?? 0} dining venues (${data.counts?.openNowCount ?? 0} open now, ${data.counts?.dealsCount ?? 0} with deals) · ${data.counts?.meetupsCount ?? 0} meetups${data.counts?.publicListsCount !== undefined ? ` · ${data.counts.publicListsCount} public lists` : ""}`,
     `Cuisines: ${(data.facets?.cuisines || []).map(sanitizeTerminalText).join(", ")}`,
     `Dietary tags: ${(data.facets?.dietaryTags || []).map(sanitizeTerminalText).join(", ")}`,
     `Moods: ${(data.facets?.moods || []).map(sanitizeTerminalText).join(", ")}`,
     `Landmarks: ${(data.facets?.landmarks || []).map((l) => sanitizeTerminalText(l.key)).join(", ")}`,
     `Endpoints: API ${sanitizeTerminalText(data.endpoints?.apiBase)} | MCP ${sanitizeTerminalText(data.endpoints?.mcpEndpoint)}`
   ];
+  return lines.join("\n");
+}
+
+function formatListsText(data) {
+  const { meta, lists } = data;
+  const header = `${sanitizeTerminalText(meta.sydneyTime)} · ${meta.returned}/${meta.total} public lists · city: ${sanitizeTerminalText(meta.city || "all")}`;
+  if (!lists || lists.length === 0) {
+    return `${header}\nNo matching public lists found.`;
+  }
+  const lines = [header, ""];
+  for (const l of lists) {
+    const collabTag = l.collaborative ? " | COLLAB" : "";
+    lines.push(
+      `• ${sanitizeTerminalText(l.title)} (${sanitizeTerminalText(l.id)}) — ${sanitizeTerminalText(l.city)} · ${l.spotCount} spots · ▲${l.upvotes} · ↗${l.exportCount}${collabTag}`
+    );
+    if (l.description) {
+      lines.push(`  ${sanitizeTerminalText(l.description)}`);
+    }
+    lines.push(`  By ${sanitizeTerminalText(l.authorHandle)} | ${sanitizeTerminalText(l.url)}`);
+  }
+  return lines.join("\n");
+}
+
+function formatListDetailText(data) {
+  const l = data.list;
+  const lines = [
+    `${sanitizeTerminalText(l.title)} (${sanitizeTerminalText(l.id)}) — ${sanitizeTerminalText(l.city)} · ${l.spotCount} spots · ▲${l.upvotes} · ↗${l.exportCount}`,
+    `Author: ${sanitizeTerminalText(l.authorName)} (${sanitizeTerminalText(l.authorHandle)})${l.collaborative ? ` | Collaborative (${l.collaboratorCount} co-editors)` : ""}`
+  ];
+  if (l.description) lines.push(`Summary: ${sanitizeTerminalText(l.description)}`);
+  if (l.venues?.length) {
+    lines.push("Venues:");
+    for (const v of l.venues) {
+      lines.push(
+        `  - ${sanitizeTerminalText(v.name)} (${sanitizeTerminalText(v.id)}) — ${sanitizeTerminalText(v.cuisine)} · ${sanitizeTerminalText(v.neighborhood)} | ${sanitizeTerminalText(v.openLabel)}`
+      );
+    }
+  }
+  if (l.customPlaces?.length) {
+    lines.push("Custom places:");
+    for (const cp of l.customPlaces) {
+      lines.push(
+        `  - ${sanitizeTerminalText(cp.name)}${cp.neighborhood ? ` (${sanitizeTerminalText(cp.neighborhood)})` : ""}`
+      );
+    }
+  }
+  if (l.itineraryPreview?.length) {
+    lines.push("Day-by-day preview:");
+    for (const day of l.itineraryPreview) {
+      lines.push(
+        `  - ${sanitizeTerminalText(day.title)}: ${(day.stopNames || []).map(sanitizeTerminalText).join(" -> ")} (~${day.estimatedWalkKm} km)`
+      );
+    }
+  }
+  lines.push(`Link: ${sanitizeTerminalText(l.url)}`);
+  return lines.join("\n");
+}
+
+function formatItineraryText(data) {
+  const { meta, days } = data;
+  const header = `${sanitizeTerminalText(meta.title)} — ${sanitizeTerminalText(meta.cityName)} (${meta.daysCount} day${meta.daysCount === 1 ? "" : "s"}, ${meta.totalSpots} spots)`;
+  if (!days || days.length === 0) {
+    return `${header}\nNo itinerary stops available.`;
+  }
+  const lines = [header, ""];
+  for (const day of days) {
+    lines.push(
+      `## ${sanitizeTerminalText(day.title)}${day.dateLabel ? ` (${sanitizeTerminalText(day.dateLabel)})` : ""} · ~${Number(day.estimatedWalkKm).toFixed(1)} km`
+    );
+    for (const stop of day.stops || []) {
+      const p = stop.place || {};
+      lines.push(
+        `  • [${sanitizeTerminalText(stop.dayPartLabel || stop.dayPart)}] ${sanitizeTerminalText(p.name)} — ${sanitizeTerminalText(p.category)} (${sanitizeTerminalText(p.neighborhood)})`
+      );
+    }
+    if (day.googleMapsRouteUrl) {
+      lines.push(`  Route: ${sanitizeTerminalText(day.googleMapsRouteUrl)}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function formatBookingSlotsText(data) {
+  if (data?.booking) {
+    const v = data.venue || {};
+    const b = data.booking;
+    const lines = [
+      `${sanitizeTerminalText(v.name || b.venueName)} (${sanitizeTerminalText(v.id || b.venueId)}) — ${sanitizeTerminalText(b.date)} · ${sanitizeTerminalText(b.time)} · ${b.guests}p`,
+      `Booking: ${sanitizeTerminalText(b.bookingMode)}${b.bookingProvider ? ` via ${sanitizeTerminalText(b.bookingProvider)}` : ""}`
+    ];
+    if (Array.isArray(b.slots) && b.slots.length > 0) {
+      lines.push(
+        `Available slots: ${b.slots.map((s) => sanitizeTerminalText(s.label)).join(", ")}`
+      );
+    } else if (b.liveSlotsSupported === false) {
+      lines.push("Live slot feed: unavailable (book directly via link below)");
+    } else {
+      lines.push("Available slots: none found near that time.");
+    }
+    if (b.bookingUrl) lines.push(`Book: ${sanitizeTerminalText(b.bookingUrl)}`);
+    if (v.url) lines.push(`Link: ${sanitizeTerminalText(v.url)}`);
+    return lines.join("\n");
+  }
+
+  const meta = data?.meta || {};
+  const venues = data?.venues || [];
+  const header = `${sanitizeTerminalText(meta.city || "sydney").toUpperCase()} Tables · ${sanitizeTerminalText(meta.date)} ${sanitizeTerminalText(meta.time)} · ${meta.guests ?? 2}p · ${meta.availableCount ?? venues.length}/${meta.checkedCount ?? venues.length} with openings`;
+  if (venues.length === 0) {
+    return `${header}\nNo open tables found for that window.`;
+  }
+  const lines = [header, ""];
+  for (const v of venues) {
+    const slotLabels = (v.slots || [])
+      .slice(0, 5)
+      .map((s) => sanitizeTerminalText(s.label))
+      .join(", ");
+    lines.push(
+      `• ${sanitizeTerminalText(v.name)} (${sanitizeTerminalText(v.id)}) — ${sanitizeTerminalText(v.cuisine)} · ${sanitizeTerminalText(v.neighborhood)}`
+    );
+    lines.push(`  Slots: ${slotLabels}`);
+    lines.push(
+      `  Link: ${sanitizeTerminalText(v.url)}${v.bookingUrl ? ` | Book: ${sanitizeTerminalText(v.bookingUrl)}` : ""}`
+    );
+  }
   return lines.join("\n");
 }
 
@@ -494,6 +712,14 @@ export async function runCli(argv = [], io = {}) {
   } else if (command === "meetups") {
     valueFlags = MEETUP_VALUE_FLAGS;
     boolFlags = MEETUP_BOOL_FLAGS;
+  } else if (command === "lists") {
+    valueFlags = LISTS_VALUE_FLAGS;
+    boolFlags = LISTS_BOOL_FLAGS;
+  } else if (command === "itinerary") {
+    valueFlags = ITINERARY_VALUE_FLAGS;
+  } else if (command === "slots") {
+    valueFlags = SLOTS_VALUE_FLAGS;
+    boolFlags = SLOTS_BOOL_FLAGS;
   }
 
   const parsed = parseTokens(argv, valueFlags, boolFlags);
@@ -603,12 +829,54 @@ export async function runCli(argv = [], io = {}) {
     if (restArgs.length > 0) {
       query.set("q", restArgs.join(" "));
     }
+  } else if (cmd === "lists") {
+    endpointPath = "/api/v1/lists";
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
+    if (restArgs.length > 0) {
+      query.set("q", restArgs.join(" "));
+    }
+  } else if (cmd === "list") {
+    if (restArgs.length === 0) {
+      writeErr("Usage: wheresgood list <id-or-title>");
+      return 2;
+    }
+    const listId = restArgs.join(" ").trim();
+    if (!listId) {
+      writeErr("Usage: wheresgood list <id-or-title>");
+      return 2;
+    }
+    endpointPath = `/api/v1/lists/${encodeURIComponent(listId)}`;
+  } else if (cmd === "itinerary") {
+    endpointPath = "/api/v1/itinerary";
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
+    if (!query.has("list") && !query.has("venues") && restArgs.length > 0) {
+      if (restArgs.length === 1 && !restArgs[0].includes(",")) {
+        query.set("list", restArgs[0]);
+      } else {
+        query.set("venues", restArgs.join(","));
+      }
+    }
   } else if (cmd === "meta") {
     if (restArgs.length > 0) {
       writeErr("Usage: wheresgood meta");
       return 2;
     }
     endpointPath = "/api/v1/meta";
+  } else if (cmd === "slots") {
+    endpointPath = "/api/v1/booking-slots";
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
+    if (restArgs.length > 0 && cmdFlags.tonight !== "true") {
+      const venueTarget = restArgs.join(" ").trim();
+      if (venueTarget) query.set("venueId", venueTarget);
+    } else if (!query.has("tonight") && !query.has("venueId")) {
+      query.set("tonight", "true");
+    }
   } else {
     writeErr(
       `Unknown command "${sanitizeTerminalText(cmd)}". Run "wheresgood --help" for usage.`
@@ -700,8 +968,16 @@ export async function runCli(argv = [], io = {}) {
     writeOut(formatVenueDetailText(body));
   } else if (cmd === "meetups") {
     writeOut(formatMeetupsText(body));
+  } else if (cmd === "lists") {
+    writeOut(formatListsText(body));
+  } else if (cmd === "list") {
+    writeOut(formatListDetailText(body));
+  } else if (cmd === "itinerary") {
+    writeOut(formatItineraryText(body));
   } else if (cmd === "meta") {
     writeOut(formatMetaText(body));
+  } else if (cmd === "slots") {
+    writeOut(formatBookingSlotsText(body));
   } else {
     writeOut(JSON.stringify(body));
   }

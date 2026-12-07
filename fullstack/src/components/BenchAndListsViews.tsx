@@ -1,26 +1,55 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import type { TriedEntry, UserListItem, Venue } from "@/lib/types";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { CitySlug } from "@/lib/cities";
+import type {
+  ListAttachedVideo,
+  ListCustomPlace,
+  ListExportFormat,
+  ListExportLogEntry,
+  TriedEntry,
+  UserListItem,
+  Venue,
+  VenueIntentItem,
+  VenueReviewStats,
+  VenueYouTubeVideo,
+  WouldReturnChoice
+} from "@/lib/types";
+import type { TasteProfile } from "@/lib/taste";
 import { computeBench } from "@/lib/bench";
+import {
+  computeConversionSummary,
+  formatWaitTierLabel,
+  sanitizeCompanionsClient,
+  sanitizeDishesClient
+} from "@/lib/visits";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
-import { isSafeHttpUrl } from "@/lib/url-safety";
-import { CuisineIcon, StarIcon } from "./CuisineIcon";
+import { resolveVenueBooking } from "@/lib/bookings";
+import { isSafeHttpUrl, isSafeReviewPhotoUrl } from "@/lib/url-safety";
+import { CameraIcon, CuisineIcon, StarIcon } from "./CuisineIcon";
+import { ListBuilder } from "./ListBuilder";
+import { ListExportModal } from "./ListExportModal";
+import { ModalShell } from "./ModalShell";
+import { WatchListModal } from "./WatchListModal";
 
 export function BenchView({
   cityName = "Sydney",
   venues,
   triedMap,
+  reviewStatsMap = {},
   onOpenVenue,
   onToggleTried,
-  onHostTable
+  onHostTable,
+  onOpenBookingModal
 }: {
   cityName?: string;
   venues: Venue[];
   triedMap: Record<string, TriedEntry>;
+  reviewStatsMap?: Record<string, VenueReviewStats>;
   onOpenVenue: (v: Venue) => void;
   onToggleTried: (venueId: string) => void;
   onHostTable?: (v: Venue) => void;
+  onOpenBookingModal?: (v: Venue) => void;
 }) {
   const [tierFilter, setTierFilter] = useState<string>("All");
   const [cuisineFilter, setCuisineFilter] = useState<string>("All");
@@ -33,9 +62,9 @@ export function BenchView({
           v.tier !== "precinct" &&
           v.business_status !== "CLOSED_PERMANENTLY"
       )
-      .map((v) => ({ venue: v, bench: computeBench(v) }))
+      .map((v) => ({ venue: v, bench: computeBench(v, reviewStatsMap[v.id]) }))
       .sort((a, b) => b.bench.score - a.bench.score);
-  }, [venues]);
+  }, [venues, reviewStatsMap]);
 
   const cuisines = useMemo(() => {
     return Array.from(new Set(ranked.map((r) => r.venue.cuisine))).sort();
@@ -72,11 +101,12 @@ export function BenchView({
           </div>
         </div>
         <p className="text-xs text-muted leading-relaxed max-w-3xl">
-          Scores every open {cityName} venue on 5 transparent telemetry signals:{" "}
+          Scores every open {cityName} venue on 5 transparent telemetry signals blended with{" "}
+          <strong>live diner reviews &amp; photos</strong>:{" "}
           <strong>Community Recs (30)</strong> +{" "}
           <strong>Google Rating × Volume (30)</strong> +{" "}
-          <strong>Online Sentiment (20)</strong> +{" "}
-          <strong>30d Buzz &amp; Videos (10)</strong> +{" "}
+          <strong>Online &amp; Diner Sentiment (20)</strong> +{" "}
+          <strong>30d Buzz, Videos &amp; Photos (10)</strong> +{" "}
           <strong>Walkability &amp; Deals (10)</strong>.
         </p>
 
@@ -171,6 +201,24 @@ export function BenchView({
                         {v.deal.badge}
                       </span>
                     )}
+                    {bench.reviewCount > 0 && bench.avgUserRating !== undefined && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border tabular ${
+                          bench.userDelta < 0
+                            ? "bg-rush-soft text-rush-ink border-rush-border"
+                            : "bg-matcha-soft text-matcha-ink border-matcha-border"
+                        }`}
+                      >
+                        <StarIcon className="w-2.5 h-2.5 text-current" />
+                        {bench.avgUserRating.toFixed(1)} ({bench.reviewCount})
+                        {bench.photoReviewCount > 0 && (
+                          <CameraIcon className="w-2.5 h-2.5 text-current" />
+                        )}
+                        {bench.userDelta !== 0
+                          ? ` · ${bench.userDelta > 0 ? "+" : ""}${bench.userDelta} Bench`
+                          : ""}
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="font-display text-base font-bold text-ink truncate">
@@ -249,17 +297,48 @@ export function BenchView({
                   >
                     {isTried ? "✓ Tried" : "Mark Tried"}
                   </button>
-                  {isSafeHttpUrl(v.booking_url) && v.booking_url && (
-                    <a
-                      href={v.booking_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="btn-press rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
-                    >
-                      Book
-                    </a>
-                  )}
+                  {(() => {
+                    const resolved = resolveVenueBooking(v);
+                    if (
+                      resolved.mode === "embedded" &&
+                      resolved.embedUrl &&
+                      onOpenBookingModal
+                    ) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenBookingModal(v);
+                          }}
+                          className="btn-press rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                        >
+                          Book In-App
+                        </button>
+                      );
+                    }
+                    if (
+                      resolved.externalUrl &&
+                      isSafeHttpUrl(resolved.externalUrl)
+                    ) {
+                      return (
+                        <a
+                          href={resolved.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="btn-press rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
+                        >
+                          Book ↗
+                        </a>
+                      );
+                    }
+                    return (
+                      <span className="rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-[11px] font-medium text-muted">
+                        Walk-in
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             </article>
@@ -271,42 +350,197 @@ export function BenchView({
 }
 
 export function ListsView({
+  city = "sydney",
   cityName = "Sydney",
   venues,
   savedIds,
   triedMap,
   lists,
+  exportHistory,
+  sharedListId,
+  autoWatchSharedList,
+  onDismissSharedList,
+  intents = [],
+  radarActive = false,
+  radarStatus = null,
+  nearbyDetected = null,
+  nearestCandidates = [],
+  tasteProfile,
+  reviewAlertsEnabled = false,
+  notificationPermission = "default",
+  duePromptsCount = 0,
+  onToggleRadar,
+  onToggleReviewAlerts,
+  onPreviewReviewPrompt,
+  onExploreForYou,
+  onQuickCheckIn,
+  onUpdateTriedQuick,
+  onToggleVenueInList,
   onCreateList,
+  onUpdateList,
+  onDeleteList,
   onUpvoteList,
+  onTrackListExport,
+  onShareList,
+  onShareSavedShortlist,
+  onAttachVenueYoutube,
+  onToggleSave,
+  onToggleTried,
   onOpenVenue,
+  onOpenCustomPlace,
   onHostTable,
+  onHostTableFromList,
   onViewListOnMap,
-  userDisplayName
+  onViewAllVisitedOnMap,
+  userDisplayName,
+  isAuthenticated = true,
+  calendarEvents = [],
+  onOpenCalendarSync,
+  onOpenCollabList,
+  pendingJoinInvite,
+  onAcceptJoinInvite,
+  onDismissJoinInvite,
+  externalEditList,
+  onConsumeExternalEdit
 }: {
+  city?: CitySlug;
   cityName?: string;
   venues: Venue[];
   savedIds: Set<string>;
   triedMap: Record<string, TriedEntry>;
   lists: UserListItem[];
+  exportHistory: ListExportLogEntry[];
+  sharedListId?: string | null;
+  autoWatchSharedList?: boolean;
+  onDismissSharedList?: () => void;
+  intents?: VenueIntentItem[];
+  radarActive?: boolean;
+  radarStatus?: string | null;
+  nearbyDetected?: {
+    venue: Venue;
+    distanceMeters: number;
+    withinGeofence: boolean;
+  } | null;
+  nearestCandidates?: Array<{ venue: Venue; distanceMeters: number }>;
+  tasteProfile?: TasteProfile;
+  reviewAlertsEnabled?: boolean;
+  notificationPermission?: NotificationPermission | "unsupported";
+  duePromptsCount?: number;
+  onToggleRadar?: () => void;
+  onToggleReviewAlerts?: () => void;
+  onPreviewReviewPrompt?: () => void;
+  onExploreForYou?: () => void;
+  onQuickCheckIn?: (
+    venue: Venue,
+    distanceMeters?: number,
+    gpsVerified?: boolean
+  ) => Promise<void> | void;
+  onUpdateTriedQuick?: (args: {
+    venueId: string;
+    wouldReturn?: WouldReturnChoice;
+    companions?: string[];
+  }) => Promise<void> | void;
+  onToggleVenueInList?: (
+    listId: string,
+    venueId: string
+  ) => Promise<void> | void;
   onCreateList: (list: {
     title: string;
     description: string;
     venueIds: string[];
+    customPlaces?: ListCustomPlace[];
+    attachedVideos?: ListAttachedVideo[];
     isPublic: boolean;
+    collaborative?: boolean;
   }) => Promise<boolean> | boolean | void;
+  onUpdateList?: (
+    listId: string,
+    list: {
+      title: string;
+      description: string;
+      venueIds: string[];
+      customPlaces: ListCustomPlace[];
+      attachedVideos: ListAttachedVideo[];
+      isPublic: boolean;
+      collaborative: boolean;
+    }
+  ) => Promise<boolean> | boolean | void;
+  onDeleteList?: (listId: string) => Promise<boolean> | boolean | void;
   onUpvoteList: (listId: string) => void;
+  onTrackListExport: (
+    list: UserListItem,
+    format: ListExportFormat,
+    spotCount: number
+  ) => Promise<void> | void;
+  onShareList?: (list: UserListItem) => void;
+  onShareSavedShortlist?: () => void;
+  onAttachVenueYoutube?: (
+    venueId: string,
+    videos: VenueYouTubeVideo[]
+  ) => void;
+  onToggleSave?: (venueId: string) => void;
+  onToggleTried?: (venueId: string) => void;
   onOpenVenue: (v: Venue) => void;
+  onOpenCustomPlace?: (place: ListCustomPlace, authorName: string) => void;
   onHostTable?: (v: Venue) => void;
-  onViewListOnMap: (venueIds: string[]) => void;
+  onHostTableFromList?: (list: UserListItem, preferredVenue?: Venue) => void;
+  onViewListOnMap: (
+    venueIds: string[],
+    customPlaces?: ListCustomPlace[]
+  ) => void;
+  onViewAllVisitedOnMap?: (venueIds: string[]) => void;
   userDisplayName: string;
+  isAuthenticated?: boolean;
+  calendarEvents?: CalendarBusyEvent[];
+  onOpenCalendarSync?: () => void;
+  onOpenCollabList?: (list: UserListItem) => void;
+  pendingJoinInvite?: { listId: string; inviteCode: string } | null;
+  onAcceptJoinInvite?: () => Promise<void> | void;
+  onDismissJoinInvite?: () => void;
+  externalEditList?: UserListItem | null;
+  onConsumeExternalEdit?: () => void;
 }) {
-  const [showBuilder, setShowBuilder] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [isPublic, setIsPublic] = useState(true);
-  const [pickedIds, setPickedIds] = useState<string[]>([]);
-  const [pickSearch, setPickSearch] = useState("");
-  const [formErr, setFormErr] = useState<string | null>(null);
+  const [builderSession, setBuilderSession] = useState<{
+    mode: "create" | "edit" | "fork";
+    list?: UserListItem;
+  } | null>(null);
+  const [joiningInvite, setJoiningInvite] = useState(false);
+
+  useEffect(() => {
+    if (externalEditList) {
+      setBuilderSession({ mode: "edit", list: externalEditList });
+      onConsumeExternalEdit?.();
+    }
+  }, [externalEditList, onConsumeExternalEdit]);
+  const [exportTargetId, setExportTargetId] = useState<string | null>(null);
+  const [exportModalTab, setExportModalTab] = useState<"export" | "itinerary">(
+    "export"
+  );
+  const [watchTargetId, setWatchTargetId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<"upvotes" | "most_exported" | "newest">(
+    "upvotes"
+  );
+  const autoWatchAppliedRef = useRef<string | null>(null);
+
+  const openExportModal = (
+    listId: string,
+    initialTab: "export" | "itinerary" = "export"
+  ) => {
+    setExportModalTab(initialTab);
+    setExportTargetId(listId);
+  };
+  const [visitFilter, setVisitFilter] = useState<
+    "all" | "yes" | "maybe" | "no" | "gps" | "converted"
+  >("all");
+  const [crewFilter, setCrewFilter] = useState<string | null>(null);
+  const [listPickerVenueId, setListPickerVenueId] = useState<string | null>(
+    null
+  );
+  const [quickBusyVenueId, setQuickBusyVenueId] = useState<string | null>(null);
+  const [crewBusyMsg, setCrewBusyMsg] = useState<string | null>(null);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
+  const [wrappedCopied, setWrappedCopied] = useState(false);
 
   const venueMap = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
@@ -315,212 +549,891 @@ export function ListsView({
   const physicalCount = venues.filter(
     (v) => v.tier !== "hq" && v.tier !== "precinct"
   ).length;
-  const triedEntries = Object.values(triedMap);
+  const triedEntries = useMemo(
+    () =>
+      Object.values(triedMap).sort(
+        (a, b) => (b.triedAt || 0) - (a.triedAt || 0)
+      ),
+    [triedMap]
+  );
+  const conversion = useMemo(
+    () => computeConversionSummary(triedEntries, intents, savedIds),
+    [triedEntries, intents, savedIds]
+  );
+  const wouldReturnYesIds = useMemo(
+    () =>
+      triedEntries
+        .filter((e) => e.wouldReturn === "yes")
+        .map((e) => e.venueId),
+    [triedEntries]
+  );
+  const editableLists = useMemo(
+    () => lists.filter((l) => l.isOwner),
+    [lists]
+  );
 
-  const searchableVenues = useMemo(() => {
-    const q = pickSearch.trim().toLowerCase();
-    return venues
-      .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
-      .filter(
-        (v) =>
-          !q ||
-          v.name.toLowerCase().includes(q) ||
-          v.neighborhood.toLowerCase().includes(q)
-      )
-      .slice(0, 24);
-  }, [venues, pickSearch]);
-
-  const togglePick = (id: string) => {
-    setFormErr(null);
-    setPickedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+  const wrappedQuery = useMemo(() => {
+    const favoriteEntry =
+      [...triedEntries].sort(
+        (a, b) =>
+          (b.wouldReturn === "yes" ? 1 : 0) - (a.wouldReturn === "yes" ? 1 : 0) ||
+          b.rating - a.rating ||
+          (b.visitCount ?? 1) - (a.visitCount ?? 1)
+      )[0] ?? null;
+    const favoriteVenueName = favoriteEntry
+      ? venueMap.get(favoriteEntry.venueId)?.name || "Sydney Picks"
+      : "Exploring ICC Sydney";
+    const params = new URLSearchParams();
+    params.set("mode", "passport");
+    params.set("name", (userDisplayName || "Sydney Diner").slice(0, 28));
+    params.set("visited", String(triedEntries.length));
+    params.set("goAgain", String(conversion.wouldReturnYes));
+    params.set("conv", String(conversion.conversionRatePct));
+    params.set("crew", String(conversion.crewCounts.length));
+    params.set(
+      "cuisine",
+      tasteProfile?.topCuisines.slice(0, 2).join(" & ") || "Sydney Dining"
     );
+    params.set(
+      "suburb",
+      tasteProfile?.topNeighborhoods[0] || "Darling Harbour"
+    );
+    params.set("top", favoriteVenueName.slice(0, 38));
+    if (tasteProfile && tasteProfile.topDishes.length > 0) {
+      params.set("dishes", tasteProfile.topDishes.slice(0, 3).join(", "));
+    }
+    return `/api/og?${params.toString()}`;
+  }, [triedEntries, venueMap, userDisplayName, conversion, tasteProfile]);
+
+  const handleCopyWrappedLink = async () => {
+    if (typeof window === "undefined") return;
+    const fullUrl = `${window.location.origin}${wrappedQuery}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setWrappedCopied(true);
+      setTimeout(() => setWrappedCopied(false), 2500);
+    } catch {
+      // Clipboard blocked
+    }
   };
 
-  const handlePublish = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || pickedIds.length === 0) {
-      setFormErr("Enter a title and pick at least 1 restaurant below.");
-      return;
+  const handleDownloadWrappedPng = async () => {
+    try {
+      const resp = await fetch(wrappedQuery);
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = "sydney-food-wrapped.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      // Download failed
     }
-    setFormErr(null);
-    const res = await onCreateList({
-      title: title.trim(),
-      description:
-        description.trim() ||
-        `Curated ${cityName} food list by ${userDisplayName || "a diner"}.`,
-      venueIds: pickedIds,
-      isPublic
+  };
+
+  const filteredTriedEntries = useMemo(() => {
+    return triedEntries.filter((entry) => {
+      if (visitFilter === "yes" && entry.wouldReturn !== "yes") return false;
+      if (visitFilter === "maybe" && entry.wouldReturn !== "maybe") return false;
+      if (visitFilter === "no" && entry.wouldReturn !== "no") return false;
+      if (visitFilter === "gps" && !entry.gpsVerified) return false;
+      if (
+        visitFilter === "converted" &&
+        !conversion.convertedVenueIds.includes(entry.venueId)
+      ) {
+        return false;
+      }
+
+      if (crewFilter === "__solo__") {
+        if (sanitizeCompanionsClient(entry.companions ?? []).length > 0) {
+          return false;
+        }
+      } else if (crewFilter) {
+        const clean = sanitizeCompanionsClient(entry.companions ?? []).map(
+          (c) => c.toLowerCase()
+        );
+        if (!clean.includes(crewFilter)) return false;
+      }
+      return true;
     });
-    if (res === false) {
+  }, [triedEntries, visitFilter, crewFilter, conversion.convertedVenueIds]);
+
+  const savedAdHocList = useMemo<UserListItem | null>(() => {
+    if (savedIds.size === 0) return null;
+    const savedLogs = exportHistory.filter(
+      (e) => e.listId === "saved-want-to-try"
+    );
+    return {
+      id: "saved-want-to-try",
+      city,
+      title: "Saved Want-to-Try",
+      description: `Your saved ${cityName} spots from wheresgood.food.`,
+      authorName: userDisplayName || `${cityName} Diner`,
+      authorHandle: "@you",
+      venueIds: Array.from(savedIds),
+      isPublic: false,
+      upvotes: 0,
+      createdAtLabel: "Saved",
+      exportCount: savedLogs.length,
+      ...(savedLogs[0]
+        ? {
+            lastExportedAt: savedLogs[0].exportedAt,
+            lastExportedLabel: savedLogs[0].exportedAtLabel
+          }
+        : {})
+    };
+  }, [savedIds, userDisplayName, exportHistory, city, cityName]);
+
+  const exportTarget =
+    exportTargetId === "saved-want-to-try"
+      ? savedAdHocList
+      : lists.find((l) => l.id === exportTargetId) ?? null;
+
+  const sharedList = useMemo(
+    () =>
+      sharedListId
+        ? lists.find((l) => l.id === sharedListId) ?? null
+        : null,
+    [lists, sharedListId]
+  );
+
+  useEffect(() => {
+    if (
+      autoWatchSharedList &&
+      sharedList &&
+      autoWatchAppliedRef.current !== sharedList.id
+    ) {
+      autoWatchAppliedRef.current = sharedList.id;
+      setWatchTargetId(sharedList.id);
+    }
+  }, [autoWatchSharedList, sharedList]);
+
+  const watchTarget =
+    watchTargetId === "saved-want-to-try"
+      ? savedAdHocList
+      : lists.find((l) => l.id === watchTargetId) ?? null;
+
+  const sortedLists = useMemo(() => {
+    const copy = [...lists];
+    if (sortBy === "most_exported") {
+      copy.sort(
+        (a, b) =>
+          (b.exportCount ?? 0) - (a.exportCount ?? 0) || b.upvotes - a.upvotes
+      );
+    } else if (sortBy === "newest") {
+      copy.sort(
+        (a, b) =>
+          (b.createdAt ?? 0) - (a.createdAt ?? 0) || b.upvotes - a.upvotes
+      );
+    } else {
+      copy.sort(
+        (a, b) =>
+          b.upvotes - a.upvotes || (b.exportCount ?? 0) - (a.exportCount ?? 0)
+      );
+    }
+    return copy;
+  }, [lists, sortBy]);
+
+  const trendingIds = useMemo(() => {
+    const ranked = lists
+      .filter((l) => (l.exportCount ?? 0) >= 3 || l.upvotes >= 10)
+      .sort(
+        (a, b) =>
+          (b.exportCount ?? 0) * 2 +
+          b.upvotes -
+          ((a.exportCount ?? 0) * 2 + a.upvotes)
+      )
+      .slice(0, 2);
+    return new Set(ranked.map((l) => l.id));
+  }, [lists]);
+
+  const handleCreateQuickList = async (venueIdsToAdd: string[]) => {
+    if (venueIdsToAdd.length === 0) return;
+    setCrewBusyMsg(null);
+    const existingGoAgain = editableLists.find((l) =>
+      l.title.toLowerCase().includes("would go again")
+    );
+    if (existingGoAgain && onToggleVenueInList && venueIdsToAdd.length === 1) {
+      await onToggleVenueInList(existingGoAgain.id, venueIdsToAdd[0]);
+      setCrewBusyMsg(`Updated "${existingGoAgain.title}".`);
       return;
     }
-    setTitle("");
-    setDescription("");
-    setPickedIds([]);
-    setShowBuilder(false);
+    const ok = await onCreateList({
+      title: `Would Go Again · ${cityName}`,
+      description: "Restaurants I visited and definitely want to revisit.",
+      venueIds: venueIdsToAdd,
+      isPublic: false
+    });
+    if (ok !== false) {
+      setCrewBusyMsg(
+        `Created private list "Would Go Again · ${cityName}" (${venueIdsToAdd.length} spot${venueIdsToAdd.length === 1 ? "" : "s"}).`
+      );
+      setListPickerVenueId(null);
+    }
   };
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
-          <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
-            Your Tried Passport
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
+              Places You&apos;ve Gone
+            </div>
+            <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
+              {triedEntries.length}{" "}
+              <span className="text-sm font-normal text-muted">
+                / {physicalCount} spots
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {conversion.wouldReturnYes} would go again ·{" "}
+              {conversion.gpsVerifiedCount} GPS verified.
+            </p>
           </div>
-          <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
-            {triedEntries.length}{" "}
-            <span className="text-sm font-normal text-muted">
-              / {physicalCount} spots
-            </span>
+          <div className="flex flex-wrap gap-1.5">
+            {triedEntries.length > 0 && onViewAllVisitedOnMap && (
+              <button
+                type="button"
+                onClick={() =>
+                  onViewAllVisitedOnMap(triedEntries.map((e) => e.venueId))
+                }
+                className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+              >
+                View All on Map
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setWrappedOpen((v) => !v)}
+              className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink hover:border-accent"
+            >
+              {wrappedOpen ? "Hide Wrapped Card" : "Share My Food Wrapped"}
+            </button>
           </div>
-          <p className="mt-1 text-xs text-muted">
-            Check off every {cityName} restaurant you visit and rate it 1–5 stars.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
-          <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
-            Saved Want-to-Try
-          </div>
-          <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
-            {savedIds.size}
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            Syncs across devices automatically when signed in via Convex.
-          </p>
         </div>
 
         <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
           <div>
             <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
-              Publish a Custom List
+              Plan → Visit Conversion
+            </div>
+            <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
+              {conversion.conversionRatePct}%{" "}
+              <span className="text-sm font-normal text-muted tabular">
+                ({conversion.convertedVenueIds.length}/
+                {conversion.totalIntendedVenues})
+              </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Share your public list for upvotes or keep it private.
+              {conversion.unvisitedIntendedVenueIds.length} planned unvisited ·{" "}
+              {conversion.otherVisitedVenueIds.length} spontaneous / other spots.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (pickedIds.length === 0 && savedIds.size > 0) {
-                setPickedIds(Array.from(savedIds).slice(0, 8));
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+            <div
+              className="h-full rounded-full bg-matcha transition-all"
+              style={{ width: `${conversion.conversionRatePct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
+                On-Device Visit Radar
+              </div>
+              {duePromptsCount > 0 && (
+                <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 text-[10px] font-bold text-honey-ink tabular">
+                  {duePromptsCount} prompt{duePromptsCount === 1 ? "" : "s"} due
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {nearbyDetected
+                ? `Detected near ${nearbyDetected.venue.name} (~${nearbyDetected.distanceMeters}m).`
+                : radarStatus ||
+                  "Checks proximity inside your browser only — raw GPS never leaves your device."}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              {onToggleRadar && (
+                <button
+                  type="button"
+                  onClick={onToggleRadar}
+                  className={`btn-press flex-1 rounded-xl px-3 py-2 text-xs font-semibold border ${
+                    radarActive
+                      ? "bg-matcha text-white border-matcha"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  {radarActive ? "● Radar Active (Stop)" : "Enable Visit Radar"}
+                </button>
+              )}
+              {nearbyDetected && onQuickCheckIn && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onQuickCheckIn(
+                      nearbyDetected.venue,
+                      nearbyDetected.distanceMeters,
+                      nearbyDetected.withinGeofence
+                    )
+                  }
+                  className="btn-press rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white"
+                >
+                  Check In
+                </button>
+              )}
+            </div>
+            {(onToggleReviewAlerts || onPreviewReviewPrompt) && (
+              <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                {onToggleReviewAlerts && (
+                  <button
+                    type="button"
+                    onClick={onToggleReviewAlerts}
+                    className={`btn-press rounded-lg border px-2.5 py-1 text-[10.5px] font-semibold ${
+                      reviewAlertsEnabled
+                        ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                        : "bg-subtle border-line text-muted hover:text-ink"
+                    }`}
+                  >
+                    {reviewAlertsEnabled
+                      ? notificationPermission === "granted"
+                        ? "🔔 Review Alerts On"
+                        : "🔔 In-App Alerts On"
+                      : "🔕 Enable Review Alerts"}
+                  </button>
+                )}
+                {onPreviewReviewPrompt && (
+                  <button
+                    type="button"
+                    onClick={onPreviewReviewPrompt}
+                    className="btn-press rounded-lg border border-line bg-surface px-2 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                  >
+                    Test Prompt
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
+          <div>
+            <div className="font-mono text-[10.5px] font-bold uppercase text-ink">
+              Saved &amp; Custom Lists
+            </div>
+            <div className="font-display tabular mt-1 text-2xl font-bold text-ink">
+              {savedIds.size}{" "}
+              <span className="text-sm font-normal text-muted">
+                saved · {lists.length} lists
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {!isAuthenticated
+                ? "Local saves & private lists work with zero sign-up — sign in only to sync across devices."
+                : "Import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV."}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            {savedIds.size > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setWatchTargetId("saved-want-to-try")}
+                  className="btn-press rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-[10.5px] font-semibold text-accent-ink hover:border-accent"
+                >
+                  ▶ Watch Saved
+                </button>
+                {savedIds.size >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => openExportModal("saved-want-to-try", "itinerary")}
+                    className="btn-press rounded-lg border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                  >
+                    Plan Days
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openExportModal("saved-want-to-try", "export")}
+                  className="btn-press rounded-lg border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                >
+                  Export Saved
+                </button>
+                {onShareSavedShortlist && (
+                  <button
+                    type="button"
+                    onClick={onShareSavedShortlist}
+                    className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-semibold text-matcha-ink hover:border-matcha"
+                  >
+                    Share Link
+                  </button>
+                )}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setBuilderSession((prev) => (prev ? null : { mode: "create" }))
               }
-              setShowBuilder((v) => !v);
-            }}
-            className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
-          >
-            {showBuilder ? "Close List Builder" : "+ Create New List"}
-          </button>
+              className="btn-press w-full rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+            >
+              {builderSession ? "Close List Builder" : "+ Create New List"}
+            </button>
+          </div>
         </div>
       </div>
 
-      {showBuilder && (
-        <form
-          onSubmit={handlePublish}
-          className="anim-arc-in rounded-2xl border border-line-strong bg-surface p-5 shadow-card space-y-4"
-        >
+      {wrappedOpen && (
+        <div className="anim-arc-in rounded-2xl border border-line-strong bg-surface p-4 sm:p-5 shadow-card space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-base font-bold text-ink">
-              Create &amp; Publish a Custom Food List
-            </h3>
-            <div className="inline-flex rounded-full bg-subtle p-1 border border-line text-xs font-semibold">
+            <div>
+              <div className="font-mono text-[10.5px] font-bold uppercase text-accent">
+                Shareable Sydney Food Wrapped
+              </div>
+              <h3 className="font-display text-base font-bold text-ink">
+                Your 1200×630 NeurIPS 2026 Dining Passport Card
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsPublic(true)}
-                className={`rounded-full px-3 py-1 transition ${
-                  isPublic ? "bg-ink text-white" : "text-muted"
-                }`}
+                onClick={() => void handleDownloadWrappedPng()}
+                className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2"
               >
-                Public (Upvotable)
+                Download PNG
               </button>
               <button
                 type="button"
-                onClick={() => setIsPublic(false)}
-                className={`rounded-full px-3 py-1 transition ${
-                  !isPublic ? "bg-ink text-white" : "text-muted"
-                }`}
+                onClick={() => void handleCopyWrappedLink()}
+                className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
               >
-                Private (Only You)
+                {wrappedCopied ? "✓ Link Copied" : "Copy Card Link"}
               </button>
+              <a
+                href={`https://x.com/intent/tweet?text=${encodeURIComponent(
+                  `My NeurIPS 2026 Sydney Food Wrapped: ${triedEntries.length} spots visited (${conversion.wouldReturnYes} would go again) via wheresgood.food`
+                )}&url=${encodeURIComponent("https://wheresgood.food")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-press rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-bold text-accent-ink hover:border-accent"
+              >
+                Share on X
+              </a>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="List title (e.g. Best Post-Poster Late Bites Near ICC)"
-              className="rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink"
-            />
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short description / vibe"
-              className="rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink"
+          <div className="overflow-hidden rounded-xl border border-line bg-subtle">
+            <img
+              src={wrappedQuery}
+              alt="Sydney Food Wrapped summary card"
+              className="w-full h-auto block"
             />
           </div>
+        </div>
+      )}
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-ink">
-                Pick spots ({pickedIds.length} selected)
+      {tasteProfile && tasteProfile.signalCount > 0 && (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
+                ✨ Learned Taste Profile
               </span>
-              <input
-                type="search"
-                value={pickSearch}
-                onChange={(e) => setPickSearch(e.target.value)}
-                placeholder="Filter venues..."
-                className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs"
-              />
+              <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 text-[10px] font-bold text-accent-ink uppercase tabular">
+                {tasteProfile.confidence} · {tasteProfile.confidencePct}%
+              </span>
             </div>
-            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-1">
-              {searchableVenues.map((v) => {
-                const picked = pickedIds.includes(v.id);
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => togglePick(v.id)}
-                    className={`btn-press rounded-full px-3 py-1 text-xs font-medium border ${
-                      picked
-                        ? "bg-accent text-white border-accent"
-                        : "bg-subtle text-ink border-line hover:border-ink"
-                    }`}
-                  >
-                    {picked ? "✓ " : "+ "}
-                    {v.name}
-                  </button>
-                );
-              })}
+            <p className="text-xs font-medium text-ink">
+              {tasteProfile.summaryLine}
+            </p>
+            <div className="flex flex-wrap gap-1.5 text-[10.5px]">
+              {tasteProfile.topCuisines.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-semibold text-matcha-ink"
+                >
+                  ♥ {c}
+                </span>
+              ))}
+              {tasteProfile.topNeighborhoods.map((n) => (
+                <span
+                  key={n}
+                  className="rounded-full bg-subtle border border-line px-2.5 py-0.5 font-semibold text-ink"
+                >
+                  📍 {n}
+                </span>
+              ))}
+              {tasteProfile.avoidedCuisines.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-full bg-closed-soft border border-closed-border px-2.5 py-0.5 font-semibold text-closed-ink"
+                >
+                  Skip: {c}
+                </span>
+              ))}
             </div>
           </div>
-
-          {formErr && (
-            <p className="rounded-xl bg-accent-soft border border-accent/25 px-3 py-2 text-xs font-semibold text-accent-ink">
-              {formErr}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2">
+          {onExploreForYou && (
             <button
               type="button"
-              onClick={() => setShowBuilder(false)}
-              className="rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted"
+              onClick={onExploreForYou}
+              className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover shrink-0"
             >
-              Cancel
+              See For You Picks →
+            </button>
+          )}
+        </div>
+      )}
+
+      {builderSession && (
+        <ListBuilder
+          city={city}
+          venues={venues}
+          savedIds={savedIds}
+          triedMap={triedMap}
+          userDisplayName={userDisplayName}
+          mode={builderSession.mode}
+          initialList={builderSession.list ?? null}
+          isAuthenticated={isAuthenticated}
+          onCreateList={async (payload) => {
+            if (
+              builderSession.mode === "edit" &&
+              builderSession.list &&
+              onUpdateList
+            ) {
+              return onUpdateList(builderSession.list.id, payload);
+            }
+            return onCreateList(payload);
+          }}
+          onClose={() => setBuilderSession(null)}
+        />
+      )}
+
+      {pendingJoinInvite && (
+        <section
+          aria-label="Collaborative list invitation"
+          className="rounded-2xl border-2 border-matcha bg-matcha-soft/75 p-4 sm:p-5 shadow-card flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-matcha px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+              👥 Collaborative Invite
+            </div>
+            <h3 className="font-display text-base font-bold text-ink">
+              {sharedList
+                ? `You've been invited to co-edit "${sharedList.title}"`
+                : "You've been invited to co-edit a collaborative food list"}
+            </h3>
+            <p className="text-xs text-muted">
+              {sharedList
+                ? `Created by ${sharedList.authorHandle} · Join to add & curate spots together.`
+                : "Accept the invite to join as a co-editor and collaborate on spots together."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={joiningInvite}
+              onClick={async () => {
+                if (!onAcceptJoinInvite) return;
+                setJoiningInvite(true);
+                try {
+                  await onAcceptJoinInvite();
+                } finally {
+                  setJoiningInvite(false);
+                }
+              }}
+              className="btn-press rounded-xl bg-matcha px-4 py-2 text-xs font-bold text-white hover:bg-matcha/90 disabled:opacity-50"
+            >
+              {joiningInvite ? "Joining..." : "Join as Co-Editor"}
+            </button>
+            {onDismissJoinInvite && (
+              <button
+                type="button"
+                disabled={joiningInvite}
+                onClick={onDismissJoinInvite}
+                className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-muted hover:text-ink"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {sharedList && (
+        <section
+          aria-label="Shared list spotlight"
+          className="rounded-2xl border-2 border-accent/40 bg-accent-soft/35 p-4 sm:p-5 shadow-card space-y-3"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                  Shared List Spotlight
+                </span>
+                <span className="text-[11px] font-semibold text-muted">
+                  by {sharedList.authorHandle} ·{" "}
+                  {sharedList.venueIds.length +
+                    (sharedList.customPlaces?.length ?? 0)}{" "}
+                  spots
+                </span>
+              </div>
+              <h3 className="font-display text-lg font-bold text-ink">
+                {sharedList.title}
+              </h3>
+              <p className="text-xs text-muted">{sharedList.description}</p>
+            </div>
+            {onDismissSharedList && (
+              <button
+                type="button"
+                onClick={onDismissSharedList}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:text-ink"
+              >
+                Dismiss ×
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setWatchTargetId(sharedList.id)}
+              className="btn-press rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+            >
+              ▶ Watch Video Tour
             </button>
             <button
-              type="submit"
-              className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white"
+              type="button"
+              onClick={() =>
+                onViewListOnMap(sharedList.venueIds, sharedList.customPlaces)
+              }
+              className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
-              {isPublic ? "Publish Public List" : "Save Private List"}
+              View{" "}
+              {sharedList.venueIds.length +
+                (sharedList.customPlaces?.length ?? 0)}{" "}
+              Spots on Map
             </button>
+            <button
+              type="button"
+              onClick={() => openExportModal(sharedList.id, "export")}
+              className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              Export to Google Maps
+            </button>
+            {sharedList.venueIds.length + (sharedList.customPlaces?.length ?? 0) >=
+              2 && (
+              <button
+                type="button"
+                onClick={() => openExportModal(sharedList.id, "itinerary")}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Plan Days
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setBuilderSession({ mode: "fork", list: sharedList })
+              }
+              className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            >
+              Remix
+            </button>
+            {onShareList && sharedList.isPublic && (
+              <button
+                type="button"
+                onClick={() => onShareList(sharedList)}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Copy Share Link
+              </button>
+            )}
           </div>
-        </form>
+        </section>
+      )}
+
+      {(intents.length > 0 ||
+        nearbyDetected ||
+        nearestCandidates.length > 0 ||
+        conversion.detours.length > 0 ||
+        conversion.otherVisitedVenueIds.length > 0) && (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm font-bold text-ink">
+                Visit Radar, Conversion &amp; Detours
+              </h3>
+              <p className="text-[11px] text-muted">
+                Tracks planned spots you actually visited vs. last-minute switches and other discoveries.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-semibold text-matcha-ink tabular">
+                Converted: {conversion.convertedVenueIds.length}
+              </span>
+              <span className="rounded-full bg-subtle border border-line px-2.5 py-0.5 font-semibold text-ink tabular">
+                Unvisited Plans: {conversion.unvisitedIntendedVenueIds.length}
+              </span>
+              <span className="rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 font-semibold text-honey-ink tabular">
+                Detours: {conversion.detours.length}
+              </span>
+              <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-semibold text-accent-ink tabular">
+                Other / Spontaneous: {conversion.otherVisitedVenueIds.length}
+              </span>
+            </div>
+          </div>
+
+          {nearbyDetected && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-matcha-ink">
+                <strong>At {nearbyDetected.venue.name}?</strong> Radar detects ~
+                {nearbyDetected.distanceMeters}m away.
+              </div>
+              <div className="flex items-center gap-2">
+                {onQuickCheckIn && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onQuickCheckIn(
+                        nearbyDetected.venue,
+                        nearbyDetected.distanceMeters,
+                        nearbyDetected.withinGeofence
+                      )
+                    }
+                    className="btn-press rounded-lg bg-matcha px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    ✓ Check In (GPS)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onOpenVenue(nearbyDetected.venue)}
+                  className="btn-press rounded-lg border border-matcha-border bg-surface px-3 py-1.5 text-xs font-semibold text-matcha-ink"
+                >
+                  Add Review &amp; Companions
+                </button>
+              </div>
+            </div>
+          )}
+
+          {nearestCandidates.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Closest Spots Near You
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {nearestCandidates.map(({ venue: cand, distanceMeters }) => (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    onClick={() => onOpenVenue(cand)}
+                    className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink hover:border-ink"
+                  >
+                    📍 {cand.name} · {distanceMeters}m
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {conversion.detours.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Switched Plans / Detours
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {conversion.detours.slice(0, 6).map((d, idx) => {
+                  const planned = venueMap.get(d.plannedVenueId);
+                  const visited = venueMap.get(d.visitedVenueId);
+                  if (!visited) return null;
+                  return (
+                    <button
+                      key={`${d.plannedVenueId}-${d.visitedVenueId}-${idx}`}
+                      type="button"
+                      onClick={() => onOpenVenue(visited)}
+                      className="btn-press rounded-full border border-honey-border bg-honey-soft px-2.5 py-1 text-[11px] font-semibold text-honey-ink"
+                    >
+                      Planned {planned?.name ?? d.plannedVenueId} → Went to{" "}
+                      {visited.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {conversion.unvisitedIntendedVenueIds.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Planned / Saved But Not Visited Yet (
+                {conversion.unvisitedIntendedVenueIds.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {conversion.unvisitedIntendedVenueIds.slice(0, 8).map((vid) => {
+                  const v = venueMap.get(vid);
+                  if (!v) return null;
+                  return (
+                    <div
+                      key={vid}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-subtle pl-2.5 pr-1 py-0.5 text-[11px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenVenue(v)}
+                        className="font-medium text-ink hover:underline"
+                      >
+                        {v.name}
+                      </button>
+                      {onQuickCheckIn && (
+                        <button
+                          type="button"
+                          onClick={() => void onQuickCheckIn(v)}
+                          className="btn-press rounded-full bg-matcha-soft border border-matcha-border px-1.5 py-0.5 text-[10px] font-bold text-matcha-ink"
+                          title={`Mark ${v.name} visited`}
+                        >
+                          ✓ Went
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {conversion.otherVisitedVenueIds.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                Other / Spontaneous Spots Visited (
+                {conversion.otherVisitedVenueIds.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {conversion.otherVisitedVenueIds.slice(0, 8).map((vid) => {
+                  const v = venueMap.get(vid);
+                  if (!v) return null;
+                  return (
+                    <button
+                      key={vid}
+                      type="button"
+                      onClick={() => onOpenVenue(v)}
+                      className="btn-press rounded-full border border-accent/25 bg-accent-soft px-2.5 py-0.5 text-[11px] font-medium text-accent-ink"
+                    >
+                      {v.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {savedIds.size > 0 && (
@@ -576,120 +1489,695 @@ export function ListsView({
 
       {triedEntries.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-display text-sm font-bold text-ink">
-            Places You&apos;ve Tried ({triedEntries.length})
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold text-ink">
+              Places You&apos;ve Gone ({filteredTriedEntries.length}
+              {filteredTriedEntries.length !== triedEntries.length
+                ? ` of ${triedEntries.length}`
+                : ""}
+              )
+            </h3>
+            {wouldReturnYesIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleCreateQuickList(wouldReturnYesIds)}
+                className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+              >
+                + Save &ldquo;Would Go Again&rdquo; List ({wouldReturnYesIds.length})
+              </button>
+            )}
+          </div>
+
+          {crewBusyMsg && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink">
+              {crewBusyMsg}
+            </div>
+          )}
+
+          {/* Visit filters + Dining Crew ("Who you went with") filters */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: `All (${triedEntries.length})` },
+                { id: "yes", label: `👍 Go Again (${conversion.wouldReturnYes})` },
+                { id: "maybe", label: `🤔 Maybe (${conversion.wouldReturnMaybe})` },
+                { id: "no", label: `👎 One-Time (${conversion.wouldReturnNo})` },
+                { id: "gps", label: `📍 GPS Verified (${conversion.gpsVerifiedCount})` },
+                {
+                  id: "converted",
+                  label: `✓ Converted (${conversion.convertedVenueIds.length})`
+                }
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setVisitFilter(tab.id)}
+                className={`btn-press rounded-full px-3 py-1 text-xs font-semibold border ${
+                  visitFilter === tab.id
+                    ? "bg-ink text-white border-ink"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {(conversion.crewCounts.length > 0 || conversion.soloCount > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted mr-1">
+                Dining Crew:
+              </span>
+              <button
+                type="button"
+                onClick={() => setCrewFilter(null)}
+                className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                  crewFilter === null
+                    ? "bg-accent text-white border-accent"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                Everyone ({triedEntries.length})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCrewFilter((prev) =>
+                    prev === "__solo__" ? null : "__solo__"
+                  )
+                }
+                className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                  crewFilter === "__solo__"
+                    ? "bg-accent text-white border-accent"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                Solo ({conversion.soloCount})
+              </button>
+              {conversion.crewCounts.map((member) => {
+                const key = member.name.toLowerCase();
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setCrewFilter((prev) => (prev === key ? null : key))
+                    }
+                    className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                      crewFilter === key
+                        ? "bg-accent text-white border-accent"
+                        : "bg-subtle text-ink border-line hover:border-ink"
+                    }`}
+                  >
+                    @{member.name} ({member.count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {triedEntries.map((entry) => {
+            {filteredTriedEntries.map((entry) => {
               const v = venueMap.get(entry.venueId);
               if (!v) return null;
+              const allowLocalConvex =
+                typeof window !== "undefined" &&
+                (window.location.hostname === "localhost" ||
+                  window.location.hostname === "127.0.0.1");
+              const hasPhoto = isSafeReviewPhotoUrl(
+                entry.photoUrl,
+                allowLocalConvex
+              );
+              const cleanCompanions = sanitizeCompanionsClient(
+                entry.companions ?? []
+              );
+              const cleanDishes = sanitizeDishesClient(entry.dishes ?? []);
+              const switchedVenue = entry.switchedFromVenueId
+                ? venueMap.get(entry.switchedFromVenueId)
+                : undefined;
+              const pickerOpen = listPickerVenueId === entry.venueId;
+              const cardBusy = quickBusyVenueId === entry.venueId;
+
               return (
                 <article
                   key={entry.venueId}
                   onClick={() => onOpenVenue(v)}
-                  className="hover-lift rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card cursor-pointer space-y-1.5"
+                  className="hover-lift rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card cursor-pointer space-y-2.5"
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-matcha-ink">✓ {v.name}</span>
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-bold text-honey-ink tabular">
+                  {hasPhoto && entry.photoUrl && (
+                    <div className="h-28 w-full overflow-hidden rounded-xl border border-line bg-subtle">
+                      <img
+                        src={entry.photoUrl}
+                        alt={`Your photo at ${v.name}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="font-bold text-matcha-ink truncate">
+                      ✓ {v.name}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-bold text-honey-ink tabular">
                       <StarIcon className="w-3 h-3 text-honey" />
                       {entry.rating}/5
                     </span>
                   </div>
                   <div className="text-[11px] text-muted">
-                    {v.cuisine} · {v.neighborhood} · Tried {entry.triedAtLabel}
+                    {v.cuisine} · {v.neighborhood} · Visited {entry.triedAtLabel}
+                    {(entry.visitCount ?? 1) > 1
+                      ? ` · ${entry.visitCount}x visits`
+                      : ""}
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                    {entry.lastWaitTier && (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
+                        {formatWaitTierLabel(entry.lastWaitTier)}
+                      </span>
+                    )}
+                    {entry.gpsVerified && (
+                      <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-semibold text-matcha-ink">
+                        📍 GPS Verified
+                        {entry.distanceMeters !== undefined
+                          ? ` (${entry.distanceMeters}m)`
+                          : ""}
+                      </span>
+                    )}
+                    {entry.convertedFromIntent && (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
+                        ✓ Converted ({entry.convertedFromIntent})
+                      </span>
+                    )}
+                    {entry.switchedFromVenueId && (
+                      <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-semibold text-honey-ink">
+                        Detour from {switchedVenue?.name ?? entry.switchedFromVenueId}
+                      </span>
+                    )}
+                    {cleanCompanions.length > 0 ? (
+                      <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-semibold text-accent-ink">
+                        with {cleanCompanions.join(", ")}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-medium text-muted">
+                        Solo
+                      </span>
+                    )}
+                  </div>
+
+                  {cleanDishes.length > 0 && (
+                    <div className="flex flex-wrap gap-1 text-[10px]">
+                      {cleanDishes.map((d) => (
+                        <span
+                          key={d}
+                          className="rounded-md bg-honey-soft border border-honey-border px-1.5 py-0.5 font-semibold text-honey-ink"
+                        >
+                          🍽 {d}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {entry.note && (
                     <p className="text-xs text-ink">&ldquo;{entry.note}&rdquo;</p>
                   )}
+
+                  {/* Quick Would Go Again + Save to List controls */}
+                  <div
+                    className="pt-2 border-t border-line/70 space-y-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div
+                        className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[10.5px] font-semibold"
+                        role="group"
+                        aria-label={`Would you go again to ${v.name}`}
+                      >
+                        {(
+                          [
+                            { id: "yes", label: "👍 Go Again" },
+                            { id: "maybe", label: "🤔 Maybe" },
+                            { id: "no", label: "👎 No" }
+                          ] as const
+                        ).map((opt) => {
+                          const active = entry.wouldReturn === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={cardBusy || !onUpdateTriedQuick}
+                              onClick={async () => {
+                                if (!onUpdateTriedQuick) return;
+                                setQuickBusyVenueId(entry.venueId);
+                                try {
+                                  await onUpdateTriedQuick({
+                                    venueId: entry.venueId,
+                                    wouldReturn: opt.id
+                                  });
+                                  if (opt.id === "yes") {
+                                    setListPickerVenueId(entry.venueId);
+                                  }
+                                } finally {
+                                  setQuickBusyVenueId(null);
+                                }
+                              }}
+                              className={`rounded-md px-2 py-0.5 transition ${
+                                active
+                                  ? opt.id === "yes"
+                                    ? "bg-matcha text-white"
+                                    : opt.id === "maybe"
+                                      ? "bg-honey text-white"
+                                      : "bg-ink text-white"
+                                  : "text-muted hover:text-ink"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setListPickerVenueId((prev) =>
+                            prev === entry.venueId ? null : entry.venueId
+                          )
+                        }
+                        className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                      >
+                        {pickerOpen ? "Hide Lists" : "+ Save to List"}
+                      </button>
+                    </div>
+
+                    {pickerOpen && (
+                      <div className="rounded-xl border border-line bg-surface p-2.5 space-y-1.5">
+                        <div className="text-[10.5px] font-bold text-ink">
+                          Save {v.name} to a list:
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {editableLists.map((list) => {
+                            const inList = list.venueIds.includes(entry.venueId);
+                            return (
+                              <button
+                                key={list.id}
+                                type="button"
+                                disabled={!onToggleVenueInList}
+                                onClick={() =>
+                                  void onToggleVenueInList?.(
+                                    list.id,
+                                    entry.venueId
+                                  )
+                                }
+                                className={`btn-press rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold border ${
+                                  inList
+                                    ? "bg-matcha text-white border-matcha"
+                                    : "bg-subtle text-ink border-line hover:border-ink"
+                                }`}
+                              >
+                                {inList ? "✓ " : "+ "}
+                                {list.title}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCreateQuickList([entry.venueId])
+                            }
+                            className="btn-press rounded-full border border-dashed border-accent px-2.5 py-0.5 text-[10.5px] font-semibold text-accent-ink hover:bg-accent-soft"
+                          >
+                            + New &ldquo;Would Go Again&rdquo; List
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </article>
               );
             })}
           </div>
+
+          {filteredTriedEntries.length === 0 && (
+            <div className="rounded-2xl border border-line bg-surface p-6 text-center text-xs text-muted">
+              No visited spots match the active filters.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setVisitFilter("all");
+                  setCrewFilter(null);
+                }}
+                className="font-semibold text-accent underline"
+              >
+                Reset visit filters
+              </button>
+            </div>
+          )}
         </div>
       )}
 
       <div className="space-y-3">
-        <h3 className="font-display text-sm font-bold text-ink">
-          Community &amp; Personal Lists ({lists.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm font-bold text-ink">
+            Community &amp; Personal Lists ({sortedLists.length})
+          </h3>
+          <div className="inline-flex flex-wrap rounded-xl bg-subtle p-1 border border-line text-[11px] font-semibold">
+            {(
+              [
+                { id: "upvotes", label: "Most Upvoted" },
+                { id: "most_exported", label: "Most Exported" },
+                { id: "newest", label: "Newest" }
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSortBy(opt.id)}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  sortBy === opt.id
+                    ? "bg-ink text-white"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {lists.map((list) => (
-            <article
-              key={list.id}
-              className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase">
-                    <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        list.isPublic
-                          ? "bg-accent-soft text-accent-ink border border-accent/25"
-                          : "bg-subtle text-muted border border-line"
-                      }`}
-                    >
-                      {list.isPublic ? "Public List" : "Private"}
-                    </span>
-                    <span className="text-muted">
-                      by {list.authorHandle} · {list.venueIds.length} spots
-                    </span>
+          {sortedLists.map((list) => {
+            const customList = list.customPlaces ?? [];
+            const totalSpots = list.venueIds.length + customList.length;
+            const isOwned =
+              Boolean(list.isOwner) ||
+              (!list.id.startsWith("seed-") && list.id.startsWith("list-"));
+            const canEdit = Boolean(list.canEdit ?? isOwned);
+            const collabCount = list.collaborators?.length ?? 0;
+            const isTrending = trendingIds.has(list.id);
+            const hasAtlasVenue = list.venueIds.some((id) => venueMap.has(id));
+            let topConsensusPick: { name: string; score: number } | null = null;
+            if (list.spotVotes) {
+              for (const [spotKey, summary] of Object.entries(list.spotVotes)) {
+                if (
+                  summary.score > 0 &&
+                  (!topConsensusPick || summary.score > topConsensusPick.score)
+                ) {
+                  const spotName =
+                    venueMap.get(spotKey)?.name ||
+                    customList.find((c) => c.id === spotKey)?.name;
+                  if (spotName) {
+                    topConsensusPick = { name: spotName, score: summary.score };
+                  }
+                }
+              }
+            }
+            const attachedCount = list.attachedVideos?.length ?? 0;
+            const atlasVideoCount = list.venueIds.reduce((acc, vid) => {
+              const v = venueMap.get(vid);
+              if (!v) return acc;
+              return (
+                acc +
+                v.tiktok_videos.length +
+                v.instagram_reels.length +
+                v.youtube_videos.length
+              );
+            }, 0);
+            const totalVideos = attachedCount + atlasVideoCount;
+            const visibleAtlas = list.venueIds.slice(0, 6);
+            const visibleCustom = customList.slice(
+              0,
+              Math.max(0, 6 - visibleAtlas.length)
+            );
+            const overflowCount = Math.max(
+              0,
+              totalSpots - visibleAtlas.length - visibleCustom.length
+            );
+
+            return (
+              <article
+                key={list.id}
+                className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase">
+                      <span
+                        className={`rounded-full px-2 py-0.5 ${
+                          list.isPublic
+                            ? "bg-accent-soft text-accent-ink border border-accent/25"
+                            : "bg-subtle text-muted border border-line"
+                        }`}
+                      >
+                        {list.isPublic ? "Public List" : "Private"}
+                      </span>
+                      {list.collaborative && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 tabular">
+                          👥 Collab{collabCount > 0 ? ` (${collabCount + 1})` : ""}
+                        </span>
+                      )}
+                      {topConsensusPick && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5 tabular">
+                          ★ Top Pick: {topConsensusPick.name} (+{topConsensusPick.score})
+                        </span>
+                      )}
+                      {isTrending && (
+                        <span className="rounded-full bg-honey-soft text-honey-ink border border-honey-border px-2 py-0.5">
+                          🔥 Trending
+                        </span>
+                      )}
+                      {customList.length > 0 && (
+                        <span className="rounded-full bg-matcha-soft text-matcha-ink border border-matcha-border px-2 py-0.5">
+                          +{customList.length} custom
+                        </span>
+                      )}
+                      {totalVideos > 0 && (
+                        <span className="rounded-full bg-accent-soft/80 border border-accent/25 px-2 py-0.5 text-accent-ink tabular">
+                          ▶ {totalVideos}{" "}
+                          {totalVideos === 1 ? "video" : "videos"}
+                        </span>
+                      )}
+                      {(list.exportCount ?? 0) > 0 && (
+                        <span
+                          title={
+                            list.lastExportedLabel
+                              ? `Last exported ${list.lastExportedLabel}`
+                              : undefined
+                          }
+                          className="rounded-full bg-subtle border border-line px-2 py-0.5 text-ink tabular"
+                        >
+                          ↗ {list.exportCount}{" "}
+                          {list.exportCount === 1 ? "export" : "exports"}
+                        </span>
+                      )}
+                      <span className="text-muted">
+                        by {list.authorHandle} · {totalSpots} spots
+                      </span>
+                      {list.lastEditedByHandle &&
+                        list.lastEditedByHandle !== list.authorHandle && (
+                          <span className="text-muted/85 lowercase font-medium">
+                            · edited by {list.lastEditedByHandle}
+                            {list.lastEditedAtLabel
+                              ? ` (${list.lastEditedAtLabel})`
+                              : ""}
+                          </span>
+                        )}
+                    </div>
+                    <h4 className="font-display text-base font-bold text-ink">
+                      {list.title}
+                    </h4>
+                    <p className="text-xs text-muted">{list.description}</p>
                   </div>
-                  <h4 className="font-display text-base font-bold text-ink">
-                    {list.title}
-                  </h4>
-                  <p className="text-xs text-muted">{list.description}</p>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpvoteList(list.id)}
+                    className={`btn-press shrink-0 flex flex-col items-center justify-center w-12 h-12 rounded-xl border text-xs font-extrabold ${
+                      list.upvotedByMe
+                        ? "bg-accent text-white border-accent"
+                        : "bg-subtle text-ink border-line hover:border-ink"
+                    }`}
+                    aria-label={`Upvote ${list.title}`}
+                  >
+                    <span className="leading-none text-[10px]">▲</span>
+                    <span className="tabular">{list.upvotes}</span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onUpvoteList(list.id)}
-                  className={`btn-press shrink-0 flex flex-col items-center justify-center w-12 h-12 rounded-xl border text-xs font-extrabold ${
-                    list.upvotedByMe
-                      ? "bg-accent text-white border-accent"
-                      : "bg-subtle text-ink border-line hover:border-ink"
-                  }`}
-                  aria-label={`Upvote ${list.title}`}
-                >
-                  <span className="leading-none text-[10px]">▲</span>
-                  <span className="tabular">{list.upvotes}</span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {list.venueIds.slice(0, 5).map((vid) => {
-                  const v = venueMap.get(vid);
-                  if (!v) return null;
-                  return (
+                <div className="flex flex-wrap gap-1.5">
+                  {visibleAtlas.map((vid) => {
+                    const v = venueMap.get(vid);
+                    if (!v) return null;
+                    return (
+                      <button
+                        key={vid}
+                        type="button"
+                        onClick={() => onOpenVenue(v)}
+                        title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
+                        className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
+                      >
+                        {v.name}
+                      </button>
+                    );
+                  })}
+                  {visibleCustom.map((cp) => (
                     <button
-                      key={vid}
+                      key={cp.id}
                       type="button"
-                      onClick={() => onOpenVenue(v)}
-                      title={`${v.name} · ${v.cuisine} · ${v.neighborhood}`}
-                      className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-ink"
+                      onClick={() => onOpenCustomPlace?.(cp, list.authorName)}
+                      className="rounded-full bg-matcha-soft/60 border border-matcha-border px-2.5 py-0.5 text-[11px] font-medium text-matcha-ink hover:border-matcha"
                     >
-                      {v.name}{" "}
-                      <span className="text-[10px] text-muted font-normal">
-                        · {v.cuisine}
-                      </span>
+                      {cp.name}
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                  {overflowCount > 0 && (
+                    <span className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+                      +{overflowCount} more
+                    </span>
+                  )}
+                </div>
 
-              <div className="pt-2 border-t border-line flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => onViewListOnMap(list.venueIds)}
-                  className="btn-press rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
-                >
-                  View {list.venueIds.length} Spots on Map
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="pt-2 border-t border-line flex flex-wrap items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setWatchTargetId(list.id)}
+                    className="btn-press rounded-xl border border-accent/30 bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-ink hover:border-accent"
+                  >
+                    ▶ Watch
+                  </button>
+                  {totalSpots >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => openExportModal(list.id, "itinerary")}
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Plan Days
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBuilderSession({ mode: "fork", list })
+                    }
+                    className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    Remix
+                  </button>
+                  {(isOwned || list.isCollaborator) && onOpenCollabList && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCollabList(list)}
+                      className="btn-press rounded-xl border border-matcha-border bg-matcha-soft/70 px-2.5 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                    >
+                      Collaborate
+                    </button>
+                  )}
+                  {onHostTableFromList && hasAtlasVenue && (
+                    <button
+                      type="button"
+                      onClick={() => onHostTableFromList(list)}
+                      className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-2.5 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                    >
+                      Host Table
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBuilderSession({ mode: "edit", list })
+                      }
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {isOwned && (
+                    <>
+                      {confirmDeleteId === list.id ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onDeleteList?.(list.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="btn-press rounded-xl border border-accent bg-accent px-2.5 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Confirm Delete?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(list.id)}
+                          className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-accent hover:border-accent"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {onShareList &&
+                    (list.isPublic ||
+                      (list.id.startsWith("list-") &&
+                        list.venueIds.length > 0)) && (
+                    <button
+                      type="button"
+                      onClick={() => onShareList(list)}
+                      className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      {list.id.startsWith("list-") ? "Share Link" : "Share"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openExportModal(list.id, "export")}
+                    className="btn-press rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    Export to Google Maps
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onViewListOnMap(list.venueIds, list.customPlaces)
+                    }
+                    className="btn-press rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
+                  >
+                    View {totalSpots} {totalSpots === 1 ? "Spot" : "Spots"} on Map
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
+
+      <ListExportModal
+        list={exportTarget}
+        city={city}
+        venues={venues}
+        exportHistory={exportHistory}
+        calendarEvents={calendarEvents}
+        onOpenCalendarSync={onOpenCalendarSync}
+        initialTab={exportModalTab}
+        onClose={() => setExportTargetId(null)}
+        onExportTracked={onTrackListExport}
+      />
+
+      <WatchListModal
+        list={watchTarget}
+        venues={venues}
+        savedIds={savedIds}
+        triedMap={triedMap}
+        onToggleSave={onToggleSave}
+        onToggleTried={onToggleTried}
+        onClose={() => setWatchTargetId(null)}
+        onOpenVenue={onOpenVenue}
+        onOpenCustomPlace={onOpenCustomPlace}
+        onExportList={(l) => openExportModal(l.id, "export")}
+        onShareList={onShareList}
+        onAttachVenueYoutube={onAttachVenueYoutube}
+      />
     </div>
   );
 }
@@ -708,17 +2196,6 @@ export function CalendarSyncModal({
   const [icsUrl, setIcsUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -774,124 +2251,143 @@ export function CalendarSyncModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/45 p-0 sm:p-4 backdrop-blur-[3px]"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sync Calendar"
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel="Sync Calendar"
+      layer="modal"
+      placement="center"
     >
-      <div
-        className="anim-arc-in w-full sm:max-w-lg max-h-[88%] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-line bg-surface p-6 shadow-float space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between">
-          <div>
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-              Smart Availability Check
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Sync Your Calendar (.ics)
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
-          >
-            ×
-          </button>
-        </div>
-
-        <p className="text-xs text-muted leading-relaxed">
-          Import your Google Calendar, Apple Calendar, Outlook, or NeurIPS `.ics` file/URL. Every Meetup and Booking slot automatically shows whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
-        </p>
-
-        <form onSubmit={handleUrlSync} className="space-y-2">
-          <label className="block text-xs font-semibold text-ink">
-            Paste Public / Secret .ics Calendar URL
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="url"
-              value={icsUrl}
-              onChange={(e) => setIcsUrl(e.target.value)}
-              placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-              className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white"
-            >
-              {loading ? "..." : "Sync"}
-            </button>
-          </div>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="btn-press cursor-pointer rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
-            Upload .ics File
-            <input
-              type="file"
-              accept=".ics,text/calendar"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={addNeuripsPreset}
-            className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:border-matcha"
-          >
-            Load NeurIPS Daytime Schedule
-          </button>
-          {events.length > 0 && (
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+                Smart Availability Check
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+                Sync Your Calendar (.ics)
+              </h2>
+            </div>
             <button
               type="button"
-              onClick={() => {
-                onSetEvents([]);
-                setStatusMsg("Cleared synced calendar.");
-              }}
-              className="text-xs text-muted underline"
+              onClick={handleClose}
+              aria-label="Close"
+              className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
             >
-              Clear ({events.length})
+              ×
             </button>
-          )}
-        </div>
-
-        {statusMsg && (
-          <div className="rounded-xl bg-matcha-soft border border-matcha-border px-3 py-2 text-xs font-semibold text-matcha-ink">
-            {statusMsg}
           </div>
-        )}
 
-        {events.length > 0 && (
-          <div className="space-y-1.5 max-h-44 overflow-y-auto pt-1">
-            <div className="font-mono text-[10.5px] font-bold uppercase text-muted">
-              Synced Busy Blocks ({events.length})
-            </div>
-            {events.slice(0, 12).map((ev) => (
-              <div
-                key={ev.id}
-                className="rounded-lg bg-subtle border border-line px-3 py-1.5 text-xs flex justify-between gap-2"
-              >
-                <span className="font-semibold text-ink truncate">
-                  {ev.title}
-                </span>
-                <span className="font-mono text-[10px] text-muted shrink-0">
-                  {new Date(ev.startMs).toLocaleDateString("en-AU", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short"
-                  })}
-                </span>
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+          >
+            <p className="text-xs text-muted leading-relaxed">
+              Import your Google Calendar, Apple Calendar, Outlook, or NeurIPS `.ics` file/URL. Every Meetup and Booking slot automatically shows whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
+            </p>
+
+            <form onSubmit={handleUrlSync} className="space-y-2">
+              <label className="block text-xs font-semibold text-ink">
+                Paste Public / Secret .ics Calendar URL
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={icsUrl}
+                  onChange={(e) => setIcsUrl(e.target.value)}
+                  placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+                  className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-press cursor-pointer touch-manipulation rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white shrink-0"
+                >
+                  {loading ? "..." : "Sync"}
+                </button>
               </div>
-            ))}
+            </form>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="btn-press cursor-pointer touch-manipulation rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
+                Upload .ics File
+                <input
+                  type="file"
+                  accept=".ics,text/calendar"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={addNeuripsPreset}
+                className="btn-press cursor-pointer touch-manipulation rounded-xl border border-matcha-border bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:border-matcha"
+              >
+                Load NeurIPS Daytime Schedule
+              </button>
+              {events.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetEvents([]);
+                    setStatusMsg("Cleared synced calendar.");
+                  }}
+                  className="cursor-pointer touch-manipulation text-xs text-muted underline"
+                >
+                  Clear ({events.length})
+                </button>
+              )}
+            </div>
+
+            {statusMsg && (
+              <div className="rounded-xl bg-matcha-soft border border-matcha-border px-3 py-2 text-xs font-semibold text-matcha-ink">
+                {statusMsg}
+              </div>
+            )}
+
+            {events.length > 0 && (
+              <div className="space-y-1.5 max-h-44 overflow-y-auto pt-1">
+                <div className="font-mono text-[10.5px] font-bold uppercase text-muted">
+                  Synced Busy Blocks ({events.length})
+                </div>
+                {events.slice(0, 12).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="rounded-lg bg-subtle border border-line px-3 py-1.5 text-xs flex justify-between gap-2"
+                  >
+                    <span className="font-semibold text-ink truncate">
+                      {ev.title}
+                    </span>
+                    <span className="font-mono text-[10px] text-muted shrink-0">
+                      {new Date(ev.startMs).toLocaleDateString("en-AU", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short"
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="btn-press min-h-[40px] cursor-pointer touch-manipulation rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Done
+              </button>
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </ModalShell>
   );
 }

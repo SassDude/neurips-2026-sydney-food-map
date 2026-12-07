@@ -6,6 +6,8 @@ import melbourneThumbsJson from "../../data/melbourne_thumbnails.json";
 import melbourneEnrichedJson from "../../data/melbourne_enriched_media.json";
 import { CITY_CONFIGS, type CitySlug } from "./cities";
 import type {
+  BookingEmbedType,
+  BookingMode,
   BusinessStatus,
   MeetupItem,
   SnapshotItem,
@@ -69,7 +71,15 @@ interface RawVenue {
     badge: string;
     detail: string;
     url: string;
+    platform_urls?: Partial<Record<"eatclub" | "first_table", string>>;
   };
+  booking_url?: string;
+  booking_provider?: string;
+  booking_mode?: BookingMode;
+  booking_embed_type?: BookingEmbedType;
+  booking_embed_id?: string;
+  booking_embed_url?: string;
+  booking_note?: string;
   photos?: VenueFoodPhoto[];
   tiktok_videos?: VenueTikTokVideo[];
   instagram_reels?: VenueInstagramReel[];
@@ -111,6 +121,11 @@ interface EnrichedMediaPayload {
       dietary_tags?: string[];
       booking_url?: string;
       booking_provider?: string;
+      booking_mode?: BookingMode;
+      booking_embed_type?: BookingEmbedType;
+      booking_embed_id?: string;
+      booking_embed_url?: string;
+      booking_note?: string;
       yelp_alias?: string;
       opentable_rid?: string;
       opentable_slug?: string;
@@ -205,9 +220,32 @@ function hydrateCityAtlas(
     if (tiktokVideos.length > 0) sourcesSet.add("tiktok");
     if (instagramReels.length > 0 || igHandle) sourcesSet.add("instagram");
 
-    const deal = v.deal ? { ...v.deal } : undefined;
-    const rawBookingUrl = extra.booking_url || (v as unknown as { booking_url?: string }).booking_url;
-    const rawBookingProvider = extra.booking_provider || (v as unknown as { booking_provider?: string }).booking_provider;
+    const deal = v.deal
+      ? {
+          ...v.deal,
+          ...(v.deal.platform_urls
+            ? { platform_urls: { ...v.deal.platform_urls } }
+            : {})
+        }
+      : undefined;
+    const rawBookingMode = extra.booking_mode || v.booking_mode;
+    const isWalkInOnly = rawBookingMode === "walk_in";
+    const rawBookingUrl = isWalkInOnly
+      ? undefined
+      : extra.booking_url || v.booking_url;
+    const rawBookingProvider = isWalkInOnly
+      ? undefined
+      : extra.booking_provider || v.booking_provider;
+    const rawBookingEmbedType = isWalkInOnly
+      ? undefined
+      : extra.booking_embed_type || v.booking_embed_type;
+    const rawBookingEmbedId = isWalkInOnly
+      ? undefined
+      : extra.booking_embed_id || v.booking_embed_id;
+    const rawBookingEmbedUrl = isWalkInOnly
+      ? undefined
+      : extra.booking_embed_url || v.booking_embed_url;
+    const rawBookingNote = extra.booking_note ?? v.booking_note;
     const placeId = extra.google_place_id || v.google_place_id;
     const hubPlaceQuery = CITY_HUB_PLACE_QUERIES[city];
     const googleMapsPlaceUrl = buildExactGoogleMapsUrl(
@@ -298,6 +336,11 @@ function hydrateCityAtlas(
       dietary_tags: extra.dietary_tags || [],
       booking_url: rawBookingUrl,
       booking_provider: rawBookingProvider,
+      booking_mode: rawBookingMode,
+      booking_embed_type: rawBookingEmbedType,
+      booking_embed_id: rawBookingEmbedId,
+      booking_embed_url: rawBookingEmbedUrl,
+      booking_note: rawBookingNote,
       yelp_alias: yelpAlias,
       opentable_rid: opentableRid,
       opentable_slug: opentableSlug,
@@ -432,7 +475,7 @@ export function getInitialSnapshots(
     const firstHandle =
       v.handles[0]?.handle ||
       v.creators[0]?.handle ||
-      (v.instagram_handle ? `@${v.instagram_handle}` : "@wheresgood");
+      (v.instagram_handle ? `@${v.instagram_handle}` : "@wheresgoodfood");
     const imageUrl = v.thumbnail || v.youtube_videos[0]?.thumbnailUrl || "";
     return {
       id: `snap-${v.id}`,

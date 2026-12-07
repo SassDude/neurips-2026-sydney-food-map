@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { UserProfile } from "@/lib/types";
+import { ModalShell } from "./ModalShell";
 
 const CUISINE_OPTIONS = [
   "Coffee & Brunch",
@@ -79,7 +80,6 @@ export function SubmitSpotModal({
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const pointerDownOnBackdropRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
@@ -147,17 +147,6 @@ export function SubmitSpotModal({
       testLng <= b.maxLng + 0.1
     );
   };
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
 
   const handleGeocode = async () => {
     const query = `${name.trim()} ${address.trim() || neighborhood.trim()} ${cfg.name} Australia`;
@@ -285,48 +274,47 @@ export function SubmitSpotModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]"
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = pointerDownOnBackdropRef.current;
-        pointerDownOnBackdropRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget && !busy) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Submit a missing ${cfg.name} spot`}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel={`Submit a missing ${cfg.name} spot`}
+      layer="priority"
+      placement="center"
+      dismissDisabled={busy}
     >
-      <div
-        className="anim-modal-fade w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4 max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Submit a Missing {cfg.name} Spot
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Suggest a restaurant, cafe, or bar for moderator review on the {cfg.name} map.
-            </p>
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-display text-lg font-bold tracking-tight text-ink">
+                wheresgood<span className="text-accent">.food</span>
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+                Submit a Missing {cfg.name} Spot
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                Suggest a restaurant, cafe, or bar for moderator review on the {cfg.name} map.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close"
+              className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
-          >
-            ×
-          </button>
-        </div>
 
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+          >
         {!user ? (
           <div className="rounded-xl border border-line bg-subtle p-4 space-y-2.5">
             <p className="text-xs text-ink font-medium">
@@ -335,10 +323,10 @@ export function SubmitSpotModal({
             <button
               type="button"
               onClick={() => {
-                onClose();
+                handleClose();
                 onOpenAuth();
               }}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+              className="btn-press cursor-pointer touch-manipulation rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
               Sign In to Add Spot
             </button>
@@ -507,22 +495,24 @@ export function SubmitSpotModal({
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={onClose}
-                className="btn-press rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink"
+                onClick={handleClose}
+                className="btn-press cursor-pointer touch-manipulation rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                className="btn-press cursor-pointer touch-manipulation rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
               >
                 {busy ? "Submitting..." : "Submit Spot for Review"}
               </button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
 }

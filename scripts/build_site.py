@@ -33,8 +33,27 @@ SOCIAL_HOST_ALLOWLIST = {
     "reddit.com",
     "www.reddit.com",
 }
-TIKTOK_EMBED_RE = re.compile(r"^https://www\.tiktok\.com/embed/v2/(\d{10,24})$")
-IG_EMBED_RE = re.compile(r"^https://www\.instagram\.com/reel/([A-Za-z0-9_-]{5,20})/embed/$")
+TIKTOK_PLAYER_QUERY = "description=1&music_info=1"
+TIKTOK_EMBED_RE = re.compile(
+    r"^https://www\.tiktok\.com/(?:embed/v2|player/v1)/(\d{10,24})$", re.ASCII
+)
+IG_EMBED_RE = re.compile(
+    r"^https://www\.instagram\.com/(reel|p)/([A-Za-z0-9_-]{5,20})/embed/$", re.ASCII
+)
+TIKTOK_THUMB_HOST_SUFFIXES = (
+    "tiktokcdn.com",
+    "tiktokcdn-us.com",
+    "tiktokcdn-eu.com",
+    "tiktokcdn-in.com",
+    "tiktokv.com",
+    "muscdn.com",
+    "ibytedtos.com",
+    "byteoversea.com",
+)
+ASCII_HOST_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$",
+    re.ASCII,
+)
 X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/([0-9]{1,20})/?$", re.ASCII)
 X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$", re.ASCII)
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
@@ -290,8 +309,47 @@ def safe_inline_json(obj) -> str:
     )
 
 
+def safe_tiktok_thumbnail(raw_url: str | None) -> str:
+    """Allow only clean https TikTok CDN thumbnail URLs without creds, ports, queries, or fragments."""
+    if not raw_url or not isinstance(raw_url, str):
+        return ""
+    cleaned = raw_url.strip()
+    if (
+        not cleaned
+        or len(cleaned) > 500
+        or "\\" in cleaned
+        or any(ord(c) <= 32 or ord(c) == 127 for c in cleaned)
+    ):
+        return ""
+    try:
+        parsed = urllib.parse.urlsplit(cleaned)
+        port = parsed.port
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or port is not None
+            or parsed.query
+            or parsed.fragment
+            or "@" in (parsed.netloc or "")
+            or not ASCII_HOST_RE.fullmatch(host)
+            or not parsed.path.startswith("/")
+            or len(parsed.path) <= 1
+        ):
+            return ""
+        if any(
+            host == suffix or host.endswith("." + suffix)
+            for suffix in TIKTOK_THUMB_HOST_SUFFIXES
+        ):
+            return urllib.parse.urlunsplit(("https", host, parsed.path, "", ""))
+    except ValueError:
+        return ""
+    return ""
+
+
 def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
-    """Keep only canonically validated TikTok or Instagram Reel embeds (no query/hash)."""
+    """Keep only canonically validated TikTok (player/v1) or Instagram Reel/Post embeds."""
     out = []
     seen = set()
     for item in raw_list or []:
@@ -311,30 +369,44 @@ def sanitize_embed_videos(raw_list, kind: str) -> list[dict]:
             if author.startswith("@") and re.fullmatch(r"@[A-Za-z0-9._]{1,30}", author):
                 fallback_url = f"https://www.tiktok.com/{author}/video/{vid}"
             safe_url = safe_social_url(item.get("url")) or fallback_url
-            out.append({
+            thumb = safe_tiktok_thumbnail(item.get("thumbnailUrl"))
+            rec = {
                 "videoId": vid,
                 "url": safe_url,
-                "embedUrl": emb,
+                "embedUrl": f"https://www.tiktok.com/player/v1/{vid}?{TIKTOK_PLAYER_QUERY}",
                 "author": author,
                 "caption": str(item.get("caption") or "").strip()[:300],
-            })
+            }
+            if thumb:
+                rec["thumbnailUrl"] = thumb
+            out.append(rec)
         elif kind == "instagram":
             if emb.endswith("/embed"):
                 emb = emb + "/"
             m = IG_EMBED_RE.fullmatch(emb)
             if not m:
                 continue
-            code = m.group(1)
+            seg_from_embed, code = m.group(1), m.group(2)
             if code in seen:
                 continue
             seen.add(code)
-            safe_url = safe_social_url(item.get("url")) or f"https://www.instagram.com/reel/{code}/"
+            raw_kind = str(
+                item.get("kind") or ("post" if seg_from_embed == "p" else "reel")
+            ).strip().lower()
+            ig_kind = "post" if raw_kind == "post" else "reel"
+            out_seg = "p" if ig_kind == "post" else "reel"
+            canonical_embed = f"https://www.instagram.com/{out_seg}/{code}/embed/"
+            safe_url = (
+                safe_social_url(item.get("url"))
+                or f"https://www.instagram.com/{out_seg}/{code}/"
+            )
             out.append({
                 "shortcode": code,
                 "url": safe_url,
-                "embedUrl": emb,
+                "embedUrl": canonical_embed,
                 "author": str(item.get("author") or "Instagram").strip()[:80],
                 "caption": str(item.get("caption") or "").strip()[:300],
+                "kind": ig_kind,
             })
     return out
 
@@ -731,7 +803,7 @@ def _apply_venue_external_urls(
         r"^https?://(?:www\.)?google\.com/maps/search/\?api=1&",
         booking_url,
     ):
-        venue["booking_url"] = gmaps_url
+        venue["booking_url"] = None
     return urls
 
 
@@ -1015,8 +1087,32 @@ def merge_enriched_html(
         item["quiet_window"] = extra.get("quiet_window")
         item["busy_bars"] = extra.get("busy_bars")
         item["dietary_tags"] = extra.get("dietary_tags") or []
-        item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
-        item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+        booking_mode = extra.get("booking_mode") or item.get("booking_mode")
+        if booking_mode:
+            item["booking_mode"] = booking_mode
+        booking_note = extra.get("booking_note") if extra.get("booking_note") is not None else item.get("booking_note")
+        if booking_note:
+            item["booking_note"] = booking_note
+        else:
+            item.pop("booking_note", None)
+        if booking_mode == "walk_in":
+            item["booking_url"] = None
+            item["booking_provider"] = None
+            item.pop("booking_embed_type", None)
+            item.pop("booking_embed_id", None)
+            item.pop("booking_embed_url", None)
+        else:
+            item["booking_url"] = safe_http_url(extra.get("booking_url") or item.get("booking_url"))
+            item["booking_provider"] = extra.get("booking_provider") or item.get("booking_provider")
+            embed_type = extra.get("booking_embed_type") or item.get("booking_embed_type")
+            embed_id = extra.get("booking_embed_id") or item.get("booking_embed_id")
+            embed_url = safe_http_url(extra.get("booking_embed_url") or item.get("booking_embed_url"))
+            if embed_type:
+                item["booking_embed_type"] = embed_type
+            if embed_id:
+                item["booking_embed_id"] = embed_id
+            if embed_url:
+                item["booking_embed_url"] = embed_url
         for key in (
             "yelp_alias",
             "opentable_rid",
@@ -1038,6 +1134,13 @@ def merge_enriched_html(
             deal_copy = dict(item["deal"])
             if deal_copy.get("url"):
                 deal_copy["url"] = safe_http_url(deal_copy.get("url")) or ""
+            if isinstance(deal_copy.get("platform_urls"), dict):
+                clean_plat_urls = {}
+                for plat_k, plat_u in deal_copy["platform_urls"].items():
+                    safe_pu = safe_http_url(plat_u)
+                    if safe_pu:
+                        clean_plat_urls[plat_k] = safe_pu
+                deal_copy["platform_urls"] = clean_plat_urls
             item["deal"] = deal_copy
         item["photo_b64"] = thumbs.get(v["id"])
 

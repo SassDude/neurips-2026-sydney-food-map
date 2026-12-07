@@ -102,7 +102,14 @@ X_QUERIES = [
     '(NeurIPS OR #NeurIPS2026 OR NeurIPS26 OR @NeurIPSConf) Sydney (ungatekeep OR ungatekeeping OR recs OR recommendations OR spots OR "my list" OR "food guide" OR "sydney guide" OR "sydney list" OR "cheat sheet") -is:retweet lang:en',
     '(NeurIPS OR #NeurIPS2026 OR NeurIPS26 OR @NeurIPSConf) Sydney (steak OR ramen OR "banh mi" OR "pork roll" OR malaysian OR thai OR "dim sum" OR seafood OR "fish market" OR hsp OR chinatown OR "surry hills" OR haymarket) -is:retweet lang:en',
     '"ICC Sydney" (food OR coffee OR cafe OR lunch OR dinner OR restaurant OR bar OR spots OR eats) -is:retweet lang:en',
+    '@wheresgoodfood -from:wheresgoodfood -is:retweet',
 ]
+
+CREATOR_UPDATE_SUFFIX = (
+    " (food OR restaurant OR dinner OR lunch OR brunch OR breakfast OR coffee OR cafe OR bakery "
+    "OR croissant OR gelato OR dessert OR bar OR pub OR steak OR pho OR ramen OR itinerary OR guide "
+    "OR list OR recs OR spots OR sydney OR melbourne) -is:retweet"
+)
 
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -367,13 +374,118 @@ def _parse_x_api_payload(payload: dict) -> list[dict]:
     return out
 
 
+def _is_x_url(raw_url: str) -> bool:
+    if not raw_url:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(str(raw_url).strip())
+    except Exception:
+        return False
+    return (
+        parsed.scheme in ("http", "https")
+        and (parsed.hostname or "").lower() in build_site.X_HOST_ALLOWLIST
+    )
+
+
+def extract_indexed_x_handles(data_dir: pathlib.Path | None = None) -> list[dict]:
+    """Return unique valid X creators indexed across Sydney & Melbourne master JSONs."""
+    target_dir = data_dir or DATA_DIR
+    records: dict[str, dict] = {}
+    for fname in ("venues_master.json", "melbourne_venues_master.json"):
+        path = target_dir / fname
+        if not path.exists():
+            continue
+        try:
+            master = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for v in master.get("venues") or []:
+            vid = str(v.get("id") or v.get("name") or "")
+            candidates: list[tuple[str, str]] = []
+            for h in v.get("handles") or []:
+                candidates.append((str(h.get("handle") or ""), str(h.get("url") or "")))
+            for c in v.get("creators") or []:
+                if str(c.get("platform") or "").lower() == "x":
+                    candidates.append((str(c.get("handle") or ""), str(c.get("url") or "")))
+            for raw_handle, raw_url in candidates:
+                if not _is_x_url(raw_url):
+                    continue
+                uname = raw_handle.strip().lstrip("@")
+                if not VALID_X_USERNAME_RE.fullmatch(uname):
+                    continue
+                key = uname.lower()
+                rec = records.get(key)
+                if rec is None:
+                    rec = {
+                        "handle": f"@{uname}",
+                        "username": uname,
+                        "profile_url": f"https://x.com/{uname}",
+                        "venue_ids": set(),
+                        "latest_status_id": None,
+                    }
+                    records[key] = rec
+                if vid:
+                    rec["venue_ids"].add(vid)
+                tid = extract_tweet_id_from_url(raw_url)
+                if tid and VALID_TWEET_ID_RE.fullmatch(tid):
+                    prev = rec["latest_status_id"]
+                    if prev is None or int(tid) > int(prev):
+                        rec["latest_status_id"] = tid
+    out = [
+        {
+            "handle": r["handle"],
+            "username": r["username"],
+            "profile_url": r["profile_url"],
+            "venue_count": len(r["venue_ids"]),
+            "latest_status_id": r["latest_status_id"],
+        }
+        for r in records.values()
+    ]
+    out.sort(key=lambda r: (-r["venue_count"], r["username"].lower()))
+    return out
+
+
+def build_indexed_creator_queries(
+    creators: list[dict] | list[str],
+    max_query_len: int = 480,
+) -> list[str]:
+    """Pack validated `from:<username>` clauses into <= max_query_len search queries."""
+    seen: set[str] = set()
+    clauses: list[str] = []
+    for item in creators:
+        raw_u = (item.get("username") or item.get("handle") or "") if isinstance(item, dict) else str(item or "")
+        uname = str(raw_u).strip().lstrip("@")
+        if not VALID_X_USERNAME_RE.fullmatch(uname):
+            continue
+        key = uname.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        clauses.append(f"from:{uname}")
+
+    batches: list[str] = []
+    current: list[str] = []
+    for clause in clauses:
+        candidate = current + [clause]
+        candidate_query = "(" + " OR ".join(candidate) + ")" + CREATOR_UPDATE_SUFFIX
+        if current and len(candidate_query) > max_query_len:
+            batches.append("(" + " OR ".join(current) + ")" + CREATOR_UPDATE_SUFFIX)
+            current = [clause]
+        else:
+            current = candidate
+    if current:
+        batches.append("(" + " OR ".join(current) + ")" + CREATOR_UPDATE_SUFFIX)
+    return batches
+
+
 def fetch_x_api_v2(
     bearer_token: str,
     query_since_ids: dict[str, str] | None = None,
     backfill: bool = False,
     lookback_days: int = DEFAULT_LOOKBACK_DAYS,
+    extra_queries: list[str] | None = None,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Fetch recent tweets across all X_QUERIES using per-query since_id watermarks."""
+    """Fetch recent tweets across all X_QUERIES and optional extra_queries using per-query since_id watermarks."""
     tweets: dict[str, dict] = {}
     updated_watermarks = dict(query_since_ids or {})
     api_days = min(max(1, int(lookback_days)), 7)
@@ -382,7 +494,8 @@ def fetch_x_api_v2(
     )
     backfill_start_time = (datetime.datetime.now(datetime.timezone.utc) - delta).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    for query in X_QUERIES:
+    all_queries = [q for q in (list(X_QUERIES) + list(extra_queries or [])) if isinstance(q, str) and q.strip()]
+    for query in all_queries:
         params: dict[str, object] = {
             "query": query,
             "max_results": 50,
@@ -1048,6 +1161,53 @@ def run_audit(
     }
 
 
+def emit_creator_check_plan(
+    lookback_days: int = 2,
+    data_dir: pathlib.Path | None = None,
+    since_date: str | None = None,
+    until_date: str | None = None,
+) -> dict:
+    """Emit indexed X creators, batched live search URLs, and watched external guides."""
+    target_dir = data_dir or DATA_DIR
+    sydney_today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=11)).date()
+    days = max(1, int(lookback_days))
+    since_d = since_date or (sydney_today - datetime.timedelta(days=days)).isoformat()
+    until_d = until_date or (sydney_today + datetime.timedelta(days=1)).isoformat()
+
+    creators = extract_indexed_x_handles(target_dir)
+    queries = build_indexed_creator_queries(creators)
+    creator_searches = []
+    for idx, q in enumerate(queries, 1):
+        web_q = q.replace("-is:retweet", "-filter:retweets")
+        full_q = f"{web_q} since:{since_d} until:{until_d}"
+        creator_searches.append({
+            "batch_index": idx,
+            "query": q,
+            "url": "https://x.com/search?" + urllib.parse.urlencode({"q": full_q, "f": "live"}),
+        })
+
+    watch_state = load_watch_state(target_dir)
+    watched_external_guides = [
+        {
+            "handle": c.get("handle"),
+            "url": c.get("url"),
+            "external_urls": c.get("external_urls") or [],
+        }
+        for _, c in sorted((watch_state.get("conversations") or {}).items())
+        if c.get("external_urls")
+    ]
+    return {
+        "since_date": since_d,
+        "until_date": until_d,
+        "lookback_days": days,
+        "indexed_creator_count": len(creators),
+        "creators": creators,
+        "batch_count": len(creator_searches),
+        "creator_searches": creator_searches,
+        "watched_external_guides": watched_external_guides,
+    }
+
+
 def emit_harvest_plan(
     start_date: str | None = None,
     end_date: str | None = None,
@@ -1100,6 +1260,12 @@ def emit_harvest_plan(
         for cid, c in sorted(watch_state.get("conversations", {}).items())
         if c.get("status") != "expanded"
     ]
+    creator_plan = emit_creator_check_plan(
+        lookback_days=effective_lookback,
+        data_dir=target_dir,
+        since_date=start_date,
+        until_date=end_date,
+    )
     return {
         "start_date": start_date,
         "end_date": end_date,
@@ -1108,6 +1274,8 @@ def emit_harvest_plan(
         "search_urls_count": len(searches),
         "searches": searches,
         "pending_conversations": pending_conversations,
+        "indexed_creator_count": creator_plan["indexed_creator_count"],
+        "creator_searches": creator_plan["creator_searches"],
     }
 
 
@@ -1124,6 +1292,8 @@ def main():
     parser.add_argument("--audit", action="store_true", help="Audit X coverage, gaps, pending conversations, and data invariants")
     parser.add_argument("--strict", action="store_true", help="Exit non-zero from --audit if invariants or data sync checks fail")
     parser.add_argument("--emit-harvest-plan", action="store_true", help="Print day-by-day X search URLs and pending threads to harvest")
+    parser.add_argument("--emit-creator-check", action="store_true", help="Print indexed X creators and batched live search URLs for daily list-update checks")
+    parser.add_argument("--days", type=int, default=2, help="Lookback days (>=1) for --emit-creator-check")
     parser.add_argument("--start", default=None, help="Optional start date YYYY-MM-DD for --emit-harvest-plan (defaults to --lookback-days ago)")
     parser.add_argument("--end", default=None, help="Exclusive end date YYYY-MM-DD for --emit-harvest-plan")
     parser.add_argument("--lookback-days", type=int, default=DEFAULT_LOOKBACK_DAYS, help="Rolling lookback days (>=7) for harvest plan & API backfill")
@@ -1145,6 +1315,11 @@ def main():
         print(json.dumps(plan, indent=2, ensure_ascii=False))
         return 0
 
+    if args.emit_creator_check:
+        plan = emit_creator_check_plan(lookback_days=args.days)
+        print(json.dumps(plan, indent=2, ensure_ascii=False))
+        return 0
+
     posts = []
     if args.ingest:
         loaded = json.loads(args.ingest.read_text(encoding="utf-8"))
@@ -1160,11 +1335,13 @@ def main():
             print("To enable automatic 6-hour X polling in GitHub Actions, add X_BEARER_TOKEN in repo Settings -> Secrets -> Actions.")
             return 0
         sync_state = load_sync_state(DATA_DIR)
+        creator_queries = build_indexed_creator_queries(extract_indexed_x_handles(DATA_DIR))
         posts, updated_watermarks = fetch_x_api_v2(
             token,
             query_since_ids=sync_state.get("query_since_ids"),
             backfill=args.backfill,
             lookback_days=args.lookback_days,
+            extra_queries=creator_queries,
         )
         sync_state["query_since_ids"] = updated_watermarks
         sync_state["last_api_fetch_utc"] = utc_now_iso()

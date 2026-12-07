@@ -1,11 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { CITY_CONFIGS, parseCitySlug } from "@/lib/cities";
-import {
-  getInitialSnapshots,
-  getInitialTableMatches,
-  loadMultiCityAtlasData
-} from "@/lib/venues-data";
+import { loadMultiCityAtlasData } from "@/lib/venues-data";
 import {
   resolveCatalogArea,
   resolveCatalogCreator,
@@ -13,6 +9,7 @@ import {
   resolveCatalogVenue
 } from "@/lib/catalog-filters";
 import { resolvePublicMeetupById } from "@/lib/agent-live";
+import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { buildMeetupInviteUrl } from "@/lib/x-post-intent";
 import { SydneyTableShell } from "@/components/ConvexBridge";
 
@@ -49,6 +46,9 @@ export async function generateMetadata({
     venues,
     pickParam(resolved, "creator")
   );
+  const matchedList = await resolvePublicListForShare(
+    pickParam(resolved, "list")
+  );
   const tableParam = pickParam(resolved, "table")?.trim() || "";
   const matchedMeetup = tableParam
     ? await resolvePublicMeetupById(tableParam)
@@ -73,7 +73,9 @@ export async function generateMetadata({
 
   const qs = new URLSearchParams();
   if (city !== "sydney") qs.set("city", city);
-  if (matchedMeetup) {
+  if (matchedList) {
+    qs.set("list", matchedList.id);
+  } else if (matchedMeetup) {
     qs.set("table", matchedMeetup.id);
     if (effectiveVenue) qs.set("venue", effectiveVenue.id);
   } else {
@@ -88,20 +90,25 @@ export async function generateMetadata({
   }
 
   const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/og-preview.png";
-  const canonicalUrl = matchedMeetup
-    ? buildMeetupInviteUrl({
-        meetupId: matchedMeetup.id,
-        venueId: effectiveVenue?.id,
-        city
-      })
-    : city === "melbourne"
-      ? "https://wheresgood.food/melbourne"
-      : "https://wheresgood.food";
 
   let title = `wheresgood.food | ${cfg.name} · Open Right Now`;
   let description = `Live ${cfg.name} open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
+  let canonicalShareUrl =
+    city === "melbourne"
+      ? "https://wheresgood.food/melbourne"
+      : "https://wheresgood.food";
 
-  if (matchedMeetup) {
+  if (matchedList) {
+    const totalSpots =
+      matchedList.venueIds.length + matchedList.customPlaces.length;
+    title = `${matchedList.title} (${totalSpots} spots) | wheresgood.food`;
+    description = `Curated by ${matchedList.authorHandle} · ${totalSpots} ${cfg.name} spots${
+      matchedList.attachedVideos.length > 0
+        ? ` · ${matchedList.attachedVideos.length} video reels`
+        : ""
+    } · watch clips & export to Google Maps on wheresgood.food.`;
+    canonicalShareUrl = `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
+  } else if (matchedMeetup) {
     const seatsLeft = Math.max(
       0,
       matchedMeetup.seatsTotal - matchedMeetup.rsvpCount
@@ -112,6 +119,11 @@ export async function generateMetadata({
         ? `${matchedMeetup.title} · ${seatsLeft} seat${seatsLeft === 1 ? "" : "s"} left | wheresgood.food`
         : `${matchedMeetup.title} · Join Table | wheresgood.food`;
     description = `${matchedMeetup.dateGroup} at ${matchedMeetup.timeLabel} · ${matchedMeetup.venueName} (${matchedMeetup.neighborhood}) · Hosted by ${matchedMeetup.hostName}. RSVP on wheresgood.food.`;
+    canonicalShareUrl = buildMeetupInviteUrl({
+      meetupId: matchedMeetup.id,
+      venueId: effectiveVenue?.id,
+      city
+    });
   } else if (tableParam && matchedVenue) {
     title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;
@@ -137,7 +149,7 @@ export async function generateMetadata({
     description,
     openGraph: {
       type: "website",
-      url: canonicalUrl,
+      url: canonicalShareUrl,
       siteName: "wheresgood.food",
       title,
       description,
@@ -152,6 +164,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
+      site: "@wheresgoodfood",
+      creator: "@wheresgoodfood",
       title,
       description,
       images: [ogUrl]
@@ -166,18 +180,6 @@ export default async function HomePage({
 }) {
   const resolved = await searchParams;
   const initialCity = parseCitySlug(pickParam(resolved, "city"));
-  const { byCity } = loadMultiCityAtlasData();
 
-  return (
-    <SydneyTableShell
-      datasetsByCity={byCity}
-      initialCity={initialCity}
-      initialSnapshotsByCity={{
-        sydney: getInitialSnapshots(byCity.sydney.venues, "sydney"),
-        melbourne: getInitialSnapshots(byCity.melbourne.venues, "melbourne")
-      }}
-      initialMatches={getInitialTableMatches()}
-      lastSyncedLabel={byCity[initialCity].lastSyncedLabel}
-    />
-  );
+  return <SydneyTableShell initialCity={initialCity} />;
 }

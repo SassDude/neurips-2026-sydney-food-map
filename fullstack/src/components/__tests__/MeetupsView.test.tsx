@@ -65,6 +65,13 @@ describe("MeetupsView — Post on X, Bluesky, host socials & waitlist flows", ()
     expect(parsed.searchParams.get("text")).toContain("Looking for 3 people");
     expect(parsed.searchParams.get("text")).toContain("Ho Jiak (Haymarket)");
     expect(parsed.searchParams.get("url")).toContain("/t/meetup-open-1");
+    expect(parsed.searchParams.get("via")).toBe("wheresgoodfood");
+    expect(
+      screen.getAllByRole("link", { name: /Post .*on X/i }).length
+    ).toBe(1);
+    expect(
+      screen.queryByRole("link", { name: /^Post on X$/i })
+    ).not.toBeInTheDocument();
 
     const bskyLink = screen.getByRole("link", {
       name: /Post RL & Agents Early Table on Bluesky/i
@@ -148,6 +155,7 @@ describe("MeetupsView — Post on X, Bluesky, host socials & waitlist flows", ()
 
     const initialHref = new URL(bannerPostLink!.getAttribute("href")!);
     expect(initialHref.searchParams.get("url")).toContain("/t/k57liveid999");
+    expect(initialHref.searchParams.get("via")).toBe("wheresgoodfood");
 
     const bskyHref = new URL(bannerBskyLink!.getAttribute("href")!);
     expect(`${bskyHref.origin}${bskyHref.pathname}`).toBe(

@@ -971,13 +971,15 @@ export const cancelMeetup = mutation({
       });
 
       const recipientEmails: string[] = [];
+      const recipientUserIds: Id<"users">[] = [];
       for (const r of otherGuests) {
+        recipientUserIds.push(r.userId);
         const u = await ctx.db.get(r.userId);
         if (u && typeof u.email === "string" && u.email.includes("@")) {
           recipientEmails.push(u.email.trim().toLowerCase());
         }
       }
-      if (recipientEmails.length > 0) {
+      if (recipientEmails.length > 0 || recipientUserIds.length > 0) {
         await ctx.scheduler.runAfter(
           0,
           internal.meetupEmails.sendTableCancelledEmails,
@@ -989,7 +991,8 @@ export const cancelMeetup = mutation({
             dateGroup: meetup.dateGroup,
             timeLabel: meetup.timeLabel,
             hostName: meetup.hostName,
-            recipientEmails
+            recipientEmails,
+            recipientUserIds
           }
         );
       }
@@ -1108,6 +1111,42 @@ export const postTableMessage = mutation({
       body,
       createdAt: now
     });
+
+    // Notify other confirmed guests + host via Web Push lock-screen alerts
+    const goingRows = await ctx.db
+      .query("meetupRsvps")
+      .withIndex("by_meetup_status", (q) =>
+        q.eq("meetupKey", String(args.meetupId)).eq("status", "going")
+      )
+      .take(30);
+    const recipientIds: Id<"users">[] = [];
+    const seen = new Set<string>([String(userId)]);
+    if (meetup.hostUserId && !seen.has(String(meetup.hostUserId))) {
+      seen.add(String(meetup.hostUserId));
+      recipientIds.push(meetup.hostUserId);
+    }
+    for (const r of goingRows) {
+      const k = String(r.userId);
+      if (!seen.has(k)) {
+        seen.add(k);
+        recipientIds.push(r.userId);
+      }
+    }
+    if (recipientIds.length > 0) {
+      const qs = new URLSearchParams({
+        tab: "meetups",
+        table: String(args.meetupId)
+      });
+      if (meetup.venueId) qs.set("venue", meetup.venueId);
+      await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUsers, {
+        userIds: recipientIds,
+        title: `${meetup.venueName} Table Chat`,
+        body: `${identity.displayName}: ${body}`,
+        url: `/?${qs.toString()}`,
+        tag: `chat-${String(args.meetupId)}`
+      });
+    }
+
     return { sent: true };
   }
 });
@@ -1134,6 +1173,7 @@ export const getRsvpEmailContext = internalQuery({
       venueId: meetup.venueId,
       venueName: meetup.venueName,
       neighborhood: meetup.neighborhood,
+      startsAtIso: meetup.startsAtIso,
       dateGroup: meetup.dateGroup,
       timeLabel: meetup.timeLabel,
       hostName: meetup.hostName,
@@ -1174,6 +1214,8 @@ export const getWaitlistEmailContext = internalQuery({
       .take(25);
 
     const emails = new Set<string>();
+    const recipientUserIds: Id<"users">[] = [];
+    const seenUsers = new Set<string>();
     for (const row of waitlistRows) {
       if (
         row.userId === meetup.hostUserId ||
@@ -1181,14 +1223,26 @@ export const getWaitlistEmailContext = internalQuery({
       ) {
         continue;
       }
-      const u = await ctx.db.get(row.userId);
-      if (u && typeof u.email === "string" && u.email.includes("@")) {
-        emails.add(u.email.trim().toLowerCase());
-        if (emails.size >= 20) break;
+      const uidKey = String(row.userId);
+      if (!seenUsers.has(uidKey)) {
+        seenUsers.add(uidKey);
+        if (recipientUserIds.length < 20) {
+          recipientUserIds.push(row.userId);
+        }
       }
+      const u = await ctx.db.get(row.userId);
+      if (
+        u &&
+        typeof u.email === "string" &&
+        u.email.includes("@") &&
+        emails.size < 20
+      ) {
+        emails.add(u.email.trim().toLowerCase());
+      }
+      if (emails.size >= 20 && recipientUserIds.length >= 20) break;
     }
 
-    if (emails.size === 0) {
+    if (emails.size === 0 && recipientUserIds.length === 0) {
       return null;
     }
 
@@ -1202,7 +1256,8 @@ export const getWaitlistEmailContext = internalQuery({
       hostName: meetup.hostName,
       sourceLabel: meetup.sourceLabel,
       seatsRemaining,
-      recipientEmails: Array.from(emails)
+      recipientEmails: Array.from(emails),
+      recipientUserIds
     };
   }
 });
@@ -1230,13 +1285,20 @@ export const listMeetupsDueForReminder = internalQuery({
         )
         .take(30);
       const emails = new Set<string>();
+      const recipientUserIds: Id<"users">[] = [];
+      const seenUsers = new Set<string>();
       for (const r of goingRows) {
+        const uk = String(r.userId);
+        if (!seenUsers.has(uk)) {
+          seenUsers.add(uk);
+          recipientUserIds.push(r.userId);
+        }
         const u = await ctx.db.get(r.userId);
         if (u && typeof u.email === "string" && u.email.includes("@")) {
           emails.add(u.email.trim().toLowerCase());
         }
       }
-      if (emails.size === 0) continue;
+      if (emails.size === 0 && recipientUserIds.length === 0) continue;
       results.push({
         meetupId: m._id,
         title: m.title,
@@ -1248,7 +1310,8 @@ export const listMeetupsDueForReminder = internalQuery({
         hostName: m.hostName,
         sourceLabel: m.sourceLabel,
         guestNote: m.guestNote,
-        recipientEmails: Array.from(emails)
+        recipientEmails: Array.from(emails),
+        recipientUserIds
       });
     }
     return results;

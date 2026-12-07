@@ -884,18 +884,26 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(len(tt), 1)
         self.assertEqual(tt[0]["videoId"], "7456123456789012345")
-        self.assertEqual(tt[0]["embedUrl"], "https://www.tiktok.com/embed/v2/7456123456789012345")
+        self.assertEqual(
+            tt[0]["embedUrl"],
+            "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1",
+        )
 
         ig = build_site.sanitize_embed_videos(
             [
                 {"embedUrl": "https://www.instagram.com/reel/C5YyXcuxKHM/embed/", "author": "@melb"},
+                {"embedUrl": "https://www.instagram.com/p/D1PostCode9/embed/", "author": "@post_author"},
                 {"embedUrl": "https://evil.example/reel/C5YyXcuxKHM/embed/"},
                 {"embedUrl": "https://www.instagram.com/p/C5YyXcuxKHM/"},
             ],
             "instagram",
         )
-        self.assertEqual(len(ig), 1)
+        self.assertEqual(len(ig), 2)
         self.assertEqual(ig[0]["shortcode"], "C5YyXcuxKHM")
+        self.assertEqual(ig[0]["kind"], "reel")
+        self.assertEqual(ig[1]["shortcode"], "D1PostCode9")
+        self.assertEqual(ig[1]["kind"], "post")
+        self.assertEqual(ig[1]["embedUrl"], "https://www.instagram.com/p/D1PostCode9/embed/")
 
     def test_multicity_build_outputs_and_melbourne_csv_neutralization(self):
         melb_csv = ROOT / "melbourne_food_atlas.csv"
@@ -917,7 +925,10 @@ class SecurityRegressionTests(unittest.TestCase):
         index_html = ROOT / "index.html"
         content = index_html.read_text(encoding="utf-8")
         self.assertIn("MEL//26", content)
-        self.assertIn("u.search || u.hash", content)
+        self.assertIn("u.port || u.hash", content)
+        self.assertIn("!u.search", content)
+        self.assertIn("?description=1&music_info=1", content)
+        self.assertIn("^\\/(?:reel|p)\\/", content)
         self.assertNotIn("__MELBOURNE_VENUES_JSON__", content)
         self.assertNotIn("__VENUES_JSON__", content)
 
@@ -1037,6 +1048,283 @@ class SecurityRegressionTests(unittest.TestCase):
                 summary = sync_from_social.ingest_items([{"url": col_url, "city": "melbourne"}], dry_run=True)
                 self.assertEqual(calls, 1)
                 self.assertEqual(len(summary["collections_expanded"]), 1)
+
+    def test_sync_social_media_validation_caps_and_workflow_pins(self):
+        import sync_social_media
+
+        # parse_social_url supports TikTok, IG /reel/ & /p/, YouTube, and blocks spoofs
+        tt = sync_social_media.parse_social_url("https://www.tiktok.com/@food/video/7456123456789012345?foo=1")
+        self.assertEqual(tt["platform"], "tiktok")
+        self.assertEqual(tt["videoId"], "7456123456789012345")
+        ig_post = sync_social_media.parse_social_url("https://www.instagram.com/p/D1PostCode9/")
+        self.assertEqual(ig_post["platform"], "instagram")
+        self.assertEqual(ig_post["kind"], "post")
+        self.assertEqual(ig_post["embedUrl"], "https://www.instagram.com/p/D1PostCode9/embed/")
+        ig_reel = sync_social_media.parse_social_url("https://www.instagram.com/reel/C5YyXcuxKHM/")
+        self.assertEqual(ig_reel["kind"], "reel")
+        yt = sync_social_media.parse_social_url("https://youtu.be/dQw4w9WgXcQ")
+        self.assertEqual(yt["platform"], "youtube")
+        self.assertIsNone(sync_social_media.parse_social_url("javascript:alert(1)"))
+        self.assertIsNone(sync_social_media.parse_social_url("https://evil.example/@food/video/7456123456789012345"))
+
+        # validate_enriched_media accepts canonical player/v1, legacy embed/v2, and IG post, rejects bad hosts/IDs
+        ok_data = {
+            "venues": {
+                "single-o": {
+                    "tiktok_videos": [
+                        {
+                            "videoId": "7456123456789012345",
+                            "url": "https://www.tiktok.com/@a/video/7456123456789012345",
+                            "embedUrl": "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1",
+                        },
+                        {
+                            "videoId": "7456123456789012346",
+                            "url": "https://www.tiktok.com/@b/video/7456123456789012346",
+                            "embedUrl": "https://www.tiktok.com/embed/v2/7456123456789012346",
+                        },
+                    ],
+                    "instagram_reels": [
+                        {
+                            "shortcode": "D1PostCode9",
+                            "kind": "post",
+                            "url": "https://www.instagram.com/p/D1PostCode9/",
+                            "embedUrl": "https://www.instagram.com/p/D1PostCode9/embed/",
+                        }
+                    ],
+                }
+            }
+        }
+        self.assertEqual(sync_social_media.validate_enriched_media(ok_data, {"single-o"}), [])
+        bad_data = {
+            "venues": {
+                "unknown-venue": {
+                    "tiktok_videos": [
+                        {
+                            "videoId": "7456123456789012345",
+                            "url": "https://evil.example/@a/video/7456123456789012345",
+                            "embedUrl": "https://www.tiktok.com/player/v1/7456123456789012345?autoplay=1",
+                        }
+                    ]
+                }
+            }
+        }
+        errs = sync_social_media.validate_enriched_media(bad_data, {"single-o"})
+        self.assertGreaterEqual(len(errs), 3)
+
+        # load_ingest_file enforces MAX_INGEST_BYTES on bounded handle read
+        with tempfile.TemporaryDirectory() as tmpdir:
+            oversized = pathlib.Path(tmpdir) / "big.json"
+            oversized.write_bytes(b"[" + b" " * (sync_social_media.MAX_INGEST_BYTES + 10) + b"]")
+            with self.assertRaises(ValueError):
+                sync_social_media.load_ingest_file(oversized)
+
+        # cmd_discover invokes validate_enriched_media before writing and sync-media.workflow.yml uses 40-char SHAs
+        ssm_src = (ROOT / "scripts" / "sync_social_media.py").read_text(encoding="utf-8")
+        self.assertRegex(ssm_src, r"def cmd_discover[\s\S]*validate_enriched_media\(")
+
+        wf_path = ROOT / "scripts" / "sync-media.workflow.yml"
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("persist-credentials: false", wf)
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 3)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
+    def test_booking_and_deal_urls_integrity(self):
+        import re
+
+        required_hosts = (
+            "https://www.sevenrooms.com",
+            "https://bookings.nowbookit.com",
+            "https://www.opentable.com.au",
+        )
+        for html_path in (
+            ROOT / "scripts" / "atlas_template.html",
+            ROOT / "index.html",
+        ):
+            html_src = html_path.read_text(encoding="utf-8")
+            m = re.search(
+                r'<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"',
+                html_src,
+            )
+            self.assertIsNotNone(m, f"Missing CSP meta tag in {html_path}")
+            csp = m.group(1)
+            for host in required_hosts:
+                self.assertIn(host, csp, f"CSP frame-src must allow {host} in {html_path}")
+
+        dead_ec_paths = ("eatclub.com.au/sydney", "eatclub.com.au/melbourne")
+        dead_ft_suffixes = ("firsttable.com.au/sydney/haymarket", "firsttable.com.au/melbourne/cbd")
+
+        data_pairs = [
+            ("venues_master.json", "enriched_media_and_events.json"),
+            ("melbourne_venues_master.json", "melbourne_enriched_media.json"),
+        ]
+        for master_rel, enriched_rel in data_pairs:
+            root_master = ROOT / "data" / master_rel
+            fs_master = ROOT / "fullstack" / "data" / master_rel
+            root_enriched = ROOT / "data" / enriched_rel
+            fs_enriched = ROOT / "fullstack" / "data" / enriched_rel
+            self.assertEqual(
+                root_master.read_bytes(),
+                fs_master.read_bytes(),
+                f"{master_rel} must match fullstack/data/{master_rel}",
+            )
+            self.assertEqual(
+                root_enriched.read_bytes(),
+                fs_enriched.read_bytes(),
+                f"{enriched_rel} must match fullstack/data/{enriched_rel}",
+            )
+
+            master = json.loads(root_master.read_text(encoding="utf-8"))
+            enriched = json.loads(root_enriched.read_text(encoding="utf-8")).get("venues", {})
+            for v in master.get("venues", []):
+                vid = v["id"]
+                ex = enriched.get(vid, {})
+                for src_label, obj in (("master", v), ("enriched", ex)):
+                    bu = str(obj.get("booking_url") or "")
+                    self.assertNotIn(
+                        "google.com/maps",
+                        bu,
+                        f"{vid} [{src_label}] booking_url must never be a Google Maps URL",
+                    )
+                    mode = obj.get("booking_mode")
+                    if mode == "walk_in":
+                        self.assertFalse(
+                            bu,
+                            f"{vid} [{src_label}] walk_in venue must have null/empty booking_url",
+                        )
+                    elif mode == "embedded":
+                        et = obj.get("booking_embed_type")
+                        self.assertIn(
+                            et,
+                            ("sevenrooms", "nowbookit", "opentable"),
+                            f"{vid} [{src_label}] invalid booking_embed_type={et!r}",
+                        )
+                        if et == "sevenrooms":
+                            self.assertRegex(
+                                str(obj.get("booking_embed_id") or ""),
+                                r"^[a-z0-9_-]{2,64}$",
+                                f"{vid} [{src_label}] invalid SevenRooms slug",
+                            )
+                        elif et == "opentable":
+                            self.assertRegex(
+                                str(obj.get("booking_embed_id") or obj.get("opentable_rid") or ""),
+                                r"^\d{1,12}$",
+                                f"{vid} [{src_label}] invalid OpenTable RID",
+                            )
+                        elif et == "nowbookit":
+                            eu = str(obj.get("booking_embed_url") or "")
+                            self.assertIn("bookings.nowbookit.com/?accountid=", eu)
+                            self.assertRegex(eu, r"[?&]venueid=\d{1,12}\b")
+
+                deal = v.get("deal")
+                if isinstance(deal, dict):
+                    urls_to_check = [deal.get("url") or ""] + list(
+                        (deal.get("platform_urls") or {}).values()
+                    )
+                    for u in urls_to_check:
+                        for bad in dead_ec_paths + dead_ft_suffixes:
+                            self.assertFalse(
+                                u.rstrip("/").endswith(bad),
+                                f"{vid} deal URL points to dead page {bad}: {u}",
+                            )
+
+    def test_booking_link_audit_script_and_weekly_workflow(self):
+        import check_booking_links
+
+        # SSRF & credential blocking
+        for unsafe_url in (
+            "http://example.com/book",
+            "https://localhost/book",
+            "https://127.0.0.1/book",
+            "https://169.254.169.254/latest/meta-data",
+            "https://10.0.0.1/internal",
+            "https://[::1]/book",
+            "https://[::ffff:127.0.0.1]/book",
+            "https://user:pass@sevenrooms.com/reservations/bistecca",
+            "javascript:alert(1)",
+        ):
+            self.assertFalse(
+                check_booking_links.is_safe_public_audit_url(unsafe_url),
+                f"Expected unsafe URL to be blocked: {unsafe_url}",
+            )
+        self.assertTrue(
+            check_booking_links.is_safe_public_audit_url(
+                "https://www.sevenrooms.com/reservations/xopp"
+            )
+        )
+
+        # Static audit must pass with 0 issues across expanded Sydney + Melbourne datasets
+        report = check_booking_links.run_audit(static_only=True)
+        self.assertEqual(report["summary"]["staticIssues"], 0, report["staticIssues"])
+
+        # Expanded coverage check (>= 65 embedded venues across Sydney + Melbourne)
+        total_embedded = 0
+        for _, dpath in check_booking_links.DATASETS:
+            venues = check_booking_links.load_venues(dpath)
+            total_embedded += sum(
+                1 for v in venues if v.get("booking_mode") == "embedded"
+            )
+        self.assertGreaterEqual(total_embedded, 65)
+
+        # Weekly audit workflow uses permissions: {}, persist-credentials: false, 40-char SHAs
+        wf_path = ROOT / ".github" / "workflows" / "booking-link-audit.yml"
+        self.assertTrue(wf_path.exists(), "Missing booking-link-audit.yml workflow")
+        wf_src = wf_path.read_text(encoding="utf-8")
+        self.assertRegex(wf_src, r"(?m)^permissions:\s*\{\}$")
+        self.assertIn("persist-credentials: false", wf_src)
+        uses_refs = re.findall(r"uses:\s*([^\s#]+)", wf_src)
+        self.assertGreaterEqual(len(uses_refs), 3)
+        for ref in uses_refs:
+            self.assertRegex(
+                ref,
+                r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$",
+                f"Workflow action must be pinned to 40-char commit SHA: {ref}",
+            )
+
+    def test_thumbnail_canonicalization_port_safety_and_static_dedupe(self):
+        import sync_social_media
+
+        for fn in (build_site.safe_tiktok_thumbnail, sync_social_media.sanitize_tiktok_thumbnail):
+            # Rejects backslash spoofs, control chars, queries, fragments, non-default ports, and out-of-range ports
+            self.assertFalse(fn("https://evil.com\\.tiktokcdn.com/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/img.jpg?x=1"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/img.jpg#frag"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:443/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:8443/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:99999/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/\x00bad"))
+            self.assertEqual(
+                fn("  HTTPS://P16-Sign-SG.tiktokcdn.com/obj/img.jpg  "),
+                "https://p16-sign-sg.tiktokcdn.com/obj/img.jpg",
+            )
+
+        # parse_social_url must reject malformed/out-of-range ports cleanly without raising ValueError
+        self.assertIsNone(
+            sync_social_media.parse_social_url(
+                "https://www.tiktok.com:99999/@food/video/7456123456789012345"
+            )
+        )
+        self.assertIsNone(
+            sync_social_media.parse_social_url(
+                "https://evil.com\\.tiktok.com/@food/video/7456123456789012345"
+            )
+        )
+
+        # Static atlas template & rebuilt index.html include cross-list & cross-format deduplication
+        tpl_src = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        idx_src = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl_src, idx_src):
+            self.assertIn("function mediaIdentityKey(", doc)
+            self.assertIn("function collectVenueMedia(", doc)
+            self.assertIn("function upsertUserMedia(", doc)
+            self.assertIn("collectVenueMedia(v).totalVids", doc)
 
 
 if __name__ == "__main__":

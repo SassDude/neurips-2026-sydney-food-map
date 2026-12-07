@@ -11,11 +11,18 @@ import {
 
 const RESEND_TIMEOUT_MS = 10_000;
 
+interface ResendAttachment {
+  filename: string;
+  content: string;
+  content_type?: string;
+}
+
 async function sendResendEmail(args: {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: ResendAttachment[];
 }): Promise<boolean> {
   if (!isValidResendApiKey(process.env.RESEND_API_KEY)) {
     return false;
@@ -36,7 +43,10 @@ async function sendResendEmail(args: {
         to: [args.to],
         subject: args.subject,
         html: args.html,
-        text: args.text
+        text: args.text,
+        ...(args.attachments && args.attachments.length > 0
+          ? { attachments: args.attachments }
+          : {})
       }),
       signal: controller.signal
     });
@@ -48,10 +58,92 @@ async function sendResendEmail(args: {
   }
 }
 
-function buildTableInviteUrl(meetupId: string, venueId?: string): string {
+function formatUtcIcsStamp(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+}
+
+function escapeIcsText(raw: string): string {
+  return raw
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function buildRsvpIcsAttachment(args: {
+  meetupId: string;
+  title: string;
+  venueName: string;
+  neighborhood: string;
+  startsAtIso: string;
+  hostName: string;
+  guestNote?: string;
+  inviteUrl: string;
+}): ResendAttachment {
+  const parsed = Date.parse(args.startsAtIso);
+  const startMs = Number.isFinite(parsed) ? parsed : Date.now();
+  const endMs = startMs + 120 * 60_000;
+  const details = [
+    `Hosted by ${args.hostName} on wheresgood.food`,
+    args.guestNote ? `Arrival note: ${args.guestNote}` : "",
+    `Table & chat: ${args.inviteUrl}`
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//wheresgood.food//Group Table//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${args.meetupId}@wheresgood.food`,
+    `DTSTAMP:${formatUtcIcsStamp(Date.now())}`,
+    `DTSTART:${formatUtcIcsStamp(startMs)}`,
+    `DTEND:${formatUtcIcsStamp(endMs)}`,
+    `SUMMARY:${escapeIcsText(args.title)}`,
+    `LOCATION:${escapeIcsText(`${args.venueName}, ${args.neighborhood}`)}`,
+    `DESCRIPTION:${escapeIcsText(details)}`,
+    `URL:${args.inviteUrl}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT2H",
+    `DESCRIPTION:${escapeIcsText(`${args.title} at ${args.venueName} starts in 2 hours`)}`,
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT30M",
+    `DESCRIPTION:${escapeIcsText(`${args.title} at ${args.venueName} starts in 30 minutes`)}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+
+  const safeSlug =
+    args.venueName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40) || "table";
+
+  return {
+    filename: `wheresgood-${safeSlug}.ics`,
+    content: Buffer.from(ics, "utf8").toString("base64"),
+    content_type: "text/calendar; charset=utf-8; method=PUBLISH"
+  };
+}
+
+function buildTableInvitePath(meetupId: string, venueId?: string): string {
   const qs = new URLSearchParams({ tab: "meetups", table: meetupId });
   if (venueId) qs.set("venue", venueId);
-  return `https://wheresgood.food/?${qs.toString()}`;
+  return `/?${qs.toString()}`;
+}
+
+function buildTableInviteUrl(meetupId: string, venueId?: string): string {
+  return `https://wheresgood.food${buildTableInvitePath(meetupId, venueId)}`;
 }
 
 function buildBrandedEmailHtml(args: {
@@ -96,7 +188,7 @@ function buildBrandedEmailHtml(args: {
     ${noteHtml}
     ${ctaHtml}
     <p style="margin:18px 0 0;font-size:11px;line-height:1.5;color:#6A7B71;">
-      If your plans change, update your RSVP on wheresgood.food so another diner can take your seat.
+      Calendar invite (.ics) attached with built-in 2-hour and 30-minute phone reminders. If your plans change, update your RSVP on wheresgood.food so another diner can take your seat.
     </p>
   </div>
 </body>
@@ -116,10 +208,21 @@ export const sendRsvpConfirmationEmail = internalAction({
     if (!data || !data.recipientEmail) return { sent: false };
 
     const inviteUrl = buildTableInviteUrl(String(args.meetupId), data.venueId);
+    const icsAttachment = buildRsvpIcsAttachment({
+      meetupId: String(args.meetupId),
+      title: data.title,
+      venueName: data.venueName,
+      neighborhood: data.neighborhood,
+      startsAtIso: data.startsAtIso,
+      hostName: data.hostName,
+      guestNote: data.guestNote,
+      inviteUrl
+    });
+
     const html = buildBrandedEmailHtml({
       badge: "Table Confirmed",
       heading: `You're in: ${data.title}`,
-      intro: `Your seat is confirmed at ${data.venueName} (${data.neighborhood}).`,
+      intro: `Your seat is confirmed at ${data.venueName} (${data.neighborhood}). Tap the attached calendar invite to get automatic 2h and 30m phone alerts.`,
       details: [
         ["When", `${data.dateGroup} at ${data.timeLabel}`],
         ["Venue", `${data.venueName} (${data.neighborhood})`],
@@ -130,13 +233,14 @@ export const sendRsvpConfirmationEmail = internalAction({
       ctaLabel: "Open Table & Chat",
       ctaUrl: inviteUrl
     });
-    const text = `You're confirmed for ${data.title} at ${data.venueName} (${data.neighborhood}) on ${data.dateGroup} at ${data.timeLabel}. Hosted by ${data.hostName}.${data.guestNote ? `\n\nHost arrival note: ${data.guestNote}` : ""}\n\nOpen table: ${inviteUrl}`;
+    const text = `You're confirmed for ${data.title} at ${data.venueName} (${data.neighborhood}) on ${data.dateGroup} at ${data.timeLabel}. Hosted by ${data.hostName}.${data.guestNote ? `\n\nHost arrival note: ${data.guestNote}` : ""}\n\nA calendar invite (.ics) with 2h and 30m reminders is attached.\nOpen table: ${inviteUrl}`;
 
     const ok = await sendResendEmail({
       to: data.recipientEmail,
       subject: `Confirmed: ${data.title} (${data.dateGroup} ${data.timeLabel})`,
       html,
-      text
+      text,
+      attachments: [icsAttachment]
     });
     return { sent: ok };
   }
@@ -151,9 +255,10 @@ export const sendTableCancelledEmails = internalAction({
     dateGroup: v.string(),
     timeLabel: v.string(),
     hostName: v.string(),
-    recipientEmails: v.array(v.string())
+    recipientEmails: v.array(v.string()),
+    recipientUserIds: v.optional(v.array(v.id("users")))
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
     let sent = 0;
     const html = buildBrandedEmailHtml({
       badge: "Table Cancelled",
@@ -178,6 +283,17 @@ export const sendTableCancelledEmails = internalAction({
       });
       if (ok) sent += 1;
     }
+
+    if (args.recipientUserIds && args.recipientUserIds.length > 0) {
+      await ctx.runAction(internal.pushActions.sendPushToUsers, {
+        userIds: args.recipientUserIds,
+        title: `Cancelled: ${args.title}`,
+        body: `${args.hostName} cancelled the table at ${args.venueName} (${args.dateGroup} ${args.timeLabel}).`,
+        url: "/?tab=meetups",
+        tag: `cancel-${args.meetupId}`
+      });
+    }
+
     return { sent };
   }
 });
@@ -193,17 +309,17 @@ export const sendUpcomingTableReminders = internalAction({
     let emailsSent = 0;
 
     for (const table of dueTables) {
-      // Mark first so a retry never double-emails guests
       const claimed = await ctx.runMutation(
         internal.meetups.markMeetupReminderSent,
         { meetupId: table.meetupId }
       );
       if (!claimed.marked) continue;
 
-      const inviteUrl = buildTableInviteUrl(
+      const invitePath = buildTableInvitePath(
         String(table.meetupId),
         table.venueId
       );
+      const inviteUrl = `https://wheresgood.food${invitePath}`;
       const html = buildBrandedEmailHtml({
         badge: "Starting Soon",
         heading: `Reminder: ${table.title}`,
@@ -229,6 +345,17 @@ export const sendUpcomingTableReminders = internalAction({
         });
         if (ok) emailsSent += 1;
       }
+
+      if (table.recipientUserIds.length > 0) {
+        await ctx.runAction(internal.pushActions.sendPushToUsers, {
+          userIds: table.recipientUserIds,
+          title: `Starting soon: ${table.venueName}`,
+          body: `${table.title} at ${table.timeLabel}${table.guestNote ? ` · ${table.guestNote}` : ""}`,
+          url: invitePath,
+          tag: `reminder-${String(table.meetupId)}`
+        });
+      }
+
       tablesNotified += 1;
     }
 
@@ -241,16 +368,23 @@ export const sendWaitlistSeatOpenedEmails = internalAction({
     meetupId: v.id("meetups"),
     excludeUserId: v.optional(v.id("users"))
   },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ sent: number; pushSent: number }> => {
     const data = await ctx.runQuery(internal.meetups.getWaitlistEmailContext, {
       meetupId: args.meetupId,
       excludeUserId: args.excludeUserId
     });
-    if (!data || data.recipientEmails.length === 0) {
-      return { sent: 0 };
+    if (
+      !data ||
+      (data.recipientEmails.length === 0 && data.recipientUserIds.length === 0)
+    ) {
+      return { sent: 0, pushSent: 0 };
     }
 
-    const inviteUrl = buildTableInviteUrl(String(args.meetupId), data.venueId);
+    const shortPath = `/t/${encodeURIComponent(String(args.meetupId))}`;
+    const inviteUrl = `https://wheresgood.food${shortPath}`;
     const seatWord = data.seatsRemaining === 1 ? "seat" : "seats";
     const html = buildBrandedEmailHtml({
       badge: "Seat Opened",
@@ -277,6 +411,22 @@ export const sendWaitlistSeatOpenedEmails = internalAction({
       });
       if (ok) sent += 1;
     }
-    return { sent };
+
+    let pushSent = 0;
+    if (data.recipientUserIds.length > 0) {
+      const pushRes = await ctx.runAction(
+        internal.pushActions.sendPushToUsers,
+        {
+          userIds: data.recipientUserIds.slice(0, 20),
+          title: `Seat opened: ${data.venueName}`,
+          body: `A spot just opened at ${data.title} (${data.dateGroup} ${data.timeLabel}) — tap to claim it.`,
+          url: shortPath,
+          tag: `waitlist-${String(args.meetupId)}`
+        }
+      );
+      pushSent = pushRes.sent;
+    }
+
+    return { sent, pushSent };
   }
 });
