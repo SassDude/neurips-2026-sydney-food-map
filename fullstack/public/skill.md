@@ -109,14 +109,32 @@ npx wheresgood itinerary --venues lune-fitzroy,patricia-coffee,soi-38 --city mel
 ```bash
 curl -s "https://wheresgood.food/api/v1/meetups?date=today&hasOpenSeats=true"
 curl -s "https://wheresgood.food/api/v1/meetups?area=darling-harbour&officialOnly=true&includePast=true"
+curl -s "https://wheresgood.food/api/v1/table-drops?area=haymarket"
+curl -s "https://wheresgood.food/api/v1/place-requests?city=sydney"
 ```
 CLI equivalent:
 ```bash
 npx wheresgood meetups --date today --open-seats
 npx wheresgood meetups --area darling-harbour --official --include-past
+npx wheresgood drops --area haymarket
+npx wheresgood requests --city sydney
+npx wheresgood search --city melbourne --near fitzroy --cuisine coffee
+npx wheresgood tweet "ramen near Surry Hills"
 ```
 
-### 8. Discover all valid cuisines, suburbs, and landmarks
+### 8. `@wheresgoodfood` X (Twitter) Mention Bot
+Tag `@wheresgoodfood` on X for location-based picks, full CLI execution, group tables, Table Drops, or place requests:
+```text
+@wheresgoodfood ramen near Surry Hills
+@wheresgoodfood coffee in Fitzroy
+@wheresgoodfood open --near icc --cuisine ramen --max-walk 15
+@wheresgoodfood group create "Post-poster ramen" --venue gumshara-ramen --time "2026-12-08 19:00" --seats 6 --mode eatclub
+@wheresgoodfood drop --area haymarket --cuisine ramen,thai --window "Tue 7pm" --group 4 --budget $$ --first-table
+@wheresgoodfood add "Pina" --area "Potts Point" --city sydney --cuisine coffee
+```
+Dry-run simulator: `POST https://wheresgood.food/api/x/simulate` (`{"text":"ramen near Surry Hills"}`).
+
+### 9. Discover all valid cuisines, suburbs, and landmarks
 ```bash
 curl -s "https://wheresgood.food/api/v1/meta"
 ```

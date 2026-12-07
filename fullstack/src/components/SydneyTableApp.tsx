@@ -6206,7 +6206,7 @@ export function SydneyTableApp({
                 @wheresgoodfood
               </a>
               <span className="text-[11px] text-muted">
-                Tag us on X to suggest a spot
+                Tag @wheresgoodfood on X for nearby recs, CLI commands, group tables, table drops, or place requests
               </span>
             </div>
           </div>

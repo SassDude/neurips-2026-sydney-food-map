@@ -12,6 +12,7 @@ const PACKAGE_ROOT = path.resolve(
 );
 
 const VENUE_VALUE_FLAGS = new Map([
+  ["--city", "city"],
   ["--cuisine", "cuisine"],
   ["--area", "area"],
   ["--near", "near"],
@@ -93,6 +94,29 @@ const ITINERARY_VALUE_FLAGS = new Map([
   ["--start", "start"]
 ]);
 
+const DROPS_VALUE_FLAGS = new Map([
+  ["--city", "city"],
+  ["--area", "area"],
+  ["--window", "window"],
+  ["--limit", "limit"]
+]);
+
+const REQUESTS_VALUE_FLAGS = new Map([
+  ["--city", "city"],
+  ["--status", "status"],
+  ["--limit", "limit"]
+]);
+
+const TWEET_VALUE_FLAGS = new Map([
+  ["--lat", "lat"],
+  ["--lng", "lng"],
+  ["--place", "placeName"],
+  ["--city", "city"],
+  ["--author", "authorHandle"],
+  ["--author-location", "authorLocation"],
+  ["--parent", "parentText"]
+]);
+
 /**
  * Strip ANSI/OSC escape sequences and C0/C1 control characters from remote text
  * before printing to a human terminal.
@@ -140,6 +164,7 @@ function getHelpText(command) {
       `Usage: wheresgood ${command} [query...] [options]`,
       "",
       "Options:",
+      "  --city <city>          sydney (default) | melbourne",
       "  --cuisine <name>       Cuisine or alias (ramen, coffee, bars, steakhouse)",
       "  --area <suburb>        Neighborhood/suburb (haymarket, cbd, surry-hills)",
       "  --near <origin>        Landmark slug (icc, barangaroo), venue ID, or 'lat,lng'",
@@ -260,14 +285,53 @@ function getHelpText(command) {
     ].join("\n");
   }
 
+  if (command === "drops") {
+    return [
+      "Usage: wheresgood drops [options]",
+      "",
+      "Options:",
+      "  --city <city>          sydney | melbourne | all (default all)",
+      "  --area <suburb>        Neighborhood/area substring",
+      "  --window <label>       Time window substring",
+      "  --limit <1-50>         Max results (default 20)"
+    ].join("\n");
+  }
+
+  if (command === "requests") {
+    return [
+      "Usage: wheresgood requests [options]",
+      "",
+      "Options:",
+      "  --city <city>          sydney | melbourne | tokyo | sf | london | nyc | all",
+      "  --status <status>      pending | approved | all (default all)",
+      "  --limit <1-50>         Max results (default 20)"
+    ].join("\n");
+  }
+
+  if (command === "tweet") {
+    return [
+      "Usage: wheresgood tweet <mention-text...> [options]",
+      "",
+      "Dry-run simulate how @wheresgoodfood responds on X (Twitter).",
+      "",
+      "Options:",
+      "  --lat <n> --lng <n>    Simulated tweet GPS coordinates",
+      "  --place <name>         Simulated X place name",
+      "  --city <city>          sydney | melbourne",
+      "  --author <handle>      Simulated author @handle",
+      "  --author-location <s>  Simulated author profile location",
+      "  --parent <text>        Simulated parent tweet text (for reply threads)"
+    ].join("\n");
+  }
+
   return [
     `wheresgood v${CLI_VERSION} — Sydney & Melbourne dining, bars, lists & NeurIPS 2026 meetups`,
     "",
     "Usage: wheresgood <command> [options]",
     "",
     "Commands:",
-    "  open [query...]        Spots open right now in Sydney (auto-sorts by distance with --near)",
-    "  search [query...]      Filter 180+ Sydney spots by cuisine, area, dietary, deals, walk time",
+    "  open [query...]        Spots open right now in Sydney/Melbourne (auto-sorts by distance with --near)",
+    "  search [query...]      Filter 180+ Sydney/Melbourne spots by cuisine, area, dietary, deals, walk time",
     "  pick [query...]        Smart 1-5 picks for a mood, group size, and origin",
     "  venue <id>             Full hours, busy peak, pros, watch-outs, reviews, and links",
     "  slots [<id>]           Live SevenRooms slots for one spot, or --tonight city sweep",
@@ -275,6 +339,9 @@ function getHelpText(command) {
     "  list <id>              Inspect spots & day-by-day preview of a public list",
     "  itinerary              Build a precinct-clustered day-by-day food walk",
     "  meetups [query...]     NeurIPS 2026 food meetups and official side events",
+    "  drops [options]        Browse live Timeleft-style Table Drops",
+    "  requests [options]     Browse community place-addition requests from X",
+    "  tweet <text...>        Dry-run preview of @wheresgoodfood X bot reply",
     "  meta                   Live open-now counts and valid facets/landmarks",
     "  skill                  Print the bundled SKILL.md guide for AI agents",
     "",
@@ -670,6 +737,58 @@ function formatBookingSlotsText(data) {
   return lines.join("\n");
 }
 
+function formatDropsText(data) {
+  const meta = data?.meta || {};
+  const drops = data?.drops || [];
+  const header = `${sanitizeTerminalText(meta.sydneyTime)} · ${meta.returned ?? drops.length}/${meta.total ?? drops.length} table drops · city: ${sanitizeTerminalText(meta.city || "all")}`;
+  if (drops.length === 0) {
+    return `${header}\nNo active table drops found.`;
+  }
+  const lines = [header, ""];
+  for (const d of drops) {
+    lines.push(
+      `• ${sanitizeTerminalText(d.area)} — ${sanitizeTerminalText(d.timeWindow)} (${d.groupSize}p, ${sanitizeTerminalText(d.budgetTier)})`
+    );
+    lines.push(
+      `  Cuisines: ${(d.preferredCuisines || []).map(sanitizeTerminalText).join(", ")} | By: ${sanitizeTerminalText(d.handle)}`
+    );
+    if (d.url) lines.push(`  Link: ${sanitizeTerminalText(d.url)}`);
+  }
+  return lines.join("\n");
+}
+
+function formatRequestsText(data) {
+  const meta = data?.meta || {};
+  const requests = data?.requests || [];
+  const header = `${sanitizeTerminalText(meta.sydneyTime)} · ${meta.returned ?? requests.length}/${meta.total ?? requests.length} place requests · city: ${sanitizeTerminalText(meta.city || "all")}`;
+  if (requests.length === 0) {
+    return `${header}\nNo place requests found.`;
+  }
+  const lines = [header, ""];
+  for (const r of requests) {
+    lines.push(
+      `• ${sanitizeTerminalText(r.name)} (${sanitizeTerminalText(r.city)}${r.neighborhood ? ` · ${sanitizeTerminalText(r.neighborhood)}` : ""}) — ${r.requestCount}x · ${sanitizeTerminalText(r.status)}`
+    );
+    if (r.cuisine || r.price) {
+      lines.push(
+        `  ${[r.cuisine, r.price].filter(Boolean).map(sanitizeTerminalText).join(" · ")}`
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+function formatTweetSimulateText(data) {
+  const loc = data?.location?.origin?.label
+    ? `${sanitizeTerminalText(data.location.origin.label)} (${sanitizeTerminalText(data.location.city)})`
+    : "ICC Sydney (sydney)";
+  return [
+    `Intent: ${sanitizeTerminalText(data?.intent)} · Location: ${loc} · Length: ${data?.replyWeightedLength ?? 0}/280`,
+    "",
+    sanitizeTerminalText(data?.replyText)
+  ].join("\n");
+}
+
 function findCommandToken(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const tok = argv[i];
@@ -720,6 +839,12 @@ export async function runCli(argv = [], io = {}) {
   } else if (command === "slots") {
     valueFlags = SLOTS_VALUE_FLAGS;
     boolFlags = SLOTS_BOOL_FLAGS;
+  } else if (command === "drops") {
+    valueFlags = DROPS_VALUE_FLAGS;
+  } else if (command === "requests") {
+    valueFlags = REQUESTS_VALUE_FLAGS;
+  } else if (command === "tweet") {
+    valueFlags = TWEET_VALUE_FLAGS;
   }
 
   const parsed = parseTokens(argv, valueFlags, boolFlags);
@@ -783,6 +908,8 @@ export async function runCli(argv = [], io = {}) {
   }
 
   let endpointPath = "";
+  let requestMethod = "GET";
+  let requestBody;
   const query = new URLSearchParams();
 
   if (cmd === "search" || cmd === "open") {
@@ -877,6 +1004,50 @@ export async function runCli(argv = [], io = {}) {
     } else if (!query.has("tonight") && !query.has("venueId")) {
       query.set("tonight", "true");
     }
+  } else if (cmd === "drops") {
+    endpointPath = "/api/v1/table-drops";
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
+  } else if (cmd === "requests") {
+    endpointPath = "/api/v1/place-requests";
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
+  } else if (cmd === "tweet") {
+    if (restArgs.length === 0) {
+      writeErr('Usage: wheresgood tweet "<mention text>" [options]');
+      return 2;
+    }
+    if ((cmdFlags.lat !== undefined) !== (cmdFlags.lng !== undefined)) {
+      writeErr("Error: --lat and --lng must be provided together.");
+      return 2;
+    }
+    const payload = {
+      text: restArgs.join(" ")
+    };
+    if (cmdFlags.lat !== undefined && cmdFlags.lng !== undefined) {
+      const lat = Number(cmdFlags.lat);
+      const lng = Number(cmdFlags.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        writeErr("Error: --lat and --lng must be valid numbers.");
+        return 2;
+      }
+      payload.lat = lat;
+      payload.lng = lng;
+    }
+    for (const k of [
+      "placeName",
+      "city",
+      "authorHandle",
+      "authorLocation",
+      "parentText"
+    ]) {
+      if (cmdFlags[k] !== undefined) payload[k] = cmdFlags[k];
+    }
+    endpointPath = "/api/x/simulate";
+    requestMethod = "POST";
+    requestBody = JSON.stringify(payload);
   } else {
     writeErr(
       `Unknown command "${sanitizeTerminalText(cmd)}". Run "wheresgood --help" for usage.`
@@ -889,12 +1060,17 @@ export async function runCli(argv = [], io = {}) {
 
   let resp;
   try {
+    const headers = {
+      Accept: "application/json",
+      "User-Agent": `wheresgood-cli/${CLI_VERSION}`
+    };
+    if (requestMethod === "POST") {
+      headers["Content-Type"] = "application/json";
+    }
     resp = await fetchImpl(targetUrl, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        "User-Agent": `wheresgood-cli/${CLI_VERSION}`
-      },
+      method: requestMethod,
+      headers,
+      ...(requestBody !== undefined ? { body: requestBody } : {}),
       signal: AbortSignal.timeout(timeoutMs)
     });
   } catch (err) {
@@ -978,6 +1154,12 @@ export async function runCli(argv = [], io = {}) {
     writeOut(formatMetaText(body));
   } else if (cmd === "slots") {
     writeOut(formatBookingSlotsText(body));
+  } else if (cmd === "drops") {
+    writeOut(formatDropsText(body));
+  } else if (cmd === "requests") {
+    writeOut(formatRequestsText(body));
+  } else if (cmd === "tweet") {
+    writeOut(formatTweetSimulateText(body));
   } else {
     writeOut(JSON.stringify(body));
   }

@@ -536,3 +536,95 @@ test("cli: booking metadata flags (--bookable, --in-app-bookable) and slots subc
   assert.match(slotsBatchIo.getOut(), /MELBOURNE Tables/);
   assert.match(slotsBatchIo.getOut(), /Embla \(embla\)/);
 });
+
+test("cli: --city melbourne, drops, requests, and tweet simulate commands work cleanly", async () => {
+  const calls = [];
+  const mockFetch = async (url, init) => {
+    calls.push({ url, method: init?.method, body: init?.body });
+    const u = new URL(url);
+    if (u.pathname === "/api/v1/table-drops") {
+      return jsonResponse({
+        meta: { sydneyTime: "7:00 PM Sydney", city: "sydney", returned: 1, total: 1 },
+        drops: [
+          {
+            id: "drop-1",
+            handle: "@alice",
+            area: "Haymarket / Chinatown / Ultimo",
+            timeWindow: "Tue Dec 8 · 7:00 PM Dinner Drop",
+            preferredCuisines: ["Japanese", "Thai"],
+            groupSize: 4,
+            budgetTier: "$$",
+            url: "https://wheresgood.food/?tab=match"
+          }
+        ]
+      });
+    }
+    if (u.pathname === "/api/v1/place-requests") {
+      return jsonResponse({
+        meta: { sydneyTime: "7:00 PM Sydney", city: "sydney", returned: 1, total: 1 },
+        requests: [
+          {
+            id: "req-1",
+            city: "sydney",
+            name: "Pina",
+            neighborhood: "Potts Point",
+            cuisine: "Coffee & Brunch",
+            price: "$$",
+            requestCount: 3,
+            status: "pending"
+          }
+        ]
+      });
+    }
+    if (u.pathname === "/api/x/simulate") {
+      return jsonResponse({
+        ok: true,
+        dryRun: true,
+        intent: "recommend",
+        location: { city: "melbourne", origin: { label: "Fitzroy" } },
+        replyText: "Melbourne · Picks near Fitzroy:\n1. Lune Croissanterie (4m, S) https://wheresgood.food/melbourne?venue=lune-fitzroy",
+        replyWeightedLength: 108
+      });
+    }
+    return jsonResponse({
+      meta: { sydneyTime: "7:00 PM Melbourne", city: "melbourne", origin: { label: "Fitzroy" }, returned: 1, total: 1 },
+      venues: [
+        {
+          id: "lune-fitzroy",
+          name: "Lune Croissanterie",
+          cuisine: "Bakery & Croissants",
+          neighborhood: "Fitzroy",
+          benchScore: 93,
+          benchGrade: "S",
+          walkMin: 4,
+          distanceKm: 0.3,
+          openLabel: "Open now",
+          tips: "Go early.",
+          url: "https://wheresgood.food/melbourne?venue=lune-fitzroy"
+        }
+      ]
+    });
+  };
+
+  const melbIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["search", "--city", "melbourne", "--near", "fitzroy"], melbIo), 0);
+  assert.equal(new URL(calls[0].url).searchParams.get("city"), "melbourne");
+  assert.match(melbIo.getOut(), /Lune Croissanterie/);
+
+  const dropsIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["drops", "--area", "haymarket"], dropsIo), 0);
+  assert.equal(new URL(calls[1].url).pathname, "/api/v1/table-drops");
+  assert.match(dropsIo.getOut(), /Haymarket \/ Chinatown \/ Ultimo/);
+
+  const reqIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["requests", "--city", "sydney"], reqIo), 0);
+  assert.equal(new URL(calls[2].url).pathname, "/api/v1/place-requests");
+  assert.match(reqIo.getOut(), /Pina \(sydney · Potts Point\) — 3x/);
+
+  const tweetIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(await runCli(["tweet", "coffee in Fitzroy", "--city", "melbourne"], tweetIo), 0);
+  assert.equal(calls[3].method, "POST");
+  assert.equal(new URL(calls[3].url).pathname, "/api/x/simulate");
+  assert.equal(JSON.parse(calls[3].body).text, "coffee in Fitzroy");
+  assert.match(tweetIo.getOut(), /Intent: recommend · Location: Fitzroy \(melbourne\)/);
+});

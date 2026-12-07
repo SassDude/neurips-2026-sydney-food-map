@@ -1,5 +1,5 @@
 import { getLiveAtlasSnapshot, jsonApiResponse, optionsApiResponse } from "@/lib/agent-live";
-import { parsePickSearchParams, pickVenues } from "@/lib/agent-query";
+import { inferCityFromOriginInput, parsePickSearchParams, pickVenues } from "@/lib/agent-query";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -32,7 +32,13 @@ export async function GET(request: Request) {
   }
 
   const snapshot = await getLiveAtlasSnapshot();
-  const result = pickVenues(snapshot.venues, parsed.data);
+  const targetCity =
+    parsed.data.city ?? inferCityFromOriginInput(parsed.data) ?? "sydney";
+  const cityVenues =
+    targetCity === "melbourne"
+      ? (snapshot.melbourneVenues ?? [])
+      : snapshot.venues;
+  const result = pickVenues(cityVenues, { ...parsed.data, city: targetCity });
   if (!result.ok) {
     return jsonApiResponse({ error: result.error }, { status: 400 });
   }

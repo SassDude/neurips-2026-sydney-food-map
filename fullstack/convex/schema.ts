@@ -138,13 +138,17 @@ export default defineSchema({
     guestNote: v.optional(v.string()),
     sourceLabel: v.string(),
     isOfficialSideEvent: v.boolean(),
+    xAuthorId: v.optional(v.string()),
+    sourceTweetId: v.optional(v.string()),
     status: v.optional(v.union(v.literal("active"), v.literal("cancelled"))),
     cancelledAt: v.optional(v.number()),
     reminderSentAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_startsAt", ["startsAtIso"])
-    .index("by_hostUserId", ["hostUserId"]),
+    .index("by_hostUserId", ["hostUserId"])
+    .index("by_xAuthorId", ["xAuthorId"])
+    .index("by_sourceTweetId", ["sourceTweetId"]),
 
   // Lightweight confirmed-guests-only coordination messages for a live table
   meetupMessages: defineTable({
@@ -254,11 +258,15 @@ export default defineSchema({
         websiteUrl: v.optional(v.string())
       })
     ),
+    xAuthorId: v.optional(v.string()),
+    sourceTweetId: v.optional(v.string()),
     createdAt: v.number()
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_timeWindow", ["timeWindow"])
-    .index("by_userId", ["userId"]),
+    .index("by_userId", ["userId"])
+    .index("by_xAuthorId", ["xAuthorId"])
+    .index("by_xAuthor_window", ["xAuthorId", "timeWindow"]),
 
   // Extended attendee profile: socials, research scholar link & affiliation
   userProfiles: defineTable({
@@ -729,5 +737,83 @@ export default defineSchema({
     createdAt: v.number()
   })
     .index("by_userId", ["userId"])
-    .index("by_endpoint", ["endpoint"])
+    .index("by_endpoint", ["endpoint"]),
+
+  // Community place addition requests submitted by tagging @wheresgoodfood on X, CLI, or web
+  placeRequests: defineTable({
+    city: v.string(),
+    name: v.string(),
+    normalizedName: v.string(),
+    neighborhood: v.optional(v.string()),
+    cuisine: v.optional(v.string()),
+    address: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    price: v.optional(v.string()),
+    note: v.optional(v.string()),
+    referenceUrls: v.array(v.string()),
+    sourceChannel: v.union(v.literal("x"), v.literal("cli"), v.literal("web")),
+    sourceTweetId: v.optional(v.string()),
+    sourceTweetUrl: v.optional(v.string()),
+    xAuthorId: v.optional(v.string()),
+    xHandle: v.optional(v.string()),
+    requesterHandles: v.array(v.string()),
+    requestCount: v.number(),
+    matchedExistingVenueId: v.optional(v.string()),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("duplicate")
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  })
+    .index("by_city_status_created", ["city", "status", "createdAt"])
+    .index("by_city_normalizedName", ["city", "normalizedName"])
+    .index("by_sourceTweetId", ["sourceTweetId"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Audit log & deduplication ledger for @wheresgoodfood X mention bot
+  xBotMentions: defineTable({
+    tweetId: v.string(),
+    authorId: v.string(),
+    authorHandle: v.string(),
+    conversationId: v.optional(v.string()),
+    text: v.string(),
+    intent: v.string(),
+    isWriteAction: v.boolean(),
+    status: v.union(
+      v.literal("processing"),
+      v.literal("replied"),
+      v.literal("ignored"),
+      v.literal("rate_limited"),
+      v.literal("error"),
+      v.literal("dry_run")
+    ),
+    replyTweetId: v.optional(v.string()),
+    replyText: v.optional(v.string()),
+    createdEntityType: v.optional(
+      v.union(
+        v.literal("meetup"),
+        v.literal("table_drop"),
+        v.literal("place_request")
+      )
+    ),
+    createdEntityId: v.optional(v.string()),
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  })
+    .index("by_tweetId", ["tweetId"])
+    .index("by_author_created", ["authorId", "createdAt"])
+    .index("by_write_created", ["isWriteAction", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Key-value cursor/identity store for X mention polling
+  xBotState: defineTable({
+    key: v.string(),
+    value: v.string(),
+    updatedAt: v.number()
+  }).index("by_key", ["key"])
 });

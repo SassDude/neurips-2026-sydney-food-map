@@ -51,4 +51,12 @@ crons.interval(
   {}
 );
 
+// Runs every 5 minutes when X_BOT_ENABLED=true to poll @wheresgoodfood mentions on X
+crons.interval(
+  "x-mentions-bot-poll",
+  { minutes: 5 },
+  internal.xBotActions.pollXMentionsFromCron,
+  {}
+);
+
 export default crons;

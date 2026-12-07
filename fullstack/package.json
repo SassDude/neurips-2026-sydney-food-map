@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:security": "node --experimental-strip-types scripts/test-security-regressions.mjs",
     "test:agent": "node --experimental-strip-types scripts/test-agent-stack.mjs",
+    "test:twitter": "node --experimental-strip-types scripts/test-twitter-bot.mjs",
     "test:e2e": "node scripts/test-e2e-browser.mjs"
   },
   "dependencies": {

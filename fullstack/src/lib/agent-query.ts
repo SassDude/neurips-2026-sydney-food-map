@@ -2,7 +2,7 @@ import { z } from "zod";
 import { computeBench, type BenchResult } from "./bench";
 import { resolveVenueBooking } from "./bookings";
 import { resolveCatalogCuisine } from "./catalog-filters";
-import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
+import { getCityClock, getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
 import { buildAllVenuePlatformUrls } from "./integrations";
 import {
   CITY_HUB_PLACE_QUERIES,
@@ -49,6 +49,12 @@ export const ICC_ORIGIN: OriginPoint = {
   lng: 151.1997
 };
 
+export const MELBOURNE_ORIGIN: OriginPoint = {
+  label: "Melbourne CBD",
+  lat: -37.8183,
+  lng: 144.9671
+};
+
 export const SYDNEY_BOUNDS = {
   minLat: -34.3,
   maxLat: -33.4,
@@ -56,15 +62,29 @@ export const SYDNEY_BOUNDS = {
   maxLng: 151.6
 } as const;
 
+export const MELBOURNE_BOUNDS = {
+  minLat: -38.15,
+  maxLat: -37.55,
+  minLng: 144.65,
+  maxLng: 145.35
+} as const;
+
 export const SYDNEY_LANDMARKS: Record<string, OriginPoint> = {
   icc: { label: "ICC Sydney", lat: -33.8752, lng: 151.1997 },
   "icc-sydney": { label: "ICC Sydney", lat: -33.8752, lng: 151.1997 },
   "darling-harbour": { label: "Darling Harbour", lat: -33.8732, lng: 151.2007 },
+  "darling-square": { label: "Darling Square", lat: -33.8777, lng: 151.2022 },
   haymarket: { label: "Haymarket", lat: -33.8794, lng: 151.2038 },
   chinatown: { label: "Chinatown / Haymarket", lat: -33.8789, lng: 151.2043 },
+  "thai-town": { label: "Thai Town / Haymarket", lat: -33.8791, lng: 151.2064 },
+  ultimo: { label: "Ultimo", lat: -33.8812, lng: 151.1986 },
   barangaroo: { label: "Barangaroo", lat: -33.8648, lng: 151.2016 },
   cbd: { label: "Sydney CBD", lat: -33.8688, lng: 151.2093 },
+  sydney: { label: "Sydney CBD", lat: -33.8688, lng: 151.2093 },
+  syd: { label: "ICC Sydney", lat: -33.8752, lng: 151.1997 },
   "town-hall": { label: "Town Hall", lat: -33.8732, lng: 151.2069 },
+  qvb: { label: "QVB / Town Hall", lat: -33.8718, lng: 151.2067 },
+  "martin-place": { label: "Martin Place", lat: -33.8677, lng: 151.2102 },
   wynyard: { label: "Wynyard", lat: -33.8655, lng: 151.2063 },
   "circular-quay": { label: "Circular Quay", lat: -33.8613, lng: 151.2108 },
   "the-rocks": { label: "The Rocks", lat: -33.8595, lng: 151.2082 },
@@ -72,12 +92,48 @@ export const SYDNEY_LANDMARKS: Record<string, OriginPoint> = {
   "surry-hills": { label: "Surry Hills", lat: -33.8824, lng: 151.2107 },
   darlinghurst: { label: "Darlinghurst", lat: -33.8788, lng: 151.2152 },
   "potts-point": { label: "Potts Point", lat: -33.8722, lng: 151.2241 },
+  paddington: { label: "Paddington", lat: -33.8848, lng: 151.2266 },
+  woolloomooloo: { label: "Woolloomooloo", lat: -33.8712, lng: 151.2202 },
   chippendale: { label: "Chippendale", lat: -33.8857, lng: 151.2008 },
+  redfern: { label: "Redfern", lat: -33.8927, lng: 151.2041 },
+  waterloo: { label: "Waterloo", lat: -33.8998, lng: 151.2089 },
+  alexandria: { label: "Alexandria", lat: -33.9089, lng: 151.1966 },
   pyrmont: { label: "Pyrmont", lat: -33.8705, lng: 151.1937 },
+  glebe: { label: "Glebe", lat: -33.8794, lng: 151.1864 },
   newtown: { label: "Newtown", lat: -33.8968, lng: 151.1795 },
   marrickville: { label: "Marrickville", lat: -33.9114, lng: 151.1558 },
   bondi: { label: "Bondi", lat: -33.8915, lng: 151.2767 },
+  coogee: { label: "Coogee", lat: -33.9206, lng: 151.2557 },
   manly: { label: "Manly", lat: -33.7975, lng: 151.2869 }
+};
+
+export const MELBOURNE_LANDMARKS: Record<string, OriginPoint> = {
+  melbourne: { label: "Melbourne CBD", lat: -37.8183, lng: 144.9671 },
+  melb: { label: "Melbourne CBD", lat: -37.8183, lng: 144.9671 },
+  "melbourne-cbd": { label: "Melbourne CBD", lat: -37.8183, lng: 144.9671 },
+  flinders: { label: "Flinders St", lat: -37.8183, lng: 144.9671 },
+  "flinders-st": { label: "Flinders St", lat: -37.8183, lng: 144.9671 },
+  "flinders-lane": { label: "Flinders Lane", lat: -37.8165, lng: 144.9669 },
+  "federation-square": { label: "Federation Square", lat: -37.8179, lng: 144.9691 },
+  "fed-square": { label: "Federation Square", lat: -37.8179, lng: 144.9691 },
+  "southern-cross": { label: "Southern Cross", lat: -37.8184, lng: 144.9525 },
+  "chinatown-melbourne": { label: "Chinatown Melbourne", lat: -37.8115, lng: 144.9682 },
+  fitzroy: { label: "Fitzroy", lat: -37.7988, lng: 144.9787 },
+  collingwood: { label: "Collingwood", lat: -37.8027, lng: 144.9891 },
+  carlton: { label: "Carlton", lat: -37.8002, lng: 144.9668 },
+  "lygon-st": { label: "Lygon St, Carlton", lat: -37.8012, lng: 144.9667 },
+  richmond: { label: "Richmond", lat: -37.8189, lng: 145.0017 },
+  "south-yarra": { label: "South Yarra", lat: -37.8396, lng: 144.9922 },
+  prahran: { label: "Prahran", lat: -37.8511, lng: 144.9936 },
+  "south-melbourne": { label: "South Melbourne", lat: -37.8323, lng: 144.9574 },
+  footscray: { label: "Footscray", lat: -37.8007, lng: 144.9001 },
+  "st-kilda": { label: "St Kilda", lat: -37.8679, lng: 144.9812 },
+  brunswick: { label: "Brunswick", lat: -37.7667, lng: 144.9617 },
+  northcote: { label: "Northcote", lat: -37.7706, lng: 144.9985 },
+  docklands: { label: "Docklands", lat: -37.8147, lng: 144.9461 },
+  southbank: { label: "Southbank", lat: -37.8229, lng: 144.9647 },
+  abbotsford: { label: "Abbotsford", lat: -37.8035, lng: 144.9994 },
+  cremorne: { label: "Cremorne", lat: -37.8268, lng: 144.9932 }
 };
 
 export const VALID_DIETARY_TAGS = [
@@ -230,6 +286,7 @@ export interface LiveMeetupsPayload {
 }
 
 const VenueQueryShape = {
+  city: z.enum(["sydney", "melbourne"]).optional(),
   q: z.string().trim().max(120).optional(),
   cuisine: z.string().trim().max(60).optional(),
   area: z.string().trim().max(60).optional(),
@@ -404,7 +461,7 @@ export function estimateWalkMin(distKm: number): number {
   return Math.max(1, Math.round((distKm / 4.8) * 60));
 }
 
-function isWithinSydneyBounds(lat: number, lng: number): boolean {
+export function isWithinSydneyBounds(lat: number, lng: number): boolean {
   return (
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
@@ -413,6 +470,73 @@ function isWithinSydneyBounds(lat: number, lng: number): boolean {
     lng >= SYDNEY_BOUNDS.minLng &&
     lng <= SYDNEY_BOUNDS.maxLng
   );
+}
+
+export function isWithinMelbourneBounds(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= MELBOURNE_BOUNDS.minLat &&
+    lat <= MELBOURNE_BOUNDS.maxLat &&
+    lng >= MELBOURNE_BOUNDS.minLng &&
+    lng <= MELBOURNE_BOUNDS.maxLng
+  );
+}
+
+export function inferCityFromOriginInput(opts: {
+  city?: CitySlug;
+  near?: string;
+  area?: string;
+  lat?: number;
+  lng?: number;
+}): CitySlug | undefined {
+  if (opts.city === "melbourne" || opts.city === "sydney") return opts.city;
+  if (
+    typeof opts.lat === "number" &&
+    typeof opts.lng === "number" &&
+    Number.isFinite(opts.lat) &&
+    Number.isFinite(opts.lng)
+  ) {
+    if (isWithinMelbourneBounds(opts.lat, opts.lng)) return "melbourne";
+    if (isWithinSydneyBounds(opts.lat, opts.lng)) return "sydney";
+  }
+  const nearRaw = opts.near?.trim();
+  if (nearRaw) {
+    const coordMatch = nearRaw.match(
+      /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/
+    );
+    if (coordMatch) {
+      const lat = Number(coordMatch[1]);
+      const lng = Number(coordMatch[2]);
+      if (isWithinMelbourneBounds(lat, lng)) return "melbourne";
+      if (isWithinSydneyBounds(lat, lng)) return "sydney";
+    }
+    const slug = nearRaw
+      .toLowerCase()
+      .replace(/['"]/g, "")
+      .replace(/[\s_]+/g, "-")
+      .replace(/-+/g, "-");
+    if (MELBOURNE_LANDMARKS[slug]) return "melbourne";
+    if (SYDNEY_LANDMARKS[slug]) return "sydney";
+  }
+  const areaRaw = opts.area?.trim().toLowerCase();
+  if (areaRaw) {
+    const areaSlug = areaRaw
+      .replace(/['"]/g, "")
+      .replace(/[\s_]+/g, "-")
+      .replace(/-+/g, "-");
+    if (MELBOURNE_LANDMARKS[areaSlug]) return "melbourne";
+    if (SYDNEY_LANDMARKS[areaSlug]) return "sydney";
+    for (const [k, pt] of Object.entries(MELBOURNE_LANDMARKS)) {
+      if (
+        areaRaw.includes(k.replace(/-/g, " ")) ||
+        areaRaw.includes(pt.label.toLowerCase())
+      ) {
+        return "melbourne";
+      }
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -440,7 +564,7 @@ export function normalizeDietaryTag(raw: string): string {
 
 export function parseNearOrigin(
   venues: Venue[],
-  opts: { near?: string; lat?: number; lng?: number }
+  opts: { near?: string; lat?: number; lng?: number; city?: CitySlug }
 ):
   | { ok: true; origin: OriginPoint; customOrigin: boolean }
   | { ok: false; error: string } {
@@ -453,14 +577,32 @@ export function parseNearOrigin(
     };
   }
 
+  const supportsMelbourne =
+    opts.city === "melbourne" ||
+    (!opts.city && venues.some((v) => v.city === "melbourne"));
+
+  const validateCoords = (lat: number, lng: number): string | null => {
+    if (opts.city === "melbourne") {
+      return isWithinMelbourneBounds(lat, lng)
+        ? null
+        : "Coordinates must be within the Greater Melbourne area.";
+    }
+    if (opts.city === "sydney") {
+      return isWithinSydneyBounds(lat, lng)
+        ? null
+        : "Coordinates must be within the Greater Sydney area.";
+    }
+    if (isWithinSydneyBounds(lat, lng)) return null;
+    if (supportsMelbourne && isWithinMelbourneBounds(lat, lng)) return null;
+    return "Coordinates must be within the Greater Sydney area.";
+  };
+
   if (hasLat && hasLng) {
     const lat = opts.lat as number;
     const lng = opts.lng as number;
-    if (!isWithinSydneyBounds(lat, lng)) {
-      return {
-        ok: false,
-        error: "Coordinates must be within the Greater Sydney area."
-      };
+    const coordErr = validateCoords(lat, lng);
+    if (coordErr) {
+      return { ok: false, error: coordErr };
     }
     return {
       ok: true,
@@ -475,6 +617,9 @@ export function parseNearOrigin(
 
   const nearRaw = opts.near?.trim();
   if (!nearRaw) {
+    if (opts.city === "melbourne") {
+      return { ok: true, origin: MELBOURNE_ORIGIN, customOrigin: false };
+    }
     return { ok: true, origin: ICC_ORIGIN, customOrigin: false };
   }
 
@@ -484,11 +629,9 @@ export function parseNearOrigin(
   if (coordMatch) {
     const lat = Number(coordMatch[1]);
     const lng = Number(coordMatch[2]);
-    if (!isWithinSydneyBounds(lat, lng)) {
-      return {
-        ok: false,
-        error: "Coordinates must be within the Greater Sydney area."
-      };
+    const coordErr = validateCoords(lat, lng);
+    if (coordErr) {
+      return { ok: false, error: coordErr };
     }
     return {
       ok: true,
@@ -506,14 +649,49 @@ export function parseNearOrigin(
     .replace(/['"]/g, "")
     .replace(/[\s_]+/g, "-")
     .replace(/-+/g, "-");
-  const landmark = SYDNEY_LANDMARKS[slug];
-  if (landmark) {
-    const isDefaultIcc = slug === "icc" || slug === "icc-sydney";
-    return {
-      ok: true,
-      origin: landmark,
-      customOrigin: !isDefaultIcc
-    };
+
+  if (opts.city === "melbourne") {
+    const melbLandmark =
+      slug === "chinatown"
+        ? MELBOURNE_LANDMARKS["chinatown-melbourne"]
+        : MELBOURNE_LANDMARKS[slug];
+    if (melbLandmark) {
+      const isDefaultMelb =
+        slug === "melbourne" ||
+        slug === "melb" ||
+        slug === "melbourne-cbd" ||
+        slug === "flinders" ||
+        slug === "flinders-st";
+      return {
+        ok: true,
+        origin: melbLandmark,
+        customOrigin: !isDefaultMelb
+      };
+    }
+  } else {
+    const landmark = SYDNEY_LANDMARKS[slug];
+    if (landmark) {
+      const isDefaultIcc =
+        slug === "icc" || slug === "icc-sydney" || slug === "syd";
+      return {
+        ok: true,
+        origin: landmark,
+        customOrigin: !isDefaultIcc
+      };
+    }
+    if (supportsMelbourne && MELBOURNE_LANDMARKS[slug]) {
+      const isDefaultMelb =
+        slug === "melbourne" ||
+        slug === "melb" ||
+        slug === "melbourne-cbd" ||
+        slug === "flinders" ||
+        slug === "flinders-st";
+      return {
+        ok: true,
+        origin: MELBOURNE_LANDMARKS[slug],
+        customOrigin: !isDefaultMelb
+      };
+    }
   }
 
   const lower = nearRaw.toLowerCase();
@@ -533,6 +711,13 @@ export function parseNearOrigin(
         lng: matchedVenue.lng
       },
       customOrigin: true
+    };
+  }
+
+  if (opts.city === "melbourne") {
+    return {
+      ok: false,
+      error: `Unknown origin "${nearRaw}". Use a Melbourne landmark (melbourne, fitzroy, collingwood, carlton, richmond, south-yarra), a venue ID, or "lat,lng".`
     };
   }
 
@@ -771,6 +956,7 @@ function parseListParam(searchParams: URLSearchParams, key: string): string[] | 
 function extractBaseVenueParams(searchParams: URLSearchParams): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const strKeys = [
+    "city",
     "q",
     "cuisine",
     "area",
@@ -959,7 +1145,7 @@ export function toCompactVenue(
     ...(safeBookingUrl && bookingProvider
       ? { bookingProvider }
       : {}),
-    url: `${SITE_BASE_URL}/?venue=${encodeURIComponent(venue.id)}`,
+    url: `${SITE_BASE_URL}${venue.city === "melbourne" ? "/melbourne" : "/"}?venue=${encodeURIComponent(venue.id)}`,
     ...(safeGoogleMapsUrl ? { googleMapsUrl: safeGoogleMapsUrl } : {}),
     ...(safeDirectionsUrl ? { directionsUrl: safeDirectionsUrl } : {})
   };
@@ -973,7 +1159,9 @@ export function toVenueDetail(
 ): VenueDetail {
   const bench = computeBench(venue);
   const hoursMeta = getVenueHoursMeta(venue);
-  const baseCompact = toCompactVenue(venue, ICC_ORIGIN, false, now);
+  const defaultOrigin =
+    venue.city === "melbourne" ? MELBOURNE_ORIGIN : ICC_ORIGIN;
+  const baseCompact = toCompactVenue(venue, defaultOrigin, false, now);
 
   const safeCreators: VenueCreator[] = venue.creators
     .filter((c) => isSafeHttpUrl(c.url))
@@ -1032,17 +1220,19 @@ export function toVenueDetail(
 function matchesMood(
   venue: Venue,
   mood: NonNullable<VenueQueryParams["mood"]>,
-  now: Date
+  now: Date,
+  walkMinOverride?: number
 ): boolean {
+  const walkMin = walkMinOverride ?? venue.walk_min;
   if (mood === "open_close") {
-    return getSydneyOpenStatus(venue, now).isOpenNow && venue.walk_min <= 18;
+    return getSydneyOpenStatus(venue, now).isOpenNow && walkMin <= 18;
   }
   if (mood === "coffee") {
     return ["Coffee & Brunch", "Bakery & Croissants"].includes(venue.cuisine);
   }
   if (mood === "lunch") {
     return (
-      venue.walk_min <= 18 &&
+      walkMin <= 18 &&
       ![
         "Coffee & Brunch",
         "Bakery & Croissants",
@@ -1108,6 +1298,7 @@ function matchesCuisineFilter(
 
 export interface VenueQueryResult {
   meta: {
+    city?: CitySlug;
     sydneyTime: string;
     sydneyDay: string;
     origin: OriginPoint;
@@ -1136,12 +1327,25 @@ export function queryVenues(
   const originRes = parseNearOrigin(venues, {
     near: params.near,
     lat: params.lat,
-    lng: params.lng
+    lng: params.lng,
+    city: params.city
   });
   if (!originRes.ok) {
     return { ok: false, error: originRes.error };
   }
   const { origin, customOrigin } = originRes;
+  const resolvedCity: CitySlug =
+    params.city ??
+    inferCityFromOriginInput({
+      city: params.city,
+      near: params.near,
+      area: params.area,
+      lat: params.lat,
+      lng: params.lng
+    }) ??
+    (venues.length > 0 && venues.every((v) => v.city === "melbourne")
+      ? "melbourne"
+      : "sydney");
 
   const normDietary = (params.dietary ?? [])
     .map(normalizeDietaryTag)
@@ -1217,7 +1421,15 @@ export function queryVenues(
     if (params.minCitations !== undefined && v.citations < params.minCitations) {
       continue;
     }
-    if (params.mood && !matchesMood(v, params.mood, now)) {
+    if (
+      params.mood &&
+      !matchesMood(
+        v,
+        params.mood,
+        now,
+        customOrigin ? computeDistanceFromOrigin(v, origin, true).walkMin : undefined
+      )
+    ) {
       continue;
     }
 
@@ -1290,12 +1502,13 @@ export function queryVenues(
   const sliced = matches
     .slice(params.offset, params.offset + params.limit)
     .map((m) => m.compact);
-  const clock = getSydneyClock(now);
+  const clock = getCityClock(resolvedCity, now);
 
   return {
     ok: true,
     data: {
       meta: {
+        city: resolvedCity,
         sydneyTime: clock.formattedTime,
         sydneyDay: clock.dayName,
         origin,
@@ -1415,6 +1628,7 @@ export function getVenueDetail(
 
 export interface PickVenuesResult {
   meta: {
+    city?: CitySlug;
     sydneyTime: string;
     sydneyDay: string;
     origin: OriginPoint;
@@ -1513,6 +1727,7 @@ export function pickVenues(
     ok: true,
     data: {
       meta: {
+        ...(queryRes.data.meta.city ? { city: queryRes.data.meta.city } : {}),
         sydneyTime: queryRes.data.meta.sydneyTime,
         sydneyDay: queryRes.data.meta.sydneyDay,
         origin: queryRes.data.meta.origin,
@@ -2299,9 +2514,211 @@ export function getAtlasMeta(
       bookingSlots: `${SITE_BASE_URL}/api/v1/booking-slots`,
       lists: `${SITE_BASE_URL}/api/v1/lists`,
       itinerary: `${SITE_BASE_URL}/api/v1/itinerary`,
+      tableDrops: `${SITE_BASE_URL}/api/v1/table-drops`,
+      placeRequests: `${SITE_BASE_URL}/api/v1/place-requests`,
       mcpEndpoint: `${SITE_BASE_URL}/api/mcp`,
       llmsTxt: `${SITE_BASE_URL}/llms.txt`,
       skillMd: `${SITE_BASE_URL}/skill.md`
+    }
+  };
+}
+
+export interface TableDropSummary {
+  id: string;
+  displayName: string;
+  handle: string;
+  area: string;
+  lookingFor: string;
+  preferredCuisines: string[];
+  timeWindow: string;
+  groupSize: number;
+  budgetTier: "$" | "$$" | "$$$";
+  dietary: string;
+  firstTableOptIn: boolean;
+  vibeNote: string;
+  researchTrack?: string;
+  createdAt: number;
+  url?: string;
+}
+
+export interface PlaceRequestSummary {
+  id: string;
+  city: string;
+  name: string;
+  neighborhood?: string;
+  cuisine?: string;
+  price?: string;
+  requestCount: number;
+  status: "pending" | "approved" | "rejected" | "duplicate";
+  createdAt: number;
+  url?: string;
+}
+
+export const TableDropsQuerySchema = z.object({
+  city: z.enum(["sydney", "melbourne", "all"]).default("all"),
+  area: z.string().trim().max(60).optional(),
+  window: z.string().trim().max(80).optional(),
+  limit: z.number().int().min(1).max(50).default(20)
+});
+export type TableDropsQueryInput = z.input<typeof TableDropsQuerySchema>;
+
+export const PlaceRequestsQuerySchema = z.object({
+  city: z
+    .enum(["sydney", "melbourne", "tokyo", "sf", "london", "nyc", "other", "all"])
+    .default("all"),
+  status: z.enum(["pending", "approved", "all"]).default("all"),
+  limit: z.number().int().min(1).max(50).default(20)
+});
+export type PlaceRequestsQueryInput = z.input<typeof PlaceRequestsQuerySchema>;
+
+export function parseTableDropsSearchParams(searchParams: URLSearchParams) {
+  const raw: Record<string, unknown> = {};
+  for (const key of ["city", "area", "window"] as const) {
+    const val = searchParams.get(key);
+    if (val !== null && val.trim() !== "") raw[key] = val;
+  }
+  const limit = parseNumParam(searchParams.get("limit"));
+  if (limit !== undefined) raw.limit = limit;
+  return TableDropsQuerySchema.safeParse(raw);
+}
+
+export function parsePlaceRequestsSearchParams(searchParams: URLSearchParams) {
+  const raw: Record<string, unknown> = {};
+  for (const key of ["city", "status"] as const) {
+    const val = searchParams.get(key);
+    if (val !== null && val.trim() !== "") raw[key] = val;
+  }
+  const limit = parseNumParam(searchParams.get("limit"));
+  if (limit !== undefined) raw.limit = limit;
+  return PlaceRequestsQuerySchema.safeParse(raw);
+}
+
+function inferDropCity(area: string): CitySlug {
+  const low = area.toLowerCase();
+  if (
+    low.includes("melbourne") ||
+    low.includes("fitzroy") ||
+    low.includes("collingwood") ||
+    low.includes("carlton") ||
+    low.includes("richmond") ||
+    low.includes("south yarra") ||
+    low.includes("prahran") ||
+    low.includes("footscray")
+  ) {
+    return "melbourne";
+  }
+  return "sydney";
+}
+
+export function queryTableDrops(
+  drops: TableDropSummary[],
+  input: TableDropsQueryInput = {},
+  now: Date = new Date()
+) {
+  const parsed = TableDropsQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const params = parsed.data;
+  const cleanArea = params.area?.trim().toLowerCase();
+  const cleanWindow = params.window?.trim().toLowerCase();
+
+  const filtered = drops.filter((d) => {
+    const dCity = inferDropCity(d.area);
+    if (params.city !== "all" && dCity !== params.city) return false;
+    if (cleanArea && !d.area.toLowerCase().includes(cleanArea)) return false;
+    if (cleanWindow && !d.timeWindow.toLowerCase().includes(cleanWindow)) {
+      return false;
+    }
+    return true;
+  });
+
+  const sliced = filtered.slice(0, params.limit).map((d) => ({
+    ...d,
+    displayName: truncateSafe(d.displayName, 60),
+    handle: truncateSafe(d.handle, 40),
+    area: truncateSafe(d.area, 80),
+    lookingFor: truncateSafe(d.lookingFor, 100),
+    timeWindow: truncateSafe(d.timeWindow, 80),
+    vibeNote: truncateSafe(d.vibeNote || "", 200),
+    url:
+      inferDropCity(d.area) === "melbourne"
+        ? `${SITE_BASE_URL}/melbourne?tab=match`
+        : `${SITE_BASE_URL}/?tab=match`
+  }));
+
+  const clock = getCityClock(params.city === "melbourne" ? "melbourne" : "sydney", now);
+  return {
+    ok: true as const,
+    data: {
+      meta: {
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName,
+        city: params.city,
+        total: filtered.length,
+        returned: sliced.length
+      },
+      drops: sliced
+    }
+  };
+}
+
+export function queryPlaceRequests(
+  requests: PlaceRequestSummary[],
+  input: PlaceRequestsQueryInput = {},
+  now: Date = new Date()
+) {
+  const parsed = PlaceRequestsQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues.map((i) => i.message).join("; ")
+    };
+  }
+  const params = parsed.data;
+
+  const filtered = requests.filter((r) => {
+    if (r.status === "rejected" || r.status === "duplicate") return false;
+    if (params.city !== "all" && r.city !== params.city) return false;
+    if (params.status !== "all" && r.status !== params.status) return false;
+    return true;
+  });
+
+  filtered.sort(
+    (a, b) => b.requestCount - a.requestCount || b.createdAt - a.createdAt
+  );
+
+  const sliced = filtered.slice(0, params.limit).map((r) => ({
+    id: r.id,
+    city: r.city,
+    name: truncateSafe(r.name, 90),
+    ...(r.neighborhood ? { neighborhood: truncateSafe(r.neighborhood, 60) } : {}),
+    ...(r.cuisine ? { cuisine: truncateSafe(r.cuisine, 50) } : {}),
+    ...(r.price ? { price: r.price } : {}),
+    requestCount: r.requestCount,
+    status: r.status,
+    createdAt: r.createdAt,
+    url:
+      r.city === "melbourne"
+        ? `${SITE_BASE_URL}/melbourne`
+        : SITE_BASE_URL
+  }));
+
+  const clock = getCityClock(params.city === "melbourne" ? "melbourne" : "sydney", now);
+  return {
+    ok: true as const,
+    data: {
+      meta: {
+        sydneyTime: clock.formattedTime,
+        sydneyDay: clock.dayName,
+        city: params.city,
+        total: filtered.length,
+        returned: sliced.length
+      },
+      requests: sliced
     }
   };
 }
