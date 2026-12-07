@@ -8,7 +8,9 @@ import {
   resolveCatalogCuisine,
   resolveCatalogVenue
 } from "@/lib/catalog-filters";
+import { resolvePublicMeetupById } from "@/lib/agent-live";
 import { resolvePublicListForShare } from "@/lib/public-list-resolver";
+import { buildMeetupInviteUrl } from "@/lib/x-post-intent";
 import { SydneyTableShell } from "@/components/ConvexBridge";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +50,15 @@ export async function generateMetadata({
     pickParam(resolved, "list")
   );
   const tableParam = pickParam(resolved, "table")?.trim() || "";
+  const matchedMeetup = tableParam
+    ? await resolvePublicMeetupById(tableParam)
+    : null;
+  const effectiveVenue =
+    matchedVenue ||
+    (matchedMeetup?.venueId
+      ? resolveCatalogVenue(venues, matchedMeetup.venueId)
+      : undefined);
+
   const latRaw = pickParam(resolved, "lat");
   const lngRaw = pickParam(resolved, "lng");
   const latNum = latRaw ? Number(latRaw) : NaN;
@@ -61,15 +72,21 @@ export async function generateMetadata({
     lngNum <= cfg.bounds.maxLng + 0.1;
 
   const qs = new URLSearchParams();
-  if (matchedList) qs.set("list", matchedList.id);
   if (city !== "sydney") qs.set("city", city);
-  if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
-  if (matchedArea) qs.set("area", matchedArea);
-  if (matchedVenue) qs.set("venue", matchedVenue.id);
-  if (matchedCreator) qs.set("creator", matchedCreator);
-  if (hasGps) {
-    qs.set("lat", latNum.toFixed(4));
-    qs.set("lng", lngNum.toFixed(4));
+  if (matchedList) {
+    qs.set("list", matchedList.id);
+  } else if (matchedMeetup) {
+    qs.set("table", matchedMeetup.id);
+    if (effectiveVenue) qs.set("venue", effectiveVenue.id);
+  } else {
+    if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
+    if (matchedArea) qs.set("area", matchedArea);
+    if (matchedVenue) qs.set("venue", matchedVenue.id);
+    if (matchedCreator) qs.set("creator", matchedCreator);
+    if (hasGps) {
+      qs.set("lat", latNum.toFixed(4));
+      qs.set("lng", lngNum.toFixed(4));
+    }
   }
 
   const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/og-preview.png";
@@ -91,6 +108,22 @@ export async function generateMetadata({
         : ""
     } · watch clips & export to Google Maps on wheresgood.food.`;
     canonicalShareUrl = `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
+  } else if (matchedMeetup) {
+    const seatsLeft = Math.max(
+      0,
+      matchedMeetup.seatsTotal - matchedMeetup.rsvpCount
+    );
+    title = matchedMeetup.isOfficialSideEvent
+      ? `${matchedMeetup.title} | wheresgood.food`
+      : seatsLeft > 0
+        ? `${matchedMeetup.title} · ${seatsLeft} seat${seatsLeft === 1 ? "" : "s"} left | wheresgood.food`
+        : `${matchedMeetup.title} · Join Table | wheresgood.food`;
+    description = `${matchedMeetup.dateGroup} at ${matchedMeetup.timeLabel} · ${matchedMeetup.venueName} (${matchedMeetup.neighborhood}) · Hosted by ${matchedMeetup.hostName}. RSVP on wheresgood.food.`;
+    canonicalShareUrl = buildMeetupInviteUrl({
+      meetupId: matchedMeetup.id,
+      venueId: effectiveVenue?.id,
+      city
+    });
   } else if (tableParam && matchedVenue) {
     title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
     description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;

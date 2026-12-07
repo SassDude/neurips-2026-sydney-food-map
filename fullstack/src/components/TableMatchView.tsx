@@ -40,6 +40,10 @@ import {
 } from "@/lib/matching-scenarios";
 import { CuisineIcon } from "./CuisineIcon";
 import { SocialLinksBadges } from "./SocialLinksBadges";
+import {
+  buildMeetupShortUrl,
+  buildTableMatchXPostDraft
+} from "@/lib/x-post-intent";
 
 export interface TableMatchViewProps {
   city?: CitySlug;
@@ -60,7 +64,7 @@ export interface TableMatchViewProps {
   onLeaveMatch?: (profileId: string) => Promise<void> | void;
   onUpdateMatchState?: (next: TableMatchState) => Promise<void> | void;
   onOpenVenue?: (venue: Venue) => void;
-  onPublishToMeetups?: (meetup: MeetupItem) => Promise<void> | void;
+  onPublishToMeetups?: (meetup: MeetupItem) => Promise<string | void> | string | void;
   tasteProfile?: TasteProfile;
   triedMap?: Record<string, TriedEntry>;
   dislikedIds?: Set<string>;
@@ -270,6 +274,9 @@ export function TableMatchView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [icsKey, setIcsKey] = useState<string | null>(null);
   const [publishedKeys, setPublishedKeys] = useState<Record<string, boolean>>({});
+  const [publishedMeetupIds, setPublishedMeetupIds] = useState<
+    Record<string, string>
+  >({});
 
   const effectiveHandle =
     userHandle ||
@@ -591,8 +598,16 @@ export function TableMatchView({
   const handlePublishMeetup = async (table: MatchedTable) => {
     if (!onPublishToMeetups) return;
     const meetup = buildMeetupFromTable(table);
-    await onPublishToMeetups(meetup);
+    const createdId = await onPublishToMeetups(meetup);
+    const resolvedId =
+      typeof createdId === "string" && createdId.trim()
+        ? createdId.trim()
+        : meetup.id;
     setPublishedKeys((prev) => ({ ...prev, [table.matchKey]: true }));
+    setPublishedMeetupIds((prev) => ({
+      ...prev,
+      [table.matchKey]: resolvedId
+    }));
   };
 
   const firstTableClockAnchor =
@@ -1795,6 +1810,64 @@ export function TableMatchView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {!sandboxActive && (() => {
+                          const origin =
+                            typeof window !== "undefined"
+                              ? window.location.origin
+                              : "https://wheresgood.food";
+                          const publishedId = publishedMeetupIds[table.matchKey];
+                          const xInviteUrl = publishedId
+                            ? buildMeetupShortUrl({
+                                meetupId: publishedId,
+                                city,
+                                origin
+                              })
+                            : `${origin}/?tab=match${city && city !== "sydney" ? `&city=${city}` : ""}`;
+                          const xDraft = buildTableMatchXPostDraft({
+                            timeWindow: table.timeWindow,
+                            area: table.consensusArea,
+                            openSeats: table.openSeats,
+                            targetSeats: table.targetSeats,
+                            cuisines: table.sharedCuisines,
+                            revealedVenueName: table.isRevealed
+                              ? table.selectedVenue?.venue.name
+                              : undefined,
+                            firstTableEligible: table.firstTableApplied,
+                            city,
+                            inviteUrl: xInviteUrl
+                          });
+                          return (
+                            <>
+                              <a
+                                href={xDraft.intentUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-ink bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-black"
+                              >
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  className="h-3 w-3 fill-current shrink-0"
+                                >
+                                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                                </svg>
+                                <span>
+                                  {table.openSeats > 0
+                                    ? "Find Diners on X"
+                                    : "Post on X"}
+                                </span>
+                              </a>
+                              <a
+                                href={xDraft.blueskyIntentUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 hover:border-sky-500"
+                              >
+                                <span>Bluesky</span>
+                              </a>
+                            </>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() => handleDownloadIcs(table)}
