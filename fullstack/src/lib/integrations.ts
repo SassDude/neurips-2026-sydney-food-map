@@ -387,9 +387,31 @@ export function buildFoursquareUrl(name: string, directId?: string): string {
   return `https://foursquare.com/explore?near=Sydney%2C%20NSW&q=${encodeURIComponent(cleanName)}`;
 }
 
-export function buildBroadsheetSydneyUrl(name: string): string {
+export const WORLDS_101_BEST_BURGERS_URL =
+  "https://www.worlds101best.com/burgers/our-list";
+export const BURGERDUDES_BEST_BURGERS_URL =
+  "https://www.theworldsbestburgers.com/";
+
+function resolveEditorialCitySlug(city?: string): "sydney" | "melbourne" {
+  return String(city || "").trim().toLowerCase() === "melbourne"
+    ? "melbourne"
+    : "sydney";
+}
+
+export function buildBroadsheetUrl(
+  name: string,
+  city?: string,
+  directUrl?: string
+): string {
+  const validDirect = isAllowedHttpsHost(directUrl, ["broadsheet.com.au"]);
+  if (validDirect) return validDirect;
   const cleanName = name.split("(")[0].trim();
-  return `https://www.broadsheet.com.au/sydney/search?q=${encodeURIComponent(cleanName)}`;
+  const citySlug = resolveEditorialCitySlug(city);
+  return `https://www.broadsheet.com.au/${citySlug}/search?q=${encodeURIComponent(cleanName)}`;
+}
+
+export function buildBroadsheetSydneyUrl(name: string): string {
+  return buildBroadsheetUrl(name, "sydney");
 }
 
 export function buildGoodFoodUrl(name: string): string {
@@ -397,14 +419,36 @@ export function buildGoodFoodUrl(name: string): string {
   return `https://www.goodfood.com.au/search?text=${encodeURIComponent(cleanName)}`;
 }
 
-export function buildTimeOutSydneyUrl(name: string): string {
+export function buildTimeOutUrl(name: string, city?: string): string {
   const cleanName = name.split("(")[0].trim();
-  return `https://www.timeout.com/sydney/search?q=${encodeURIComponent(cleanName)}`;
+  const citySlug = resolveEditorialCitySlug(city);
+  return `https://www.timeout.com/${citySlug}/search?q=${encodeURIComponent(cleanName)}`;
 }
 
-export function buildConcretePlaygroundUrl(name: string): string {
+export function buildTimeOutSydneyUrl(name: string): string {
+  return buildTimeOutUrl(name, "sydney");
+}
+
+export function buildConcretePlaygroundUrl(name: string, city?: string): string {
   const cleanName = name.split("(")[0].trim();
-  return `https://concreteplayground.com/sydney/search?q=${encodeURIComponent(cleanName)}`;
+  const citySlug = resolveEditorialCitySlug(city);
+  return `https://concreteplayground.com/${citySlug}?s=${encodeURIComponent(cleanName)}`;
+}
+
+export function buildGourmetTravellerUrl(name: string): string {
+  const cleanName = name.split("(")[0].trim();
+  return `https://www.gourmettraveller.com.au/?s=${encodeURIComponent(cleanName)}`;
+}
+
+export function buildUrbanListUrl(name: string, city?: string): string {
+  const cleanName = name.split("(")[0].trim();
+  const citySlug = resolveEditorialCitySlug(city);
+  return `https://www.theurbanlist.com/${citySlug}/search?q=${encodeURIComponent(cleanName)}`;
+}
+
+export function buildSitchuUrl(name: string): string {
+  const cleanName = name.split("(")[0].trim();
+  return `https://sitchu.com.au/?s=${encodeURIComponent(cleanName)}`;
 }
 
 export function buildUberEatsAuUrl(name: string): string {
@@ -443,6 +487,8 @@ export function buildAllVenuePlatformUrls(v: {
   address: string;
   lat: number;
   lng: number;
+  city?: string;
+  broadsheet_url?: string;
   yelp_alias?: string;
   opentable_rid?: string;
   opentable_slug?: string;
@@ -462,10 +508,15 @@ export function buildAllVenuePlatformUrls(v: {
     ),
     foursquare_search: buildFoursquareUrl(v.name, v.foursquare_id),
     resy_search: buildResyUrl(v),
-    broadsheet_search: buildBroadsheetSydneyUrl(v.name),
+    broadsheet_search: buildBroadsheetUrl(v.name, v.city, v.broadsheet_url),
     goodfood_search: buildGoodFoodUrl(v.name),
-    timeout_search: buildTimeOutSydneyUrl(v.name),
-    concrete_playground_search: buildConcretePlaygroundUrl(v.name),
+    timeout_search: buildTimeOutUrl(v.name, v.city),
+    concrete_playground_search: buildConcretePlaygroundUrl(v.name, v.city),
+    gourmet_traveller_search: buildGourmetTravellerUrl(v.name),
+    urban_list_search: buildUrbanListUrl(v.name, v.city),
+    sitchu_search: buildSitchuUrl(v.name),
+    worlds_best_burgers_url: WORLDS_101_BEST_BURGERS_URL,
+    burgerdudes_url: BURGERDUDES_BEST_BURGERS_URL,
     ubereats_search: buildUberEatsAuUrl(v.name),
     doordash_search: buildDoorDashAuUrl(v.name),
     uber_ride: buildUberRideUrl(v.lat, v.lng, v.name, v.address),

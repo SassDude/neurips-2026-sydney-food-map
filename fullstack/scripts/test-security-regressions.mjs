@@ -55,6 +55,7 @@ import {
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
+  isSafeEditorialUrl,
   isSafeProviderUrl,
   isSafeReviewPhotoUrl,
   isSafeSnapshotImageUrl,
@@ -110,14 +111,19 @@ import {
 } from "../src/lib/visit-prompts.ts";
 import {
   buildBroadsheetSydneyUrl,
+  buildBroadsheetUrl,
+  buildConcretePlaygroundUrl,
   buildDoorDashAuUrl,
   buildFoursquareUrl,
+  buildGourmetTravellerUrl,
   buildOpenTableUrl,
   buildResyUrl,
   buildSevenRoomsBookingUrl,
+  buildSitchuUrl,
   buildTripAdvisorAuUrl,
   buildUberEatsAuUrl,
   buildUberRideUrl,
+  buildUrbanListUrl,
   buildYelpAuUrl,
   buildZomatoUrl,
   formatOpenTableDateTime,
@@ -9041,4 +9047,118 @@ test("groupTweetFormat.ts, groupTweets.ts, groupTweetActions.ts, and meetups.ts 
   );
   assert.ok(enqueueMatch, "meetups.ts must call enqueueGroupTweetForUser");
   assert.doesNotMatch(enqueueMatch[0], /guestNote/);
+});
+
+test("editorial outlet allowlist, city-aware guide builders, community URLs & synced editorial_refs hold", () => {
+  for (const goodUrl of [
+    "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+    "https://www.goodfood.com.au/search?text=Saint%20Peter",
+    "https://www.smh.com.au/goodfood/sydney-eating-out",
+    "https://www.theage.com.au/goodfood/melbourne-eating-out",
+    "https://www.timeout.com/melbourne/search?q=Easey%27s",
+    "https://concreteplayground.com/melbourne?s=Easey%27s",
+    "https://www.gourmettraveller.com.au/?s=Bistecca",
+    "https://www.theurbanlist.com/sydney/search?q=The%20Gidley",
+    "https://sitchu.com.au/?s=Single%20O",
+    "https://www.worlds101best.com/burgers/our-list",
+    "https://www.theworldsbestburgers.com/",
+    "https://www.burgerdudes.se/australia/sydney/the-gidley/",
+    "https://www.theworlds50best.com/list/1-50",
+    "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/"
+  ]) {
+    assert.equal(isSafeEditorialUrl(goodUrl), true, `Expected safe editorial URL: ${goodUrl}`);
+  }
+
+  for (const badUrl of [
+    "http://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+    "javascript:alert(1)",
+    "https://evil.example/broadsheet",
+    "https://user:pass@www.broadsheet.com.au/sydney",
+    "https://broadsheet.com.au.evil.example/x"
+  ]) {
+    assert.equal(isSafeEditorialUrl(badUrl), false, `Expected rejected editorial URL: ${badUrl}`);
+  }
+
+  assert.equal(
+    buildBroadsheetUrl("Bar Margaux", "melbourne"),
+    "https://www.broadsheet.com.au/melbourne/search?q=Bar%20Margaux"
+  );
+  assert.equal(
+    buildConcretePlaygroundUrl("Easey's", "melbourne"),
+    "https://concreteplayground.com/melbourne?s=Easey's"
+  );
+  assert.equal(
+    buildGourmetTravellerUrl("Bistecca"),
+    "https://www.gourmettraveller.com.au/?s=Bistecca"
+  );
+  assert.equal(
+    buildUrbanListUrl("The Gidley", "sydney"),
+    "https://www.theurbanlist.com/sydney/search?q=The%20Gidley"
+  );
+  assert.equal(
+    buildSitchuUrl("Single O"),
+    "https://sitchu.com.au/?s=Single%20O"
+  );
+
+  for (const goodCommunityUrl of [
+    "https://www.worlds101best.com/burgers/our-list",
+    "https://www.theworldsbestburgers.com/",
+    "https://www.burgerdudes.se/australia/sydney/the-gidley/",
+    "https://www.gourmettraveller.com.au/",
+    "https://www.theurbanlist.com/sydney",
+    "https://sitchu.com.au/"
+  ]) {
+    assert.ok(
+      sanitizeCommunitySourceUrl(goodCommunityUrl),
+      `Expected allowlisted community source URL: ${goodCommunityUrl}`
+    );
+  }
+  assert.equal(sanitizeCommunitySourceUrl("https://evil.example/burgers"), undefined);
+
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const sydneyMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "venues_master.json"), "utf8")
+  );
+  const sydneyEnriched = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "enriched_media_and_events.json"), "utf8")
+  );
+  const melbMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "melbourne_venues_master.json"), "utf8")
+  );
+  const melbEnriched = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "melbourne_enriched_media.json"), "utf8")
+  );
+
+  const sydneyIds = new Set(sydneyMaster.venues.map((v) => v.id));
+  const melbIds = new Set(melbMaster.venues.map((v) => v.id));
+
+  for (const vid of [
+    "wine-bar-at-the-international",
+    "the-gidley",
+    "restaurant-hubert",
+    "clam-bar",
+    "saint-peter",
+    "belles-hot-chicken-barangaroo"
+  ]) {
+    assert.equal(sydneyIds.has(vid), true, `Missing Sydney venue ${vid}`);
+    const refs = sydneyEnriched.venues[vid]?.editorial_refs ?? [];
+    assert.ok(refs.length > 0, `Expected non-empty editorial_refs for Sydney venue ${vid}`);
+    for (const ref of refs) {
+      assert.equal(isSafeEditorialUrl(ref.url), true, `Unsafe ref URL on ${vid}: ${ref.url}`);
+    }
+  }
+
+  for (const vid of [
+    "easeys-collingwood",
+    "bar-margaux",
+    "juanita-peaches",
+    "caretakers-cottage"
+  ]) {
+    assert.equal(melbIds.has(vid), true, `Missing Melbourne venue ${vid}`);
+    const refs = melbEnriched.venues[vid]?.editorial_refs ?? [];
+    assert.ok(refs.length > 0, `Expected non-empty editorial_refs for Melbourne venue ${vid}`);
+    for (const ref of refs) {
+      assert.equal(isSafeEditorialUrl(ref.url), true, `Unsafe ref URL on ${vid}: ${ref.url}`);
+    }
+  }
 });

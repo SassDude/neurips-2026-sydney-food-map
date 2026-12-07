@@ -1182,7 +1182,19 @@ const COMMUNITY_SOURCE_ALLOWLIST = new Set([
   "broadsheet.com.au",
   "timeout.com",
   "concreteplayground.com",
-  "goodfood.com.au"
+  "goodfood.com.au",
+  "gourmettraveller.com.au",
+  "theurbanlist.com",
+  "sitchu.com.au",
+  "worlds101best.com",
+  "worldbeststeaks.com",
+  "theworldsbestburgers.com",
+  "burgerdudes.se",
+  "theworlds100bestcoffeeshops.com",
+  "theworlds50best.com",
+  "the50.com",
+  "smh.com.au",
+  "theage.com.au"
 ]);
 
 const LIST_PLACE_SOURCE_ALLOWLIST = new Set([
@@ -1406,6 +1418,14 @@ export const KNOWN_SEED_LISTS: Record<
   },
   "seed-melb-fitzroy-crawl": {
     title: "Fitzroy & Collingwood Morning-to-Midnight Crawl",
+    spotCount: 5
+  },
+  "seed-sydney-worlds-best-burgers": {
+    title: "World's Best Burgers · Sydney & Broadsheet Icons",
+    spotCount: 6
+  },
+  "seed-melb-worlds-best-burgers": {
+    title: "World's Best Burgers · Melbourne & Broadsheet Picks",
     spotCount: 5
   }
 };

@@ -63,6 +63,15 @@ export function VenueCard({
     venue.tiktok_videos.length +
     venue.instagram_reels.length;
   const primaryOffer = venue.ownerOffers?.[0];
+  const primaryEditorial =
+    venue.editorial_refs?.find((r) => r.kind === "ranking") ||
+    venue.editorial_refs?.find((r) => r.kind === "hat") ||
+    venue.editorial_refs?.find((r) => r.kind === "review" || r.kind === "guide");
+  const hasEditorialAward =
+    venue.sources.includes("worlds_best_burgers") ||
+    venue.sources.includes("awards");
+  const hasBroadsheet = venue.sources.includes("broadsheet");
+  const hasEditorial = venue.sources.includes("editorial");
 
   const photoBadge = isClosedPerm ? (
     <span className="rounded-full bg-closed-soft border border-closed-border px-2 py-0.5 text-[10px] font-bold text-closed-ink">
@@ -255,6 +264,24 @@ export function VenueCard({
               {videoCount} video{videoCount > 1 ? "s" : ""}
             </span>
           )}
+          {!isClosedPerm && primaryEditorial && (
+            <span
+              className={`rounded-md px-1.5 py-0.5 font-semibold border truncate max-w-[180px] ${
+                primaryEditorial.kind === "ranking"
+                  ? "bg-honey-soft border-honey-border text-honey-ink"
+                  : primaryEditorial.kind === "hat"
+                    ? "bg-ink text-white border-ink"
+                    : "bg-subtle border-line text-ink"
+              }`}
+              title={primaryEditorial.title}
+            >
+              {primaryEditorial.kind === "ranking"
+                ? `🏆 ${primaryEditorial.badge}`
+                : primaryEditorial.kind === "hat"
+                  ? `🎩 ${primaryEditorial.badge}`
+                  : primaryEditorial.badge}
+            </span>
+          )}
           {!isClosedPerm && venue.booking_mode === "embedded" && (
             <span className="rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-semibold text-matcha-ink">
               Book in-app
@@ -422,6 +449,30 @@ export function VenueCard({
           {(venue.sources.includes("instagram") || venue.instagram_handle) && (
             <span className="rounded bg-accent-soft border border-accent/25 px-1.5 py-0.5 text-accent-ink">
               IG
+            </span>
+          )}
+          {hasBroadsheet && (
+            <span
+              className="rounded bg-subtle border border-line px-1.5 py-0.5 text-ink"
+              title="Featured on Broadsheet"
+            >
+              BS
+            </span>
+          )}
+          {hasEditorialAward && (
+            <span
+              className="rounded bg-honey-soft border border-honey-border px-1.5 py-0.5 text-honey-ink"
+              title="Global Rankings / Chef Hats"
+            >
+              🏆
+            </span>
+          )}
+          {hasEditorial && !hasBroadsheet && !hasEditorialAward && (
+            <span
+              className="rounded bg-subtle border border-line px-1.5 py-0.5 text-ink"
+              title="Press & Food Guide Coverage"
+            >
+              PRESS
             </span>
           )}
         </div>

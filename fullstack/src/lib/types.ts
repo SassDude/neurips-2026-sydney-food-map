@@ -276,6 +276,33 @@ export interface OsmVenueAttributes {
   lastFetchedAt?: string;
 }
 
+export type EditorialOutletSlug =
+  | "broadsheet"
+  | "goodfood"
+  | "timeout"
+  | "concrete_playground"
+  | "gourmet_traveller"
+  | "urban_list"
+  | "sitchu"
+  | "worlds_best_burgers"
+  | "burgerdudes"
+  | "worlds_best_steaks"
+  | "worlds_best_coffee"
+  | "worlds_50_best"
+  | "editorial";
+
+export interface VenueEditorialRef {
+  outlet: string;
+  slug: EditorialOutletSlug;
+  kind: "ranking" | "hat" | "review" | "guide";
+  badge: string;
+  title: string;
+  quote?: string;
+  url: string;
+  rank?: number;
+  year?: number;
+}
+
 export interface VenueReviewSnippet {
   source:
     | "google"
@@ -287,7 +314,20 @@ export interface VenueReviewSnippet {
     | "zomato"
     | "foursquare"
     | "tripadvisor"
-    | "opentable";
+    | "opentable"
+    | "broadsheet"
+    | "goodfood"
+    | "timeout"
+    | "concrete_playground"
+    | "gourmet_traveller"
+    | "urban_list"
+    | "sitchu"
+    | "worlds_best_burgers"
+    | "burgerdudes"
+    | "worlds_best_steaks"
+    | "worlds_best_coffee"
+    | "worlds_50_best"
+    | "editorial";
   author: string;
   handle?: string;
   rating?: number;
@@ -385,6 +425,7 @@ export interface Venue {
   instagram_reels: VenueInstagramReel[];
   youtube_videos: VenueYouTubeVideo[];
   featured_reviews: VenueReviewSnippet[];
+  editorial_refs?: VenueEditorialRef[];
   urls: {
     google_maps_exact: string;
     directions_from_here: string;
@@ -403,6 +444,11 @@ export interface Venue {
     goodfood_search: string;
     timeout_search: string;
     concrete_playground_search: string;
+    gourmet_traveller_search?: string;
+    urban_list_search?: string;
+    sitchu_search?: string;
+    worlds_best_burgers_url?: string;
+    burgerdudes_url?: string;
     ubereats_search: string;
     doordash_search: string;
     uber_ride: string;

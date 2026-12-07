@@ -398,7 +398,8 @@ function customPlaceToVenue(
         neighborhood: resolvedNeighborhood,
         address: resolvedAddress,
         lat,
-        lng
+        lng,
+        city
       }),
       google_maps_exact: googleMapsUrl,
       directions_from_here: buildDirectDirectionsUrl(
@@ -827,7 +828,8 @@ export function SydneyTableApp({
               neighborhood: c.neighborhood,
               address: c.address,
               lat: c.lat,
-              lng: c.lng
+              lng: c.lng,
+              city: activeCity
             }),
             google_maps_exact: buildExactGoogleMapsUrl(
               c.lat,
@@ -4023,7 +4025,10 @@ export function SydneyTableApp({
         if (km > filters.maxDistanceKm) return false;
       }
       if (q) {
-        const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips} ${v.pros.join(" ")} ${v.handles.map((h) => h.handle).join(" ")}`.toLowerCase();
+        const edText = (v.editorial_refs || [])
+          .map((r) => `${r.outlet} ${r.badge} ${r.title} ${r.quote || ""}`)
+          .join(" ");
+        const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips} ${v.pros.join(" ")} ${v.handles.map((h) => h.handle).join(" ")} ${edText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;

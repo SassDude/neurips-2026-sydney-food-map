@@ -117,6 +117,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/f7-qyjiq8KU",
           "thumbnailUrl": "https://i.ytimg.com/vi/f7-qyjiq8KU/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Lune Croissanterie | Bakery | Fitzroy",
+          "url": "https://www.broadsheet.com.au/melbourne/fitzroy/cafes/lune-croissanterie"
+        }
       ]
     },
     "patricia-coffee": {
@@ -224,6 +234,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/xgd1JhO3pFQ",
           "thumbnailUrl": "https://i.ytimg.com/vi/xgd1JhO3pFQ/hqdefault.jpg",
           "isShort": true
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Patricia | Cafe | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/cafes/patricia"
         }
       ]
     },
@@ -461,7 +481,46 @@
       "booking_url": "https://www.sevenrooms.com/explore/gimlet/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "gimlet",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/gimlet/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/gimlet/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#62 World's Best Steaks 2026",
+          "title": "Gimlet at Cavendish House — No. 62 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Andrew McConnell's grand Flinders Lane dining room ranked No. 62 in the World's 101 Best Steak Restaurants 2026.",
+          "rank": 62,
+          "year": 2026
+        },
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Gimlet at Cavendish House — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Gimlet%20at%20Cavendish%20House",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Gimlet, a Sharp Fine Diner With Euro Dishes and Old-World Charm",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/gimlet"
+        },
+        {
+          "outlet": "Gourmet Traveller",
+          "slug": "gourmet_traveller",
+          "kind": "review",
+          "badge": "Gourmet Traveller",
+          "title": "Gourmet Traveller — Gimlet Melbourne",
+          "url": "https://www.gourmettraveller.com.au/?s=Gimlet%20at%20Cavendish%20House",
+          "year": 2026
+        }
+      ]
     },
     "soi-38": {
       "instagram_handle": "soi38melbourne",
@@ -591,6 +650,16 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/fi4YeUrkAKs/hqdefault.jpg",
           "isShort": true
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Soi 38, a Beloved Thai Street Food Spot in Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/soi-38"
+        }
       ]
     },
     "supernormal-melbourne": {
@@ -704,7 +773,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/supernormalaustralia/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "supernormalaustralia",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/supernormalaustralia/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/supernormalaustralia/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Supernormal — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Supernormal",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Supernormal | Flinders Lane",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/supernormal"
+        }
+      ]
     },
     "embla-melbourne": {
       "instagram_handle": "embla_melbourne",
@@ -802,7 +890,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/emblamelbourne/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "emblamelbourne",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/emblamelbourne/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/emblamelbourne/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Embla — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Embla",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Embla | Wine Bar | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/embla"
+        }
+      ]
     },
     "higher-ground": {
       "instagram_handle": "highergroundmelbourne",
@@ -1025,6 +1132,27 @@
           "url": "https://www.youtube.com/watch?v=jEsrrTAfcoQ",
           "embedUrl": "https://www.youtube-nocookie.com/embed/jEsrrTAfcoQ",
           "thumbnailUrl": "https://i.ytimg.com/vi/jEsrrTAfcoQ/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#14 APAC Coffee Shop",
+          "title": "Proud Mary — No. 14 on World's 100 Best Coffee Shops (Asia-Pacific)",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Highest-ranking Melbourne cafe on the World's 100 Best Coffee Shops APAC list.",
+          "rank": 14,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Proud Mary — Broadsheet Melbourne Coverage",
+          "url": "https://www.broadsheet.com.au/melbourne/search?q=Proud%20Mary"
         }
       ]
     },
@@ -1273,6 +1401,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/KZAB_Qlhr9A",
           "thumbnailUrl": "https://i.ytimg.com/vi/KZAB_Qlhr9A/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Market Lane Coffee | Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/city/cafes/market-lane-coffee"
+        }
       ]
     },
     "auction-rooms": {
@@ -1379,6 +1517,16 @@
           "url": "https://www.youtube.com/watch?v=Zd0_QOpCUMo",
           "embedUrl": "https://www.youtube-nocookie.com/embed/Zd0_QOpCUMo",
           "thumbnailUrl": "https://i.ytimg.com/vi/Zd0_QOpCUMo/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Auction Rooms | Cafe | North Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/north-melbourne/cafes/auction-rooms"
         }
       ]
     },
@@ -1714,6 +1862,16 @@
           "url": "https://www.youtube.com/watch?v=XhSZz5otSWk",
           "embedUrl": "https://www.youtube-nocookie.com/embed/XhSZz5otSWk",
           "thumbnailUrl": "https://i.ytimg.com/vi/XhSZz5otSWk/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Brother Baba Budan | Cafe | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/cafes/brother-baba-budan"
         }
       ]
     },
@@ -2437,6 +2595,16 @@
           "url": "https://www.youtube.com/watch?v=5fyf-r4qL_I",
           "embedUrl": "https://www.youtube-nocookie.com/embed/5fyf-r4qL_I",
           "thumbnailUrl": "https://i.ytimg.com/vi/5fyf-r4qL_I/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Baker Bleu Cremorne, the Cult Bread Shop's Biggest Spot Yet",
+          "url": "https://www.broadsheet.com.au/melbourne/cremorne/shops/baker-bleu-cremorne"
         }
       ]
     },
@@ -3206,7 +3374,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/tipo00/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "tipo00",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/tipo00/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/tipo00/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Tipo 00 — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Tipo%2000",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Tipo 00 | Italian Restaurant",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/tipo-00"
+        }
+      ]
     },
     "di-stasio-citta": {
       "instagram_handle": "distasio",
@@ -3324,7 +3511,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/distasiocitta/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "distasiocitta",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/distasiocitta/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/distasiocitta/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Di Stasio Città — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Di%20Stasio%20Citt%C3%A0",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Di Stasio Citta | Italian Restaurant | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/di-stasio-citta"
+        }
+      ]
     },
     "di-stasio-carlton": {
       "instagram_handle": "distasio",
@@ -3457,7 +3663,26 @@
       ],
       "booking_mode": "external",
       "booking_provider": "First Table",
-      "booking_url": "https://www.firsttable.com.au/melbourne/carlton/di-stasio-carlton"
+      "booking_url": "https://www.firsttable.com.au/melbourne/carlton/di-stasio-carlton",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Di Stasio Carlton — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Di%20Stasio%20Carlton",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Cafe Di Stasio | Carlton",
+          "url": "https://www.broadsheet.com.au/melbourne/carlton/restaurants/cafe-di-stasio"
+        }
+      ]
     },
     "pellegrinis-espresso": {
       "instagram_handle": null,
@@ -3661,7 +3886,27 @@
       "booking_mode": "walk_in",
       "booking_provider": null,
       "booking_url": null,
-      "booking_note": "Permanently closed (March 2025)."
+      "booking_note": "Permanently closed (March 2025).",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Bar Margaux | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/bar-margaux"
+        },
+        {
+          "outlet": "Gourmet Traveller",
+          "slug": "gourmet_traveller",
+          "kind": "review",
+          "badge": "Gourmet Traveller",
+          "title": "Gourmet Traveller — Bar Margaux Melbourne",
+          "url": "https://www.gourmettraveller.com.au/?s=Bar%20Margaux",
+          "quote": "Late-night subterranean French brasserie famed for its M.G.X. cheeseburger & martinis.",
+          "year": 2026
+        }
+      ]
     },
     "maison-batard": {
       "instagram_handle": "maisonbatardmelbourne",
@@ -3797,7 +4042,17 @@
       "booking_embed_type": "opentable",
       "booking_embed_id": "279641",
       "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=279641&type=standard&theme=standard&lang=en-AU&iframe=true",
-      "opentable_rid": "279641"
+      "opentable_rid": "279641",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Maison Batard, a Love-Letter to France by Chris Lucas",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/maison-batard"
+        }
+      ]
     },
     "smith-st-bistrot": {
       "instagram_handle": "smithstbistrot",
@@ -3916,7 +4171,17 @@
       "booking_url": "https://www.sevenrooms.com/explore/smithstbistrot/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "smithstbistrot",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/smithstbistrot/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/smithstbistrot/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Smith St Bistrot | Collingwood",
+          "url": "https://www.broadsheet.com.au/melbourne/collingwood/restaurants/smith-st-bistrot"
+        }
+      ]
     },
     "bistro-x-fitzroy": {
       "instagram_handle": "thestandardx",
@@ -4382,7 +4647,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/marionaustralia/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "marionaustralia",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/marionaustralia/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/marionaustralia/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Marion Wine Bar — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Marion%20Wine%20Bar",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Marion, a Sophisticated Fitzroy Wine Bar by Andrew McConnell",
+          "url": "https://www.broadsheet.com.au/melbourne/fitzroy/bars/marion"
+        }
+      ]
     },
     "bar-liberty": {
       "instagram_handle": "bar_liberty",
@@ -4468,7 +4752,26 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Resy",
-      "booking_url": "https://www.barliberty.com/"
+      "booking_url": "https://www.barliberty.com/",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Bar Liberty — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Bar%20Liberty",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Bar Liberty | Wine Bar | Fitzroy",
+          "url": "https://www.broadsheet.com.au/melbourne/fitzroy/bars/bar-liberty"
+        }
+      ]
     },
     "siglo-bar": {
       "instagram_handle": "siglobar",
@@ -4569,6 +4872,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/kPzABG5KMj8",
           "thumbnailUrl": "https://i.ytimg.com/vi/kPzABG5KMj8/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Siglo, a Charming European Rooftop and Cocktail Bar in Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/city/bars/siglo"
+        }
       ]
     },
     "eau-de-vie-melbourne": {
@@ -4659,7 +4972,17 @@
       "booking_url": "https://www.sevenrooms.com/explore/eaudevie/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "eaudevie",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/eaudevie/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/eaudevie/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Eau De Vie | Melbourne CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/bars/eau-de-vie"
+        }
+      ]
     },
     "caretakers-cottage": {
       "instagram_handle": "caretakers.cottage",
@@ -4774,6 +5097,27 @@
           "url": "https://www.youtube.com/watch?v=5Mnt-VKndqM",
           "embedUrl": "https://www.youtube-nocookie.com/embed/5Mnt-VKndqM",
           "thumbnailUrl": "https://i.ytimg.com/vi/5Mnt-VKndqM/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "The World's 50 Best Bars",
+          "slug": "worlds_50_best",
+          "kind": "ranking",
+          "badge": "#45 World's 50 Best Bars 2026",
+          "title": "Caretaker's Cottage — No. 45 on The World's 50 Best Bars 2026 & Best Bar in Australasia",
+          "url": "https://www.theworlds50best.com/bars/list/1-50",
+          "quote": "Tiny heritage bluestone cottage bar behind Wesley Place known for freezer martinis, Guinness & vinyl.",
+          "rank": 45,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Caretaker's Cottage, One of the World's 50 Best Bars",
+          "url": "https://www.broadsheet.com.au/melbourne/city/bars/caretakers-cottage"
         }
       ]
     },
@@ -5045,7 +5389,26 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Bar Lourinhã",
-      "booking_url": "https://www.barlourinha.com.au/"
+      "booking_url": "https://www.barlourinha.com.au/",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Bar Lourinhã — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Bar%20Lourinh%C3%A3",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Bar Lourinha | Bar | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/bars/bar-lourinha"
+        }
+      ]
     },
     "jimmy-watsons": {
       "instagram_handle": "jimmywatsons",
@@ -5269,7 +5632,17 @@
       "booking_url": "https://www.sevenrooms.com/explore/rockpoolmelbourne/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "rockpoolmelbourne",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/rockpoolmelbourne/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/rockpoolmelbourne/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Rockpool Bar & Grill | Southbank",
+          "url": "https://www.broadsheet.com.au/melbourne/southbank/restaurants/rockpool-bar-and-grill"
+        }
+      ]
     },
     "grill-americano": {
       "instagram_handle": "grillamericano",
@@ -5401,7 +5774,28 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Grill Americano",
-      "booking_url": "https://grillamericano.com/reservations/"
+      "booking_url": "https://grillamericano.com/reservations/",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#95 World's Best Steaks 2026",
+          "title": "Grill Americano — No. 95 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Flinders Lane wood-fired Italian steakhouse ranked No. 95 in the World's 101 Best Steak Restaurants 2026.",
+          "rank": 95,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Grill Americano, a Glamorous Italian-American Steakhouse in Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/grill-americano"
+        }
+      ]
     },
     "cutler-and-co": {
       "instagram_handle": "cutlerandco",
@@ -5529,7 +5923,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/cutlerandcoaustralia/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "cutlerandcoaustralia",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/cutlerandcoaustralia/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/cutlerandcoaustralia/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Cutler & Co. — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Cutler%20%26%20Co.",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Cutler, Andrew McConnell's Flagship Fitzroy Diner",
+          "url": "https://www.broadsheet.com.au/melbourne/fitzroy/restaurants/cutler"
+        }
+      ]
     },
     "entrecote-prahran": {
       "instagram_handle": "entrecotemelbourne",
@@ -6032,7 +6445,17 @@
       "booking_url": "https://www.sevenrooms.com/explore/chinchin/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "chinchin",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/chinchin/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/chinchin/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Chin Chin | Flinders Lane",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/chin-chin"
+        }
+      ]
     },
     "sunda-melbourne": {
       "instagram_handle": "sundadining",
@@ -6148,7 +6571,26 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Sunda",
-      "booking_url": "https://sunda.com.au/"
+      "booking_url": "https://sunda.com.au/",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Sunda — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Sunda",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Sunda, A CBD Diner Taking Cues From Indonesia, Malaysia and Singapore",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/sunda"
+        }
+      ]
     },
     "askal-melbourne": {
       "instagram_handle": "askalmelbourne",
@@ -7270,7 +7712,17 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Kisumé",
-      "booking_url": "https://www.kisume.com.au/"
+      "booking_url": "https://www.kisume.com.au/",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Kisume | Japanese Restaurant | Flinders Lane",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/kisume"
+        }
+      ]
     },
     "kushiro-fitzroy": {
       "instagram_handle": "kushirofitzroy",
@@ -7723,7 +8175,26 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Flower Drum",
-      "booking_url": "https://flowerdrum.melbourne/"
+      "booking_url": "https://flowerdrum.melbourne/",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Flower Drum — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Flower%20Drum",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Flower Drum | CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/flower-drum"
+        }
+      ]
     },
     "lee-ho-fook": {
       "instagram_handle": "leehofookmelb",
@@ -7848,7 +8319,26 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Lee Ho Fook",
-      "booking_url": "https://www.leehofook.com.au/"
+      "booking_url": "https://www.leehofook.com.au/",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Lee Ho Fook — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Lee%20Ho%20Fook",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Lee Ho Fook, Victor Liong's Outstanding Chinese Restaurant in Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/lee-ho-fook"
+        }
+      ]
     },
     "dainty-sichuan": {
       "instagram_handle": "daintysichuan",
@@ -8589,6 +9079,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/ci0nr1IDiQo",
           "thumbnailUrl": "https://i.ytimg.com/vi/ci0nr1IDiQo/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Hector's Deli | Sandwich Shop | Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/south-melbourne/cafes/hectors-deli"
+        }
       ]
     },
     "smith-and-deli": {
@@ -8695,6 +9195,16 @@
           "url": "https://www.youtube.com/watch?v=196Nb6Bbq3Q",
           "embedUrl": "https://www.youtube-nocookie.com/embed/196Nb6Bbq3Q",
           "thumbnailUrl": "https://i.ytimg.com/vi/196Nb6Bbq3Q/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Smith & Deli, a Pioneering Plant-Based Cafe in Collingwood",
+          "url": "https://www.broadsheet.com.au/melbourne/fitzroy/cafes/smith-deli"
         }
       ]
     },
@@ -8915,6 +9425,35 @@
           "url": "https://www.youtube.com/watch?v=sxpBNFJUISQ",
           "embedUrl": "https://www.youtube-nocookie.com/embed/sxpBNFJUISQ",
           "thumbnailUrl": "https://i.ytimg.com/vi/sxpBNFJUISQ/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Burgerdudes",
+          "slug": "burgerdudes",
+          "kind": "review",
+          "badge": "Burgerdudes Melbourne",
+          "title": "Easey's — Burgerdudes Melbourne Review",
+          "url": "https://www.burgerdudes.se/australia/melbourne/easeys/",
+          "quote": "Reviewed by Burgerdudes for its double cheeseburger on a fluffy potato roll served inside vintage rooftop train carriages."
+        },
+        {
+          "outlet": "Time Out Melbourne",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Melbourne",
+          "title": "Time Out Melbourne — Easey's Collingwood Rooftop Train Burgers",
+          "url": "https://www.timeout.com/melbourne/search?q=Easey%27s",
+          "year": 2026
+        },
+        {
+          "outlet": "Urban List Melbourne",
+          "slug": "urban_list",
+          "kind": "guide",
+          "badge": "Urban List Melbourne",
+          "title": "Urban List Melbourne — Easey's Rooftop Train Burgers",
+          "url": "https://www.theurbanlist.com/melbourne/search?q=Easey%27s",
+          "year": 2026
         }
       ]
     },
@@ -9353,7 +9892,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/cumulusincaustralia/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "cumulusincaustralia",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/cumulusincaustralia/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/cumulusincaustralia/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "The Age Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Cumulus Inc. — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Cumulus%20Inc.",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Cumulus Inc. | Flinders Lane",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/cumulus-inc"
+        }
+      ]
     },
     "claypots-barbarossa": {
       "instagram_handle": null,
@@ -10652,6 +11210,27 @@
           "url": "https://www.youtube.com/watch?v=8qq3Q5ylXYM",
           "embedUrl": "https://www.youtube-nocookie.com/embed/8qq3Q5ylXYM",
           "thumbnailUrl": "https://i.ytimg.com/vi/8qq3Q5ylXYM/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#65 APAC Coffee Shop",
+          "title": "Seven Seeds — No. 65 on World's 100 Best Coffee Shops (Asia-Pacific)",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Carlton specialty coffee pioneer.",
+          "rank": 65,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Seven Seeds | Cafe | Carlton",
+          "url": "https://www.broadsheet.com.au/melbourne/carlton/cafes/seven-seeds"
         }
       ]
     },
@@ -14950,6 +15529,35 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/U2_X29PXshk",
           "thumbnailUrl": "https://i.ytimg.com/vi/U2_X29PXshk/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Juanita Peaches | Brunswick | Melbourne",
+          "url": "https://www.broadsheet.com.au/melbourne/collingwood/restaurants/juanita-peaches",
+          "quote": "Cult Melbourne burger & fried-chicken institution from the Raph Rashid team."
+        },
+        {
+          "outlet": "Time Out Melbourne",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Melbourne",
+          "title": "Time Out Melbourne — Juanita Peaches",
+          "url": "https://www.timeout.com/melbourne/search?q=Juanita%20Peaches",
+          "year": 2026
+        },
+        {
+          "outlet": "Urban List Melbourne",
+          "slug": "urban_list",
+          "kind": "guide",
+          "badge": "Urban List Melbourne",
+          "title": "Urban List Melbourne — Juanita Peaches",
+          "url": "https://www.theurbanlist.com/melbourne/search?q=Juanita%20Peaches",
+          "year": 2026
+        }
       ]
     },
     "karomi-cafe-baskerville-lane": {
@@ -15922,6 +16530,16 @@
           "url": "https://www.youtube.com/watch?v=6TXpu6NU0xg",
           "embedUrl": "https://www.youtube-nocookie.com/embed/6TXpu6NU0xg",
           "thumbnailUrl": "https://i.ytimg.com/vi/6TXpu6NU0xg/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Melbourne",
+          "title": "Nomad | Melbourne CBD",
+          "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/nomad"
         }
       ]
     },
@@ -20147,6 +20765,35 @@
           "url": "https://www.youtube.com/watch?v=p5qXtkrAH_s",
           "embedUrl": "https://www.youtube-nocookie.com/embed/p5qXtkrAH_s",
           "thumbnailUrl": "https://i.ytimg.com/vi/p5qXtkrAH_s/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Time Out Melbourne",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Melbourne",
+          "title": "Time Out Melbourne — Leonard's House of Love",
+          "url": "https://www.timeout.com/melbourne/search?q=Leonard%27s%20House%20of%20Love",
+          "year": 2026
+        },
+        {
+          "outlet": "Concrete Playground",
+          "slug": "concrete_playground",
+          "kind": "guide",
+          "badge": "Concrete Playground Melbourne",
+          "title": "Concrete Playground Melbourne — Leonard's House of Love",
+          "url": "https://concreteplayground.com/melbourne?s=Leonard%27s%20House%20of%20Love",
+          "year": 2026
+        },
+        {
+          "outlet": "Urban List Melbourne",
+          "slug": "urban_list",
+          "kind": "guide",
+          "badge": "Urban List Melbourne",
+          "title": "Urban List Melbourne — Leonard's House of Love",
+          "url": "https://www.theurbanlist.com/melbourne/search?q=Leonard%27s%20House%20of%20Love",
+          "year": 2026
         }
       ]
     },
