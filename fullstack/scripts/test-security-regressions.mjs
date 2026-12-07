@@ -184,6 +184,14 @@ import {
   selectNearestBookingSlots
 } from "../src/lib/bookings.ts";
 import {
+  VIRAL_SHEET_PRESETS,
+  buildCustomViralSheet,
+  buildViralSheet,
+  buildViralTweetCopy,
+  parseViralPresetParam,
+  sanitizeSheetQueryParams
+} from "../src/lib/viral-sheets.ts";
+import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
@@ -8222,4 +8230,119 @@ test("Official @wheresgoodfood X account links are safely wired across fullstack
       `Expected safe @wheresgoodfood link in footer of ${relHtml}`
     );
   }
+});
+
+test("viral-sheets.ts & /api/sheet-image enforce preset parity, custom filtering, XSS sanitization, and safe headers", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const loadCityBundle = (city, masterFile, enrichedFile) => {
+    const raw = JSON.parse(fs.readFileSync(path.join(fullstackDir, "data", masterFile), "utf8"));
+    const enr = JSON.parse(fs.readFileSync(path.join(fullstackDir, "data", enrichedFile), "utf8"));
+    return {
+      city,
+      venues: raw.venues.map((v) => {
+        const extra = enr.venues?.[v.id] || {};
+        return {
+          ...v,
+          city,
+          business_status: extra.business_status || v.business_status || "OPERATIONAL",
+          walk_min: v.walk_min ?? 0,
+          citations: v.citations ?? 0,
+          hours_schedule: extra.hours_schedule
+        };
+      }),
+      lastSyncedLabel: raw.last_synced_label || "Dec 7, 2026",
+      threadCount: raw.thread_count || 56,
+      realEvents: enr.real_neurips_events || enr.real_events || []
+    };
+  };
+
+  const sydney = loadCityBundle("sydney", "venues_master.json", "enriched_media_and_events.json");
+  const melbourne = loadCityBundle("melbourne", "melbourne_venues_master.json", "melbourne_enriched_media.json");
+
+  for (const preset of VIRAL_SHEET_PRESETS) {
+    const sheet = buildViralSheet(preset.id, sydney);
+    assert.equal(sheet.id, preset.id);
+    assert.equal(sheet.city, "sydney");
+    assert.ok(sheet.groups.length >= 3, `Expected >=3 groups for ${preset.id}`);
+    assert.ok(sheet.rowCount >= 10 && sheet.rowCount <= 12, `Unexpected rowCount ${sheet.rowCount} for ${preset.id}`);
+    assert.ok(sheet.footerCta.endsWith("→"));
+    const rowIds = sheet.groups.flatMap((g) => g.rows.map((r) => r.id));
+    assert.equal(new Set(rowIds).size, rowIds.length, `Duplicate row IDs in ${preset.id}`);
+
+    const copy = buildViralTweetCopy(sheet, `https://wheresgood.food/sheets?preset=${preset.id}`);
+    assert.ok(copy.mainPost.length > 30);
+    assert.equal(copy.mainPost.includes("https://"), false);
+    assert.ok(copy.selfReply.includes(`https://wheresgood.food/sheets?preset=${preset.id}`));
+  }
+
+  const mostCited = buildViralSheet("most-cited", sydney);
+  assert.equal(mostCited.totalMatchingCount, 218);
+
+  for (const preset of VIRAL_SHEET_PRESETS.filter((p) => !p.sydneyOnly)) {
+    const melSheet = buildViralSheet(preset.id, melbourne);
+    assert.equal(melSheet.city, "melbourne");
+    assert.ok(melSheet.groups.length >= 2);
+    assert.ok(melSheet.rowCount >= 8);
+  }
+  assert.equal(buildViralSheet("events", melbourne).id, "most-cited");
+
+  const custom = buildCustomViralSheet(sydney, {
+    category: "Coffee & Cafes",
+    maxWalkMin: 15,
+    titlePrefix: "Top\n<script>",
+    titleAccent: "Espresso\t<b>",
+    titleSuffix: "Runs",
+    titleLine2: "Near\rICC"
+  });
+  assert.equal(custom.id, "custom");
+  assert.equal(custom.motif, "coffee");
+  assert.ok(custom.rowCount > 0 && custom.rowCount <= 12);
+  assert.doesNotMatch(custom.titlePrefix, /[<>]/);
+  assert.doesNotMatch(custom.titleAccent, /[<>]/);
+  assert.doesNotMatch(custom.titleLine2, /[\r\n]/);
+
+  const dealsCustom = buildCustomViralSheet(sydney, { dealsOnly: true, maxWalkMin: 20 });
+  assert.equal(dealsCustom.motif, "deals");
+  assert.ok(dealsCustom.rowCount > 0);
+  for (const g of dealsCustom.groups) {
+    for (const r of g.rows) {
+      assert.match(r.rightStat, /50%|40%|EatClub/);
+    }
+  }
+
+  const lateCustom = buildCustomViralSheet(sydney, { lateOnly: true });
+  assert.equal(lateCustom.motif, "late-night");
+  assert.ok(lateCustom.rowCount > 0);
+
+  const explicitCustom = buildCustomViralSheet(sydney, {
+    venueIds: ["single-o", "edition-roasters", "reuben-hills"]
+  });
+  assert.equal(explicitCustom.rowCount, 3);
+
+  assert.equal(parseViralPresetParam("COFFEE"), "coffee");
+  assert.equal(parseViralPresetParam("unknown-preset"), "most-cited");
+  const parsed = sanitizeSheetQueryParams(
+    new URLSearchParams("preset=custom&category=Coffee+%26+Cafes&area=CBD&maxWalk=15&deals=1&late=true&ids=single-o,reuben-hills&titleAccent=%3Cb%3EFood%3C/b%3E")
+  );
+  assert.equal(parsed.preset, "custom");
+  assert.equal(parsed.customFilters.category, "Coffee & Cafes");
+  assert.equal(parsed.customFilters.neighborhood, "CBD");
+  assert.equal(parsed.customFilters.maxWalkMin, 15);
+  assert.equal(parsed.customFilters.dealsOnly, true);
+  assert.equal(parsed.customFilters.lateOnly, true);
+  assert.deepEqual(parsed.customFilters.venueIds, ["single-o", "reuben-hills"]);
+  assert.equal(parsed.customFilters.titleAccent?.includes("<"), false);
+
+  const sheetImageSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "sheet-image", "route.tsx"),
+    "utf8"
+  );
+  assert.match(sheetImageSrc, /replace\(\/\[\^a-z0-9-\]\/gi,\s*"-"\)/);
+  assert.match(sheetImageSrc, /sanitizeSheetQueryParams\(/);
+
+  const sheetCardSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ViralSheetCard.tsx"),
+    "utf8"
+  );
+  assert.match(sheetCardSrc, /isSafeHttpUrl\(row\.externalUrl\)/);
 });

@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import {
+  Caveat,
+  Instrument_Serif,
+  JetBrains_Mono,
+  Plus_Jakarta_Sans,
+  Space_Grotesk
+} from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import { PwaProvider } from "@/components/PwaManager";
@@ -9,6 +15,13 @@ import "./globals.css";
 const caveat = Caveat({
   subsets: ["latin"],
   variable: "--font-caveat"
+});
+
+const editorial = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-editorial"
 });
 
 const jakarta = Plus_Jakarta_Sans({
@@ -87,7 +100,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${caveat.variable} ${jakarta.variable} ${display.variable} ${mono.variable}`}
+      className={`${caveat.variable} ${editorial.variable} ${jakarta.variable} ${display.variable} ${mono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

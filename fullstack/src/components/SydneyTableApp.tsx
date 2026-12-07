@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { track } from "@vercel/analytics";
 import {
   CITY_CONFIGS,
@@ -5410,6 +5411,13 @@ export function SydneyTableApp({
               +<span className="sm:hidden"> Vid</span>
               <span className="hidden sm:inline"> Video</span>
             </button>
+            <Link
+              href={activeCity === "melbourne" ? "/sheets?city=melbourne" : "/sheets"}
+              className="btn-press hidden sm:inline-flex items-center rounded-full border border-line bg-surface px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
+              title="Open Viral Cheat-Sheet Studio & X Poster Pack"
+            >
+              Sheets
+            </Link>
             <button
               type="button"
               onClick={() => openFeedbackModal({ category: "bug" })}
@@ -6018,6 +6026,12 @@ export function SydneyTableApp({
                         {nonHqVenues.length} {cfg.name.toUpperCase()} SPOTS · VERIFIED {activeSyncedLabel.toUpperCase()}
                       </div>
                       <OfficialXLink variant="ink" size="xs" />
+                      <Link
+                        href={activeCity === "melbourne" ? "/sheets?city=melbourne" : "/sheets"}
+                        className="btn-press rounded-full border border-line bg-surface px-2.5 py-0.5 text-[10.5px] font-semibold text-ink hover:border-ink transition"
+                      >
+                        Viral Sheets
+                      </Link>
                       <button
                         type="button"
                         onClick={requestGps}
