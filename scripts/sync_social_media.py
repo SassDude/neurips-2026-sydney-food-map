@@ -121,20 +121,35 @@ def _clean_text(value: object, max_len: int) -> str:
     return cleaned[:max_len]
 
 
+MAX_THUMB_URL_LENGTH = 500
+ASCII_HOST_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$",
+    re.ASCII,
+)
+
+
+def _has_unsafe_raw_chars(raw: str) -> bool:
+    return "\\" in raw or any(ord(c) <= 32 or ord(c) == 127 for c in raw)
+
+
 def validate_pinned_url(url: str, allowed_hosts: set[str]) -> str:
     """Validate that url is strictly HTTPS without creds/fragments and matches allowed_hosts."""
     if not isinstance(url, str):
         raise ValueError("URL must be a string")
     raw = url.strip()
-    if not raw or len(raw) > MAX_URL_LENGTH:
-        raise ValueError("URL missing or exceeds maximum length")
-    parsed = urllib.parse.urlsplit(raw)
+    if not raw or len(raw) > MAX_URL_LENGTH or _has_unsafe_raw_chars(raw):
+        raise ValueError("URL missing, unsafe, or exceeds maximum length")
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Malformed URL: {raw}") from exc
     if (
         parsed.scheme != "https"
         or parsed.username
         or parsed.password
         or parsed.fragment
-        or parsed.port is not None
+        or port is not None
         or not parsed.hostname
     ):
         raise ValueError(f"Unsafe or non-HTTPS URL: {raw}")
@@ -175,28 +190,33 @@ def _http_json(
 
 
 def sanitize_tiktok_thumbnail(raw_url: object) -> str | None:
-    """Allow only HTTPS TikTok CDN thumbnail URLs without credentials or fragments."""
+    """Allow only clean HTTPS TikTok CDN thumbnail URLs without creds, ports, queries, or fragments."""
     if not isinstance(raw_url, str):
         return None
     s = raw_url.strip()
-    if not s or len(s) > MAX_URL_LENGTH:
+    if not s or len(s) > MAX_THUMB_URL_LENGTH or _has_unsafe_raw_chars(s):
         return None
     try:
         u = urllib.parse.urlsplit(s)
+        port = u.port
     except ValueError:
         return None
+    host = (u.hostname or "").lower()
     if (
         u.scheme != "https"
         or u.username
         or u.password
+        or port is not None
+        or u.query
         or u.fragment
-        or u.port is not None
-        or not u.hostname
+        or "@" in (u.netloc or "")
+        or not ASCII_HOST_RE.fullmatch(host)
+        or not u.path.startswith("/")
+        or len(u.path) <= 1
     ):
         return None
-    host = u.hostname.lower()
     if any(host == suf or host.endswith(f".{suf}") for suf in TIKTOK_THUMB_HOST_SUFFIXES):
-        return s
+        return urllib.parse.urlunsplit(("https", host, u.path, "", ""))
     return None
 
 
@@ -205,10 +225,11 @@ def parse_social_url(raw_url: object) -> dict | None:
     if not isinstance(raw_url, str):
         return None
     s = raw_url.strip()
-    if not s or len(s) > MAX_URL_LENGTH:
+    if not s or len(s) > MAX_URL_LENGTH or _has_unsafe_raw_chars(s):
         return None
     try:
         u = urllib.parse.urlsplit(s)
+        port = u.port
     except ValueError:
         return None
     if (
@@ -216,7 +237,7 @@ def parse_social_url(raw_url: object) -> dict | None:
         or u.username
         or u.password
         or u.fragment
-        or u.port is not None
+        or port is not None
         or not u.hostname
     ):
         return None

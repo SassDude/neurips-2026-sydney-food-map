@@ -45,6 +45,7 @@ import {
   parseTikTokCollectionUrl,
   resolveTikTokSourceUrl,
   sanitizePhoneHref,
+  sanitizeTikTokThumbnailUrl,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
 import { computeBench, summarizeTriedEntries } from "../src/lib/bench.ts";
@@ -213,6 +214,7 @@ import {
   validateReviewVenueId,
   validateSeatsTotal,
   validateSnapshotImageUrl,
+  validateVenueMediaThumbnail,
   validateSpotKey,
   validateSpotVote,
   validateStartsAtIso,
@@ -7136,4 +7138,77 @@ test("Booking v3 UI follow-ups: party/day selectors, clickable slot chips, map h
   assert.match(meetupsSrc, /new AbortController\(\)/);
   assert.match(meetupsSrc, /controller\.abort\(\)/);
   assert.match(meetupsSrc, /supportsLiveSevenRooms/);
+});
+
+test("Codex review media hardenings: thumbnail parity/canonicalization, TikTok embed post parsing, delta sync, and cache propagation", () => {
+  // 1. Client & Convex thumbnail validators reject query/fragment/port/backslash/control chars and reconstruct canonical HTTPS URLs
+  for (const unsafeThumb of [
+    "https://p16-sign-sg.tiktokcdn.com/img.jpg?x=1",
+    "https://p16-sign-sg.tiktokcdn.com/img.jpg#frag",
+    "https://p16-sign-sg.tiktokcdn.com:8443/img.jpg",
+    "https://evil.com\\.tiktokcdn.com/img.jpg",
+    "https://p16-sign-sg.tiktokcdn.com/",
+    "https://p16-sign-sg.tiktokcdn.com/\u0007img.jpg",
+    "https://evil-tiktokcdn.com/img.jpg"
+  ]) {
+    assert.equal(isAllowedTikTokThumbnailUrl(unsafeThumb), false, `Expected client rejection for ${unsafeThumb}`);
+    assert.equal(sanitizeTikTokThumbnailUrl(unsafeThumb), undefined);
+    assert.equal(validateVenueMediaThumbnail(unsafeThumb), undefined, `Expected Convex rejection for ${unsafeThumb}`);
+  }
+  assert.equal(
+    sanitizeTikTokThumbnailUrl("  https://P16-Sign-SG.tiktokcdn.com:443/obj/img.jpg  "),
+    "https://p16-sign-sg.tiktokcdn.com/obj/img.jpg"
+  );
+  assert.equal(
+    validateVenueMediaThumbnail("https://P16-Sign-SG.tiktokcdn-in.com/obj/img.jpg"),
+    "https://p16-sign-sg.tiktokcdn-in.com/obj/img.jpg"
+  );
+  assert.equal(
+    validateVenueMediaThumbnail("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"),
+    "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+  );
+  assert.equal(
+    validateVenueMediaThumbnail("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=1"),
+    undefined
+  );
+
+  // 2. parseSupportedSocialPost recognizes TikTok player/v1 and embed/v2 paths
+  const ttPlayer = parseSupportedSocialPost(
+    "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1"
+  );
+  assert.equal(ttPlayer?.platform, "tiktok");
+  assert.equal(ttPlayer?.isShortLink, false);
+  assert.equal(ttPlayer?.videoId, "7456123456789012345");
+
+  const ttEmbedV2 = parseSupportedSocialPost(
+    "https://www.tiktok.com/embed/v2/7456123456789012345"
+  );
+  assert.equal(ttEmbedV2?.platform, "tiktok");
+  assert.equal(ttEmbedV2?.videoId, "7456123456789012345");
+
+  // 3. Source invariants for Convex confirmed-only write delta, single-write LRU cache + oEmbed error propagation, and VenueSheet no-store retry
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const venueMediaSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "venue-media", "route.ts"),
+    "utf8"
+  );
+
+  assert.match(appSrc, /const confirmedTtIds = new Set\([\s\S]*?convex\?\.liveVenueMedia/);
+  assert.doesNotMatch(appSrc, /existingVenue\?\.tiktok_videos/);
+
+  assert.match(venueMediaSrc, /sawOembed429/);
+  assert.match(venueMediaSrc, /sawOembedError/);
+  assert.match(venueMediaSrc, /if\s*\(mediaCache\.has\(cacheKey\)\)\s*\{\s*mediaCache\.delete\(cacheKey\)/);
+  assert.match(venueMediaSrc, /inflightLookups\s*=\s*new Map<\s*string,\s*Promise<\{\s*payload:\s*DiscoveryPayload;\s*transientError:\s*boolean\s*\}>/);
+
+  assert.match(sheetSrc, /cacheControl\.includes\("no-store"\)/);
+  assert.match(sheetSrc, /if\s*\(!hasTransientStatus\)\s*\{\s*autoFetchedVenues\.add\(cacheKey\)/);
 });

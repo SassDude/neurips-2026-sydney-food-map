@@ -11,9 +11,9 @@ import type {
 import {
   buildTikTokEmbedUrl,
   buildVenueMatchTokens,
-  isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
-  parseSupportedSocialPost
+  parseSupportedSocialPost,
+  sanitizeTikTokThumbnailUrl
 } from "@/lib/url-safety";
 import { loadAtlasData } from "@/lib/venues-data";
 
@@ -44,7 +44,10 @@ const mediaCache = new Map<
   string,
   { payload: DiscoveryPayload; expiresAt: number; transientError: boolean }
 >();
-const inflightLookups = new Map<string, Promise<DiscoveryPayload>>();
+const inflightLookups = new Map<
+  string,
+  Promise<{ payload: DiscoveryPayload; transientError: boolean }>
+>();
 
 type SearchProvider = "serper" | "brave" | "youtube_only";
 
@@ -283,6 +286,8 @@ async function fetchYouTubeVideosForVenue(
 
   const videos: VenueYouTubeVideo[] = [];
   const seenTitles = new Set<string>();
+  let sawOembed429 = false;
+  let sawOembedError = false;
 
   for (const cand of candidates) {
     const remaining = deadline - Date.now();
@@ -298,7 +303,11 @@ async function fetchYouTubeVideosForVenue(
           signal: AbortSignal.timeout(Math.min(4000, remaining))
         }
       );
-      if (!oResp.ok) continue;
+      if (!oResp.ok) {
+        if (oResp.status === 429) sawOembed429 = true;
+        else if (oResp.status >= 500) sawOembedError = true;
+        continue;
+      }
       const oText = await readStreamTextBounded(oResp, MAX_OEMBED_BYTES);
       const meta = JSON.parse(oText) as {
         title?: string;
@@ -338,13 +347,21 @@ async function fetchYouTubeVideosForVenue(
         if (videos.length >= 3) break;
       }
     } catch {
+      sawOembedError = true;
       continue;
     }
   }
 
   return {
     videos,
-    status: videos.length > 0 ? "found" : "no_matches"
+    status:
+      videos.length > 0
+        ? "found"
+        : sawOembed429
+          ? "http_429"
+          : sawOembedError
+            ? "error"
+            : "no_matches"
   };
 }
 
@@ -406,7 +423,12 @@ async function fetchTikTokVideosForVenue(
           signal: AbortSignal.timeout(Math.min(3500, remaining))
         }
       );
-      if (!oResp.ok) continue;
+      if (!oResp.ok) {
+        if (oResp.status === 429 || oResp.status >= 500) {
+          sawError = true;
+        }
+        continue;
+      }
       const oText = await readStreamTextBounded(oResp, MAX_OEMBED_BYTES);
       const oembed = JSON.parse(oText) as {
         title?: string;
@@ -426,9 +448,7 @@ async function fetchTikTokVideosForVenue(
 
       const embedUrl = buildTikTokEmbedUrl(vid);
       if (!isSafeEmbedUrl(embedUrl)) continue;
-      const thumb = isAllowedTikTokThumbnailUrl(oembed.thumbnail_url)
-        ? oembed.thumbnail_url
-        : undefined;
+      const thumb = sanitizeTikTokThumbnailUrl(oembed.thumbnail_url);
 
       tiktoks.push({
         videoId: vid,
@@ -440,6 +460,7 @@ async function fetchTikTokVideosForVenue(
       });
       if (tiktoks.length >= 2) break;
     } catch {
+      sawError = true;
       continue;
     }
   }
@@ -625,7 +646,7 @@ export async function GET(request: Request) {
             apiKey
           )
         ]);
-        return {
+        const payload: DiscoveryPayload = {
           youtube: ytRes.videos,
           tiktoks: ttRes.tiktoks,
           instagramReels: igRes.instagramReels,
@@ -636,31 +657,33 @@ export async function GET(request: Request) {
             provider
           }
         };
+        const transientError =
+          payload.discoveryStatus.youtube === "http_429" ||
+          payload.discoveryStatus.youtube === "error" ||
+          payload.discoveryStatus.youtube.startsWith("http_") ||
+          payload.discoveryStatus.tiktok === "provider_error" ||
+          payload.discoveryStatus.instagram === "provider_error";
+
+        if (mediaCache.has(cacheKey)) {
+          mediaCache.delete(cacheKey);
+        } else if (mediaCache.size >= MAX_CACHE_ENTRIES) {
+          const oldest = mediaCache.keys().next().value;
+          if (oldest) mediaCache.delete(oldest);
+        }
+        mediaCache.set(cacheKey, {
+          payload,
+          transientError,
+          expiresAt: Date.now() + (transientError ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS)
+        });
+        return { payload, transientError };
       })().finally(() => {
         inflightLookups.delete(cacheKey);
       });
       inflightLookups.set(cacheKey, pending);
     }
 
-    const payload = await pending;
-    const isTransientErr =
-      payload.discoveryStatus.youtube === "http_429" ||
-      payload.discoveryStatus.youtube === "error" ||
-      payload.discoveryStatus.youtube.startsWith("http_") ||
-      payload.discoveryStatus.tiktok === "provider_error" ||
-      payload.discoveryStatus.instagram === "provider_error";
-
-    if (mediaCache.size >= MAX_CACHE_ENTRIES) {
-      const oldest = mediaCache.keys().next().value;
-      if (oldest) mediaCache.delete(oldest);
-    }
-    mediaCache.set(cacheKey, {
-      payload,
-      transientError: isTransientErr,
-      expiresAt: Date.now() + (isTransientErr ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS)
-    });
-
-    return buildJsonResponse(payload, isTransientErr);
+    const { payload, transientError } = await pending;
+    return buildJsonResponse(payload, transientError);
   } catch {
     return NextResponse.json(
       {

@@ -2856,6 +2856,81 @@
       } catch {}
       return null;
     }
+    function mediaIdentityKey(item) {
+      if (!item) return null;
+      const safeEmb = safeEmbedUrl(item.embedUrl);
+      if (item.videoId && /^\d{10,24}$/.test(String(item.videoId))) {
+        return `tiktok:${item.videoId}`;
+      }
+      if (item.shortcode && /^[A-Za-z0-9_-]{5,20}$/.test(String(item.shortcode))) {
+        return `instagram:${item.shortcode}`;
+      }
+      if (item.videoId && /^[A-Za-z0-9_-]{11}$/.test(String(item.videoId))) {
+        return `youtube:${item.videoId}`;
+      }
+      if (safeEmb) {
+        try {
+          const u = new URL(safeEmb);
+          const tt = u.pathname.match(/^\/(?:embed\/v2|player\/v1)\/(\d{10,24})$/);
+          if (tt) return `tiktok:${tt[1]}`;
+          const ig = u.pathname.match(/^\/(?:reel|p)\/([A-Za-z0-9_-]{5,20})\/embed\/?$/);
+          if (ig) return `instagram:${ig[1]}`;
+          const yt = u.pathname.match(/^\/embed\/([A-Za-z0-9_-]{11})$/);
+          if (yt) return `youtube:${yt[1]}`;
+        } catch {}
+        return `url:${safeEmb}`;
+      }
+      return null;
+    }
+    function upsertUserMedia(venueId, emb) {
+      if (!emb || !safeEmbedUrl(emb.embedUrl)) return false;
+      const targetKey = mediaIdentityKey(emb);
+      const existing = state.userMedia[venueId] || [];
+      if (targetKey && existing.some(m => mediaIdentityKey(m) === targetKey && m.embedUrl === emb.embedUrl)) {
+        return false;
+      }
+      state.userMedia[venueId] = [
+        emb,
+        ...existing.filter(m => (targetKey ? mediaIdentityKey(m) !== targetKey : m.embedUrl !== emb.embedUrl))
+      ];
+      return true;
+    }
+    function collectVenueMedia(v) {
+      const seenKeys = new Set();
+      const takeUnique = (items, expectedPrefix) => {
+        const out = [];
+        for (const item of items || []) {
+          if (!item || !safeEmbedUrl(item.embedUrl)) continue;
+          const k = mediaIdentityKey(item) || `${expectedPrefix}:${safeEmbedUrl(item.embedUrl)}`;
+          if (seenKeys.has(k)) continue;
+          seenKeys.add(k);
+          out.push(item);
+        }
+        return out;
+      };
+      const ttVids = takeUnique(v.tiktok_videos, 'tiktok');
+      const igReels = takeUnique(v.instagram_reels, 'instagram');
+      const ytVids = takeUnique(v.youtube_videos, 'youtube');
+      const customRaw = state.userMedia[v.id] || [];
+      const customTt = takeUnique(customRaw.filter(m => m.type === 'tiktok'), 'tiktok');
+      const customIg = takeUnique(customRaw.filter(m => m.type === 'instagram'), 'instagram');
+      const customYt = takeUnique(customRaw.filter(m => m.type === 'youtube'), 'youtube');
+      const ttTotal = ttVids.length + customTt.length;
+      const igTotal = igReels.length + customIg.length;
+      const ytTotal = ytVids.length + customYt.length;
+      return {
+        ttVids,
+        igReels,
+        ytVids,
+        customTt,
+        customIg,
+        customYt,
+        ttTotal,
+        igTotal,
+        ytTotal,
+        totalVids: ttTotal + igTotal + ytTotal
+      };
+    }
     function safeBookingEmbedUrl(raw) {
       try {
         const u = new URL(String(raw ?? '').trim());
@@ -3481,7 +3556,7 @@
       const os = openStatusFor(v);
       const bench = computeBench(v);
       const handles = (v.handles || []).slice(0, 3);
-      const videoCount = (v.youtube_videos || []).length + (v.tiktok_videos || []).length + (v.instagram_reels || []).length + (state.userMedia[v.id] || []).length;
+      const videoCount = collectVenueMedia(v).totalVids;
       const photoBadge = isClosed
         ? '<span class="badge badge-closed">Closed</span>'
         : v.deal
@@ -3850,17 +3925,18 @@
       const bench = computeBench(v);
       const triedEntry = state.tried[v.id];
       const existingReviewPhoto = triedEntry && safePhotoSrc(triedEntry.photo) ? safePhotoSrc(triedEntry.photo) : '';
-      const customMedia = (state.userMedia[v.id] || []).filter(m => safeEmbedUrl(m.embedUrl));
-      const customYt = customMedia.filter(m => m.type === 'youtube');
-      const customTt = customMedia.filter(m => m.type === 'tiktok');
-      const customIg = customMedia.filter(m => m.type === 'instagram');
-      const ytVids = (v.youtube_videos || []).filter(yt => safeEmbedUrl(yt.embedUrl));
-      const ttVids = (v.tiktok_videos || []).filter(tt => safeEmbedUrl(tt.embedUrl));
-      const igReels = (v.instagram_reels || []).filter(ig => safeEmbedUrl(ig.embedUrl));
-      const ttTotal = ttVids.length + customTt.length;
-      const igTotal = igReels.length + customIg.length;
-      const ytTotal = ytVids.length + customYt.length;
-      const totalVids = ttTotal + igTotal + ytTotal;
+      const {
+        ttVids,
+        igReels,
+        ytVids,
+        customTt,
+        customIg,
+        customYt,
+        ttTotal,
+        igTotal,
+        ytTotal,
+        totalVids
+      } = collectVenueMedia(v);
       const showTt = mediaFilter === 'all' || mediaFilter === 'tiktok';
       const showIg = mediaFilter === 'all' || mediaFilter === 'instagram';
       const showYt = mediaFilter === 'all' || mediaFilter === 'youtube';
@@ -4775,8 +4851,7 @@
           return;
         }
         errEl.classList.add('hidden');
-        const existing = state.userMedia[v.id] || [];
-        state.userMedia[v.id] = [emb, ...existing.filter(x => x.embedUrl !== emb.embedUrl)];
+        upsertUserMedia(v.id, emb);
         safeStore.setJson('st_media_v4', state.userMedia);
         showToast('Embedded video on ' + v.name);
         openVenueSheet(v, 'all');
@@ -7164,8 +7239,8 @@
         names.push(hit.name);
         state.saved.add(hit.id);
         const emb = parseEmbedUrl(u);
-        if (emb && !(state.userMedia[hit.id] || []).some(m => m.embedUrl === emb.embedUrl)) {
-          state.userMedia[hit.id] = [emb, ...(state.userMedia[hit.id] || [])];
+        if (emb) {
+          upsertUserMedia(hit.id, emb);
         }
       }
       safeStore.setJson('st_media_v4', state.userMedia);
@@ -7193,8 +7268,7 @@
       }
       const emb = parseEmbedUrl(rawUrl);
       if (!emb) { document.getElementById('impStatus').textContent = 'Paste a direct TikTok /video/ID, Instagram /reel/CODE or /p/CODE, or YouTube link.'; return; }
-      const existing = state.userMedia[vid] || [];
-      state.userMedia[vid] = [emb, ...existing.filter(x => x.embedUrl !== emb.embedUrl)];
+      upsertUserMedia(vid, emb);
       state.saved.add(vid);
       safeStore.setJson('st_media_v4', state.userMedia);
       safeStore.setJson('st_saved_v4', Array.from(state.saved));
