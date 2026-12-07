@@ -21,6 +21,8 @@ import type * as saved from "../saved.js";
 import type * as social from "../social.js";
 import type * as validation from "../validation.js";
 import type * as venues from "../venues.js";
+import type * as xBot from "../xBot.js";
+import type * as xBotActions from "../xBotActions.js";
 
 import type {
   ApiFromModules,
@@ -42,6 +44,8 @@ declare const fullApi: ApiFromModules<{
   social: typeof social;
   validation: typeof validation;
   venues: typeof venues;
+  xBot: typeof xBot;
+  xBotActions: typeof xBotActions;
 }>;
 
 /**

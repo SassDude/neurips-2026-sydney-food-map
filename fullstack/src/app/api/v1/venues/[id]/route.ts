@@ -32,7 +32,11 @@ export async function GET(
   }
 
   const snapshot = await getLiveAtlasSnapshot();
-  const detail = getVenueDetail(snapshot.venues, cleanId);
+  const allVenues = [
+    ...snapshot.venues,
+    ...(snapshot.melbourneVenues ?? [])
+  ];
+  const detail = getVenueDetail(allVenues, cleanId);
   if (!detail.found) {
     return jsonApiResponse(
       {

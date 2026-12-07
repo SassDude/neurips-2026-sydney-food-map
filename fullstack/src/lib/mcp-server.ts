@@ -3,6 +3,7 @@ import {
   getAtlasMeta,
   getPublicListDetail,
   getVenueDetail,
+  inferCityFromOriginInput,
   ItineraryQuerySchema,
   ListQuerySchema,
   MeetupQuerySchema,
@@ -104,6 +105,11 @@ const READ_ONLY_ANNOTATIONS = {
 } as const;
 
 const VENUE_FILTER_JSON_PROPERTIES = {
+  city: {
+    type: "string",
+    enum: ["sydney", "melbourne"],
+    description: "City catalog ('sydney' default, or 'melbourne')."
+  },
   q: {
     type: "string",
     description: "Free-text search across name, cuisine, neighborhood, tips, pros, and creators."
@@ -679,7 +685,15 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
-      const res = queryVenues(snapshot.venues, parsed.data, now);
+      const targetCity =
+        parsed.data.city ??
+        inferCityFromOriginInput(parsed.data) ??
+        "sydney";
+      const cityVenues =
+        targetCity === "melbourne"
+          ? (snapshot.melbourneVenues ?? [])
+          : snapshot.venues;
+      const res = queryVenues(cityVenues, { ...parsed.data, city: targetCity }, now);
       if (!res.ok) {
         return {
           response: makeRpcSuccess(
@@ -718,7 +732,11 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
-      const detail = getVenueDetail(snapshot.venues, parsed.data.id, now);
+      const allVenues = [
+        ...snapshot.venues,
+        ...(snapshot.melbourneVenues ?? [])
+      ];
+      const detail = getVenueDetail(allVenues, parsed.data.id, now);
       if (!detail.found) {
         return {
           response: makeRpcSuccess(
@@ -761,7 +779,15 @@ async function handleSingleRpcItem(
         };
       }
       const snapshot = await getSnapshot();
-      const res = pickVenues(snapshot.venues, parsed.data, now);
+      const targetCity =
+        parsed.data.city ??
+        inferCityFromOriginInput(parsed.data) ??
+        "sydney";
+      const cityVenues =
+        targetCity === "melbourne"
+          ? (snapshot.melbourneVenues ?? [])
+          : snapshot.venues;
+      const res = pickVenues(cityVenues, { ...parsed.data, city: targetCity }, now);
       if (!res.ok) {
         return {
           response: makeRpcSuccess(

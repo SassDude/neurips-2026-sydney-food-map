@@ -40,6 +40,7 @@ Zero-dependency Node >=20 CLI (outputs compact JSON automatically when non-TTY):
 ```bash
 npx wheresgood open --near icc --cuisine ramen --max-walk 15
 npx wheresgood search "laksa" --area haymarket --deals
+npx wheresgood search --city melbourne --near fitzroy --cuisine coffee
 npx wheresgood pick --mood dinner --group 6 --count 3
 npx wheresgood slots bistecca --date 2026-12-08 --guests 4
 npx wheresgood slots --tonight --city melbourne
@@ -48,16 +49,30 @@ npx wheresgood lists --city melbourne
 npx wheresgood list seed-melb-laneways
 npx wheresgood itinerary --list seed-icc-walk --days 2
 npx wheresgood meetups --date today --open-seats
+npx wheresgood drops --area haymarket
+npx wheresgood requests --city sydney
+npx wheresgood tweet "ramen near Surry Hills"
 npx wheresgood meta
 ```
 
+## X (Twitter) Mention Bot (`@wheresgoodfood`)
+Tag `@wheresgoodfood` on X with a suburb/geotag or CLI command for location-based picks, group tables, Table Drops, or place requests:
+- `@wheresgoodfood ramen near Surry Hills` / `@wheresgoodfood coffee in Fitzroy`
+- `@wheresgoodfood open --near icc --cuisine ramen --max-walk 15`
+- `@wheresgoodfood group create "Post-poster ramen" --venue gumshara-ramen --seats 6 --mode eatclub`
+- `@wheresgoodfood drop --area haymarket --cuisine ramen,thai --window "Tue 7pm" --group 4`
+- `@wheresgoodfood add "Pina" --area "Potts Point" --cuisine coffee` (or reply `add this place` to a recommendation tweet)
+
 ## HTTP JSON API (Read-Only, CORS `*`)
 - `GET https://wheresgood.food/api/v1/meta` — Live open-now counts, public list counts, and valid filter facets (`cuisines`, `neighborhoods`, `dietaryTags`, `landmarks`, `moods`).
-- `GET https://wheresgood.food/api/v1/venues` — Compact, filtered venue search (`q`, `cuisine`, `area`, `dietary`, `price`, `maxPrice`, `creator`, `openNow`, `deals`, `bookable`, `inAppBookable`, `hot`, `tier`, `grade`, `minScore`, `minRating`, `minCitations`, `near`, `lat`, `lng`, `maxDistanceKm`, `maxWalkMin`, `mood`, `sort`, `limit`, `offset`).
-- `GET https://wheresgood.food/api/v1/venues/{id}` — Full venue record, hours summary, booking mode, pros, reviews, and links (`404` returns closest suggestions).
-- `GET https://wheresgood.food/api/v1/pick` — Smart 1-5 spot recommendations (`mood`, `groupSize`, `count`, plus all venue filters).
+- `GET https://wheresgood.food/api/v1/venues` — Compact, filtered venue search (`city=sydney|melbourne`, `q`, `cuisine`, `area`, `dietary`, `price`, `maxPrice`, `creator`, `openNow`, `deals`, `bookable`, `inAppBookable`, `hot`, `tier`, `grade`, `minScore`, `minRating`, `minCitations`, `near`, `lat`, `lng`, `maxDistanceKm`, `maxWalkMin`, `mood`, `sort`, `limit`, `offset`).
+- `GET https://wheresgood.food/api/v1/venues/{id}` — Full venue record across Sydney & Melbourne, hours summary, booking mode, pros, reviews, and links (`404` returns closest suggestions).
+- `GET https://wheresgood.food/api/v1/pick` — Smart 1-5 spot recommendations (`city`, `mood`, `groupSize`, `count`, plus all venue filters).
 - `GET https://wheresgood.food/api/v1/booking-slots` — Live SevenRooms reservation slots for one venue (`venueId`, `date`, `time`, `guests`) or evening table availability sweep (`tonight=true`, `city=sydney|melbourne`).
 - `GET https://wheresgood.food/api/v1/lists` — Public curated & community lists (`city`, `q`, `collaborative`, `sort`, `limit`, `offset`). Private lists and invite codes are never exposed.
 - `GET https://wheresgood.food/api/v1/lists/{id}` — Public list detail with resolved spots, custom places, and day-by-day preview (`404` on unknown or private lists).
 - `GET https://wheresgood.food/api/v1/itinerary` — Day-by-day precinct food walk generator (`list`, `venues`, `city`, `days`, `maxStops`, `start`).
 - `GET https://wheresgood.food/api/v1/meetups` — NeurIPS 2026 food meetups and side events (`q`, `date`, `area`, `officialOnly`, `hasOpenSeats`, `bookingMode`, `includePast`, `limit`).
+- `GET https://wheresgood.food/api/v1/table-drops` — Active Timeleft-style Table Drops (`city`, `area`, `window`, `limit`).
+- `GET https://wheresgood.food/api/v1/place-requests` — Community place-addition requests submitted via `@wheresgoodfood` on X (`city`, `status`, `limit`).
+- `POST https://wheresgood.food/api/x/simulate` — Read-only dry-run simulator previewing `@wheresgoodfood` mention responses.
