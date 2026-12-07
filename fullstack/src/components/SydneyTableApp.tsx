@@ -20,6 +20,10 @@ import type {
   LiveWaitSummary,
   MeetupItem,
   SavedBookingItem,
+  OfferLoyaltyProgress,
+  OfferSubscriptionPrefs,
+  OwnerClaimSummary,
+  OwnerVenueUpdate,
   SnapshotItem,
   SocialLinks,
   SpotVoteChoice,
@@ -35,6 +39,7 @@ import type {
   VenueIntentItem,
   VenueIntentType,
   VenueMediaAttachPayload,
+  VenueOwnerOffer,
   VenueReviewStats,
   VenueTikTokVideo,
   VenueYouTubeVideo,
@@ -129,6 +134,16 @@ import {
   venueMatchesPriceFilter,
   type FoodFinderQuery
 } from "@/lib/food-finder";
+import {
+  OFFER_SELF_LOG_COOLDOWN_MS,
+  applyOfferProgressLocal,
+  findNearbyOffers,
+  formatOfferDistance,
+  formatOfferRuleSummary,
+  matchOfferSubscriberLocal,
+  pickUnnotifiedNearbyOffer,
+  quantizeCoarseClientCoord
+} from "@/lib/offers";
 import { BrandLogo } from "./BrandLogo";
 import { OfficialXLink } from "./OfficialXLink";
 import { BookingModal } from "./BookingModal";
@@ -178,7 +193,6 @@ import { decodeWheelShareParam, type SpinWheelMode } from "@/lib/spin-wheel";
 type TabId = "timeline" | "map" | "bench" | "lists" | "social" | "deals";
 type SocialSubId = "meetups" | "match" | "curators" | "snapshots";
 type ExploreViewId = "for_you" | "time" | "az";
-
 const WG_STORAGE_KEYS = ACCOUNT_SCOPED_STORAGE_KEYS;
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
@@ -467,9 +481,73 @@ export function SydneyTableApp({
   const [incomingShare, setIncomingShare] = useState<ShareIntentPayload | null>(
     null
   );
+  const [localOfferSub, setLocalOfferSub] =
+    useState<OfferSubscriptionPrefs | null>(null);
+  const [localOwnerClaims, setLocalOwnerClaims] = useState<OwnerClaimSummary[]>(
+    []
+  );
+  const [localOwnerOffers, setLocalOwnerOffers] = useState<VenueOwnerOffer[]>(
+    []
+  );
+  const [offerNotifiedMap, setOfferNotifiedMap] = useState<
+    Record<string, number>
+  >({});
+  const [localOfferLoyalty, setLocalOfferLoyalty] = useState<
+    Record<string, OfferLoyaltyProgress>
+  >({});
+  const [dismissedNearbyOfferId, setDismissedNearbyOfferId] = useState<
+    string | null
+  >(null);
+  const [highlightedOfferId, setHighlightedOfferId] = useState<string | null>(
+    null
+  );
+  const [claimTargetVenueId, setClaimTargetVenueId] = useState<string | null>(
+    null
+  );
 
-  const allMultiCityVenues = useMemo<Venue[]>(
-    () => [
+  const activeCityOffers = useMemo<VenueOwnerOffer[]>(() => {
+    const now = Date.now();
+    if (convex?.isLive) {
+      return (convex.liveOffersByCity?.[activeCity] ?? []).filter(
+        (o) => o.active && (!o.expiresAt || o.expiresAt > now)
+      );
+    }
+    return localOwnerOffers.filter(
+      (o) =>
+        o.city === activeCity &&
+        o.active &&
+        (!o.expiresAt || o.expiresAt > now)
+    );
+  }, [convex?.isLive, convex?.liveOffersByCity, activeCity, localOwnerOffers]);
+
+  const activeOwnerUpdates = useMemo<Record<string, OwnerVenueUpdate>>(() => {
+    if (convex?.isLive) {
+      return convex.liveOwnerUpdatesByCity?.[activeCity] ?? {};
+    }
+    const map: Record<string, OwnerVenueUpdate> = {};
+    for (const c of localOwnerClaims) {
+      if (c.city !== activeCity || c.status !== "verified") continue;
+      if (
+        c.venueNotes ||
+        c.hoursOverride ||
+        c.bookingUrlOverride ||
+        c.instagramOverride
+      ) {
+        map[c.venueId] = {
+          venueId: c.venueId,
+          contactName: c.contactName,
+          venueNotes: c.venueNotes,
+          hoursOverride: c.hoursOverride,
+          bookingUrlOverride: c.bookingUrlOverride,
+          instagramOverride: c.instagramOverride,
+          verifiedAt: c.verifiedAt
+        };
+      }
+    }
+    return map;
+  }, [convex?.isLive, convex?.liveOwnerUpdatesByCity, activeCity, localOwnerClaims]);
+
+  const allMultiCityVenues = useMemo<Venue[]>(() => [
       ...datasetsByCity.sydney.venues,
       ...datasetsByCity.melbourne.venues
     ],
@@ -621,11 +699,20 @@ export function SydneyTableApp({
       }
     }
 
+    const offersByVenue = new Map<string, VenueOwnerOffer[]>();
+    for (const offer of activeCityOffers) {
+      const list = offersByVenue.get(offer.venueId) || [];
+      list.push(offer);
+      offersByVenue.set(offer.venueId, list);
+    }
+
     const mergedBase = seeded.map((v) => {
       const liveSt = statusById.get(v.id);
       const liveIn = integByVenue.get(v.id);
       const extraRevs = reviewsByVenue.get(v.id);
-      if (!liveSt && !liveIn && !extraRevs) return v;
+      const vOffers = offersByVenue.get(v.id);
+      const vOwnerUpd = activeOwnerUpdates[v.id];
+      if (!liveSt && !liveIn && !extraRevs && !vOffers && !vOwnerUpd) return v;
 
       const mergedReviews = extraRevs
         ? [
@@ -643,15 +730,26 @@ export function SydneyTableApp({
           ]
         : v.featured_reviews;
 
+      const safeOwnerBooking =
+        vOwnerUpd?.bookingUrlOverride &&
+        isSafeHttpUrl(vOwnerUpd.bookingUrlOverride)
+          ? vOwnerUpd.bookingUrlOverride
+          : undefined;
+
       return {
         ...v,
         business_status: liveSt?.businessStatus || v.business_status,
         google_rating: liveSt?.googleRating ?? v.google_rating,
         google_reviews: liveSt?.googleReviews ?? v.google_reviews,
         sentiment_score: liveSt?.sentimentScore ?? v.sentiment_score,
-        hours_summary: liveSt?.hoursSummary || v.hours_summary,
+        hours_summary:
+          vOwnerUpd?.hoursOverride || liveSt?.hoursSummary || v.hours_summary,
+        booking_url: safeOwnerBooking || v.booking_url,
+        instagram_handle: vOwnerUpd?.instagramOverride || v.instagram_handle,
         integrations: liveIn ? { ...v.integrations, ...liveIn } : v.integrations,
-        featured_reviews: mergedReviews
+        featured_reviews: mergedReviews,
+        ...(vOffers && vOffers.length > 0 ? { ownerOffers: vOffers } : {}),
+        ...(vOwnerUpd ? { ownerUpdate: vOwnerUpd } : {})
       };
     });
 
@@ -665,6 +763,13 @@ export function SydneyTableApp({
           haversineKm(cfg.center.lat, cfg.center.lng, c.lat, c.lng).toFixed(2)
         );
         const walkMin = Math.max(3, Math.round((distKm / 4.8) * 60));
+        const cOffers = offersByVenue.get(c.id);
+        const cOwnerUpd = activeOwnerUpdates[c.id];
+        const safeOwnerBooking =
+          cOwnerUpd?.bookingUrlOverride &&
+          isSafeHttpUrl(cOwnerUpd.bookingUrlOverride)
+            ? cOwnerUpd.bookingUrlOverride
+            : undefined;
         return {
           id: c.id,
           city: activeCity,
@@ -690,7 +795,11 @@ export function SydneyTableApp({
           price: c.price,
           pros: [`Added by ${c.submittedByName}`],
           dietary_tags: [],
-          instagram_handle: c.instagramHandle,
+          hours_summary: cOwnerUpd?.hoursOverride,
+          booking_url: safeOwnerBooking,
+          instagram_handle: cOwnerUpd?.instagramOverride || c.instagramHandle,
+          ...(cOffers && cOffers.length > 0 ? { ownerOffers: cOffers } : {}),
+          ...(cOwnerUpd ? { ownerUpdate: cOwnerUpd } : {}),
           sources: ["community"],
           handles: [
             {
@@ -782,7 +891,9 @@ export function SydneyTableApp({
     convex?.liveVenueIntegrations,
     convex?.liveVenueMedia,
     localVenueMedia,
-    mediaOverrides
+    mediaOverrides,
+    activeCityOffers,
+    activeOwnerUpdates
   ]);
   const [sessionResetKey, setSessionResetKey] = useState(0);
   const sessionEpochRef = useRef(0);
@@ -1659,6 +1770,10 @@ export function SydneyTableApp({
         if (params.get("review") === "1") {
           setFocusReviewOnOpen(true);
         }
+        const sharedOffer = params.get("offer");
+        if (sharedOffer) {
+          setHighlightedOfferId(sharedOffer);
+        }
       }
       const parsedSharedMeal = parseSharedMealParams(window.location.search);
       if (parsedSharedMeal) {
@@ -1975,6 +2090,33 @@ export function SydneyTableApp({
           }
           setLocalVenueMedia(sanitizedMedia);
         }
+        const rawOfferSub =
+          safeReadStorageJson<OfferSubscriptionPrefs>("wg_offer_sub_v1");
+        if (rawOfferSub && typeof rawOfferSub === "object") {
+          setLocalOfferSub(rawOfferSub);
+        }
+        const rawLocalClaims =
+          safeReadStorageJson<OwnerClaimSummary[]>("wg_local_claims_v1");
+        if (Array.isArray(rawLocalClaims)) {
+          setLocalOwnerClaims(rawLocalClaims);
+        }
+        const rawLocalOffers =
+          safeReadStorageJson<VenueOwnerOffer[]>("wg_local_offers_v1");
+        if (Array.isArray(rawLocalOffers)) {
+          setLocalOwnerOffers(rawLocalOffers);
+        }
+        const rawOfferNotified =
+          safeReadStorageJson<Record<string, number>>("wg_offer_notified_v1");
+        if (rawOfferNotified && typeof rawOfferNotified === "object") {
+          setOfferNotifiedMap(rawOfferNotified);
+        }
+        const rawOfferLoyalty =
+          safeReadStorageJson<Record<string, OfferLoyaltyProgress>>(
+            "wg_offer_loyalty_v1"
+          );
+        if (rawOfferLoyalty && typeof rawOfferLoyalty === "object") {
+          setLocalOfferLoyalty(rawOfferLoyalty);
+        }
       } catch {
         // Ignore storage errors
       }
@@ -2106,6 +2248,14 @@ export function SydneyTableApp({
     setLocalCityVotes({ counts: {}, nominations: {} });
     setMediaOverrides({});
     setLocalVenueMedia({});
+    setLocalOfferSub(null);
+    setLocalOwnerClaims([]);
+    setLocalOwnerOffers([]);
+    setOfferNotifiedMap({});
+    setLocalOfferLoyalty({});
+    setDismissedNearbyOfferId(null);
+    setHighlightedOfferId(null);
+    setClaimTargetVenueId(null);
     setIncomingShare(null);
     setSubmitSpotPrefill(null);
     setToasts([]);
@@ -3792,7 +3942,9 @@ export function SydneyTableApp({
       }
       if (filters.source !== "all") {
         if (filters.source === "deal") {
-          if (!v.deal) return false;
+          if (!v.deal && !(v.ownerOffers && v.ownerOffers.length > 0)) {
+            return false;
+          }
         } else if (filters.source === "bookable") {
           if (resolveVenueBooking(v).mode === "walk_in") {
             return false;
@@ -3837,7 +3989,11 @@ export function SydneyTableApp({
       if (filters.hot30dOnly && !v.hot_30d) {
         return false;
       }
-      if (filters.dealsOnly && !v.deal) {
+      if (
+        filters.dealsOnly &&
+        !v.deal &&
+        !(v.ownerOffers && v.ownerOffers.length > 0)
+      ) {
         return false;
       }
       if (filters.tablesTonightOnly) {
@@ -4370,19 +4526,34 @@ export function SydneyTableApp({
     }
     void navigator.serviceWorker.register("/sw.js").catch(() => {});
     const onSwMessage = (event: MessageEvent) => {
+      if (!event.data) return;
       if (
-        event.data &&
         event.data.type === "OPEN_REVIEW_PROMPT" &&
         typeof event.data.venueId === "string"
       ) {
         handleOpenReviewPrompt(event.data.venueId);
+      } else if (
+        event.data.type === "OPEN_OFFER_VENUE" &&
+        typeof event.data.venueId === "string"
+      ) {
+        const target = allMultiCityVenues.find(
+          (item) => item.id === event.data.venueId
+        );
+        if (target && target.city !== activeCity) {
+          handleSwitchCity(target.city);
+        }
+        setSelectedCustomVenue(null);
+        setSelectedVenueId(event.data.venueId);
+        setHighlightedOfferId(
+          typeof event.data.offerId === "string" ? event.data.offerId : null
+        );
       }
     };
     navigator.serviceWorker.addEventListener("message", onSwMessage);
     return () => {
       navigator.serviceWorker.removeEventListener("message", onSwMessage);
     };
-  }, [handleOpenReviewPrompt]);
+  }, [handleOpenReviewPrompt, allMultiCityVenues, activeCity, handleSwitchCity]);
 
   const openNowTotal = useMemo(
     () =>
@@ -4400,7 +4571,10 @@ export function SydneyTableApp({
   );
 
   const dealsTotal = useMemo(
-    () => venues.filter((v) => Boolean(v.deal)).length,
+    () =>
+      venues.filter(
+        (v) => Boolean(v.deal) || (v.ownerOffers?.length ?? 0) > 0
+      ).length,
     [venues]
   );
 
@@ -4435,6 +4609,298 @@ export function SydneyTableApp({
       }
     };
   }, []);
+  const liveUserCoords = radarCoords || userLocation;
+  const effectiveOfferSub = convex?.isLive
+    ? convex.myOfferSubscription
+    : localOfferSub;
+
+  const nearbyActiveOffers = useMemo(() => {
+    if (!liveUserCoords) return [];
+    return findNearbyOffers(liveUserCoords, activeCityOffers, {
+      onlyWithinOfferRadius: true
+    });
+  }, [liveUserCoords, activeCityOffers]);
+
+  useEffect(() => {
+    if (
+      typeof Notification === "undefined" ||
+      Notification.permission !== "granted"
+    ) {
+      return;
+    }
+    if (!effectiveOfferSub?.enabled && !radarActive) return;
+    if (nearbyActiveOffers.length === 0) return;
+
+    const candidate = pickUnnotifiedNearbyOffer(
+      nearbyActiveOffers,
+      offerNotifiedMap
+    );
+    if (!candidate) return;
+
+    const now = Date.now();
+    const updatedMap = {
+      ...offerNotifiedMap,
+      [candidate.offer.id]: now
+    };
+    setOfferNotifiedMap(updatedMap);
+    persistUserStorage("wg_offer_notified_v1", updatedMap);
+
+    const distText = formatOfferDistance(candidate.distanceKm);
+    const title = `Offer ${distText} away · ${candidate.offer.venueName}`;
+    const body = `${candidate.offer.title} · Code: ${candidate.offer.couponCode}`;
+    const options = {
+      body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: `offer-${candidate.offer.id}`,
+      data: {
+        kind: "offer",
+        venueId: candidate.offer.venueId,
+        offerId: candidate.offer.id,
+        url: `/?venue=${encodeURIComponent(candidate.offer.venueId)}&offer=${encodeURIComponent(candidate.offer.id)}`
+      }
+    };
+
+    try {
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        void navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => {
+            if (reg && typeof reg.showNotification === "function") {
+              return reg.showNotification(title, options);
+            }
+            const notif = new Notification(title, options);
+            notif.onclick = () => {
+              window.focus();
+              setSelectedCustomVenue(null);
+              setSelectedVenueId(candidate.offer.venueId);
+              setHighlightedOfferId(candidate.offer.id);
+              notif.close();
+            };
+          })
+          .catch(() => {
+            const notif = new Notification(title, options);
+            notif.onclick = () => {
+              window.focus();
+              setSelectedCustomVenue(null);
+              setSelectedVenueId(candidate.offer.venueId);
+              setHighlightedOfferId(candidate.offer.id);
+              notif.close();
+            };
+          });
+      } else {
+        const notif = new Notification(title, options);
+        notif.onclick = () => {
+          window.focus();
+          setSelectedCustomVenue(null);
+          setSelectedVenueId(candidate.offer.venueId);
+          setHighlightedOfferId(candidate.offer.id);
+          notif.close();
+        };
+      }
+    } catch {
+      // Ignore browser notification errors
+    }
+  }, [
+    effectiveOfferSub?.enabled,
+    radarActive,
+    nearbyActiveOffers,
+    offerNotifiedMap,
+    persistUserStorage
+  ]);
+
+  const handleCopyOfferCode = useCallback(
+    (offer: VenueOwnerOffer) => {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        void navigator.clipboard.writeText(offer.couponCode).catch(() => {});
+      }
+      void recordIntent(offer.venueId, "deal");
+      if (convex?.isLive && !offer.isLocalPreview) {
+        void convex.onRecordOfferClick(offer.id);
+      } else if (!convex?.isLive) {
+        setLocalOwnerOffers((prev) => {
+          const next = prev.map((o) =>
+            o.id === offer.id
+              ? { ...o, redemptionClicks: (o.redemptionClicks ?? 0) + 1 }
+              : o
+          );
+          persistUserStorage("wg_local_offers_v1", next);
+          return next;
+        });
+      }
+      pushToast(`Copied ${offer.couponCode} for ${offer.venueName}`);
+    },
+    [convex, recordIntent, persistUserStorage, pushToast]
+  );
+
+  const effectiveOfferLoyalty = useMemo<Record<string, OfferLoyaltyProgress>>(
+    () => (convex?.isLive ? convex.myOfferLoyaltyProgress : localOfferLoyalty),
+    [convex?.isLive, convex?.myOfferLoyaltyProgress, localOfferLoyalty]
+  );
+
+  const handleLogOfferProgress = useCallback(
+    async (args: {
+      offerId: string;
+      mealsDelta?: number;
+      spendAmountAud?: number;
+      note?: string;
+      staffPin?: string;
+    }) => {
+      if (convex?.isLive) {
+        if (!convex.user) {
+          setAuthOpen(true);
+          throw new Error("Sign in to log meals or spend toward offers.");
+        }
+        const res = await convex.onLogOfferProgress(args);
+        pushToast(
+          res.newlyUnlockedCount > 0
+            ? "Reward unlocked! Tap Redeem at Counter to claim."
+            : "Visit progress logged!"
+        );
+        return res;
+      }
+
+      const offer =
+        activeCityOffers.find((o) => o.id === args.offerId) ||
+        localOwnerOffers.find((o) => o.id === args.offerId);
+      if (!offer || !offer.active) {
+        throw new Error("Offer is not active.");
+      }
+
+      let verifiedByStaff = false;
+      if (offer.staffPinCode) {
+        const inputPin = (args.staffPin ?? "").trim().toUpperCase();
+        if (!inputPin || inputPin !== offer.staffPinCode.toUpperCase()) {
+          throw new Error(
+            "Incorrect staff counter PIN — ask your server to verify this visit."
+          );
+        }
+        verifiedByStaff = true;
+      }
+
+      const existing = localOfferLoyalty[offer.id];
+      const now = Date.now();
+      if (
+        !verifiedByStaff &&
+        existing?.lastStampAt &&
+        now - existing.lastStampAt < OFFER_SELF_LOG_COOLDOWN_MS
+      ) {
+        const mins = Math.max(
+          1,
+          Math.ceil(
+            (OFFER_SELF_LOG_COOLDOWN_MS - (now - existing.lastStampAt)) / 60_000
+          )
+        );
+        throw new Error(
+          `Cooldown active: wait ${mins} min before logging another self-reported visit on this offer.`
+        );
+      }
+
+      const { next, newlyUnlockedCount } = applyOfferProgressLocal(
+        existing,
+        offer,
+        {
+          mealsDelta: args.mealsDelta,
+          spendAmountAud: args.spendAmountAud,
+          note: args.note,
+          verifiedByStaff,
+          nowMs: now
+        }
+      );
+      const updatedMap = { ...localOfferLoyalty, [offer.id]: next };
+      setLocalOfferLoyalty(updatedMap);
+      persistUserStorage("wg_offer_loyalty_v1", updatedMap);
+      pushToast(
+        newlyUnlockedCount > 0
+          ? `Reward unlocked for ${offer.venueName}!`
+          : `Progress saved for ${offer.venueName}`
+      );
+      return { ...next, newlyUnlockedCount };
+    },
+    [
+      convex,
+      activeCityOffers,
+      localOwnerOffers,
+      localOfferLoyalty,
+      persistUserStorage,
+      pushToast
+    ]
+  );
+
+  const handleRedeemOfferReward = useCallback(
+    async (args: { offerId: string; staffPin?: string }) => {
+      if (convex?.isLive) {
+        if (!convex.user) {
+          setAuthOpen(true);
+          throw new Error("Sign in to redeem rewards.");
+        }
+        const res = await convex.onRedeemOfferReward(args);
+        pushToast(`Counter pass confirmed: ${res.redemptionPassCode}`);
+        return res;
+      }
+
+      const offer =
+        activeCityOffers.find((o) => o.id === args.offerId) ||
+        localOwnerOffers.find((o) => o.id === args.offerId);
+      if (!offer || !offer.active) {
+        throw new Error("Offer is not active.");
+      }
+      const existing = localOfferLoyalty[offer.id];
+      if (!existing || existing.unlockedRewards < 1) {
+        throw new Error(
+          "Complete the meal or spend goal first to unlock this reward."
+        );
+      }
+      if (offer.staffPinCode) {
+        const inputPin = (args.staffPin ?? "").trim().toUpperCase();
+        if (!inputPin || inputPin !== offer.staffPinCode.toUpperCase()) {
+          throw new Error(
+            "Incorrect staff counter PIN — ask your server to verify redemption."
+          );
+        }
+      }
+
+      const now = Date.now();
+      const nextUnlocked = existing.unlockedRewards - 1;
+      const nextRedeemed = existing.redeemedCount + 1;
+      const updatedProgress: OfferLoyaltyProgress = {
+        ...existing,
+        unlockedRewards: nextUnlocked,
+        redeemedCount: nextRedeemed,
+        lastRedeemedAt: now,
+        updatedAt: now
+      };
+      const updatedMap = { ...localOfferLoyalty, [offer.id]: updatedProgress };
+      setLocalOfferLoyalty(updatedMap);
+      persistUserStorage("wg_offer_loyalty_v1", updatedMap);
+
+      const updatedOffers = localOwnerOffers.map((o) =>
+        o.id === offer.id
+          ? { ...o, redemptionCount: (o.redemptionCount ?? 0) + 1 }
+          : o
+      );
+      setLocalOwnerOffers(updatedOffers);
+      persistUserStorage("wg_local_offers_v1", updatedOffers);
+
+      const redemptionPassCode = `WG-${offer.couponCode.slice(0, 8)}-${String(now).slice(-4)}`;
+      pushToast(`Counter pass confirmed: ${redemptionPassCode}`);
+      return {
+        redeemed: true,
+        redemptionPassCode,
+        unlockedRewards: nextUnlocked,
+        redeemedCount: nextRedeemed,
+        redeemedAt: now
+      };
+    },
+    [
+      convex,
+      activeCityOffers,
+      localOwnerOffers,
+      localOfferLoyalty,
+      persistUserStorage,
+      pushToast
+    ]
+  );
 
   const handleFinderQueryChange = useCallback((next: FoodFinderQuery) => {
     setFinderQuery(next);
@@ -5796,6 +6262,69 @@ export function SydneyTableApp({
               </div>
             </div>
           )}
+
+        {(tab === "timeline" || tab === "map") &&
+          nearbyActiveOffers.length > 0 &&
+          dismissedNearbyOfferId !== nearbyActiveOffers[0].offer.id && (() => {
+            const top = nearbyActiveOffers[0];
+            return (
+              <div className="anim-arc-in rounded-2xl border border-honey-border bg-honey-soft px-4 py-3 shadow-card flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-honey-ink">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-surface border border-honey-border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-honey-ink mr-1.5">
+                    🏷️ Nearby Offer · {formatOfferDistance(top.distanceKm)}
+                  </span>
+                  <strong>{top.offer.venueName}:</strong> {top.offer.title}
+                  {(top.offer.qualifierType === "meal_count" ||
+                    top.offer.qualifierType === "spend_threshold") && (
+                    <span className="ml-1.5 inline-flex items-center rounded-md border border-honey-border bg-surface px-1.5 py-0.5 text-[10.5px] font-bold text-honey-ink">
+                      {formatOfferRuleSummary(top.offer)}
+                    </span>
+                  )}
+                  {top.offer.couponCode ? (
+                    <span className="ml-1.5 inline-flex items-center rounded-md border border-honey-border bg-surface px-1.5 py-0.5 font-mono text-[11px] font-bold text-honey-ink">
+                      {top.offer.couponCode}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {top.offer.couponCode ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyOfferCode(top.offer)}
+                      className="btn-press rounded-xl bg-honey px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Copy Code
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCustomVenue(null);
+                      setHighlightedOfferId(top.offer.id);
+                      setSelectedVenueId(top.offer.venueId);
+                    }}
+                    className="btn-press rounded-xl border border-honey-border bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-honey-ink"
+                  >
+                    View Spot
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab("deals")}
+                    className="rounded-xl border border-honey-border bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-honey-ink"
+                  >
+                    All Offers ({nearbyActiveOffers.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedNearbyOfferId(top.offer.id)}
+                    className="rounded-xl border border-honey-border bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-honey-ink"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
         {activeListVenueIds && (
           <div className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-accent-ink">
@@ -7636,17 +8165,104 @@ export function SydneyTableApp({
             key={`deals-${sessionResetKey}`}
             city={activeCity}
             venues={venues}
+            offers={activeCityOffers}
+            loyaltyProgressByOffer={effectiveOfferLoyalty}
+            myClaims={
+              convex?.isLive
+                ? convex.myClaimsAndOffers.claims
+                : localOwnerClaims
+            }
+            myOffers={
+              convex?.isLive
+                ? convex.myClaimsAndOffers.offers
+                : localOwnerOffers
+            }
+            offerSubscription={effectiveOfferSub}
+            userLocation={userLocation}
+            radarCoords={radarCoords}
+            initialClaimVenueId={claimTargetVenueId}
+            pushEnabled={Boolean(convex?.pushEnabled)}
+            isSignedIn={Boolean(user)}
+            isConvexLive={Boolean(convex?.isLive)}
             referralOverrides={referralOverrides}
             onSaveReferrals={(next) => {
               setReferralOverrides(next);
               persistUserStorage("wg_refs", next);
               pushToast("Referral links saved");
             }}
-            onOpenVenue={(v) => setSelectedVenueId(v.id)}
+            onOpenAuth={() => setAuthOpen(true)}
+            onRequestGps={requestGps}
+            onTogglePushAlerts={handleTogglePushAlerts}
+            onCopyOfferCode={handleCopyOfferCode}
+            onLogOfferProgress={handleLogOfferProgress}
+            onRedeemOfferReward={handleRedeemOfferReward}
+            onOpenVenue={(v) => {
+              setSelectedCustomVenue(null);
+              setHighlightedOfferId(null);
+              setSelectedVenueId(v.id);
+            }}
+            onOpenOfferVenue={(venueId, offerId) => {
+              setSelectedCustomVenue(null);
+              setHighlightedOfferId(offerId ?? null);
+              setSelectedVenueId(venueId);
+            }}
             onHostAtVenue={(v) => {
               setHostTargetVenue(v);
               setSocialSub("meetups");
               setTab("social");
+            }}
+            onSaveOfferSubscription={async (args) => {
+              if (convex?.isLive) {
+                if (!convex.user) {
+                  setAuthOpen(true);
+                  pushToast("Sign in to subscribe to nearby offer alerts");
+                  return false;
+                }
+                await convex.onUpsertOfferSubscription(args);
+                pushToast("Offer alert preferences saved");
+                return true;
+              }
+              const sameCityPrev =
+                localOfferSub?.city === args.city ? localOfferSub : null;
+              const nextLat = args.clearLocation
+                ? undefined
+                : typeof args.coarseLat === "number" &&
+                    Number.isFinite(args.coarseLat)
+                  ? quantizeCoarseClientCoord(args.coarseLat)
+                  : sameCityPrev?.coarseLat;
+              const nextLng = args.clearLocation
+                ? undefined
+                : typeof args.coarseLng === "number" &&
+                    Number.isFinite(args.coarseLng)
+                  ? quantizeCoarseClientCoord(args.coarseLng)
+                  : sameCityPrev?.coarseLng;
+              const nextSub: OfferSubscriptionPrefs = {
+                city: args.city,
+                enabled: args.enabled,
+                notifyMode: args.notifyMode,
+                radiusKm: args.radiusKm,
+                channelPush: args.channelPush,
+                channelEmail: args.channelEmail,
+                ...(args.clearLocation
+                  ? {}
+                  : args.areaLabel
+                    ? { areaLabel: args.areaLabel }
+                    : sameCityPrev?.areaLabel
+                      ? { areaLabel: sameCityPrev.areaLabel }
+                      : {}),
+                ...(typeof nextLat === "number" && typeof nextLng === "number"
+                  ? {
+                      coarseLat: nextLat,
+                      coarseLng: nextLng,
+                      hasLocation: true
+                    }
+                  : { hasLocation: false }),
+                updatedAt: Date.now()
+              };
+              setLocalOfferSub(nextSub);
+              persistUserStorage("wg_offer_sub_v1", nextSub);
+              pushToast("Offer alert preferences saved locally");
+              return true;
             }}
             onSubmitClaim={async (claim) => {
               if (convex?.isLive) {
@@ -7656,11 +8272,341 @@ export function SydneyTableApp({
                   return false;
                 }
                 await convex.onSubmitClaim(claim);
+                setClaimTargetVenueId(null);
                 pushToast("Claim submitted for verification");
                 return true;
               }
-              pushToast("Saved claim preview locally");
+              const target =
+                allMultiCityVenues.find((v) => v.id === claim.venueId) ||
+                venues.find((v) => v.id === claim.venueId);
+              const now = Date.now();
+              const claimId = `local-claim-${now}`;
+              const offerId = `local-offer-${now}`;
+              const radiusKm = claim.offerRadiusKm ?? 2;
+              const couponCode = claim.couponCode.trim().toUpperCase();
+              const targetCity = target?.city ?? activeCity;
+              const fallbackCenter = CITY_CONFIGS[targetCity].center;
+              const nextClaim: OwnerClaimSummary = {
+                id: claimId,
+                venueId: claim.venueId,
+                city: targetCity,
+                venueName: target?.name ?? claim.venueId,
+                neighborhood: target?.neighborhood ?? CITY_CONFIGS[targetCity].name,
+                contactName: claim.contactName,
+                ownerEmail: claim.ownerEmail,
+                couponTitle: claim.couponTitle,
+                couponCode,
+                rewardType: claim.rewardType ?? "custom",
+                ...(claim.discountPercent !== undefined
+                  ? { discountPercent: claim.discountPercent }
+                  : {}),
+                ...(claim.discountAmountAud !== undefined
+                  ? { discountAmountAud: claim.discountAmountAud }
+                  : {}),
+                ...(claim.freeItemName
+                  ? { freeItemName: claim.freeItemName }
+                  : {}),
+                qualifierType: claim.qualifierType ?? "instant",
+                ...(claim.requiredMeals !== undefined
+                  ? { requiredMeals: claim.requiredMeals }
+                  : {}),
+                ...(claim.requiredSpendAud !== undefined
+                  ? { requiredSpendAud: claim.requiredSpendAud }
+                  : {}),
+                ...(claim.spendMode ? { spendMode: claim.spendMode } : {}),
+                ...(claim.venueNotes ? { venueNotes: claim.venueNotes } : {}),
+                ...(claim.hoursOverride
+                  ? { hoursOverride: claim.hoursOverride }
+                  : {}),
+                ...(claim.bookingUrlOverride
+                  ? { bookingUrlOverride: claim.bookingUrlOverride }
+                  : {}),
+                ...(claim.instagramOverride
+                  ? { instagramOverride: claim.instagramOverride }
+                  : {}),
+                offerRadiusKm: radiusKm,
+                status: "verified",
+                verifiedAt: now,
+                createdAt: now
+              };
+              const nextOffer: VenueOwnerOffer = {
+                id: offerId,
+                claimId,
+                venueId: claim.venueId,
+                city: targetCity,
+                venueName: nextClaim.venueName,
+                neighborhood: nextClaim.neighborhood,
+                lat: target?.lat ?? fallbackCenter.lat,
+                lng: target?.lng ?? fallbackCenter.lng,
+                title: claim.couponTitle,
+                couponCode,
+                rewardType: claim.rewardType ?? "custom",
+                ...(claim.discountPercent !== undefined
+                  ? { discountPercent: claim.discountPercent }
+                  : {}),
+                ...(claim.discountAmountAud !== undefined
+                  ? { discountAmountAud: claim.discountAmountAud }
+                  : {}),
+                ...(claim.freeItemName
+                  ? { freeItemName: claim.freeItemName }
+                  : {}),
+                qualifierType: claim.qualifierType ?? "instant",
+                ...(claim.requiredMeals !== undefined
+                  ? { requiredMeals: claim.requiredMeals }
+                  : {}),
+                ...(claim.requiredSpendAud !== undefined
+                  ? { requiredSpendAud: claim.requiredSpendAud }
+                  : {}),
+                ...(claim.spendMode ? { spendMode: claim.spendMode } : {}),
+                requiresStaffPin: false,
+                redemptionCount: 0,
+                radiusKm,
+                targetMode: "nearby",
+                active: true,
+                createdAt: now,
+                isLocalPreview: true
+              };
+              const updatedClaims = [
+                nextClaim,
+                ...localOwnerClaims.filter((c) => c.venueId !== claim.venueId)
+              ];
+              const updatedOffers = [nextOffer, ...localOwnerOffers];
+              setLocalOwnerClaims(updatedClaims);
+              setLocalOwnerOffers(updatedOffers);
+              persistUserStorage("wg_local_claims_v1", updatedClaims);
+              persistUserStorage("wg_local_offers_v1", updatedOffers);
+              setClaimTargetVenueId(null);
+              pushToast("Shop verified & offer live in local preview");
               return true;
+            }}
+            onUpdateOwnerVenueDetails={async (args) => {
+              if (convex?.isLive) {
+                await convex.onUpdateOwnerVenueDetails(args);
+                pushToast("Venue details updated");
+                return;
+              }
+              const updatedClaims = localOwnerClaims.map((c) =>
+                c.id === args.claimId
+                  ? {
+                      ...c,
+                      venueNotes: args.venueNotes,
+                      hoursOverride: args.hoursOverride,
+                      bookingUrlOverride: args.bookingUrlOverride,
+                      instagramOverride: args.instagramOverride
+                    }
+                  : c
+              );
+              setLocalOwnerClaims(updatedClaims);
+              persistUserStorage("wg_local_claims_v1", updatedClaims);
+              pushToast("Venue details updated locally");
+            }}
+            onUpsertVenueOffer={async (args) => {
+              if (convex?.isLive) {
+                const res = await convex.onUpsertVenueOffer(args);
+                pushToast(
+                  args.offerId ? "Shop offer updated" : "Shop offer published"
+                );
+                return res;
+              }
+              const now = Date.now();
+              const expiresAt =
+                typeof args.expiresInDays === "number" &&
+                Number.isFinite(args.expiresInDays) &&
+                args.expiresInDays > 0
+                  ? now + args.expiresInDays * 86_400_000
+                  : undefined;
+              const couponCode = args.couponCode.trim().toUpperCase();
+              const cleanPin =
+                args.staffPinCode !== undefined
+                  ? args.staffPinCode.trim().toUpperCase() || undefined
+                  : undefined;
+              if (args.offerId) {
+                const updatedOffers = localOwnerOffers.map((o) => {
+                  if (o.id !== args.offerId) return o;
+                  const nextPin = args.clearStaffPin
+                    ? undefined
+                    : args.staffPinCode !== undefined
+                      ? cleanPin
+                      : o.staffPinCode;
+                  return {
+                    ...o,
+                    title: args.title,
+                    description: args.description,
+                    couponCode,
+                    badgeLabel: args.badgeLabel,
+                    rewardType: args.rewardType ?? "custom",
+                    discountPercent: args.discountPercent,
+                    discountAmountAud: args.discountAmountAud,
+                    freeItemName: args.freeItemName,
+                    qualifierType: args.qualifierType ?? "instant",
+                    requiredMeals: args.requiredMeals,
+                    requiredSpendAud: args.requiredSpendAud,
+                    spendMode: args.spendMode,
+                    staffPinCode: nextPin,
+                    requiresStaffPin: Boolean(nextPin),
+                    radiusKm: args.radiusKm,
+                    targetMode: args.targetMode,
+                    active: args.active ?? o.active,
+                    ...(expiresAt !== undefined ? { expiresAt } : {})
+                  };
+                });
+                setLocalOwnerOffers(updatedOffers);
+                persistUserStorage("wg_local_offers_v1", updatedOffers);
+                pushToast("Shop offer updated locally");
+                return { offerId: args.offerId };
+              }
+              const claim = localOwnerClaims.find((c) => c.id === args.claimId);
+              const target = claim
+                ? allMultiCityVenues.find((v) => v.id === claim.venueId) ||
+                  venues.find((v) => v.id === claim.venueId)
+                : undefined;
+              const targetCity = claim?.city ?? target?.city ?? activeCity;
+              const fallbackCenter = CITY_CONFIGS[targetCity].center;
+              const newId = `local-offer-${now}`;
+              const created: VenueOwnerOffer = {
+                id: newId,
+                claimId: args.claimId,
+                venueId: claim?.venueId ?? target?.id ?? "",
+                city: targetCity,
+                venueName: claim?.venueName ?? target?.name ?? "Verified Shop",
+                neighborhood:
+                  claim?.neighborhood ??
+                  target?.neighborhood ??
+                  CITY_CONFIGS[targetCity].name,
+                lat: target?.lat ?? fallbackCenter.lat,
+                lng: target?.lng ?? fallbackCenter.lng,
+                title: args.title,
+                ...(args.description ? { description: args.description } : {}),
+                couponCode,
+                ...(args.badgeLabel ? { badgeLabel: args.badgeLabel } : {}),
+                rewardType: args.rewardType ?? "custom",
+                ...(args.discountPercent !== undefined
+                  ? { discountPercent: args.discountPercent }
+                  : {}),
+                ...(args.discountAmountAud !== undefined
+                  ? { discountAmountAud: args.discountAmountAud }
+                  : {}),
+                ...(args.freeItemName
+                  ? { freeItemName: args.freeItemName }
+                  : {}),
+                qualifierType: args.qualifierType ?? "instant",
+                ...(args.requiredMeals !== undefined
+                  ? { requiredMeals: args.requiredMeals }
+                  : {}),
+                ...(args.requiredSpendAud !== undefined
+                  ? { requiredSpendAud: args.requiredSpendAud }
+                  : {}),
+                ...(args.spendMode ? { spendMode: args.spendMode } : {}),
+                ...(cleanPin ? { staffPinCode: cleanPin } : {}),
+                requiresStaffPin: Boolean(cleanPin),
+                redemptionCount: 0,
+                radiusKm: args.radiusKm,
+                targetMode: args.targetMode,
+                active: args.active ?? true,
+                ...(expiresAt !== undefined ? { expiresAt } : {}),
+                createdAt: now,
+                isLocalPreview: true
+              };
+              const updatedOffers = [created, ...localOwnerOffers];
+              setLocalOwnerOffers(updatedOffers);
+              persistUserStorage("wg_local_offers_v1", updatedOffers);
+              pushToast("Shop offer published locally");
+              return { offerId: newId };
+            }}
+            onToggleVenueOfferActive={async (args) => {
+              if (convex?.isLive) {
+                await convex.onToggleVenueOfferActive(args);
+                pushToast(
+                  args.active ? "Offer activated" : "Offer paused"
+                );
+                return;
+              }
+              const updatedOffers = localOwnerOffers.map((o) =>
+                o.id === args.offerId ? { ...o, active: args.active } : o
+              );
+              setLocalOwnerOffers(updatedOffers);
+              persistUserStorage("wg_local_offers_v1", updatedOffers);
+              pushToast(
+                args.active ? "Offer activated locally" : "Offer paused locally"
+              );
+            }}
+            onDeleteVenueOffer={async (offerId) => {
+              if (convex?.isLive) {
+                await convex.onDeleteVenueOffer(offerId);
+                pushToast("Offer removed");
+                return;
+              }
+              const updatedOffers = localOwnerOffers.filter(
+                (o) => o.id !== offerId
+              );
+              setLocalOwnerOffers(updatedOffers);
+              persistUserStorage("wg_local_offers_v1", updatedOffers);
+              pushToast("Offer removed locally");
+            }}
+            onEstimateOfferReach={async (args) => {
+              if (convex?.isLive) {
+                return await convex.onEstimateOfferReach(args);
+              }
+              const claim = localOwnerClaims.find((c) => c.id === args.claimId);
+              const target = claim
+                ? allMultiCityVenues.find((v) => v.id === claim.venueId) ||
+                  venues.find((v) => v.id === claim.venueId)
+                : undefined;
+              const targetCity = claim?.city ?? target?.city ?? activeCity;
+              const fallbackCenter = CITY_CONFIGS[targetCity].center;
+              const matched = effectiveOfferSub
+                ? matchOfferSubscriberLocal(effectiveOfferSub, {
+                    city: targetCity,
+                    targetMode: args.targetMode,
+                    radiusKm: args.radiusKm,
+                    lat: target?.lat ?? fallbackCenter.lat,
+                    lng: target?.lng ?? fallbackCenter.lng
+                  }).matched
+                : false;
+              if (matched && effectiveOfferSub) {
+                return {
+                  label: "1–2 matching subscribers (local preview)",
+                  exactCount: null,
+                  hasPush: effectiveOfferSub.channelPush,
+                  hasEmail: effectiveOfferSub.channelEmail
+                };
+              }
+              return {
+                label: "0 matching subscribers yet",
+                exactCount: 0,
+                hasPush: false,
+                hasEmail: false
+              };
+            }}
+            onBroadcastVenueOffer={async (offerId) => {
+              if (convex?.isLive) {
+                const res = await convex.onBroadcastVenueOffer(offerId);
+                pushToast("Offer alert broadcast queued");
+                return res;
+              }
+              const now = Date.now();
+              const offer = localOwnerOffers.find((o) => o.id === offerId);
+              const matched =
+                offer && effectiveOfferSub
+                  ? matchOfferSubscriberLocal(effectiveOfferSub, offer).matched
+                  : false;
+              const updatedOffers = localOwnerOffers.map((o) =>
+                o.id === offerId
+                  ? {
+                      ...o,
+                      broadcastCount: (o.broadcastCount ?? 0) + 1,
+                      lastBroadcastAt: now,
+                      lastBroadcastReach: matched ? 1 : 0
+                    }
+                  : o
+              );
+              setLocalOwnerOffers(updatedOffers);
+              persistUserStorage("wg_local_offers_v1", updatedOffers);
+              pushToast("Simulated offer broadcast in local preview");
+              return {
+                scheduled: true,
+                logId: `local-broadcast-${now}`
+              };
             }}
           />
         )}
@@ -8172,9 +9118,23 @@ export function SydneyTableApp({
           selectedVenue ? liveWaitByVenue[selectedVenue.id] : undefined
         }
         userDisplayName={user?.displayName || `${cfg.name} Diner`}
+        userCoords={liveUserCoords}
+        highlightedOfferId={highlightedOfferId}
+        onCopyOfferCode={handleCopyOfferCode}
+        loyaltyProgressByOffer={effectiveOfferLoyalty}
+        onLogOfferProgress={handleLogOfferProgress}
+        onRedeemOfferReward={handleRedeemOfferReward}
+        onClaimThisVenue={(v) => {
+          setSelectedVenueId(null);
+          setSelectedCustomVenue(null);
+          setHighlightedOfferId(null);
+          setClaimTargetVenueId(v.id);
+          setTab("deals");
+        }}
         similarVenues={selectedVenue ? selectedVenueSimilar : []}
         onSelectSimilarVenue={(v) => {
           setSelectedCustomVenue(null);
+          setHighlightedOfferId(null);
           setFocusReviewOnOpen(false);
           setPromptPresetRating(null);
           setSelectedVenueId(v.id);
@@ -8182,6 +9142,7 @@ export function SydneyTableApp({
         onClose={() => {
           setSelectedVenueId(null);
           setSelectedCustomVenue(null);
+          setHighlightedOfferId(null);
           setFocusReviewOnOpen(false);
           setPromptPresetRating(null);
         }}

@@ -32,6 +32,11 @@ export const ACCOUNT_SCOPED_STORAGE_KEYS = [
   "wg_exit_pulse_seen_v1",
   "wg_imported_media",
   "wg_venue_media_v1",
+  "wg_offer_sub_v1",
+  "wg_local_claims_v1",
+  "wg_local_offers_v1",
+  "wg_offer_notified_v1",
+  "wg_offer_loyalty_v1",
   "wg_storage_owner"
 ] as const;
 

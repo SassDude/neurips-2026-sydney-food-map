@@ -25,6 +25,13 @@ import type {
   LiveWaitSummary,
   MeetupItem,
   SavedBookingItem,
+  OfferLoyaltyProgress,
+  OfferQualifierType,
+  OfferRewardType,
+  OfferSpendMode,
+  OfferSubscriptionPrefs,
+  OwnerClaimSummary,
+  OwnerVenueUpdate,
   SeatRsvpStatus,
   SnapshotItem,
   SocialLinks,
@@ -39,6 +46,7 @@ import type {
   VenueIntentItem,
   VenueIntentType,
   VenueMediaAttachPayload,
+  VenueOwnerOffer,
   VenueReviewSnippet,
   VenueReviewStats,
   VenueTikTokVideo,
@@ -167,6 +175,11 @@ export interface ConvexRuntimeBridge {
   liveWaitByVenue: Record<string, LiveWaitSummary>;
   onSaveBooking: (booking: SavedBookingItem) => Promise<void>;
   onRemoveBooking: (bookingId: string) => Promise<void>;
+  liveOffersByCity: Record<CitySlug, VenueOwnerOffer[]>;
+  liveOwnerUpdatesByCity: Record<CitySlug, Record<string, OwnerVenueUpdate>>;
+  myClaimsAndOffers: { claims: OwnerClaimSummary[]; offers: VenueOwnerOffer[] };
+  myOfferSubscription: OfferSubscriptionPrefs | null;
+  myOfferLoyaltyProgress: Record<string, OfferLoyaltyProgress>;
   onSelectActiveVenue: (venueId: string | null) => void;
   onGenerateReviewPhotoUploadUrl: () => Promise<string>;
   onReportVenueWait: (venueId: string, waitTier: WaitTier) => Promise<void>;
@@ -320,6 +333,97 @@ export interface ConvexRuntimeBridge {
     contactName: string;
     couponTitle: string;
     couponCode: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+    offerRadiusKm?: number;
+  }) => Promise<void>;
+  onUpdateOwnerVenueDetails: (args: {
+    claimId: string;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+  }) => Promise<void>;
+  onUpsertVenueOffer: (args: {
+    claimId: string;
+    offerId?: string;
+    title: string;
+    description?: string;
+    couponCode: string;
+    badgeLabel?: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    staffPinCode?: string;
+    clearStaffPin?: boolean;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+    active?: boolean;
+    expiresInDays?: number;
+  }) => Promise<{ offerId: string }>;
+  onToggleVenueOfferActive: (args: {
+    offerId: string;
+    active: boolean;
+  }) => Promise<void>;
+  onDeleteVenueOffer: (offerId: string) => Promise<void>;
+  onEstimateOfferReach: (args: {
+    claimId: string;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+  }) => Promise<{
+    label: string;
+    exactCount: number | null;
+    hasPush: boolean;
+    hasEmail: boolean;
+  }>;
+  onBroadcastVenueOffer: (offerId: string) => Promise<{
+    scheduled: boolean;
+    logId: string;
+  }>;
+  onRecordOfferClick: (offerId: string) => Promise<void>;
+  onLogOfferProgress: (args: {
+    offerId: string;
+    mealsDelta?: number;
+    spendAmountAud?: number;
+    note?: string;
+    staffPin?: string;
+  }) => Promise<OfferLoyaltyProgress & { newlyUnlockedCount: number }>;
+  onRedeemOfferReward: (args: {
+    offerId: string;
+    staffPin?: string;
+  }) => Promise<{
+    redeemed: boolean;
+    redemptionPassCode: string;
+    unlockedRewards: number;
+    redeemedCount: number;
+    redeemedAt: number;
+  }>;
+  onUpsertOfferSubscription: (args: {
+    city: CitySlug;
+    enabled: boolean;
+    notifyMode: "nearby_only" | "all_city";
+    radiusKm: number;
+    channelPush: boolean;
+    channelEmail: boolean;
+    areaLabel?: string;
+    coarseLat?: number;
+    coarseLng?: number;
+    clearLocation?: boolean;
   }) => Promise<void>;
   onPasswordAuth: (args: PasswordAuthArgs) => Promise<{ signingIn: boolean }>;
   onUpdateProfile: (updates: {
@@ -765,6 +869,119 @@ function PushConfigProbe({
   return null;
 }
 
+function ActiveOffersProbe({
+  city,
+  onChange
+}: {
+  city: CitySlug;
+  onChange: (payload: {
+    offers: VenueOwnerOffer[];
+    ownerVenueUpdates: Record<string, OwnerVenueUpdate>;
+  }) => void;
+}) {
+  const data = useQuery(api.offers.listActiveOffersAndUpdates, { city });
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(
+        data as {
+          offers: VenueOwnerOffer[];
+          ownerVenueUpdates: Record<string, OwnerVenueUpdate>;
+        }
+      );
+    }
+  }, [data, onChange]);
+  return null;
+}
+
+function MyClaimsAndOffersProbe({
+  authenticated,
+  onChange
+}: {
+  authenticated: boolean;
+  onChange: (payload: {
+    claims: OwnerClaimSummary[];
+    offers: VenueOwnerOffer[];
+  }) => void;
+}) {
+  const data = useQuery(
+    api.offers.myClaimsAndOffers,
+    authenticated ? {} : "skip"
+  );
+  useEffect(() => {
+    if (!authenticated) {
+      onChange({ claims: [], offers: [] });
+      return;
+    }
+    if (data !== undefined) {
+      onChange(
+        data as {
+          claims: OwnerClaimSummary[];
+          offers: VenueOwnerOffer[];
+        }
+      );
+    }
+  }, [authenticated, data, onChange]);
+  return null;
+}
+
+function MyOfferSubscriptionProbe({
+  authenticated,
+  onChange
+}: {
+  authenticated: boolean;
+  onChange: (prefs: OfferSubscriptionPrefs | null) => void;
+}) {
+  const data = useQuery(
+    api.offers.myOfferSubscription,
+    authenticated ? {} : "skip"
+  );
+  useEffect(() => {
+    if (!authenticated) {
+      onChange(null);
+      return;
+    }
+    if (data !== undefined) {
+      onChange((data as OfferSubscriptionPrefs | null) ?? null);
+    }
+  }, [authenticated, data, onChange]);
+  return null;
+}
+
+function MyOfferLoyaltyProbe({
+  authenticated,
+  onChange
+}: {
+  authenticated: boolean;
+  onChange: (progress: Record<string, OfferLoyaltyProgress>) => void;
+}) {
+  const data = useQuery(
+    api.offers.myOfferLoyaltyProgress,
+    authenticated ? {} : "skip"
+  );
+  useEffect(() => {
+    if (!authenticated) {
+      onChange({});
+      return;
+    }
+    if (data !== undefined) {
+      onChange((data as Record<string, OfferLoyaltyProgress>) ?? {});
+    }
+  }, [authenticated, data, onChange]);
+  return null;
+}
+
+function unwrapOfferError(err: unknown, fallback: string): Error {
+  const parsed = formatCommunityVenueError(err);
+  if (
+    parsed.startsWith("Community spot submission is temporarily unavailable")
+  ) {
+    return new Error(
+      "Shop offer features are temporarily syncing on the backend. Please try again shortly."
+    );
+  }
+  return new Error(parsed || fallback);
+}
+
 function ConvexConnectedShell(props: ShellProps) {
   const convexClient = useConvex();
   const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
@@ -813,6 +1030,23 @@ function ConvexConnectedShell(props: ShellProps) {
   const [liveWaitByVenue, setLiveWaitByVenue] = useState<
     Record<string, LiveWaitSummary>
   >({});
+  const [liveSydneyOffersBundle, setLiveSydneyOffersBundle] = useState<{
+    offers: VenueOwnerOffer[];
+    ownerVenueUpdates: Record<string, OwnerVenueUpdate>;
+  }>({ offers: [], ownerVenueUpdates: {} });
+  const [liveMelbourneOffersBundle, setLiveMelbourneOffersBundle] = useState<{
+    offers: VenueOwnerOffer[];
+    ownerVenueUpdates: Record<string, OwnerVenueUpdate>;
+  }>({ offers: [], ownerVenueUpdates: {} });
+  const [myClaimsAndOffers, setMyClaimsAndOffers] = useState<{
+    claims: OwnerClaimSummary[];
+    offers: VenueOwnerOffer[];
+  }>({ claims: [], offers: [] });
+  const [myOfferSubscription, setMyOfferSubscription] =
+    useState<OfferSubscriptionPrefs | null>(null);
+  const [myOfferLoyaltyProgress, setMyOfferLoyaltyProgress] = useState<
+    Record<string, OfferLoyaltyProgress>
+  >({});
 
   const handleSharedListResolved = useCallback((item: UserListItem | null) => {
     setResolvedSharedList(item);
@@ -858,6 +1092,21 @@ function ConvexConnectedShell(props: ShellProps) {
   }, []);
   const resetLiveWaitByVenue = useCallback(() => {
     setLiveWaitByVenue({});
+  }, []);
+  const resetSydneyOffers = useCallback(() => {
+    setLiveSydneyOffersBundle({ offers: [], ownerVenueUpdates: {} });
+  }, []);
+  const resetMelbourneOffers = useCallback(() => {
+    setLiveMelbourneOffersBundle({ offers: [], ownerVenueUpdates: {} });
+  }, []);
+  const resetMyClaimsAndOffers = useCallback(() => {
+    setMyClaimsAndOffers({ claims: [], offers: [] });
+  }, []);
+  const resetMyOfferSubscription = useCallback(() => {
+    setMyOfferSubscription(null);
+  }, []);
+  const resetMyOfferLoyalty = useCallback(() => {
+    setMyOfferLoyaltyProgress({});
   }, []);
 
   useEffect(() => {
@@ -928,6 +1177,21 @@ function ConvexConnectedShell(props: ShellProps) {
   const cancelDropMut = useMutation(api.social.cancelTableDrop);
   const attachMediaMut = useMutation(api.social.attachVenueMedia);
   const submitClaimMut = useMutation(api.social.submitClaim);
+  const updateOwnerVenueDetailsMut = useMutation(
+    api.offers.updateOwnerVenueDetails
+  );
+  const upsertVenueOfferMut = useMutation(api.offers.upsertVenueOffer);
+  const toggleVenueOfferActiveMut = useMutation(
+    api.offers.toggleVenueOfferActive
+  );
+  const deleteVenueOfferMut = useMutation(api.offers.deleteVenueOffer);
+  const broadcastVenueOfferMut = useMutation(api.offers.broadcastVenueOffer);
+  const recordOfferClickMut = useMutation(api.offers.recordOfferClick);
+  const upsertOfferSubscriptionMut = useMutation(
+    api.offers.upsertOfferSubscription
+  );
+  const logOfferProgressMut = useMutation(api.offers.logOfferProgress);
+  const redeemOfferRewardMut = useMutation(api.offers.redeemVenueOfferReward);
   const voteNextCityMut = useMutation(api.venues.voteNextCity);
   const submitCommunityVenueMut = useMutation(api.venues.submitCommunityVenue);
   const recordListExportMut = useMutation(api.social.recordListExport);
@@ -1078,6 +1342,21 @@ function ConvexConnectedShell(props: ShellProps) {
         throw err;
       }
     },
+    liveOffersByCity: {
+      sydney: liveSydneyOffersBundle.offers,
+      melbourne: liveMelbourneOffersBundle.offers
+    },
+    liveOwnerUpdatesByCity: {
+      sydney: liveSydneyOffersBundle.ownerVenueUpdates,
+      melbourne: liveMelbourneOffersBundle.ownerVenueUpdates
+    },
+    myClaimsAndOffers: effectiveAuthenticated
+      ? myClaimsAndOffers
+      : { claims: [], offers: [] },
+    myOfferSubscription: effectiveAuthenticated ? myOfferSubscription : null,
+    myOfferLoyaltyProgress: effectiveAuthenticated
+      ? myOfferLoyaltyProgress
+      : {},
     onSelectActiveVenue: handleSelectActiveVenue,
     onReportVenueWait: async (venueId, waitTier) => {
       try {
@@ -1453,7 +1732,134 @@ function ConvexConnectedShell(props: ShellProps) {
       }
     },
     onSubmitClaim: async (claim) => {
-      await submitClaimMut(claim);
+      try {
+        await submitClaimMut(claim);
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not submit claim right now.");
+      }
+    },
+    onUpdateOwnerVenueDetails: async (args) => {
+      try {
+        await updateOwnerVenueDetailsMut({
+          claimId: args.claimId as Id<"restaurantClaims">,
+          venueNotes: args.venueNotes,
+          hoursOverride: args.hoursOverride,
+          bookingUrlOverride: args.bookingUrlOverride,
+          instagramOverride: args.instagramOverride
+        });
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not update venue details.");
+      }
+    },
+    onUpsertVenueOffer: async (args) => {
+      try {
+        return await upsertVenueOfferMut({
+          claimId: args.claimId as Id<"restaurantClaims">,
+          ...(args.offerId
+            ? { offerId: args.offerId as Id<"venueOffers"> }
+            : {}),
+          title: args.title,
+          description: args.description,
+          couponCode: args.couponCode,
+          badgeLabel: args.badgeLabel,
+          rewardType: args.rewardType,
+          discountPercent: args.discountPercent,
+          discountAmountAud: args.discountAmountAud,
+          freeItemName: args.freeItemName,
+          qualifierType: args.qualifierType,
+          requiredMeals: args.requiredMeals,
+          requiredSpendAud: args.requiredSpendAud,
+          spendMode: args.spendMode,
+          staffPinCode: args.staffPinCode,
+          clearStaffPin: args.clearStaffPin,
+          radiusKm: args.radiusKm,
+          targetMode: args.targetMode,
+          active: args.active,
+          expiresInDays: args.expiresInDays
+        });
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not save shop offer.");
+      }
+    },
+    onToggleVenueOfferActive: async (args) => {
+      try {
+        await toggleVenueOfferActiveMut({
+          offerId: args.offerId as Id<"venueOffers">,
+          active: args.active
+        });
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not toggle offer status.");
+      }
+    },
+    onDeleteVenueOffer: async (offerId) => {
+      try {
+        await deleteVenueOfferMut({ offerId: offerId as Id<"venueOffers"> });
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not delete offer.");
+      }
+    },
+    onEstimateOfferReach: async (args) => {
+      try {
+        return await convexClient.query(api.offers.estimateOfferReach, {
+          claimId: args.claimId as Id<"restaurantClaims">,
+          radiusKm: args.radiusKm,
+          targetMode: args.targetMode
+        });
+      } catch {
+        return {
+          label: "Reach estimate unavailable while syncing",
+          exactCount: null,
+          hasPush: false,
+          hasEmail: false
+        };
+      }
+    },
+    onBroadcastVenueOffer: async (offerId) => {
+      try {
+        const res = await broadcastVenueOfferMut({
+          offerId: offerId as Id<"venueOffers">
+        });
+        return { scheduled: res.scheduled, logId: String(res.logId) };
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not send offer alert right now.");
+      }
+    },
+    onRecordOfferClick: async (offerId) => {
+      try {
+        await recordOfferClickMut({ offerId: offerId as Id<"venueOffers"> });
+      } catch {
+        // Non-fatal click metric
+      }
+    },
+    onLogOfferProgress: async (args) => {
+      try {
+        return (await logOfferProgressMut({
+          offerId: args.offerId as Id<"venueOffers">,
+          mealsDelta: args.mealsDelta,
+          spendAmountAud: args.spendAmountAud,
+          note: args.note,
+          staffPin: args.staffPin
+        })) as OfferLoyaltyProgress & { newlyUnlockedCount: number };
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not log visit toward offer.");
+      }
+    },
+    onRedeemOfferReward: async (args) => {
+      try {
+        return await redeemOfferRewardMut({
+          offerId: args.offerId as Id<"venueOffers">,
+          staffPin: args.staffPin
+        });
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not redeem reward.");
+      }
+    },
+    onUpsertOfferSubscription: async (args) => {
+      try {
+        await upsertOfferSubscriptionMut(args);
+      } catch (err) {
+        throw unwrapOfferError(err, "Could not save offer alert preferences.");
+      }
     },
     onPasswordAuth: async (args) => {
       authEpochRef.current += 1;
@@ -1679,6 +2085,51 @@ function ConvexConnectedShell(props: ShellProps) {
         onErrorReset={resetLiveWaitByVenue}
       >
         <VenueWaitReportsProbe onChange={setLiveWaitByVenue} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="offers:listActiveOffersAndUpdates:sydney"
+        onErrorReset={resetSydneyOffers}
+      >
+        <ActiveOffersProbe
+          city="sydney"
+          onChange={setLiveSydneyOffersBundle}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="offers:listActiveOffersAndUpdates:melbourne"
+        onErrorReset={resetMelbourneOffers}
+      >
+        <ActiveOffersProbe
+          city="melbourne"
+          onChange={setLiveMelbourneOffersBundle}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="offers:myClaimsAndOffers"
+        onErrorReset={resetMyClaimsAndOffers}
+      >
+        <MyClaimsAndOffersProbe
+          authenticated={effectiveAuthenticated}
+          onChange={setMyClaimsAndOffers}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="offers:myOfferSubscription"
+        onErrorReset={resetMyOfferSubscription}
+      >
+        <MyOfferSubscriptionProbe
+          authenticated={effectiveAuthenticated}
+          onChange={setMyOfferSubscription}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="offers:myOfferLoyaltyProgress"
+        onErrorReset={resetMyOfferLoyalty}
+      >
+        <MyOfferLoyaltyProbe
+          authenticated={effectiveAuthenticated}
+          onChange={setMyOfferLoyaltyProgress}
+        />
       </QueryErrorBoundary>
       <SydneyTableApp {...props} convex={bridge} />
     </>

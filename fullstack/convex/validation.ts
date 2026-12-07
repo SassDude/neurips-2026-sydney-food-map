@@ -2835,3 +2835,535 @@ export async function sha256Hex(value: string): Promise<string> {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
+
+export const OFFER_RADIUS_MIN_KM = 0.25;
+export const OFFER_RADIUS_MAX_KM = 25;
+export const OFFER_RADIUS_DEFAULT_KM = 2;
+
+export function validateOfferRadiusKm(raw: unknown): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) {
+    throw new Error("Offer radius must be a valid number in kilometres.");
+  }
+  if (raw < OFFER_RADIUS_MIN_KM || raw > OFFER_RADIUS_MAX_KM) {
+    throw new Error(
+      `Offer radius must be between ${OFFER_RADIUS_MIN_KM} and ${OFFER_RADIUS_MAX_KM} km.`
+    );
+  }
+  return Math.round(raw * 100) / 100;
+}
+
+export function validateOfferCouponCode(raw: unknown): string {
+  const cleaned = String(raw ?? "")
+    .replace(/\s+/g, "")
+    .trim()
+    .toUpperCase();
+  if (!/^[A-Z0-9_-]{3,24}$/.test(cleaned)) {
+    throw new Error(
+      "Coupon code must be 3–24 uppercase letters, numbers, hyphens, or underscores."
+    );
+  }
+  return cleaned;
+}
+
+export function validateOfferTargetMode(raw: unknown): "nearby" | "all" {
+  if (raw === undefined || raw === null || raw === "") {
+    return "nearby";
+  }
+  if (raw === "nearby" || raw === "all") {
+    return raw;
+  }
+  throw new Error("Offer target mode must be 'nearby' or 'all'.");
+}
+
+export function validateOfferNotifyMode(
+  raw: unknown
+): "nearby_only" | "all_city" {
+  if (raw === undefined || raw === null || raw === "") {
+    return "nearby_only";
+  }
+  if (raw === "nearby_only" || raw === "all_city") {
+    return raw;
+  }
+  throw new Error("Notify mode must be 'nearby_only' or 'all_city'.");
+}
+
+/** Quantize coordinate to ~220m grid so exact street GPS is never persisted server-side. */
+export function quantizeCoarseCoord(val: number): number {
+  if (typeof val !== "number" || !Number.isFinite(val)) {
+    throw new Error("Coordinate must be a finite number.");
+  }
+  return Math.round(val * 500) / 500;
+}
+
+export function haversineKmServer(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function doesSubscriberMatchOffer(
+  subscriber: {
+    city: "sydney" | "melbourne";
+    enabled: boolean;
+    notifyMode: "nearby_only" | "all_city";
+    radiusKm: number;
+    channelPush: boolean;
+    channelEmail: boolean;
+    coarseLat?: number;
+    coarseLng?: number;
+  },
+  offer: {
+    city: "sydney" | "melbourne";
+    targetMode: "nearby" | "all";
+    radiusKm: number;
+    lat: number;
+    lng: number;
+  }
+): { matched: boolean; distanceKm: number | null } {
+  if (
+    !subscriber.enabled ||
+    subscriber.city !== offer.city ||
+    (!subscriber.channelPush && !subscriber.channelEmail)
+  ) {
+    return { matched: false, distanceKm: null };
+  }
+
+  const hasCoords =
+    typeof subscriber.coarseLat === "number" &&
+    Number.isFinite(subscriber.coarseLat) &&
+    typeof subscriber.coarseLng === "number" &&
+    Number.isFinite(subscriber.coarseLng);
+
+  const distanceKm = hasCoords
+    ? Math.round(
+        haversineKmServer(
+          subscriber.coarseLat!,
+          subscriber.coarseLng!,
+          offer.lat,
+          offer.lng
+        ) * 100
+      ) / 100
+    : null;
+
+  if (subscriber.notifyMode === "nearby_only") {
+    if (distanceKm === null) {
+      return { matched: false, distanceKm: null };
+    }
+    const maxRadius =
+      offer.targetMode === "nearby"
+        ? Math.min(offer.radiusKm, subscriber.radiusKm)
+        : subscriber.radiusKm;
+    return { matched: distanceKm <= maxRadius, distanceKm };
+  }
+
+  // subscriber.notifyMode === "all_city"
+  if (offer.targetMode === "all") {
+    return { matched: true, distanceKm };
+  }
+  if (distanceKm === null) {
+    return { matched: false, distanceKm: null };
+  }
+  return { matched: distanceKm <= offer.radiusKm, distanceKm };
+}
+
+export function formatOfferReachBucket(count: number): {
+  label: string;
+  exactCount: number | null;
+} {
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  if (safeCount === 0) {
+    return { label: "0 matching subscribers yet", exactCount: 0 };
+  }
+  if (safeCount <= 2) {
+    return { label: "1–2 matching subscribers", exactCount: null };
+  }
+  return { label: `${safeCount} matching subscribers`, exactCount: safeCount };
+}
+
+export function generateUnsubscribeTokenHex(): string {
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== "function") {
+    throw new Error("Secure random generator is unavailable.");
+  }
+  const bytes = new Uint8Array(16);
+  cryptoObj.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function sanitizeUnsubscribeToken(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!/^[a-f0-9]{32}$/i.test(trimmed)) {
+    return null;
+  }
+  return trimmed.toLowerCase();
+}
+
+export function sanitizeOwnerBookingUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 300) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port
+    ) {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === "localhost" ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      host.startsWith("[") ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+      !host.includes(".")
+    ) {
+      return undefined;
+    }
+    const serialized = parsed.toString();
+    return serialized.length <= 300 ? serialized : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export type OfferRewardType = "percent_off" | "amount_off" | "free_item" | "custom";
+export type OfferQualifierType = "instant" | "meal_count" | "spend_threshold";
+export type OfferSpendMode = "cumulative" | "single_visit";
+
+export const OFFER_MIN_MEALS = 2;
+export const OFFER_MAX_MEALS = 50;
+export const OFFER_MIN_SPEND_AUD = 5;
+export const OFFER_MAX_SPEND_AUD = 5000;
+export const OFFER_MAX_LOG_MEALS_PER_VISIT = 5;
+export const OFFER_MAX_LOG_SPEND_PER_VISIT = 2000;
+export const OFFER_SELF_LOG_COOLDOWN_MS = 2 * 3600_000;
+
+export interface NormalizedOfferCouponConfig {
+  rewardType: OfferRewardType;
+  discountPercent?: number;
+  discountAmountAud?: number;
+  freeItemName?: string;
+  qualifierType: OfferQualifierType;
+  requiredMeals?: number;
+  requiredSpendAud?: number;
+  spendMode?: OfferSpendMode;
+}
+
+export function validateOfferCouponConfig(raw: {
+  rewardType?: unknown;
+  discountPercent?: unknown;
+  discountAmountAud?: unknown;
+  freeItemName?: unknown;
+  qualifierType?: unknown;
+  requiredMeals?: unknown;
+  requiredSpendAud?: unknown;
+  spendMode?: unknown;
+}): NormalizedOfferCouponConfig {
+  const rawReward =
+    raw.rewardType === undefined || raw.rewardType === null || raw.rewardType === ""
+      ? "custom"
+      : raw.rewardType;
+  if (
+    rawReward !== "percent_off" &&
+    rawReward !== "amount_off" &&
+    rawReward !== "free_item" &&
+    rawReward !== "custom"
+  ) {
+    throw new Error(
+      "Reward type must be 'percent_off', 'amount_off', 'free_item', or 'custom'."
+    );
+  }
+
+  let discountPercent: number | undefined;
+  let discountAmountAud: number | undefined;
+  let freeItemName: string | undefined;
+
+  if (rawReward === "percent_off") {
+    if (
+      typeof raw.discountPercent !== "number" ||
+      !Number.isInteger(raw.discountPercent) ||
+      raw.discountPercent < 1 ||
+      raw.discountPercent > 100
+    ) {
+      throw new Error("Discount percentage must be a whole number from 1 to 100.");
+    }
+    discountPercent = raw.discountPercent;
+  } else if (rawReward === "amount_off") {
+    if (
+      typeof raw.discountAmountAud !== "number" ||
+      !Number.isFinite(raw.discountAmountAud) ||
+      raw.discountAmountAud < 1 ||
+      raw.discountAmountAud > 500
+    ) {
+      throw new Error("Discount dollar amount must be between $1 and $500.");
+    }
+    discountAmountAud = Math.round(raw.discountAmountAud * 100) / 100;
+  } else if (rawReward === "free_item") {
+    freeItemName = cleanBoundedText(
+      typeof raw.freeItemName === "string" ? raw.freeItemName : undefined,
+      80,
+      "Free food/item name",
+      2
+    );
+  }
+
+  const rawQualifier =
+    raw.qualifierType === undefined ||
+    raw.qualifierType === null ||
+    raw.qualifierType === ""
+      ? "instant"
+      : raw.qualifierType;
+  if (
+    rawQualifier !== "instant" &&
+    rawQualifier !== "meal_count" &&
+    rawQualifier !== "spend_threshold"
+  ) {
+    throw new Error(
+      "Offer qualifier must be 'instant', 'meal_count', or 'spend_threshold'."
+    );
+  }
+
+  let requiredMeals: number | undefined;
+  let requiredSpendAud: number | undefined;
+  let spendMode: OfferSpendMode | undefined;
+
+  if (rawQualifier === "meal_count") {
+    if (
+      typeof raw.requiredMeals !== "number" ||
+      !Number.isInteger(raw.requiredMeals) ||
+      raw.requiredMeals < OFFER_MIN_MEALS ||
+      raw.requiredMeals > OFFER_MAX_MEALS
+    ) {
+      throw new Error(
+        `Required meal count must be a whole number between ${OFFER_MIN_MEALS} and ${OFFER_MAX_MEALS}.`
+      );
+    }
+    requiredMeals = raw.requiredMeals;
+  } else if (rawQualifier === "spend_threshold") {
+    if (
+      typeof raw.requiredSpendAud !== "number" ||
+      !Number.isFinite(raw.requiredSpendAud) ||
+      raw.requiredSpendAud < OFFER_MIN_SPEND_AUD ||
+      raw.requiredSpendAud > OFFER_MAX_SPEND_AUD
+    ) {
+      throw new Error(
+        `Required spend must be between $${OFFER_MIN_SPEND_AUD} and $${OFFER_MAX_SPEND_AUD}.`
+      );
+    }
+    requiredSpendAud = Math.round(raw.requiredSpendAud * 100) / 100;
+    const rawSpendMode =
+      raw.spendMode === undefined || raw.spendMode === null || raw.spendMode === ""
+        ? "cumulative"
+        : raw.spendMode;
+    if (rawSpendMode !== "cumulative" && rawSpendMode !== "single_visit") {
+      throw new Error("Spend mode must be 'cumulative' or 'single_visit'.");
+    }
+    spendMode = rawSpendMode;
+  }
+
+  return {
+    rewardType: rawReward,
+    ...(discountPercent !== undefined ? { discountPercent } : {}),
+    ...(discountAmountAud !== undefined ? { discountAmountAud } : {}),
+    ...(freeItemName !== undefined ? { freeItemName } : {}),
+    qualifierType: rawQualifier,
+    ...(requiredMeals !== undefined ? { requiredMeals } : {}),
+    ...(requiredSpendAud !== undefined ? { requiredSpendAud } : {}),
+    ...(spendMode !== undefined ? { spendMode } : {})
+  };
+}
+
+export function validateOfferStaffPin(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const cleaned = String(raw).trim().toUpperCase();
+  if (!cleaned) return undefined;
+  if (!/^[A-Z0-9]{4,8}$/.test(cleaned)) {
+    throw new Error("Staff counter PIN must be 4–8 letters or numbers.");
+  }
+  return cleaned;
+}
+
+export function applyOfferProgressUpdate(
+  current: {
+    mealsLogged: number;
+    spendLoggedAud: number;
+    totalMealsAllTime: number;
+    totalSpendAllTimeAud: number;
+    unlockedRewards: number;
+  },
+  config: {
+    qualifierType: "meal_count" | "spend_threshold";
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+  },
+  input: {
+    mealsDelta?: number;
+    spendAmountAud?: number;
+  }
+): {
+  mealsLogged: number;
+  spendLoggedAud: number;
+  totalMealsAllTime: number;
+  totalSpendAllTimeAud: number;
+  unlockedRewards: number;
+  newlyUnlockedCount: number;
+} {
+  let mealsLogged = Number.isFinite(current.mealsLogged)
+    ? Math.max(0, Math.floor(current.mealsLogged))
+    : 0;
+  let spendLoggedAud = Number.isFinite(current.spendLoggedAud)
+    ? Math.max(0, Math.round(current.spendLoggedAud * 100) / 100)
+    : 0;
+  let totalMealsAllTime = Number.isFinite(current.totalMealsAllTime)
+    ? Math.max(0, Math.floor(current.totalMealsAllTime))
+    : 0;
+  let totalSpendAllTimeAud = Number.isFinite(current.totalSpendAllTimeAud)
+    ? Math.max(0, Math.round(current.totalSpendAllTimeAud * 100) / 100)
+    : 0;
+  let newlyUnlockedCount = 0;
+
+  if (config.qualifierType === "meal_count") {
+    const reqMeals = config.requiredMeals;
+    if (
+      typeof reqMeals !== "number" ||
+      !Number.isInteger(reqMeals) ||
+      reqMeals < OFFER_MIN_MEALS
+    ) {
+      throw new Error("Offer is missing a valid meal goal.");
+    }
+    const delta = input.mealsDelta ?? 1;
+    if (
+      typeof delta !== "number" ||
+      !Number.isInteger(delta) ||
+      delta < 1 ||
+      delta > OFFER_MAX_LOG_MEALS_PER_VISIT
+    ) {
+      throw new Error(
+        `Meals per log must be a whole number from 1 to ${OFFER_MAX_LOG_MEALS_PER_VISIT}.`
+      );
+    }
+    mealsLogged += delta;
+    totalMealsAllTime += delta;
+    while (mealsLogged >= reqMeals) {
+      newlyUnlockedCount += 1;
+      mealsLogged -= reqMeals;
+    }
+  } else {
+    const reqSpend = config.requiredSpendAud;
+    if (
+      typeof reqSpend !== "number" ||
+      !Number.isFinite(reqSpend) ||
+      reqSpend < OFFER_MIN_SPEND_AUD
+    ) {
+      throw new Error("Offer is missing a valid spend threshold.");
+    }
+    const rawSpend = input.spendAmountAud;
+    if (
+      typeof rawSpend !== "number" ||
+      !Number.isFinite(rawSpend) ||
+      rawSpend < 1 ||
+      rawSpend > OFFER_MAX_LOG_SPEND_PER_VISIT
+    ) {
+      throw new Error(
+        `Spend amount must be between $1 and $${OFFER_MAX_LOG_SPEND_PER_VISIT}.`
+      );
+    }
+    const cleanSpend = Math.round(rawSpend * 100) / 100;
+    totalSpendAllTimeAud =
+      Math.round((totalSpendAllTimeAud + cleanSpend) * 100) / 100;
+    if (config.spendMode === "single_visit") {
+      if (cleanSpend >= reqSpend - 1e-9) {
+        newlyUnlockedCount = 1;
+      }
+      spendLoggedAud = 0;
+    } else {
+      spendLoggedAud = Math.round((spendLoggedAud + cleanSpend) * 100) / 100;
+      while (spendLoggedAud >= reqSpend - 1e-9) {
+        newlyUnlockedCount += 1;
+        spendLoggedAud = Math.max(
+          0,
+          Math.round((spendLoggedAud - reqSpend) * 100) / 100
+        );
+      }
+    }
+  }
+
+  return {
+    mealsLogged,
+    spendLoggedAud,
+    totalMealsAllTime,
+    totalSpendAllTimeAud,
+    unlockedRewards: Math.max(0, current.unlockedRewards) + newlyUnlockedCount,
+    newlyUnlockedCount
+  };
+}
+
+export function formatOfferRuleSummaryServer(offer: {
+  title?: string;
+  badgeLabel?: string;
+  rewardType?: OfferRewardType;
+  discountPercent?: number;
+  discountAmountAud?: number;
+  freeItemName?: string;
+  qualifierType?: OfferQualifierType;
+  requiredMeals?: number;
+  requiredSpendAud?: number;
+  spendMode?: OfferSpendMode;
+}): string {
+  let rewardLabel: string;
+  if (
+    offer.rewardType === "percent_off" &&
+    typeof offer.discountPercent === "number"
+  ) {
+    rewardLabel = `${offer.discountPercent}% Off`;
+  } else if (
+    offer.rewardType === "amount_off" &&
+    typeof offer.discountAmountAud === "number"
+  ) {
+    const amt = Number.isInteger(offer.discountAmountAud)
+      ? String(offer.discountAmountAud)
+      : offer.discountAmountAud.toFixed(2);
+    rewardLabel = `$${amt} Off`;
+  } else if (offer.rewardType === "free_item" && offer.freeItemName) {
+    rewardLabel = `Free ${offer.freeItemName}`;
+  } else {
+    rewardLabel = offer.badgeLabel || offer.title || "Shop Perk";
+  }
+
+  if (
+    offer.qualifierType === "meal_count" &&
+    typeof offer.requiredMeals === "number"
+  ) {
+    return `Buy ${offer.requiredMeals} meals → ${rewardLabel}`;
+  }
+  if (
+    offer.qualifierType === "spend_threshold" &&
+    typeof offer.requiredSpendAud === "number"
+  ) {
+    const spendStr = Number.isInteger(offer.requiredSpendAud)
+      ? String(offer.requiredSpendAud)
+      : offer.requiredSpendAud.toFixed(2);
+    return offer.spendMode === "single_visit"
+      ? `Spend $${spendStr}+ in 1 visit → ${rewardLabel}`
+      : `Spend $${spendStr} total → ${rewardLabel}`;
+  }
+  return rewardLabel;
+}

@@ -192,6 +192,7 @@ import {
   sanitizeSheetQueryParams
 } from "../src/lib/viral-sheets.ts";
 import {
+  applyOfferProgressUpdate,
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
@@ -201,8 +202,13 @@ import {
   constantTimeStringEqual,
   createOrUpdateIsolatedUser,
   deriveIdentityFromUserRecord,
+  doesSubscriberMatchOffer,
   escapeHtmlBasic,
+  formatOfferReachBucket,
+  formatOfferRuleSummaryServer,
   generateNumericOtp,
+  generateUnsubscribeTokenHex,
+  haversineKmServer,
   isBackfillRowAccountedFor,
   isDropCompatibleWithSeed,
   isValidCommunityCoords,
@@ -215,16 +221,22 @@ import {
   MAX_REVIEW_PHOTO_BYTES,
   NEURIPS_RESEARCH_TRACKS,
   normalizeOtpCode,
+  OFFER_RADIUS_MAX_KM,
+  OFFER_RADIUS_MIN_KM,
+  OFFER_SELF_LOG_COOLDOWN_MS,
   parseCityLocalDateTimeMs,
   projectTableMatchForViewer,
+  quantizeCoarseCoord,
   resolveResendFromAddress,
   sanitizeClientExportKey,
   sanitizeCommunitySourceUrl,
   sanitizeListInviteCode,
   sanitizeListPlaceSourceUrl,
+  sanitizeOwnerBookingUrl,
   sanitizePasswordFlowParams,
   sanitizeProfileSocials,
   sanitizeSpotVoteNote,
+  sanitizeUnsubscribeToken,
   selectDueBookingReminderWindow,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
@@ -240,6 +252,12 @@ import {
   validateListAttachedVideos,
   validateListCity,
   validateListExportFormat,
+  validateOfferCouponCode,
+  validateOfferCouponConfig,
+  validateOfferNotifyMode,
+  validateOfferRadiusKm,
+  validateOfferStaffPin,
+  validateOfferTargetMode,
   validateOptionalHttpsBookingUrl,
   validatePushSubscription,
   validateResearchTrack,
@@ -257,6 +275,18 @@ import {
   verifyCredentialsSafely,
   wrapUniformResetAuthorize
 } from "../convex/validation.ts";
+import {
+  getCanonicalVenueGeo,
+  MELBOURNE_CLAIMABLE_VENUE_IDS,
+  VENUE_GEO_INDEX
+} from "../convex/venueGeoIndex.ts";
+import {
+  applyOfferProgressLocal,
+  findNearbyOffers,
+  formatOfferRuleSummary,
+  matchOfferSubscriberLocal,
+  pickUnnotifiedNearbyOffer
+} from "../src/lib/offers.ts";
 import { formatAuthError } from "../src/lib/auth-errors.ts";
 import {
   isAuthSignInAction,
@@ -7879,14 +7909,16 @@ test("tableMatches projection redacts private chat and booking notes from non-pa
   );
 });
 
-test("storage-ownership.ts, /share, ShareImportBlocks, and SydneyTableApp purge all 26 account-scoped keys consistently", () => {
-  assert.equal(ACCOUNT_SCOPED_STORAGE_KEYS.length, 26);
+test("storage-ownership.ts, /share, ShareImportBlocks, and SydneyTableApp purge all 31 account-scoped keys consistently", () => {
+  assert.equal(ACCOUNT_SCOPED_STORAGE_KEYS.length, 31);
   for (const requiredKey of [
     "wg_saved",
     "wg_bookings",
     "wg_exit_pulse_seen_v1",
     "wg_imported_media",
     "wg_venue_media_v1",
+    "wg_offer_sub_v1",
+    "wg_offer_loyalty_v1",
     "wg_storage_owner"
   ]) {
     assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes(requiredKey), `Missing key ${requiredKey}`);
@@ -8345,4 +8377,609 @@ test("viral-sheets.ts & /api/sheet-image enforce preset parity, custom filtering
     "utf8"
   );
   assert.match(sheetCardSrc, /isSafeHttpUrl\(row\.externalUrl\)/);
+});
+
+test("shop owner offers, proximity radius targeting, k-anonymity, unsubscribe & storage invariants", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+
+  // 1. Radius, coupon code, target mode, notify mode validators
+  assert.equal(validateOfferRadiusKm(OFFER_RADIUS_MIN_KM), OFFER_RADIUS_MIN_KM);
+  assert.equal(validateOfferRadiusKm(OFFER_RADIUS_MAX_KM), OFFER_RADIUS_MAX_KM);
+  assert.equal(validateOfferRadiusKm(1.256), 1.26);
+  assert.throws(() => validateOfferRadiusKm(0.1), /between 0\.25 and 25 km/i);
+  assert.throws(() => validateOfferRadiusKm(25.1), /between 0\.25 and 25 km/i);
+  assert.throws(() => validateOfferRadiusKm(Number.NaN), /valid number/i);
+  assert.throws(() => validateOfferRadiusKm(Number.POSITIVE_INFINITY), /valid number/i);
+
+  assert.equal(validateOfferCouponCode("  neurips 26 "), "NEURIPS26");
+  assert.equal(validateOfferCouponCode("cbd-coffee_1"), "CBD-COFFEE_1");
+  assert.throws(() => validateOfferCouponCode("AB"), /Coupon code/i);
+  assert.throws(() => validateOfferCouponCode("A".repeat(25)), /Coupon code/i);
+  assert.throws(() => validateOfferCouponCode("<script>"), /Coupon code/i);
+
+  assert.equal(validateOfferTargetMode(undefined), "nearby");
+  assert.equal(validateOfferTargetMode("all"), "all");
+  assert.throws(() => validateOfferTargetMode("global"), /'nearby' or 'all'/i);
+
+  assert.equal(validateOfferNotifyMode(undefined), "nearby_only");
+  assert.equal(validateOfferNotifyMode("all_city"), "all_city");
+  assert.throws(() => validateOfferNotifyMode("spam"), /'nearby_only' or 'all_city'/i);
+
+  // 2. Coarse quantization (~220m) & server-side proximity matching
+  assert.equal(quantizeCoarseCoord(-33.875189), -33.876);
+  assert.equal(quantizeCoarseCoord(151.199712), 151.2);
+  assert.throws(() => quantizeCoarseCoord(Number.NaN), /finite number/i);
+
+  const sydneyOfferNearby = {
+    city: "sydney",
+    targetMode: "nearby",
+    radiusKm: 2,
+    lat: -33.8752,
+    lng: 151.1997
+  };
+  const sydneyOfferAll = { ...sydneyOfferNearby, targetMode: "all" };
+  const melbSubscriber = {
+    city: "melbourne",
+    enabled: true,
+    notifyMode: "all_city",
+    radiusKm: 10,
+    channelPush: true,
+    channelEmail: true,
+    coarseLat: -33.876,
+    coarseLng: 151.2
+  };
+  assert.equal(doesSubscriberMatchOffer(melbSubscriber, sydneyOfferAll).matched, false);
+
+  const mutedSubscriber = {
+    city: "sydney",
+    enabled: true,
+    notifyMode: "all_city",
+    radiusKm: 10,
+    channelPush: false,
+    channelEmail: false,
+    coarseLat: -33.876,
+    coarseLng: 151.2
+  };
+  assert.equal(doesSubscriberMatchOffer(mutedSubscriber, sydneyOfferAll).matched, false);
+
+  const strictNearbySub = {
+    city: "sydney",
+    enabled: true,
+    notifyMode: "nearby_only",
+    radiusKm: 1,
+    channelPush: true,
+    channelEmail: false,
+    coarseLat: -33.884,
+    coarseLng: 151.21 // ~1.36 km from ICC
+  };
+  assert.ok(haversineKmServer(-33.884, 151.21, -33.8752, 151.1997) > 1);
+  assert.equal(doesSubscriberMatchOffer(strictNearbySub, sydneyOfferNearby).matched, false);
+  assert.equal(
+    doesSubscriberMatchOffer({ ...strictNearbySub, radiusKm: 5 }, sydneyOfferNearby).matched,
+    true
+  );
+
+  // 3. k-anonymity bucket helper
+  assert.deepEqual(formatOfferReachBucket(0), {
+    label: "0 matching subscribers yet",
+    exactCount: 0
+  });
+  assert.deepEqual(formatOfferReachBucket(1), {
+    label: "1–2 matching subscribers",
+    exactCount: null
+  });
+  assert.deepEqual(formatOfferReachBucket(2), {
+    label: "1–2 matching subscribers",
+    exactCount: null
+  });
+  assert.deepEqual(formatOfferReachBucket(3), {
+    label: "3 matching subscribers",
+    exactCount: 3
+  });
+
+  // 4. Unsubscribe tokens & owner booking URL sanitization
+  const token = generateUnsubscribeTokenHex();
+  assert.match(token, /^[a-f0-9]{32}$/);
+  assert.equal(sanitizeUnsubscribeToken(token.toUpperCase()), token);
+  assert.equal(sanitizeUnsubscribeToken("../etc/passwd"), null);
+  assert.equal(sanitizeUnsubscribeToken("deadbeef"), null);
+
+  assert.equal(
+    sanitizeOwnerBookingUrl("https://www.sevenrooms.com/reservations/singleo"),
+    "https://www.sevenrooms.com/reservations/singleo"
+  );
+  assert.equal(sanitizeOwnerBookingUrl("javascript:alert(1)"), undefined);
+  assert.equal(sanitizeOwnerBookingUrl("http://singleo.com.au"), undefined);
+  assert.equal(sanitizeOwnerBookingUrl("https://127.0.0.1/book"), undefined);
+  assert.equal(sanitizeOwnerBookingUrl("https://localhost:3000/book"), undefined);
+  assert.equal(sanitizeOwnerBookingUrl("https://internal.local/book"), undefined);
+
+  // 5. Client proximity matching & 24h cooldown deduplication
+  const now = 1_700_500_000_000;
+  const nearMatches = findNearbyOffers(
+    { lat: -33.8752, lng: 151.1997 },
+    [
+      {
+        id: "o1",
+        venueId: "single-o",
+        city: "sydney",
+        venueName: "Single O",
+        neighborhood: "Surry Hills",
+        lat: -33.8812,
+        lng: 151.2097,
+        title: "20% Off",
+        couponCode: "SINGLEO20",
+        radiusKm: 2,
+        targetMode: "nearby",
+        active: true,
+        createdAt: now
+      }
+    ],
+    { onlyWithinOfferRadius: true, nowMs: now }
+  );
+  assert.equal(nearMatches.length, 1);
+  assert.equal(
+    pickUnnotifiedNearbyOffer(nearMatches, { o1: now - 60_000 }, now),
+    null
+  );
+  assert.equal(
+    pickUnnotifiedNearbyOffer(nearMatches, {}, now)?.offer.id,
+    "o1"
+  );
+  assert.equal(
+    matchOfferSubscriberLocal(strictNearbySub, sydneyOfferNearby).matched,
+    false
+  );
+
+  // 6. VENUE_GEO_INDEX multi-city parity while CLAIMABLE_VENUE_IDS stays Sydney-only
+  const sydneyMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "venues_master.json"), "utf8")
+  );
+  const melbourneMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "melbourne_venues_master.json"), "utf8")
+  );
+  const sydneyPhysical = sydneyMaster.venues.filter(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  );
+  const melbournePhysical = melbourneMaster.venues.filter(
+    (v) => v.tier !== "hq" && v.tier !== "precinct"
+  );
+  assert.equal(
+    Object.keys(VENUE_GEO_INDEX).length,
+    sydneyPhysical.length + melbournePhysical.length
+  );
+  for (const v of sydneyPhysical) {
+    assert.equal(getCanonicalVenueGeo(v.id)?.city, "sydney");
+  }
+  for (const v of melbournePhysical) {
+    assert.equal(getCanonicalVenueGeo(v.id)?.city, "melbourne");
+    assert.equal(MELBOURNE_CLAIMABLE_VENUE_IDS.has(v.id), true);
+    assert.equal(CLAIMABLE_VENUE_IDS.has(v.id), false);
+  }
+  assert.equal(getCanonicalVenueGeo("icc-sydney"), null);
+  assert.equal(getCanonicalVenueGeo("melbourne-cbd-hub"), null);
+
+  // 7. Backend & frontend source invariants
+  const offersSrc = fs.readFileSync(path.join(fullstackDir, "convex", "offers.ts"), "utf8");
+  const httpSrc = fs.readFileSync(path.join(fullstackDir, "convex", "http.ts"), "utf8");
+  const schemaSrc = fs.readFileSync(path.join(fullstackDir, "convex", "schema.ts"), "utf8");
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const swSrc = fs.readFileSync(path.join(fullstackDir, "public", "sw.js"), "utf8");
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  const listPublicMatch = offersSrc.match(
+    /export const listActiveOffersAndUpdates = query\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(listPublicMatch);
+  for (const forbiddenField of [
+    "ownerEmail",
+    "unsubscribeToken",
+    "coarseLat",
+    "coarseLng",
+    "ownerUserId"
+  ]) {
+    assert.doesNotMatch(
+      listPublicMatch[1],
+      new RegExp(`\\b${forbiddenField}\\s*:`),
+      `listActiveOffersAndUpdates must never project ${forbiddenField}`
+    );
+  }
+
+  const broadcastMatch = offersSrc.match(
+    /export const broadcastVenueOffer = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(broadcastMatch);
+  assert.match(broadcastMatch[1], /getActiveAuthUserId\(ctx\)/);
+  assert.match(broadcastMatch[1], /BROADCAST_OFFER_COOLDOWN_MS/);
+  assert.match(broadcastMatch[1], /BROADCAST_VENUE_DAILY_WINDOW_MS/);
+
+  const upsertSubMatch = offersSrc.match(
+    /export const upsertOfferSubscription = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(upsertSubMatch);
+  assert.match(upsertSubMatch[1], /getActiveAuthUserId\(ctx\)/);
+  assert.match(upsertSubMatch[1], /quantizeCoarseCoord\(/);
+
+  assert.match(httpSrc, /path:\s*"\/offers\/unsubscribe"/);
+  assert.match(httpSrc, /"Cache-Control":\s*"no-store"/);
+  assert.match(httpSrc, /"X-Content-Type-Options":\s*"nosniff"/);
+  assert.match(httpSrc, /"Content-Security-Policy":/);
+  assert.match(httpSrc, /escapeHtmlBasic\(/);
+
+  const pushSubMatch = schemaSrc.match(/pushSubscriptions:\s*defineTable\(\{([\s\S]*?)\}\)/);
+  assert.ok(pushSubMatch);
+  assert.doesNotMatch(pushSubMatch[1], /\b(lat|lng|coarseLat|coarseLng)\b/);
+  assert.match(schemaSrc, /offerSubscriptions:\s*defineTable\(\{[\s\S]*?coarseLat:\s*v\.optional\(v\.number\(\)\)[\s\S]*?coarseLng:\s*v\.optional\(v\.number\(\)\)/);
+
+  for (const probeLabel of [
+    "offers:listActiveOffersAndUpdates:sydney",
+    "offers:listActiveOffersAndUpdates:melbourne",
+    "offers:myClaimsAndOffers",
+    "offers:myOfferSubscription"
+  ]) {
+    const escaped = probeLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(
+      bridgeSrc,
+      new RegExp(`<QueryErrorBoundary\\s+label="${escaped}"[\\s\\S]*?onErrorReset=\\{`)
+    );
+  }
+  assert.match(
+    bridgeSrc,
+    /api\.offers\.myClaimsAndOffers,\s*\n\s*authenticated \? \{\} : "skip"/
+  );
+  assert.match(
+    bridgeSrc,
+    /api\.offers\.myOfferSubscription,\s*\n\s*authenticated \? \{\} : "skip"/
+  );
+
+  assert.match(swSrc, /OPEN_REVIEW_PROMPT/);
+  assert.match(swSrc, /OPEN_OFFER_VENUE/);
+  assert.match(swSrc, /OFFER_ID_RE/);
+
+  assert.match(appSrc, /const WG_STORAGE_KEYS\s*=\s*ACCOUNT_SCOPED_STORAGE_KEYS;/);
+  for (const key of [
+    "wg_offer_sub_v1",
+    "wg_local_claims_v1",
+    "wg_local_offers_v1",
+    "wg_offer_notified_v1"
+  ]) {
+    assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes(key), `Missing offer storage key ${key}`);
+  }
+  assert.match(appSrc, /<DealsView\s*\n\s*key=\{`deals-\$\{sessionResetKey\}`\}/);
+});
+
+test("restaurant meal-count & spend-threshold loyalty coupons, PIN gating & progress invariants", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+
+  // 1. Coupon config validator
+  assert.deepEqual(
+    validateOfferCouponConfig({
+      rewardType: "percent_off",
+      discountPercent: 20,
+      qualifierType: "meal_count",
+      requiredMeals: 5
+    }),
+    {
+      rewardType: "percent_off",
+      discountPercent: 20,
+      qualifierType: "meal_count",
+      requiredMeals: 5
+    }
+  );
+  assert.deepEqual(
+    validateOfferCouponConfig({
+      rewardType: "free_item",
+      freeItemName: "Tonkotsu Ramen",
+      qualifierType: "spend_threshold",
+      requiredSpendAud: 85.555,
+      spendMode: "single_visit"
+    }),
+    {
+      rewardType: "free_item",
+      freeItemName: "Tonkotsu Ramen",
+      qualifierType: "spend_threshold",
+      requiredSpendAud: 85.56,
+      spendMode: "single_visit"
+    }
+  );
+  assert.deepEqual(
+    validateOfferCouponConfig({
+      rewardType: "amount_off",
+      discountAmountAud: 15,
+      qualifierType: "instant"
+    }),
+    {
+      rewardType: "amount_off",
+      discountAmountAud: 15,
+      qualifierType: "instant"
+    }
+  );
+
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        rewardType: "percent_off",
+        discountPercent: 0
+      }),
+    /1 to 100/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        rewardType: "percent_off",
+        discountPercent: 101
+      }),
+    /1 to 100/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        rewardType: "amount_off",
+        discountAmountAud: 501
+      }),
+    /\$1 and \$500/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        rewardType: "free_item",
+        freeItemName: "x"
+      }),
+    /Free food\/item name/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        qualifierType: "meal_count",
+        requiredMeals: 1
+      }),
+    /between 2 and 50/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        qualifierType: "meal_count",
+        requiredMeals: 51
+      }),
+    /between 2 and 50/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        qualifierType: "spend_threshold",
+        requiredSpendAud: 4
+      }),
+    /between \$5 and \$5000/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        qualifierType: "spend_threshold",
+        requiredSpendAud: 5001
+      }),
+    /between \$5 and \$5000/i
+  );
+  assert.throws(
+    () =>
+      validateOfferCouponConfig({
+        qualifierType: "spend_threshold",
+        requiredSpendAud: 50,
+        spendMode: "weekly"
+      }),
+    /'cumulative' or 'single_visit'/i
+  );
+
+  // 2. Staff PIN validator
+  assert.equal(validateOfferStaffPin(undefined), undefined);
+  assert.equal(validateOfferStaffPin("   "), undefined);
+  assert.equal(validateOfferStaffPin(" cafe88 "), "CAFE88");
+  assert.throws(() => validateOfferStaffPin("123"), /4–8 letters or numbers/i);
+  assert.throws(() => validateOfferStaffPin("ABCDEFGHI"), /4–8 letters or numbers/i);
+  assert.throws(() => validateOfferStaffPin("12-34"), /4–8 letters or numbers/i);
+
+  // 3. Server & client loyalty progress rollover + single-visit boundary + invalid delta bounds
+  assert.equal(OFFER_SELF_LOG_COOLDOWN_MS, 2 * 3600_000);
+  const mealRoll = applyOfferProgressUpdate(
+    {
+      mealsLogged: 4,
+      spendLoggedAud: 0,
+      totalMealsAllTime: 4,
+      totalSpendAllTimeAud: 0,
+      unlockedRewards: 0
+    },
+    { qualifierType: "meal_count", requiredMeals: 5 },
+    { mealsDelta: 2 }
+  );
+  assert.equal(mealRoll.newlyUnlockedCount, 1);
+  assert.equal(mealRoll.mealsLogged, 1);
+  assert.equal(mealRoll.totalMealsAllTime, 6);
+  assert.equal(mealRoll.unlockedRewards, 1);
+
+  assert.throws(
+    () =>
+      applyOfferProgressUpdate(
+        {
+          mealsLogged: 0,
+          spendLoggedAud: 0,
+          totalMealsAllTime: 0,
+          totalSpendAllTimeAud: 0,
+          unlockedRewards: 0
+        },
+        { qualifierType: "meal_count", requiredMeals: 5 },
+        { mealsDelta: 6 }
+      ),
+    /1 to 5/i
+  );
+
+  const spendCumRoll = applyOfferProgressUpdate(
+    {
+      mealsLogged: 0,
+      spendLoggedAud: 80,
+      totalMealsAllTime: 0,
+      totalSpendAllTimeAud: 80,
+      unlockedRewards: 0
+    },
+    {
+      qualifierType: "spend_threshold",
+      requiredSpendAud: 100,
+      spendMode: "cumulative"
+    },
+    { spendAmountAud: 20 }
+  );
+  assert.equal(spendCumRoll.newlyUnlockedCount, 1);
+  assert.equal(spendCumRoll.spendLoggedAud, 0);
+
+  const singleLow = applyOfferProgressUpdate(
+    {
+      mealsLogged: 0,
+      spendLoggedAud: 0,
+      totalMealsAllTime: 0,
+      totalSpendAllTimeAud: 0,
+      unlockedRewards: 0
+    },
+    {
+      qualifierType: "spend_threshold",
+      requiredSpendAud: 60,
+      spendMode: "single_visit"
+    },
+    { spendAmountAud: 59.99 }
+  );
+  assert.equal(singleLow.newlyUnlockedCount, 0);
+  assert.equal(singleLow.spendLoggedAud, 0);
+
+  const singleExact = applyOfferProgressUpdate(
+    singleLow,
+    {
+      qualifierType: "spend_threshold",
+      requiredSpendAud: 60,
+      spendMode: "single_visit"
+    },
+    { spendAmountAud: 60 }
+  );
+  assert.equal(singleExact.newlyUnlockedCount, 1);
+
+  assert.throws(
+    () =>
+      applyOfferProgressUpdate(
+        singleLow,
+        {
+          qualifierType: "spend_threshold",
+          requiredSpendAud: 60,
+          spendMode: "single_visit"
+        },
+        { spendAmountAud: 2001 }
+      ),
+    /\$1 and \$2000/i
+  );
+
+  assert.equal(
+    formatOfferRuleSummaryServer({
+      rewardType: "free_item",
+      freeItemName: "Gyoza",
+      qualifierType: "meal_count",
+      requiredMeals: 4
+    }),
+    "Buy 4 meals → Free Gyoza"
+  );
+  assert.equal(
+    formatOfferRuleSummary({
+      rewardType: "amount_off",
+      discountAmountAud: 25,
+      qualifierType: "spend_threshold",
+      requiredSpendAud: 120,
+      spendMode: "cumulative"
+    }),
+    "Spend $120 total → $25 Off"
+  );
+  assert.equal(
+    applyOfferProgressLocal(
+      null,
+      {
+        id: "o1",
+        venueId: "single-o",
+        qualifierType: "meal_count",
+        requiredMeals: 3
+      },
+      { mealsDelta: 3, nowMs: 1234 }
+    ).newlyUnlockedCount,
+    1
+  );
+
+  // 4. Source security invariants
+  const offersSrc = fs.readFileSync(path.join(fullstackDir, "convex", "offers.ts"), "utf8");
+  const schemaSrc = fs.readFileSync(path.join(fullstackDir, "convex", "schema.ts"), "utf8");
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+
+  const projPublicMatch = offersSrc.match(
+    /function projectPublicOfferFields\([\s\S]*?\n\}/
+  );
+  assert.ok(projPublicMatch);
+  assert.doesNotMatch(projPublicMatch[0], /\bstaffPinCode\s*:/);
+  assert.match(projPublicMatch[0], /requiresStaffPin:\s*Boolean\(offer\.staffPinCode\)/);
+
+  const listPublicMatch = offersSrc.match(
+    /export const listActiveOffersAndUpdates = query\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(listPublicMatch);
+  assert.doesNotMatch(listPublicMatch[1], /\bstaffPinCode\s*:/);
+  assert.match(listPublicMatch[1], /projectPublicOfferFields\(offer\)/);
+
+  const logProgressMatch = offersSrc.match(
+    /export const logOfferProgress = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(logProgressMatch);
+  assert.match(logProgressMatch[1], /getActiveAuthUserId\(ctx\)/);
+  assert.match(logProgressMatch[1], /constantTimeStringEqual\(/);
+  assert.match(logProgressMatch[1], /OFFER_SELF_LOG_COOLDOWN_MS/);
+
+  const redeemMatch = offersSrc.match(
+    /export const redeemVenueOfferReward = mutation\(\{([\s\S]*?)\n\}\);/
+  );
+  assert.ok(redeemMatch);
+  assert.match(redeemMatch[1], /getActiveAuthUserId\(ctx\)/);
+  assert.match(redeemMatch[1], /constantTimeStringEqual\(/);
+  assert.match(redeemMatch[1], /unlockedRewards\s*<\s*1/);
+
+  assert.match(
+    schemaSrc,
+    /offerLoyaltyProgress:\s*defineTable\([\s\S]*?\.index\("by_user_offer",\s*\["userId",\s*"offerId"\]\)/
+  );
+  const pushSubMatch = schemaSrc.match(/pushSubscriptions:\s*defineTable\(\{([\s\S]*?)\}\)/);
+  assert.ok(pushSubMatch);
+  assert.doesNotMatch(pushSubMatch[1], /\b(lat|lng|coarseLat|coarseLng)\b/);
+
+  assert.match(
+    bridgeSrc,
+    /<QueryErrorBoundary\s+label="offers:myOfferLoyaltyProgress"[\s\S]*?onErrorReset=\{/
+  );
+  assert.match(
+    bridgeSrc,
+    /api\.offers\.myOfferLoyaltyProgress,\s*\n\s*authenticated \? \{\} : "skip"/
+  );
+
+  assert.match(appSrc, /const WG_STORAGE_KEYS\s*=\s*ACCOUNT_SCOPED_STORAGE_KEYS;/);
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_offer_loyalty_v1"));
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_offer_sub_v1"));
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_local_claims_v1"));
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_local_offers_v1"));
+  assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_offer_notified_v1"));
 });

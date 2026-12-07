@@ -125,6 +125,8 @@ export function VectorClusterMap({
           is_closed: v.business_status === "CLOSED_PERMANENTLY" ? 1 : 0,
           has_deal: v.deal ? 1 : 0,
           has_tonight_table: tonightAvailableIds?.has(v.id) ? 1 : 0,
+          has_owner_offer:
+            v.ownerOffers && v.ownerOffers.length > 0 ? 1 : 0,
           rating: v.google_rating ?? 0,
           label:
             v.tier === "hq"
@@ -246,6 +248,8 @@ export function VectorClusterMap({
           "#0F9D58",
           ["==", ["get", "hot_30d"], 1],
           "#C8286B",
+          ["==", ["get", "has_owner_offer"], 1],
+          "#D97706",
           ["==", ["get", "has_deal"], 1],
           "#157347",
           "#33433B"
@@ -506,6 +510,10 @@ export function VectorClusterMap({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-matcha inline-block" />
             Deal
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-honey inline-block" />
+            Offer
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#33433B] inline-block" />

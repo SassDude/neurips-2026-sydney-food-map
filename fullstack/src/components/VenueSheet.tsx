@@ -5,6 +5,7 @@ import type {
   BookingTimeSlot,
   LiveWaitSummary,
   SavedBookingItem,
+  OfferLoyaltyProgress,
   TriedEntry,
   UserListItem,
   UserVenueReview,
@@ -13,6 +14,7 @@ import type {
   VenueIntentType,
   VenueIntegrationsPayload,
   VenueMediaAttachPayload,
+  VenueOwnerOffer,
   VenueReviewSnippet,
   VenueReviewStats,
   VenueTikTokVideo,
@@ -22,12 +24,14 @@ import type {
   WouldReturnChoice
 } from "@/lib/types";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import { formatOfferDistance, formatOfferRuleSummary } from "@/lib/offers";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import {
   downloadBookingIcs,
   normalizeBookingDateTime,
   resolveVenueBooking
 } from "@/lib/bookings";
+import { OfferLoyaltyTracker } from "./ShopOffersSection";
 import { computeBench } from "@/lib/bench";
 import {
   buildSharedMealUrl,
@@ -150,6 +154,28 @@ interface VenueSheetProps {
   ) => void;
   onSaveBooking?: (item: SavedBookingItem) => void;
   onReportVenueFeedback?: (venue: Venue) => void;
+  userCoords?: { lat: number; lng: number } | null;
+  highlightedOfferId?: string | null;
+  onCopyOfferCode?: (offer: VenueOwnerOffer) => void;
+  onClaimThisVenue?: (venue: Venue) => void;
+  loyaltyProgressByOffer?: Record<string, OfferLoyaltyProgress>;
+  onLogOfferProgress?: (args: {
+    offerId: string;
+    mealsDelta?: number;
+    spendAmountAud?: number;
+    note?: string;
+    staffPin?: string;
+  }) => Promise<OfferLoyaltyProgress & { newlyUnlockedCount: number }>;
+  onRedeemOfferReward?: (args: {
+    offerId: string;
+    staffPin?: string;
+  }) => Promise<{
+    redeemed: boolean;
+    redemptionPassCode: string;
+    unlockedRewards: number;
+    redeemedCount: number;
+    redeemedAt: number;
+  }>;
 }
 
 export function VenueSheet({
@@ -187,7 +213,14 @@ export function VenueSheet({
   savedBookings = [],
   onOpenBookingModal,
   onSaveBooking,
-  onReportVenueFeedback
+  onReportVenueFeedback,
+  userCoords = null,
+  highlightedOfferId = null,
+  onCopyOfferCode,
+  onClaimThisVenue,
+  loyaltyProgressByOffer = {},
+  onLogOfferProgress,
+  onRedeemOfferReward
 }: VenueSheetProps) {
   const [socialUrl, setSocialUrl] = useState("");
   const [embedding, setEmbedding] = useState(false);
@@ -245,6 +278,7 @@ export function VenueSheet({
   const [scrubHour, setScrubHour] = useState<{ hr: number; val: number } | null>(
     null
   );
+  const [copiedOfferId, setCopiedOfferId] = useState<string | null>(null);
 
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -257,6 +291,7 @@ export function VenueSheet({
 
   useEffect(() => {
     setScrubHour(null);
+    setCopiedOfferId(null);
     setMediaFilter("all");
     setPhotoFile(null);
     setPhotoPreviewUrl((prev) => {
@@ -1215,6 +1250,20 @@ export function VenueSheet({
               {venue.transit_label || `${venue.walk_min}m walk from ${cityCfg.hubShort}`}
             </p>
           </div>
+
+          {venue.ownerUpdate?.venueNotes && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft/50 px-3.5 py-2.5 text-xs text-matcha-ink space-y-0.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider">
+                Owner Verified Update
+                {venue.ownerUpdate.contactName
+                  ? ` · ${venue.ownerUpdate.contactName}`
+                  : ""}
+              </div>
+              <p className="font-medium leading-relaxed text-ink">
+                {venue.ownerUpdate.venueNotes}
+              </p>
+            </div>
+          )}
 
           {/* Photo Gallery */}
           {galleryPhotos.length > 0 && (
@@ -3013,6 +3062,144 @@ export function VenueSheet({
             </div>
           )}
 
+          {/* Verified Shop Offers & Coupons */}
+          {venue.ownerOffers && venue.ownerOffers.length > 0 && (
+            <div className="rounded-2xl border-[1.5px] border-honey bg-surface p-4 shadow-card space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-honey-ink">
+                  Verified Shop Offers &amp; Coupons ({venue.ownerOffers.length})
+                </span>
+                {userCoords && (
+                  <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-mono text-[10px] font-bold text-ink tabular">
+                    {formatOfferDistance(
+                      haversineMeters(
+                        userCoords.lat,
+                        userCoords.lng,
+                        venue.lat,
+                        venue.lng
+                      ) / 1000
+                    )}{" "}
+                    from you
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                {venue.ownerOffers.map((offer) => {
+                  const distKm = userCoords
+                    ? haversineMeters(
+                        userCoords.lat,
+                        userCoords.lng,
+                        offer.lat,
+                        offer.lng
+                      ) / 1000
+                    : null;
+                  const withinZone =
+                    distKm !== null && distKm <= offer.radiusKm;
+                  const isHighlighted = highlightedOfferId === offer.id;
+                  const isLoyalty =
+                    offer.qualifierType === "meal_count" ||
+                    offer.qualifierType === "spend_threshold";
+                  const ruleSummary = formatOfferRuleSummary(offer);
+                  return (
+                    <div
+                      key={offer.id}
+                      className={`rounded-xl border p-3 space-y-2 ${
+                        isHighlighted
+                          ? "border-honey bg-honey-soft/50 ring-2 ring-honey/40"
+                          : "border-honey-border bg-subtle/40"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
+                        <span className="rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 font-bold text-honey-ink">
+                          {isLoyalty ? ruleSummary : offer.badgeLabel || ruleSummary}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {withinZone && (
+                            <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-bold text-matcha-ink">
+                              Inside {offer.radiusKm} km offer zone
+                            </span>
+                          )}
+                          {offer.isLocalPreview && (
+                            <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink">
+                              Local Preview
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-sm font-bold text-ink">
+                        {offer.title}
+                      </div>
+                      {offer.description && (
+                        <p className="text-xs text-muted leading-relaxed">
+                          {offer.description}
+                        </p>
+                      )}
+                      {isLoyalty && (
+                        <OfferLoyaltyTracker
+                          offer={offer}
+                          progress={loyaltyProgressByOffer[offer.id] ?? null}
+                          isSignedIn={isSignedIn}
+                          isConvexLive={isConvexLive}
+                          onOpenAuth={onOpenAuth}
+                          onLogProgress={onLogOfferProgress}
+                          onRedeemReward={onRedeemOfferReward}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onCopyOfferCode?.(offer);
+                          setCopiedOfferId(offer.id);
+                          window.setTimeout(() => {
+                            setCopiedOfferId((prev) =>
+                              prev === offer.id ? null : prev
+                            );
+                          }, 2200);
+                        }}
+                        className="btn-press w-full rounded-xl border border-honey-border bg-honey-soft px-3 py-2 flex items-center justify-between gap-2 text-left hover:border-honey"
+                      >
+                        <div>
+                          <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-honey-ink">
+                            Tap to Copy Code
+                          </span>
+                          <span className="font-mono text-sm font-extrabold tracking-wider text-ink">
+                            {offer.couponCode}
+                          </span>
+                        </div>
+                        <span className="rounded-lg bg-surface border border-honey-border px-2.5 py-1 text-[11px] font-bold text-honey-ink">
+                          {copiedOfferId === offer.id ? "Copied ✓" : "Copy Code"}
+                        </span>
+                      </button>
+                      {offer.expiresAt && (
+                        <p className="text-[10.5px] font-mono text-muted">
+                          Valid until{" "}
+                          {new Date(offer.expiresAt).toLocaleDateString(
+                            "en-AU",
+                            {
+                              month: "short",
+                              day: "numeric"
+                            }
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {!venue.deal && (
+                <button
+                  type="button"
+                  onClick={() => onHostMeetupAtVenue(venue)}
+                  className="btn-press inline-flex items-center rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  Host Group Table
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Deal Card */}
           {venue.deal && (
             <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-4 shadow-card space-y-2.5">
@@ -3540,6 +3727,17 @@ export function VenueSheet({
               Wrong hours, closed, or spot tip? Send feedback -&gt; PR
             </button>
           )}
+          {onClaimThisVenue &&
+            venue.tier !== "hq" &&
+            venue.tier !== "precinct" && (
+              <button
+                type="button"
+                onClick={() => onClaimThisVenue(venue)}
+                className="w-full rounded-xl border border-dashed border-line bg-subtle/70 px-4 py-2.5 text-[11.5px] font-semibold text-muted hover:border-ink hover:text-ink transition"
+              >
+                Own or manage {venue.name}? Claim listing, update details &amp; post an offer →
+              </button>
+            )}
         </div>
 
         {/* Sticky Mobile Bottom Action Bar */}
