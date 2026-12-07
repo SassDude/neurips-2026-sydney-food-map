@@ -11,6 +11,7 @@ import {
 import { resolvePublicListForShare } from "@/lib/public-list-resolver";
 import { computeBench } from "@/lib/bench";
 import { getCityClock, getCityOpenStatus } from "@/lib/hours";
+import { resolvePublicMeetupById } from "@/lib/agent-live";
 import type { Venue } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -554,16 +555,26 @@ export async function GET(req: NextRequest) {
       v.business_status !== "CLOSED_PERMANENTLY"
   );
 
+  const tableParam = cleanText(searchParams.get("table"), 80);
+  const matchedMeetup = tableParam
+    ? await resolvePublicMeetupById(tableParam)
+    : null;
+
   const matchedCuisine = resolveCatalogCuisine(
     dining,
     cleanText(searchParams.get("cuisine"), 40)
   );
   const areaParam =
     resolveCatalogArea(dining, cleanText(searchParams.get("area"), 32)) || "";
-  const matchedVenue = resolveCatalogVenue(
+  const requestedVenue = resolveCatalogVenue(
     dining,
     cleanText(searchParams.get("venue"), 64)
   );
+  const matchedVenue =
+    requestedVenue ||
+    (matchedMeetup?.venueId
+      ? resolveCatalogVenue(dining, matchedMeetup.venueId)
+      : undefined);
   const creatorParam =
     resolveCatalogCreator(dining, cleanText(searchParams.get("creator"), 36)) || "";
   const matchedList = await resolvePublicListForShare(
@@ -658,6 +669,7 @@ export async function GET(req: NextRequest) {
   let anchorLng = lngParsed.value;
   const hasExplicitGps = latParsed.isCustom && lngParsed.isCustom;
   const hasCityIp =
+    !matchedMeetup &&
     !matchedVenue &&
     !matchedList &&
     !creatorParam &&
@@ -769,7 +781,11 @@ export async function GET(req: NextRequest) {
   }
 
   const isCreatorMode = Boolean(
-    creatorParam && !matchedVenue && !matchedList && !matchedCuisine
+    creatorParam &&
+      !matchedMeetup &&
+      !matchedVenue &&
+      !matchedList &&
+      !matchedCuisine
   );
   const openCountNow = pool.filter((e) => e.open.isOpenNow).length;
 
@@ -868,7 +884,11 @@ export async function GET(req: NextRequest) {
   let subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
   let radarLabel = `NEAR ${displayArea.toUpperCase()}`;
 
-  if (focused) {
+  if (matchedMeetup) {
+    headline = truncate(matchedMeetup.title, 40);
+    subline = `${truncate(matchedMeetup.venueName, 24)} · ${truncate(matchedMeetup.neighborhood, 18)} · Hosted by ${truncate(matchedMeetup.hostName, 20)}`;
+    radarLabel = `TABLE · ${matchedMeetup.neighborhood.toUpperCase()}`;
+  } else if (focused) {
     headline = truncate(focused.venue.name, 34);
     subline = `${focused.venue.neighborhood} · ${focused.venue.cuisine} · Bench ${focused.bench.grade} (${focused.bench.score}/100)`;
     radarLabel = focused.venue.neighborhood.toUpperCase();
@@ -927,8 +947,36 @@ export async function GET(req: NextRequest) {
   const dealCount = dining.filter((v: Venue) => Boolean(v.deal)).length;
   const badgeText =
     city === "melbourne" ? "MELBOURNE · LIVE ATLAS" : "SYDNEY · NEURIPS 26";
-  const dealPillText =
-    dealCount > 0 ? `${dealCount} Deals · 50% Off` : "Social & Local Picks";
+  const seatsLeft = matchedMeetup
+    ? Math.max(0, matchedMeetup.seatsTotal - matchedMeetup.rsvpCount)
+    : 0;
+  const topLeftDotPositive = matchedMeetup
+    ? matchedMeetup.isOfficialSideEvent || seatsLeft > 0
+    : openCountNow > 0;
+  const topLeftPillText = matchedMeetup
+    ? `TABLE · ${truncate(`${matchedMeetup.dateGroup} · ${matchedMeetup.timeLabel}`.toUpperCase(), 22)}`
+    : `LIVE · ${clockLabel}`;
+  const topRightPillPositive = matchedMeetup
+    ? matchedMeetup.isOfficialSideEvent || seatsLeft > 0
+    : openCountNow > 0;
+  const topRightPillText = matchedMeetup
+    ? matchedMeetup.isOfficialSideEvent
+      ? "NEURIPS SIDE-EVENT"
+      : seatsLeft > 0
+        ? `${seatsLeft} OF ${matchedMeetup.seatsTotal} SEAT${seatsLeft === 1 ? "" : "S"} LEFT`
+        : "TABLE FULL"
+    : openCountNow > 0
+      ? `${openCountNow} OPEN NOW`
+      : "NEXT OPEN SOON";
+  const dealPillText = matchedMeetup
+    ? matchedMeetup.bookingMode === "host_first_table"
+      ? "50% Off First Table"
+      : matchedMeetup.bookingMode === "host_eatclub"
+        ? "EatClub Group Deal"
+        : "RSVP on wheresgood.food"
+    : dealCount > 0
+      ? `${dealCount} Deals · 50% Off`
+      : "Social & Local Picks";
 
   return new ImageResponse(
     (
@@ -999,7 +1047,7 @@ export async function GET(req: NextRequest) {
                   width: "10px",
                   height: "10px",
                   borderRadius: "999px",
-                  backgroundColor: openCountNow > 0 ? "#10B981" : "#F59E0B",
+                  backgroundColor: topLeftDotPositive ? "#10B981" : "#F59E0B",
                   display: "flex"
                 }}
               />
@@ -1011,7 +1059,7 @@ export async function GET(req: NextRequest) {
                   letterSpacing: "0.04em"
                 }}
               >
-                LIVE · {clockLabel}
+                {topLeftPillText}
               </span>
             </div>
 
@@ -1019,22 +1067,20 @@ export async function GET(req: NextRequest) {
               style={{
                 display: "flex",
                 alignItems: "center",
-                backgroundColor: openCountNow > 0 ? "#ECFDF5" : "#FEF3C7",
+                backgroundColor: topRightPillPositive ? "#ECFDF5" : "#FEF3C7",
                 border:
-                  openCountNow > 0
+                  topRightPillPositive
                     ? "1.5px solid #A7F3D0"
                     : "1.5px solid #FDE68A",
                 borderRadius: "999px",
                 padding: "8px 16px",
                 fontSize: "14px",
                 fontWeight: 800,
-                color: openCountNow > 0 ? "#065F46" : "#92400E",
+                color: topRightPillPositive ? "#065F46" : "#92400E",
                 letterSpacing: "0.03em"
               }}
             >
-              {openCountNow > 0
-                ? `${openCountNow} OPEN NOW`
-                : "NEXT OPEN SOON"}
+              {topRightPillText}
             </div>
           </div>
 
@@ -1651,7 +1697,9 @@ export async function GET(req: NextRequest) {
         // Never cache IP-personalized radar images in shared CDN caches
         "Cache-Control": hasCityIp
           ? "private, no-store"
-          : "public, max-age=120, s-maxage=300, stale-while-revalidate=600"
+          : matchedMeetup
+            ? "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+            : "public, max-age=120, s-maxage=300, stale-while-revalidate=600"
       }
     }
   );

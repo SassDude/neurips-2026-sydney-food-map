@@ -1,9 +1,13 @@
 import type { MetadataRoute } from "next";
+import { getLiveAtlasSnapshot, PUBLIC_MEETUP_ID_RE } from "@/lib/agent-live";
 import { loadMultiCityAtlasData } from "@/lib/venues-data";
 
-const SITE_ORIGIN = "https://wheresgood.food";
+export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+const SITE_ORIGIN = "https://wheresgood.food";
+const MAX_SITEMAP_TABLES = 50;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { byCity } = loadMultiCityAtlasData();
   const now = new Date();
 
@@ -22,6 +26,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${SITE_ORIGIN}/?tab=meetups`,
+      lastModified: now,
+      changeFrequency: "hourly",
+      priority: 0.85
+    },
+    {
+      url: `${SITE_ORIGIN}/melbourne/?tab=meetups`,
       lastModified: now,
       changeFrequency: "hourly",
       priority: 0.85
@@ -75,6 +85,40 @@ export default function sitemap(): MetadataRoute.Sitemap {
         priority: 0.6
       });
     }
+  }
+
+  // Live upcoming open community tables (bounded, validated, non-blocking)
+  try {
+    const snapshot = await getLiveAtlasSnapshot();
+    const minStartMs = now.getTime() - 6 * 60 * 60 * 1000;
+    const seenTables = new Set<string>();
+    let addedTables = 0;
+
+    for (const m of snapshot.meetups) {
+      if (addedTables >= MAX_SITEMAP_TABLES) break;
+      if (!m || m.isOfficialSideEvent || !PUBLIC_MEETUP_ID_RE.test(m.id)) {
+        continue;
+      }
+      if (seenTables.has(m.id)) continue;
+      if (Math.max(0, m.seatsTotal - m.rsvpCount) <= 0) continue;
+      if (m.startsAtIso) {
+        const parsedMs = Date.parse(m.startsAtIso);
+        if (Number.isFinite(parsedMs) && parsedMs < minStartMs) {
+          continue;
+        }
+      }
+      seenTables.add(m.id);
+      const cityPart = m.city === "melbourne" ? "&city=melbourne" : "";
+      entries.push({
+        url: `${SITE_ORIGIN}/?tab=meetups&table=${encodeURIComponent(m.id)}${cityPart}`,
+        lastModified: now,
+        changeFrequency: "hourly",
+        priority: 0.75
+      });
+      addedTables += 1;
+    }
+  } catch {
+    // Keep static sitemap entries intact if live Convex snapshot is unreachable
   }
 
   return entries;

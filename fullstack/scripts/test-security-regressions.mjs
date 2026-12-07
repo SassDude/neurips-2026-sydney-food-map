@@ -25,6 +25,18 @@ import {
 } from "../src/lib/rate-limit.ts";
 import { extractSharePayload } from "../src/lib/share-intent.ts";
 import {
+  BLUESKY_MAX_POST_CHARS,
+  buildBlueskyPostIntentUrl,
+  buildMeetupInviteUrl,
+  buildMeetupShortUrl,
+  buildMeetupXPostDraft,
+  buildXPostIntentUrl,
+  estimateXPostLength,
+  sanitizeXViaHandle,
+  X_DEFAULT_VIA_HANDLE,
+  X_MAX_POST_CHARS
+} from "../src/lib/x-post-intent.ts";
+import {
   buildShortlistShareUrl,
   MAX_SHARED_SHORTLIST_SPOTS,
   MAX_SHARED_SHORTLIST_TITLE,
@@ -5102,6 +5114,186 @@ test("parse-social/route.ts strips script and style blocks in linear time withou
   assert.match(routeSrc, /stripTagBlock\(stripTagBlock\(rawHtml,\s*"script"\),\s*"style"\)/);
   assert.doesNotMatch(routeSrc, /<script\[\\s\\S\]\*\?/);
   assert.doesNotMatch(routeSrc, /<style\[\\s\\S\]\*\?/);
+});
+
+test("x-post-intent.ts and table OG/metadata routes enforce URL safety, length bounds, via attribution, and guestNote isolation", () => {
+  const unsafeIntent = buildXPostIntentUrl(
+    "Join\x00 us\x07 for dinner",
+    "javascript:alert(1)"
+  );
+  const parsedUnsafe = new URL(unsafeIntent);
+  assert.equal(`${parsedUnsafe.origin}${parsedUnsafe.pathname}`, "https://x.com/intent/post");
+  assert.equal(parsedUnsafe.searchParams.get("url"), null);
+  assert.equal(parsedUnsafe.searchParams.get("text"), "Join us for dinner");
+
+  const credIntent = buildXPostIntentUrl(
+    "Table invite",
+    "https://admin:secret@evil.example/phish"
+  );
+  assert.equal(new URL(credIntent).searchParams.get("url"), null);
+
+  assert.equal(sanitizeXViaHandle("@wheresgoodfood"), X_DEFAULT_VIA_HANDLE);
+  assert.equal(sanitizeXViaHandle("evil\n\r!user"), null);
+  assert.equal(sanitizeXViaHandle("waytoolongxhandle12345"), null);
+
+  const safeInvite = buildMeetupInviteUrl({
+    meetupId: "k57table1",
+    venueId: "ho-jiak-haymarket",
+    city: "sydney",
+    origin: "https://user:pass@evil.example/"
+  });
+  assert.equal(
+    safeInvite,
+    "https://wheresgood.food/?tab=meetups&table=k57table1&venue=ho-jiak-haymarket"
+  );
+
+  const oversizedDraft = buildMeetupXPostDraft({
+    title: "Long Workshop Dinner ".repeat(20),
+    venueName: "Ho Jiak",
+    neighborhood: "Haymarket",
+    dateGroup: "Tue Dec 8",
+    timeLabel: "6:00 PM",
+    seatsTotal: 6,
+    goingCount: 2,
+    bookingMode: "host_first_table",
+    city: "sydney",
+    inviteUrl: safeInvite
+  });
+  assert.equal(new URL(oversizedDraft.intentUrl).searchParams.get("via"), X_DEFAULT_VIA_HANDLE);
+  assert.ok(oversizedDraft.charCount <= X_MAX_POST_CHARS);
+  assert.ok(
+    estimateXPostLength(oversizedDraft.text, oversizedDraft.url, X_DEFAULT_VIA_HANDLE) <=
+      X_MAX_POST_CHARS
+  );
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const pageSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "page.tsx"),
+    "utf8"
+  );
+  const pageMetadataSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "page-metadata.ts"),
+    "utf8"
+  );
+  const ogSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "og", "route.tsx"),
+    "utf8"
+  );
+  const matchViewSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "TableMatchView.tsx"),
+    "utf8"
+  );
+  const meetupsViewSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "MeetupsView.tsx"),
+    "utf8"
+  );
+
+  assert.match(pageSrc, /buildCityPageMetadata/);
+  assert.match(pageMetadataSrc, /resolvePublicMeetupById\(tableParam\)/);
+  assert.doesNotMatch(pageMetadataSrc, /guestNote/);
+  assert.doesNotMatch(pageMetadataSrc, /qs\.set\("table",\s*tableParam\)/);
+
+  assert.match(ogSrc, /resolvePublicMeetupById\(tableParam\)/);
+  assert.doesNotMatch(ogSrc, /guestNote/);
+  assert.match(matchViewSrc, /revealedVenueName:\s*table\.isRevealed\s*\?\s*table\.selectedVenue\?\.venue\.name\s*:\s*undefined/);
+  const xDraftCalls = meetupsViewSrc.match(/buildMeetupXPostDraft\(\{[\s\S]*?\}\)/g) ?? [];
+  assert.equal(xDraftCalls.length, 2);
+  for (const call of xDraftCalls) {
+    assert.doesNotMatch(call, /guestNote/);
+  }
+});
+
+test("short URLs (/t/[id]), Bluesky intents, signed-out RSVP gating, hostSocials, waitlist alerts, and live sitemap enforce security invariants", () => {
+  const shortSafe = buildMeetupShortUrl({
+    meetupId: "k57table99",
+    city: "melbourne",
+    origin: "https://wheresgood.food/"
+  });
+  assert.equal(shortSafe, "https://wheresgood.food/t/k57table99?city=melbourne");
+
+  const shortBlocked = buildMeetupShortUrl({
+    meetupId: "../admin",
+    city: "sydney",
+    origin: "javascript:alert(1)"
+  });
+  assert.equal(shortBlocked, "https://wheresgood.food/?tab=meetups");
+
+  const bskySafe = new URL(
+    buildBlueskyPostIntentUrl("Dinner\x00 tonight", "javascript:alert(1)")
+  );
+  assert.equal(`${bskySafe.origin}${bskySafe.pathname}`, "https://bsky.app/intent/compose");
+  assert.equal(bskySafe.searchParams.get("text"), "Dinner tonight");
+
+  const bskyLong = new URL(
+    buildBlueskyPostIntentUrl("Word ".repeat(100), shortSafe)
+  );
+  const bskyText = bskyLong.searchParams.get("text") ?? "";
+  assert.ok(bskyText.length <= BLUESKY_MAX_POST_CHARS);
+  assert.ok(bskyText.includes(shortSafe));
+
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const meetupsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "meetups.ts"),
+    "utf8"
+  );
+  const emailsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "meetupEmails.ts"),
+    "utf8"
+  );
+  const shortRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "t", "[id]", "page.tsx"),
+    "utf8"
+  );
+  const sitemapSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "sitemap.ts"),
+    "utf8"
+  );
+
+  // Signed-out live RSVPs gate through AuthModal + savePendingRsvp without falling through to localStorage
+  assert.match(
+    appSrc,
+    /if\s*\(convex\?\.isLive\s*&&\s*!convex\.user\)\s*\{[\s\S]*?savePendingRsvp\(intent\)[\s\S]*?setAuthOpen\(true\)[\s\S]*?return;/
+  );
+
+  // Convex meetups never uses .collect(, sanitizes hostSocials, and enforces waitlist cooldown without leaking guestNote
+  assert.doesNotMatch(meetupsSrc, /\.collect\s*\(/);
+  assert.match(meetupsSrc, /sanitizeProfileSocials\(/);
+  assert.match(meetupsSrc, /WAITLIST_ALERT_COOLDOWN_MS/);
+
+  const waitlistCtxMatch = meetupsSrc.match(
+    /export const getWaitlistEmailContext[\s\S]*?\n\}\);/
+  );
+  assert.ok(waitlistCtxMatch, "getWaitlistEmailContext must exist");
+  assert.match(waitlistCtxMatch[0], /recipientUserIds/);
+  assert.doesNotMatch(waitlistCtxMatch[0], /guestNote/);
+
+  const waitlistEmailMatch = emailsSrc.match(
+    /export const sendWaitlistSeatOpenedEmails[\s\S]*?\n\}\);/
+  );
+  assert.ok(waitlistEmailMatch, "sendWaitlistSeatOpenedEmails must exist");
+  assert.match(waitlistEmailMatch[0], /internal\.pushActions\.sendPushToUsers/);
+  assert.match(waitlistEmailMatch[0], /\/t\/\$\{encodeURIComponent/);
+  assert.doesNotMatch(waitlistEmailMatch[0], /guestNote/);
+
+  // Short route /t/[id] validates id format and only redirects internally
+  assert.match(shortRouteSrc, /SAFE_ID_RE\s*=\s*\/\^\[A-Za-z0-9_-\]\{1,80\}\$\//);
+  assert.match(shortRouteSrc, /redirect\(`\/\?\$\{qs\.toString\(\)\}`\)/);
+  assert.doesNotMatch(shortRouteSrc, /redirect\(https?:/);
+
+  // Dynamic sitemap validates meetup IDs, caps entries, and fails safe
+  assert.match(sitemapSrc, /PUBLIC_MEETUP_ID_RE\.test\(m\.id\)/);
+  assert.match(sitemapSrc, /MAX_SITEMAP_TABLES/);
+  assert.match(sitemapSrc, /try\s*\{[\s\S]*getLiveAtlasSnapshot\(\)[\s\S]*\}\s*catch/);
 });
 
 test("extractListVideoFromUrl canonicalizes TikTok, Instagram Reels, and YouTube while blocking unsafe URLs", () => {

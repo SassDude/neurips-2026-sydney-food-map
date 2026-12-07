@@ -71,7 +71,8 @@ export function AuthModal({
   onPasswordAuth,
   onUpdateProfile,
   onLocalSignIn,
-  onSignOut
+  onSignOut,
+  promptMessage
 }: {
   open: boolean;
   onClose: () => void;
@@ -88,6 +89,7 @@ export function AuthModal({
   }) => Promise<void> | void;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void | Promise<void>;
+  promptMessage?: string | null;
 }) {
   const [mode, setMode] = useState<AuthModalMode>("signUp");
   const [email, setEmail] = useState("");
@@ -638,6 +640,15 @@ export function AuthModal({
             ? "Convex Real-Time Sync is active. Saved Places, Meetups, RSVPs, Profile Socials, and Table Drops sync across phone & laptop."
             : "Local Mode: Configure Convex environment variables (`npx convex dev`) for cross-device sync."}
         </div>
+
+        {!user && promptMessage && (
+          <div
+            role="status"
+            className="rounded-xl border border-ink/20 bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink"
+          >
+            {promptMessage}
+          </div>
+        )}
 
         {user ? (
           <div className="space-y-3">
