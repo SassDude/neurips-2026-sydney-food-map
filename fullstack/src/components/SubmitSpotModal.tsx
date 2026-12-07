@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useEffect, useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { UserProfile } from "@/lib/types";
+import { ModalShell } from "./ModalShell";
 
 const CUISINE_OPTIONS = [
   "Coffee & Brunch",
@@ -80,10 +80,6 @@ export function SubmitSpotModal({
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const pointerDownOnBackdropRef = useRef(false);
-  const [vpBounds, setVpBounds] = useState<{ top: number; height: number } | null>(
-    null
-  );
 
   useEffect(() => {
     if (!open) {
@@ -151,61 +147,6 @@ export function SubmitSpotModal({
       testLng <= b.maxLng + 0.1
     );
   };
-
-  useEffect(() => {
-    if (!open || typeof window === "undefined") {
-      setVpBounds(null);
-      return;
-    }
-
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-
-    const vp = window.visualViewport;
-    const syncViewport = () => {
-      if (!vp) {
-        setVpBounds(null);
-        return;
-      }
-      const keyboardOpen = vp.height < window.innerHeight - 80;
-      const viewportShifted = vp.offsetTop > 0;
-      if (!keyboardOpen && !viewportShifted) {
-        setVpBounds((prev) => (prev === null ? prev : null));
-        return;
-      }
-      const nextTop = Math.max(0, Math.round(vp.offsetTop));
-      const nextHeight = Math.max(200, Math.round(vp.height));
-      setVpBounds((prev) =>
-        prev && prev.top === nextTop && prev.height === nextHeight
-          ? prev
-          : { top: nextTop, height: nextHeight }
-      );
-    };
-
-    syncViewport();
-    if (vp) {
-      vp.addEventListener("resize", syncViewport);
-      vp.addEventListener("scroll", syncViewport);
-    }
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-      if (vp) {
-        vp.removeEventListener("resize", syncViewport);
-        vp.removeEventListener("scroll", syncViewport);
-      }
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, busy, onClose]);
-
-  if (!open || typeof document === "undefined") return null;
 
   const handleGeocode = async () => {
     const query = `${name.trim()} ${address.trim() || neighborhood.trim()} ${cfg.name} Australia`;
@@ -332,54 +273,48 @@ export function SubmitSpotModal({
     }
   };
 
-  const modalNode = (
-    <div
-      style={
-        vpBounds
-          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
-          : undefined
-      }
-      className={`fixed ${vpBounds ? "" : "inset-0 "}z-[70] flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = pointerDownOnBackdropRef.current;
-        pointerDownOnBackdropRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget && !busy) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Submit a missing ${cfg.name} spot`}
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel={`Submit a missing ${cfg.name} spot`}
+      layer="priority"
+      placement="center"
+      dismissDisabled={busy}
     >
-      <div
-        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Submit a Missing {cfg.name} Spot
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Suggest a restaurant, cafe, or bar for moderator review on the {cfg.name} map.
-            </p>
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-display text-lg font-bold tracking-tight text-ink">
+                wheresgood<span className="text-accent">.food</span>
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+                Submit a Missing {cfg.name} Spot
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                Suggest a restaurant, cafe, or bar for moderator review on the {cfg.name} map.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close"
+              className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink hover:bg-subtle active:scale-95"
-          >
-            ×
-          </button>
-        </div>
 
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+          >
         {!user ? (
           <div className="rounded-xl border border-line bg-subtle p-4 space-y-2.5">
             <p className="text-xs text-ink font-medium">
@@ -388,10 +323,10 @@ export function SubmitSpotModal({
             <button
               type="button"
               onClick={() => {
-                onClose();
+                handleClose();
                 onOpenAuth();
               }}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+              className="btn-press cursor-pointer touch-manipulation rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
               Sign In to Add Spot
             </button>
@@ -560,24 +495,24 @@ export function SubmitSpotModal({
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={onClose}
-                className="btn-press rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink"
+                onClick={handleClose}
+                className="btn-press cursor-pointer touch-manipulation rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                className="btn-press cursor-pointer touch-manipulation rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
               >
                 {busy ? "Submitting..." : "Submit Spot for Review"}
               </button>
             </div>
           </form>
         )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
-
-  return createPortal(modalNode, document.body);
 }

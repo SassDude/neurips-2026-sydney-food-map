@@ -11,6 +11,7 @@ import {
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 import { isSafeHttpUrl } from "@/lib/url-safety";
 import type { HostTablePreset } from "./MeetupsView";
+import { ModalShell } from "./ModalShell";
 
 interface BookingModalProps {
   venue: Venue | null;
@@ -51,18 +52,6 @@ export function BookingModal({
     setGuests(Math.max(1, Math.min(20, Math.round(initialGuests || 2))));
     setIframeLoaded(false);
   }, [venue, initialDateTime, initialGuests]);
-
-  useEffect(() => {
-    if (!venue) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [venue, onClose]);
 
   const normalized = useMemo(
     () => normalizeBookingDateTime(dateTimeLocal),
@@ -112,7 +101,7 @@ export function BookingModal({
     onTrackBooking?.("save_booking", venue);
   };
 
-  const handleShareGroup = () => {
+  const handleShareGroup = (closeModal: () => void) => {
     if (!onShareAsGroupTable) return;
     const seatCount = Math.max(2, Math.min(10, guests >= 2 ? guests : 4));
     const bookingMode: HostTablePreset["bookingMode"] =
@@ -129,202 +118,212 @@ export function BookingModal({
       dateTime: normalized.iso,
       description: `Booked ${seatCount} seats at ${venue.name} (${venue.neighborhood}) via ${resolved.provider || "Direct Booking"}. Reply to claim a seat!`
     });
-    onClose();
+    closeModal();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-3 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Book table at ${venue.name}`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <ModalShell
+      open
+      onClose={onClose}
+      ariaLabel={`Book table at ${venue.name}`}
+      layer="modal"
+      placement="center"
     >
-      <div className="flex w-full max-w-3xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sheet">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-matcha-ink">
-                {resolved.provider || "Direct Reservation"}
-              </span>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
-                On-Platform Booking
-              </span>
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex w-full max-w-3xl max-h-[92dvh] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sheet"
+        >
+          {/* Header */}
+          <div className="shrink-0 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                  {resolved.provider || "Direct Reservation"}
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                  On-Platform Booking
+                </span>
+              </div>
+              <h2 className="font-display mt-0.5 truncate text-lg font-bold text-ink">
+                Book {venue.name}
+              </h2>
             </div>
-            <h2 className="font-display mt-0.5 truncate text-lg font-bold text-ink">
-              Book {venue.name}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close booking dialog"
-            className="btn-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-subtle text-base font-bold text-ink hover:border-ink"
-          >
-            ×
-          </button>
-        </div>
-
-        {/* Date, Time, Party Size & Calendar Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="datetime-local"
-              value={normalized.iso}
-              aria-label="Reservation date and time"
-              onChange={(e) => {
-                setIframeLoaded(false);
-                setDateTimeLocal(e.target.value);
-              }}
-              className="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink"
-            />
-            <select
-              value={guests}
-              aria-label="Number of guests"
-              onChange={(e) => {
-                setIframeLoaded(false);
-                setGuests(Number(e.target.value));
-              }}
-              className="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink"
-            >
-              {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-                <option key={n} value={n}>
-                  {n} {n === 1 ? "guest" : "guests"}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            {calendarEvents.length > 0 ? (
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                  calCheck.free
-                    ? "bg-matcha-soft border-matcha-border text-matcha-ink"
-                    : "bg-rush-soft border-rush-border text-rush-ink"
-                }`}
-              >
-                {calCheck.free
-                  ? "Calendar Free"
-                  : `Conflict: ${calCheck.conflictTitle}`}
-              </span>
-            ) : (
-              onOpenCalendarSync && (
-                <button
-                  type="button"
-                  onClick={onOpenCalendarSync}
-                  className="text-[11px] font-semibold text-accent underline"
-                >
-                  Sync .ics calendar
-                </button>
-              )
-            )}
-          </div>
-        </div>
-
-        {resolved.note && (
-          <div className="border-b border-honey-border bg-honey-soft px-4 py-2 text-xs text-honey-ink">
-            <strong>Note:</strong> {resolved.note}
-          </div>
-        )}
-
-        {/* Embedded Booking Iframe */}
-        <div className="relative flex-1 min-h-[450px] bg-white overflow-hidden">
-          {safeEmbed ? (
-            <>
-              {!iframeLoaded && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-subtle px-6 text-center text-xs text-muted">
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-                  <strong className="text-ink">
-                    Loading {resolved.provider} reservation widget...
-                  </strong>
-                  <span>
-                    If the widget takes too long or blocks inside your browser, use{" "}
-                    <strong>Open in new tab ↗</strong> below.
-                  </span>
-                </div>
-              )}
-              <iframe
-                key={safeEmbed}
-                src={safeEmbed}
-                title={`${venue.name} ${resolved.provider || "booking"} widget`}
-                onLoad={() => setIframeLoaded(true)}
-                className="relative z-20 h-[500px] w-full border-0 bg-transparent"
-                sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
-            </>
-          ) : (
-            <div className="flex h-full min-h-[300px] flex-col items-center justify-center gap-3 p-6 text-center">
-              <p className="max-w-md text-xs text-muted">
-                This venue handles reservations directly on{" "}
-                <strong className="text-ink">
-                  {resolved.provider || venue.name}
-                </strong>
-                . Open their official booking page below, then save it to My Bookings
-                or export a calendar invite.
-              </p>
-              <a
-                href={safeExternalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onTrackBooking?.("booking_modal_external", venue)}
-                className="btn-press rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-white hover:bg-accent-hover"
-              >
-                Open {resolved.provider || "Booking Page"} ↗
-              </a>
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {onSaveBooking && (
-              <button
-                type="button"
-                onClick={handleSave}
-                className={`btn-press rounded-xl px-3.5 py-2 text-xs font-bold border ${
-                  isSaved
-                    ? "bg-matcha text-white border-matcha"
-                    : "bg-matcha-soft text-matcha-ink border-matcha-border hover:bg-matcha hover:text-white"
-                }`}
-              >
-                {isSaved ? "✓ Saved in My Bookings" : "+ Save to My Bookings"}
-              </button>
-            )}
-            {onShareAsGroupTable && (
-              <button
-                type="button"
-                onClick={handleShareGroup}
-                className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
-              >
-                Share as Group Table
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => downloadBookingIcs(venue, normalized.iso, guests)}
-              className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              onClick={handleClose}
+              aria-label="Close booking dialog"
+              className="btn-press inline-flex h-10 w-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-xl border border-line bg-subtle text-base font-bold text-ink hover:border-ink"
             >
-              + .ics
+              ×
             </button>
           </div>
 
-          <a
-            href={safeExternalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => onTrackBooking?.("booking_modal_newtab", venue)}
-            className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-white hover:bg-ink-2"
+          {/* Date, Time, Party Size & Calendar Bar */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="datetime-local"
+                value={normalized.iso}
+                aria-label="Reservation date and time"
+                onChange={(e) => {
+                  setIframeLoaded(false);
+                  setDateTimeLocal(e.target.value);
+                }}
+                className="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-base sm:text-xs font-medium text-ink"
+              />
+              <select
+                value={guests}
+                aria-label="Number of guests"
+                onChange={(e) => {
+                  setIframeLoaded(false);
+                  setGuests(Number(e.target.value));
+                }}
+                className="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-base sm:text-xs font-semibold text-ink"
+              >
+                {[1, 2, 3, 4, 5, 6, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? "guest" : "guests"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              {calendarEvents.length > 0 ? (
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    calCheck.free
+                      ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                      : "bg-rush-soft border-rush-border text-rush-ink"
+                  }`}
+                >
+                  {calCheck.free
+                    ? "Calendar Free"
+                    : `Conflict: ${calCheck.conflictTitle}`}
+                </span>
+              ) : (
+                onOpenCalendarSync && (
+                  <button
+                    type="button"
+                    onClick={onOpenCalendarSync}
+                    className="text-[11px] font-semibold text-accent underline"
+                  >
+                    Sync .ics calendar
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]"
           >
-            Open in new tab ↗
-          </a>
+            {resolved.note && (
+              <div className="border-b border-honey-border bg-honey-soft px-4 py-2 text-xs text-honey-ink">
+                <strong>Note:</strong> {resolved.note}
+              </div>
+            )}
+
+            {/* Embedded Booking Iframe */}
+            <div className="relative min-h-[450px] bg-white overflow-hidden">
+              {safeEmbed ? (
+                <>
+                  {!iframeLoaded && (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-subtle px-6 text-center text-xs text-muted">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+                      <strong className="text-ink">
+                        Loading {resolved.provider} reservation widget...
+                      </strong>
+                      <span>
+                        If the widget takes too long or blocks inside your browser, use{" "}
+                        <strong>Open in new tab ↗</strong> below.
+                      </span>
+                    </div>
+                  )}
+                  <iframe
+                    key={safeEmbed}
+                    src={safeEmbed}
+                    title={`${venue.name} ${resolved.provider || "booking"} widget`}
+                    onLoad={() => setIframeLoaded(true)}
+                    className="relative z-20 h-[500px] w-full border-0 bg-transparent"
+                    sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </>
+              ) : (
+                <div className="flex h-full min-h-[300px] flex-col items-center justify-center gap-3 p-6 text-center">
+                  <p className="max-w-md text-xs text-muted">
+                    This venue handles reservations directly on{" "}
+                    <strong className="text-ink">
+                      {resolved.provider || venue.name}
+                    </strong>
+                    . Open their official booking page below, then save it to My Bookings
+                    or export a calendar invite.
+                  </p>
+                  <a
+                    href={safeExternalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => onTrackBooking?.("booking_modal_external", venue)}
+                    className="btn-press rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-white hover:bg-accent-hover"
+                  >
+                    Open {resolved.provider || "Booking Page"} ↗
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {onSaveBooking && (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className={`btn-press rounded-xl px-3.5 py-2 text-xs font-bold border ${
+                    isSaved
+                      ? "bg-matcha text-white border-matcha"
+                      : "bg-matcha-soft text-matcha-ink border-matcha-border hover:bg-matcha hover:text-white"
+                  }`}
+                >
+                  {isSaved ? "✓ Saved in My Bookings" : "+ Save to My Bookings"}
+                </button>
+              )}
+              {onShareAsGroupTable && (
+                <button
+                  type="button"
+                  onClick={() => handleShareGroup(handleClose)}
+                  className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  Share as Group Table
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => downloadBookingIcs(venue, normalized.iso, guests)}
+                className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                + .ics
+              </button>
+            </div>
+
+            <a
+              href={safeExternalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onTrackBooking?.("booking_modal_newtab", venue)}
+              className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-white hover:bg-ink-2"
+            >
+              Open in new tab ↗
+            </a>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </ModalShell>
   );
 }
