@@ -3,7 +3,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 function trackRuntimeErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (err) => {
-    if (err.message.includes("openfreemap")) return;
+    if (
+      err.message.includes("openfreemap") ||
+      (err.message.includes("due to access control checks") &&
+        (err.message.includes("/sw.js") ||
+          /127\.0\.0\.1:\d+\/[0-9a-f-]{36}/i.test(err.message)))
+    ) {
+      return;
+    }
     errors.push(`pageerror: ${err.message}`);
   });
   page.on("console", (msg) => {

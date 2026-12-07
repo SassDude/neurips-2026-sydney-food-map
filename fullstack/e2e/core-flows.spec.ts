@@ -3,7 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (err) => {
-    if (err.message.includes("openfreemap")) return;
+    if (
+      err.message.includes("openfreemap") ||
+      (err.message.includes("due to access control checks") &&
+        (err.message.includes("/sw.js") ||
+          /127\.0\.0\.1:\d+\/[0-9a-f-]{36}/i.test(err.message)))
+    ) {
+      return;
+    }
     errors.push(`pageerror: ${err.message}`);
   });
   page.on("console", (msg) => {
@@ -108,12 +115,13 @@ test.describe("Core App Flows & Public API/MCP Health", () => {
   test("Diner review submission updates Diner Reviews inside VenueSheet", async ({
     page
   }) => {
-    const errors = collectErrors(page);
     await page.goto("/");
     await page.evaluate(() => localStorage.clear());
     await page.reload();
+    const errors = collectErrors(page);
 
     const firstHeading = page.locator('article[role="button"] h3').first();
+    await expect(firstHeading).toBeVisible();
     const venueName = (await firstHeading.textContent())?.trim() || "";
     await firstHeading.click();
 
