@@ -8,6 +8,10 @@ Interactive zero-API-key Sydney dining atlas and Google My Maps KML/CSV/GeoJSON 
   `python scripts/build_site.py`
 - Ingest new X posts locally and rebuild:
   `python scripts/sync_from_x.py --ingest <file.json>`
+- Preview creator food map PNGs and hybrid X autopost copy without posting:
+  `python scripts/autopost_x.py --dry-run --out-dir <dir>`
+- Run live hybrid X autopost (spotlights for >=3 spots, batch roundups for 1-2 spots):
+  `python scripts/autopost_x.py`
 - Fullstack checks (`fullstack/`):
   - `npm --prefix fullstack run typecheck`
   - `npm --prefix fullstack test`
@@ -18,7 +22,7 @@ Interactive zero-API-key Sydney dining atlas and Google My Maps KML/CSV/GeoJSON 
 ## Rules
 
 - Keep this GitHub repository **public** so GitHub Pages hosting at `https://sassdude.github.io/neurips-2026-sydney-food-map/` stays live.
-- Never commit `.env*`, `X_BEARER_TOKEN` / API keys, or personal Google Account identifiers.
+- Never commit `.env*`, `X_BEARER_TOKEN`, X OAuth 1.0a/2.0 write secrets (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET`, `X_USER_ACCESS_TOKEN`), API keys, or personal Google Account identifiers.
 - **iOS Safari Modal Rules (`fullstack/`):**
   - Render all modal dialogs, sheets, drawers, and lightboxes through `<ModalShell>` (`fullstack/src/components/ModalShell.tsx`) with semantic `layer` (`sheet` / `lightbox` / `modal` / `priority` / `auth` via `MODAL_LAYERS`) and mark scrollable card bodies with `data-modal-scroll="true"`.
   - Never mutate `document.documentElement.style.overflow` or `document.body.style.overflow` directly in components (scroll locking is handled in `fullstack/src/lib/modal-lock.ts`).

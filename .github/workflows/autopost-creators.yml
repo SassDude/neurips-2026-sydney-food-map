@@ -1,0 +1,188 @@
+name: Autopost Creator Food Maps to X
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/venues_master.json"
+      - "data/melbourne_venues_master.json"
+  schedule:
+    # Run every 4 hours at :15 past the hour
+    - cron: "15 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Render preview PNGs and tweet copy without posting to X"
+        required: false
+        type: boolean
+        default: false
+      city:
+        description: "Target city catalog"
+        required: false
+        type: choice
+        options:
+          - all
+          - sydney
+          - melbourne
+        default: "all"
+      spotlight_handle:
+        description: "Optional single X handle to spotlight (e.g. @justiinqin)"
+        required: false
+        type: string
+        default: ""
+      force:
+        description: "Bypass 72h cooldown and 24h drip limit for spotlight_handle"
+        required: false
+        type: boolean
+        default: false
+      max_spotlights:
+        description: "Maximum spotlight posts for this run (0-10)"
+        required: false
+        type: string
+        default: "2"
+
+permissions: {}
+
+concurrency:
+  group: autopost-creators
+  cancel-in-progress: false
+
+jobs:
+  autopost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Pillow and DejaVu fonts from signed Ubuntu apt repo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+
+      - name: Reconcile state from bot/autopost-state branch if present
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/contents/data/autopost_state.json?ref=bot/autopost-state" --jq '.content' > /tmp/remote_state.b64 2>/dev/null; then
+            /usr/bin/python3 -c "import base64, pathlib; pathlib.Path('/tmp/remote_autopost_state.json').write_bytes(base64.b64decode(pathlib.Path('/tmp/remote_state.b64').read_text()))"
+            /usr/bin/python3 scripts/autopost_x.py --merge-state /tmp/remote_autopost_state.json
+          else
+            echo "No remote bot/autopost-state branch state found; using main state."
+          fi
+
+      - name: Run creator spotlight & roundup autopost pipeline
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          X_USER_ACCESS_TOKEN: ${{ secrets.X_USER_ACCESS_TOKEN }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_CITY: ${{ inputs.city || 'all' }}
+          INPUT_SPOTLIGHT_HANDLE: ${{ inputs.spotlight_handle || '' }}
+          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_MAX_SPOTLIGHTS: ${{ inputs.max_spotlights || '2' }}
+        run: |
+          CITY="all"
+          case "$INPUT_CITY" in
+            all|sydney|melbourne) CITY="$INPUT_CITY" ;;
+          esac
+
+          MAX_SPOTLIGHTS="2"
+          if [[ "$INPUT_MAX_SPOTLIGHTS" =~ ^[0-9]+$ ]]; then
+            if [ "$INPUT_MAX_SPOTLIGHTS" -gt 10 ]; then
+              MAX_SPOTLIGHTS="10"
+            else
+              MAX_SPOTLIGHTS="$INPUT_MAX_SPOTLIGHTS"
+            fi
+          fi
+
+          ARGS=(
+            --city "$CITY"
+            --max-spotlights "$MAX_SPOTLIGHTS"
+            --out-dir /tmp/autopost_maps
+            --summary-json /tmp/autopost_summary.json
+          )
+
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+
+          if [ -n "$INPUT_SPOTLIGHT_HANDLE" ]; then
+            CLEAN_HANDLE="${INPUT_SPOTLIGHT_HANDLE//[[:space:]]/}"
+            if [[ "$CLEAN_HANDLE" =~ ^@?[A-Za-z0-9_]{1,15}$ ]]; then
+              ARGS+=(--spotlight "$CLEAN_HANDLE")
+              if [ "$INPUT_FORCE" = "true" ]; then
+                ARGS+=(--force)
+              fi
+            else
+              echo "Invalid spotlight_handle supplied; skipping manual target." >&2
+              exit 1
+            fi
+          fi
+
+          mkdir -p /tmp/autopost_maps
+          /usr/bin/python3 scripts/autopost_x.py "${ARGS[@]}"
+
+          if [ -f /tmp/autopost_summary.json ]; then
+            /usr/bin/python3 -c "import json, pathlib; s = json.loads(pathlib.Path('/tmp/autopost_summary.json').read_text(encoding='utf-8')); lines = ['## X Creator Autopost Run', f'- Mode: \`{\"dry-run\" if s.get(\"dry_run\") else \"live\"}\`', f'- Planned: {s.get(\"planned_spotlights\", 0)} spotlights, {s.get(\"planned_roundups\", 0)} roundups', f'- Posted: {len(s.get(\"posted\") or [])} | Previews: {len(s.get(\"previews\") or [])}', f'- Deferred: {s.get(\"deferred_spotlights\", 0)} spotlights, {s.get(\"deferred_roundups\", 0)} roundups | Below update threshold: {s.get(\"pending_threshold\", 0)}']; s.get('skipped_reason') and lines.append(f'- Skipped reason: \`{s[\"skipped_reason\"]}\`'); lines.extend(f'  - **{it.get(\"kind\")}** ({it.get(\"city\")}): {\", \".join(it.get(\"handles\") or [])} — {it.get(\"venue_count\")} spots (\`{it.get(\"tweet_id\") or \"preview\"}\`)' for it in (s.get('posted') or s.get('previews') or [])); print('\n'.join(lines))" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload rendered creator map PNG previews
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: autopost-creator-maps
+          path: /tmp/autopost_maps
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Persist updated data/autopost_state.json when live posts occurred
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet data/autopost_state.json; then
+            echo "No autopost_state.json changes to persist."
+            exit 0
+          fi
+
+          CONTENT_B64="$(/usr/bin/python3 -c "import base64, pathlib; print(base64.b64encode(pathlib.Path('data/autopost_state.json').read_bytes()).decode('ascii'))")"
+          MAIN_FILE_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/contents/data/autopost_state.json?ref=main" --jq '.sha' 2>/dev/null || true)"
+
+          PUT_ARGS=(-f message="chore(autopost): record posted creator spotlights [skip ci]" -f content="$CONTENT_B64" -f branch="main")
+          if [ -n "$MAIN_FILE_SHA" ]; then
+            PUT_ARGS+=(-f sha="$MAIN_FILE_SHA")
+          fi
+          if gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/data/autopost_state.json" "${PUT_ARGS[@]}" >/dev/null 2>&1; then
+            echo "Committed updated data/autopost_state.json directly to main."
+            exit 0
+          fi
+
+          echo "Direct push to main rejected; updating bot/autopost-state branch and PR."
+          MAIN_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/bot/autopost-state" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/bot/autopost-state" -f sha="$MAIN_HEAD_SHA" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/heads/bot/autopost-state" -f sha="$MAIN_HEAD_SHA" >/dev/null
+          fi
+
+          BRANCH_FILE_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/contents/data/autopost_state.json?ref=bot/autopost-state" --jq '.sha' 2>/dev/null || true)"
+          BRANCH_PUT_ARGS=(-f message="chore(autopost): record posted creator spotlights [skip ci]" -f content="$CONTENT_B64" -f branch="bot/autopost-state")
+          if [ -n "$BRANCH_FILE_SHA" ]; then
+            BRANCH_PUT_ARGS+=(-f sha="$BRANCH_FILE_SHA")
+          fi
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/data/autopost_state.json" "${BRANCH_PUT_ARGS[@]}" >/dev/null
+
+          if ! gh pr list --head bot/autopost-state --state open --json number --jq '.[0].number' | grep -q .; then
+            gh pr create \
+              --title "chore(autopost): record posted creator spotlights" \
+              --body "Automated state sync recording posted creator spotlights and roundups in \`data/autopost_state.json\`." \
+              --base main \
+              --head bot/autopost-state
+          fi

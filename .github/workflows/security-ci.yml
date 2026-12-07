@@ -46,6 +46,12 @@ jobs:
       - name: Run X sync pipeline unit tests
         run: python -m unittest scripts/test_sync_from_x.py -v
 
+      - name: Run X autopost & creator map unit tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+          /usr/bin/python3 -m unittest scripts/test_autopost_x.py -v
+
       - name: Run dataset and sync audit
         run: python scripts/sync_from_x.py --audit --strict
 

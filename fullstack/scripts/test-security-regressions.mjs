@@ -5174,6 +5174,10 @@ test("x-post-intent.ts and table OG/metadata routes enforce URL safety, length b
     path.join(fullstackDir, "src", "app", "page.tsx"),
     "utf8"
   );
+  const pageMetadataSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "page-metadata.ts"),
+    "utf8"
+  );
   const ogSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "app", "api", "og", "route.tsx"),
     "utf8"
@@ -5187,9 +5191,10 @@ test("x-post-intent.ts and table OG/metadata routes enforce URL safety, length b
     "utf8"
   );
 
-  assert.match(pageSrc, /resolvePublicMeetupById\(tableParam\)/);
-  assert.doesNotMatch(pageSrc, /guestNote/);
-  assert.doesNotMatch(pageSrc, /qs\.set\("table",\s*tableParam\)/);
+  assert.match(pageSrc, /buildCityPageMetadata/);
+  assert.match(pageMetadataSrc, /resolvePublicMeetupById\(tableParam\)/);
+  assert.doesNotMatch(pageMetadataSrc, /guestNote/);
+  assert.doesNotMatch(pageMetadataSrc, /qs\.set\("table",\s*tableParam\)/);
 
   assert.match(ogSrc, /resolvePublicMeetupById\(tableParam\)/);
   assert.doesNotMatch(ogSrc, /guestNote/);
@@ -5449,6 +5454,14 @@ test("SEED_PUBLIC_LISTS stays in lockstep with KNOWN_SEED_LIST_KEYS and Watch/Sh
     path.join(fullstackDir, "src", "app", "page.tsx"),
     "utf8"
   );
+  const melbournePageSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "melbourne", "page.tsx"),
+    "utf8"
+  );
+  const pageMetadataSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "page-metadata.ts"),
+    "utf8"
+  );
   const ogSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "app", "api", "og", "route.tsx"),
     "utf8"
@@ -5458,7 +5471,9 @@ test("SEED_PUBLIC_LISTS stays in lockstep with KNOWN_SEED_LIST_KEYS and Watch/Sh
     "utf8"
   );
 
-  assert.match(pageSrc, /resolvePublicListForShare/);
+  assert.match(pageSrc, /buildCityPageMetadata/);
+  assert.match(melbournePageSrc, /buildCityPageMetadata/);
+  assert.match(pageMetadataSrc, /resolvePublicListForShare/);
   assert.match(ogSrc, /resolvePublicListForShare/);
   assert.match(watchSrc, /isSafeEmbedUrl\(/);
   assert.match(watchSrc, /sandbox="allow-scripts allow-same-origin allow-presentation"/);
@@ -7015,6 +7030,25 @@ test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-s
     "utf8"
   );
   assert.match(appSrc, /"wg_bookings"/);
+  assert.match(appSrc, /resolveCatalogCreator\(/);
+  assert.match(appSrc, /v\.creators\.some\(/);
+});
+
+test("resolveCatalogCreator normalizes missing @ and mixed case", () => {
+  const sampleVenues = [
+    {
+      id: "single-o",
+      name: "Single O",
+      tier: "top10",
+      cuisine: "Coffee & Cafes",
+      category: "Coffee & Cafes",
+      neighborhood: "Surry Hills",
+      handles: [{ handle: "@justiinqin", url: "https://x.com/justiinqin/status/1" }],
+      creators: [{ handle: "@JustiinQin", platform: "x", url: "https://x.com/justiinqin/status/1" }]
+    }
+  ];
+  assert.equal(resolveCatalogCreator(sampleVenues, "justiinqin"), "@justiinqin");
+  assert.equal(resolveCatalogCreator(sampleVenues, "@JustiinQin"), "@justiinqin");
 });
 
 test("iOS Safari modal hit-testing, scroll lock, and safe z-index layering invariants hold", () => {
