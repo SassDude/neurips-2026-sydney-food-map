@@ -37,11 +37,11 @@ export function OfficialXLink({
         rel="noopener noreferrer"
         aria-label="Follow @wheresgoodfood on X"
         title="Follow @wheresgoodfood on X"
-        className={`btn-press inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-2.5 py-1 lg:px-2 lg:py-1 xl:px-2.5 text-[10.5px] font-semibold text-white hover:bg-ink-2 transition shrink-0 ${className}`.trim()}
+        className={`btn-press inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-2.5 py-1 xl:px-2 xl:py-1 2xl:px-2.5 text-[10.5px] font-semibold text-white hover:bg-ink-2 transition shrink-0 ${className}`.trim()}
       >
         <XLogoIcon className="w-3 h-3 shrink-0" />
         <span className="min-[430px]:hidden">Follow</span>
-        <span className="hidden min-[430px]:inline lg:hidden xl:inline">
+        <span className="hidden min-[430px]:inline xl:hidden 2xl:inline">
           {displayLabel}
         </span>
       </a>

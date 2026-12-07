@@ -5299,7 +5299,7 @@ export function SydneyTableApp({
     <div className="min-h-screen bg-mist text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
       {/* Sticky Frosted Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-mist/85 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
           <button
             type="button"
             onClick={() => {
@@ -5347,13 +5347,16 @@ export function SydneyTableApp({
                   setCityModalPrefill(null);
                   setCityModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 lg:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 xl:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
                 title="Switch city or vote for the next city edition"
               >
-                <span className="lg:hidden">
+                <span className="xl:hidden">
                   {activeCity === "melbourne" ? "MEL" : "SYD"} · More
                 </span>
-                <span className="hidden lg:inline">
+                <span className="hidden xl:inline 2xl:hidden">
+                  {activeCity === "melbourne" ? "MEL" : "SYD"}//26
+                </span>
+                <span className="hidden 2xl:inline">
                   {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
                   {activeSyncedLabel}
                 </span>
@@ -5370,7 +5373,7 @@ export function SydneyTableApp({
                 setCmdQuery("");
                 setCmdOpen(true);
               }}
-              className="btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
             >
               <span>Search</span>
               <span className="font-mono text-[10px] text-muted bg-subtle border border-line rounded px-1">
@@ -5380,7 +5383,7 @@ export function SydneyTableApp({
             <button
               type="button"
               onClick={() => setCalendarOpen(true)}
-              className={`btn-press rounded-full border px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold ${
+              className={`btn-press rounded-full border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold ${
                 calendarEvents.length > 0
                   ? "bg-matcha-soft border-matcha-border text-matcha-ink"
                   : "bg-surface border-line text-ink hover:border-ink"
@@ -5390,7 +5393,7 @@ export function SydneyTableApp({
                 `Cal (${calendarEvents.length})`
               ) : (
                 <>
-                  <span className="hidden sm:inline">Sync </span>Cal
+                  <span className="hidden 2xl:inline">Sync </span>Cal
                 </>
               )}
             </button>
@@ -5398,7 +5401,7 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setSubmitSpotOpen(true)}
               aria-label={`Submit a missing ${cfg.name} spot`}
-              className="btn-press hidden md:inline-flex rounded-full border border-accent/35 bg-accent-soft px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-accent-ink hover:border-accent"
+              className="btn-press hidden md:inline-flex rounded-full border border-accent/35 bg-accent-soft px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-accent-ink hover:border-accent"
             >
               + Spot
             </button>
@@ -5406,14 +5409,14 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setImportOpen(true)}
               aria-label="Add TikTok or Instagram Video"
-              className="btn-press rounded-full border border-line bg-surface px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press rounded-full border border-line bg-surface px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
             >
               +<span className="sm:hidden"> Vid</span>
               <span className="hidden sm:inline"> Video</span>
             </button>
             <Link
               href={activeCity === "melbourne" ? "/sheets?city=melbourne" : "/sheets"}
-              className="btn-press hidden sm:inline-flex items-center rounded-full border border-line bg-surface px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press hidden 2xl:inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
               title="Open Viral Cheat-Sheet Studio & X Poster Pack"
             >
               Sheets
@@ -5422,7 +5425,7 @@ export function SydneyTableApp({
               type="button"
               onClick={() => openFeedbackModal({ category: "bug" })}
               aria-label="Send feedback or report a bug"
-              className="btn-press rounded-full border border-line bg-surface px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press rounded-full border border-line bg-surface px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-ink hover:border-ink"
             >
               Feedback
             </button>
@@ -5454,7 +5457,7 @@ export function SydneyTableApp({
                 setTab("lists");
               }}
               title="Places you've been, return picks, & conversion"
-              className={`btn-press rounded-full border px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold tabular ${
+              className={`btn-press rounded-full border px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold tabular ${
                 tab === "lists"
                   ? "bg-matcha text-white border-matcha"
                   : triedEntriesCount > 0
@@ -5468,7 +5471,7 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setAuthOpen(true)}
               aria-label={user ? "Account and saved places" : "Sign in"}
-              className="btn-press rounded-full bg-ink px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular whitespace-nowrap max-w-[118px] sm:max-w-none truncate"
+              className="btn-press rounded-full bg-ink px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular whitespace-nowrap max-w-[118px] sm:max-w-none truncate"
             >
               {user ? (
                 <>
