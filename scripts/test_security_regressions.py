@@ -1608,6 +1608,42 @@ class SecurityRegressionTests(unittest.TestCase):
             ):
                 self.assertIn(needle, doc)
 
+    def test_sync_venue_creators_does_not_synthesize_bogus_x_for_non_x_creators(self):
+        venues = [
+            {
+                "id": "embla-melbourne",
+                "name": "Embla",
+                "lat": -37.812,
+                "lng": 144.968,
+                "handles": [{"handle": "@broadsheet_melb", "url": ""}],
+                "creators": [{"handle": "@broadsheet_melb", "platform": "instagram", "url": ""}],
+                "sources": ["instagram"],
+            },
+            {
+                "id": "single-o",
+                "name": "Single O",
+                "lat": -33.881,
+                "lng": 151.209,
+                "handles": [{"handle": "@justiinqin", "url": "https://x.com/justiinqin/status/123"}],
+                "creators": [],
+                "sources": [],
+            },
+        ]
+        build_site._sync_venue_creators_and_urls(venues, city="melbourne")
+        embla = venues[0]
+        self.assertEqual(
+            embla["creators"],
+            [{"handle": "@broadsheet_melb", "platform": "instagram", "url": ""}],
+        )
+        self.assertNotIn("x", embla["sources"])
+
+        single_o = venues[1]
+        self.assertEqual(
+            single_o["creators"],
+            [{"handle": "@justiinqin", "platform": "x", "url": "https://x.com/justiinqin/status/123"}],
+        )
+        self.assertIn("x", single_o["sources"])
+
 
 if __name__ == "__main__":
     unittest.main()

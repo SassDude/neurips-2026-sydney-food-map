@@ -115,11 +115,20 @@ export function getCreatorAvatarUrl(
 ): string {
   const clean = handle.replace(/^@+/, "").trim();
   if (!clean) return "";
+  if (platform === "instagram" || platform === "tiktok") {
+    if (
+      clean.length > 30 ||
+      clean.includes("..") ||
+      !/^[A-Za-z0-9_](?:[A-Za-z0-9._]{0,28}[A-Za-z0-9_])?$/.test(clean)
+    ) {
+      return "";
+    }
+    return `/api/creator-avatar?platform=${platform}&handle=${encodeURIComponent(clean.toLowerCase())}`;
+  }
   if (platform === "x") {
-    return `https://unavatar.io/x/${encodeURIComponent(clean)}?fallback=false`;
+    return /^[A-Za-z0-9_]{1,20}$/.test(clean)
+      ? `https://unavatar.io/x/${encodeURIComponent(clean)}?fallback=false`
+      : "";
   }
-  if (platform === "instagram") {
-    return `https://unavatar.io/instagram/${encodeURIComponent(clean)}?fallback=false`;
-  }
-  return `https://unavatar.io/${encodeURIComponent(clean)}?fallback=false`;
+  return "";
 }

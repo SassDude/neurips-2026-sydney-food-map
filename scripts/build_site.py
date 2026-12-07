@@ -941,7 +941,17 @@ def _sync_venue_creators_and_urls(
                 c["url"] = safe_social_url(c.get("url"))
 
         if v.get("tier") != "hq":
-            x_handles = [h for h in handles if not h["url"] or "x.com/" in h["url"]]
+            existing_non_x = {
+                (c.get("handle") or "").lower()
+                for c in creators
+                if (c.get("platform") or "").lower() in ("instagram", "tiktok")
+            }
+            x_handles = [
+                h
+                for h in handles
+                if "x.com/" in h["url"]
+                or (not h["url"] and h["handle"].lower() not in existing_non_x)
+            ]
             if city == "sydney":
                 v["citations"] = len(handles)
             elif not v.get("citations"):
@@ -953,9 +963,9 @@ def _sync_venue_creators_and_urls(
                 for c in creators
                 if (c.get("platform") or "").lower() == "x"
             }
-            for h in handles:
+            for h in x_handles:
                 hl = h["handle"].lower()
-                if hl and (not h["url"] or "x.com/" in h["url"]) and hl not in existing_x:
+                if hl and hl not in existing_x:
                     creators.append({"handle": h["handle"], "platform": "x", "url": h["url"]})
                     existing_x.add(hl)
             if x_handles and "x" not in sources:
@@ -1487,6 +1497,13 @@ def build():
         melb_by_id,
     )
 
+    creator_avatars_path = DATA_DIR / "creator_avatars.json"
+    creator_avatars = (
+        json.loads(creator_avatars_path.read_text(encoding="utf-8"))
+        if creator_avatars_path.exists()
+        else {"instagram": {}, "tiktok": {}}
+    )
+
     tpl = (SCRIPTS_DIR / "atlas_template.html").read_text(encoding="utf-8")
     kicker = f"NEURIPS 2026 SYDNEY · N = {thread_count} X THREADS · {venue_count} VENUES · OPEN-CHECKED {synced_label.upper()}"
     rendered = render_template_single_pass(
@@ -1506,6 +1523,7 @@ def build():
             "__MELBOURNE_TRAILS_JSON__": safe_inline_json(melb_trails),
             "__EVENTS_JSON__": safe_inline_json(real_events),
             "__MELBOURNE_EVENTS_JSON__": safe_inline_json(melb_events),
+            "__CREATOR_AVATARS_JSON__": safe_inline_json(creator_avatars),
         },
     )
     (ROOT / "index.html").write_text(rendered, encoding="utf-8", newline="\n")
@@ -1518,6 +1536,7 @@ def build():
         "melbourne_venues_master.json",
         "melbourne_enriched_media.json",
         "melbourne_thumbnails.json",
+        "creator_avatars.json",
     ):
         src = DATA_DIR / fname
         if src.exists():

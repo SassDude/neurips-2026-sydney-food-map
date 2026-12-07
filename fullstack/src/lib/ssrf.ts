@@ -234,13 +234,13 @@ export async function validatePublicHttpTarget(
   };
 }
 
-function requestWithPinnedIp(
+function requestWithPinnedIpRaw(
   target: URL,
   pinned: { address: string; family: number },
   userAgent: string,
   maxBytes: number,
   remainingMs: number
-): Promise<{ status: number; location?: string; text: string }> {
+): Promise<{ status: number; location?: string; contentType: string; body: Buffer }> {
   if (remainingMs <= 0) {
     return Promise.reject(new Error("Upstream request timed out."));
   }
@@ -258,7 +258,12 @@ function requestWithPinnedIp(
       }
     };
 
-    const finishOk = (value: { status: number; location?: string; text: string }) => {
+    const finishOk = (value: {
+      status: number;
+      location?: string;
+      contentType: string;
+      body: Buffer;
+    }) => {
       if (settled) return;
       settled = true;
       cleanup();
@@ -297,9 +302,11 @@ function requestWithPinnedIp(
         const status = res.statusCode ?? 0;
         const rawLoc = res.headers.location;
         const location = Array.isArray(rawLoc) ? rawLoc[0] : rawLoc;
+        const rawCt = res.headers["content-type"];
+        const contentType = Array.isArray(rawCt) ? (rawCt[0] ?? "") : (rawCt ?? "");
 
         if (status >= 300 && status < 400 && location) {
-          finishOk({ status, location, text: "" });
+          finishOk({ status, location, contentType, body: Buffer.alloc(0) });
           res.destroy();
           req.destroy();
           return;
@@ -322,7 +329,8 @@ function requestWithPinnedIp(
         res.on("end", () => {
           finishOk({
             status,
-            text: Buffer.concat(chunks, total).toString("utf8")
+            contentType,
+            body: Buffer.concat(chunks, total)
           });
         });
 
@@ -341,11 +349,11 @@ function requestWithPinnedIp(
   });
 }
 
-export async function safeFetchPublicText(
+async function fetchPublicRaw(
   rawUrl: string,
-  options: PublicFetchOptions = {},
+  options: PublicFetchOptions & { requireHttps?: boolean },
   resolveHost?: DnsResolver
-): Promise<{ status: number; text: string; finalUrl: string }> {
+): Promise<{ status: number; contentType: string; body: Buffer; finalUrl: string }> {
   const timeoutMs = options.timeoutMs ?? 8000;
   const maxBytes = options.maxBytes ?? 1_500_000;
   const maxRedirects = options.maxRedirects ?? 3;
@@ -354,16 +362,26 @@ export async function safeFetchPublicText(
 
   let currentUrl = rawUrl;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    let parsedHop: URL;
+    try {
+      parsedHop = new URL(currentUrl);
+    } catch {
+      throw new SsrfBlockedError("Invalid destination URL.");
+    }
+    if (options.requireHttps && parsedHop.protocol !== "https:") {
+      throw new SsrfBlockedError("Only HTTPS target URLs are permitted.");
+    }
+    if (parsedHop.username || parsedHop.password) {
+      throw new SsrfBlockedError("Embedded URL credentials are not permitted.");
+    }
     if (options.allowedHostCheck) {
-      let parsedHop: URL;
-      try {
-        parsedHop = new URL(currentUrl);
-      } catch {
-        throw new SsrfBlockedError("Invalid destination URL.");
-      }
       const hopHost = normalizeHostForAllowlist(parsedHop);
       if (!hopHost || !options.allowedHostCheck(hopHost)) {
-        throw new SsrfBlockedError("Redirect target host is not allowlisted.");
+        throw new SsrfBlockedError(
+          hop === 0
+            ? "Target host is not allowlisted."
+            : "Redirect target host is not allowlisted."
+        );
       }
     }
 
@@ -383,7 +401,7 @@ export async function safeFetchPublicText(
       throw new Error("Upstream fetch timed out.");
     }
 
-    const resp = await requestWithPinnedIp(
+    const resp = await requestWithPinnedIpRaw(
       url,
       resolved,
       userAgent,
@@ -399,10 +417,48 @@ export async function safeFetchPublicText(
       continue;
     }
 
-    return { status: resp.status, text: resp.text, finalUrl: url.toString() };
+    return {
+      status: resp.status,
+      contentType: resp.contentType,
+      body: resp.body,
+      finalUrl: url.toString()
+    };
   }
 
   throw new SsrfBlockedError("Too many redirects.");
+}
+
+export async function safeFetchPublicText(
+  rawUrl: string,
+  options: PublicFetchOptions = {},
+  resolveHost?: DnsResolver
+): Promise<{ status: number; text: string; finalUrl: string }> {
+  const resp = await fetchPublicRaw(rawUrl, options, resolveHost);
+  return {
+    status: resp.status,
+    text: resp.body.toString("utf8"),
+    finalUrl: resp.finalUrl
+  };
+}
+
+export async function safeFetchPublicBuffer(
+  rawUrl: string,
+  allowedHostCheck: (hostname: string) => boolean,
+  options: PublicFetchOptions = {},
+  resolveHost?: DnsResolver
+): Promise<{ status: number; contentType: string; body: Buffer; finalUrl: string }> {
+  return fetchPublicRaw(
+    rawUrl,
+    {
+      timeoutMs: 7000,
+      maxBytes: 512_000,
+      maxRedirects: 2,
+      ...options,
+      allowedHostCheck,
+      requireHttps: true
+    },
+    resolveHost
+  );
 }
 
 function requestRedirectHeadersOnly(

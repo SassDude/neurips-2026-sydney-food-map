@@ -65,10 +65,10 @@ import {
   isSafeHttpUrl,
   isSafeProviderUrl,
   isSafeReviewPhotoUrl,
-  parseSocialUrl,
   sanitizePhoneHref,
   toSafeXCitationUrl
 } from "@/lib/url-safety";
+import { resolveVenueRecommenders } from "@/lib/creator-avatars";
 import {
   CameraIcon,
   CuisineIcon,
@@ -3726,49 +3726,7 @@ export function VenueSheet({
           )}
 
           {(() => {
-            const seenHandles = new Set<string>();
-            const recommenders: Array<{
-              handle: string;
-              platform: "x" | "tiktok" | "instagram";
-              url?: string;
-            }> = [];
-            for (const h of venue.handles) {
-              const key = h.handle.toLowerCase();
-              if (!seenHandles.has(key)) {
-                seenHandles.add(key);
-                const detectedPlatform = h.url ? parseSocialUrl(h.url)?.platform : undefined;
-                const plat: "x" | "tiktok" | "instagram" =
-                  detectedPlatform === "tiktok" ||
-                  detectedPlatform === "instagram" ||
-                  detectedPlatform === "x"
-                    ? detectedPlatform
-                    : "x";
-                const validUrl =
-                  plat === "x"
-                    ? (toSafeXCitationUrl(h.handle, h.url) ?? undefined)
-                    : detectedPlatform === plat && isSafeHttpUrl(h.url)
-                      ? h.url
-                      : undefined;
-                recommenders.push({ handle: h.handle, platform: plat, url: validUrl });
-              }
-            }
-            for (const c of venue.creators) {
-              const key = c.handle.toLowerCase();
-              if (!seenHandles.has(key)) {
-                seenHandles.add(key);
-                const validUrl =
-                  c.platform === "x"
-                    ? (toSafeXCitationUrl(c.handle, c.url) ?? undefined)
-                    : isSafeHttpUrl(c.url)
-                      ? c.url
-                      : undefined;
-                recommenders.push({
-                  handle: c.handle,
-                  platform: c.platform,
-                  url: validUrl
-                });
-              }
-            }
+            const recommenders = resolveVenueRecommenders(venue);
             if (recommenders.length === 0) return null;
             return (
               <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">

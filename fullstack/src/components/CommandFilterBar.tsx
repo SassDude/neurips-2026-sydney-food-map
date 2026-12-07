@@ -13,7 +13,11 @@ interface CommandFilterBarProps {
   filters: FilterState;
   onChange: (next: FilterState) => void;
   cuisines: string[];
-  topCreators: Array<{ handle: string; count: number }>;
+  topCreators: Array<{
+    handle: string;
+    count: number;
+    platform?: "x" | "tiktok" | "instagram";
+  }>;
   totalMatching: number;
   totalVenues: number;
   gpsActive: boolean;
@@ -823,7 +827,17 @@ export function CommandFilterBar({
                   className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink hover:border-accent"
                 >
                   {chip.key === "creator" && (
-                    <CreatorAvatar handle={filters.creator} size="xs" />
+                    <CreatorAvatar
+                      handle={filters.creator}
+                      platform={
+                        topCreators.find(
+                          (c) =>
+                            c.handle.replace(/^@+/, "").toLowerCase() ===
+                            filters.creator.replace(/^@+/, "").toLowerCase()
+                        )?.platform
+                      }
+                      size="xs"
+                    />
                   )}
                   <span>{chip.label} ×</span>
                 </button>

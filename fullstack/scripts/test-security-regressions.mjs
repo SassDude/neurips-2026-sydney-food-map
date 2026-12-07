@@ -16,9 +16,20 @@ import {
   readStreamTextBounded,
   resolvePublicRedirectLocation,
   safeFetchPublicText,
+  safeFetchPublicBuffer,
   SsrfBlockedError,
   validatePublicHttpTarget
 } from "../src/lib/ssrf.ts";
+import {
+  detectAllowedImageMime,
+  extractInstagramOgImage,
+  extractTikTokEmbedAvatar,
+  getCreatorAvatarUrl,
+  isAllowedInstagramAvatarHost,
+  isAllowedTikTokAvatarHost,
+  isValidInstagramHandle,
+  isValidTikTokHandle
+} from "../src/lib/creator-avatars.ts";
 import { IcsBudgetError, MAX_PARSED_EVENTS, parseIcsText } from "../src/lib/ics.ts";
 import {
   checkRateLimit,
@@ -6959,7 +6970,7 @@ test("Stage 2 collab voting validators, Melbourne itinerary parity, media releva
   );
 
   // 5. Enriched JSON parity between root/data and fullstack/data
-  for (const rel of ["enriched_media_and_events.json", "melbourne_enriched_media.json"]) {
+  for (const rel of ["enriched_media_and_events.json", "melbourne_enriched_media.json", "creator_avatars.json"]) {
     const fsBytes = fs.readFileSync(path.join(fullstackDir, "data", rel), "utf8");
     const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
     assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
@@ -9161,4 +9172,95 @@ test("editorial outlet allowlist, city-aware guide builders, community URLs & sy
       assert.equal(isSafeEditorialUrl(ref.url), true, `Unsafe ref URL on ${vid}: ${ref.url}`);
     }
   }
+});
+
+test("Instagram & TikTok creator avatars: SSRF-safe buffer fetch, manifest file parity, and static index.html wiring", async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const fullstackDir = path.resolve(testDir, "..");
+  const repoRoot = path.resolve(fullstackDir, "..");
+
+  // 1. safeFetchPublicBuffer enforces HTTPS, host allowlist, and private/loopback IP blocking for IG & TikTok
+  for (const [badHttp, badEvil, goodUrl, hostCheck] of [
+    [
+      "http://scontent.cdninstagram.com/pic.jpg",
+      "https://evil.example/pic.jpg",
+      "https://scontent.cdninstagram.com/pic.jpg",
+      isAllowedInstagramAvatarHost
+    ],
+    [
+      "http://p16-common-sign.tiktokcdn.com/pic.jpg",
+      "https://evil.example/pic.jpg",
+      "https://p16-common-sign.tiktokcdn.com/pic.jpg",
+      isAllowedTikTokAvatarHost
+    ]
+  ]) {
+    await assert.rejects(
+      () => safeFetchPublicBuffer(badHttp, hostCheck),
+      SsrfBlockedError
+    );
+    await assert.rejects(
+      () => safeFetchPublicBuffer(badEvil, hostCheck),
+      SsrfBlockedError
+    );
+    await assert.rejects(
+      () =>
+        safeFetchPublicBuffer(
+          goodUrl,
+          hostCheck,
+          {},
+          async () => [{ address: "127.0.0.1", family: 4 }]
+        ),
+      SsrfBlockedError
+    );
+  }
+
+  // 2. Creator avatar helpers & handle validation
+  assert.equal(isValidInstagramHandle("broadsheet_syd"), true);
+  assert.equal(isValidInstagramHandle("gimlet.melbourne"), true);
+  assert.equal(isValidTikTokHandle("eat.withlexi"), true);
+  assert.equal(isValidInstagramHandle("../etc/passwd"), false);
+  assert.equal(isValidTikTokHandle("../etc/passwd"), false);
+  assert.equal(getCreatorAvatarUrl("broadsheet_syd", "instagram"), "/avatars/instagram/broadsheet_syd.jpg");
+  assert.equal(getCreatorAvatarUrl("sydneyfoodboy", "tiktok"), "/avatars/tiktok/sydneyfoodboy.jpg");
+  assert.equal(
+    extractInstagramOgImage('<meta property="og:image" content="https://evil.example/a.jpg" />'),
+    null
+  );
+  assert.equal(
+    extractTikTokEmbedAvatar('{"avatarThumbUrl":"https://evil.example/a.jpg"}'),
+    null
+  );
+  assert.equal(detectAllowedImageMime(new Uint8Array([0xff, 0xd8, 0xff])), "image/jpeg");
+
+  // 3. Every bundled IG & TikTok avatar in data/creator_avatars.json exists identically in assets/ and fullstack/public/
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "data", "creator_avatars.json"), "utf8")
+  );
+  const igEntries = Object.entries(manifest.instagram || {});
+  const ttEntries = Object.entries(manifest.tiktok || {});
+  assert.ok(igEntries.length >= 6, "Expected bundled Instagram creator avatars in manifest");
+  assert.ok(ttEntries.length >= 35, "Expected bundled TikTok creator avatars in manifest");
+  for (const [plat, entries] of [
+    ["instagram", igEntries],
+    ["tiktok", ttEntries]
+  ]) {
+    for (const [handle, relPath] of entries) {
+      assert.match(
+        relPath,
+        new RegExp(`^avatars/${plat}/[a-z0-9._-]+\\.(?:jpg|jpeg|png|webp)$`)
+      );
+      const assetFile = path.join(repoRoot, "assets", relPath);
+      const pubFile = path.join(fullstackDir, "public", relPath);
+      assert.equal(fs.existsSync(assetFile), true, `Missing asset avatar for ${handle}: ${assetFile}`);
+      assert.equal(fs.existsSync(pubFile), true, `Missing public avatar for ${handle}: ${pubFile}`);
+      assert.deepEqual(fs.readFileSync(assetFile), fs.readFileSync(pubFile));
+    }
+  }
+
+  // 4. Static index.html replaced __CREATOR_AVATARS_JSON__ and includes bundled Instagram & TikTok avatars
+  const indexHtml = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  assert.equal(indexHtml.includes("__CREATOR_AVATARS_JSON__"), false);
+  assert.equal(indexHtml.includes("avatars/instagram/broadsheet_syd.jpg"), true);
+  assert.equal(indexHtml.includes("avatars/tiktok/sydneyfoodboy.jpg"), true);
+  assert.equal(indexHtml.includes("avatars/tiktok/kimmyyliew.jpg"), true);
 });

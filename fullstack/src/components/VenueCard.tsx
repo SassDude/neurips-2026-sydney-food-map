@@ -10,6 +10,7 @@ import type {
 import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import { formatOfferCardPill } from "@/lib/offers";
+import { resolveVenueRecommenders } from "@/lib/creator-avatars";
 import { CameraIcon, CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -57,7 +58,7 @@ export function VenueCard({
   const isClosedPerm = venue.business_status === "CLOSED_PERMANENTLY";
   const openStatus = getCityOpenStatus(venue);
   const bench = computeBench(venue, reviewStats);
-  const uniqueHandles = venue.handles.slice(0, 3);
+  const uniqueHandles = resolveVenueRecommenders(venue).slice(0, 3);
   const videoCount =
     venue.youtube_videos.length +
     venue.tiktok_videos.length +
@@ -422,7 +423,12 @@ export function VenueCard({
           {uniqueHandles.length > 0 && (
             <div className="flex -space-x-1.5">
               {uniqueHandles.map((h) => (
-                <CreatorAvatar key={h.handle} handle={h.handle} size="xs" />
+                <CreatorAvatar
+                  key={h.handle}
+                  handle={h.handle}
+                  platform={h.platform}
+                  size="xs"
+                />
               ))}
             </div>
           )}

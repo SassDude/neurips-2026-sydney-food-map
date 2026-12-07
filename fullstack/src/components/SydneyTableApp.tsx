@@ -104,6 +104,11 @@ import {
 } from "@/lib/shortlist-share";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import {
+  normalizeCreatorHandle,
+  resolveCatalogCreatorPlatforms,
+  resolveVenueRecommenders
+} from "@/lib/creator-avatars";
+import {
   ACCOUNT_SCOPED_STORAGE_KEYS,
   planStorageOwnershipTransition,
   purgeAccountScopedStorage,
@@ -3842,21 +3847,28 @@ export function SydneyTableApp({
   }, [venues]);
 
   const topCreators = useMemo(() => {
-    const counts = new Map<string, number>();
+    const platformByHandle = resolveCatalogCreatorPlatforms(venues);
+    const entries = new Map<string, { handle: string; count: number }>();
     venues.forEach((v) => {
       const seen = new Set<string>();
-      for (const h of v.handles) {
-        seen.add(h.handle);
+      for (const rec of resolveVenueRecommenders(v)) {
+        const key = normalizeCreatorHandle(rec.handle).toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        const existing = entries.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          entries.set(key, { handle: rec.handle, count: 1 });
+        }
       }
-      for (const c of v.creators) {
-        seen.add(c.handle);
-      }
-      seen.forEach((handle) =>
-        counts.set(handle, (counts.get(handle) || 0) + 1)
-      );
     });
-    return Array.from(counts.entries())
-      .map(([handle, count]) => ({ handle, count }))
+    return Array.from(entries.entries())
+      .map(([key, item]) => ({
+        handle: item.handle,
+        count: item.count,
+        platform: platformByHandle.get(key) ?? ("x" as const)
+      }))
       .sort((a, b) => b.count - a.count);
   }, [venues]);
 
@@ -3956,20 +3968,15 @@ export function SydneyTableApp({
         }
       }
       if (filters.creator !== "all") {
-        const targetCreator = filters.creator
-          .replace(/^@+/, "")
-          .trim()
-          .toLowerCase();
-        const hasCreatorMatch =
+        const target = normalizeCreatorHandle(filters.creator).toLowerCase();
+        const matchesCreator =
           v.handles.some(
-            (h) =>
-              h.handle.replace(/^@+/, "").trim().toLowerCase() === targetCreator
+            (h) => normalizeCreatorHandle(h.handle).toLowerCase() === target
           ) ||
           v.creators.some(
-            (c) =>
-              c.handle.replace(/^@+/, "").trim().toLowerCase() === targetCreator
+            (c) => normalizeCreatorHandle(c.handle).toLowerCase() === target
           );
-        if (!hasCreatorMatch) {
+        if (!matchesCreator) {
           return false;
         }
       }
@@ -4028,7 +4035,7 @@ export function SydneyTableApp({
         const edText = (v.editorial_refs || [])
           .map((r) => `${r.outlet} ${r.badge} ${r.title} ${r.quote || ""}`)
           .join(" ");
-        const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips} ${v.pros.join(" ")} ${v.handles.map((h) => h.handle).join(" ")} ${edText}`.toLowerCase();
+        const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips} ${v.pros.join(" ")} ${v.handles.map((h) => h.handle).join(" ")} ${v.creators.map((c) => c.handle).join(" ")} ${edText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;

@@ -2241,6 +2241,7 @@
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
+    const CREATOR_AVATARS = __CREATOR_AVATARS_JSON__;
     const DATASETS = {
       sydney: { venues: __VENUES_JSON__, trails: __TRAILS_JSON__, events: __EVENTS_JSON__ },
       melbourne: { venues: __MELBOURNE_VENUES_JSON__, trails: __MELBOURNE_TRAILS_JSON__, events: __MELBOURNE_EVENTS_JSON__ }
@@ -3883,12 +3884,115 @@
     const starSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.6z"/></svg>';
     const camSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-2h4.6l1.2 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9z"/><circle cx="12" cy="13" r="3.2"/></svg>';
 
-    function avatarHtml(handle, large = false) {
-      const clean = String(handle || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '');
-      const initials = (clean.slice(0, 2) || 'WG').toUpperCase();
+    function detectHandleUrlPlatform(rawUrl) {
+      const u = safeHttpUrl(rawUrl);
+      if (!u) return { platform: null, safeUrl: '' };
+      try {
+        const parsed = new URL(u);
+        const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+        if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) return { platform: 'tiktok', safeUrl: u };
+        if (host === 'instagram.com' || host.endsWith('.instagram.com')) return { platform: 'instagram', safeUrl: u };
+        if (host === 'x.com' || host === 'twitter.com') {
+          const urlBackedX = /^\/[A-Za-z0-9_]{1,15}(?:\/status\/\d{1,25})?\/?$/.test(parsed.pathname || '');
+          return { platform: 'x', safeUrl: u, urlBackedX };
+        }
+      } catch {}
+      return { platform: null, safeUrl: u };
+    }
+
+    function resolveVenueRecommenders(v) {
+      const map = new Map();
+      const ensure = (raw) => {
+        const trimmed = String(raw || '').trim();
+        const key = trimmed.replace(/^@+/, '').toLowerCase();
+        if (!key) return null;
+        if (!map.has(key)) {
+          map.set(key, {
+            handle: trimmed.startsWith('@') ? trimmed : '@' + trimmed,
+            hasUrlBackedX: false,
+            hasInstagram: false,
+            hasTikTok: false,
+            hasX: false,
+            xUrl: '',
+            igUrl: '',
+            ttUrl: '',
+            anyUrl: ''
+          });
+        }
+        return map.get(key);
+      };
+      for (const c of (v.creators || [])) {
+        const acc = ensure(c.handle);
+        if (!acc) continue;
+        const plat = String(c.platform || '').toLowerCase();
+        const su = safeHttpUrl(c.url) || '';
+        if (plat === 'instagram') {
+          acc.hasInstagram = true;
+          if (su) { acc.igUrl = acc.igUrl || su; acc.anyUrl = acc.anyUrl || su; }
+        } else if (plat === 'tiktok') {
+          acc.hasTikTok = true;
+          if (su) { acc.ttUrl = acc.ttUrl || su; acc.anyUrl = acc.anyUrl || su; }
+        } else if (plat === 'x') {
+          acc.hasX = true;
+          const info = detectHandleUrlPlatform(c.url);
+          if (info.urlBackedX && info.safeUrl) {
+            acc.hasUrlBackedX = true;
+            acc.xUrl = acc.xUrl || info.safeUrl;
+            acc.anyUrl = acc.anyUrl || info.safeUrl;
+          }
+        }
+      }
+      for (const h of (v.handles || [])) {
+        const acc = ensure(h.handle);
+        if (!acc) continue;
+        const info = detectHandleUrlPlatform(h.url);
+        if (info.platform === 'tiktok') {
+          acc.hasTikTok = true;
+          if (info.safeUrl) { acc.ttUrl = acc.ttUrl || info.safeUrl; acc.anyUrl = acc.anyUrl || info.safeUrl; }
+        } else if (info.platform === 'instagram') {
+          acc.hasInstagram = true;
+          if (info.safeUrl) { acc.igUrl = acc.igUrl || info.safeUrl; acc.anyUrl = acc.anyUrl || info.safeUrl; }
+        } else if (info.platform === 'x') {
+          acc.hasX = true;
+          if (info.urlBackedX && info.safeUrl) {
+            acc.hasUrlBackedX = true;
+            acc.xUrl = acc.xUrl || info.safeUrl;
+            acc.anyUrl = acc.anyUrl || info.safeUrl;
+          }
+        } else if (info.safeUrl) {
+          acc.anyUrl = acc.anyUrl || info.safeUrl;
+        }
+      }
+      const out = [];
+      for (const acc of map.values()) {
+        const platform = acc.hasUrlBackedX ? 'x' : acc.hasInstagram ? 'instagram' : acc.hasTikTok ? 'tiktok' : 'x';
+        const url = platform === 'x' ? acc.xUrl : platform === 'instagram' ? (acc.igUrl || acc.anyUrl) : (acc.ttUrl || acc.anyUrl);
+        out.push({ handle: acc.handle, platform, url, hasUrlBackedX: acc.hasUrlBackedX });
+      }
+      return out;
+    }
+
+    function avatarHtml(handle, large = false, platform = 'x') {
+      const clean = String(handle || '').replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '');
+      const initials = esc((clean.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'WG').toUpperCase());
       const cls = large ? 'avatar avatar-lg' : 'avatar';
-      const url = `https://unavatar.io/x/${encodeURIComponent(clean || 'sydneytable')}?fallback=false`;
-      return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
+      const key = clean.toLowerCase();
+      const directRel = (CREATOR_AVATARS && CREATOR_AVATARS[platform] && CREATOR_AVATARS[platform][key]) || '';
+      const crossRel = !directRel && platform === 'tiktok'
+        ? ((CREATOR_AVATARS && CREATOR_AVATARS.instagram && CREATOR_AVATARS.instagram[key]) || '')
+        : !directRel && platform === 'instagram'
+          ? ((CREATOR_AVATARS && CREATOR_AVATARS.tiktok && CREATOR_AVATARS.tiktok[key]) || '')
+          : '';
+      const rawRel = directRel || crossRel;
+      const safeRel = /^avatars\/(?:instagram|tiktok|x)\/[a-z0-9._-]+\.(?:jpg|jpeg|png|webp)$/.test(rawRel) ? rawRel : '';
+      if ((platform === 'instagram' || platform === 'tiktok') && safeRel) {
+        return `<img class="${cls}" src="assets/${esc(safeRel)}" alt="@${esc(clean)}" loading="lazy" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
+      }
+      if (platform === 'x' && /^[A-Za-z0-9_]{1,20}$/.test(clean)) {
+        const url = `https://unavatar.io/x/${encodeURIComponent(clean)}?fallback=false`;
+        return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
+      }
+      return `<span class="${cls}" aria-hidden="true">${initials}</span>`;
     }
 
     const DEFAULT_FT_REF = 'https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426';
@@ -3926,7 +4030,12 @@
           else if (state.source === 'bookable') { if (resolveBooking(v).mode === 'walk_in') return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
         }
-        if (state.creator !== 'all' && !(v.handles || []).some(h => h.handle === state.creator)) return false;
+        if (state.creator !== 'all') {
+          const targetCreator = String(state.creator || '').replace(/^@+/, '').toLowerCase();
+          const hasCreator = (v.handles || []).some(h => String(h.handle || '').replace(/^@+/, '').toLowerCase() === targetCreator) ||
+            (v.creators || []).some(c => String(c.handle || '').replace(/^@+/, '').toLowerCase() === targetCreator);
+          if (!hasCreator) return false;
+        }
         if (state.minRating > 0 && (v.google_rating || 0) < state.minRating) return false;
         if (state.minSentiment > 0 && (v.sentiment_score || 0) < state.minSentiment) return false;
         if (state.minRecs > 0 && (v.citations || 0) < state.minRecs) return false;
@@ -3937,7 +4046,7 @@
         if (state.maxDistKm !== null && haversineKm(origin.lat, origin.lng, v.lat, v.lng) > state.maxDistKm) return false;
         if (q) {
           const edHay = (v.editorial_refs || []).map(r => `${r.outlet || ''} ${r.badge || ''} ${r.title || ''} ${r.quote || ''}`).join(' ');
-          const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips || ''} ${(v.pros || []).join(' ')} ${(v.handles || []).map(h => h.handle).join(' ')} ${edHay}`.toLowerCase();
+          const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips || ''} ${(v.pros || []).join(' ')} ${(v.handles || []).map(h => h.handle).join(' ')} ${(v.creators || []).map(c => c.handle).join(' ')} ${edHay}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -3952,7 +4061,7 @@
       const isClosed = v.business_status === 'CLOSED_PERMANENTLY';
       const os = openStatusFor(v);
       const bench = computeBench(v);
-      const handles = (v.handles || []).slice(0, 3);
+      const handles = resolveVenueRecommenders(v).slice(0, 3);
       const videoCount = collectVenueMedia(v).totalVids;
       const safeRefs = (v.editorial_refs || []).filter(r => safeEditorialUrl(r.url));
       const primaryRef = safeRefs.find(r => r.kind === 'ranking') || safeRefs.find(r => r.kind === 'hat') || safeRefs[0] || null;
@@ -4009,7 +4118,7 @@
           </div>
           <div class="vfoot">
             <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-              <div class="avatar-stack">${handles.map(h => avatarHtml(h.handle)).join('')}</div>
+              <div class="avatar-stack">${handles.map(h => avatarHtml(h.handle, false, h.platform)).join('')}</div>
               <span style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 ${handles.length ? esc(handles.map(h => h.handle).join(', ')) : (v.instagram_handle ? '@' + esc(v.instagram_handle) : esc(v.neighborhood))}
               </span>
@@ -4028,6 +4137,7 @@
 
     let cuisines = [];
     let creatorMap = new Map();
+    let creatorPlatformMap = new Map();
     let sortedCreators = [];
 
     function rebuildCityIndexes(city) {
@@ -4038,10 +4148,23 @@
       byId = new Map(VENUES.map(v => [v.id, v]));
       cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
       creatorMap = new Map();
-      VENUES.forEach(v => (v.handles || []).forEach(h => {
-        const list = creatorMap.get(h.handle) || [];
+      creatorPlatformMap = new Map();
+      const platRank = { x: 1, tiktok: 2, instagram: 3, 'x-url': 4 };
+      const creatorDisplayByKey = new Map();
+      const creatorRankByKey = new Map();
+      VENUES.forEach(v => resolveVenueRecommenders(v).forEach(rec => {
+        const key = String(rec.handle || '').replace(/^@+/, '').toLowerCase();
+        if (!key) return;
+        const display = creatorDisplayByKey.get(key) || rec.handle;
+        creatorDisplayByKey.set(key, display);
+        const list = creatorMap.get(display) || [];
         if (!list.some(x => x.id === v.id)) list.push(v);
-        creatorMap.set(h.handle, list);
+        creatorMap.set(display, list);
+        const rankKey = rec.hasUrlBackedX ? 'x-url' : rec.platform;
+        if ((platRank[rankKey] || 0) > (creatorRankByKey.get(key) || 0)) {
+          creatorRankByKey.set(key, platRank[rankKey] || 0);
+          creatorPlatformMap.set(key, rec.platform);
+        }
       }));
       sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
 
@@ -5462,20 +5585,24 @@
             </div>
           ` : ''}
 
-          ${(v.handles || []).length ? `
+          ${(() => {
+            const recommenders = resolveVenueRecommenders(v);
+            if (!recommenders.length) return '';
+            return `
             <div class="panel" style="--s-i:8;">
-              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Recommended By (${v.handles.length})</div>
+              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Recommended By (${recommenders.length})</div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                ${v.handles.map(h => `
+                ${recommenders.map(h => `
                   <span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;">
-                    ${avatarHtml(h.handle)}
+                    ${avatarHtml(h.handle, false, h.platform)}
                     <button type="button" data-filter-creator="${esc(h.handle)}" style="border:0;background:none;font-weight:700;cursor:pointer;padding:0;color:var(--ink);">${esc(h.handle)}</button>
-                    ${safeHttpUrl(h.url) ? `<a href="${esc(safeHttpUrl(h.url))}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--accent);text-decoration:underline;">${safeHttpUrl(h.url).includes('/status/') ? 'post' : 'profile'}</a>` : ''}
+                    ${safeHttpUrl(h.url) ? `<a href="${esc(safeHttpUrl(h.url))}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--accent);text-decoration:underline;">${safeHttpUrl(h.url).includes('/status/') ? 'post' : h.platform === 'tiktok' ? 'tiktok' : 'profile'}</a>` : ''}
                   </span>
                 `).join('')}
               </div>
             </div>
-          ` : ''}
+            `;
+          })()}
         </div>
         <div class="sheet-sticky-bar">
           <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="directions" data-intent-vid="${esc(v.id)}" class="btn btn-dark btn-rect">Walk There</a>
@@ -6903,7 +7030,7 @@
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:12px;">
               <div style="position:relative;">
-                ${avatarHtml(h, true)}
+                ${avatarHtml(h, true, creatorPlatformMap.get(String(h || '').replace(/^@+/, '').toLowerCase()) || 'x')}
                 <span style="position:absolute;left:-5px;top:-5px;background:${idx < 3 ? 'var(--ink)' : 'var(--surface)'};color:${idx < 3 ? '#fff' : 'var(--muted)'};border:1px solid var(--line);border-radius:999px;font-size:10px;font-weight:800;padding:1px 6px;">#${idx + 1}</span>
               </div>
               <div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { getCreatorAvatarUrl } from "@/lib/referrals";
+import { getCreatorAvatarUrl } from "@/lib/creator-avatars";
 
 const PALETTE = [
   "bg-accent-soft text-accent-ink",
@@ -28,10 +28,11 @@ export function CreatorAvatar({
   platform?: "x" | "tiktok" | "instagram";
   size?: "xs" | "sm" | "md" | "lg";
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const clean = handle.replace(/^@+/, "").trim();
-  const initials = (clean.slice(0, 2) || "WG").toUpperCase();
+  const initials = (clean.replace(/[^A-Za-z0-9]/g, "").slice(0, 2) || "WG").toUpperCase();
   const url = getCreatorAvatarUrl(clean, platform);
+  const failed = Boolean(url) && failedUrl === url;
 
   const dims =
     size === "xs"
@@ -59,7 +60,7 @@ export function CreatorAvatar({
       alt={`@${clean}`}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailedUrl(url)}
       className={`shrink-0 rounded-full object-cover ring-1 ring-ink/10 bg-muted-soft ${dims}`}
     />
   );
