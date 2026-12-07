@@ -2288,7 +2288,8 @@
         seedLists: [
           { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgoodfood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
           { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgoodfood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] },
-          { id: 'seed-sydney-worlds-best-burgers', title: "World's Best Burgers · Sydney & Broadsheet Icons", desc: "Sydney burgers ranked on World's 101 Best Burger Places 2026 & Burgerdudes (The International #10, Hubert #16, The Gidley #19, Clam Bar #21) plus Broadsheet picks.", author: '@wheresgoodfood', vis: 'public', upvotes: 15, ids: ['wine-bar-at-the-international','restaurant-hubert','the-gidley','clam-bar','belles-hot-chicken-barangaroo','bettys-burgers-darling-quarter'] }
+          { id: 'seed-sydney-worlds-best-burgers', title: "World's Best Burgers · Sydney & Broadsheet Icons", desc: "Sydney burgers ranked on World's 101 Best Burger Places 2026 & Burgerdudes (The International #10, Hubert #16, The Gidley #19, Clam Bar #21) plus Broadsheet picks.", author: '@wheresgoodfood', vis: 'public', upvotes: 15, ids: ['wine-bar-at-the-international','restaurant-hubert','the-gidley','clam-bar','belles-hot-chicken-barangaroo','bettys-burgers-darling-quarter'] },
+          { id: 'seed-slugell-local-sydney', title: "Natalie's Local's Guide to Sydney (Beaches, Ocean Pools & Walks)", desc: "Skip the tourist traps: @slugell's local top 6, Bondi–Coogee ocean pools, secret harbour beaches, ferries & The Rocks tea.", author: '@slugell', vis: 'public', upvotes: 10, ids: ['hermitage-foreshore-walk','milk-beach','athol-beach-wharf','bradleys-head-to-chowder-bay','shelly-beach-manly','bondi-to-coogee-walk','bronte-baths','gordons-bay','bondi-icebergs-pool','palm-beach-barrenjoey','wylies-baths','mcivers-ladies-baths','the-tea-cosy','elizabeth-bay-to-rose-bay-walk'] }
         ]
       },
       melbourne: {
@@ -3807,6 +3808,22 @@
         };
       }
       const c = (v.cuisine || '').toLowerCase();
+      if (c.includes('beach') || c.includes('ocean pool') || c.includes('swim')) {
+        return {
+          summary: 'Open daily · Sunrise to sunset (best 6 AM - 6 PM)', verified: false,
+          schedule: {'0':[[5.5,20]],'1':[[5.5,20]],'2':[[5.5,20]],'3':[[5.5,20]],'4':[[5.5,20]],'5':[[5.5,20]],'6':[[5.5,20]]},
+          busy_peak: '8:00 AM - 12:00 PM & 3:00 PM - 5:30 PM', quiet_window: '6:00 AM - 7:30 AM sunrise or late afternoon',
+          busy_bars: [70,80,90,95,85,75,75,80,85,90,85,75,55,35,15,0,0]
+        };
+      }
+      if (c.includes('walk') || c.includes('sight') || c.includes('hike')) {
+        return {
+          summary: 'Daylight hours · 6:00 AM - 7:00 PM (verify venue hours on Maps)', verified: false,
+          schedule: {'0':[[6,19]],'1':[[6,19]],'2':[[6,19]],'3':[[6,19]],'4':[[6,19]],'5':[[6,19]],'6':[[6,19]]},
+          busy_peak: '9:30 AM - 2:30 PM', quiet_window: 'Early morning or golden hour',
+          busy_bars: [20,45,65,80,90,90,85,80,75,70,60,50,35,15,0,0,0]
+        };
+      }
       if (c.includes('coffee') || c.includes('brunch') || c.includes('bakery')) {
         return {
           summary: 'Typical cafe hours: 7:00 AM - 3:00 PM (verify on Maps)', verified: false,
@@ -3877,6 +3894,8 @@
       if (c.includes('gelato') || c.includes('dessert')) return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11a4 4 0 1 1 8 0"/><path d="M7.5 11h9l-4.5 10-4.5-10z"/></svg>';
       if (c.includes('pub') || c.includes('wine') || c.includes('bar')) return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14l-7 8-7-8z"/><path d="M12 12v8M8 20h8"/></svg>';
       if (c.includes('burger') || c.includes('casual')) return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 6 0 0 1 16 0H4z"/><path d="M3.5 14h17M5 17.5h14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17.5z"/></svg>';
+      if (c.includes('beach') || c.includes('ocean pool') || c.includes('swim')) return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.8 0 4.4-2.2 6.6 0"/><path d="M2 17c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.8 0 4.4-2.2 6.6 0"/><circle cx="17.5" cy="6.5" r="2.5"/></svg>';
+      if (c.includes('walk') || c.includes('sight') || c.includes('hike') || c.includes('park')) return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l6-11 4.5 7 3-4.5L21 19H3z"/><circle cx="17" cy="6" r="2"/></svg>';
       if (c.includes('precinct')) return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>';
       return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 12.5V21M17 3v18"/></svg>';
     }
@@ -4172,7 +4191,8 @@
       document.getElementById('fCreator').innerHTML = creatorOpts;
       document.getElementById('mfCreator').innerHTML = creatorOpts;
       document.getElementById('benchCuisineFilter').innerHTML = '<option value="All">All Cuisines</option>' + cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      document.getElementById('tmCuisine').innerHTML = cuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      const diningCuisines = cuisines.filter(c => c !== 'Beaches & Ocean Pools' && c !== 'Walks & Sights' && c !== 'Food Precincts');
+      document.getElementById('tmCuisine').innerHTML = diningCuisines.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
       document.getElementById('tmArea').innerHTML = (CITY_META[city].areas || []).map(a => `<option>${esc(a)}</option>`).join('');
       const venueOpts = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct').map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.neighborhood)})</option>`).join('');
       document.getElementById('mVenue').innerHTML = venueOpts;
@@ -5044,7 +5064,7 @@
       } else if (mood === 'coffee') {
         match = pool.filter(v => ['Coffee & Brunch', 'Bakery & Croissants'].includes(v.cuisine));
       } else if (mood === 'lunch') {
-        match = pool.filter(v => v.walk_min <= 18 && !['Coffee & Brunch', 'Bakery & Croissants', 'Gelato & Desserts'].includes(v.cuisine));
+        match = pool.filter(v => v.walk_min <= 18 && !['Coffee & Brunch', 'Bakery & Croissants', 'Gelato & Desserts', 'Beaches & Ocean Pools', 'Walks & Sights'].includes(v.cuisine) && !['Beaches & Ocean Pools', 'Walks & Sights'].includes(v.category));
       } else if (mood === 'dinner') {
         match = pool.filter(v => ['Steakhouse & Grill', 'French & Italian', 'Chinese & Cantonese', 'Korean', 'Japanese'].includes(v.cuisine));
       } else if (mood === 'deal') {
@@ -5471,8 +5491,8 @@
                 <a href="${esc(safeHttpUrl(v.urls.worlds_best_burgers_url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;border-color:var(--honey-border);background:var(--honey-soft);color:var(--honey-ink);">World's 101 Best Burgers</a>
                 <a href="${esc(safeHttpUrl(v.urls.burgerdudes_url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;border-color:var(--honey-border);background:var(--honey-soft);color:var(--honey-ink);">Burgerdudes</a>
               ` : ''}
-              <a href="${esc(safeHttpUrl(v.urls.ubereats_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-deal" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Eats</a>
-              <a href="${esc(safeHttpUrl(v.urls.doordash_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">DoorDash</a>
+              ${(v.category !== 'Beaches & Ocean Pools' && v.category !== 'Walks & Sights') ? `<a href="${esc(safeHttpUrl(v.urls.ubereats_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-deal" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Eats</a>
+              <a href="${esc(safeHttpUrl(v.urls.doordash_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">DoorDash</a>` : ''}
               <a href="${esc(safeHttpUrl(v.urls.uber_ride) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Ride</a>
               <a href="${esc(safeHttpUrl(v.urls.osm_map) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">OpenStreetMap</a>
             </div>
@@ -5581,7 +5601,7 @@
           ${reviews.length ? `
             <div class="panel" style="--s-i:8;display:flex;flex-direction:column;gap:8px;">
               <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Best Verified Reviews</div>
-              ${reviews.map(r => `<blockquote class="review-quote"><strong>${esc(r.author)}</strong> <span style="color:var(--muted);">· ${esc((r.source || 'Google').toUpperCase())}</span><br/>"${esc(r.snippet)}"</blockquote>`).join('')}
+              ${reviews.map(r => `<blockquote class="review-quote"><strong>${esc(r.author)}</strong> <span style="color:var(--muted);">· ${esc((r.source || 'Google').toUpperCase())}</span>${safeHttpUrl(r.url) ? ` · <a href="${esc(safeHttpUrl(r.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;text-decoration:underline;">source</a>` : ''}<br/>"${esc(r.snippet)}"</blockquote>`).join('')}
             </div>
           ` : ''}
 
@@ -6610,9 +6630,10 @@
           }
           const buckets = [
             { tag: '07:00 – 11:00 AEDT', title: 'Morning Coffee, Bakeries & Brunch', sub: 'Roasters & flaky croissants', items: dining.filter(v => v.cuisine === 'Coffee & Brunch' || v.cuisine === 'Bakery & Croissants').slice(0, 6) },
-            { tag: '11:30 – 15:00 AEDT', title: `Quick Lunch Walk (<18m from ${hubShort})`, sub: 'Fast dumplings, banh mi, laksa & casual plates', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts'].includes(v.cuisine)).slice(0, 6) },
+            { tag: '11:30 – 15:00 AEDT', title: `Quick Lunch Walk (<18m from ${hubShort})`, sub: 'Fast dumplings, banh mi, laksa & casual plates', items: dining.filter(v => v.walk_min <= 18 && !['Coffee & Brunch','Bakery & Croissants','Gelato & Desserts','Beaches & Ocean Pools','Walks & Sights'].includes(v.cuisine) && !['Beaches & Ocean Pools','Walks & Sights'].includes(v.category)).slice(0, 6) },
             { tag: '18:00 – 22:30 AEDT', title: 'Dinner, Steakhouses & Group Banquets', sub: 'Book-ahead icons & evening favourites', items: dining.filter(v => ['Steakhouse & Grill','French & Italian','Chinese & Cantonese','Korean','Japanese'].includes(v.cuisine)).slice(0, 6) },
-            { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Late sweet runs & cocktail/wine bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) }
+            { tag: '21:00 – LATE AEDT', title: 'Gelato, Desserts & Whisky Bars', sub: 'Late sweet runs & cocktail/wine bars', items: dining.filter(v => ['Gelato & Desserts','Pubs & Wine Bars'].includes(v.cuisine)).slice(0, 6) },
+            { tag: 'DAY OFF · SUNRISE TO SUNSET', title: 'Beaches, Ocean Pools & Coastal Walks', sub: "Skip the CBD: ocean swims, secret harbour coves & hikes from @slugell's local guide", items: dining.filter(v => v.category === 'Beaches & Ocean Pools' || v.category === 'Walks & Sights' || v.cuisine === 'Beaches & Ocean Pools' || v.cuisine === 'Walks & Sights').slice(0, 6) }
           ].filter(b => b.items.length > 0);
           tlBucketsEl.innerHTML = buckets.length ? buckets.map(b => `
             <div>
@@ -7200,7 +7221,7 @@
           const hasVeg = rest.includes('Vegetarian') || rest.includes('Vegan'), hasHalal = rest.includes('Halal-friendly'), hasGf = rest.includes('Gluten-free');
           const minB = Math.min(...members.map(m => budgetLv(m.budgetTier)));
           const ftOk = members.length <= 4 && (members.filter(m => m.firstTableOptIn).length > members.length / 2 || spec.firstTablePref);
-          const cands = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && v.business_status !== 'CLOSED_PERMANENTLY' && v.business_status !== 'CLOSED_TEMPORARILY');
+          const cands = VENUES.filter(v => v.tier !== 'hq' && v.tier !== 'precinct' && !['Beaches & Ocean Pools', 'Walks & Sights'].includes(v.category) && !['Beaches & Ocean Pools', 'Walks & Sights'].includes(v.cuisine) && v.business_status !== 'CLOSED_PERMANENTLY' && v.business_status !== 'CLOSED_TEMPORARILY');
           return cands.map(v => {
             let fs = 0, reasons = [], dietSafe = true;
             const os = openStatusFor(v, slotDate);

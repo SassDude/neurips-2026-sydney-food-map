@@ -3104,6 +3104,35 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          145.005932,
+          -37.828014
+        ]
+      },
+      "properties": {
+        "id": "dutton-garage-cafe",
+        "city": "melbourne",
+        "name": "Dutton Garage Cafe (Dutton Cafeteria)",
+        "tier": "multi",
+        "rank": null,
+        "citations": 2,
+        "category": "Coffee & Brunch",
+        "neighborhood": "Richmond",
+        "address": "41 Madden Grove, Richmond VIC 3121",
+        "dist_km_from_cbd": 3.58,
+        "walk_min_from_cbd": 51,
+        "transit_label": "18m train via Burnley / 51m walk",
+        "tips": "Specialty cafe inside the Dutton Garage classic & exotic supercar showroom (Dutton Cafeteria by Tickled Pink) near Burnley Station — grab espresso and brunch surrounded by rare Porsches, Ferraris, and classics.",
+        "cited_by": [],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Dutton%20Garage%20Cafe%2C%2041%20Madden%20Grove%2C%20Richmond%20VIC%203121&query_place_id=ChIJ2ZGpH2BC1moRaiNTUWvxqyc",
+        "directions_from_cbd_url": "https://www.google.com/maps/dir/?api=1&origin=Flinders%20St%20Station%2C%20Flinders%20St%2C%20Melbourne%20VIC%203000&destination=Dutton%20Garage%20Cafe%2C%2041%20Madden%20Grove%2C%20Richmond%20VIC%203121&destination_place_id=ChIJ2ZGpH2BC1moRaiNTUWvxqyc&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-37.828014,145.005932&q=Dutton%20Garage%20Cafe%20%28Dutton%20Cafeteria%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           144.993162,
           -37.851949
         ]

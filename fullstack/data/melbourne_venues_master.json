@@ -6722,6 +6722,63 @@
       "google_place_id": "ChIJn9VyWUZD1moRfkrepYQ8OXU"
     },
     {
+      "id": "dutton-garage-cafe",
+      "canonical_name": "Dutton Garage Cafe (Dutton Cafeteria)",
+      "name": "Dutton Garage Cafe (Dutton Cafeteria)",
+      "rank": null,
+      "tier": "multi",
+      "citations": 2,
+      "recent_30d_mentions": 1,
+      "hot_30d": false,
+      "business_status": "OPERATIONAL",
+      "category": "Coffee & Brunch",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Richmond",
+      "address": "41 Madden Grove, Richmond VIC 3121",
+      "lat": -37.828014,
+      "lng": 145.005932,
+      "dist_km": 3.58,
+      "walk_min": 51,
+      "transit_label": "18m train via Burnley / 51m walk",
+      "tips": "Specialty cafe inside the Dutton Garage classic & exotic supercar showroom (Dutton Cafeteria by Tickled Pink) near Burnley Station — grab espresso and brunch surrounded by rare Porsches, Ferraris, and classics.",
+      "handles": [],
+      "creators": [],
+      "sources": [
+        "youtube"
+      ],
+      "match_terms": [
+        "Dutton Garage Cafe",
+        "Dutton Cafeteria",
+        "Dutton Garage"
+      ],
+      "google_rating": null,
+      "google_reviews": 0,
+      "google_reviews_label": "",
+      "sentiment_score": 88,
+      "sentiment_label": "Specialist Gem",
+      "pros": [
+        "coffee & brunch inside a supercar showroom",
+        "classic and exotic cars on display",
+        "steps from Burnley Station in Richmond"
+      ],
+      "watch_out": "Popular on weekend Cars & Coffee mornings; daytime cafe hours.",
+      "recent_review_summary": "Specialty cafe inside the Dutton Garage supercar showroom at 41 Madden Grove, Richmond — coffee surrounded by rare exotic and classic cars.",
+      "price": "",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Dutton%20Garage%20Cafe%2C%2041%20Madden%20Grove%2C%20Richmond%20VIC%203121&query_place_id=ChIJ2ZGpH2BC1moRaiNTUWvxqyc",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Dutton%20Garage%20Cafe%2C%2041%20Madden%20Grove%2C%20Richmond%20VIC%203121&query_place_id=ChIJ2ZGpH2BC1moRaiNTUWvxqyc",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Dutton%20Garage%20Cafe%2C%2041%20Madden%20Grove%2C%20Richmond%20VIC%203121&destination_place_id=ChIJ2ZGpH2BC1moRaiNTUWvxqyc&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=Flinders%20St%20Station%2C%20Flinders%20St%2C%20Melbourne%20VIC%203000&destination=Dutton%20Garage%20Cafe%2C%2041%20Madden%20Grove%2C%20Richmond%20VIC%203121&destination_place_id=ChIJ2ZGpH2BC1moRaiNTUWvxqyc&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-37.828014,145.005932&q=Dutton%20Garage%20Cafe%20%28Dutton%20Cafeteria%29",
+        "tiktok_search": "https://www.tiktok.com/search?q=Dutton%20Garage%20Cafe%20Richmond%20Melbourne"
+      },
+      "city": "melbourne",
+      "google_place_id": "ChIJ2ZGpH2BC1moRaiNTUWvxqyc"
+    },
+    {
       "id": "luckys-chapel-st",
       "canonical_name": "Lucky's",
       "name": "Lucky's",

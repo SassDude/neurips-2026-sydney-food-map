@@ -706,4 +706,32 @@ describe("post-match lifecycle — reveal, confirm, swap, dropout backfill, ICS 
       }
     ]);
   });
+
+  it("excludes Beaches & Ocean Pools and Walks & Sights from Table Drop dining picks", () => {
+    const brunchA = profile({
+      id: "nd-a",
+      displayName: "Grace",
+      preferredCuisines: ["Coffee & Brunch"],
+      savedVenueIds: ["bondi-icebergs-pool", "bondi-to-coogee-walk"]
+    });
+    const brunchB = profile({
+      id: "nd-b",
+      displayName: "Lin",
+      preferredCuisines: ["Coffee & Brunch"],
+      savedVenueIds: ["bondi-icebergs-pool", "bondi-to-coogee-walk"]
+    });
+    const picks = pickVenuesForGroup(
+      [brunchA, brunchB],
+      "Thu Dec 10 · 10:00 AM Coffee & Pastry Drop",
+      REAL_VENUES,
+      300
+    );
+    expect(picks.length).toBeGreaterThan(0);
+    for (const p of picks) {
+      expect(p.venue.category).not.toBe("Beaches & Ocean Pools");
+      expect(p.venue.category).not.toBe("Walks & Sights");
+      expect(p.venue.cuisine).not.toBe("Beaches & Ocean Pools");
+      expect(p.venue.cuisine).not.toBe("Walks & Sights");
+    }
+  });
 });

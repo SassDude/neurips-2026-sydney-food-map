@@ -67,7 +67,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     mapZoom: 13.1,
     hubName: "ICC Sydney",
     hubShort: "ICC",
-    bounds: { minLat: -34.15, maxLat: -33.65, minLng: 150.85, maxLng: 151.35 },
+    bounds: { minLat: -34.25, maxLat: -33.48, minLng: 150.20, maxLng: 151.50 },
     defaultAddress: "Sydney NSW",
     defaultNeighborhood: "Sydney",
     firstTableBase: "https://www.firsttable.com.au/sydney",

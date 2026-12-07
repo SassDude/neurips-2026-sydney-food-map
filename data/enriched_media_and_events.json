@@ -7648,6 +7648,1647 @@
           "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/jimmys-falafel"
         }
       ]
+    },
+    "the-tea-cosy": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "A very cute little tea shop in The Rocks — great for a proper pot of tea and scones.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Walk-ins welcome for tea & scones; check theteacosy.com.au for weekend high tea reservations.",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Mon-Fri 9:00 AM - 4:00 PM · Sat-Sun 9:00 AM - 5:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            9,
+            17
+          ]
+        ],
+        "1": [
+          [
+            9,
+            16
+          ]
+        ],
+        "2": [
+          [
+            9,
+            16
+          ]
+        ],
+        "3": [
+          [
+            9,
+            16
+          ]
+        ],
+        "4": [
+          [
+            9,
+            16
+          ]
+        ],
+        "5": [
+          [
+            9,
+            16
+          ]
+        ],
+        "6": [
+          [
+            9,
+            17
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "11:00 AM - 2:30 PM (weekend high tea rush)",
+      "quiet_window": "Weekday mornings 9:00 AM - 10:30 AM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        25,
+        45,
+        70,
+        85,
+        80,
+        65,
+        50,
+        25,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "bondi-icebergs-pool": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Sunrise swim at Icebergs + sauna + coffee overlooking the ocean — weirdly busiest at 6am, and a great way to start the day.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Pay casual swim entry at the pool gate (no booking required; closed Thursdays for pool cleaning).",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Mon-Wed & Fri 6:00 AM - 6:30 PM · Thu Closed (cleaning) · Sat-Sun 6:30 AM - 6:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            6.5,
+            18.5
+          ]
+        ],
+        "1": [
+          [
+            6,
+            18.5
+          ]
+        ],
+        "2": [
+          [
+            6,
+            18.5
+          ]
+        ],
+        "3": [
+          [
+            6,
+            18.5
+          ]
+        ],
+        "4": [],
+        "5": [
+          [
+            6,
+            18.5
+          ]
+        ],
+        "6": [
+          [
+            6.5,
+            18.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:00 AM - 8:30 AM sunrise lap swim & warm sunny afternoons",
+      "quiet_window": "Midday weekdays 11:30 AM - 2:30 PM",
+      "busy_bars": [
+        85,
+        95,
+        75,
+        55,
+        45,
+        45,
+        55,
+        60,
+        65,
+        70,
+        65,
+        55,
+        30,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "bronte-baths": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Do the Bondi to Coogee coastal walk and swim at Bronte ocean pool — also great for a sunrise swim and brekky.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public ocean pool — walk right in.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "wylies-baths": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Coogee ocean pools: Wylies Baths for everyone — close to the city and great for a sunrise swim + brekky.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Small entry fee at gate — walk-in only, great for sunrise swims.",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Daily 7:00 AM - 7:00 PM (seasonal twilight swims)",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            19
+          ]
+        ],
+        "1": [
+          [
+            7,
+            19
+          ]
+        ],
+        "2": [
+          [
+            7,
+            19
+          ]
+        ],
+        "3": [
+          [
+            7,
+            19
+          ]
+        ],
+        "4": [
+          [
+            7,
+            19
+          ]
+        ],
+        "5": [
+          [
+            7,
+            19
+          ]
+        ],
+        "6": [
+          [
+            7,
+            19
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "7:00 AM - 9:30 AM & sunny afternoons",
+      "quiet_window": "11:00 AM - 2:00 PM weekdays",
+      "busy_bars": [
+        0,
+        75,
+        85,
+        70,
+        55,
+        45,
+        50,
+        55,
+        65,
+        70,
+        65,
+        55,
+        35,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "mcivers-ladies-baths": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "McIver's Ladies Baths for women in Coogee — there's even a little library there too!",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Women & children only; small coin/tap entry at the gate.",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Daily 7:00 AM - 6:30 PM (women & children only)",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            18.5
+          ]
+        ],
+        "1": [
+          [
+            7,
+            18.5
+          ]
+        ],
+        "2": [
+          [
+            7,
+            18.5
+          ]
+        ],
+        "3": [
+          [
+            7,
+            18.5
+          ]
+        ],
+        "4": [
+          [
+            7,
+            18.5
+          ]
+        ],
+        "5": [
+          [
+            7,
+            18.5
+          ]
+        ],
+        "6": [
+          [
+            7,
+            18.5
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "8:00 AM - 11:00 AM & sunny afternoons",
+      "quiet_window": "7:00 AM sunrise or late afternoon",
+      "busy_bars": [
+        0,
+        65,
+        80,
+        75,
+        60,
+        50,
+        55,
+        65,
+        70,
+        65,
+        55,
+        40,
+        20,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "milk-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Hermitage Foreshore walk for nature & harbour views + picnic at Milk Beach — gorgeous harbour views and a great secret beach.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour beach — accessed via Hermitage Foreshore Walk or Strickland House.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "shelly-beach-manly": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Ferry to Manly + snorkelling at Shelly Beach — a protected marine reserve.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public beach & protected marine reserve (Cabbage Tree Bay).",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "gordons-bay": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Classic Eastern Suburbs cove along the Bondi to Coogee walk — great for snorkelling at Gordon's Bay.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public cove & underwater nature trail.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "bondi-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Classic beach with much food nearby, saunas & hot magnesium pools to warm up in, plus sunset drinks and live music.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public beach — swim between the red & yellow flags.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "tamarama-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "One of the classic Eastern Suburbs beaches along the Bondi to Coogee walk — gorgeous beach with great food nearby.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public beach — watch surf conditions and swim between the flags.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "clovelly-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Classic Eastern Suburbs beach along the Bondi to Coogee walk — calm swim and plenty of food nearby.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public bay with calm ocean-fed swimming lane & sun decks.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "coogee-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Classic beach for a swim and great nearby food, plus sunset drinks, live music, and a laid-back beachy night out.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public beach — steps from Wylie's Baths & McIver's Ladies Baths.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "parsley-bay-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "One of Sydney's secret harbour beaches with gorgeous harbour views.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour reserve with netted swimming enclosure.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "shark-beach-nielsen-park": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Secret beach in Nielsen Park with gorgeous harbour views — also a great spot to watch NYE fireworks.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour beach in Sydney Harbour National Park.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "queens-beach-vaucluse": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Local's secret harbour cove along the Hermitage Foreshore Walk with gorgeous harbour views.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public cove accessed on foot via Hermitage Foreshore Walk.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "camp-cove-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Secret beach with gorgeous harbour views — plus Watsons Bay is great for sunset drinks, live music, and a beachy night out.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour beach — easy ferry ride to Watsons Bay Wharf.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "redleaf-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "15 min from CBD — a lovely Eastern Suburbs harbour beach for a quick swim.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour pool & jetty — 15 min from CBD.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "maroubra-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Close to the airport (~15 min) — Maroubra Beach is great for surfing or breakfast.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public surf beach (~15 min from Sydney Airport).",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "athol-beach-wharf": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Ferry to Athol Wharf (take ferries wherever possible for the harbour views), swim at Athol beach, then do the Bradleys Head to Chowder Bay walk.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour beach — catch the F2 Taronga Zoo ferry from Circular Quay.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "balmoral-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "North of the harbour (worth a trip!) — the Bradley's Head to Chowder Bay walk extends all the way to Balmoral Beach.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbour beach & netted baths — 30 min north of the harbour.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "freshwater-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Freshie (Freshwater Beach) — north of the harbour, great spot for surfing and worth a day trip.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public surf beach & rock pool — Northern Beaches day trip.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "manly-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Ferry to Manly, finish the Spit to Manly walk with a swim here, or stay for sunset drinks, live music and a laid-back beachy night out.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public surf beach — 30 min scenic F1 ferry from Circular Quay.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "palm-beach-barrenjoey": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Day trip to Palm Beach (Home and Away!) + hike up to Barrenjoey Lighthouse for peninsula views, swim at the beach, and stargaze to see the Southern Cross.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free beach & lighthouse headland track — full day trip (~1 hr drive or L90/199 bus).",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "avalon-beach": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Great Northern Beaches day trip paired with hiking or kayaking around Ku-ring-gai Chase National Park.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public surf beach & rock pool — Northern Beaches day trip.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "wattamolla-beach-rnp": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Venture further out to Royal National Park (near Cronulla) and swim at Wattamolla.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "NSW National Parks vehicle entry fee applies; arrive early on sunny weekends as car park fills.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "maitland-bay-bouddi": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Bouddi National Park + Bouddi coastal walk & swim at Maitland Bay — a gorgeous secluded beach.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free walk-in secluded beach via Maitland Bay Track or Bouddi Coastal Walk (~1.5 hr north of CBD).",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "hermitage-foreshore-walk": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "My #1 Sydney top 6 pick: Hermitage Foreshore walk for nature & harbour views + picnic at Milk Beach.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free 1.8 km harbourside boardwalk trail — open daylight hours.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "bradleys-head-to-chowder-bay": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Ferry to Athol Wharf, swim at Athol beach, then do the Bradleys Head to Chowder Bay walk (can extend all the way to Balmoral!).",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free harbour bushwalk in Sydney Harbour National Park — ferry to Athol Wharf.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "bondi-to-coogee-walk": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Bondi to Coogee coastal walk + swim at Bronte ocean pool or snorkel at Gordon's Bay — there are 7 beaches along this walk you could swim at!",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free 6 km clifftop coastal path — allow 2–3 hrs with swim stops.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "malabar-headland-walk": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Close to the airport (~15 min): Malabar Headland coastal walk + swim at Malabar beach.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free coastal walk & sheltered bay (~15 min from Sydney Airport; Western Escarpment open daily, Boora Point open when rifle range is inactive).",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "spit-to-manly-walk": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "North of the harbour highlight: Spit to Manly walk + swim at Manly Beach.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free 10 km harbourside bushwalk (~3–4 hrs) — finish at Manly Wharf for the ferry back.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "ku-ring-gai-chase-np": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Go hiking in Ku-ring-gai Chase National Park, then head to Palm Beach or Avalon Beach — you can go kayaking here too.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "NSW National Parks vehicle entry fee applies; great for bushwalking & kayaking.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "minnehaha-falls-blue-mountains": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Blue Mountains day trip (1.5 hr drive from CBD): go to Minnehaha Falls to swim under a natural waterfall (take care) and 100% take the zipline.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free trailhead ~1.5 hr drive (or ~2 hr train to Katoomba) from Sydney CBD; check weather/safety before swimming.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "royal-botanic-garden-mrs-macquaries": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "If exploring the city: picnic at the Royal Botanic Gardens or Mrs Macquarie's Chair.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free entry daily (7 AM – 8 PM summer).",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Daily 7:00 AM - 8:00 PM (December summer hours)",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            20
+          ]
+        ],
+        "1": [
+          [
+            7,
+            20
+          ]
+        ],
+        "2": [
+          [
+            7,
+            20
+          ]
+        ],
+        "3": [
+          [
+            7,
+            20
+          ]
+        ],
+        "4": [
+          [
+            7,
+            20
+          ]
+        ],
+        "5": [
+          [
+            7,
+            20
+          ]
+        ],
+        "6": [
+          [
+            7,
+            20
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "11:30 AM - 4:30 PM & golden hour sunset",
+      "quiet_window": "7:00 AM - 9:00 AM morning walk",
+      "busy_bars": [
+        0,
+        25,
+        35,
+        45,
+        55,
+        70,
+        80,
+        85,
+        80,
+        75,
+        70,
+        75,
+        80,
+        60,
+        20,
+        0,
+        0
+      ]
+    },
+    "sydney-opera-house-circular-quay": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Wander around Circular Quay, The Rocks, and the Opera House — and take ferries wherever possible for the harbour views.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free waterfront promenade & ferry hub — take ferries from Circular Quay wherever possible.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "art-gallery-of-nsw": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Art Gallery of NSW or the Australian Museum for some history, art & dinosaurs.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free general admission daily 10 AM – 5 PM (Wed open late until 10 PM).",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Daily 10:00 AM - 5:00 PM · Wed open late until 10:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            10,
+            17
+          ]
+        ],
+        "1": [
+          [
+            10,
+            17
+          ]
+        ],
+        "2": [
+          [
+            10,
+            17
+          ]
+        ],
+        "3": [
+          [
+            10,
+            22
+          ]
+        ],
+        "4": [
+          [
+            10,
+            17
+          ]
+        ],
+        "5": [
+          [
+            10,
+            17
+          ]
+        ],
+        "6": [
+          [
+            10,
+            17
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "11:30 AM - 3:30 PM & Wed Art After Hours",
+      "quiet_window": "10:00 AM opening or weekday late afternoon",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        40,
+        65,
+        80,
+        85,
+        80,
+        65,
+        45,
+        20,
+        45,
+        55,
+        45,
+        25,
+        0
+      ]
+    },
+    "australian-museum": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Art Gallery of NSW or the Australian Museum for some history, art & dinosaurs.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free general admission daily 10 AM – 5 PM.",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Daily 10:00 AM - 5:00 PM (Free general admission)",
+      "hours_schedule": {
+        "0": [
+          [
+            10,
+            17
+          ]
+        ],
+        "1": [
+          [
+            10,
+            17
+          ]
+        ],
+        "2": [
+          [
+            10,
+            17
+          ]
+        ],
+        "3": [
+          [
+            10,
+            17
+          ]
+        ],
+        "4": [
+          [
+            10,
+            17
+          ]
+        ],
+        "5": [
+          [
+            10,
+            17
+          ]
+        ],
+        "6": [
+          [
+            10,
+            17
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "11:00 AM - 2:30 PM",
+      "quiet_window": "10:00 AM opening or 3:30 PM - 5:00 PM",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        45,
+        75,
+        85,
+        80,
+        65,
+        50,
+        35,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sydney-observatory": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Sydney Observatory for stargazing and night views.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free Observatory Hill views; check Powerhouse/Sydney Observatory site for ticketed evening stargazing tours.",
+      "dietary_tags": [
+        "walk_in"
+      ],
+      "hours_summary": "Wed-Sun 12:00 PM - 5:00 PM (plus ticketed evening stargazing tours; hill grounds open daily)",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            17
+          ]
+        ],
+        "1": [],
+        "2": [],
+        "3": [
+          [
+            12,
+            17
+          ]
+        ],
+        "4": [
+          [
+            12,
+            17
+          ]
+        ],
+        "5": [
+          [
+            12,
+            17
+          ]
+        ],
+        "6": [
+          [
+            12,
+            17
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "Sunset & evening stargazing sessions",
+      "quiet_window": "Mid-afternoon Wed-Fri",
+      "busy_bars": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        35,
+        50,
+        55,
+        55,
+        50,
+        45,
+        65,
+        75,
+        70,
+        55,
+        30
+      ]
+    },
+    "kirribilli-jacaranda-walk": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Check out Kirribilli for streets lined with lavender-coloured Jacaranda trees.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public residential streets — quick train to Milsons Point or ferry to Kirribilli Wharf.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "elizabeth-bay-to-rose-bay-walk": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "If you prefer a quiet sunset wander close to the city, I love the little bays and parks between Elizabeth Bay and Rose Bay.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free public harbourside parks & foreshore stroll close to the city.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "blackwattle-bay-sydney-uni": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Glebe and Sydney uni are beautiful, especially during Jacaranda season — you can also kayak around Blackwattle Bay.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ],
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_note": "Free campus & foreshore walk; local kayak rentals operate from Blackwattle Bay / Rozelle Bay.",
+      "dietary_tags": [
+        "walk_in"
+      ]
+    },
+    "glebe": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Glebe: cute cafes, bookstores, tea & cake spots, and close to Sydney Uni aka Jacaranda trees.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ]
+    },
+    "paddington": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Paddington: near the city, pretty little streets, tea & cake, and lunch spots.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ]
+    },
+    "woolloomooloo": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Woolloomooloo: lovely waterfront cafes for tea and cake.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ]
+    },
+    "drummoyne": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "Natalie (@slugell) · A Local's Guide to Sydney",
+          "handle": "@slugell",
+          "snippet": "Drummoyne: great cafes, tea & cake, and beautiful bayside walks.",
+          "dateLabel": "Nov 25, 2026",
+          "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        }
+      ]
+    },
+    "bella-brutta": {
+      "instagram_handle": "bellabruttapizza",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "@zirichii",
+          "rating": 5,
+          "snippet": "Recommended for pizza in Newtown alongside Marrickville banh mi/pho and Haymarket dumplings.",
+          "dateLabel": "Verified Dec 2026",
+          "url": "https://x.com/zirichii/status/2130044902470004748"
+        }
+      ],
+      "hours_summary": "Mon-Thu 5:30 PM - 10:00 PM · Fri 5:00 PM - 10:30 PM · Sat-Sun 12:00 PM - 10:30 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            12,
+            22.5
+          ]
+        ],
+        "1": [
+          [
+            17.5,
+            22
+          ]
+        ],
+        "2": [
+          [
+            17.5,
+            22
+          ]
+        ],
+        "3": [
+          [
+            17.5,
+            22
+          ]
+        ],
+        "4": [
+          [
+            17.5,
+            22
+          ]
+        ],
+        "5": [
+          [
+            17,
+            22.5
+          ]
+        ],
+        "6": [
+          [
+            12,
+            22.5
+          ]
+        ]
+      }
     }
   },
   "real_neurips_events": [

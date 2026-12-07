@@ -95,6 +95,15 @@ export function buildNearbyWheelEntries({
   const pool = venues.filter((v) => {
     if (v.tier === "hq" || v.tier === "precinct") return false;
     if (v.business_status === "CLOSED_PERMANENTLY") return false;
+    if (
+      mood !== "saved" &&
+      (v.category === "Beaches & Ocean Pools" ||
+        v.category === "Walks & Sights" ||
+        v.cuisine === "Beaches & Ocean Pools" ||
+        v.cuisine === "Walks & Sights")
+    ) {
+      return false;
+    }
     if (excludeIds?.has(v.id)) return false;
     if (openNowOnly && !getCityOpenStatus(v).isOpenNow) return false;
     if (dealsOnly && !v.deal) return false;

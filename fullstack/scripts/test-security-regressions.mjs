@@ -8324,8 +8324,15 @@ test("viral-sheets.ts & /api/sheet-image enforce preset parity, custom filtering
     assert.ok(copy.selfReply.includes(`https://wheresgood.food/sheets?preset=${preset.id}`));
   }
 
+  const expectedOpenPhysicalSydney = sydney.venues.filter(
+    (v) =>
+      v.tier !== "hq" &&
+      v.tier !== "precinct" &&
+      v.business_status !== "CLOSED_PERMANENTLY"
+  ).length;
   const mostCited = buildViralSheet("most-cited", sydney);
-  assert.equal(mostCited.totalMatchingCount, 218);
+  assert.equal(mostCited.totalMatchingCount, expectedOpenPhysicalSydney);
+  assert.ok(mostCited.totalMatchingCount >= 260);
 
   for (const preset of VIRAL_SHEET_PRESETS.filter((p) => !p.sydneyOnly)) {
     const melSheet = buildViralSheet(preset.id, melbourne);
