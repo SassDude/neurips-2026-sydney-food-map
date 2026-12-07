@@ -9,10 +9,16 @@ import {
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { getActiveAuthUserId, getServerAuthorIdentity } from "./authHelpers";
+import { enqueueGroupTweetForUser } from "./groupTweets";
+import {
+  normalizeGroupXHandle,
+  validateConferenceId
+} from "./groupTweetFormat";
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanBoundedText,
+  cleanInstagramHandle,
   computeNextTableMatchState,
   computeSpotConsensusScore,
   constantTimeStringEqual,
@@ -21,10 +27,12 @@ import {
   KNOWN_SEED_LISTS,
   KNOWN_SEED_LIST_KEYS,
   MAX_COLLABORATORS_PER_LIST,
+  OFFER_RADIUS_DEFAULT_KM,
   projectTableMatchForViewer,
   sanitizeClientExportKey,
   sanitizeListInviteCode,
   sanitizeListPlaceSourceUrl,
+  sanitizeOwnerBookingUrl,
   sanitizeProfileSocials,
   sanitizeSpotVoteNote,
   validateCustomPlaces,
@@ -35,6 +43,9 @@ import {
   validateListAttachedVideos,
   validateListCity,
   validateListExportFormat,
+  validateOfferCouponCode,
+  validateOfferCouponConfig,
+  validateOfferRadiusKm,
   validateResearchTrack,
   validateReviewPhotoMetadata,
   validateReviewRating,
@@ -45,6 +56,7 @@ import {
   validateVenueIds,
   validateWaitTier
 } from "./validation";
+import { getCanonicalVenueGeo } from "./venueGeoIndex";
 
 const wouldReturnValidator = v.union(
   v.literal("yes"),
@@ -325,6 +337,8 @@ export const listTableDrops = query({
         validateResearchTrack(d.researchTrack) || socials?.researchTrack;
       return {
         id: d._id,
+        city: d.city,
+        conference: d.conference,
         displayName: d.displayName,
         handle: d.handle,
         area: d.area,
@@ -369,6 +383,9 @@ export const cancelTableDrop = mutation({
 
 export const joinTableDrop = mutation({
   args: {
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     displayName: v.optional(v.string()),
     handle: v.optional(v.string()),
     area: v.string(),
@@ -405,6 +422,9 @@ export const joinTableDrop = mutation({
       throw new Error("Select at least one cuisine preference.");
     }
 
+    const city = args.city === "melbourne" ? ("melbourne" as const) : ("sydney" as const);
+    const conference = validateConferenceId(args.conference, city);
+
     const cleanTrack = validateResearchTrack(
       args.researchTrack || args.socials?.researchTrack || profile?.researchTrack
     );
@@ -412,6 +432,10 @@ export const joinTableDrop = mutation({
       ...args.socials,
       researchTrack: cleanTrack
     });
+    const effectiveXHandle = normalizeGroupXHandle(
+      cleanSocials?.xHandle || profile?.xHandle
+    );
+    const tweetOptIn = Boolean(args.tweetOptIn && effectiveXHandle);
 
     const savedRows = await ctx.db
       .query("savedPlaces")
@@ -443,6 +467,9 @@ export const joinTableDrop = mutation({
 
     const payload = {
       userId,
+      city,
+      conference,
+      tweetOptIn,
       displayName,
       handle,
       area: cleanBoundedText(args.area, 80, "area"),
@@ -468,12 +495,39 @@ export const joinTableDrop = mutation({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .first();
 
+    let dropId: Id<"tableDrops">;
     if (existing) {
       await ctx.db.patch(existing._id, payload);
-      return existing._id;
+      dropId = existing._id;
+    } else {
+      dropId = await ctx.db.insert("tableDrops", payload);
     }
 
-    return await ctx.db.insert("tableDrops", payload);
+    if (tweetOptIn && effectiveXHandle) {
+      await enqueueGroupTweetForUser(ctx, {
+        userId,
+        sourceId: String(dropId),
+        tweetOptIn: true,
+        input: {
+          sourceType: "table_drop",
+          city,
+          conference,
+          requesterXHandle: effectiveXHandle,
+          area: payload.area,
+          lookingFor: payload.lookingFor,
+          preferredCuisines: payload.preferredCuisines,
+          timeWindow: payload.timeWindow,
+          groupSize: payload.groupSize,
+          budgetTier: payload.budgetTier,
+          dietary: payload.dietary,
+          firstTableOptIn: payload.firstTableOptIn,
+          vibeNote: payload.vibeNote,
+          researchTrack: payload.researchTrack
+        }
+      });
+    }
+
+    return dropId;
   }
 });
 
@@ -858,7 +912,35 @@ export const submitClaim = mutation({
     ownerEmail: v.string(),
     contactName: v.string(),
     couponTitle: v.string(),
-    couponCode: v.string()
+    couponCode: v.string(),
+    rewardType: v.optional(
+      v.union(
+        v.literal("percent_off"),
+        v.literal("amount_off"),
+        v.literal("free_item"),
+        v.literal("custom")
+      )
+    ),
+    discountPercent: v.optional(v.number()),
+    discountAmountAud: v.optional(v.number()),
+    freeItemName: v.optional(v.string()),
+    qualifierType: v.optional(
+      v.union(
+        v.literal("instant"),
+        v.literal("meal_count"),
+        v.literal("spend_threshold")
+      )
+    ),
+    requiredMeals: v.optional(v.number()),
+    requiredSpendAud: v.optional(v.number()),
+    spendMode: v.optional(
+      v.union(v.literal("cumulative"), v.literal("single_visit"))
+    ),
+    venueNotes: v.optional(v.string()),
+    hoursOverride: v.optional(v.string()),
+    bookingUrlOverride: v.optional(v.string()),
+    instagramOverride: v.optional(v.string()),
+    offerRadiusKm: v.optional(v.number())
   },
   handler: async (ctx, args) => {
     const userId = await getActiveAuthUserId(ctx);
@@ -871,14 +953,65 @@ export const submitClaim = mutation({
     }
 
     const venueId = cleanBoundedText(args.venueId, 80, "venueId");
-    if (!CLAIMABLE_VENUE_IDS.has(venueId)) {
-      throw new Error("Please select a valid Sydney atlas venue.");
+    let resolvedCity: "sydney" | "melbourne" | null = null;
+    const canonicalGeo = getCanonicalVenueGeo(venueId);
+    if (canonicalGeo) {
+      resolvedCity = canonicalGeo.city;
+    } else if (venueId.startsWith("community-")) {
+      const normalizedCommunityId = ctx.db.normalizeId(
+        "communityVenues",
+        venueId.slice("community-".length)
+      );
+      const communityDoc = normalizedCommunityId
+        ? await ctx.db.get(normalizedCommunityId)
+        : null;
+      if (
+        communityDoc &&
+        communityDoc.status === "approved" &&
+        (communityDoc.city === "sydney" || communityDoc.city === "melbourne")
+      ) {
+        resolvedCity = communityDoc.city;
+      }
+    }
+    if (!resolvedCity) {
+      throw new Error("Please select a valid Sydney or Melbourne atlas venue.");
     }
 
     const ownerEmail = validateEmail(args.ownerEmail);
     const contactName = cleanBoundedText(args.contactName, 80, "contactName");
     const couponTitle = cleanBoundedText(args.couponTitle, 120, "couponTitle");
-    const couponCode = cleanBoundedText(args.couponCode, 32, "couponCode").toUpperCase();
+    const couponCode = validateOfferCouponCode(args.couponCode);
+    const couponConfig = validateOfferCouponConfig({
+      rewardType: args.rewardType,
+      discountPercent: args.discountPercent,
+      discountAmountAud: args.discountAmountAud,
+      freeItemName: args.freeItemName,
+      qualifierType: args.qualifierType,
+      requiredMeals: args.requiredMeals,
+      requiredSpendAud: args.requiredSpendAud,
+      spendMode: args.spendMode
+    });
+    const venueNotes =
+      args.venueNotes && args.venueNotes.trim()
+        ? cleanBoundedText(args.venueNotes, 280, "venueNotes", 1)
+        : undefined;
+    const hoursOverride =
+      args.hoursOverride && args.hoursOverride.trim()
+        ? cleanBoundedText(args.hoursOverride, 120, "hoursOverride", 1)
+        : undefined;
+    const bookingUrlOverride =
+      args.bookingUrlOverride && args.bookingUrlOverride.trim()
+        ? sanitizeOwnerBookingUrl(args.bookingUrlOverride)
+        : undefined;
+    if (args.bookingUrlOverride && args.bookingUrlOverride.trim() && !bookingUrlOverride) {
+      throw new Error("Booking URL must be a valid public https:// link.");
+    }
+    const instagramOverride = cleanInstagramHandle(args.instagramOverride);
+    const offerRadiusKm =
+      args.offerRadiusKm !== undefined
+        ? validateOfferRadiusKm(args.offerRadiusKm)
+        : OFFER_RADIUS_DEFAULT_KM;
+    const now = Date.now();
 
     const existingEmailClaim = await ctx.db
       .query("restaurantClaims")
@@ -890,9 +1023,24 @@ export const submitClaim = mutation({
       if (row.submittedByUserId === userId) {
         if (row.status === "pending") {
           await ctx.db.patch(row._id, {
+            city: resolvedCity,
             contactName,
             couponTitle,
-            couponCode
+            couponCode,
+            rewardType: couponConfig.rewardType,
+            discountPercent: couponConfig.discountPercent,
+            discountAmountAud: couponConfig.discountAmountAud,
+            freeItemName: couponConfig.freeItemName,
+            qualifierType: couponConfig.qualifierType,
+            requiredMeals: couponConfig.requiredMeals,
+            requiredSpendAud: couponConfig.requiredSpendAud,
+            spendMode: couponConfig.spendMode,
+            venueNotes,
+            hoursOverride,
+            bookingUrlOverride,
+            instagramOverride,
+            offerRadiusKm,
+            updatedAt: now
           });
           return row._id;
         }
@@ -912,10 +1060,25 @@ export const submitClaim = mutation({
     if (myVenueClaim) {
       if (myVenueClaim.status === "pending") {
         await ctx.db.patch(myVenueClaim._id, {
+          city: resolvedCity,
           ownerEmail,
           contactName,
           couponTitle,
-          couponCode
+          couponCode,
+          rewardType: couponConfig.rewardType,
+          discountPercent: couponConfig.discountPercent,
+          discountAmountAud: couponConfig.discountAmountAud,
+          freeItemName: couponConfig.freeItemName,
+          qualifierType: couponConfig.qualifierType,
+          requiredMeals: couponConfig.requiredMeals,
+          requiredSpendAud: couponConfig.requiredSpendAud,
+          spendMode: couponConfig.spendMode,
+          venueNotes,
+          hoursOverride,
+          bookingUrlOverride,
+          instagramOverride,
+          offerRadiusKm,
+          updatedAt: now
         });
         return myVenueClaim._id;
       }
@@ -944,13 +1107,28 @@ export const submitClaim = mutation({
 
     return await ctx.db.insert("restaurantClaims", {
       venueId,
+      city: resolvedCity,
       ownerEmail,
       contactName,
       couponTitle,
       couponCode,
+      rewardType: couponConfig.rewardType,
+      discountPercent: couponConfig.discountPercent,
+      discountAmountAud: couponConfig.discountAmountAud,
+      freeItemName: couponConfig.freeItemName,
+      qualifierType: couponConfig.qualifierType,
+      requiredMeals: couponConfig.requiredMeals,
+      requiredSpendAud: couponConfig.requiredSpendAud,
+      spendMode: couponConfig.spendMode,
+      venueNotes,
+      hoursOverride,
+      bookingUrlOverride,
+      instagramOverride,
+      offerRadiusKm,
       submittedByUserId: userId,
       status: "pending",
-      createdAt: Date.now()
+      updatedAt: now,
+      createdAt: now
     });
   }
 });

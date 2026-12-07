@@ -1,0 +1,2377 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import type { CitySlug } from "@/lib/cities";
+import {
+  CITY_AREA_ANCHORS,
+  OFFER_RADIUS_OPTIONS_KM,
+  computeOfferProgressPercent,
+  findNearbyOffers,
+  formatOfferDistance,
+  formatOfferRuleSummary,
+  quantizeCoarseClientCoord
+} from "@/lib/offers";
+import type {
+  OfferLoyaltyProgress,
+  OfferQualifierType,
+  OfferRewardType,
+  OfferSpendMode,
+  OfferSubscriptionPrefs,
+  OwnerClaimSummary,
+  Venue,
+  VenueOwnerOffer
+} from "@/lib/types";
+
+const BADGE_PRESETS = [
+  "Free Welcome Item",
+  "15% Off Bill",
+  "20% Off Off-Peak",
+  "2-for-1 Special",
+  "Conference Perk"
+];
+
+export function OfferLoyaltyTracker({
+  offer,
+  progress,
+  isSignedIn = false,
+  isConvexLive = false,
+  onOpenAuth,
+  onLogProgress,
+  onRedeemReward
+}: {
+  offer: VenueOwnerOffer;
+  progress?: OfferLoyaltyProgress | null;
+  isSignedIn?: boolean;
+  isConvexLive?: boolean;
+  onOpenAuth?: () => void;
+  onLogProgress?: (args: {
+    offerId: string;
+    mealsDelta?: number;
+    spendAmountAud?: number;
+    note?: string;
+    staffPin?: string;
+  }) => Promise<OfferLoyaltyProgress & { newlyUnlockedCount: number }>;
+  onRedeemReward?: (args: {
+    offerId: string;
+    staffPin?: string;
+  }) => Promise<{
+    redeemed: boolean;
+    redemptionPassCode: string;
+    unlockedRewards: number;
+    redeemedCount: number;
+    redeemedAt: number;
+  }>;
+}) {
+  const isMeal = offer.qualifierType === "meal_count";
+  const isSpend = offer.qualifierType === "spend_threshold";
+  const [mealsDelta, setMealsDelta] = useState<number>(1);
+  const [spendInput, setSpendInput] = useState<string>("");
+  const [staffPin, setStaffPin] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    kind: "ok" | "err";
+    text: string;
+  } | null>(null);
+  const [redeemPass, setRedeemPass] = useState<{
+    code: string;
+    at: number;
+  } | null>(null);
+
+  if (!isMeal && !isSpend) return null;
+
+  const pct = computeOfferProgressPercent(offer, progress);
+  const unlockedRewards = progress?.unlockedRewards ?? 0;
+  const redeemedCount = progress?.redeemedCount ?? 0;
+  const reqMeals = offer.requiredMeals ?? 0;
+  const reqSpend = offer.requiredSpendAud ?? 0;
+  const currentMeals = progress?.mealsLogged ?? 0;
+  const currentSpend = progress?.spendLoggedAud ?? 0;
+  const ruleText = formatOfferRuleSummary(offer);
+
+  const handleLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isConvexLive && !isSignedIn) {
+      onOpenAuth?.();
+      return;
+    }
+    if (!onLogProgress) return;
+    setFeedback(null);
+    const parsedSpend = isSpend ? Number(spendInput) : undefined;
+    if (isSpend && (!Number.isFinite(parsedSpend) || (parsedSpend ?? 0) < 1)) {
+      setFeedback({
+        kind: "err",
+        text: "Enter the bill amount in AUD ($1–$2,000)."
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await onLogProgress({
+        offerId: offer.id,
+        ...(isMeal ? { mealsDelta } : { spendAmountAud: parsedSpend }),
+        ...(offer.requiresStaffPin && staffPin.trim()
+          ? { staffPin: staffPin.trim().toUpperCase() }
+          : {})
+      });
+      setSpendInput("");
+      setStaffPin("");
+      setFeedback({
+        kind: "ok",
+        text:
+          res.newlyUnlockedCount > 0
+            ? `Unlocked ${res.newlyUnlockedCount} reward${res.newlyUnlockedCount > 1 ? "s" : ""}! Tap Redeem below at the counter.`
+            : isMeal
+              ? `Visit logged (${res.mealsLogged}/${reqMeals} meals toward reward).`
+              : offer.spendMode === "single_visit"
+                ? `Logged $${parsedSpend?.toFixed(2)} (needs $${reqSpend}+ in a single bill to unlock).`
+                : `Spend logged ($${res.spendLoggedAud.toFixed(0)}/$${reqSpend} toward reward).`
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Could not log visit."
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRedeem = async () => {
+    if (isConvexLive && !isSignedIn) {
+      onOpenAuth?.();
+      return;
+    }
+    if (!onRedeemReward) return;
+    setFeedback(null);
+    setBusy(true);
+    try {
+      const res = await onRedeemReward({
+        offerId: offer.id,
+        ...(offer.requiresStaffPin && staffPin.trim()
+          ? { staffPin: staffPin.trim().toUpperCase() }
+          : {})
+      });
+      setStaffPin("");
+      setRedeemPass({ code: res.redemptionPassCode, at: res.redeemedAt });
+      setFeedback({
+        kind: "ok",
+        text: "Reward redeemed! Show the counter pass below to your server."
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Could not redeem reward."
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-line bg-subtle/80 p-3 space-y-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="font-bold text-ink">{ruleText}</span>
+        <span className="font-mono text-[10.5px] font-bold text-honey-ink tabular">
+          {isMeal
+            ? `${currentMeals}/${reqMeals} meals`
+            : offer.spendMode === "single_visit"
+              ? `Min $${reqSpend} bill`
+              : `$${Number.isInteger(currentSpend) ? currentSpend : currentSpend.toFixed(2)} / $${reqSpend}`}
+        </span>
+      </div>
+
+      {isMeal && reqMeals > 0 && reqMeals <= 12 ? (
+        <div className="flex flex-wrap items-center gap-1" aria-label="Meal stamp progress">
+          {Array.from({ length: reqMeals }).map((_, idx) => {
+            const stamped = unlockedRewards > 0 || idx < currentMeals;
+            return (
+              <span
+                key={idx}
+                className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold ${
+                  stamped
+                    ? "bg-matcha border-matcha text-white"
+                    : "bg-surface border-line text-muted"
+                }`}
+              >
+                {stamped ? "✓" : idx + 1}
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="h-2 w-full overflow-hidden rounded-full bg-surface border border-line">
+          <div
+            className="h-full rounded-full bg-matcha transition-all"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
+
+      {unlockedRewards > 0 && (
+        <div className="rounded-lg border border-matcha-border bg-matcha-soft p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-matcha-ink">
+            🎉 {unlockedRewards} Reward{unlockedRewards > 1 ? "s" : ""} Ready
+          </span>
+          {onRedeemReward && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleRedeem()}
+              className="btn-press rounded-lg bg-matcha px-3 py-1 text-[11px] font-bold text-white hover:opacity-95 disabled:opacity-50"
+            >
+              {busy ? "Redeeming..." : "Redeem at Counter"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {redeemPass && (
+        <div className="rounded-lg border border-matcha bg-surface px-2.5 py-2 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-mono font-bold uppercase text-matcha-ink">
+              Counter Pass Confirmed
+            </div>
+            <div className="font-mono text-xs font-extrabold text-ink tracking-wider">
+              {redeemPass.code}
+            </div>
+          </div>
+          <span className="text-[10px] text-muted font-mono">
+            {new Date(redeemPass.at).toLocaleTimeString("en-AU", {
+              hour: "2-digit",
+              minute: "2-digit"
+            })}
+          </span>
+        </div>
+      )}
+
+      {onLogProgress && (
+        <form onSubmit={handleLog} className="flex flex-wrap items-center gap-1.5">
+          {isMeal ? (
+            <select
+              value={mealsDelta}
+              onChange={(e) => setMealsDelta(Number(e.target.value))}
+              aria-label="Meals to log"
+              className="rounded-lg border border-line bg-surface px-2 py-1.5 text-[11px] text-ink"
+            >
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n} meal{n > 1 ? "s" : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="number"
+              min={1}
+              max={2000}
+              step="0.5"
+              value={spendInput}
+              onChange={(e) => setSpendInput(e.target.value)}
+              placeholder="$ Spend (AUD)"
+              className="w-28 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] text-ink"
+            />
+          )}
+          {offer.requiresStaffPin && (
+            <input
+              type="text"
+              value={staffPin}
+              onChange={(e) => setStaffPin(e.target.value.toUpperCase())}
+              maxLength={8}
+              placeholder="Staff PIN"
+              aria-label="Staff verification PIN"
+              className="w-24 rounded-lg border border-line bg-surface px-2 py-1.5 font-mono text-[11px] uppercase text-ink"
+            />
+          )}
+          <button
+            type="submit"
+            disabled={busy}
+            className="btn-press rounded-lg bg-ink px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+          >
+            {busy
+              ? "Saving..."
+              : isConvexLive && !isSignedIn
+                ? "Sign In & Track"
+                : isMeal
+                  ? `+ Log Meal${mealsDelta > 1 ? "s" : ""}`
+                  : "+ Log Spend"}
+          </button>
+          {redeemedCount > 0 && (
+            <span className="ml-auto text-[10px] font-mono text-muted">
+              Redeemed {redeemedCount}×
+            </span>
+          )}
+        </form>
+      )}
+
+      {feedback && (
+        <p
+          className={`text-[11px] font-semibold ${
+            feedback.kind === "err" ? "text-closed" : "text-matcha-ink"
+          }`}
+        >
+          {feedback.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function NearbyOffersBrowser({
+  cityName,
+  hubShort,
+  origin,
+  hasLiveGps,
+  offers,
+  loyaltyProgressByOffer = {},
+  isSignedIn = false,
+  isConvexLive = false,
+  onOpenAuth,
+  onRequestGps,
+  onCopyOfferCode,
+  onOpenVenueById,
+  onHostAtVenueId,
+  onLogOfferProgress,
+  onRedeemOfferReward
+}: {
+  cityName: string;
+  hubShort: string;
+  origin: { lat: number; lng: number };
+  hasLiveGps: boolean;
+  offers: VenueOwnerOffer[];
+  loyaltyProgressByOffer?: Record<string, OfferLoyaltyProgress>;
+  isSignedIn?: boolean;
+  isConvexLive?: boolean;
+  onOpenAuth?: () => void;
+  onRequestGps: () => void;
+  onCopyOfferCode: (offer: VenueOwnerOffer) => void;
+  onOpenVenueById: (venueId: string, offerId?: string) => void;
+  onHostAtVenueId: (venueId: string) => void;
+  onLogOfferProgress?: (args: {
+    offerId: string;
+    mealsDelta?: number;
+    spendAmountAud?: number;
+    note?: string;
+    staffPin?: string;
+  }) => Promise<OfferLoyaltyProgress & { newlyUnlockedCount: number }>;
+  onRedeemOfferReward?: (args: {
+    offerId: string;
+    staffPin?: string;
+  }) => Promise<{
+    redeemed: boolean;
+    redemptionPassCode: string;
+    unlockedRewards: number;
+    redeemedCount: number;
+    redeemedAt: number;
+  }>;
+}) {
+  const [maxKm, setMaxKm] = useState<number | null>(null);
+  const [typeFilter, setTypeFilter] = useState<
+    "all" | "instant" | "meal_count" | "spend_threshold"
+  >("all");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const matched = useMemo(() => {
+    const base = findNearbyOffers(origin, offers, { maxKm });
+    if (typeFilter === "all") return base;
+    return base.filter(({ offer }) => {
+      const q = offer.qualifierType ?? "instant";
+      return q === typeFilter;
+    });
+  }, [origin, offers, maxKm, typeFilter]);
+
+  const radiusChoices: Array<{ label: string; value: number | null }> = [
+    { label: `All ${cityName}`, value: null },
+    { label: "≤ 0.5 km", value: 0.5 },
+    { label: "≤ 1 km", value: 1 },
+    { label: "≤ 2 km", value: 2 },
+    { label: "≤ 5 km", value: 5 }
+  ];
+
+  const handleCopy = (offer: VenueOwnerOffer) => {
+    onCopyOfferCode(offer);
+    setCopiedId(offer.id);
+    window.setTimeout(() => {
+      setCopiedId((prev) => (prev === offer.id ? null : prev));
+    }, 2200);
+  };
+
+  return (
+    <section className="rounded-2xl border border-honey-border bg-surface p-5 shadow-card space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-honey-ink">
+            Verified Shop Owner Coupons · Proximity Sorted
+          </span>
+          <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
+            Shop Offers Within X Kilometres ({matched.length})
+          </h2>
+          <p className="mt-1 text-xs text-muted max-w-2xl leading-relaxed">
+            {hasLiveGps
+              ? "Sorted live from your current GPS location. Tap any coupon code to copy & claim in-store."
+              : `Sorted by distance from ${hubShort}. Enable GPS to see offers right around your street and unlock live proximity alerts.`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onRequestGps}
+          className={`btn-press shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+            hasLiveGps
+              ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+              : "bg-ink text-white border-ink hover:bg-ink-2"
+          }`}
+        >
+          {hasLiveGps ? "✓ GPS Distance Active" : "Use My GPS"}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {radiusChoices.map((choice) => {
+            const active = maxKm === choice.value;
+            return (
+              <button
+                key={choice.label}
+                type="button"
+                onClick={() => setMaxKm(choice.value)}
+                className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                  active
+                    ? "bg-honey text-white border-honey"
+                    : "bg-subtle text-ink border-line hover:border-ink"
+                }`}
+              >
+                {choice.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {(
+            [
+              ["all", "All Types"],
+              ["instant", "Instant"],
+              ["meal_count", "Meal Cards"],
+              ["spend_threshold", "Spend Rewards"]
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTypeFilter(key)}
+              className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                typeFilter === key
+                  ? "bg-ink text-white border-ink"
+                  : "bg-subtle text-muted border-line hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {matched.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line bg-subtle p-4 text-xs text-muted">
+          {offers.length === 0
+            ? `No active shop-owner coupons posted in ${cityName} yet. Subscribe below for instant alerts when nearby venues publish offers, or claim your shop below.`
+            : `No active shop offers within ${maxKm} km of your current anchor. Try a wider radius or switch to All ${cityName}.`}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {matched.map(({ offer, distanceKm, withinOfferRadius }) => {
+            const ruleSummary = formatOfferRuleSummary(offer);
+            const isLoyalty =
+              offer.qualifierType === "meal_count" ||
+              offer.qualifierType === "spend_threshold";
+            return (
+            <article
+              key={offer.id}
+              className="hover-lift rounded-2xl border border-honey-border bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                  <span className="rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 font-bold text-honey-ink">
+                    {isLoyalty ? ruleSummary : offer.badgeLabel || ruleSummary}
+                  </span>
+                  <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-mono font-bold text-ink tabular">
+                    {formatOfferDistance(distanceKm)} away
+                  </span>
+                  {withinOfferRadius && (
+                    <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-bold text-matcha-ink">
+                      Inside {offer.radiusKm} km zone
+                    </span>
+                  )}
+                  {offer.isLocalPreview && (
+                    <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink">
+                      Local Preview
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3
+                    onClick={() => onOpenVenueById(offer.venueId, offer.id)}
+                    className="font-display text-base font-bold text-ink hover:text-accent cursor-pointer"
+                  >
+                    {offer.venueName}
+                  </h3>
+                  <p className="text-[11px] text-muted">{offer.neighborhood}</p>
+                </div>
+
+                <p className="text-xs font-semibold text-ink leading-snug">
+                  {offer.title}
+                </p>
+                {offer.description && (
+                  <p className="text-xs text-muted leading-relaxed">
+                    {offer.description}
+                  </p>
+                )}
+
+                {isLoyalty && (
+                  <OfferLoyaltyTracker
+                    offer={offer}
+                    progress={loyaltyProgressByOffer[offer.id] ?? null}
+                    isSignedIn={isSignedIn}
+                    isConvexLive={isConvexLive}
+                    onOpenAuth={onOpenAuth}
+                    onLogProgress={onLogOfferProgress}
+                    onRedeemReward={onRedeemOfferReward}
+                  />
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleCopy(offer)}
+                  className="btn-press w-full rounded-xl border border-honey-border bg-honey-soft px-3 py-2 flex items-center justify-between gap-2 text-left hover:border-honey"
+                >
+                  <div>
+                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-wider text-honey-ink">
+                      {isLoyalty ? "Reward Coupon Code" : "Coupon Code"}
+                    </span>
+                    <span className="font-mono text-sm font-extrabold tracking-wider text-ink">
+                      {offer.couponCode}
+                    </span>
+                  </div>
+                  <span className="rounded-lg bg-surface border border-honey-border px-2.5 py-1 text-[11px] font-bold text-honey-ink">
+                    {copiedId === offer.id ? "Copied ✓" : "Copy"}
+                  </span>
+                </button>
+
+                {offer.expiresAt && (
+                  <p className="text-[10.5px] font-mono text-muted">
+                    Valid until{" "}
+                    {new Date(offer.expiresAt).toLocaleDateString("en-AU", {
+                      month: "short",
+                      day: "numeric"
+                    })}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
+                <button
+                  type="button"
+                  onClick={() => onOpenVenueById(offer.venueId, offer.id)}
+                  className="btn-press rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+                >
+                  Open Spot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onHostAtVenueId(offer.venueId)}
+                  className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  Host Group Table
+                </button>
+              </div>
+            </article>
+          );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function OfferAlertsSubscriberCard({
+  city,
+  cityName,
+  subscription,
+  userCoords,
+  pushEnabled,
+  isSignedIn,
+  isConvexLive,
+  onOpenAuth,
+  onTogglePushAlerts,
+  onSaveSubscription
+}: {
+  city: CitySlug;
+  cityName: string;
+  subscription: OfferSubscriptionPrefs | null;
+  userCoords: { lat: number; lng: number } | null;
+  pushEnabled: boolean;
+  isSignedIn: boolean;
+  isConvexLive: boolean;
+  onOpenAuth?: () => void;
+  onTogglePushAlerts?: () => Promise<void> | void;
+  onSaveSubscription: (args: {
+    city: CitySlug;
+    enabled: boolean;
+    notifyMode: "nearby_only" | "all_city";
+    radiusKm: number;
+    channelPush: boolean;
+    channelEmail: boolean;
+    areaLabel?: string;
+    coarseLat?: number;
+    coarseLng?: number;
+    clearLocation?: boolean;
+  }) => Promise<boolean | void>;
+}) {
+  const anchors = CITY_AREA_ANCHORS[city];
+  const [enabled, setEnabled] = useState<boolean>(
+    subscription?.enabled ?? true
+  );
+  const [notifyMode, setNotifyMode] = useState<"nearby_only" | "all_city">(
+    subscription?.notifyMode ?? "nearby_only"
+  );
+  const [radiusKm, setRadiusKm] = useState<number>(
+    subscription?.radiusKm ?? 2
+  );
+  const [channelPush, setChannelPush] = useState<boolean>(
+    subscription?.channelPush ?? true
+  );
+  const [channelEmail, setChannelEmail] = useState<boolean>(
+    subscription?.channelEmail ?? true
+  );
+  const [areaLabel, setAreaLabel] = useState<string>(
+    subscription?.city === city && subscription.areaLabel
+      ? subscription.areaLabel
+      : anchors[0].label
+  );
+  const [coarseLat, setCoarseLat] = useState<number>(
+    subscription?.city === city && typeof subscription.coarseLat === "number"
+      ? subscription.coarseLat
+      : anchors[0].lat
+  );
+  const [coarseLng, setCoarseLng] = useState<number>(
+    subscription?.city === city && typeof subscription.coarseLng === "number"
+      ? subscription.coarseLng
+      : anchors[0].lng
+  );
+  const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (subscription) {
+      setEnabled(subscription.enabled);
+      setNotifyMode(subscription.notifyMode);
+      setRadiusKm(subscription.radiusKm);
+      setChannelPush(subscription.channelPush);
+      setChannelEmail(subscription.channelEmail);
+      if (
+        subscription.city === city &&
+        typeof subscription.coarseLat === "number" &&
+        typeof subscription.coarseLng === "number"
+      ) {
+        setCoarseLat(subscription.coarseLat);
+        setCoarseLng(subscription.coarseLng);
+        setAreaLabel(subscription.areaLabel || anchors[0].label);
+        return;
+      }
+    }
+    setAreaLabel(anchors[0].label);
+    setCoarseLat(anchors[0].lat);
+    setCoarseLng(anchors[0].lng);
+  }, [subscription, city, anchors]);
+
+  const handleUseMyArea = () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (userCoords) {
+      setCoarseLat(quantizeCoarseClientCoord(userCoords.lat));
+      setCoarseLng(quantizeCoarseClientCoord(userCoords.lng));
+      setAreaLabel("My current area (~200m grid)");
+      setStatusMsg("Area anchor updated from your GPS (~200m grid).");
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setErrorMsg("Browser location is unavailable — pick a neighbourhood below.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setCoarseLat(quantizeCoarseClientCoord(pos.coords.latitude));
+        setCoarseLng(quantizeCoarseClientCoord(pos.coords.longitude));
+        setAreaLabel("My current area (~200m grid)");
+        setStatusMsg("Area anchor updated from your GPS (~200m grid).");
+      },
+      () => {
+        setLocating(false);
+        setErrorMsg("Location denied — choose a neighbourhood anchor instead.");
+      },
+      { enableHighAccuracy: false, timeout: 9000, maximumAge: 60000 }
+    );
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (isConvexLive && !isSignedIn) {
+      onOpenAuth?.();
+      return;
+    }
+    if (enabled && !channelPush && !channelEmail) {
+      setErrorMsg("Select at least one delivery channel (Push or Email).");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (enabled && channelPush && !pushEnabled && onTogglePushAlerts) {
+        await onTogglePushAlerts();
+      }
+      const res = await onSaveSubscription({
+        city,
+        enabled,
+        notifyMode,
+        radiusKm,
+        channelPush,
+        channelEmail,
+        areaLabel,
+        coarseLat,
+        coarseLng
+      });
+      if (res !== false) {
+        setStatusMsg(
+          enabled
+            ? notifyMode === "nearby_only"
+              ? `Alerts active within ${radiusKm} km of ${areaLabel}.`
+              : `Subscribed to all ${cityName} shop offers.`
+            : "Offer alerts paused."
+        );
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Could not save offer alert preferences."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePauseToggle = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (isConvexLive && !isSignedIn) {
+      onOpenAuth?.();
+      return;
+    }
+    const nextEnabled = !enabled;
+    setEnabled(nextEnabled);
+    setSaving(true);
+    try {
+      await onSaveSubscription({
+        city,
+        enabled: nextEnabled,
+        notifyMode,
+        radiusKm,
+        channelPush,
+        channelEmail,
+        areaLabel,
+        coarseLat,
+        coarseLng
+      });
+      setStatusMsg(
+        nextEnabled ? "Offer alerts resumed!" : "Offer alerts paused."
+      );
+    } catch (err) {
+      setEnabled(!nextEnabled);
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not update alert status."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+            Subscriber Proximity Alerts
+          </span>
+          <h3 className="font-display mt-0.5 text-lg font-bold text-ink">
+            Get Nearby &amp; New Shop Offer Alerts
+          </h3>
+          <p className="text-xs text-muted max-w-2xl">
+            Get notified via lock-screen Web Push and/or email whenever a verified venue within X km posts a conference deal or coupon.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void handlePauseToggle()}
+          className={`btn-press shrink-0 rounded-full px-3 py-1.5 text-xs font-bold border ${
+            subscription?.enabled ?? enabled
+              ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+              : "bg-subtle text-muted border-line"
+          }`}
+        >
+          {(subscription?.enabled ?? enabled) ? "Alerts Active" : "Alerts Paused"}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div className="space-y-1">
+          <span className="block font-semibold text-ink">Alert Scope</span>
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-subtle p-1">
+            <button
+              type="button"
+              onClick={() => setNotifyMode("nearby_only")}
+              className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+                notifyMode === "nearby_only"
+                  ? "bg-ink text-white"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              Nearby (≤ {radiusKm} km)
+            </button>
+            <button
+              type="button"
+              onClick={() => setNotifyMode("all_city")}
+              className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+                notifyMode === "all_city"
+                  ? "bg-ink text-white"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              All {cityName}
+            </button>
+          </div>
+        </div>
+
+        <label className="block space-y-1">
+          <span className="font-semibold text-ink">Distance Radius</span>
+          <select
+            value={radiusKm}
+            onChange={(e) => setRadiusKm(Number(e.target.value))}
+            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+          >
+            {OFFER_RADIUS_OPTIONS_KM.map((km) => (
+              <option key={km} value={km}>
+                Within {km} km
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="space-y-1">
+          <span className="block font-semibold text-ink">
+            Neighbourhood Anchor
+          </span>
+          <div className="flex gap-1.5">
+            <select
+              value={
+                anchors.some((a) => a.label === areaLabel) ? areaLabel : "__gps"
+              }
+              onChange={(e) => {
+                const match = anchors.find((a) => a.label === e.target.value);
+                if (match) {
+                  setAreaLabel(match.label);
+                  setCoarseLat(quantizeCoarseClientCoord(match.lat));
+                  setCoarseLng(quantizeCoarseClientCoord(match.lng));
+                }
+              }}
+              className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-2.5 py-2 text-xs text-ink"
+            >
+              {!anchors.some((a) => a.label === areaLabel) && (
+                <option value="__gps">{areaLabel}</option>
+              )}
+              {anchors.map((a) => (
+                <option key={a.label} value={a.label}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={locating}
+              onClick={handleUseMyArea}
+              className="btn-press shrink-0 rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-semibold text-ink hover:border-ink disabled:opacity-50"
+            >
+              {locating ? "..." : "Use My Area"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-4 text-xs">
+          <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={channelPush}
+              onChange={(e) => setChannelPush(e.target.checked)}
+              className="rounded border-line accent-accent"
+            />
+            <span>Lock-screen Push {pushEnabled ? "(Ready)" : ""}</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={channelEmail}
+              onChange={(e) => setChannelEmail(e.target.checked)}
+              className="rounded border-line accent-accent"
+            />
+            <span>Email Alerts</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              className="rounded border-line accent-matcha"
+            />
+            <span>Subscribed</span>
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+        >
+          {saving
+            ? "Saving..."
+            : isConvexLive && !isSignedIn
+              ? "Sign In & Subscribe"
+              : subscription
+                ? "Update Alert Preferences"
+                : "Subscribe to Offer Alerts"}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="text-muted">
+          Privacy: only a coarse ~200m grid or neighbourhood centre is saved — never exact street GPS; pause anytime.
+        </span>
+        {errorMsg ? (
+          <span className="font-semibold text-closed">{errorMsg}</span>
+        ) : statusMsg ? (
+          <span className="font-semibold text-matcha-ink">{statusMsg}</span>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+interface CouponDraftState {
+  rewardType: OfferRewardType;
+  discountPercent: string;
+  discountAmountAud: string;
+  freeItemName: string;
+  qualifierType: OfferQualifierType;
+  requiredMeals: string;
+  requiredSpendAud: string;
+  spendMode: OfferSpendMode;
+  staffPinCode: string;
+}
+
+const DEFAULT_COUPON_DRAFT: CouponDraftState = {
+  rewardType: "custom",
+  discountPercent: "15",
+  discountAmountAud: "20",
+  freeItemName: "",
+  qualifierType: "instant",
+  requiredMeals: "5",
+  requiredSpendAud: "100",
+  spendMode: "cumulative",
+  staffPinCode: ""
+};
+
+function draftToConfigPayload(draft: CouponDraftState, titleFallback?: string) {
+  const discountPercent =
+    draft.rewardType === "percent_off"
+      ? Number(draft.discountPercent)
+      : undefined;
+  const discountAmountAud =
+    draft.rewardType === "amount_off"
+      ? Number(draft.discountAmountAud)
+      : undefined;
+  const freeItemName =
+    draft.rewardType === "free_item"
+      ? draft.freeItemName.trim()
+      : undefined;
+  const requiredMeals =
+    draft.qualifierType === "meal_count"
+      ? Number(draft.requiredMeals)
+      : undefined;
+  const requiredSpendAud =
+    draft.qualifierType === "spend_threshold"
+      ? Number(draft.requiredSpendAud)
+      : undefined;
+  const spendMode =
+    draft.qualifierType === "spend_threshold" ? draft.spendMode : undefined;
+  const staffPinCode = draft.staffPinCode.trim()
+    ? draft.staffPinCode.trim().toUpperCase()
+    : undefined;
+  const preview = formatOfferRuleSummary({
+    title: titleFallback,
+    rewardType: draft.rewardType,
+    discountPercent: Number.isFinite(discountPercent)
+      ? discountPercent
+      : undefined,
+    discountAmountAud: Number.isFinite(discountAmountAud)
+      ? discountAmountAud
+      : undefined,
+    freeItemName,
+    qualifierType: draft.qualifierType,
+    requiredMeals: Number.isInteger(requiredMeals) ? requiredMeals : undefined,
+    requiredSpendAud: Number.isFinite(requiredSpendAud)
+      ? requiredSpendAud
+      : undefined,
+    spendMode
+  });
+  return {
+    config: {
+      rewardType: draft.rewardType,
+      ...(discountPercent !== undefined ? { discountPercent } : {}),
+      ...(discountAmountAud !== undefined ? { discountAmountAud } : {}),
+      ...(freeItemName !== undefined ? { freeItemName } : {}),
+      qualifierType: draft.qualifierType,
+      ...(requiredMeals !== undefined ? { requiredMeals } : {}),
+      ...(requiredSpendAud !== undefined ? { requiredSpendAud } : {}),
+      ...(spendMode !== undefined ? { spendMode } : {})
+    },
+    staffPinCode,
+    preview
+  };
+}
+
+function CouponRuleBuilderFields({
+  draft,
+  onChange,
+  onApplyPreset,
+  includeStaffPin = false,
+  compact = false
+}: {
+  draft: CouponDraftState;
+  onChange: (updater: (prev: CouponDraftState) => CouponDraftState) => void;
+  onApplyPreset?: (preset: {
+    title: string;
+    code: string;
+    patch: Partial<CouponDraftState>;
+  }) => void;
+  includeStaffPin?: boolean;
+  compact?: boolean;
+}) {
+  const { preview } = draftToConfigPayload(draft);
+  const inputSurface = compact ? "bg-surface" : "bg-subtle";
+
+  return (
+    <div className="space-y-2.5 text-xs">
+      {onApplyPreset && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-muted mr-1">
+            Quick templates:
+          </span>
+          {(
+            [
+              {
+                label: "5 Meals → Free Main",
+                title: "Buy 5 meals, get 1 main dish free",
+                code: "MEALS5FREE",
+                patch: {
+                  qualifierType: "meal_count" as const,
+                  requiredMeals: "5",
+                  rewardType: "free_item" as const,
+                  freeItemName: "Main Dish"
+                }
+              },
+              {
+                label: "Spend $100 → $20 Off",
+                title: "Spend $100 total, get $20 off next bill",
+                code: "SPEND100",
+                patch: {
+                  qualifierType: "spend_threshold" as const,
+                  requiredSpendAud: "100",
+                  spendMode: "cumulative" as const,
+                  rewardType: "amount_off" as const,
+                  discountAmountAud: "20"
+                }
+              },
+              {
+                label: "Spend $50 → Free Dessert",
+                title: "Spend $50+ in 1 visit, get a free dessert",
+                code: "SWEET50",
+                patch: {
+                  qualifierType: "spend_threshold" as const,
+                  requiredSpendAud: "50",
+                  spendMode: "single_visit" as const,
+                  rewardType: "free_item" as const,
+                  freeItemName: "Dessert"
+                }
+              },
+              {
+                label: "15% Off Instant",
+                title: "15% off your order with code",
+                code: "SAVE15NOW",
+                patch: {
+                  qualifierType: "instant" as const,
+                  rewardType: "percent_off" as const,
+                  discountPercent: "15"
+                }
+              }
+            ] as const
+          ).map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() =>
+                onApplyPreset({
+                  title: p.title,
+                  code: p.code,
+                  patch: p.patch
+                })
+              }
+              className="btn-press rounded-full border border-honey-border bg-honey-soft px-2.5 py-1 text-[10.5px] font-bold text-honey-ink hover:border-honey"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label className="block space-y-1">
+          <span className="font-semibold text-ink">Qualification Rule</span>
+          <select
+            value={draft.qualifierType}
+            onChange={(e) => {
+              const nextQ = e.target.value as OfferQualifierType;
+              onChange((prev) => ({ ...prev, qualifierType: nextQ }));
+            }}
+            className={`w-full rounded-xl border border-line ${inputSurface} px-2.5 py-2 text-xs`}
+          >
+            <option value="instant">Instant Coupon (No Threshold)</option>
+            <option value="meal_count">Meal Punch-Card (X Meals)</option>
+            <option value="spend_threshold">Spend Milestone ($X AUD)</option>
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="font-semibold text-ink">Reward Type</span>
+          <select
+            value={draft.rewardType}
+            onChange={(e) => {
+              const nextR = e.target.value as OfferRewardType;
+              onChange((prev) => ({ ...prev, rewardType: nextR }));
+            }}
+            className={`w-full rounded-xl border border-line ${inputSurface} px-2.5 py-2 text-xs`}
+          >
+            <option value="custom">Custom / Preset Text</option>
+            <option value="percent_off">% Discount Off Bill</option>
+            <option value="amount_off">$ Dollar Discount Off Bill</option>
+            <option value="free_item">Free Food / Drink Item</option>
+          </select>
+        </label>
+
+        {draft.qualifierType === "meal_count" && (
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">
+              Meals Needed (2–50)
+            </span>
+            <input
+              type="number"
+              min={2}
+              max={50}
+              step={1}
+              required
+              value={draft.requiredMeals}
+              onChange={(e) =>
+                onChange((prev) => ({ ...prev, requiredMeals: e.target.value }))
+              }
+              className={`w-full rounded-xl border border-line ${inputSurface} px-3 py-2 text-xs`}
+            />
+          </label>
+        )}
+
+        {draft.qualifierType === "spend_threshold" && (
+          <>
+            <label className="block space-y-1">
+              <span className="font-semibold text-ink">
+                Spend Required ($5–$5,000 AUD)
+              </span>
+              <input
+                type="number"
+                min={5}
+                max={5000}
+                step="1"
+                required
+                value={draft.requiredSpendAud}
+                onChange={(e) =>
+                  onChange((prev) => ({
+                    ...prev,
+                    requiredSpendAud: e.target.value
+                  }))
+                }
+                className={`w-full rounded-xl border border-line ${inputSurface} px-3 py-2 text-xs`}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold text-ink">Spend Tracking</span>
+              <select
+                value={draft.spendMode}
+                onChange={(e) =>
+                  onChange((prev) => ({
+                    ...prev,
+                    spendMode:
+                      e.target.value === "single_visit"
+                        ? "single_visit"
+                        : "cumulative"
+                  }))
+                }
+                className={`w-full rounded-xl border border-line ${inputSurface} px-2.5 py-2 text-xs`}
+              >
+                <option value="cumulative">Cumulative across visits</option>
+                <option value="single_visit">Single visit minimum bill</option>
+              </select>
+            </label>
+          </>
+        )}
+
+        {draft.rewardType === "percent_off" && (
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">Discount % (1–100)</span>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              step={1}
+              required
+              value={draft.discountPercent}
+              onChange={(e) =>
+                onChange((prev) => ({
+                  ...prev,
+                  discountPercent: e.target.value
+                }))
+              }
+              className={`w-full rounded-xl border border-line ${inputSurface} px-3 py-2 text-xs`}
+            />
+          </label>
+        )}
+
+        {draft.rewardType === "amount_off" && (
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">
+              Discount Amount ($1–$500 AUD)
+            </span>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              step="1"
+              required
+              value={draft.discountAmountAud}
+              onChange={(e) =>
+                onChange((prev) => ({
+                  ...prev,
+                  discountAmountAud: e.target.value
+                }))
+              }
+              className={`w-full rounded-xl border border-line ${inputSurface} px-3 py-2 text-xs`}
+            />
+          </label>
+        )}
+
+        {draft.rewardType === "free_item" && (
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">Free Food / Item</span>
+            <input
+              type="text"
+              required
+              maxLength={80}
+              value={draft.freeItemName}
+              onChange={(e) =>
+                onChange((prev) => ({ ...prev, freeItemName: e.target.value }))
+              }
+              placeholder="e.g. Tonkotsu Ramen, Pastry, Matcha Latte"
+              className={`w-full rounded-xl border border-line ${inputSurface} px-3 py-2 text-xs`}
+            />
+          </label>
+        )}
+
+        {includeStaffPin && draft.qualifierType !== "instant" && (
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">
+              Staff Counter PIN (optional, 4–8 chars)
+            </span>
+            <input
+              type="text"
+              maxLength={8}
+              value={draft.staffPinCode}
+              onChange={(e) =>
+                onChange((prev) => ({
+                  ...prev,
+                  staffPinCode: e.target.value.toUpperCase()
+                }))
+              }
+              placeholder="e.g. CAFE88 (blank = diner self-log)"
+              className={`w-full rounded-xl border border-line ${inputSurface} px-3 py-2 font-mono uppercase text-xs`}
+            />
+          </label>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-honey-border bg-honey-soft/70 px-3 py-1.5 text-[11px] font-semibold text-honey-ink">
+        Diner Rule Preview: <span className="text-ink">{preview}</span>
+      </div>
+    </div>
+  );
+}
+
+export function OwnerOffersStudio({
+  city,
+  cityName,
+  venues,
+  initialClaimVenueId,
+  myClaims,
+  myOffers,
+  isSignedIn,
+  isConvexLive,
+  onOpenAuth,
+  onSubmitClaim,
+  onUpdateOwnerVenueDetails,
+  onUpsertVenueOffer,
+  onToggleVenueOfferActive,
+  onDeleteVenueOffer,
+  onEstimateOfferReach,
+  onBroadcastVenueOffer
+}: {
+  city: CitySlug;
+  cityName: string;
+  venues: Venue[];
+  initialClaimVenueId?: string | null;
+  myClaims: OwnerClaimSummary[];
+  myOffers: VenueOwnerOffer[];
+  isSignedIn: boolean;
+  isConvexLive: boolean;
+  onOpenAuth?: () => void;
+  onSubmitClaim: (claim: {
+    venueId: string;
+    ownerEmail: string;
+    contactName: string;
+    couponTitle: string;
+    couponCode: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+    offerRadiusKm?: number;
+  }) => Promise<boolean>;
+  onUpdateOwnerVenueDetails?: (args: {
+    claimId: string;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+  }) => Promise<void>;
+  onUpsertVenueOffer?: (args: {
+    claimId: string;
+    offerId?: string;
+    title: string;
+    description?: string;
+    couponCode: string;
+    badgeLabel?: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    staffPinCode?: string;
+    clearStaffPin?: boolean;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+    active?: boolean;
+    expiresInDays?: number;
+  }) => Promise<{ offerId: string } | void>;
+  onToggleVenueOfferActive?: (args: {
+    offerId: string;
+    active: boolean;
+  }) => Promise<void>;
+  onDeleteVenueOffer?: (offerId: string) => Promise<void>;
+  onEstimateOfferReach?: (args: {
+    claimId: string;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+  }) => Promise<{
+    label: string;
+    exactCount: number | null;
+    hasPush: boolean;
+    hasEmail: boolean;
+  }>;
+  onBroadcastVenueOffer?: (offerId: string) => Promise<{
+    scheduled: boolean;
+    logId: string;
+  } | void>;
+}) {
+  const claimableVenues = useMemo(
+    () => venues.filter((v) => v.tier !== "hq" && v.tier !== "precinct"),
+    [venues]
+  );
+
+  const [venueId, setVenueId] = useState(
+    initialClaimVenueId || claimableVenues[0]?.id || "single-o"
+  );
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [couponTitle, setCouponTitle] = useState("");
+  const [couponCode, setCouponCode] = useState("NEURIPS26");
+  const [claimCouponDraft, setClaimCouponDraft] =
+    useState<CouponDraftState>(DEFAULT_COUPON_DRAFT);
+  const [showClaimRuleBuilder, setShowClaimRuleBuilder] = useState(false);
+  const [offerRadiusKm, setOfferRadiusKm] = useState<number>(2);
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+  const [hoursOverride, setHoursOverride] = useState("");
+  const [venueNotes, setVenueNotes] = useState("");
+  const [bookingUrlOverride, setBookingUrlOverride] = useState("");
+  const [instagramOverride, setInstagramOverride] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
+
+  const [panelMode, setPanelMode] = useState<"claim" | "manage">(
+    myClaims.length > 0 ? "manage" : "claim"
+  );
+
+  useEffect(() => {
+    if (
+      initialClaimVenueId &&
+      claimableVenues.some((v) => v.id === initialClaimVenueId)
+    ) {
+      setVenueId(initialClaimVenueId);
+      setPanelMode("claim");
+      return;
+    }
+    if (
+      claimableVenues.length > 0 &&
+      !claimableVenues.some((v) => v.id === venueId)
+    ) {
+      setVenueId(claimableVenues[0].id);
+    }
+  }, [city, initialClaimVenueId, claimableVenues, venueId]);
+
+  useEffect(() => {
+    if (myClaims.length > 0 && !initialClaimVenueId) {
+      setPanelMode("manage");
+    }
+  }, [myClaims.length, initialClaimVenueId]);
+
+  const handleClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClaimError(null);
+    setSubmitted(false);
+    if (isConvexLive && !isSignedIn) {
+      onOpenAuth?.();
+      return;
+    }
+    setClaiming(true);
+    try {
+      const { config } = draftToConfigPayload(claimCouponDraft, couponTitle);
+      const ok = await onSubmitClaim({
+        venueId,
+        ownerEmail,
+        contactName,
+        couponTitle,
+        couponCode,
+        ...config,
+        offerRadiusKm,
+        ...(hoursOverride.trim() ? { hoursOverride: hoursOverride.trim() } : {}),
+        ...(venueNotes.trim() ? { venueNotes: venueNotes.trim() } : {}),
+        ...(bookingUrlOverride.trim()
+          ? { bookingUrlOverride: bookingUrlOverride.trim() }
+          : {}),
+        ...(instagramOverride.trim()
+          ? { instagramOverride: instagramOverride.trim() }
+          : {})
+      });
+      if (ok) {
+        setSubmitted(true);
+        setCouponTitle("");
+        setClaimCouponDraft(DEFAULT_COUPON_DRAFT);
+        setHoursOverride("");
+        setVenueNotes("");
+        setBookingUrlOverride("");
+        setInstagramOverride("");
+      }
+    } catch (err) {
+      setClaimError(
+        err instanceof Error ? err.message : "Could not submit claim right now."
+      );
+    } finally {
+      setClaiming(false);
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+            For {cityName} Shop &amp; Restaurant Owners
+          </span>
+          <h3 className="font-display mt-1 text-lg font-bold text-ink">
+            Claim Your Restaurant, Update Details &amp; Send Offers to Subscribers
+          </h3>
+          <p className="text-xs text-muted max-w-2xl">
+            Register your venue, keep opening hours &amp; booking links up to date, and broadcast coupons to nearby diners (within X km) or all {cityName} subscribers.
+          </p>
+        </div>
+
+        {myClaims.length > 0 && (
+          <div className="inline-flex rounded-xl border border-line bg-subtle p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setPanelMode("manage")}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                panelMode === "manage"
+                  ? "bg-ink text-white"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              My Venues ({myClaims.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelMode("claim")}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                panelMode === "claim"
+                  ? "bg-ink text-white"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              + Claim Another
+            </button>
+          </div>
+        )}
+      </div>
+
+      {panelMode === "manage" && myClaims.length > 0 ? (
+        <div className="space-y-4">
+          {myClaims.map((claim) => (
+            <ClaimedVenueManagerCard
+              key={claim.id}
+              claim={claim}
+              offers={myOffers.filter(
+                (o) => o.claimId === claim.id || o.venueId === claim.venueId
+              )}
+              onUpdateOwnerVenueDetails={onUpdateOwnerVenueDetails}
+              onUpsertVenueOffer={onUpsertVenueOffer}
+              onToggleVenueOfferActive={onToggleVenueOfferActive}
+              onDeleteVenueOffer={onDeleteVenueOffer}
+              onEstimateOfferReach={onEstimateOfferReach}
+              onBroadcastVenueOffer={onBroadcastVenueOffer}
+            />
+          ))}
+        </div>
+      ) : (
+        <form onSubmit={handleClaim} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">Venue</span>
+              <select
+                value={venueId}
+                onChange={(e) => setVenueId(e.target.value)}
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+              >
+                {claimableVenues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} ({v.neighborhood})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">Manager Name</span>
+              <input
+                type="text"
+                required
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="Alex Chen"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">Venue Work Email</span>
+              <input
+                type="email"
+                required
+                value={ownerEmail}
+                onChange={(e) => setOwnerEmail(e.target.value)}
+                placeholder="bookings@yourvenue.com.au"
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-ink">
+                Initial Offer, Coupon Code &amp; Radius
+              </span>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  required
+                  value={couponTitle}
+                  onChange={(e) => setCouponTitle(e.target.value)}
+                  placeholder="Free pastry with batch brew"
+                  className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+                />
+                <input
+                  type="text"
+                  required
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value)}
+                  aria-label="Coupon code"
+                  className="w-24 rounded-xl border border-line bg-subtle px-2.5 py-2.5 text-xs font-mono uppercase"
+                />
+                <select
+                  value={offerRadiusKm}
+                  onChange={(e) => setOfferRadiusKm(Number(e.target.value))}
+                  aria-label="Offer proximity radius"
+                  className="w-24 rounded-xl border border-line bg-subtle px-2 py-2.5 text-xs"
+                >
+                  {OFFER_RADIUS_OPTIONS_KM.map((km) => (
+                    <option key={km} value={km}>
+                      ≤ {km} km
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </label>
+          </div>
+
+          <div className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setShowClaimRuleBuilder((v) => !v)}
+              className="w-full flex items-center justify-between text-xs font-semibold text-ink"
+            >
+              <span>
+                Add meal punch-card (X meals) or spend threshold ($X) reward rule (optional)
+              </span>
+              <span className="text-accent">
+                {showClaimRuleBuilder ? "Hide rule" : "Configure reward"}
+              </span>
+            </button>
+            {showClaimRuleBuilder && (
+              <div className="pt-1">
+                <CouponRuleBuilderFields
+                  draft={claimCouponDraft}
+                  onChange={setClaimCouponDraft}
+                  compact
+                  onApplyPreset={(preset) => {
+                    setCouponTitle(preset.title);
+                    setCouponCode(preset.code);
+                    setClaimCouponDraft((prev) => ({
+                      ...prev,
+                      ...preset.patch
+                    }));
+                  }}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setShowOptionalDetails((v) => !v)}
+              className="w-full flex items-center justify-between text-xs font-semibold text-ink"
+            >
+              <span>Also update hours, notes or booking link (optional)</span>
+              <span className="text-accent">
+                {showOptionalDetails ? "Hide" : "Add details"}
+              </span>
+            </button>
+            {showOptionalDetails && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">Opening Hours</span>
+                  <input
+                    type="text"
+                    value={hoursOverride}
+                    onChange={(e) => setHoursOverride(e.target.value)}
+                    placeholder="Daily 7am–4pm, Late Fri–Sat"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">Instagram Handle</span>
+                  <input
+                    type="text"
+                    value={instagramOverride}
+                    onChange={(e) => setInstagramOverride(e.target.value)}
+                    placeholder="@yourvenue"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1 sm:col-span-2">
+                  <span className="font-semibold text-ink">
+                    Booking / Website Link (https://)
+                  </span>
+                  <input
+                    type="url"
+                    value={bookingUrlOverride}
+                    onChange={(e) => setBookingUrlOverride(e.target.value)}
+                    placeholder="https://yourvenue.com.au/book"
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1 sm:col-span-2">
+                  <span className="font-semibold text-ink">
+                    Owner Note / Walk-In Tip
+                  </span>
+                  <input
+                    type="text"
+                    value={venueNotes}
+                    onChange={(e) => setVenueNotes(e.target.value)}
+                    placeholder="Show conference badge at counter; walk-ins welcome after 2pm."
+                    className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {claimError ? (
+              <span className="text-xs font-medium text-closed">
+                {claimError}
+              </span>
+            ) : submitted ? (
+              <span className="text-xs font-semibold text-accent-ink">
+                Claim submitted for verification.
+              </span>
+            ) : (
+              <span className="text-[11px] text-muted">
+                Verified offers appear with a Loyalty Perk badge on the map and alert diners within {offerRadiusKm} km.
+              </span>
+            )}
+            <button
+              type="submit"
+              disabled={claiming}
+              className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+            >
+              {claiming
+                ? "Submitting..."
+                : isConvexLive && !isSignedIn
+                  ? "Sign In & Submit Claim"
+                  : "Submit Claim"}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function ClaimedVenueManagerCard({
+  claim,
+  offers,
+  onUpdateOwnerVenueDetails,
+  onUpsertVenueOffer,
+  onToggleVenueOfferActive,
+  onDeleteVenueOffer,
+  onEstimateOfferReach,
+  onBroadcastVenueOffer
+}: {
+  claim: OwnerClaimSummary;
+  offers: VenueOwnerOffer[];
+  onUpdateOwnerVenueDetails?: (args: {
+    claimId: string;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+  }) => Promise<void>;
+  onUpsertVenueOffer?: (args: {
+    claimId: string;
+    offerId?: string;
+    title: string;
+    description?: string;
+    couponCode: string;
+    badgeLabel?: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    staffPinCode?: string;
+    clearStaffPin?: boolean;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+    active?: boolean;
+    expiresInDays?: number;
+  }) => Promise<{ offerId: string } | void>;
+  onToggleVenueOfferActive?: (args: {
+    offerId: string;
+    active: boolean;
+  }) => Promise<void>;
+  onDeleteVenueOffer?: (offerId: string) => Promise<void>;
+  onEstimateOfferReach?: (args: {
+    claimId: string;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+  }) => Promise<{
+    label: string;
+    exactCount: number | null;
+    hasPush: boolean;
+    hasEmail: boolean;
+  }>;
+  onBroadcastVenueOffer?: (offerId: string) => Promise<{
+    scheduled: boolean;
+    logId: string;
+  } | void>;
+}) {
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [hoursOverride, setHoursOverride] = useState(claim.hoursOverride || "");
+  const [venueNotes, setVenueNotes] = useState(claim.venueNotes || "");
+  const [bookingUrlOverride, setBookingUrlOverride] = useState(
+    claim.bookingUrlOverride || ""
+  );
+  const [instagramOverride, setInstagramOverride] = useState(
+    claim.instagramOverride || ""
+  );
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsMsg, setDetailsMsg] = useState<string | null>(null);
+
+  const [offerTitle, setOfferTitle] = useState("");
+  const [offerDescription, setOfferDescription] = useState("");
+  const [offerCode, setOfferCode] = useState("NEURIPS26");
+  const [badgeLabel, setBadgeLabel] = useState(BADGE_PRESETS[0]);
+  const [offerDraft, setOfferDraft] =
+    useState<CouponDraftState>(DEFAULT_COUPON_DRAFT);
+  const [radiusKm, setRadiusKm] = useState<number>(claim.offerRadiusKm || 2);
+  const [targetMode, setTargetMode] = useState<"nearby" | "all">("nearby");
+  const [expiresInDays, setExpiresInDays] = useState<number>(7);
+  const [savingOffer, setSavingOffer] = useState(false);
+  const [offerMsg, setOfferMsg] = useState<string | null>(null);
+  const [reachLabel, setReachLabel] = useState<string | null>(null);
+  const [estimatingReach, setEstimatingReach] = useState(false);
+  const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
+
+  const handleSaveDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateOwnerVenueDetails) return;
+    setSavingDetails(true);
+    setDetailsMsg(null);
+    try {
+      await onUpdateOwnerVenueDetails({
+        claimId: claim.id,
+        venueNotes: venueNotes.trim(),
+        hoursOverride: hoursOverride.trim(),
+        bookingUrlOverride: bookingUrlOverride.trim(),
+        instagramOverride: instagramOverride.trim()
+      });
+      setDetailsMsg("Venue details saved!");
+      setEditingDetails(false);
+    } catch (err) {
+      setDetailsMsg(
+        err instanceof Error ? err.message : "Could not save venue details."
+      );
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
+  const handleEstimateReach = async () => {
+    if (!onEstimateOfferReach) return;
+    setEstimatingReach(true);
+    try {
+      const res = await onEstimateOfferReach({
+        claimId: claim.id,
+        radiusKm,
+        targetMode
+      });
+      setReachLabel(res.label);
+    } finally {
+      setEstimatingReach(false);
+    }
+  };
+
+  const handleCreateOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpsertVenueOffer) return;
+    setSavingOffer(true);
+    setOfferMsg(null);
+    try {
+      const { config, staffPinCode } = draftToConfigPayload(
+        offerDraft,
+        offerTitle
+      );
+      await onUpsertVenueOffer({
+        claimId: claim.id,
+        title: offerTitle,
+        description: offerDescription.trim() || undefined,
+        couponCode: offerCode,
+        badgeLabel,
+        ...config,
+        ...(staffPinCode ? { staffPinCode } : {}),
+        radiusKm,
+        targetMode,
+        active: true,
+        expiresInDays
+      });
+      setOfferTitle("");
+      setOfferDescription("");
+      setOfferDraft(DEFAULT_COUPON_DRAFT);
+      setOfferMsg("Offer published live on the atlas!");
+    } catch (err) {
+      setOfferMsg(
+        err instanceof Error ? err.message : "Could not publish offer."
+      );
+    } finally {
+      setSavingOffer(false);
+    }
+  };
+
+  const statusBadge =
+    claim.status === "verified" ? (
+      <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 text-[10.5px] font-bold text-matcha-ink">
+        Verified Owner
+      </span>
+    ) : claim.status === "rejected" ? (
+      <span className="rounded-full bg-closed-soft border border-closed-border px-2.5 py-0.5 text-[10.5px] font-bold text-closed-ink">
+        Rejected
+      </span>
+    ) : (
+      <span className="rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 text-[10.5px] font-bold text-honey-ink">
+        Pending Verification
+      </span>
+    );
+
+  return (
+    <div className="rounded-2xl border border-line bg-subtle/50 p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="font-display text-base font-bold text-ink">
+              {claim.venueName}
+            </h4>
+            {statusBadge}
+          </div>
+          <p className="text-[11px] text-muted">
+            {claim.neighborhood ? `${claim.neighborhood} · ` : ""}Contact:{" "}
+            {claim.contactName} ({claim.ownerEmail})
+          </p>
+        </div>
+
+        {claim.status !== "rejected" && onUpdateOwnerVenueDetails && (
+          <button
+            type="button"
+            onClick={() => setEditingDetails((v) => !v)}
+            className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+          >
+            {editingDetails ? "Close Details" : "Update Venue Details"}
+          </button>
+        )}
+      </div>
+
+      {detailsMsg && !editingDetails && (
+        <p className="text-xs font-semibold text-matcha-ink">{detailsMsg}</p>
+      )}
+
+      {editingDetails && (
+        <form
+          onSubmit={handleSaveDetails}
+          className="rounded-xl border border-line bg-surface p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
+        >
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">Opening Hours</span>
+            <input
+              type="text"
+              value={hoursOverride}
+              onChange={(e) => setHoursOverride(e.target.value)}
+              placeholder="Mon–Sun 7am–4pm"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="font-semibold text-ink">Instagram Handle</span>
+            <input
+              type="text"
+              value={instagramOverride}
+              onChange={(e) => setInstagramOverride(e.target.value)}
+              placeholder="@yourvenue"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+            />
+          </label>
+          <label className="block space-y-1 sm:col-span-2">
+            <span className="font-semibold text-ink">
+              Booking / Website URL (https://)
+            </span>
+            <input
+              type="url"
+              value={bookingUrlOverride}
+              onChange={(e) => setBookingUrlOverride(e.target.value)}
+              placeholder="https://yourvenue.com.au/book"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+            />
+          </label>
+          <label className="block space-y-1 sm:col-span-2">
+            <span className="font-semibold text-ink">
+              Owner Announcement / Arrival Tip
+            </span>
+            <input
+              type="text"
+              value={venueNotes}
+              onChange={(e) => setVenueNotes(e.target.value)}
+              placeholder="Walk-ins welcome; mention NeurIPS for table priority."
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+            />
+          </label>
+          <div className="sm:col-span-2 flex items-center justify-between gap-2">
+            {detailsMsg ? (
+              <span className="text-xs font-medium text-closed">
+                {detailsMsg}
+              </span>
+            ) : (
+              <span />
+            )}
+            <button
+              type="submit"
+              disabled={savingDetails}
+              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {savingDetails ? "Saving..." : "Save Venue Details"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {claim.status === "pending" ? (
+        <div className="rounded-xl border border-honey-border bg-honey-soft/60 p-3.5 text-xs text-honey-ink space-y-1">
+          <div className="font-bold">
+            Draft Offer Queued: {claim.couponTitle} (Code:{" "}
+            <span className="font-mono">{claim.couponCode}</span> · ≤{" "}
+            {claim.offerRadiusKm} km)
+          </div>
+          <p className="text-[11px] leading-relaxed">
+            Once your claim is verified, this offer goes live across the map and you can broadcast push &amp; email alerts to subscribers within{" "}
+            {claim.offerRadiusKm} km or city-wide.
+          </p>
+        </div>
+      ) : claim.status === "verified" ? (
+        <div className="space-y-3">
+          {offers.length > 0 && (
+            <div className="space-y-2.5">
+              {offers.map((offer) => (
+                <div
+                  key={offer.id}
+                  className="rounded-xl border border-line bg-surface p-3.5 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-bold border ${
+                          offer.active
+                            ? "bg-matcha-soft text-matcha-ink border-matcha-border"
+                            : "bg-subtle text-muted border-line"
+                        }`}
+                      >
+                        {offer.active ? "Active" : "Paused"}
+                      </span>
+                      <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-mono font-bold text-honey-ink">
+                        {offer.couponCode}
+                      </span>
+                      {(offer.qualifierType === "meal_count" ||
+                        offer.qualifierType === "spend_threshold" ||
+                        (offer.rewardType && offer.rewardType !== "custom")) && (
+                        <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-bold text-accent-ink">
+                          {formatOfferRuleSummary(offer)}
+                        </span>
+                      )}
+                      {offer.staffPinCode && (
+                        <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-mono font-semibold text-ink">
+                          🔒 PIN: {offer.staffPinCode}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
+                        {offer.targetMode === "all"
+                          ? "All subscribers"
+                          : `Within ${offer.radiusKm} km`}
+                      </span>
+                    </div>
+                    <div className="font-semibold text-xs text-ink">
+                      {offer.title}
+                    </div>
+                    <div className="text-[11px] text-muted flex flex-wrap gap-3">
+                      <span>{offer.redemptionClicks ?? 0} coupon copies</span>
+                      <span>{offer.redemptionCount ?? 0} reward redemptions</span>
+                      <span>
+                        Broadcast {offer.broadcastCount ?? 0}×
+                        {typeof offer.lastBroadcastReach === "number"
+                          ? ` (last reach: ${offer.lastBroadcastReach})`
+                          : ""}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {onBroadcastVenueOffer && offer.active && (
+                      <button
+                        type="button"
+                        disabled={busyOfferId === offer.id}
+                        onClick={async () => {
+                          setBusyOfferId(offer.id);
+                          setOfferMsg(null);
+                          try {
+                            await onBroadcastVenueOffer(offer.id);
+                            setOfferMsg(
+                              offer.targetMode === "all"
+                                ? "Alert queued for all city subscribers!"
+                                : `Alert queued for subscribers within ${offer.radiusKm} km!`
+                            );
+                          } catch (err) {
+                            setOfferMsg(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not send offer alert."
+                            );
+                          } finally {
+                            setBusyOfferId(null);
+                          }
+                        }}
+                        className="btn-press rounded-xl bg-accent px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                      >
+                        {busyOfferId === offer.id
+                          ? "Sending..."
+                          : offer.targetMode === "all"
+                            ? "Send Alert to All Subscribers"
+                            : `Send Alert (≤ ${offer.radiusKm} km)`}
+                      </button>
+                    )}
+                    {onToggleVenueOfferActive && (
+                      <button
+                        type="button"
+                        disabled={busyOfferId === offer.id}
+                        onClick={async () => {
+                          setBusyOfferId(offer.id);
+                          try {
+                            await onToggleVenueOfferActive({
+                              offerId: offer.id,
+                              active: !offer.active
+                            });
+                          } finally {
+                            setBusyOfferId(null);
+                          }
+                        }}
+                        className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                      >
+                        {offer.active ? "Pause" : "Activate"}
+                      </button>
+                    )}
+                    {onDeleteVenueOffer && (
+                      <button
+                        type="button"
+                        disabled={busyOfferId === offer.id}
+                        onClick={async () => {
+                          setBusyOfferId(offer.id);
+                          try {
+                            await onDeleteVenueOffer(offer.id);
+                          } finally {
+                            setBusyOfferId(null);
+                          }
+                        }}
+                        className="btn-press rounded-xl border border-closed-border bg-closed-soft px-2.5 py-1.5 text-[11px] font-semibold text-closed-ink"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {onUpsertVenueOffer && (
+            <form
+              onSubmit={handleCreateOffer}
+              className="rounded-xl border border-line bg-surface p-3.5 space-y-3 text-xs"
+            >
+              <div className="font-bold text-ink">
+                Post a New Coupon / Loyalty Reward &amp; Target Subscribers
+              </div>
+              <CouponRuleBuilderFields
+                draft={offerDraft}
+                onChange={setOfferDraft}
+                includeStaffPin
+                onApplyPreset={(preset) => {
+                  setOfferTitle(preset.title);
+                  setOfferCode(preset.code);
+                  setOfferDraft((prev) => ({
+                    ...prev,
+                    ...preset.patch
+                  }));
+                }}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">Offer Title</span>
+                  <input
+                    type="text"
+                    required
+                    value={offerTitle}
+                    onChange={(e) => setOfferTitle(e.target.value)}
+                    placeholder="Free espresso tonic with any pastry"
+                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">Coupon Code</span>
+                  <input
+                    type="text"
+                    required
+                    value={offerCode}
+                    onChange={(e) => setOfferCode(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-mono uppercase"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">Badge Label</span>
+                  <select
+                    value={badgeLabel}
+                    onChange={(e) => setBadgeLabel(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                  >
+                    {BADGE_PRESETS.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    Subscriber Targeting &amp; Radius
+                  </span>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={targetMode}
+                      onChange={(e) =>
+                        setTargetMode(
+                          e.target.value === "all" ? "all" : "nearby"
+                        )
+                      }
+                      className="flex-1 rounded-xl border border-line bg-subtle px-2.5 py-2 text-xs"
+                    >
+                      <option value="nearby">Within X km only</option>
+                      <option value="all">All city subscribers</option>
+                    </select>
+                    <select
+                      value={radiusKm}
+                      onChange={(e) => setRadiusKm(Number(e.target.value))}
+                      className="w-24 rounded-xl border border-line bg-subtle px-2 py-2 text-xs"
+                    >
+                      {OFFER_RADIUS_OPTIONS_KM.map((km) => (
+                        <option key={km} value={km}>
+                          {km} km
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">
+                    Terms / Note (optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={offerDescription}
+                    onChange={(e) => setOfferDescription(e.target.value)}
+                    placeholder="Valid Mon–Fri 2–5pm for badge holders"
+                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-semibold text-ink">Expires After</span>
+                  <select
+                    value={expiresInDays}
+                    onChange={(e) => setExpiresInDays(Number(e.target.value))}
+                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                  >
+                    <option value={1}>24 hours</option>
+                    <option value={3}>3 days</option>
+                    <option value={7}>7 days</option>
+                    <option value={14}>14 days</option>
+                    <option value={30}>30 days</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  {onEstimateOfferReach && (
+                    <button
+                      type="button"
+                      disabled={estimatingReach}
+                      onClick={() => void handleEstimateReach()}
+                      className="btn-press rounded-xl border border-line bg-subtle px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                    >
+                      {estimatingReach ? "Estimating..." : "Estimate Reach"}
+                    </button>
+                  )}
+                  {reachLabel && (
+                    <span className="text-[11px] font-semibold text-muted">
+                      {reachLabel}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingOffer}
+                  className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+                >
+                  {savingOffer ? "Publishing..." : "Publish Offer"}
+                </button>
+              </div>
+
+              {offerMsg && (
+                <p className="text-xs font-semibold text-accent-ink">
+                  {offerMsg}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}

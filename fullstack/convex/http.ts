@@ -3,7 +3,11 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import { auth } from "./auth";
-import { constantTimeStringEqual } from "./validation";
+import {
+  constantTimeStringEqual,
+  escapeHtmlBasic,
+  sanitizeUnsubscribeToken
+} from "./validation";
 
 const http = httpRouter();
 
@@ -270,6 +274,110 @@ http.route({
         400
       );
     }
+  })
+});
+
+const UNSUBSCRIBE_HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy":
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'"
+};
+
+function renderUnsubscribeHtml(args: {
+  title: string;
+  body: string;
+  formToken?: string;
+}): string {
+  const safeTitle = escapeHtmlBasic(args.title);
+  const safeBody = escapeHtmlBasic(args.body);
+  const formHtml = args.formToken
+    ? `<form method="POST" action="/offers/unsubscribe" style="margin:18px 0 0;">
+        <input type="hidden" name="token" value="${escapeHtmlBasic(args.formToken)}" />
+        <button type="submit" style="background:#141B17;color:#FFFFFF;border:0;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;">Confirm Unsubscribe</button>
+      </form>`
+    : `<div style="margin-top:18px;"><a href="https://wheresgood.food/?tab=deals" style="display:inline-block;background:#141B17;color:#FFFFFF;text-decoration:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;">Back to wheresgood.food</a></div>`;
+
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${safeTitle} | wheresgood.food</title></head>
+<body style="margin:0;padding:24px;background:#EFF3F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141B17;">
+  <div style="max-width:460px;margin:48px auto;background:#FFFFFF;border:1px solid #D1DDD5;border-radius:16px;padding:26px;">
+    <div style="font-size:15px;font-weight:700;margin-bottom:10px;">wheresgood<span style="color:#C8286B;">.food</span></div>
+    <h1 style="margin:0 0 8px;font-size:20px;color:#141B17;">${safeTitle}</h1>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#4E5E55;">${safeBody}</p>
+    ${formHtml}
+  </div>
+</body>
+</html>`;
+}
+
+http.route({
+  path: "/offers/unsubscribe",
+  method: "GET",
+  handler: httpAction(async (_ctx, request) => {
+    const url = new URL(request.url);
+    const token = sanitizeUnsubscribeToken(url.searchParams.get("token"));
+    if (!token) {
+      return new Response(
+        renderUnsubscribeHtml({
+          title: "Invalid or expired link",
+          body: "This offer alert unsubscribe link is missing or invalid. You can also manage alerts anytime in the Deals tab on wheresgood.food."
+        }),
+        { status: 400, headers: UNSUBSCRIBE_HEADERS }
+      );
+    }
+    return new Response(
+      renderUnsubscribeHtml({
+        title: "Pause Shop Offer Alerts",
+        body: "Tap the button below to stop receiving nearby and shop offer email & push alerts from wheresgood.food.",
+        formToken: token
+      }),
+      { status: 200, headers: UNSUBSCRIBE_HEADERS }
+    );
+  })
+});
+
+http.route({
+  path: "/offers/unsubscribe",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    let rawToken = url.searchParams.get("token");
+    if (!rawToken) {
+      try {
+        const bodyText = await request.text();
+        if (bodyText.length <= 1024) {
+          const form = new URLSearchParams(bodyText);
+          rawToken = form.get("token");
+        }
+      } catch {
+        rawToken = null;
+      }
+    }
+    const token = sanitizeUnsubscribeToken(rawToken);
+    if (!token) {
+      return new Response(
+        renderUnsubscribeHtml({
+          title: "Invalid or expired link",
+          body: "We could not verify that unsubscribe token. Please manage your alert preferences directly in the Deals tab."
+        }),
+        { status: 400, headers: UNSUBSCRIBE_HEADERS }
+      );
+    }
+    const res = await ctx.runMutation(internal.offers.unsubscribeByToken, {
+      token
+    });
+    return new Response(
+      renderUnsubscribeHtml({
+        title: res.unsubscribed ? "Offer alerts paused" : "Subscription not found",
+        body: res.unsubscribed
+          ? "You have been unsubscribed from nearby & shop offer alerts. You can re-enable them anytime in wheresgood.food."
+          : "This alert preference was already removed or the token is no longer valid."
+      }),
+      { status: 200, headers: UNSUBSCRIBE_HEADERS }
+    );
   })
 });
 

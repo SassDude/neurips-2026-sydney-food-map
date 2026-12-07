@@ -23,11 +23,18 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
 </html>`;
 
 const VENUE_ID_RE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,79}$/u;
+const OFFER_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 function safeVenueId(raw) {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   return VENUE_ID_RE.test(trimmed) ? trimmed : null;
+}
+
+function safeOfferId(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return OFFER_ID_RE.test(trimmed) ? trimmed : null;
 }
 
 function safeRelativeUrl(raw, fallback) {
@@ -86,16 +93,38 @@ self.addEventListener("push", (event) => {
     }
   }
 
+  const kind =
+    parsed && typeof parsed === "object" && parsed.kind === "offer"
+      ? "offer"
+      : null;
   const venueId =
     parsed && typeof parsed === "object" ? safeVenueId(parsed.venueId) : null;
-  const defaultTitle = venueId ? "How was your meal?" : "wheresgood.food";
-  const defaultBody = venueId
-    ? "Tap to leave a quick star rating, photo & dining note on wheresgood.food."
-    : "You have a group table update.";
-  const defaultUrl = venueId
-    ? `/?venue=${encodeURIComponent(venueId)}&review=1`
-    : "/?tab=meetups";
-  const defaultTag = venueId ? `wg-review-${venueId}` : "wheresgood-table";
+  const offerId =
+    parsed && typeof parsed === "object" ? safeOfferId(parsed.offerId) : null;
+  const defaultTitle =
+    kind === "offer"
+      ? "New nearby shop offer"
+      : venueId
+        ? "How was your meal?"
+        : "wheresgood.food";
+  const defaultBody =
+    kind === "offer"
+      ? "Tap to view this coupon on wheresgood.food."
+      : venueId
+        ? "Tap to leave a quick star rating, photo & dining note on wheresgood.food."
+        : "You have a group table update.";
+  const defaultUrl =
+    kind === "offer" && venueId
+      ? `/?venue=${encodeURIComponent(venueId)}${offerId ? `&offer=${encodeURIComponent(offerId)}` : ""}`
+      : venueId
+        ? `/?venue=${encodeURIComponent(venueId)}&review=1`
+        : "/?tab=meetups";
+  const defaultTag =
+    kind === "offer"
+      ? `offer-${offerId || venueId || "alert"}`
+      : venueId
+        ? `wg-review-${venueId}`
+        : "wheresgood-table";
 
   const payload = {
     title:
@@ -132,7 +161,7 @@ self.addEventListener("push", (event) => {
       badge: "/icon.svg",
       tag: payload.tag,
       renotify: true,
-      data: { url: payload.url, venueId }
+      data: { url: payload.url, venueId, kind, offerId }
     })
   );
 });
@@ -140,10 +169,15 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const notifData = event.notification && event.notification.data;
+  const kind = notifData && notifData.kind === "offer" ? "offer" : null;
   const venueId = notifData ? safeVenueId(notifData.venueId) : null;
-  const fallbackPath = venueId
-    ? `/?venue=${encodeURIComponent(venueId)}&review=1`
-    : "/?tab=meetups";
+  const offerId = notifData ? safeOfferId(notifData.offerId) : null;
+  const fallbackPath =
+    kind === "offer" && venueId
+      ? `/?venue=${encodeURIComponent(venueId)}${offerId ? `&offer=${encodeURIComponent(offerId)}` : ""}`
+      : venueId
+        ? `/?venue=${encodeURIComponent(venueId)}&review=1`
+        : "/?tab=meetups";
   const safePath = safeRelativeUrl(
     notifData && typeof notifData.url === "string" ? notifData.url : null,
     fallbackPath
@@ -160,7 +194,13 @@ self.addEventListener("notificationclick", (event) => {
             client.url.startsWith(self.location.origin) &&
             "focus" in client
           ) {
-            if (venueId) {
+            if (kind === "offer" && venueId) {
+              client.postMessage({
+                type: "OPEN_OFFER_VENUE",
+                venueId,
+                offerId
+              });
+            } else if (venueId) {
               client.postMessage({
                 type: "OPEN_REVIEW_PROMPT",
                 venueId

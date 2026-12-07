@@ -117,6 +117,10 @@ export default defineSchema({
   meetups: defineTable({
     hostUserId: v.optional(v.id("users")),
     hostName: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    hostXHandle: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     venueId: v.optional(v.string()),
     venueName: v.string(),
     neighborhood: v.string(),
@@ -235,6 +239,9 @@ export default defineSchema({
   // Timeleft-style NeurIPS Week Table Drops
   tableDrops: defineTable({
     userId: v.optional(v.id("users")),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     displayName: v.string(),
     handle: v.string(),
     area: v.string(),
@@ -322,23 +329,180 @@ export default defineSchema({
   // Restaurant owner claims & NeurIPS loyalty coupons
   restaurantClaims: defineTable({
     venueId: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
     ownerEmail: v.string(),
     contactName: v.string(),
     couponTitle: v.string(),
     couponCode: v.string(),
+    rewardType: v.optional(
+      v.union(
+        v.literal("percent_off"),
+        v.literal("amount_off"),
+        v.literal("free_item"),
+        v.literal("custom")
+      )
+    ),
+    discountPercent: v.optional(v.number()),
+    discountAmountAud: v.optional(v.number()),
+    freeItemName: v.optional(v.string()),
+    qualifierType: v.optional(
+      v.union(
+        v.literal("instant"),
+        v.literal("meal_count"),
+        v.literal("spend_threshold")
+      )
+    ),
+    requiredMeals: v.optional(v.number()),
+    requiredSpendAud: v.optional(v.number()),
+    spendMode: v.optional(
+      v.union(v.literal("cumulative"), v.literal("single_visit"))
+    ),
+    venueNotes: v.optional(v.string()),
+    hoursOverride: v.optional(v.string()),
+    bookingUrlOverride: v.optional(v.string()),
+    instagramOverride: v.optional(v.string()),
+    offerRadiusKm: v.optional(v.number()),
     submittedByUserId: v.optional(v.id("users")),
     status: v.union(
       v.literal("pending"),
       v.literal("verified"),
       v.literal("rejected")
     ),
+    verifiedAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
     createdAt: v.number()
   })
     .index("by_venueId", ["venueId"])
     .index("by_venue_status", ["venueId", "status"])
     .index("by_venue_email", ["venueId", "ownerEmail"])
     .index("by_venue_user", ["venueId", "submittedByUserId"])
-    .index("by_userId", ["submittedByUserId"]),
+    .index("by_userId", ["submittedByUserId"])
+    .index("by_status", ["status"]),
+
+  // Verified shop-owner offers & coupons with proximity targeting
+  venueOffers: defineTable({
+    claimId: v.id("restaurantClaims"),
+    ownerUserId: v.id("users"),
+    venueId: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    venueName: v.string(),
+    neighborhood: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    title: v.string(),
+    description: v.optional(v.string()),
+    couponCode: v.string(),
+    badgeLabel: v.optional(v.string()),
+    rewardType: v.optional(
+      v.union(
+        v.literal("percent_off"),
+        v.literal("amount_off"),
+        v.literal("free_item"),
+        v.literal("custom")
+      )
+    ),
+    discountPercent: v.optional(v.number()),
+    discountAmountAud: v.optional(v.number()),
+    freeItemName: v.optional(v.string()),
+    qualifierType: v.optional(
+      v.union(
+        v.literal("instant"),
+        v.literal("meal_count"),
+        v.literal("spend_threshold")
+      )
+    ),
+    requiredMeals: v.optional(v.number()),
+    requiredSpendAud: v.optional(v.number()),
+    spendMode: v.optional(
+      v.union(v.literal("cumulative"), v.literal("single_visit"))
+    ),
+    staffPinCode: v.optional(v.string()),
+    redemptionCount: v.optional(v.number()),
+    radiusKm: v.number(),
+    targetMode: v.union(v.literal("nearby"), v.literal("all")),
+    active: v.boolean(),
+    expiresAt: v.optional(v.number()),
+    broadcastCount: v.number(),
+    lastBroadcastAt: v.optional(v.number()),
+    lastBroadcastReach: v.optional(v.number()),
+    redemptionClicks: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  })
+    .index("by_venueId", ["venueId"])
+    .index("by_city_active", ["city", "active", "createdAt"])
+    .index("by_ownerUserId", ["ownerUserId"])
+    .index("by_claimId", ["claimId"]),
+
+  // Diner opt-in subscriptions for nearby (within X km) or city-wide shop offers
+  offerSubscriptions: defineTable({
+    userId: v.id("users"),
+    email: v.optional(v.string()),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    enabled: v.boolean(),
+    notifyMode: v.union(v.literal("nearby_only"), v.literal("all_city")),
+    radiusKm: v.number(),
+    channelPush: v.boolean(),
+    channelEmail: v.boolean(),
+    coarseLat: v.optional(v.number()),
+    coarseLng: v.optional(v.number()),
+    areaLabel: v.optional(v.string()),
+    lastNotifiedAt: v.optional(v.number()),
+    unsubscribeToken: v.string(),
+    updatedAt: v.number(),
+    createdAt: v.number()
+  })
+    .index("by_userId", ["userId"])
+    .index("by_city_enabled", ["city", "enabled"])
+    .index("by_unsubscribeToken", ["unsubscribeToken"]),
+
+  // Audit & rate-limit log for shop-owner offer broadcasts
+  offerBroadcastLogs: defineTable({
+    offerId: v.id("venueOffers"),
+    venueId: v.string(),
+    ownerUserId: v.id("users"),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    targetMode: v.union(v.literal("nearby"), v.literal("all")),
+    radiusKm: v.number(),
+    matchedSubscribers: v.number(),
+    pushSent: v.number(),
+    emailsSent: v.number(),
+    createdAt: v.number()
+  })
+    .index("by_offer_created", ["offerId", "createdAt"])
+    .index("by_venue_created", ["venueId", "createdAt"])
+    .index("by_owner_created", ["ownerUserId", "createdAt"]),
+
+  // Diner punch-card & spend-milestone loyalty progress per offer
+  offerLoyaltyProgress: defineTable({
+    userId: v.id("users"),
+    offerId: v.id("venueOffers"),
+    venueId: v.string(),
+    mealsLogged: v.number(),
+    spendLoggedAud: v.number(),
+    totalMealsAllTime: v.number(),
+    totalSpendAllTimeAud: v.number(),
+    unlockedRewards: v.number(),
+    redeemedCount: v.number(),
+    lastStampAt: v.optional(v.number()),
+    lastRedeemedAt: v.optional(v.number()),
+    recentEntries: v.optional(
+      v.array(
+        v.object({
+          loggedAt: v.number(),
+          mealsDelta: v.number(),
+          spendDeltaAud: v.number(),
+          note: v.optional(v.string()),
+          verifiedByStaff: v.optional(v.boolean())
+        })
+      )
+    ),
+    updatedAt: v.number(),
+    createdAt: v.number()
+  })
+    .index("by_userId", ["userId"])
+    .index("by_user_offer", ["userId", "offerId"])
+    .index("by_offerId", ["offerId"]),
 
   // Personal Tried Passport & Diner Reviews (rating, comment, optional photo, return intent & companions)
   triedPlaces: defineTable({
@@ -929,5 +1093,36 @@ export default defineSchema({
     sentAt: v.number()
   })
     .index("by_user_meetup_kind", ["userId", "meetupId", "kind"])
-    .index("by_user_sentAt", ["userId", "sentAt"])
+    .index("by_user_sentAt", ["userId", "sentAt"]),
+
+  // Outbox & audit log for @wheresgoodfood automated group-search tweets (+ Resend 1-click fallback)
+  groupTweetOutbox: defineTable({
+    sourceType: v.union(v.literal("table_drop"), v.literal("meetup")),
+    sourceId: v.string(),
+    userId: v.id("users"),
+    requesterXHandle: v.string(),
+    conference: v.string(),
+    tweetText: v.string(),
+    intentUrl: v.string(),
+    dedupeKey: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("processing"),
+      v.literal("posted"),
+      v.literal("emailed_fallback"),
+      v.literal("rate_limited"),
+      v.literal("failed")
+    ),
+    tweetId: v.optional(v.string()),
+    tweetUrl: v.optional(v.string()),
+    fallbackEmailSent: v.optional(v.boolean()),
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+    processedAt: v.optional(v.number())
+  })
+    .index("by_source", ["sourceType", "sourceId"])
+    .index("by_dedupeKey", ["dedupeKey"])
+    .index("by_user_created", ["userId", "createdAt"])
+    .index("by_status_created", ["status", "createdAt"])
+    .index("by_createdAt", ["createdAt"])
 });

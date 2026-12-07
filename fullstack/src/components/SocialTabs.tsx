@@ -3,11 +3,26 @@
 import React, { useEffect, useState } from "react";
 import { track } from "@vercel/analytics";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
-import type { SnapshotItem, Venue } from "@/lib/types";
+import type {
+  OfferLoyaltyProgress,
+  OfferQualifierType,
+  OfferRewardType,
+  OfferSpendMode,
+  OfferSubscriptionPrefs,
+  OwnerClaimSummary,
+  SnapshotItem,
+  Venue,
+  VenueOwnerOffer
+} from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { OfficialXLink } from "./OfficialXLink";
+import {
+  NearbyOffersBrowser,
+  OfferAlertsSubscriberCard,
+  OwnerOffersStudio
+} from "./ShopOffersSection";
 export { TableMatchView } from "./TableMatchView";
 
 export function CuratorsView({
@@ -387,39 +402,165 @@ export function SnapshotsView({
 export function DealsView({
   city = "sydney",
   venues,
+  offers = [],
+  loyaltyProgressByOffer = {},
+  myClaims = [],
+  myOffers = [],
+  offerSubscription = null,
+  userLocation = null,
+  radarCoords = null,
+  initialClaimVenueId = null,
+  pushEnabled = false,
+  isSignedIn = false,
+  isConvexLive = false,
   referralOverrides = { ft: "", ec: "" },
   onSaveReferrals,
   onOpenVenue,
+  onOpenOfferVenue,
   onHostAtVenue,
-  onSubmitClaim
+  onOpenAuth,
+  onRequestGps,
+  onTogglePushAlerts,
+  onSaveOfferSubscription,
+  onCopyOfferCode,
+  onLogOfferProgress,
+  onRedeemOfferReward,
+  onSubmitClaim,
+  onUpdateOwnerVenueDetails,
+  onUpsertVenueOffer,
+  onToggleVenueOfferActive,
+  onDeleteVenueOffer,
+  onEstimateOfferReach,
+  onBroadcastVenueOffer
 }: {
   city?: CitySlug;
   venues: Venue[];
+  offers?: VenueOwnerOffer[];
+  loyaltyProgressByOffer?: Record<string, OfferLoyaltyProgress>;
+  myClaims?: OwnerClaimSummary[];
+  myOffers?: VenueOwnerOffer[];
+  offerSubscription?: OfferSubscriptionPrefs | null;
+  userLocation?: { lat: number; lng: number } | null;
+  radarCoords?: { lat: number; lng: number } | null;
+  initialClaimVenueId?: string | null;
+  pushEnabled?: boolean;
+  isSignedIn?: boolean;
+  isConvexLive?: boolean;
   referralOverrides?: { ft: string; ec: string };
   onSaveReferrals?: (next: { ft: string; ec: string }) => void;
   onOpenVenue: (v: Venue) => void;
+  onOpenOfferVenue?: (venueId: string, offerId?: string) => void;
   onHostAtVenue: (v: Venue) => void;
+  onOpenAuth?: () => void;
+  onRequestGps?: () => void;
+  onTogglePushAlerts?: () => Promise<void> | void;
+  onSaveOfferSubscription?: (args: {
+    city: CitySlug;
+    enabled: boolean;
+    notifyMode: "nearby_only" | "all_city";
+    radiusKm: number;
+    channelPush: boolean;
+    channelEmail: boolean;
+    areaLabel?: string;
+    coarseLat?: number;
+    coarseLng?: number;
+    clearLocation?: boolean;
+  }) => Promise<boolean | void>;
+  onCopyOfferCode?: (offer: VenueOwnerOffer) => void;
+  onLogOfferProgress?: (args: {
+    offerId: string;
+    mealsDelta?: number;
+    spendAmountAud?: number;
+    note?: string;
+    staffPin?: string;
+  }) => Promise<OfferLoyaltyProgress & { newlyUnlockedCount: number }>;
+  onRedeemOfferReward?: (args: {
+    offerId: string;
+    staffPin?: string;
+  }) => Promise<{
+    redeemed: boolean;
+    redemptionPassCode: string;
+    unlockedRewards: number;
+    redeemedCount: number;
+    redeemedAt: number;
+  }>;
   onSubmitClaim?: (claim: {
     venueId: string;
     ownerEmail: string;
     contactName: string;
     couponTitle: string;
     couponCode: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+    offerRadiusKm?: number;
   }) => Promise<boolean>;
+  onUpdateOwnerVenueDetails?: (args: {
+    claimId: string;
+    venueNotes?: string;
+    hoursOverride?: string;
+    bookingUrlOverride?: string;
+    instagramOverride?: string;
+  }) => Promise<void>;
+  onUpsertVenueOffer?: (args: {
+    claimId: string;
+    offerId?: string;
+    title: string;
+    description?: string;
+    couponCode: string;
+    badgeLabel?: string;
+    rewardType?: OfferRewardType;
+    discountPercent?: number;
+    discountAmountAud?: number;
+    freeItemName?: string;
+    qualifierType?: OfferQualifierType;
+    requiredMeals?: number;
+    requiredSpendAud?: number;
+    spendMode?: OfferSpendMode;
+    staffPinCode?: string;
+    clearStaffPin?: boolean;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+    active?: boolean;
+    expiresInDays?: number;
+  }) => Promise<{ offerId: string } | void>;
+  onToggleVenueOfferActive?: (args: {
+    offerId: string;
+    active: boolean;
+  }) => Promise<void>;
+  onDeleteVenueOffer?: (offerId: string) => Promise<void>;
+  onEstimateOfferReach?: (args: {
+    claimId: string;
+    radiusKm: number;
+    targetMode: "nearby" | "all";
+  }) => Promise<{
+    label: string;
+    exactCount: number | null;
+    hasPush: boolean;
+    hasEmail: boolean;
+  }>;
+  onBroadcastVenueOffer?: (offerId: string) => Promise<{
+    scheduled: boolean;
+    logId: string;
+  } | void>;
 }) {
   const cfg = CITY_CONFIGS[city];
   const dealVenues = venues.filter((v) => Boolean(v.deal));
-  const [venueId, setVenueId] = useState(venues[1]?.id || "single-o");
-  const [ownerEmail, setOwnerEmail] = useState("");
-  const [contactName, setContactName] = useState("");
-  const [couponTitle, setCouponTitle] = useState("");
-  const [couponCode, setCouponCode] = useState("NEURIPS26");
-  const [submitted, setSubmitted] = useState(false);
-  const [claimError, setClaimError] = useState<string | null>(null);
-  const [claiming, setClaiming] = useState(false);
   const [ftInput, setFtInput] = useState(referralOverrides.ft);
   const [ecInput, setEcInput] = useState(referralOverrides.ec);
   const [refSaved, setRefSaved] = useState(false);
+
+  const activeOrigin = radarCoords || userLocation || cfg.center;
+  const hasLiveGps = Boolean(radarCoords || userLocation);
 
   const ftHeader = getDealReferralUrl(
     "first_table",
@@ -445,35 +586,55 @@ export function DealsView({
     setTimeout(() => setRefSaved(false), 2500);
   };
 
-  const handleClaim = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setClaimError(null);
-    setSubmitted(false);
-    setClaiming(true);
-    try {
-      const ok = onSubmitClaim
-        ? await onSubmitClaim({
-            venueId,
-            ownerEmail,
-            contactName,
-            couponTitle,
-            couponCode
-          })
-        : true;
-      if (ok) {
-        setSubmitted(true);
-      }
-    } catch (err) {
-      setClaimError(
-        err instanceof Error ? err.message : "Could not submit claim right now."
-      );
-    } finally {
-      setClaiming(false);
+  const handleOpenVenueById = (venueId: string, offerId?: string) => {
+    if (onOpenOfferVenue) {
+      onOpenOfferVenue(venueId, offerId);
+      return;
     }
+    const found = venues.find((item) => item.id === venueId);
+    if (found) onOpenVenue(found);
+  };
+
+  const handleHostById = (venueId: string) => {
+    const found = venues.find((item) => item.id === venueId);
+    if (found) onHostAtVenue(found);
   };
 
   return (
     <div className="space-y-6">
+      <NearbyOffersBrowser
+        cityName={cfg.name}
+        hubShort={cfg.hubShort}
+        origin={activeOrigin}
+        hasLiveGps={hasLiveGps}
+        offers={offers}
+        loyaltyProgressByOffer={loyaltyProgressByOffer}
+        isSignedIn={isSignedIn}
+        isConvexLive={isConvexLive}
+        onOpenAuth={onOpenAuth}
+        onRequestGps={onRequestGps ?? (() => {})}
+        onCopyOfferCode={onCopyOfferCode ?? (() => {})}
+        onOpenVenueById={handleOpenVenueById}
+        onHostAtVenueId={handleHostById}
+        onLogOfferProgress={onLogOfferProgress}
+        onRedeemOfferReward={onRedeemOfferReward}
+      />
+
+      {onSaveOfferSubscription && (
+        <OfferAlertsSubscriberCard
+          city={city}
+          cityName={cfg.name}
+          subscription={offerSubscription}
+          userCoords={radarCoords || userLocation}
+          pushEnabled={pushEnabled}
+          isSignedIn={isSignedIn}
+          isConvexLive={isConvexLive}
+          onOpenAuth={onOpenAuth}
+          onTogglePushAlerts={onTogglePushAlerts}
+          onSaveSubscription={onSaveOfferSubscription}
+        />
+      )}
+
       <div className="rounded-2xl border-[1.5px] border-matcha bg-surface p-5 shadow-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-matcha">
@@ -627,104 +788,24 @@ export function DealsView({
         ))}
       </div>
 
-      <form
-        onSubmit={handleClaim}
-        className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4"
-      >
-        <div>
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-            For {cfg.name} Venues
-          </span>
-          <h3 className="font-display mt-1 text-lg font-bold text-ink">
-            Claim Your Restaurant &amp; Offer a NeurIPS Loyalty Coupon
-          </h3>
-          <p className="text-xs text-muted">
-            Own or manage a venue on the atlas? Claim your listing to post a conference-week perk (e.g. complimentary welcome drink or 15% off badge holders).
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">Venue</span>
-            <select
-              value={venueId}
-              onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-            >
-              {venues
-                .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.neighborhood})
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">Manager Name</span>
-            <input
-              type="text"
-              required
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
-              placeholder="Alex Chen"
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-            />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">Venue Work Email</span>
-            <input
-              type="email"
-              required
-              value={ownerEmail}
-              onChange={(e) => setOwnerEmail(e.target.value)}
-              placeholder="bookings@yourvenue.com.au"
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-            />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-semibold text-ink">Offer &amp; Coupon Code</span>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                required
-                value={couponTitle}
-                onChange={(e) => setCouponTitle(e.target.value)}
-                placeholder="Free pastry with batch brew"
-                className="flex-1 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
-              />
-              <input
-                type="text"
-                required
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value)}
-                className="w-28 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs font-mono uppercase"
-              />
-            </div>
-          </label>
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          {claimError ? (
-            <span className="text-xs font-medium text-closed">{claimError}</span>
-          ) : submitted ? (
-            <span className="text-xs font-semibold text-accent-ink">
-              Claim submitted for verification.
-            </span>
-          ) : (
-            <span className="text-[11px] text-muted">
-              Verified offers appear with a Loyalty Perk badge on the map.
-            </span>
-          )}
-          <button
-            type="submit"
-            disabled={claiming}
-            className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
-          >
-            {claiming ? "Submitting..." : "Submit Claim"}
-          </button>
-        </div>
-      </form>
+      <OwnerOffersStudio
+        city={city}
+        cityName={cfg.name}
+        venues={venues}
+        initialClaimVenueId={initialClaimVenueId}
+        myClaims={myClaims}
+        myOffers={myOffers}
+        isSignedIn={isSignedIn}
+        isConvexLive={isConvexLive}
+        onOpenAuth={onOpenAuth}
+        onSubmitClaim={onSubmitClaim ?? (async () => true)}
+        onUpdateOwnerVenueDetails={onUpdateOwnerVenueDetails}
+        onUpsertVenueOffer={onUpsertVenueOffer}
+        onToggleVenueOfferActive={onToggleVenueOfferActive}
+        onDeleteVenueOffer={onDeleteVenueOffer}
+        onEstimateOfferReach={onEstimateOfferReach}
+        onBroadcastVenueOffer={onBroadcastVenueOffer}
+      />
     </div>
   );
 }

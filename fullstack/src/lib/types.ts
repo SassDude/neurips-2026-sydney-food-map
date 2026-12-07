@@ -44,6 +44,136 @@ export interface SavedBookingItem {
   createdAt: number;
 }
 
+export type OfferRewardType =
+  | "percent_off"
+  | "amount_off"
+  | "free_item"
+  | "custom";
+export type OfferQualifierType = "instant" | "meal_count" | "spend_threshold";
+export type OfferSpendMode = "cumulative" | "single_visit";
+
+export interface OfferCouponConfigInput {
+  rewardType?: OfferRewardType;
+  discountPercent?: number;
+  discountAmountAud?: number;
+  freeItemName?: string;
+  qualifierType?: OfferQualifierType;
+  requiredMeals?: number;
+  requiredSpendAud?: number;
+  spendMode?: OfferSpendMode;
+}
+
+export interface OfferLoyaltyEntry {
+  loggedAt: number;
+  mealsDelta: number;
+  spendDeltaAud: number;
+  note?: string;
+  verifiedByStaff?: boolean;
+}
+
+export interface OfferLoyaltyProgress {
+  offerId: string;
+  venueId: string;
+  mealsLogged: number;
+  spendLoggedAud: number;
+  totalMealsAllTime: number;
+  totalSpendAllTimeAud: number;
+  unlockedRewards: number;
+  redeemedCount: number;
+  lastStampAt?: number;
+  lastRedeemedAt?: number;
+  recentEntries?: OfferLoyaltyEntry[];
+  updatedAt: number;
+}
+
+export interface VenueOwnerOffer {
+  id: string;
+  claimId?: string;
+  venueId: string;
+  city: CitySlug;
+  venueName: string;
+  neighborhood: string;
+  lat: number;
+  lng: number;
+  title: string;
+  description?: string;
+  couponCode: string;
+  badgeLabel?: string;
+  rewardType?: OfferRewardType;
+  discountPercent?: number;
+  discountAmountAud?: number;
+  freeItemName?: string;
+  qualifierType?: OfferQualifierType;
+  requiredMeals?: number;
+  requiredSpendAud?: number;
+  spendMode?: OfferSpendMode;
+  requiresStaffPin?: boolean;
+  staffPinCode?: string;
+  redemptionCount?: number;
+  radiusKm: number;
+  targetMode: "nearby" | "all";
+  active: boolean;
+  expiresAt?: number;
+  broadcastCount?: number;
+  lastBroadcastAt?: number;
+  lastBroadcastReach?: number;
+  redemptionClicks?: number;
+  createdAt: number;
+  isLocalPreview?: boolean;
+}
+
+export interface OwnerVenueUpdate {
+  venueId: string;
+  contactName?: string;
+  venueNotes?: string;
+  hoursOverride?: string;
+  bookingUrlOverride?: string;
+  instagramOverride?: string;
+  verifiedAt?: number;
+}
+
+export interface OwnerClaimSummary {
+  id: string;
+  venueId: string;
+  city: CitySlug;
+  venueName: string;
+  neighborhood: string;
+  contactName: string;
+  ownerEmail: string;
+  couponTitle: string;
+  couponCode: string;
+  rewardType?: OfferRewardType;
+  discountPercent?: number;
+  discountAmountAud?: number;
+  freeItemName?: string;
+  qualifierType?: OfferQualifierType;
+  requiredMeals?: number;
+  requiredSpendAud?: number;
+  spendMode?: OfferSpendMode;
+  venueNotes?: string;
+  hoursOverride?: string;
+  bookingUrlOverride?: string;
+  instagramOverride?: string;
+  offerRadiusKm: number;
+  status: "pending" | "verified" | "rejected";
+  verifiedAt?: number;
+  createdAt: number;
+}
+
+export interface OfferSubscriptionPrefs {
+  city: CitySlug;
+  enabled: boolean;
+  notifyMode: "nearby_only" | "all_city";
+  radiusKm: number;
+  channelPush: boolean;
+  channelEmail: boolean;
+  areaLabel?: string;
+  coarseLat?: number;
+  coarseLng?: number;
+  hasLocation?: boolean;
+  updatedAt?: number;
+}
+
 export interface VenueTikTokVideo {
   videoId: string;
   url: string;
@@ -247,6 +377,8 @@ export interface Venue {
   handles: Array<{ handle: string; url: string }>;
   creators: VenueCreator[];
   deal?: VenueDeal;
+  ownerOffers?: VenueOwnerOffer[];
+  ownerUpdate?: OwnerVenueUpdate;
   thumbnail?: string;
   photos: VenueFoodPhoto[];
   tiktok_videos: VenueTikTokVideo[];
@@ -281,6 +413,7 @@ export interface Venue {
 export interface MeetupItem {
   id: string;
   city?: CitySlug;
+  conference?: string;
   title: string;
   venueId?: string;
   venueName: string;
@@ -291,6 +424,8 @@ export interface MeetupItem {
   hostName: string;
   hostHandle?: string;
   hostSocials?: SocialLinks;
+  hostXHandle?: string;
+  tweetOptIn?: boolean;
   seatsTotal: number;
   rsvpCount: number;
   interestedCount: number;
@@ -355,6 +490,8 @@ export interface SocialLinks {
 export interface TableMatchProfile {
   id: string;
   city?: CitySlug;
+  conference?: string;
+  tweetOptIn?: boolean;
   displayName: string;
   handle: string;
   area: string;

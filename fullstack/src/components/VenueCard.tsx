@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types";
 import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
+import { formatOfferCardPill } from "@/lib/offers";
 import { CameraIcon, CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
 
@@ -61,6 +62,7 @@ export function VenueCard({
     venue.youtube_videos.length +
     venue.tiktok_videos.length +
     venue.instagram_reels.length;
+  const primaryOffer = venue.ownerOffers?.[0];
 
   const photoBadge = isClosedPerm ? (
     <span className="rounded-full bg-closed-soft border border-closed-border px-2 py-0.5 text-[10px] font-bold text-closed-ink">
@@ -69,6 +71,10 @@ export function VenueCard({
   ) : venue.deal ? (
     <span className="rounded-full bg-matcha-soft border-[1.5px] border-matcha px-2 py-0.5 text-[10px] font-bold text-matcha-ink">
       {venue.deal.badge}
+    </span>
+  ) : primaryOffer ? (
+    <span className="rounded-full bg-honey-soft border-[1.5px] border-honey px-2 py-0.5 text-[10px] font-bold text-honey-ink">
+      {formatOfferCardPill(primaryOffer)}
     </span>
   ) : venue.hot_30d ? (
     <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-white">
@@ -213,6 +219,18 @@ export function VenueCard({
           {typeof matchPercent === "number" && !isClosedPerm && (
             <span className="rounded-md bg-accent-soft border border-accent/30 px-1.5 py-0.5 font-bold text-accent-ink tabular">
               ✨ {matchPercent}% match
+            </span>
+          )}
+          {!isClosedPerm && primaryOffer && (
+            <span
+              title={primaryOffer.title}
+              className="rounded-md bg-honey-soft border border-honey-border px-1.5 py-0.5 font-bold text-honey-ink tabular"
+            >
+              🏷️{" "}
+              {primaryOffer.qualifierType === "meal_count" ||
+              primaryOffer.qualifierType === "spend_threshold"
+                ? formatOfferCardPill(primaryOffer)
+                : primaryOffer.couponCode}
             </span>
           )}
           {!isClosedPerm &&

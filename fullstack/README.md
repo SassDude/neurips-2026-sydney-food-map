@@ -34,6 +34,8 @@ npm run dev
    - `SITE_URL` (your Vercel domain)
    - `AUTH_GOOGLE_ID` & `AUTH_GOOGLE_SECRET` (optional; enables 1-tap Google Sign-In)
    - `GOOGLE_PLACES_API_KEY` (optional; activates the daily 5am AEDT open-status & review cron)
+   - `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET` or `X_OAUTH2_ACCESS_TOKEN` (optional; auto-posts opted-in `@wheresgoodfood` group-search tweets via X API v2)
+   - `GROUP_TWEET_NOTIFY_EMAIL` & `X_DAILY_POST_CAP` (optional; sends 1-click "Post on X" fallback drafts via Resend when X keys are unset/fail/hit the daily cap, default `15`/24h)
 3. In Vercel Environment Variables, add:
    - `NEXT_PUBLIC_CONVEX_URL` (your Convex production URL)
    - `NEXT_PUBLIC_CONVEX_SITE_URL` (optional Convex HTTP site URL)
