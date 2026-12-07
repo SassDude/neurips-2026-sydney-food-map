@@ -24,6 +24,7 @@ import type {
   ListExportStat,
   LiveWaitSummary,
   MeetupItem,
+  SavedBookingItem,
   SeatRsvpStatus,
   SnapshotItem,
   SocialLinks,
@@ -160,7 +161,11 @@ export interface ConvexRuntimeBridge {
   liveReviewStats: Record<string, VenueReviewStats>;
   liveVenueReviews: { venueId: string | null; items: UserVenueReview[] };
   liveIntents: VenueIntentItem[];
+  liveBookings: SavedBookingItem[];
+  bookingsLoaded: boolean;
   liveWaitByVenue: Record<string, LiveWaitSummary>;
+  onSaveBooking: (booking: SavedBookingItem) => Promise<void>;
+  onRemoveBooking: (bookingId: string) => Promise<void>;
   onSelectActiveVenue: (venueId: string | null) => void;
   onGenerateReviewPhotoUploadUrl: () => Promise<string>;
   onReportVenueWait: (venueId: string, waitTier: WaitTier) => Promise<void>;
@@ -638,6 +643,29 @@ function VenueIntentsProbe({
   return null;
 }
 
+function MyBookingsProbe({
+  authenticated,
+  onChange
+}: {
+  authenticated: boolean;
+  onChange: (items: SavedBookingItem[] | null) => void;
+}) {
+  const data = useQuery(
+    api.saved.listMyBookings,
+    authenticated ? {} : "skip"
+  );
+  useEffect(() => {
+    if (!authenticated) {
+      onChange(null);
+      return;
+    }
+    if (data !== undefined) {
+      onChange(data as SavedBookingItem[]);
+    }
+  }, [authenticated, data, onChange]);
+  return null;
+}
+
 function VenueWaitReportsProbe({
   onChange
 }: {
@@ -770,6 +798,9 @@ function ConvexConnectedShell(props: ShellProps) {
     items: UserVenueReview[];
   }>({ venueId: null, items: [] });
   const [liveIntents, setLiveIntents] = useState<VenueIntentItem[]>([]);
+  const [liveBookings, setLiveBookings] = useState<SavedBookingItem[] | null>(
+    null
+  );
   const [liveWaitByVenue, setLiveWaitByVenue] = useState<
     Record<string, LiveWaitSummary>
   >({});
@@ -813,6 +844,9 @@ function ConvexConnectedShell(props: ShellProps) {
   const resetLiveIntents = useCallback(() => {
     setLiveIntents([]);
   }, []);
+  const resetLiveBookings = useCallback(() => {
+    setLiveBookings(null);
+  }, []);
   const resetLiveWaitByVenue = useCallback(() => {
     setLiveWaitByVenue({});
   }, []);
@@ -853,6 +887,8 @@ function ConvexConnectedShell(props: ShellProps) {
   const liveCityVotes = useQuery(api.venues.listCityVotes);
 
   const toggleSaveMut = useMutation(api.saved.toggle);
+  const upsertBookingMut = useMutation(api.saved.upsertMyBooking);
+  const removeBookingMut = useMutation(api.saved.removeMyBooking);
   const upsertTriedMut = useMutation(api.social.upsertTried);
   const reportVenueWaitMut = useMutation(api.social.reportVenueWait);
   const generateUploadUrlMut = useMutation(
@@ -989,7 +1025,49 @@ function ConvexConnectedShell(props: ShellProps) {
     liveReviewStats,
     liveVenueReviews,
     liveIntents: effectiveAuthenticated ? liveIntents : [],
+    liveBookings: effectiveAuthenticated ? (liveBookings ?? []) : [],
+    bookingsLoaded:
+      !authLoading && (!effectiveAuthenticated || liveBookings !== null),
     liveWaitByVenue,
+    onSaveBooking: async (booking) => {
+      try {
+        await upsertBookingMut({
+          bookingKey: booking.id,
+          venueId: booking.venueId,
+          venueName: booking.venueName,
+          city: booking.city === "melbourne" ? "melbourne" : "sydney",
+          neighborhood: booking.neighborhood || "Sydney",
+          dateTimeLocal: booking.dateTimeLocal,
+          guests: booking.guests,
+          ...(booking.provider ? { provider: booking.provider } : {}),
+          ...(booking.bookingUrl ? { bookingUrl: booking.bookingUrl } : {}),
+          ...(booking.notes ? { notes: booking.notes } : {})
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (
+          msg.includes("Server Error") ||
+          msg.includes("Could not find public function")
+        ) {
+          return;
+        }
+        throw err;
+      }
+    },
+    onRemoveBooking: async (bookingId) => {
+      try {
+        await removeBookingMut({ bookingKey: bookingId });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (
+          msg.includes("Server Error") ||
+          msg.includes("Could not find public function")
+        ) {
+          return;
+        }
+        throw err;
+      }
+    },
     onSelectActiveVenue: handleSelectActiveVenue,
     onReportVenueWait: async (venueId, waitTier) => {
       try {
@@ -1538,6 +1616,15 @@ function ConvexConnectedShell(props: ShellProps) {
         <VenueIntentsProbe
           authenticated={effectiveAuthenticated}
           onChange={setLiveIntents}
+        />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="saved:listMyBookings"
+        onErrorReset={resetLiveBookings}
+      >
+        <MyBookingsProbe
+          authenticated={effectiveAuthenticated}
+          onChange={setLiveBookings}
         />
       </QueryErrorBoundary>
       <QueryErrorBoundary

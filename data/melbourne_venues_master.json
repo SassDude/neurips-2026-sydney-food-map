@@ -4031,7 +4031,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Bar%20Bambi%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJd5o3LLhD1moRqyrZNfl78F4"
+      "google_place_id": "ChIJd5o3LLhD1moRqyrZNfl78F4",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "barbambi",
+      "booking_url": "https://www.sevenrooms.com/reservations/barbambi",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/barbambi"
     },
     {
       "id": "street-taste-melbourne",
@@ -4235,7 +4241,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Myrtle%20Wine%20Bar%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJX36Kyv5D1moRDQ0CII3vxWM"
+      "google_place_id": "ChIJX36Kyv5D1moRDQ0CII3vxWM",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "myrtlewinebar",
+      "booking_url": "https://www.sevenrooms.com/reservations/myrtlewinebar",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/myrtlewinebar"
     },
     {
       "id": "claypots-barbarossa",
@@ -5399,7 +5411,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Poodle%20Bar%20%26%20Bistro%20Fitzroy%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJGwHXBBpD1moRvGYMHlad_CU"
+      "google_place_id": "ChIJGwHXBBpD1moRvGYMHlad_CU",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "poodlebarbistro",
+      "booking_url": "https://www.sevenrooms.com/reservations/poodlebarbistro",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/poodlebarbistro"
     },
     {
       "id": "hareruya-pantry",
@@ -7022,7 +7040,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Hanoi%20Hannah%20Prahran%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJ_TBkij9p1moRRG6O94pmAKQ"
+      "google_place_id": "ChIJ_TBkij9p1moRRG6O94pmAKQ",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "hanoihannahprahran",
+      "booking_url": "https://www.sevenrooms.com/reservations/hanoihannahprahran",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/hanoihannahprahran"
     },
     {
       "id": "wild-life-bakery",

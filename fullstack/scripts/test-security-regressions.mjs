@@ -70,6 +70,7 @@ import {
   recommendVenues
 } from "../src/lib/taste.ts";
 import {
+  BOOKING_MEAL_DURATION_MS,
   CHECKIN_FOLLOWUP_MIN_MS,
   dismissPrompt,
   EMPTY_VISIT_PROMPT_STORE,
@@ -79,6 +80,7 @@ import {
   GPS_DWELL_MIN_MS,
   INTENT_FOLLOWUP_MAX_MS,
   INTENT_FOLLOWUP_MIN_MS,
+  parseBookingDateTimeLocalMs,
   reconcileVisitPrompts,
   snoozePrompt,
   SNOOZE_DURATION_MS
@@ -182,6 +184,7 @@ import {
   MAX_REVIEW_PHOTO_BYTES,
   NEURIPS_RESEARCH_TRACKS,
   normalizeOtpCode,
+  parseCityLocalDateTimeMs,
   resolveResendFromAddress,
   sanitizeClientExportKey,
   sanitizeCommunitySourceUrl,
@@ -190,8 +193,10 @@ import {
   sanitizePasswordFlowParams,
   sanitizeProfileSocials,
   sanitizeSpotVoteNote,
+  selectDueBookingReminderWindow,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
+  validateBookingGuests,
   validateCustomPlaces,
   validateCompanions,
   validateDishes,
@@ -200,6 +205,7 @@ import {
   validateListAttachedVideos,
   validateListCity,
   validateListExportFormat,
+  validateOptionalHttpsBookingUrl,
   validatePushSubscription,
   validateResearchTrack,
   validateReviewPhotoMetadata,
@@ -6771,12 +6777,17 @@ test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-s
     path.join(fullstackDir, "src", "app", "api", "booking-slots", "route.ts"),
     "utf8"
   );
+  const availLibSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
   assert.match(slotsRoute, /export const runtime = "nodejs"/);
   assert.match(slotsRoute, /checkRateLimitDistributed\(/);
-  assert.match(slotsRoute, /readStreamTextBounded\(/);
   assert.match(slotsRoute, /loadMultiCityAtlasData\(/);
-  assert.match(slotsRoute, /redirect:\s*"error"/);
-  assert.match(slotsRoute, /"num_days",\s*"1"/);
+  assert.match(slotsRoute, /fetchVenueBookingSlots\(/);
+  assert.match(availLibSrc, /readStreamTextBounded\(/);
+  assert.match(availLibSrc, /redirect:\s*"error"/);
+  assert.match(availLibSrc, /"num_days",\s*"1"/);
 
   const referralsSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "lib", "referrals.ts"),
@@ -6969,4 +6980,117 @@ test("iOS Safari modal hit-testing, scroll lock, and safe z-index layering invar
   const venueSheetSrc = readComp("VenueSheet.tsx");
   assert.match(venueSheetSrc, /layer="sheet"/);
   assert.match(venueSheetSrc, /layer="lightbox"/);
+});
+
+test("Booking v2 security: Convex userBookings validation, auth-gating, post_booking prompts, tonight availability & SKILL parity", () => {
+  // 1. Booking time parsing & validation
+  const sydMs = parseCityLocalDateTimeMs("2026-12-08T19:00", "sydney");
+  assert.equal(new Date(sydMs).toISOString(), "2026-12-08T08:00:00.000Z");
+  assert.throws(() => parseCityLocalDateTimeMs("2026-02-30T19:00", "sydney"));
+  assert.throws(() => parseCityLocalDateTimeMs("2020-01-01T12:00", "sydney"));
+
+  assert.equal(validateBookingGuests(4), 4);
+  assert.throws(() => validateBookingGuests(0));
+  assert.throws(() => validateBookingGuests(21));
+  assert.throws(() => validateBookingGuests(2.5));
+
+  assert.equal(
+    validateOptionalHttpsBookingUrl("https://www.sevenrooms.com/reservations/xopp"),
+    "https://www.sevenrooms.com/reservations/xopp"
+  );
+  assert.throws(() => validateOptionalHttpsBookingUrl("http://sevenrooms.com/reservations/xopp"));
+  assert.throws(() => validateOptionalHttpsBookingUrl("javascript:alert(1)"));
+  assert.throws(() => validateOptionalHttpsBookingUrl("https://u:p@sevenrooms.com/x"));
+
+  // 2. Push reminder window selection & idempotency
+  const bookingStart = sydMs;
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 110 * 60_000),
+    "2h"
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 110 * 60_000, Date.now()),
+    null
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 25 * 60_000),
+    "30m"
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 25 * 60_000, Date.now(), Date.now()),
+    null
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 4 * 3_600_000),
+    null
+  );
+
+  // 3. Post-booking review prompt trigger fires after 90m meal ends and skips reviewed or future bookings
+  const baseStart = parseBookingDateTimeLocalMs("2026-12-08T19:00", "sydney");
+  assert.ok(baseStart !== null);
+  const venues = [
+    {
+      id: "xopp-darling-square",
+      name: "XOPP",
+      lat: -33.878,
+      lng: 151.202
+    }
+  ];
+  const tooEarly = reconcileVisitPrompts(EMPTY_VISIT_PROMPT_STORE, {
+    venues,
+    triedMap: {},
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + 30 * 60_000
+  });
+  assert.equal(tooEarly.prompts.length, 0);
+
+  const afterMeal = reconcileVisitPrompts(EMPTY_VISIT_PROMPT_STORE, {
+    venues,
+    triedMap: {},
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + BOOKING_MEAL_DURATION_MS + 10 * 60_000
+  });
+  assert.equal(afterMeal.prompts.length, 1);
+  assert.equal(afterMeal.prompts[0].trigger, "post_booking");
+  assert.equal(afterMeal.prompts[0].venueId, "xopp-darling-square");
+
+  const alreadyReviewed = reconcileVisitPrompts(afterMeal, {
+    venues,
+    triedMap: { "xopp-darling-square": { venueId: "xopp-darling-square", rating: 5, note: "Amazing", triedAtLabel: "Now" } },
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + BOOKING_MEAL_DURATION_MS + 15 * 60_000
+  });
+  assert.equal(alreadyReviewed.prompts.length, 0);
+
+  // 4. ConvexBridge booking query skip gating + availability SSRF/rate-limit guards + SKILL parity
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repoRoot = path.resolve(fullstackDir, "..");
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  assert.match(bridgeSrc, /useQuery\(\s*api\.saved\.listMyBookings,\s*authenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/);
+  assert.match(bridgeSrc, /liveBookings:\s*effectiveAuthenticated\s*\?\s*\(liveBookings\s*\?\?\s*\[\]\)\s*:\s*\[\]/);
+
+  const availRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "booking-availability", "route.ts"),
+    "utf8"
+  );
+  assert.match(availRoute, /export const runtime = "nodejs"/);
+  assert.match(availRoute, /checkRateLimitDistributed\(/);
+
+  const availLib = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
+  assert.match(availLib, /redirect:\s*"error"/);
+  assert.match(availLib, /readStreamTextBounded\(/);
+  assert.match(availLib, /MAX_BOOKING_SLOTS_RESPONSE_BYTES\s*=\s*786_432/);
+
+  const rootSkill = fs.readFileSync(path.join(repoRoot, "cli", "SKILL.md"), "utf8");
+  const publicSkill = fs.readFileSync(path.join(fullstackDir, "public", "skill.md"), "utf8");
+  assert.equal(rootSkill, publicSkill, "cli/SKILL.md and fullstack/public/skill.md must stay identical");
 });

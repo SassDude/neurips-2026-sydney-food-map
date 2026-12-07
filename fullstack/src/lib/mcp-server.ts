@@ -19,6 +19,10 @@ import {
   VenueQuerySchema,
   type PublicListInput
 } from "./agent-query";
+import {
+  fetchCityTonightAvailability,
+  fetchVenueBookingSlots
+} from "./booking-availability";
 import { SEED_PUBLIC_LISTS } from "./seed-lists";
 import type { MeetupItem, Venue } from "./types";
 
@@ -73,6 +77,23 @@ const GetListArgsSchema = z.object({
   id: z.string().trim().min(1).max(120)
 });
 
+const CheckBookingSlotsArgsSchema = z.object({
+  venueId: z.string().trim().min(1).max(120).optional(),
+  city: z.enum(["sydney", "melbourne"]).default("sydney"),
+  date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "date must use YYYY-MM-DD format")
+    .optional(),
+  time: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, "time must use HH:MM 24h format")
+    .optional(),
+  guests: z.number().int().min(1).max(12).default(2),
+  limit: z.number().int().min(1).max(30).default(15)
+});
+
 const MetaArgsSchema = z.object({});
 
 const READ_ONLY_ANNOTATIONS = {
@@ -125,6 +146,14 @@ const VENUE_FILTER_JSON_PROPERTIES = {
   hot: {
     type: "boolean",
     description: "If true, only return spots trending in the last 30 days."
+  },
+  bookable: {
+    type: "boolean",
+    description: "If true, only return spots accepting advance reservations."
+  },
+  inAppBookable: {
+    type: "boolean",
+    description: "If true, only return spots with live embedded SevenRooms/NowBookIt/OpenTable widgets."
   },
   tier: {
     type: "string",
@@ -391,6 +420,44 @@ export const MCP_TOOLS = [
       }
     },
     annotations: READ_ONLY_ANNOTATIONS
+  },
+  {
+    name: "check_booking_slots",
+    description:
+      "Check live SevenRooms reservation time slots for one venue across Sydney or Melbourne, or sweep all SevenRooms venues in a city to find restaurants with tables available tonight.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        venueId: {
+          type: "string",
+          description:
+            "Optional venue ID or name (e.g. 'bistecca', 'xopp-darling-square', 'embla'). Omit to sweep a whole city for open tables tonight."
+        },
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne"],
+          description:
+            "City for evening table sweep when venueId is omitted (default 'sydney')."
+        },
+        date: {
+          type: "string",
+          description: "Target date in YYYY-MM-DD format."
+        },
+        time: {
+          type: "string",
+          description: "Preferred seating time in HH:MM 24h format (e.g. '19:00')."
+        },
+        guests: {
+          type: "integer",
+          description: "Party size (1-12, default 2)."
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum open venues returned in city sweep mode (1-30, default 15)."
+        }
+      }
+    },
+    annotations: READ_ONLY_ANNOTATIONS
   }
 ] as const;
 
@@ -430,6 +497,7 @@ function buildGuideMarkdown(): string {
     `- **Dietary tags**: ${VALID_DIETARY_TAGS.join(", ")}`,
     `- **Mood presets**: ${VALID_MOODS.join(", ")}`,
     "- **Public Lists & Itineraries**: Call `list_public_lists`, `get_public_list`, or `plan_itinerary` (read `wheresgood://sydney/lists` for curated trails).",
+    "- **Bookings & Live Tables**: Filter with `bookable=true` or `inAppBookable=true`, and call `check_booking_slots` for live SevenRooms times or city-wide tables tonight.",
     "- **Always share links**: Include `url` (`https://wheresgood.food/?venue=<id>` or `?list=<id>`) plus `bookingUrl` or `googleMapsUrl`."
   ].join("\n");
 }
@@ -495,7 +563,11 @@ async function handleSingleRpcItem(
   item: unknown,
   getSnapshot: SnapshotProvider,
   headerVersion: SupportedMcpVersion,
-  now: Date
+  now: Date,
+  bookingOpts?: {
+    fetchImpl?: typeof fetch;
+    bypassBookingCache?: boolean;
+  }
 ): Promise<{
   response: JsonRpcResponse | null;
   negotiatedVersion?: SupportedMcpVersion;
@@ -559,7 +631,7 @@ async function handleSingleRpcItem(
           version: "1.0.0"
         },
         instructions:
-          "Read-only Sydney dining, bar, deal, and NeurIPS 2026 meetup guide around ICC Sydney. Use search_venues or pick_spot with openNow=true for live Australia/Sydney availability, and always share the returned wheresgood.food URL and map/booking link."
+          "Read-only Sydney dining, bar, deal, booking availability, and NeurIPS 2026 meetup guide around ICC Sydney & Melbourne. Use search_venues or pick_spot with openNow=true / bookable=true, check_booking_slots for live SevenRooms times or open tables tonight, and always share the returned wheresgood.food URL and map/booking link."
       })
     };
   }
@@ -904,6 +976,123 @@ async function handleSingleRpcItem(
       };
     }
 
+    if (toolName === "check_booking_slots") {
+      const parsed = CheckBookingSlotsArgsSchema.safeParse(rawArgs);
+      if (!parsed.success) {
+        return {
+          response: makeRpcError(
+            id,
+            -32602,
+            `Invalid arguments for check_booking_slots: ${parsed.error.issues.map((i) => i.message).join("; ")}`
+          )
+        };
+      }
+      const snapshot = await getSnapshot();
+      const allDining = [
+        ...snapshot.venues,
+        ...(snapshot.melbourneVenues ?? [])
+      ].filter((v) => v.tier !== "hq" && v.tier !== "precinct");
+
+      if (parsed.data.venueId) {
+        const detail = getVenueDetail(allDining, parsed.data.venueId, now);
+        if (!detail.found) {
+          return {
+            response: makeRpcSuccess(
+              id,
+              makeToolResult(
+                { error: "Venue not found", suggestions: detail.suggestions },
+                headerVersion,
+                true
+              )
+            )
+          };
+        }
+        const matched = allDining.find((v) => v.id === detail.venue.id);
+        if (!matched) {
+          return {
+            response: makeRpcSuccess(
+              id,
+              makeToolResult({ error: "Venue not found" }, headerVersion, true)
+            )
+          };
+        }
+
+        const booking = await fetchVenueBookingSlots(matched, {
+          date: parsed.data.date,
+          time: parsed.data.time,
+          guests: parsed.data.guests,
+          now,
+          fetchImpl: bookingOpts?.fetchImpl,
+          bypassCache: bookingOpts?.bypassBookingCache
+        });
+
+        return {
+          response: makeRpcSuccess(
+            id,
+            makeToolResult(
+              {
+                meta: {
+                  lastSyncedLabel: snapshot.lastSyncedLabel,
+                  liveOverlay: snapshot.liveOverlay
+                },
+                venue: {
+                  id: matched.id,
+                  name: matched.name,
+                  city:
+                    matched.city === "melbourne" ? "melbourne" : "sydney",
+                  cuisine: matched.cuisine,
+                  neighborhood: matched.neighborhood,
+                  url: `https://wheresgood.food/?venue=${encodeURIComponent(matched.id)}`
+                },
+                booking
+              },
+              headerVersion
+            )
+          )
+        };
+      }
+
+      const city = parsed.data.city;
+      const cityVenues =
+        city === "melbourne"
+          ? (snapshot.melbourneVenues ?? [])
+          : snapshot.venues;
+      const batch = await fetchCityTonightAvailability(cityVenues, city, {
+        date: parsed.data.date,
+        time: parsed.data.time,
+        guests: parsed.data.guests,
+        now,
+        fetchImpl: bookingOpts?.fetchImpl,
+        bypassCache: bookingOpts?.bypassBookingCache
+      });
+      const sliced = batch.venues.slice(0, parsed.data.limit);
+
+      return {
+        response: makeRpcSuccess(
+          id,
+          makeToolResult(
+            {
+              meta: {
+                city: batch.city,
+                date: batch.date,
+                time: batch.time,
+                guests: batch.guests,
+                checkedCount: batch.checkedCount,
+                availableCount: batch.availableCount,
+                returned: sliced.length,
+                fetchedAt: batch.fetchedAt,
+                cached: batch.cached,
+                lastSyncedLabel: snapshot.lastSyncedLabel,
+                liveOverlay: snapshot.liveOverlay
+              },
+              venues: sliced
+            },
+            headerVersion
+          )
+        )
+      };
+    }
+
     return {
       response: makeRpcError(id, -32602, `Unknown tool "${toolName}".`)
     };
@@ -996,6 +1185,8 @@ export async function handleMcpPayload(
   options?: {
     protocolVersionHeader?: string | null;
     now?: Date;
+    fetchImpl?: typeof fetch;
+    bypassBookingCache?: boolean;
   }
 ): Promise<{
   status: 200 | 202;
@@ -1004,6 +1195,10 @@ export async function handleMcpPayload(
 }> {
   const headerVersion = negotiateMcpProtocolVersion(options?.protocolVersionHeader);
   const now = options?.now ?? new Date();
+  const bookingOpts = {
+    fetchImpl: options?.fetchImpl,
+    bypassBookingCache: options?.bypassBookingCache
+  };
 
   if (Array.isArray(payload)) {
     if (payload.length === 0 || payload.length > MAX_MCP_BATCH_SIZE) {
@@ -1021,7 +1216,13 @@ export async function handleMcpPayload(
     const responses: JsonRpcResponse[] = [];
     let effectiveVersion: SupportedMcpVersion = headerVersion;
     for (const item of payload) {
-      const out = await handleSingleRpcItem(item, getSnapshot, effectiveVersion, now);
+      const out = await handleSingleRpcItem(
+        item,
+        getSnapshot,
+        effectiveVersion,
+        now,
+        bookingOpts
+      );
       if (out.negotiatedVersion) effectiveVersion = out.negotiatedVersion;
       if (out.response) responses.push(out.response);
     }
@@ -1040,7 +1241,13 @@ export async function handleMcpPayload(
     };
   }
 
-  const out = await handleSingleRpcItem(payload, getSnapshot, headerVersion, now);
+  const out = await handleSingleRpcItem(
+    payload,
+    getSnapshot,
+    headerVersion,
+    now,
+    bookingOpts
+  );
   const effectiveVersion = out.negotiatedVersion ?? headerVersion;
   if (!out.response) {
     return {
