@@ -21,6 +21,10 @@ interface CommandFilterBarProps {
   compact?: boolean;
   tablesTonightLoading?: boolean;
   tablesTonightCount?: number | null;
+  tablesTonightGuests?: 2 | 4 | 6;
+  onChangeTablesTonightGuests?: (guests: 2 | 4 | 6) => void;
+  tablesTonightDay?: "tonight" | "tomorrow";
+  onChangeTablesTonightDay?: (day: "tonight" | "tomorrow") => void;
 }
 
 const DIETARY_OPTIONS = [
@@ -53,7 +57,11 @@ export function CommandFilterBar({
   onOpenCommandPalette,
   compact = false,
   tablesTonightLoading = false,
-  tablesTonightCount = null
+  tablesTonightCount = null,
+  tablesTonightGuests = 2,
+  onChangeTablesTonightGuests,
+  tablesTonightDay = "tonight",
+  onChangeTablesTonightDay
 }: CommandFilterBarProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -117,14 +125,15 @@ export function CommandFilterBar({
       triedOnly: false
     });
 
+  const tonightDayLabel = tablesTonightDay === "tomorrow" ? "Tomorrow" : "Tonight";
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
   if (filters.tablesTonightOnly) {
     activeChips.push({
       key: "tonight",
       label:
         typeof tablesTonightCount === "number"
-          ? `Tables Tonight (${tablesTonightCount})`
-          : "Tables Tonight",
+          ? `Tables ${tonightDayLabel} · ${tablesTonightGuests}p (${tablesTonightCount})`
+          : `Tables ${tonightDayLabel} · ${tablesTonightGuests}p`,
       clear: () => update({ tablesTonightOnly: false })
     });
   }
@@ -316,8 +325,10 @@ export function CommandFilterBar({
               >
                 <span>
                   {tablesTonightLoading && filters.tablesTonightOnly
-                    ? "Checking Tonight..."
-                    : "Tables Tonight"}
+                    ? `Checking ${tonightDayLabel}...`
+                    : filters.tablesTonightOnly
+                      ? `Tables ${tonightDayLabel}`
+                      : "Tables Tonight"}
                 </span>
                 {filters.tablesTonightOnly &&
                   typeof tablesTonightCount === "number" && (
@@ -452,8 +463,10 @@ export function CommandFilterBar({
               />
               <span>
                 {tablesTonightLoading && filters.tablesTonightOnly
-                  ? "Checking Tonight..."
-                  : "Tables Tonight"}
+                  ? `Checking ${tonightDayLabel}...`
+                  : filters.tablesTonightOnly
+                    ? `Tables ${tonightDayLabel}`
+                    : "Tables Tonight"}
               </span>
               {typeof tablesTonightCount === "number" && (
                 <span
@@ -703,6 +716,76 @@ export function CommandFilterBar({
             </div>
           )}
         </div>
+
+        {/* Shared Tables Tonight Party Size & Day Selector */}
+        {filters.tablesTonightOnly && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-matcha-border bg-matcha-soft/65 px-3 py-2 text-xs">
+            <div
+              className="inline-flex items-center gap-1"
+              role="group"
+              aria-label="Reservation evening"
+            >
+              <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink mr-1">
+                When:
+              </span>
+              {(["tonight", "tomorrow"] as const).map((dayOpt) => {
+                const active = tablesTonightDay === dayOpt;
+                const label = dayOpt === "tonight" ? "Tonight" : "Tomorrow";
+                return (
+                  <button
+                    key={dayOpt}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeTablesTonightDay?.(dayOpt)}
+                    className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                      active
+                        ? "bg-matcha text-white border-matcha"
+                        : "bg-surface text-matcha-ink border-matcha-border hover:border-matcha"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              className="inline-flex items-center gap-1"
+              role="group"
+              aria-label="Party size"
+            >
+              <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink mr-1">
+                Party:
+              </span>
+              {([2, 4, 6] as const).map((g) => {
+                const active = tablesTonightGuests === g;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeTablesTonightGuests?.(g)}
+                    className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border tabular transition ${
+                      active
+                        ? "bg-ink text-white border-ink"
+                        : "bg-surface text-ink border-line hover:border-ink"
+                    }`}
+                  >
+                    {g}p
+                  </button>
+                );
+              })}
+            </div>
+
+            <span className="ml-auto font-mono text-[10.5px] font-semibold text-matcha-ink tabular">
+              {tablesTonightLoading
+                ? `Checking ${tablesTonightGuests}p openings...`
+                : typeof tablesTonightCount === "number"
+                  ? `${tablesTonightCount} ${cityName} venues open for ${tablesTonightGuests}p`
+                  : `Showing ${tablesTonightGuests}p availability`}
+            </span>
+          </div>
+        )}
 
         {/* Shared Horizontal Cuisine Strip */}
         <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar overscroll-x-contain">

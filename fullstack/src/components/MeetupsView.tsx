@@ -6,6 +6,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type {
+  BookingTimeSlot,
   MeetupAttendeeRow,
   MeetupChatMessage,
   MeetupItem,
@@ -564,6 +565,89 @@ export function MeetupsView({
     [diningVenues, venueId]
   );
 
+  const [composerSlots, setComposerSlots] = useState<{
+    status: "idle" | "loading" | "ready" | "error";
+    slots: BookingTimeSlot[];
+    date: string;
+    guests: number;
+  }>({ status: "idle", slots: [], date: "2026-12-08", guests: 4 });
+
+  const [rawComposerDate = "", rawComposerTime = ""] = dateTime.split("T");
+  const composerDate = /^\d{4}-\d{2}-\d{2}$/.test(rawComposerDate)
+    ? rawComposerDate
+    : "2026-12-08";
+  const composerTime = /^\d{2}:\d{2}/.test(rawComposerTime)
+    ? rawComposerTime.slice(0, 5)
+    : "19:00";
+  const composerGuests = Math.max(
+    1,
+    Math.min(12, Number.isFinite(seats) ? Math.round(seats) : 4)
+  );
+  const supportsLiveSevenRooms = Boolean(
+    selectedVenueObj &&
+      selectedVenueObj.booking_mode === "embedded" &&
+      selectedVenueObj.booking_embed_type === "sevenrooms"
+  );
+
+  useEffect(() => {
+    if (!showComposer || !selectedVenueObj || !supportsLiveSevenRooms) {
+      setComposerSlots((prev) =>
+        prev.status === "idle" && prev.slots.length === 0
+          ? prev
+          : { status: "idle", slots: [], date: composerDate, guests: composerGuests }
+      );
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setComposerSlots((prev) => ({
+        ...prev,
+        status: "loading",
+        date: composerDate,
+        guests: composerGuests
+      }));
+      fetch(
+        `/api/booking-slots?venueId=${encodeURIComponent(selectedVenueObj.id)}&date=${encodeURIComponent(composerDate)}&time=${encodeURIComponent(composerTime)}&guests=${composerGuests}`,
+        { signal: controller.signal }
+      )
+        .then((res) =>
+          res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))
+        )
+        .then((data: { slots?: BookingTimeSlot[]; date?: string; guests?: number }) => {
+          if (controller.signal.aborted) return;
+          setComposerSlots({
+            status: "ready",
+            slots: Array.isArray(data?.slots) ? data.slots : [],
+            date: typeof data?.date === "string" ? data.date : composerDate,
+            guests:
+              typeof data?.guests === "number" ? data.guests : composerGuests
+          });
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setComposerSlots({
+            status: "error",
+            slots: [],
+            date: composerDate,
+            guests: composerGuests
+          });
+        });
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    showComposer,
+    selectedVenueObj,
+    supportsLiveSevenRooms,
+    composerDate,
+    composerTime,
+    composerGuests
+  ]);
+
   const visibleMeetups = meetups.filter((m) => {
     if (filterKind === "official") return m.isOfficialSideEvent;
     if (filterKind === "tables") return !m.isOfficialSideEvent;
@@ -1083,6 +1167,55 @@ export function MeetupsView({
               </select>
             </label>
           </div>
+
+          {supportsLiveSevenRooms && selectedVenueObj && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft/55 px-3 py-2.5 text-xs space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                  {composerSlots.status === "loading"
+                    ? `Checking live ${composerGuests}p tables at ${selectedVenueObj.name}...`
+                    : `Live ${composerGuests}p SevenRooms slots (${composerSlots.date})`}
+                </span>
+                <span className="text-[11px] text-muted">
+                  Tap a verified time to snap your table schedule
+                </span>
+              </div>
+              {composerSlots.status === "ready" && composerSlots.slots.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {composerSlots.slots.slice(0, 6).map((slot) => {
+                    const targetDt = `${composerSlots.date}T${slot.time24}`;
+                    const selected = dateTime === targetDt;
+                    return (
+                      <button
+                        key={slot.time24}
+                        type="button"
+                        onClick={() => setDateTime(targetDt)}
+                        aria-pressed={selected}
+                        className={`btn-press rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold tabular transition ${
+                          selected
+                            ? "bg-matcha text-white border-matcha"
+                            : "bg-surface text-matcha-ink border-matcha-border hover:bg-matcha hover:text-white"
+                        }`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {composerSlots.status === "ready" && composerSlots.slots.length === 0 && (
+                <p className="text-[11px] text-muted">
+                  No open {composerGuests}p tables near {composerTime} on{" "}
+                  {composerSlots.date} — try adjusting seat count or time.
+                </p>
+              )}
+              {composerSlots.status === "error" && (
+                <p className="text-[11px] text-muted">
+                  Live SevenRooms check unavailable right now — you can still pick any time above.
+                </p>
+              )}
+            </div>
+          )}
 
           <label className="block space-y-1 text-xs">
             <span className="font-semibold text-ink">Table Vibe / Notes</span>

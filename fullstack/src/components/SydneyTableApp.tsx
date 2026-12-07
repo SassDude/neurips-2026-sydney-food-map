@@ -412,6 +412,23 @@ function customPlaceToVenue(
     }
   };
 }
+function resolveCityBookingDateIso(
+  city: CitySlug,
+  day: "tonight" | "tomorrow"
+): string {
+  const target = new Date(Date.now() + (day === "tomorrow" ? 86_400_000 : 0));
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: CITY_CONFIGS[city].timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(target);
+  } catch {
+    return target.toISOString().slice(0, 10);
+  }
+}
+
 const MOODS: Array<{ id: RouletteMood; label: string }> = [
   { id: "open_close", label: "Open & Close" },
   { id: "coffee", label: "Coffee & Pastry" },
@@ -859,19 +876,26 @@ export function SydneyTableApp({
     null
   );
   const [savedBookings, setSavedBookings] = useState<SavedBookingItem[]>([]);
+  const [tablesTonightGuests, setTablesTonightGuests] = useState<2 | 4 | 6>(2);
+  const [tablesTonightDay, setTablesTonightDay] = useState<
+    "tonight" | "tomorrow"
+  >("tonight");
   const [tonightAvailabilityByCity, setTonightAvailabilityByCity] = useState<
-    Partial<
-      Record<
-        CitySlug,
-        {
-          availableIds: Set<string>;
-          slotsByVenueId: Record<string, BookingTimeSlot[]>;
-          availableCount: number;
-          fetchedAtMs: number;
-        }
-      >
+    Record<
+      string,
+      {
+        availableIds: Set<string>;
+        slotsByVenueId: Record<string, BookingTimeSlot[]>;
+        availableCount: number;
+        date: string;
+        fetchedAtMs: number;
+      }
     >
   >({});
+  const activeTonightKey = `${activeCity}|${tablesTonightDay}|${tablesTonightGuests}`;
+  const activeTonightAvail = tonightAvailabilityByCity[activeTonightKey];
+  const tonightSlotDayLabel =
+    tablesTonightDay === "tomorrow" ? "Tomorrow" : "Tonight";
   const [tonightLoading, setTonightLoading] = useState(false);
   const [bookingTarget, setBookingTarget] = useState<{
     venue: Venue;
@@ -2313,21 +2337,31 @@ export function SydneyTableApp({
 
   useEffect(() => {
     if (!filters.tablesTonightOnly) return;
-    const cached = tonightAvailabilityByCity[activeCity];
-    if (cached && Date.now() - cached.fetchedAtMs < 10 * 60_000) {
+    const targetDate = resolveCityBookingDateIso(activeCity, tablesTonightDay);
+    const cacheKey = `${activeCity}|${tablesTonightDay}|${tablesTonightGuests}`;
+    const cached = tonightAvailabilityByCity[cacheKey];
+    if (
+      cached &&
+      cached.date === targetDate &&
+      Date.now() - cached.fetchedAtMs < 10 * 60_000
+    ) {
       return;
     }
     const controller = new AbortController();
     setTonightLoading(true);
-    fetch(`/api/booking-availability?city=${encodeURIComponent(activeCity)}`, {
-      signal: controller.signal
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    fetch(
+      `/api/booking-availability?city=${encodeURIComponent(activeCity)}&date=${encodeURIComponent(targetDate)}&guests=${tablesTonightGuests}`,
+      { signal: controller.signal }
+    )
+      .then((res) =>
+        res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))
+      )
       .then(
         (data: {
           availableVenueIds?: string[];
           slotsByVenueId?: Record<string, BookingTimeSlot[]>;
           availableCount?: number;
+          date?: string;
         }) => {
           if (controller.signal.aborted) return;
           const availableIds = new Set(
@@ -2339,10 +2373,11 @@ export function SydneyTableApp({
               : {};
           setTonightAvailabilityByCity((prev) => ({
             ...prev,
-            [activeCity]: {
+            [cacheKey]: {
               availableIds,
               slotsByVenueId,
               availableCount: availableIds.size,
+              date: typeof data?.date === "string" ? data.date : targetDate,
               fetchedAtMs: Date.now()
             }
           }));
@@ -2357,7 +2392,32 @@ export function SydneyTableApp({
         }
       });
     return () => controller.abort();
-  }, [filters.tablesTonightOnly, activeCity, tonightAvailabilityByCity]);
+  }, [
+    filters.tablesTonightOnly,
+    activeCity,
+    tablesTonightDay,
+    tablesTonightGuests,
+    tonightAvailabilityByCity
+  ]);
+
+  const handleBookTonightSlot = useCallback(
+    (venue: Venue, time24: string) => {
+      const targetDate =
+        activeTonightAvail?.date ||
+        resolveCityBookingDateIso(activeCity, tablesTonightDay);
+      setBookingTarget({
+        venue,
+        dateTimeLocal: `${targetDate}T${time24}`,
+        guests: tablesTonightGuests
+      });
+    },
+    [
+      activeTonightAvail?.date,
+      activeCity,
+      tablesTonightDay,
+      tablesTonightGuests
+    ]
+  );
 
   const handleShareBookingAsGroupTable = useCallback(
     (preset: HostTablePreset) => {
@@ -3560,9 +3620,8 @@ export function SydneyTableApp({
         return false;
       }
       if (filters.tablesTonightOnly) {
-        const live = tonightAvailabilityByCity[activeCity];
-        if (live) {
-          if (!live.availableIds.has(v.id)) return false;
+        if (activeTonightAvail) {
+          if (!activeTonightAvail.availableIds.has(v.id)) return false;
         } else if (
           v.business_status === "CLOSED_PERMANENTLY" ||
           v.booking_mode !== "embedded" ||
@@ -3602,8 +3661,7 @@ export function SydneyTableApp({
     tab,
     distanceOrigin,
     reviewStatsByVenue,
-    tonightAvailabilityByCity,
-    activeCity
+    activeTonightAvail
   ]);
 
   const selectedVenue = useMemo(
@@ -5409,9 +5467,11 @@ export function SydneyTableApp({
             }}
             compact={tab === "map"}
             tablesTonightLoading={tonightLoading}
-            tablesTonightCount={
-              tonightAvailabilityByCity[activeCity]?.availableCount ?? null
-            }
+            tablesTonightCount={activeTonightAvail?.availableCount ?? null}
+            tablesTonightGuests={tablesTonightGuests}
+            onChangeTablesTonightGuests={setTablesTonightGuests}
+            tablesTonightDay={tablesTonightDay}
+            onChangeTablesTonightDay={setTablesTonightDay}
           />
         )}
 
@@ -5793,6 +5853,13 @@ export function SydneyTableApp({
                   }}
                   userLocation={userLocation}
                   maxDistanceKm={filters.maxDistanceKm}
+                  tonightAvailableIds={
+                    filters.tablesTonightOnly
+                      ? activeTonightAvail?.availableIds
+                      : undefined
+                  }
+                  tablesTonightActive={filters.tablesTonightOnly}
+                  tablesTonightDayLabel={tonightSlotDayLabel}
                 />
               </div>
             </div>
@@ -6072,10 +6139,9 @@ export function SydneyTableApp({
                         reviewStats={reviewStatsByVenue[rec.venue.id]}
                         liveWaitBadge={liveWaitByVenue[rec.venue.id]}
                         tonightSlots={
-                          tonightAvailabilityByCity[activeCity]?.slotsByVenueId[
-                            rec.venue.id
-                          ]
+                          activeTonightAvail?.slotsByVenueId[rec.venue.id]
                         }
+                        tonightSlotDayLabel={tonightSlotDayLabel}
                         matchPercent={
                           tasteProfile.signalCount > 0 ? rec.matchPercent : undefined
                         }
@@ -6083,6 +6149,7 @@ export function SydneyTableApp({
                         onToggleSave={toggleSave}
                         onToggleTried={quickToggleTried}
                         onDislike={handleDislikeVenue}
+                        onBookSlot={handleBookTonightSlot}
                         onOpen={(item) => setSelectedVenueId(item.id)}
                         distanceLabel={getDistanceLabel(rec.venue)}
                       />
@@ -6152,11 +6219,13 @@ export function SydneyTableApp({
                           reviewStats={reviewStatsByVenue[v.id]}
                           liveWaitBadge={liveWaitByVenue[v.id]}
                           tonightSlots={
-                            tonightAvailabilityByCity[activeCity]?.slotsByVenueId[v.id]
+                            activeTonightAvail?.slotsByVenueId[v.id]
                           }
+                          tonightSlotDayLabel={tonightSlotDayLabel}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onHostTable={handleInstaHost}
+                          onBookSlot={handleBookTonightSlot}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(v)}
                         />
@@ -6239,14 +6308,12 @@ export function SydneyTableApp({
                         tried={Boolean(triedMap[v.id])}
                         reviewStats={reviewStatsByVenue[v.id]}
                         liveWaitBadge={liveWaitByVenue[v.id]}
-                        tonightSlots={
-                          tonightAvailabilityByCity[activeCity]?.slotsByVenueId[
-                            v.id
-                          ]
-                        }
+                        tonightSlots={activeTonightAvail?.slotsByVenueId[v.id]}
+                        tonightSlotDayLabel={tonightSlotDayLabel}
                         onToggleSave={toggleSave}
                         onToggleTried={quickToggleTried}
                         onHostTable={handleInstaHost}
+                        onBookSlot={handleBookTonightSlot}
                         onOpen={(item) => setSelectedVenueId(item.id)}
                         distanceLabel={getDistanceLabel(v)}
                       />
@@ -6285,15 +6352,15 @@ export function SydneyTableApp({
                           reviewStats={reviewStatsByVenue[rec.venue.id]}
                           liveWaitBadge={liveWaitByVenue[rec.venue.id]}
                           tonightSlots={
-                            tonightAvailabilityByCity[activeCity]?.slotsByVenueId[
-                              rec.venue.id
-                            ]
+                            activeTonightAvail?.slotsByVenueId[rec.venue.id]
                           }
+                          tonightSlotDayLabel={tonightSlotDayLabel}
                           matchPercent={rec.matchPercent}
                           matchReason={rec.reasons.join(" · ")}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onDislike={handleDislikeVenue}
+                          onBookSlot={handleBookTonightSlot}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(rec.venue)}
                         />
@@ -6326,11 +6393,13 @@ export function SydneyTableApp({
                           reviewStats={reviewStatsByVenue[v.id]}
                           liveWaitBadge={liveWaitByVenue[v.id]}
                           tonightSlots={
-                            tonightAvailabilityByCity[activeCity]?.slotsByVenueId[v.id]
+                            activeTonightAvail?.slotsByVenueId[v.id]
                           }
+                          tonightSlotDayLabel={tonightSlotDayLabel}
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onHostTable={handleInstaHost}
+                          onBookSlot={handleBookTonightSlot}
                           onOpen={(item) => setSelectedVenueId(item.id)}
                           distanceLabel={getDistanceLabel(v)}
                         />
@@ -6371,6 +6440,13 @@ export function SydneyTableApp({
             }}
             userLocation={userLocation}
             maxDistanceKm={filters.maxDistanceKm}
+            tonightAvailableIds={
+              filters.tablesTonightOnly
+                ? activeTonightAvail?.availableIds
+                : undefined
+            }
+            tablesTonightActive={filters.tablesTonightOnly}
+            tablesTonightDayLabel={tonightSlotDayLabel}
             fullHeight
           />
         )}

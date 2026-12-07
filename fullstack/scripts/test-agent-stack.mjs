@@ -1390,3 +1390,143 @@ test("booking metadata filters (bookable/inAppBookable) and check_booking_slots 
   assert.match(availSrc, /batchTimeoutMs\?: number/);
   assert.match(availSrc, /snapTimeToHalfHour\(normalizedTime\)/);
 });
+
+test("Melbourne parity works across agent-query, MCP tools, and /api/v1/* routes", async () => {
+  const melbVenues = [
+    makeVenue({
+      id: "lune-fitzroy",
+      name: "Lune Croissanterie",
+      city: "melbourne",
+      cuisine: "Bakery & Croissants",
+      neighborhood: "Fitzroy",
+      address: "119 Rose St, Fitzroy VIC 3065",
+      lat: -37.79808,
+      lng: 144.97932,
+      walk_min: 18,
+      dist_km: 1.5
+    }),
+    makeVenue({
+      id: "cumulus-inc",
+      name: "Cumulus Inc.",
+      city: "melbourne",
+      cuisine: "Modern Australian",
+      neighborhood: "Flinders Lane",
+      address: "45 Flinders Ln, Melbourne VIC 3000",
+      lat: -37.8148,
+      lng: 144.9733,
+      walk_min: 5,
+      dist_km: 0.4,
+      dietary_tags: ["groups_6_plus"]
+    })
+  ];
+  const sydVenues = [
+    makeVenue({
+      id: "bistecca",
+      name: "Bistecca",
+      city: "sydney",
+      neighborhood: "Sydney CBD",
+      lat: -33.86415,
+      lng: 151.2078
+    })
+  ];
+
+  // queryVenues defaults origin to Melbourne CBD and accepts Melbourne landmarks
+  const qMelb = agentQuery.queryVenues(melbVenues, {
+    city: "melbourne",
+    near: "fitzroy",
+    sort: "distance"
+  });
+  assert.equal(qMelb.ok, true);
+  assert.equal(qMelb.data.meta.city, "melbourne");
+  assert.equal(qMelb.data.meta.origin.label, "Fitzroy");
+  assert.equal(qMelb.data.venues[0].id, "lune-fitzroy");
+  assert.equal(qMelb.data.venues[0].city, "melbourne");
+  assert.match(qMelb.data.venues[0].url, /\/melbourne\?venue=lune-fitzroy/);
+
+  // Rejects Sydney coordinates when city=melbourne
+  const badBounds = agentQuery.queryVenues(melbVenues, {
+    city: "melbourne",
+    lat: -33.8752,
+    lng: 151.1997
+  });
+  assert.equal(badBounds.ok, false);
+  assert.match(badBounds.error, /Greater Melbourne/);
+
+  // pickVenues & getVenueDetail work seamlessly for Melbourne
+  const picked = agentQuery.pickVenues(melbVenues, {
+    city: "melbourne",
+    near: "flinders-lane",
+    groupSize: 6,
+    count: 2
+  });
+  assert.equal(picked.ok, true);
+  assert.equal(picked.data.meta.city, "melbourne");
+  assert.equal(picked.data.picks[0].id, "cumulus-inc");
+
+  const detail = agentQuery.getVenueDetail(
+    [...sydVenues, ...melbVenues],
+    "lune-fitzroy"
+  );
+  assert.equal(detail.found, true);
+  assert.equal(detail.meta.city, "melbourne");
+  assert.equal(detail.venue.originLabel, "Melbourne CBD");
+
+  // getAtlasMeta supports city="melbourne"
+  const melbMeta = agentQuery.getAtlasMeta(melbVenues, [], "Dec 7, 2026", false, new Date(), {
+    publicListsCount: 4,
+    city: "melbourne"
+  });
+  assert.equal(melbMeta.citySlug, "melbourne");
+  assert.equal(melbMeta.city, "Melbourne, Australia");
+  assert.ok(melbMeta.facets.landmarks.some((l) => l.key === "flinders-lane"));
+
+  // Remote MCP tools honor city: "melbourne" without breaking 9-tool list
+  const snap = async () => ({
+    venues: sydVenues,
+    melbourneVenues: melbVenues,
+    meetups: [],
+    publicLists: [],
+    lastSyncedLabel: "Dec 7, 2026",
+    liveOverlay: false
+  });
+  const mcpSearch = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 301,
+      method: "tools/call",
+      params: {
+        name: "search_venues",
+        arguments: { city: "melbourne", near: "fitzroy", sort: "distance" }
+      }
+    },
+    snap
+  );
+  const parsedSearch = JSON.parse(mcpSearch.body.result.content[0].text);
+  assert.equal(parsedSearch.meta.city, "melbourne");
+  assert.equal(parsedSearch.venues[0].id, "lune-fitzroy");
+
+  const mcpMeta = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 302,
+      method: "tools/call",
+      params: { name: "get_atlas_meta", arguments: { city: "melbourne" } }
+    },
+    snap
+  );
+  const parsedMeta = JSON.parse(mcpMeta.body.result.content[0].text);
+  assert.equal(parsedMeta.citySlug, "melbourne");
+  assert.equal(parsedMeta.counts.totalDiningVenues, 2);
+
+  // /api/v1/meta & /api/v1/venues/[id] routes support city query param
+  const venuesRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "v1", "venues", "route.ts"),
+    "utf8"
+  );
+  const metaRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "v1", "meta", "route.ts"),
+    "utf8"
+  );
+  assert.match(venuesRoute, /snapshot\.melbourneVenues/);
+  assert.match(metaRoute, /snapshot\.melbourneVenues/);
+});
