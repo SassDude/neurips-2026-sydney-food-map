@@ -109,6 +109,7 @@ import {
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
 import { ListCollabModal } from "./ListCollabModal";
+import { ModalShell } from "./ModalShell";
 import { SubmitSpotModal, type SubmitSpotPrefill } from "./SubmitSpotModal";
 import {
   appendLocalImportedMedia,
@@ -5794,7 +5795,7 @@ export function SydneyTableApp({
 
             {socialSub === "match" && (
               <TableMatchView
-                key={sessionResetKey}
+                key={`table-match-${sessionResetKey}`}
                 city={activeCity}
                 matches={matches}
                 venues={venues}
@@ -5948,7 +5949,7 @@ export function SydneyTableApp({
 
         {tab === "deals" && (
           <DealsView
-            key={sessionResetKey}
+            key={`deals-${sessionResetKey}`}
             city={activeCity}
             venues={venues}
             referralOverrides={referralOverrides}
@@ -6190,19 +6191,22 @@ export function SydneyTableApp({
       </nav>
 
       {/* Instant Command Palette (0ms Open) */}
-      {cmdOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-ink/45 p-4 pt-16 sm:pt-20 backdrop-blur-[3px]"
-          onClick={() => setCmdOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Command Palette"
-        >
+      <ModalShell
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        ariaLabel="Command Palette"
+        layer="modal"
+        placement="top"
+        closeOnEscape={false}
+      >
+        {({ maxCardHeight, handleClose }) => (
           <div
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-float"
-            onClick={(e) => e.stopPropagation()}
+            style={
+              maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+            }
+            className="anim-modal-fade relative z-10 w-full max-w-xl max-h-[calc(100dvh-5rem)] flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-float"
           >
-            <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
+            <div className="shrink-0 flex items-center gap-2 border-b border-line px-3.5 py-2.5">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -6215,6 +6219,7 @@ export function SydneyTableApp({
                 <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
               </svg>
               <input
+                id="cmdInput"
                 type="search"
                 autoFocus
                 value={cmdQuery}
@@ -6232,18 +6237,26 @@ export function SydneyTableApp({
                   } else if (e.key === "Enter") {
                     e.preventDefault();
                     const picked = cmdOptions[cmdIndex];
-                    setCmdOpen(false);
+                    handleClose();
                     picked?.run();
                   }
                 }}
                 placeholder={`Jump to any ${cfg.name} spot, cuisine, or quick action...`}
-                className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
+                className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-ink outline-none placeholder:text-muted"
               />
-              <span className="font-mono text-[10px] font-semibold text-muted bg-subtle border border-line rounded px-1.5 py-0.5">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close Command Palette"
+                className="cursor-pointer touch-manipulation font-mono text-[10px] font-semibold text-muted bg-subtle border border-line rounded px-2 py-1 hover:text-ink"
+              >
                 ESC
-              </span>
+              </button>
             </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-subtle">
+            <div
+              data-modal-scroll="true"
+              className="flex-1 max-h-80 overflow-y-auto overscroll-contain touch-pan-y divide-y divide-subtle [-webkit-overflow-scrolling:touch]"
+            >
               {cmdOptions.length === 0 ? (
                 <div className="p-5 text-center text-xs text-muted">
                   No matching spots or commands.
@@ -6254,7 +6267,7 @@ export function SydneyTableApp({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setCmdOpen(false);
+                      handleClose();
                       item.run();
                     }}
                     className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 text-xs ${
@@ -6275,8 +6288,8 @@ export function SydneyTableApp({
               )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* Sonner-Style Toast Stack */}
       {toasts.length > 0 && (
@@ -6443,7 +6456,7 @@ export function SydneyTableApp({
       />
 
       <AuthModal
-        key={sessionResetKey}
+        key={`auth-${sessionResetKey}`}
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
@@ -6545,7 +6558,7 @@ export function SydneyTableApp({
       />
 
       <CalendarSyncModal
-        key={sessionResetKey}
+        key={`calendar-${sessionResetKey}`}
         open={calendarOpen}
         onClose={() => setCalendarOpen(false)}
         events={calendarEvents}
@@ -6561,7 +6574,7 @@ export function SydneyTableApp({
       />
 
       <SubmitSpotModal
-        key={sessionResetKey}
+        key={`submit-spot-${sessionResetKey}`}
         open={submitSpotOpen}
         activeCity={submitSpotPrefill?.city || activeCity}
         onClose={() => {

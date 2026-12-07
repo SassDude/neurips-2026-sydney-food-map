@@ -15,7 +15,9 @@ import {
   buildTikTokDirectTagUrl,
   buildYouTubeShortsSearchUrl
 } from "@/lib/referrals";
+import { blurActiveElement } from "@/lib/modal-lock";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
+import { ModalShell } from "./ModalShell";
 
 interface WatchSlide {
   slideKey: string;
@@ -318,7 +320,10 @@ export function WatchListModal({
   useEffect(() => {
     if (!list) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        blurActiveElement();
+        onClose();
+      }
       else if (e.key === "ArrowRight" && slides.length > 1) {
         setActiveIdx((idx) => (idx + 1) % slides.length);
       } else if (e.key === "ArrowLeft" && slides.length > 1) {
@@ -406,51 +411,60 @@ export function WatchListModal({
       : undefined;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/55 p-0 sm:p-4 backdrop-blur-[3px]"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Watch ${list.title}`}
+    <ModalShell
+      open={Boolean(list)}
+      onClose={onClose}
+      ariaLabel={`Watch ${list.title}`}
+      layer="modal"
+      placement="bottom-sheet"
+      closeOnEscape={false}
     >
-      <div
-        className={`anim-arc-in w-full overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4 ${
-          expanded
-            ? "h-[96dvh] sm:h-[92vh] sm:max-w-3xl"
-            : "max-h-[92vh] sm:max-w-2xl"
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-              Watch List Tour · {playableCount} video{playableCount === 1 ? "" : "s"} / {slides.length} spots
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5 truncate">
-              {list.title}
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              by {list.authorHandle} · Swipe ↑ / ↓, use ← / →, or click spots below
-            </p>
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className={`anim-modal-fade relative z-10 flex w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-line bg-surface shadow-float ${
+            expanded
+              ? "h-[96dvh] sm:h-[92dvh] sm:max-w-3xl"
+              : "max-h-[92dvh] sm:max-w-2xl"
+          }`}
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div className="min-w-0">
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+                Watch List Tour · {playableCount} video{playableCount === 1 ? "" : "s"} / {slides.length} spots
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink mt-0.5 truncate">
+                {list.title}
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                by {list.authorHandle} · Swipe ↑ / ↓, use ← / →, or click spots below
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="btn-press cursor-pointer touch-manipulation rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-subtle"
+              >
+                {expanded ? "Compact" : "Full-Screen"}
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close"
+                className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+              >
+                ×
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="btn-press rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-subtle"
-            >
-              {expanded ? "Compact" : "Full-Screen"}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="h-8 w-8 rounded-full border border-line text-ink hover:bg-subtle"
-            >
-              ×
-            </button>
-          </div>
-        </div>
+
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+          >
 
         {!activeSlide ? (
           <div className="rounded-xl border border-line bg-subtle p-6 text-center text-xs text-muted">
@@ -750,7 +764,9 @@ export function WatchListModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
 }

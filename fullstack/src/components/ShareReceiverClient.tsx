@@ -1138,7 +1138,7 @@ function ShareReceiverView({
       </main>
 
       <AuthModal
-        key={sessionResetKey}
+        key={`share-auth-${sessionResetKey}`}
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
@@ -1166,7 +1166,7 @@ function ShareReceiverView({
       />
 
       <SubmitSpotModal
-        key={sessionResetKey}
+        key={`share-submit-spot-${sessionResetKey}`}
         open={submitSpotOpen}
         activeCity={submitSpotPrefill?.city || "sydney"}
         onClose={() => {

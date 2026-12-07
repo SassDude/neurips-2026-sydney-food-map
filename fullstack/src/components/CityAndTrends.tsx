@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type { Venue } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/url-safety";
 import { FlameIcon } from "./CuisineIcon";
+import { ModalShell } from "./ModalShell";
 
 export interface TrendingDiscoveryItem {
   id: string;
@@ -262,26 +262,6 @@ export function CitySwitcherModal({
   const [socialUrl, setSocialUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const pointerDownOnBackdropRef = useRef(false);
-
-  useEffect(() => {
-    if (!open || typeof window === "undefined") return;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
-  if (!open || typeof document === "undefined") return null;
 
   const handleVote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -303,47 +283,46 @@ export function CitySwitcherModal({
     }
   };
 
-  const modalNode = (
-    <div
-      className="fixed inset-0 z-[70] flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]"
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = pointerDownOnBackdropRef.current;
-        pointerDownOnBackdropRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="City Editions"
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel="City Editions"
+      layer="modal"
+      placement="center"
     >
-      <div
-        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-mist p-5 sm:p-6 shadow-float space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-display text-lg font-bold text-ink">
-              wheresgood<span className="text-accent">.food</span>
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink">
-              City Editions &amp; Multi-City Rollout
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Sydney &amp; Melbourne are live now. Vote on which city launches next or drop a spot lead.
-            </p>
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-mist shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-display text-lg font-bold text-ink">
+                wheresgood<span className="text-accent">.food</span>
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink">
+                City Editions &amp; Multi-City Rollout
+              </h2>
+              <p className="text-xs text-muted mt-0.5">
+                Sydney &amp; Melbourne are live now. Vote on which city launches next or drop a spot lead.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="shrink-0 min-h-[40px] cursor-pointer touch-manipulation rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+            >
+              Close
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 min-h-[36px] rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
-            Close
-          </button>
-        </div>
 
         {/* Live Cities */}
         <div className="space-y-2">
@@ -376,7 +355,7 @@ export function CitySwitcherModal({
                   type="button"
                   onClick={() => {
                     if (!isViewing) onSwitchCity?.(slug);
-                    onClose();
+                    handleClose();
                   }}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     isViewing
@@ -485,9 +464,9 @@ export function CitySwitcherModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
-
-  return createPortal(modalNode, document.body);
 }

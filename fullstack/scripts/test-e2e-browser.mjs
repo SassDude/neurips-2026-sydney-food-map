@@ -520,7 +520,169 @@ async function run() {
       "Confirmed Shared Meal opens Single O with @Ada"
     );
     console.log("   PASS");
-    console.log("ALL 6 REAL BROWSER E2E FLOWS PASSED!");
+
+    // 7. Scrolled Mobile Viewport Modal Hit-Testing & Dismissal (iOS Safari regression)
+    console.log("[7/7] Testing scrolled 390x844 mobile viewport CalendarSyncModal dismissal...");
+    await client.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true
+    });
+    try {
+      await client.navigate(`${baseUrl}`);
+      await client.waitFor(
+        `() => Boolean(document.querySelector('header')) && !document.querySelector('[role="dialog"][aria-modal="true"]')`,
+        10000,
+        "Mobile header ready with no stale modal open"
+      );
+      await client.evalJs(`window.scrollTo(0, 600)`);
+      await client.waitFor(
+        `() => window.scrollY > 0`,
+        5000,
+        "Mobile page scrolled past 0"
+      );
+
+      const openCalModal = async () => {
+        const clicked = await client.evalJs(`(() => {
+          const btn = [...document.querySelectorAll('header button')].find((b) => {
+            const t = (b.textContent || '').replace(/\\s+/g, ' ').trim();
+            return t === 'Sync Cal' || t === 'Cal' || t.startsWith('Cal (') || t.includes('Sync Cal');
+          });
+          if (!btn) return false;
+          btn.click();
+          return true;
+        })()`);
+        if (!clicked) {
+          throw new Error("Could not find header Calendar sync button on mobile viewport");
+        }
+        await client.waitFor(
+          `() => {
+            const dlg = document.querySelector('[role="dialog"][aria-label="Sync Calendar"]');
+            return Boolean(dlg && dlg.parentElement === document.body);
+          }`,
+          5000,
+          "CalendarSyncModal portaled to document.body"
+        );
+      };
+
+      const waitCalClosed = async () => {
+        await client.waitFor(
+          `() => !document.querySelector('[role="dialog"][aria-label="Sync Calendar"]')`,
+          5000,
+          "CalendarSyncModal closed"
+        );
+      };
+
+      // 7a. Dismiss CalendarSyncModal via "Done" button while verifying html overflow is untouched
+      await openCalModal();
+      const htmlOverflow = await client.evalJs(`document.documentElement.style.overflow`);
+      if (htmlOverflow !== "") {
+        throw new Error(`Expected empty html.style.overflow, got ${JSON.stringify(htmlOverflow)}`);
+      }
+      const doneClicked = await client.evalJs(`(() => {
+        const dlg = document.querySelector('[role="dialog"][aria-label="Sync Calendar"]');
+        const btn = [...(dlg?.querySelectorAll('button') || [])].find((b) => (b.textContent || '').trim() === 'Done');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      if (!doneClicked) {
+        throw new Error("CalendarSyncModal Done button not found");
+      }
+      await waitCalClosed();
+
+      // 7b. Dismiss CalendarSyncModal via "×" button (aria-label="Close")
+      await openCalModal();
+      const closeClicked = await client.evalJs(`(() => {
+        const dlg = document.querySelector('[role="dialog"][aria-label="Sync Calendar"]');
+        const btn = dlg?.querySelector('button[aria-label="Close"]');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      if (!closeClicked) {
+        throw new Error("CalendarSyncModal close button (aria-label='Close') not found");
+      }
+      await waitCalClosed();
+
+      // 7c. Dismiss CalendarSyncModal via sibling backdrop <button> (aria-label="Close Sync Calendar")
+      await openCalModal();
+      const backdropClicked = await client.evalJs(`(() => {
+        const dlg = document.querySelector('[role="dialog"][aria-label="Sync Calendar"]');
+        const btn = dlg?.querySelector('button[aria-label="Close Sync Calendar"]');
+        if (!btn) return false;
+        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        btn.click();
+        return true;
+      })()`);
+      if (!backdropClicked) {
+        throw new Error("CalendarSyncModal backdrop button (aria-label='Close Sync Calendar') not found");
+      }
+      await waitCalClosed();
+
+      // 7d. Verify AuthModal also opens cleanly into document.body and dismisses via close & backdrop buttons
+      const openAuthModal = async () => {
+        const clicked = await client.evalJs(`(() => {
+          const btn = document.querySelector('header button[aria-label="Sign in"]');
+          if (!btn) return false;
+          btn.click();
+          return true;
+        })()`);
+        if (!clicked) {
+          throw new Error("Could not find header Sign in button on mobile viewport");
+        }
+        await client.waitFor(
+          `() => {
+            const dlg = document.querySelector('[role="dialog"][aria-label="Account sign in"]');
+            return Boolean(dlg && dlg.parentElement === document.body);
+          }`,
+          5000,
+          "AuthModal portaled to document.body"
+        );
+      };
+
+      const waitAuthClosed = async () => {
+        await client.waitFor(
+          `() => !document.querySelector('[role="dialog"][aria-label="Account sign in"]')`,
+          5000,
+          "AuthModal closed"
+        );
+      };
+
+      await openAuthModal();
+      const authCloseClicked = await client.evalJs(`(() => {
+        const dlg = document.querySelector('[role="dialog"][aria-label="Account sign in"]');
+        const btn = dlg?.querySelector('button[aria-label="Close"]');
+        if (!btn) return false;
+        btn.click();
+        return true;
+      })()`);
+      if (!authCloseClicked) {
+        throw new Error("AuthModal close button (aria-label='Close') not found");
+      }
+      await waitAuthClosed();
+
+      await openAuthModal();
+      const authBackdropClicked = await client.evalJs(`(() => {
+        const dlg = document.querySelector('[role="dialog"][aria-label="Account sign in"]');
+        const btn = dlg?.querySelector('button[aria-label="Close Account sign in"]');
+        if (!btn) return false;
+        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        btn.click();
+        return true;
+      })()`);
+      if (!authBackdropClicked) {
+        throw new Error("AuthModal backdrop button (aria-label='Close Account sign in') not found");
+      }
+      await waitAuthClosed();
+
+      console.log("   PASS");
+    } finally {
+      await client.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+    }
+
+    console.log("ALL 7 REAL BROWSER E2E FLOWS PASSED!");
   } finally {
     if (browserSession) browserSession.cleanup();
     killProcessTree(serverProc);
