@@ -146,6 +146,10 @@ const VENUE_FILTER_JSON_PROPERTIES = {
     type: "string",
     description: "Filter by curator/recommender X or social handle (with or without @)."
   },
+  source: {
+    type: "string",
+    description: "Filter by platform/editorial source (x, tiktok, instagram, broadsheet, worlds_best_burgers, awards, editorial, deal, bookable)."
+  },
   openNow: {
     type: "boolean",
     description: "If true, only return spots currently open in Australia/Sydney time."

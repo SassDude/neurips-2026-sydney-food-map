@@ -13,7 +13,11 @@ interface CommandFilterBarProps {
   filters: FilterState;
   onChange: (next: FilterState) => void;
   cuisines: string[];
-  topCreators: Array<{ handle: string; count: number }>;
+  topCreators: Array<{
+    handle: string;
+    count: number;
+    platform?: "x" | "tiktok" | "instagram";
+  }>;
   totalMatching: number;
   totalVenues: number;
   gpsActive: boolean;
@@ -67,6 +71,18 @@ const COST_CHIP_LABELS: Record<PriceFilterId, string> = {
   $$: "$$ Casual",
   $$$: "$$$ Mid–Up",
   treat: "Splurge"
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  x: "X / Twitter",
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  broadsheet: "Broadsheet",
+  worlds_best_burgers: "World's Best Burgers",
+  awards: "Rankings & Hats",
+  editorial: "Press & Guides",
+  deal: "EatClub / First Table",
+  bookable: "Bookable"
 };
 
 export function CommandFilterBar({
@@ -268,7 +284,7 @@ export function CommandFilterBar({
   if (filters.source !== "all") {
     activeChips.push({
       key: "src",
-      label: `Source: ${filters.source.toUpperCase()}`,
+      label: `Source: ${SOURCE_LABELS[filters.source] || filters.source.toUpperCase()}`,
       clear: () => update({ source: "all" })
     });
   }
@@ -731,6 +747,10 @@ export function CommandFilterBar({
                       <option value="x">X / Twitter</option>
                       <option value="tiktok">TikTok</option>
                       <option value="instagram">Instagram</option>
+                      <option value="broadsheet">Broadsheet</option>
+                      <option value="worlds_best_burgers">World&apos;s Best Burgers</option>
+                      <option value="awards">Global Rankings &amp; Hats</option>
+                      <option value="editorial">All Press &amp; Food Guides</option>
                       <option value="deal">EatClub / First Table</option>
                       <option value="bookable">Direct / OpenTable Booking</option>
                     </select>
@@ -807,7 +827,17 @@ export function CommandFilterBar({
                   className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink hover:border-accent"
                 >
                   {chip.key === "creator" && (
-                    <CreatorAvatar handle={filters.creator} size="xs" />
+                    <CreatorAvatar
+                      handle={filters.creator}
+                      platform={
+                        topCreators.find(
+                          (c) =>
+                            c.handle.replace(/^@+/, "").toLowerCase() ===
+                            filters.creator.replace(/^@+/, "").toLowerCase()
+                        )?.platform
+                      }
+                      size="xs"
+                    />
                   )}
                   <span>{chip.label} ×</span>
                 </button>
@@ -1102,6 +1132,10 @@ export function CommandFilterBar({
                   <option value="x">X / Twitter</option>
                   <option value="tiktok">TikTok</option>
                   <option value="instagram">Instagram</option>
+                  <option value="broadsheet">Broadsheet</option>
+                  <option value="worlds_best_burgers">World&apos;s Best Burgers</option>
+                  <option value="awards">Global Rankings &amp; Hats</option>
+                  <option value="editorial">All Press &amp; Food Guides</option>
                   <option value="deal">EatClub / First Table</option>
                   <option value="bookable">Direct / OpenTable Booking</option>
                 </select>

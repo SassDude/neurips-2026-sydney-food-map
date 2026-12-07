@@ -13,6 +13,7 @@ import type {
   SnapshotItem,
   TableMatchProfile,
   Venue,
+  VenueEditorialRef,
   VenueFoodPhoto,
   VenueInstagramReel,
   VenueReviewSnippet,
@@ -27,6 +28,7 @@ import {
   buildTikTokPlaceUrl
 } from "./referrals";
 import { buildAllVenuePlatformUrls } from "./integrations";
+import { isSafeEditorialUrl } from "./url-safety";
 
 interface RawVenue {
   id: string;
@@ -84,6 +86,7 @@ interface RawVenue {
   tiktok_videos?: VenueTikTokVideo[];
   instagram_reels?: VenueInstagramReel[];
   featured_reviews?: VenueReviewSnippet[];
+  editorial_refs?: VenueEditorialRef[];
   yelp_alias?: string;
   opentable_rid?: string;
   opentable_slug?: string;
@@ -110,6 +113,7 @@ interface EnrichedMediaPayload {
       youtube_videos?: VenueYouTubeVideo[];
       photos?: VenueFoodPhoto[];
       featured_reviews?: VenueReviewSnippet[];
+      editorial_refs?: VenueEditorialRef[];
       hot_30d?: boolean;
       recent_30d_mentions?: number;
       hours_summary?: string;
@@ -220,6 +224,39 @@ function hydrateCityAtlas(
     if (tiktokVideos.length > 0) sourcesSet.add("tiktok");
     if (instagramReels.length > 0 || igHandle) sourcesSet.add("instagram");
 
+    const rawEditorialRefs = [
+      ...(extra.editorial_refs || []),
+      ...(v.editorial_refs || [])
+    ];
+    const editorialRefs: VenueEditorialRef[] = [];
+    const seenEditorial = new Set<string>();
+    for (const ref of rawEditorialRefs) {
+      if (!ref || !ref.url || !isSafeEditorialUrl(ref.url)) continue;
+      const key = `${ref.slug}:${ref.url}`;
+      if (seenEditorial.has(key)) continue;
+      seenEditorial.add(key);
+      editorialRefs.push({ ...ref });
+    }
+    if (editorialRefs.length > 0) {
+      sourcesSet.add("editorial");
+      if (editorialRefs.some((r) => r.slug === "broadsheet")) {
+        sourcesSet.add("broadsheet");
+      }
+      if (
+        editorialRefs.some(
+          (r) => r.slug === "worlds_best_burgers" || r.slug === "burgerdudes"
+        )
+      ) {
+        sourcesSet.add("worlds_best_burgers");
+      }
+      if (editorialRefs.some((r) => r.kind === "ranking" || r.kind === "hat")) {
+        sourcesSet.add("awards");
+      }
+    }
+    const broadsheetDirectUrl = editorialRefs.find(
+      (r) => r.slug === "broadsheet"
+    )?.url;
+
     const deal = v.deal
       ? {
           ...v.deal,
@@ -284,6 +321,8 @@ function hydrateCityAtlas(
       address: v.address || cfg.defaultAddress,
       lat: v.lat,
       lng: v.lng,
+      city,
+      broadsheet_url: broadsheetDirectUrl,
       yelp_alias: yelpAlias,
       opentable_rid: opentableRid,
       opentable_slug: opentableSlug,
@@ -359,6 +398,7 @@ function hydrateCityAtlas(
       instagram_reels: instagramReels,
       youtube_videos: ytVideos,
       featured_reviews: reviews,
+      ...(editorialRefs.length > 0 ? { editorial_refs: editorialRefs } : {}),
       urls: {
         google_maps_exact: googleMapsPlaceUrl,
         directions_from_here: buildDirectDirectionsUrl(

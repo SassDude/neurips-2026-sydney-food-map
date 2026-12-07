@@ -1462,6 +1462,188 @@ class SecurityRegressionTests(unittest.TestCase):
             self.assertIn("function upsertUserMedia(", doc)
             self.assertIn("collectVenueMedia(v).totalVids", doc)
 
+    def test_editorial_refs_sanitization_and_city_aware_guides(self):
+        # sanitize_editorial_refs preserves allowlisted press/rankings, deduplicates, and drops unsafe/unknown entries
+        raw_refs = [
+            {
+                "outlet": "Broadsheet",
+                "slug": "broadsheet",
+                "kind": "review",
+                "badge": "Broadsheet Sydney",
+                "title": "The Gidley, An Opulent CBD Steakhouse",
+                "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+                "quote": "Cellar steakhouse & cult cheeseburger.",
+            },
+            {
+                "outlet": "Broadsheet",
+                "slug": "broadsheet",
+                "kind": "review",
+                "badge": "Broadsheet Sydney",
+                "title": "Duplicate should collapse",
+                "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+            },
+            {
+                "outlet": "World's 101 Best Burgers",
+                "slug": "worlds_best_burgers",
+                "kind": "ranking",
+                "badge": "#19 World's Best Burgers 2026",
+                "title": "The Gidley — No. 19",
+                "url": "https://www.worlds101best.com/burgers/our-list",
+                "rank": 19,
+                "year": 2026,
+            },
+            {
+                "outlet": "Burgerdudes",
+                "slug": "burgerdudes",
+                "kind": "review",
+                "badge": "Burgerdudes · 4/5",
+                "title": "The Gidley — Burgerdudes Sydney Review",
+                "url": "https://www.burgerdudes.se/australia/sydney/the-gidley/",
+            },
+            {
+                "outlet": "Evil",
+                "slug": "broadsheet",
+                "kind": "review",
+                "badge": "Evil",
+                "title": "Unallowlisted host",
+                "url": "https://evil.example/broadsheet.com.au/gidley",
+            },
+            {
+                "outlet": "Broadsheet",
+                "slug": "broadsheet",
+                "kind": "review",
+                "badge": "Insecure",
+                "title": "HTTP scheme",
+                "url": "http://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+            },
+            {
+                "outlet": "XSS",
+                "slug": "editorial",
+                "kind": "review",
+                "badge": "XSS",
+                "title": "JS URI",
+                "url": "javascript:alert(1)",
+            },
+            {
+                "outlet": "Creds",
+                "slug": "broadsheet",
+                "kind": "review",
+                "badge": "Creds",
+                "title": "Credentialed URL",
+                "url": "https://user:pass@www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+            },
+            {
+                "outlet": "UnknownSlug",
+                "slug": "unknown_slug",
+                "kind": "review",
+                "badge": "UnknownSlug",
+                "title": "Slug rejected",
+                "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/hubert",
+            },
+        ]
+        cleaned = build_site.sanitize_editorial_refs(raw_refs)
+        self.assertEqual(len(cleaned), 3)
+        self.assertEqual([r["slug"] for r in cleaned], ["broadsheet", "worlds_best_burgers", "burgerdudes"])
+        self.assertEqual(cleaned[1]["rank"], 19)
+        self.assertEqual(cleaned[1]["year"], 2026)
+
+        # build_platform_urls produces city-aware guide URLs, fixed Concrete Playground ?s=, and prefers verified direct Broadsheet URL
+        melb_urls = build_site.build_platform_urls(
+            {
+                "name": "Bar Margaux",
+                "neighborhood": "Melbourne CBD",
+                "address": "111 Lonsdale St, Melbourne VIC 3000",
+                "lat": -37.8109,
+                "lng": 144.9679,
+                "editorial_refs": [
+                    {
+                        "outlet": "Broadsheet",
+                        "slug": "broadsheet",
+                        "kind": "review",
+                        "badge": "Broadsheet Melbourne",
+                        "title": "Bar Margaux | CBD",
+                        "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/bar-margaux",
+                    }
+                ],
+            },
+            city="melbourne",
+        )
+        self.assertEqual(melb_urls["broadsheet_search"], "https://www.broadsheet.com.au/melbourne/city/restaurants/bar-margaux")
+        self.assertTrue(melb_urls["timeout_search"].startswith("https://www.timeout.com/melbourne/search?"))
+        self.assertTrue(melb_urls["concrete_playground_search"].startswith("https://concreteplayground.com/melbourne?s="))
+        self.assertNotIn("/search?q=", melb_urls["concrete_playground_search"])
+        self.assertTrue(melb_urls["urban_list_search"].startswith("https://www.theurbanlist.com/melbourne/search?"))
+        self.assertTrue(melb_urls["gourmet_traveller_search"].startswith("https://www.gourmettraveller.com.au/?s="))
+        self.assertTrue(melb_urls["sitchu_search"].startswith("https://sitchu.com.au/?s="))
+        self.assertEqual(melb_urls["worlds_best_burgers_url"], "https://www.worlds101best.com/burgers/our-list")
+        self.assertEqual(melb_urls["burgerdudes_url"], "https://www.theworldsbestburgers.com/")
+
+        syd_urls = build_site.build_platform_urls(
+            {
+                "name": "Single O",
+                "neighborhood": "Surry Hills",
+                "address": "60-64 Reservoir St, Surry Hills NSW 2010",
+                "lat": -33.88118,
+                "lng": 151.209681,
+            },
+            city="sydney",
+        )
+        self.assertTrue(syd_urls["broadsheet_search"].startswith("https://www.broadsheet.com.au/sydney/search?"))
+        self.assertTrue(syd_urls["timeout_search"].startswith("https://www.timeout.com/sydney/search?"))
+        self.assertTrue(syd_urls["concrete_playground_search"].startswith("https://concreteplayground.com/sydney?s="))
+        self.assertTrue(syd_urls["urban_list_search"].startswith("https://www.theurbanlist.com/sydney/search?"))
+
+        tpl_src = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        idx_src = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl_src, idx_src):
+            for needle in (
+                "Concrete Playground",
+                "Gourmet Traveller",
+                "Urban List",
+                "Sitchu",
+                "World's 101 Best Burgers",
+                "Press, Guides &amp; Global Rankings",
+                "function safeEditorialUrl(",
+                "seed-sydney-worlds-best-burgers",
+            ):
+                self.assertIn(needle, doc)
+
+    def test_sync_venue_creators_does_not_synthesize_bogus_x_for_non_x_creators(self):
+        venues = [
+            {
+                "id": "embla-melbourne",
+                "name": "Embla",
+                "lat": -37.812,
+                "lng": 144.968,
+                "handles": [{"handle": "@broadsheet_melb", "url": ""}],
+                "creators": [{"handle": "@broadsheet_melb", "platform": "instagram", "url": ""}],
+                "sources": ["instagram"],
+            },
+            {
+                "id": "single-o",
+                "name": "Single O",
+                "lat": -33.881,
+                "lng": 151.209,
+                "handles": [{"handle": "@justiinqin", "url": "https://x.com/justiinqin/status/123"}],
+                "creators": [],
+                "sources": [],
+            },
+        ]
+        build_site._sync_venue_creators_and_urls(venues, city="melbourne")
+        embla = venues[0]
+        self.assertEqual(
+            embla["creators"],
+            [{"handle": "@broadsheet_melb", "platform": "instagram", "url": ""}],
+        )
+        self.assertNotIn("x", embla["sources"])
+
+        single_o = venues[1]
+        self.assertEqual(
+            single_o["creators"],
+            [{"handle": "@justiinqin", "platform": "x", "url": "https://x.com/justiinqin/status/123"}],
+        )
+        self.assertIn("x", single_o["sources"])
+
 
 if __name__ == "__main__":
     unittest.main()

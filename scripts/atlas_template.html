@@ -1268,6 +1268,10 @@
                     <option value="x">X / Twitter</option>
                     <option value="tiktok">TikTok</option>
                     <option value="instagram">Instagram</option>
+                    <option value="broadsheet">Broadsheet</option>
+                    <option value="worlds_best_burgers">World's Best Burgers</option>
+                    <option value="awards">Global Rankings &amp; Hats</option>
+                    <option value="editorial">All Press &amp; Food Guides</option>
                     <option value="deal">EatClub / First Table</option>
                     <option value="bookable">Direct / OpenTable Booking</option>
                   </select>
@@ -1889,7 +1893,7 @@
         <select id="mfRecs" class="pop-select"><option value="0">Any recs</option><option value="2">2+ recs</option><option value="3">3+ recs</option><option value="5">5+ recs</option></select>
         <select id="mfDist" class="pop-select"><option value="">Any distance</option><option value="0.8">Within 800m</option><option value="1.5">Within 1.5 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select>
         <select id="mfDietary" class="pop-select"><option value="all">Any dietary / group</option><option value="vegetarian">Vegetarian</option><option value="halal_friendly">Halal-friendly</option><option value="gluten_free">Gluten-free</option><option value="walk_in">Walk-in friendly</option><option value="groups_6_plus">Groups 6+</option></select>
-        <select id="mfSource" class="pop-select"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="deal">EatClub / First Table</option><option value="bookable">Direct / OpenTable Booking</option></select>
+        <select id="mfSource" class="pop-select"><option value="all">All sources</option><option value="x">X / Twitter</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="broadsheet">Broadsheet</option><option value="worlds_best_burgers">World's Best Burgers</option><option value="awards">Global Rankings &amp; Hats</option><option value="editorial">All Press &amp; Food Guides</option><option value="deal">EatClub / First Table</option><option value="bookable">Direct / OpenTable Booking</option></select>
       </div>
       <select id="mfCreator" class="pop-select"></select>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -2237,6 +2241,7 @@
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
+    const CREATOR_AVATARS = __CREATOR_AVATARS_JSON__;
     const DATASETS = {
       sydney: { venues: __VENUES_JSON__, trails: __TRAILS_JSON__, events: __EVENTS_JSON__ },
       melbourne: { venues: __MELBOURNE_VENUES_JSON__, trails: __MELBOURNE_TRAILS_JSON__, events: __MELBOURNE_EVENTS_JSON__ }
@@ -2282,7 +2287,8 @@
         ],
         seedLists: [
           { id: 'seed-icc', title: 'Skip Darling Harbour Tourist Traps (<15m from ICC)', desc: 'Fast specialty coffee, pork rolls, Penang laksa & KBBQ right beside the convention centre.', author: '@wheresgoodfood', vis: 'public', upvotes: 14, ids: ['edition-roasters','marrickville-pork-roll-darling-sq','ho-jiak-haymarket','bornga','auvers-haymarket'] },
-          { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgoodfood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] }
+          { id: 'seed-steak', title: 'Sydney Basement Steakhouses & Late-Night Jazz', desc: 'Book-ahead icons for lab dinners & post-poster drinks in the CBD.', author: '@wheresgoodfood', vis: 'public', upvotes: 11, ids: ['bistecca','the-gidley','restaurant-hubert','mr-wong','ramblin-rascal-tavern'] },
+          { id: 'seed-sydney-worlds-best-burgers', title: "World's Best Burgers · Sydney & Broadsheet Icons", desc: "Sydney burgers ranked on World's 101 Best Burger Places 2026 & Burgerdudes (The International #10, Hubert #16, The Gidley #19, Clam Bar #21) plus Broadsheet picks.", author: '@wheresgoodfood', vis: 'public', upvotes: 15, ids: ['wine-bar-at-the-international','restaurant-hubert','the-gidley','clam-bar','belles-hot-chicken-barangaroo','bettys-burgers-darling-quarter'] }
         ]
       },
       melbourne: {
@@ -2324,7 +2330,8 @@
           'Footscray / Inner West'
         ],
         seedLists: [
-          { id: 'seed-melb-top', title: 'Melbourne Consensus Picks & Laneway Icons', desc: 'Most-cited CBD, Fitzroy & Collingwood coffee, pastries, ramen & wine bars.', author: '@wheresgoodfood', vis: 'public', upvotes: 9, ids: [] }
+          { id: 'seed-melb-top', title: 'Melbourne Consensus Picks & Laneway Icons', desc: 'Most-cited CBD, Fitzroy & Collingwood coffee, pastries, ramen & wine bars.', author: '@wheresgoodfood', vis: 'public', upvotes: 9, ids: [] },
+          { id: 'seed-melb-worlds-best-burgers', title: "World's Best Burgers · Melbourne & Broadsheet Picks", desc: "Burgerdudes-reviewed Easey's rooftop train burgers plus Bar Margaux's late-night cheeseburger, Juanita Peaches, Leonard's House of Love & Hector's Deli.", author: '@wheresgoodfood', vis: 'public', upvotes: 14, ids: ['easeys-collingwood','bar-margaux','juanita-peaches','leonards-house-of-love','hectors-deli'] }
         ]
       }
     };
@@ -2345,6 +2352,7 @@
     const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const BUSY_LABELS = ['6a','7a','8a','9a','10a','11a','12p','1p','2p','3p','4p','5p','6p','7p','8p','9p','10p'];
     const DIET_LABELS = { vegetarian:'Veg', halal_friendly:'Halal', gluten_free:'GF', walk_in:'Walk-in', groups_6_plus:'Groups 6+' };
+    const SOURCE_LABELS = { x:'X / Twitter', tiktok:'TikTok', instagram:'Instagram', broadsheet:'Broadsheet', worlds_best_burgers:"World's Best Burgers", awards:'Global Rankings & Hats', editorial:'Press & Guides', deal:'EatClub / First Table', bookable:'Bookable' };
 
     let lastMatchRun = { tables: [], waiting: [] };
     let lastDropScenarios = [];
@@ -3182,6 +3190,22 @@
       } catch {}
       return null;
     }
+    const EDITORIAL_HOST_ALLOWLIST = [
+      'broadsheet.com.au', 'goodfood.com.au', 'smh.com.au', 'theage.com.au',
+      'timeout.com', 'concreteplayground.com', 'gourmettraveller.com.au',
+      'theurbanlist.com', 'sitchu.com.au', 'worlds101best.com', 'worldbeststeaks.com',
+      'theworldsbestburgers.com', 'burgerdudes.se', 'theworlds100bestcoffeeshops.com',
+      'theworlds50best.com', 'the50.com'
+    ];
+    function safeEditorialUrl(raw) {
+      try {
+        const u = new URL(String(raw ?? '').trim());
+        if (u.protocol !== 'https:' || u.username || u.password) return null;
+        const host = u.hostname.toLowerCase();
+        if (EDITORIAL_HOST_ALLOWLIST.some(h => host === h || host.endsWith('.' + h))) return u.toString();
+      } catch {}
+      return null;
+    }
     function safeEmbedUrl(raw) {
       try {
         const u = new URL(String(raw ?? '').trim());
@@ -3860,12 +3884,115 @@
     const starSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.6z"/></svg>';
     const camSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-2h4.6l1.2 2h2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9z"/><circle cx="12" cy="13" r="3.2"/></svg>';
 
-    function avatarHtml(handle, large = false) {
-      const clean = String(handle || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '');
-      const initials = (clean.slice(0, 2) || 'WG').toUpperCase();
+    function detectHandleUrlPlatform(rawUrl) {
+      const u = safeHttpUrl(rawUrl);
+      if (!u) return { platform: null, safeUrl: '' };
+      try {
+        const parsed = new URL(u);
+        const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+        if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) return { platform: 'tiktok', safeUrl: u };
+        if (host === 'instagram.com' || host.endsWith('.instagram.com')) return { platform: 'instagram', safeUrl: u };
+        if (host === 'x.com' || host === 'twitter.com') {
+          const urlBackedX = /^\/[A-Za-z0-9_]{1,15}(?:\/status\/\d{1,25})?\/?$/.test(parsed.pathname || '');
+          return { platform: 'x', safeUrl: u, urlBackedX };
+        }
+      } catch {}
+      return { platform: null, safeUrl: u };
+    }
+
+    function resolveVenueRecommenders(v) {
+      const map = new Map();
+      const ensure = (raw) => {
+        const trimmed = String(raw || '').trim();
+        const key = trimmed.replace(/^@+/, '').toLowerCase();
+        if (!key) return null;
+        if (!map.has(key)) {
+          map.set(key, {
+            handle: trimmed.startsWith('@') ? trimmed : '@' + trimmed,
+            hasUrlBackedX: false,
+            hasInstagram: false,
+            hasTikTok: false,
+            hasX: false,
+            xUrl: '',
+            igUrl: '',
+            ttUrl: '',
+            anyUrl: ''
+          });
+        }
+        return map.get(key);
+      };
+      for (const c of (v.creators || [])) {
+        const acc = ensure(c.handle);
+        if (!acc) continue;
+        const plat = String(c.platform || '').toLowerCase();
+        const su = safeHttpUrl(c.url) || '';
+        if (plat === 'instagram') {
+          acc.hasInstagram = true;
+          if (su) { acc.igUrl = acc.igUrl || su; acc.anyUrl = acc.anyUrl || su; }
+        } else if (plat === 'tiktok') {
+          acc.hasTikTok = true;
+          if (su) { acc.ttUrl = acc.ttUrl || su; acc.anyUrl = acc.anyUrl || su; }
+        } else if (plat === 'x') {
+          acc.hasX = true;
+          const info = detectHandleUrlPlatform(c.url);
+          if (info.urlBackedX && info.safeUrl) {
+            acc.hasUrlBackedX = true;
+            acc.xUrl = acc.xUrl || info.safeUrl;
+            acc.anyUrl = acc.anyUrl || info.safeUrl;
+          }
+        }
+      }
+      for (const h of (v.handles || [])) {
+        const acc = ensure(h.handle);
+        if (!acc) continue;
+        const info = detectHandleUrlPlatform(h.url);
+        if (info.platform === 'tiktok') {
+          acc.hasTikTok = true;
+          if (info.safeUrl) { acc.ttUrl = acc.ttUrl || info.safeUrl; acc.anyUrl = acc.anyUrl || info.safeUrl; }
+        } else if (info.platform === 'instagram') {
+          acc.hasInstagram = true;
+          if (info.safeUrl) { acc.igUrl = acc.igUrl || info.safeUrl; acc.anyUrl = acc.anyUrl || info.safeUrl; }
+        } else if (info.platform === 'x') {
+          acc.hasX = true;
+          if (info.urlBackedX && info.safeUrl) {
+            acc.hasUrlBackedX = true;
+            acc.xUrl = acc.xUrl || info.safeUrl;
+            acc.anyUrl = acc.anyUrl || info.safeUrl;
+          }
+        } else if (info.safeUrl) {
+          acc.anyUrl = acc.anyUrl || info.safeUrl;
+        }
+      }
+      const out = [];
+      for (const acc of map.values()) {
+        const platform = acc.hasUrlBackedX ? 'x' : acc.hasInstagram ? 'instagram' : acc.hasTikTok ? 'tiktok' : 'x';
+        const url = platform === 'x' ? acc.xUrl : platform === 'instagram' ? (acc.igUrl || acc.anyUrl) : (acc.ttUrl || acc.anyUrl);
+        out.push({ handle: acc.handle, platform, url, hasUrlBackedX: acc.hasUrlBackedX });
+      }
+      return out;
+    }
+
+    function avatarHtml(handle, large = false, platform = 'x') {
+      const clean = String(handle || '').replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '');
+      const initials = esc((clean.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'WG').toUpperCase());
       const cls = large ? 'avatar avatar-lg' : 'avatar';
-      const url = `https://unavatar.io/x/${encodeURIComponent(clean || 'sydneytable')}?fallback=false`;
-      return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
+      const key = clean.toLowerCase();
+      const directRel = (CREATOR_AVATARS && CREATOR_AVATARS[platform] && CREATOR_AVATARS[platform][key]) || '';
+      const crossRel = !directRel && platform === 'tiktok'
+        ? ((CREATOR_AVATARS && CREATOR_AVATARS.instagram && CREATOR_AVATARS.instagram[key]) || '')
+        : !directRel && platform === 'instagram'
+          ? ((CREATOR_AVATARS && CREATOR_AVATARS.tiktok && CREATOR_AVATARS.tiktok[key]) || '')
+          : '';
+      const rawRel = directRel || crossRel;
+      const safeRel = /^avatars\/(?:instagram|tiktok|x)\/[a-z0-9._-]+\.(?:jpg|jpeg|png|webp)$/.test(rawRel) ? rawRel : '';
+      if ((platform === 'instagram' || platform === 'tiktok') && safeRel) {
+        return `<img class="${cls}" src="assets/${esc(safeRel)}" alt="@${esc(clean)}" loading="lazy" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
+      }
+      if (platform === 'x' && /^[A-Za-z0-9_]{1,20}$/.test(clean)) {
+        const url = `https://unavatar.io/x/${encodeURIComponent(clean)}?fallback=false`;
+        return `<img class="${cls}" src="${url}" alt="@${esc(clean)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=\\'${cls}\\'>${initials}</span>'" />`;
+      }
+      return `<span class="${cls}" aria-hidden="true">${initials}</span>`;
     }
 
     const DEFAULT_FT_REF = 'https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426';
@@ -3903,7 +4030,12 @@
           else if (state.source === 'bookable') { if (resolveBooking(v).mode === 'walk_in') return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
         }
-        if (state.creator !== 'all' && !(v.handles || []).some(h => h.handle === state.creator)) return false;
+        if (state.creator !== 'all') {
+          const targetCreator = String(state.creator || '').replace(/^@+/, '').toLowerCase();
+          const hasCreator = (v.handles || []).some(h => String(h.handle || '').replace(/^@+/, '').toLowerCase() === targetCreator) ||
+            (v.creators || []).some(c => String(c.handle || '').replace(/^@+/, '').toLowerCase() === targetCreator);
+          if (!hasCreator) return false;
+        }
         if (state.minRating > 0 && (v.google_rating || 0) < state.minRating) return false;
         if (state.minSentiment > 0 && (v.sentiment_score || 0) < state.minSentiment) return false;
         if (state.minRecs > 0 && (v.citations || 0) < state.minRecs) return false;
@@ -3913,7 +4045,8 @@
         if (state.triedOnly && !state.tried[v.id]) return false;
         if (state.maxDistKm !== null && haversineKm(origin.lat, origin.lng, v.lat, v.lng) > state.maxDistKm) return false;
         if (q) {
-          const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips || ''} ${(v.pros || []).join(' ')} ${(v.handles || []).map(h => h.handle).join(' ')}`.toLowerCase();
+          const edHay = (v.editorial_refs || []).map(r => `${r.outlet || ''} ${r.badge || ''} ${r.title || ''} ${r.quote || ''}`).join(' ');
+          const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips || ''} ${(v.pros || []).join(' ')} ${(v.handles || []).map(h => h.handle).join(' ')} ${(v.creators || []).map(c => c.handle).join(' ')} ${edHay}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -3928,8 +4061,13 @@
       const isClosed = v.business_status === 'CLOSED_PERMANENTLY';
       const os = openStatusFor(v);
       const bench = computeBench(v);
-      const handles = (v.handles || []).slice(0, 3);
+      const handles = resolveVenueRecommenders(v).slice(0, 3);
       const videoCount = collectVenueMedia(v).totalVids;
+      const safeRefs = (v.editorial_refs || []).filter(r => safeEditorialUrl(r.url));
+      const primaryRef = safeRefs.find(r => r.kind === 'ranking') || safeRefs.find(r => r.kind === 'hat') || safeRefs[0] || null;
+      const primaryRefBadge = primaryRef
+        ? `<span class="badge ${primaryRef.kind === 'ranking' ? 'badge-honey' : primaryRef.kind === 'hat' ? 'badge-ink' : 'badge-neutral'}" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(primaryRef.title)}">${primaryRef.kind === 'ranking' ? '🏆 ' : primaryRef.kind === 'hat' ? '🎩 ' : ''}${esc(primaryRef.badge)}</span>`
+        : '';
       const photoBadge = isClosed
         ? '<span class="badge badge-closed">Closed</span>'
         : v.deal
@@ -3967,6 +4105,7 @@
               ${!isClosed && (bench.tier === 'Must Visit' || bench.tier === 'Need to Try') ? `<span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : 'badge-accent'}">${bench.score} · ${bench.grade}</span>` : ''}
               ${v.citations > 0 ? `<span class="badge badge-neutral">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
               ${videoCount > 0 ? `<span class="badge badge-accent">${videoCount} video${videoCount > 1 ? 's' : ''}</span>` : ''}
+              ${!isClosed && primaryRefBadge ? primaryRefBadge : ''}
               ${!isClosed && resolveBooking(v).mode === 'embedded' ? '<span class="badge badge-matcha-soft">Book in-app</span>' : ''}
               ${v.google_rating ? `<span class="badge badge-honey"><span style="color:var(--honey);display:inline-flex;">${starSvg}</span> ${Number(v.google_rating).toFixed(1)}</span>` : ''}
               ${!isClosed && bench.reviewCount > 0 ? `<span class="badge badge-matcha-soft"><span style="color:var(--matcha);display:inline-flex;">${starSvg}</span> ${bench.avgUserRating}.0 (1)${bench.photoCount > 0 ? ` <span style="display:inline-flex;">${camSvg}</span>` : ''}</span>` : ''}
@@ -3979,7 +4118,7 @@
           </div>
           <div class="vfoot">
             <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-              <div class="avatar-stack">${handles.map(h => avatarHtml(h.handle)).join('')}</div>
+              <div class="avatar-stack">${handles.map(h => avatarHtml(h.handle, false, h.platform)).join('')}</div>
               <span style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 ${handles.length ? esc(handles.map(h => h.handle).join(', ')) : (v.instagram_handle ? '@' + esc(v.instagram_handle) : esc(v.neighborhood))}
               </span>
@@ -3988,6 +4127,9 @@
               ${(v.sources || []).includes('x') ? '<span class="src-tag">X</span>' : ''}
               ${(v.sources || []).includes('tiktok') ? '<span class="src-tag">TT</span>' : ''}
               ${((v.sources || []).includes('instagram') || v.instagram_handle) ? '<span class="src-tag ig">IG</span>' : ''}
+              ${(v.sources || []).includes('broadsheet') ? '<span class="src-tag">BS</span>' : ''}
+              ${((v.sources || []).includes('worlds_best_burgers') || (v.sources || []).includes('awards')) ? '<span class="src-tag" style="background:var(--honey-soft);border-color:var(--honey-border);color:var(--honey-ink);">🏆</span>' : ''}
+              ${(v.sources || []).includes('editorial') && !(v.sources || []).includes('broadsheet') && !(v.sources || []).includes('awards') && !(v.sources || []).includes('worlds_best_burgers') ? '<span class="src-tag">PRESS</span>' : ''}
             </div>
           </div>
         </article>`;
@@ -3995,6 +4137,7 @@
 
     let cuisines = [];
     let creatorMap = new Map();
+    let creatorPlatformMap = new Map();
     let sortedCreators = [];
 
     function rebuildCityIndexes(city) {
@@ -4005,10 +4148,23 @@
       byId = new Map(VENUES.map(v => [v.id, v]));
       cuisines = Array.from(new Set(VENUES.filter(v => v.cuisine && v.cuisine !== 'Conference HQ').map(v => v.cuisine))).sort();
       creatorMap = new Map();
-      VENUES.forEach(v => (v.handles || []).forEach(h => {
-        const list = creatorMap.get(h.handle) || [];
+      creatorPlatformMap = new Map();
+      const platRank = { x: 1, tiktok: 2, instagram: 3, 'x-url': 4 };
+      const creatorDisplayByKey = new Map();
+      const creatorRankByKey = new Map();
+      VENUES.forEach(v => resolveVenueRecommenders(v).forEach(rec => {
+        const key = String(rec.handle || '').replace(/^@+/, '').toLowerCase();
+        if (!key) return;
+        const display = creatorDisplayByKey.get(key) || rec.handle;
+        creatorDisplayByKey.set(key, display);
+        const list = creatorMap.get(display) || [];
         if (!list.some(x => x.id === v.id)) list.push(v);
-        creatorMap.set(h.handle, list);
+        creatorMap.set(display, list);
+        const rankKey = rec.hasUrlBackedX ? 'x-url' : rec.platform;
+        if ((platRank[rankKey] || 0) > (creatorRankByKey.get(key) || 0)) {
+          creatorRankByKey.set(key, platRank[rankKey] || 0);
+          creatorPlatformMap.set(key, rec.platform);
+        }
       }));
       sortedCreators = Array.from(creatorMap.entries()).sort((a, b) => b[1].length - a[1].length);
 
@@ -5307,6 +5463,14 @@
               <a href="${esc(safeHttpUrl(v.urls.broadsheet_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Broadsheet</a>
               <a href="${esc(safeHttpUrl(v.urls.goodfood_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Good Food</a>
               <a href="${esc(safeHttpUrl(v.urls.timeout_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Time Out</a>
+              <a href="${esc(safeHttpUrl(v.urls.concrete_playground_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Concrete Playground</a>
+              <a href="${esc(safeHttpUrl(v.urls.gourmet_traveller_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Gourmet Traveller</a>
+              <a href="${esc(safeHttpUrl(v.urls.urban_list_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Urban List</a>
+              <a href="${esc(safeHttpUrl(v.urls.sitchu_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">Sitchu</a>
+              ${((v.sources || []).includes('worlds_best_burgers') || /burger/i.test(`${v.cuisine || ''} ${v.name || ''} ${v.tips || ''}`)) ? `
+                <a href="${esc(safeHttpUrl(v.urls.worlds_best_burgers_url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;border-color:var(--honey-border);background:var(--honey-soft);color:var(--honey-ink);">World's 101 Best Burgers</a>
+                <a href="${esc(safeHttpUrl(v.urls.burgerdudes_url) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;border-color:var(--honey-border);background:var(--honey-soft);color:var(--honey-ink);">Burgerdudes</a>
+              ` : ''}
               <a href="${esc(safeHttpUrl(v.urls.ubereats_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-deal" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Eats</a>
               <a href="${esc(safeHttpUrl(v.urls.doordash_search) || '#')}" target="_blank" rel="noopener noreferrer" class="btn" style="min-height:28px;padding:3px 9px;font-size:11px;">DoorDash</a>
               <a href="${esc(safeHttpUrl(v.urls.uber_ride) || '#')}" target="_blank" rel="noopener noreferrer" class="btn btn-dark" style="min-height:28px;padding:3px 9px;font-size:11px;">Uber Ride</a>
@@ -5385,6 +5549,35 @@
             ${v.watch_out ? `<p style="margin:10px 0 0;background:var(--honey-soft);border:1px solid var(--honey-border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--honey-ink);"><strong>Watch out:</strong> ${esc(v.watch_out)}</p>` : ''}
           </div>
 
+          ${(() => {
+            const safeEditorialRefs = (v.editorial_refs || []).filter(r => safeEditorialUrl(r.url));
+            if (!safeEditorialRefs.length) return '';
+            return `
+            <div class="panel" style="--s-i:8;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Press, Guides &amp; Global Rankings (${safeEditorialRefs.length})</div>
+                <span class="mono" style="font-size:10px;color:var(--muted);">Verified Outlets</span>
+              </div>
+              ${safeEditorialRefs.map(r => {
+                const href = safeEditorialUrl(r.url);
+                const badgeCls = r.kind === 'ranking' ? 'badge-honey' : r.kind === 'hat' ? 'badge-ink' : 'badge-neutral';
+                const prefix = r.kind === 'ranking' ? '🏆 ' : r.kind === 'hat' ? '🎩 ' : '';
+                return `
+                <a href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="display:block;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--surface-subtle);text-decoration:none;color:var(--ink);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span class="badge ${badgeCls}">${prefix}${esc(r.badge)}</span>
+                      <strong style="font-size:11.5px;color:var(--muted);">${esc(r.outlet)}${r.year ? ' · ' + esc(String(r.year)) : ''}</strong>
+                    </span>
+                    <span style="font-size:10.5px;font-weight:700;color:var(--accent);">Read ↗</span>
+                  </div>
+                  <div style="margin-top:5px;font-size:12px;font-weight:600;line-height:1.4;color:var(--ink);">${esc(r.title)}</div>
+                  ${r.quote ? `<div style="margin-top:4px;font-size:11px;line-height:1.45;color:var(--muted);">“${esc(r.quote)}”</div>` : ''}
+                </a>`;
+              }).join('')}
+            </div>`;
+          })()}
+
           ${reviews.length ? `
             <div class="panel" style="--s-i:8;display:flex;flex-direction:column;gap:8px;">
               <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);">Best Verified Reviews</div>
@@ -5392,20 +5585,24 @@
             </div>
           ` : ''}
 
-          ${(v.handles || []).length ? `
+          ${(() => {
+            const recommenders = resolveVenueRecommenders(v);
+            if (!recommenders.length) return '';
+            return `
             <div class="panel" style="--s-i:8;">
-              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Recommended By (${v.handles.length})</div>
+              <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px;">Recommended By (${recommenders.length})</div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                ${v.handles.map(h => `
+                ${recommenders.map(h => `
                   <span style="display:inline-flex;align-items:center;gap:6px;background:var(--surface-subtle);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;">
-                    ${avatarHtml(h.handle)}
+                    ${avatarHtml(h.handle, false, h.platform)}
                     <button type="button" data-filter-creator="${esc(h.handle)}" style="border:0;background:none;font-weight:700;cursor:pointer;padding:0;color:var(--ink);">${esc(h.handle)}</button>
-                    ${safeHttpUrl(h.url) ? `<a href="${esc(safeHttpUrl(h.url))}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--accent);text-decoration:underline;">${safeHttpUrl(h.url).includes('/status/') ? 'post' : 'profile'}</a>` : ''}
+                    ${safeHttpUrl(h.url) ? `<a href="${esc(safeHttpUrl(h.url))}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--accent);text-decoration:underline;">${safeHttpUrl(h.url).includes('/status/') ? 'post' : h.platform === 'tiktok' ? 'tiktok' : 'profile'}</a>` : ''}
                   </span>
                 `).join('')}
               </div>
             </div>
-          ` : ''}
+            `;
+          })()}
         </div>
         <div class="sheet-sticky-bar">
           <a href="${esc(safeHttpUrl(v.urls.directions_from_here) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="directions" data-intent-vid="${esc(v.id)}" class="btn btn-dark btn-rect">Walk There</a>
@@ -6069,7 +6266,7 @@
       if (state.benchTier !== 'all') chips.push({ k: 'bench', label: state.benchTier });
       if (state.maxDistKm) chips.push({ k: 'dist', label: `<=${state.maxDistKm}km` });
       if (state.dietary !== 'all') chips.push({ k: 'diet', label: DIET_LABELS[state.dietary] || state.dietary });
-      if (state.source !== 'all') chips.push({ k: 'src', label: `Source: ${state.source.toUpperCase()}` });
+      if (state.source !== 'all') chips.push({ k: 'src', label: `Source: ${SOURCE_LABELS[state.source] || state.source.toUpperCase()}` });
       if (state.savedOnly) chips.push({ k: 'saved', label: 'Saved Only' });
       if (state.triedOnly) chips.push({ k: 'tried', label: 'Tried Only' });
       if (!state.openOnly) chips.push({ k: 'open', label: 'Including Closed' });
@@ -6833,7 +7030,7 @@
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
             <div style="display:flex;align-items:center;gap:12px;">
               <div style="position:relative;">
-                ${avatarHtml(h, true)}
+                ${avatarHtml(h, true, creatorPlatformMap.get(String(h || '').replace(/^@+/, '').toLowerCase()) || 'x')}
                 <span style="position:absolute;left:-5px;top:-5px;background:${idx < 3 ? 'var(--ink)' : 'var(--surface)'};color:${idx < 3 ? '#fff' : 'var(--muted)'};border:1px solid var(--line);border-radius:999px;font-size:10px;font-weight:800;padding:1px 6px;">#${idx + 1}</span>
               </div>
               <div>

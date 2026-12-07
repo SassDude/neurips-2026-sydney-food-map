@@ -57,6 +57,26 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     createdAtLabel: "Dec 2026"
   },
   {
+    id: "seed-sydney-worlds-best-burgers",
+    city: "sydney",
+    title: "World's Best Burgers · Sydney & Broadsheet Icons",
+    description:
+      "Sydney burgers ranked on World's 101 Best Burger Places 2026 & Burgerdudes (The International #10, Hubert #16, The Gidley #19, Clam Bar #21) plus Broadsheet picks.",
+    authorName: "wheresgood.food Sydney",
+    authorHandle: "@wheresgoodfood",
+    venueIds: [
+      "wine-bar-at-the-international",
+      "restaurant-hubert",
+      "the-gidley",
+      "clam-bar",
+      "belles-hot-chicken-barangaroo",
+      "bettys-burgers-darling-quarter"
+    ],
+    isPublic: true,
+    upvotes: 15,
+    createdAtLabel: "Dec 2026"
+  },
+  {
     id: "seed-melb-laneways",
     city: "melbourne",
     title: "Melbourne CBD Laneway Icons (Coffee, Boat Noodles & Wine)",
@@ -92,6 +112,25 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     ],
     isPublic: true,
     upvotes: 12,
+    createdAtLabel: "Dec 2026"
+  },
+  {
+    id: "seed-melb-worlds-best-burgers",
+    city: "melbourne",
+    title: "World's Best Burgers · Melbourne & Broadsheet Picks",
+    description:
+      "Burgerdudes-reviewed Easey's rooftop train burgers plus Bar Margaux's late-night cheeseburger, Juanita Peaches, Leonard's House of Love & Hector's Deli.",
+    authorName: "wheresgood.food Melbourne",
+    authorHandle: "@wheresgoodfood",
+    venueIds: [
+      "easeys-collingwood",
+      "bar-margaux",
+      "juanita-peaches",
+      "leonards-house-of-love",
+      "hectors-deli"
+    ],
+    isPublic: true,
+    upvotes: 14,
     createdAtLabel: "Dec 2026"
   }
 ];

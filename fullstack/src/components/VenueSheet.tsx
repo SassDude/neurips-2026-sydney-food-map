@@ -50,19 +50,25 @@ import {
   getVenueHoursMeta
 } from "@/lib/hours";
 import {
+  BURGERDUDES_BEST_BURGERS_URL,
+  WORLDS_101_BEST_BURGERS_URL,
+  buildGourmetTravellerUrl,
   buildOpenTableUrl,
   buildResyUrl,
-  buildSevenRoomsBookingUrl
+  buildSevenRoomsBookingUrl,
+  buildSitchuUrl,
+  buildUrbanListUrl
 } from "@/lib/integrations";
 import {
+  isSafeEditorialUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
   isSafeProviderUrl,
   isSafeReviewPhotoUrl,
-  parseSocialUrl,
   sanitizePhoneHref,
   toSafeXCitationUrl
 } from "@/lib/url-safety";
+import { resolveVenueRecommenders } from "@/lib/creator-avatars";
 import {
   CameraIcon,
   CuisineIcon,
@@ -2927,7 +2933,7 @@ export function VenueSheet({
               </div>
             )}
 
-            {/* Sydney Editorial Guides + Delivery & Ride Deep-Links */}
+            {/* Editorial Guides + Global Rankings + Delivery & Ride Deep-Links */}
             <div className="space-y-1.5 pt-1">
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="font-mono text-[10px] font-bold uppercase text-muted mr-0.5">
@@ -2969,6 +2975,59 @@ export function VenueSheet({
                 >
                   Concrete Playground
                 </a>
+                <a
+                  href={venue.urls.gourmet_traveller_search || buildGourmetTravellerUrl(venue.name)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("gourmet_traveller", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Gourmet Traveller
+                </a>
+                <a
+                  href={venue.urls.urban_list_search || buildUrbanListUrl(venue.name, venueCity)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("urban_list", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Urban List
+                </a>
+                <a
+                  href={venue.urls.sitchu_search || buildSitchuUrl(venue.name)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("sitchu", venue)}
+                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-medium text-ink hover:border-ink"
+                >
+                  Sitchu
+                </a>
+                {(venue.cuisine === "Burgers & Casual" ||
+                  (venue.editorial_refs || []).some(
+                    (r) => r.slug === "worlds_best_burgers" || r.slug === "burgerdudes"
+                  ) ||
+                  /burger/i.test(`${venue.name} ${venue.tips}`)) && (
+                  <>
+                    <a
+                      href={venue.urls.worlds_best_burgers_url || WORLDS_101_BEST_BURGERS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onTrackIntegrationClick?.("worlds_best_burgers", venue)}
+                      className="rounded-full border border-honey-border bg-honey-soft px-2.5 py-1 font-semibold text-honey-ink hover:border-honey"
+                    >
+                      World&apos;s 101 Best Burgers
+                    </a>
+                    <a
+                      href={venue.urls.burgerdudes_url || BURGERDUDES_BEST_BURGERS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onTrackIntegrationClick?.("burgerdudes", venue)}
+                      className="rounded-full border border-honey-border bg-honey-soft px-2.5 py-1 font-semibold text-honey-ink hover:border-honey"
+                    >
+                      Burgerdudes
+                    </a>
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -3561,6 +3620,67 @@ export function VenueSheet({
             )}
           </div>
 
+          {(() => {
+            const safeEditorialRefs = (venue.editorial_refs || []).filter((ref) =>
+              isSafeEditorialUrl(ref.url)
+            );
+            if (safeEditorialRefs.length === 0) return null;
+            return (
+              <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                    Press, Guides &amp; Global Rankings ({safeEditorialRefs.length})
+                  </h3>
+                  <span className="font-mono text-[10px] font-semibold text-muted">
+                    Verified Outlets
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {safeEditorialRefs.map((ref, idx) => (
+                    <a
+                      key={`${ref.slug}-${ref.url}-${idx}`}
+                      href={ref.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => onTrackIntegrationClick?.(ref.slug, venue)}
+                      className="block rounded-xl border border-line bg-subtle p-3 hover:border-ink transition"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                              ref.kind === "ranking"
+                                ? "bg-honey-soft border-honey-border text-honey-ink"
+                                : ref.kind === "hat"
+                                  ? "bg-ink border-ink text-white"
+                                  : "bg-surface border-line text-ink"
+                            }`}
+                          >
+                            {ref.badge}
+                          </span>
+                          <span className="text-[11px] font-semibold text-muted">
+                            {ref.outlet}
+                          </span>
+                        </div>
+                        <span className="text-[10.5px] font-semibold text-accent">
+                          Read ↗
+                        </span>
+                      </div>
+                      <div className="mt-1.5 text-xs font-semibold text-ink leading-snug">
+                        {ref.title}
+                      </div>
+                      {ref.quote && (
+                        <p className="mt-1 text-[11px] text-muted leading-relaxed">
+                          &ldquo;{ref.quote}&rdquo;
+                        </p>
+                      )}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {mergedReviews.length > 0 && (
             <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">
               <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
@@ -3606,49 +3726,7 @@ export function VenueSheet({
           )}
 
           {(() => {
-            const seenHandles = new Set<string>();
-            const recommenders: Array<{
-              handle: string;
-              platform: "x" | "tiktok" | "instagram";
-              url?: string;
-            }> = [];
-            for (const h of venue.handles) {
-              const key = h.handle.toLowerCase();
-              if (!seenHandles.has(key)) {
-                seenHandles.add(key);
-                const detectedPlatform = h.url ? parseSocialUrl(h.url)?.platform : undefined;
-                const plat: "x" | "tiktok" | "instagram" =
-                  detectedPlatform === "tiktok" ||
-                  detectedPlatform === "instagram" ||
-                  detectedPlatform === "x"
-                    ? detectedPlatform
-                    : "x";
-                const validUrl =
-                  plat === "x"
-                    ? (toSafeXCitationUrl(h.handle, h.url) ?? undefined)
-                    : detectedPlatform === plat && isSafeHttpUrl(h.url)
-                      ? h.url
-                      : undefined;
-                recommenders.push({ handle: h.handle, platform: plat, url: validUrl });
-              }
-            }
-            for (const c of venue.creators) {
-              const key = c.handle.toLowerCase();
-              if (!seenHandles.has(key)) {
-                seenHandles.add(key);
-                const validUrl =
-                  c.platform === "x"
-                    ? (toSafeXCitationUrl(c.handle, c.url) ?? undefined)
-                    : isSafeHttpUrl(c.url)
-                      ? c.url
-                      : undefined;
-                recommenders.push({
-                  handle: c.handle,
-                  platform: c.platform,
-                  url: validUrl
-                });
-              }
-            }
+            const recommenders = resolveVenueRecommenders(venue);
             if (recommenders.length === 0) return null;
             return (
               <div className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-3">

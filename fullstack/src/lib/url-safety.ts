@@ -827,6 +827,29 @@ export function normalizeConvexUrl(
   }
 }
 
+export const EDITORIAL_OUTLET_HOSTS: readonly string[] = [
+  "broadsheet.com.au",
+  "goodfood.com.au",
+  "smh.com.au",
+  "theage.com.au",
+  "timeout.com",
+  "concreteplayground.com",
+  "gourmettraveller.com.au",
+  "theurbanlist.com",
+  "sitchu.com.au",
+  "worlds101best.com",
+  "worldbeststeaks.com",
+  "theworldsbestburgers.com",
+  "burgerdudes.se",
+  "theworlds100bestcoffeeshops.com",
+  "theworlds50best.com",
+  "the50.com"
+];
+
+export function isSafeEditorialUrl(raw: string | undefined | null): boolean {
+  return isSafeProviderUrl(raw, EDITORIAL_OUTLET_HOSTS);
+}
+
 export function isSafeProviderUrl(
   raw: string | undefined | null,
   allowedHosts: readonly string[]

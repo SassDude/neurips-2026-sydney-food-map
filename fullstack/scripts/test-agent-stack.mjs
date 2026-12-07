@@ -1542,3 +1542,95 @@ test("Melbourne parity works across agent-query, MCP tools, and /api/v1/* routes
   assert.match(venuesRoute, /snapshot\.melbourneVenues/);
   assert.match(metaRoute, /snapshot\.melbourneVenues/);
 });
+
+test("agent-query: editorial source filters, editorial_refs search matching, editorialBadges & getVenueDetail refs", () => {
+  const { venues } = makeFixtureBundle();
+  const burgerSpot = makeVenue({
+    id: "editorial-burger-test",
+    name: "Burger Test Spot",
+    cuisine: "Burgers & Casual",
+    neighborhood: "CBD",
+    sources: ["editorial", "broadsheet", "worlds_best_burgers", "awards"],
+    editorial_refs: [
+      {
+        outlet: "World's 101 Best Burgers",
+        slug: "worlds_best_burgers",
+        kind: "ranking",
+        badge: "#19 World's Best Burgers 2026",
+        title: "Burger Test Spot — No. 19 globally",
+        url: "https://www.worlds101best.com/burgers/our-list",
+        quote: "Prime dry-aged double cheeseburger.",
+        rank: 19,
+        year: 2026
+      },
+      {
+        outlet: "Broadsheet",
+        slug: "broadsheet",
+        kind: "review",
+        badge: "Broadsheet Sydney",
+        title: "Burger Test Spot Review",
+        url: "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley"
+      }
+    ],
+    urls: {
+      google_maps_exact: "https://www.google.com/maps/search/?api=1&query=Burger+Test+Spot",
+      directions_from_here: "https://www.google.com/maps/dir/?api=1&destination=-33.879,151.204",
+      directions_from_icc: "https://www.google.com/maps/dir/?api=1&origin=-33.8752,151.1997&destination=-33.879,151.204",
+      apple_maps: "https://maps.apple.com/?q=Burger+Test+Spot",
+      tiktok_search: "https://www.tiktok.com/search?q=Burger+Test+Spot+Sydney",
+      instagram_direct: "https://www.instagram.com/burgertestspot/",
+      google_reviews: "https://www.google.com/maps",
+      broadsheet_search: "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+      goodfood_search: "https://www.goodfood.com.au/search?text=Burger%20Test%20Spot",
+      timeout_search: "https://www.timeout.com/sydney/search?q=Burger%20Test%20Spot",
+      concrete_playground_search: "https://concreteplayground.com/sydney?s=Burger%20Test%20Spot",
+      gourmet_traveller_search: "https://www.gourmettraveller.com.au/?s=Burger%20Test%20Spot",
+      urban_list_search: "https://www.theurbanlist.com/sydney/search?q=Burger%20Test%20Spot",
+      sitchu_search: "https://sitchu.com.au/?s=Burger%20Test%20Spot",
+      worlds_best_burgers_url: "https://www.worlds101best.com/burgers/our-list",
+      burgerdudes_url: "https://www.theworldsbestburgers.com/"
+    }
+  });
+  const extended = [...venues, burgerSpot];
+
+  const byBurgerSource = agentQuery.queryVenues(extended, { source: "worlds_best_burgers" });
+  assert.equal(byBurgerSource.ok, true);
+  assert.deepEqual(byBurgerSource.data.venues.map((v) => v.id), ["editorial-burger-test"]);
+  assert.ok(byBurgerSource.data.venues[0].editorialBadges?.includes("#19 World's Best Burgers 2026"));
+
+  const byBroadsheetSource = agentQuery.queryVenues(extended, { source: "broadsheet" });
+  assert.equal(byBroadsheetSource.ok, true);
+  assert.deepEqual(byBroadsheetSource.data.venues.map((v) => v.id), ["editorial-burger-test"]);
+
+  const byRefQuote = agentQuery.queryVenues(extended, { q: "101 best prime dry-aged" });
+  assert.equal(byRefQuote.ok, true);
+  assert.ok(byRefQuote.data.venues.some((v) => v.id === "editorial-burger-test"));
+
+  const detail = agentQuery.getVenueDetail(extended, "editorial-burger-test");
+  assert.equal(detail.found, true);
+  assert.equal(detail.venue.editorialRefs?.length, 2);
+  assert.equal(
+    detail.venue.editorialRefs?.[0]?.url,
+    "https://www.worlds101best.com/burgers/our-list"
+  );
+  assert.equal(
+    detail.venue.editorialGuideUrls?.broadsheet,
+    "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley"
+  );
+  assert.equal(
+    detail.venue.editorialGuideUrls?.concretePlayground,
+    "https://concreteplayground.com/sydney?s=Burger%20Test%20Spot"
+  );
+  assert.equal(
+    detail.venue.editorialGuideUrls?.gourmetTraveller,
+    "https://www.gourmettraveller.com.au/?s=Burger%20Test%20Spot"
+  );
+  assert.equal(
+    detail.venue.editorialGuideUrls?.urbanList,
+    "https://www.theurbanlist.com/sydney/search?q=Burger%20Test%20Spot"
+  );
+  assert.equal(
+    detail.venue.editorialGuideUrls?.sitchu,
+    "https://sitchu.com.au/?s=Burger%20Test%20Spot"
+  );
+});

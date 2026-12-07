@@ -554,16 +554,16 @@ def discover_public_social_news(city: str = "all", dry_run: bool = False) -> dic
     target_cities = ["sydney", "melbourne"] if city == "all" else [city]
     feeds_by_city = {
         "sydney": [
-            ("GNews Sydney TikTok/IG", "https://news.google.com/rss/search?q=Sydney+(restaurant+OR+cafe+OR+bakery+OR+matcha+OR+bar)+(TikTok+OR+Instagram+OR+viral)&hl=en-AU&gl=AU&ceid=AU:en"),
-            ("GNews Sydney AU Food Guides", "https://news.google.com/rss/search?q=Sydney+(new+restaurant+OR+best+cafe+OR+viral+bakery)+site:broadsheet.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au+OR+site:concreteplayground.com&hl=en-AU&gl=AU&ceid=AU:en"),
+            ("GNews Sydney TikTok/IG", "https://news.google.com/rss/search?q=Sydney+(restaurant+OR+cafe+OR+bakery+OR+matcha+OR+bar+OR+burger)+(TikTok+OR+Instagram+OR+viral)&hl=en-AU&gl=AU&ceid=AU:en"),
+            ("GNews Sydney AU Food Guides", "https://news.google.com/rss/search?q=Sydney+(new+restaurant+OR+best+cafe+OR+viral+bakery+OR+best+burger)+site:broadsheet.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au+OR+site:concreteplayground.com+OR+site:gourmettraveller.com.au+OR+site:timeout.com&hl=en-AU&gl=AU&ceid=AU:en"),
             ("Concrete Playground Sydney", "https://concreteplayground.com/sydney/feed"),
             ("SMH Good Food", "https://www.smh.com.au/rss/goodfood.xml"),
             ("Sitchu Australia", "https://sitchu.com.au/feed/"),
             ("Secret Sydney", "https://secretsydney.com/feed/"),
         ],
         "melbourne": [
-            ("GNews Melbourne TikTok/IG", "https://news.google.com/rss/search?q=Melbourne+(restaurant+OR+cafe+OR+bakery+OR+matcha+OR+bar)+(TikTok+OR+Instagram+OR+viral)&hl=en-AU&gl=AU&ceid=AU:en"),
-            ("GNews Melbourne AU Food Guides", "https://news.google.com/rss/search?q=Melbourne+(new+restaurant+OR+best+cafe+OR+viral+bakery)+site:broadsheet.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au+OR+site:concreteplayground.com&hl=en-AU&gl=AU&ceid=AU:en"),
+            ("GNews Melbourne TikTok/IG", "https://news.google.com/rss/search?q=Melbourne+(restaurant+OR+cafe+OR+bakery+OR+matcha+OR+bar+OR+burger)+(TikTok+OR+Instagram+OR+viral)&hl=en-AU&gl=AU&ceid=AU:en"),
+            ("GNews Melbourne AU Food Guides", "https://news.google.com/rss/search?q=Melbourne+(new+restaurant+OR+best+cafe+OR+viral+bakery+OR+best+burger)+site:broadsheet.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au+OR+site:concreteplayground.com+OR+site:gourmettraveller.com.au+OR+site:timeout.com&hl=en-AU&gl=AU&ceid=AU:en"),
             ("Concrete Playground Melbourne", "https://concreteplayground.com/melbourne/feed"),
             ("The Age Good Food", "https://www.theage.com.au/rss/goodfood.xml"),
             ("Sitchu Australia", "https://sitchu.com.au/feed/"),
@@ -624,10 +624,18 @@ def discover_public_social_news(city: str = "all", dry_run: bool = False) -> dic
                         extra["hot_30d"] = True
                         v["hot_30d"] = True
                         extra["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or v.get("citations") or 1) + 1
+                        src_low = f"{src} {url} {feed_label}".lower()
                         rev_source = (
                             "tiktok" if "tiktok" in low_t
                             else "instagram" if ("instagram" in low_t or "reel" in low_t)
-                            else "google"
+                            else "broadsheet" if "broadsheet" in src_low
+                            else "goodfood" if ("goodfood" in src_low or "good food" in src_low or "smh.com.au" in src_low or "theage.com.au" in src_low)
+                            else "timeout" if ("timeout" in src_low or "time out" in src_low)
+                            else "concrete_playground" if "concrete" in src_low
+                            else "urban_list" if "urban" in src_low
+                            else "sitchu" if "sitchu" in src_low
+                            else "gourmet_traveller" if "gourmet" in src_low
+                            else "editorial"
                         )
                         reviews.append({
                             "source": rev_source,
@@ -643,6 +651,7 @@ def discover_public_social_news(city: str = "all", dry_run: bool = False) -> dic
                         w in low_t for w in (
                             "restaurant", "cafe", "coffee", "bakery", "croissant", "bar", "ramen",
                             "matcha", "eat", "food", "brunch", "gelato", "dining", "chef", "bistro", "dumpling",
+                            "burger", "burgers",
                         )
                     )
                     if not is_food_story:

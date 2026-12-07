@@ -16,6 +16,12 @@ import type {
 } from "@/lib/types";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
 import { isSafeHttpUrl, isSafeSnapshotImageUrl } from "@/lib/url-safety";
+import {
+  normalizeCreatorHandle,
+  resolveCatalogCreatorPlatforms,
+  resolveVenueRecommenders,
+  type CreatorPlatform
+} from "@/lib/creator-avatars";
 import { CreatorAvatar } from "./CreatorAvatar";
 import { OfficialXLink } from "./OfficialXLink";
 import {
@@ -39,47 +45,33 @@ export function CuratorsView({
   const cfg = CITY_CONFIGS[city];
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
+  const platformByHandle = resolveCatalogCreatorPlatforms(venues);
   const byCreator = new Map<
     string,
     {
       handle: string;
-      platform: "x" | "tiktok" | "instagram";
+      platform: CreatorPlatform;
       venues: Venue[];
       topCuisine: string;
     }
   >();
 
   venues.forEach((v) => {
-    v.handles.forEach((h) => {
-      const plat: "x" | "tiktok" | "instagram" =
-        h.url?.includes("tiktok.com")
-          ? "tiktok"
-          : h.url?.includes("instagram.com")
-            ? "instagram"
-            : "x";
-      const existing = byCreator.get(h.handle) || {
-        handle: h.handle,
-        platform: plat,
+    for (const rec of resolveVenueRecommenders(v)) {
+      const key = normalizeCreatorHandle(rec.handle).toLowerCase();
+      if (!key) continue;
+      const resolvedPlatform = platformByHandle.get(key) ?? rec.platform;
+      const existing = byCreator.get(key) || {
+        handle: rec.handle,
+        platform: resolvedPlatform,
         venues: [],
         topCuisine: v.cuisine
       };
       if (!existing.venues.some((x) => x.id === v.id)) {
         existing.venues.push(v);
       }
-      byCreator.set(h.handle, existing);
-    });
-    v.creators.forEach((c) => {
-      const existing = byCreator.get(c.handle) || {
-        handle: c.handle,
-        platform: c.platform,
-        venues: [],
-        topCuisine: v.cuisine
-      };
-      if (!existing.venues.some((x) => x.id === v.id)) {
-        existing.venues.push(v);
-      }
-      byCreator.set(c.handle, existing);
-    });
+      byCreator.set(key, existing);
+    }
   });
 
   const sorted = Array.from(byCreator.values())

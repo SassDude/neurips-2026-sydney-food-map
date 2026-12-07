@@ -35,10 +35,11 @@ import type {
   MeetupItem,
   Venue,
   VenueCreator,
+  VenueEditorialRef,
   VenueFoodPhoto,
   VenueReviewSnippet
 } from "./types";
-import { isSafeHttpUrl } from "./url-safety";
+import { isSafeEditorialUrl, isSafeHttpUrl } from "./url-safety";
 
 export const SITE_BASE_URL = "https://wheresgood.food";
 
@@ -300,6 +301,7 @@ const VenueQueryShape = {
   price: z.array(z.enum(VALID_PRICE_TIERS)).max(4).optional(),
   maxPrice: z.enum(VALID_PRICE_TIERS).optional(),
   creator: z.string().trim().max(40).optional(),
+  source: z.string().trim().max(40).optional(),
   openNow: z.boolean().optional(),
   deals: z.boolean().optional(),
   hot: z.boolean().optional(),
@@ -392,6 +394,7 @@ export interface CompactVenue {
   inAppBookable: boolean;
   bookingUrl?: string;
   bookingProvider?: string;
+  editorialBadges?: string[];
   url: string;
   googleMapsUrl?: string;
   directionsUrl?: string;
@@ -411,6 +414,16 @@ export interface VenueDetail extends CompactVenue {
   sources: string[];
   creators: VenueCreator[];
   featuredReviews: VenueReviewSnippet[];
+  editorialRefs?: VenueEditorialRef[];
+  editorialGuideUrls?: {
+    broadsheet?: string;
+    goodfood?: string;
+    timeout?: string;
+    concretePlayground?: string;
+    gourmetTraveller?: string;
+    urbanList?: string;
+    sitchu?: string;
+  };
   appleMapsUrl?: string;
   directionsFromIccUrl?: string;
   instagramUrl?: string;
@@ -864,7 +877,8 @@ export function mergeLiveOverlay(
           neighborhood: c.neighborhood,
           address: c.address,
           lat: c.lat,
-          lng: c.lng
+          lng: c.lng,
+          city: c.city === "melbourne" ? "melbourne" : "sydney"
         }),
         google_maps_exact: buildExactGoogleMapsUrl(
           c.lat,
@@ -979,6 +993,7 @@ function extractBaseVenueParams(searchParams: URLSearchParams): Record<string, u
     "area",
     "maxPrice",
     "creator",
+    "source",
     "tier",
     "grade",
     "near",
@@ -1127,6 +1142,11 @@ export function toCompactVenue(
       }
     : undefined;
 
+  const editorialBadges = (venue.editorial_refs ?? [])
+    .filter((r) => isSafeEditorialUrl(r.url))
+    .map((r) => r.badge)
+    .slice(0, 4);
+
   const compact: CompactVenue = {
     id: venue.id,
     city: venueCity,
@@ -1164,6 +1184,7 @@ export function toCompactVenue(
     ...(safeBookingUrl && bookingProvider
       ? { bookingProvider }
       : {}),
+    ...(editorialBadges.length > 0 ? { editorialBadges } : {}),
     url: `${SITE_BASE_URL}${venueCity === "melbourne" ? "/melbourne" : "/"}?venue=${encodeURIComponent(venue.id)}`,
     ...(safeGoogleMapsUrl ? { googleMapsUrl: safeGoogleMapsUrl } : {}),
     ...(safeDirectionsUrl ? { directionsUrl: safeDirectionsUrl } : {})
@@ -1202,6 +1223,32 @@ export function toVenueDetail(
   const safeIg = isSafeHttpUrl(venue.urls.instagram_direct)
     ? venue.urls.instagram_direct
     : undefined;
+  const safeEditorialRefs: VenueEditorialRef[] = (venue.editorial_refs ?? [])
+    .filter((r) => isSafeEditorialUrl(r.url))
+    .map((r) => ({ ...r }));
+  const editorialGuideUrls = {
+    ...(isSafeEditorialUrl(venue.urls.broadsheet_search)
+      ? { broadsheet: venue.urls.broadsheet_search }
+      : {}),
+    ...(isSafeEditorialUrl(venue.urls.goodfood_search)
+      ? { goodfood: venue.urls.goodfood_search }
+      : {}),
+    ...(isSafeEditorialUrl(venue.urls.timeout_search)
+      ? { timeout: venue.urls.timeout_search }
+      : {}),
+    ...(isSafeEditorialUrl(venue.urls.concrete_playground_search)
+      ? { concretePlayground: venue.urls.concrete_playground_search }
+      : {}),
+    ...(isSafeEditorialUrl(venue.urls.gourmet_traveller_search)
+      ? { gourmetTraveller: venue.urls.gourmet_traveller_search }
+      : {}),
+    ...(isSafeEditorialUrl(venue.urls.urban_list_search)
+      ? { urbanList: venue.urls.urban_list_search }
+      : {}),
+    ...(isSafeEditorialUrl(venue.urls.sitchu_search)
+      ? { sitchu: venue.urls.sitchu_search }
+      : {})
+  };
 
   return {
     ...baseCompact,
@@ -1227,6 +1274,8 @@ export function toVenueDetail(
     sources: [...venue.sources],
     creators: safeCreators,
     featuredReviews: safeReviews,
+    ...(safeEditorialRefs.length > 0 ? { editorialRefs: safeEditorialRefs } : {}),
+    ...(Object.keys(editorialGuideUrls).length > 0 ? { editorialGuideUrls } : {}),
     ...(safeApple ? { appleMapsUrl: safeApple } : {}),
     ...(safeIccDir ? { directionsFromIccUrl: safeIccDir } : {}),
     ...(safeIg ? { instagramUrl: safeIg } : {}),
@@ -1377,6 +1426,7 @@ export function queryVenues(
   const cleanCreator = params.creator
     ? params.creator.trim().replace(/^@+/, "").toLowerCase()
     : undefined;
+  const cleanSource = params.source?.trim().toLowerCase();
   const cleanArea = params.area?.trim().toLowerCase();
   const qTokens = params.q
     ? params.q
@@ -1434,6 +1484,20 @@ export function queryVenues(
       if (!hitHandle && !hitCreator) continue;
     }
 
+    if (cleanSource && cleanSource !== "all") {
+      if (cleanSource === "deal") {
+        if (!v.deal) continue;
+      } else if (cleanSource === "bookable") {
+        if (resolveVenueBooking(v).mode === "walk_in") continue;
+      } else {
+        const hitSource = v.sources.some((s) => s.toLowerCase() === cleanSource);
+        const hitEditorial = (v.editorial_refs ?? []).some(
+          (r) => r.slug.toLowerCase() === cleanSource
+        );
+        if (!hitSource && !hitEditorial) continue;
+      }
+    }
+
     if (params.deals && !v.deal) continue;
     if (params.hot && !v.hot_30d) continue;
     if (params.minRating !== undefined && (v.google_rating ?? 0) < params.minRating) {
@@ -1468,7 +1532,10 @@ export function queryVenues(
         v.recent_review_summary || "",
         v.tiktok_buzz || "",
         v.dietary_tags.join(" "),
-        v.handles.map((h) => h.handle).join(" ")
+        v.handles.map((h) => h.handle).join(" "),
+        (v.editorial_refs ?? [])
+          .map((r) => `${r.outlet} ${r.badge} ${r.title} ${r.quote || ""}`)
+          .join(" ")
       ]
         .join(" ")
         .toLowerCase();

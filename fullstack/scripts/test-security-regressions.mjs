@@ -16,9 +16,20 @@ import {
   readStreamTextBounded,
   resolvePublicRedirectLocation,
   safeFetchPublicText,
+  safeFetchPublicBuffer,
   SsrfBlockedError,
   validatePublicHttpTarget
 } from "../src/lib/ssrf.ts";
+import {
+  detectAllowedImageMime,
+  extractInstagramOgImage,
+  extractTikTokEmbedAvatar,
+  getCreatorAvatarUrl,
+  isAllowedInstagramAvatarHost,
+  isAllowedTikTokAvatarHost,
+  isValidInstagramHandle,
+  isValidTikTokHandle
+} from "../src/lib/creator-avatars.ts";
 import { IcsBudgetError, MAX_PARSED_EVENTS, parseIcsText } from "../src/lib/ics.ts";
 import {
   checkRateLimit,
@@ -55,6 +66,7 @@ import {
   isAllowedTikTokThumbnailUrl,
   isSafeEmbedUrl,
   isSafeHttpUrl,
+  isSafeEditorialUrl,
   isSafeProviderUrl,
   isSafeReviewPhotoUrl,
   isSafeSnapshotImageUrl,
@@ -110,14 +122,19 @@ import {
 } from "../src/lib/visit-prompts.ts";
 import {
   buildBroadsheetSydneyUrl,
+  buildBroadsheetUrl,
+  buildConcretePlaygroundUrl,
   buildDoorDashAuUrl,
   buildFoursquareUrl,
+  buildGourmetTravellerUrl,
   buildOpenTableUrl,
   buildResyUrl,
   buildSevenRoomsBookingUrl,
+  buildSitchuUrl,
   buildTripAdvisorAuUrl,
   buildUberEatsAuUrl,
   buildUberRideUrl,
+  buildUrbanListUrl,
   buildYelpAuUrl,
   buildZomatoUrl,
   formatOpenTableDateTime,
@@ -6953,7 +6970,7 @@ test("Stage 2 collab voting validators, Melbourne itinerary parity, media releva
   );
 
   // 5. Enriched JSON parity between root/data and fullstack/data
-  for (const rel of ["enriched_media_and_events.json", "melbourne_enriched_media.json"]) {
+  for (const rel of ["enriched_media_and_events.json", "melbourne_enriched_media.json", "creator_avatars.json"]) {
     const fsBytes = fs.readFileSync(path.join(fullstackDir, "data", rel), "utf8");
     const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
     assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
@@ -9041,4 +9058,209 @@ test("groupTweetFormat.ts, groupTweets.ts, groupTweetActions.ts, and meetups.ts 
   );
   assert.ok(enqueueMatch, "meetups.ts must call enqueueGroupTweetForUser");
   assert.doesNotMatch(enqueueMatch[0], /guestNote/);
+});
+
+test("editorial outlet allowlist, city-aware guide builders, community URLs & synced editorial_refs hold", () => {
+  for (const goodUrl of [
+    "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+    "https://www.goodfood.com.au/search?text=Saint%20Peter",
+    "https://www.smh.com.au/goodfood/sydney-eating-out",
+    "https://www.theage.com.au/goodfood/melbourne-eating-out",
+    "https://www.timeout.com/melbourne/search?q=Easey%27s",
+    "https://concreteplayground.com/melbourne?s=Easey%27s",
+    "https://www.gourmettraveller.com.au/?s=Bistecca",
+    "https://www.theurbanlist.com/sydney/search?q=The%20Gidley",
+    "https://sitchu.com.au/?s=Single%20O",
+    "https://www.worlds101best.com/burgers/our-list",
+    "https://www.theworldsbestburgers.com/",
+    "https://www.burgerdudes.se/australia/sydney/the-gidley/",
+    "https://www.theworlds50best.com/list/1-50",
+    "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/"
+  ]) {
+    assert.equal(isSafeEditorialUrl(goodUrl), true, `Expected safe editorial URL: ${goodUrl}`);
+  }
+
+  for (const badUrl of [
+    "http://www.broadsheet.com.au/sydney/cbd/restaurants/gidley",
+    "javascript:alert(1)",
+    "https://evil.example/broadsheet",
+    "https://user:pass@www.broadsheet.com.au/sydney",
+    "https://broadsheet.com.au.evil.example/x"
+  ]) {
+    assert.equal(isSafeEditorialUrl(badUrl), false, `Expected rejected editorial URL: ${badUrl}`);
+  }
+
+  assert.equal(
+    buildBroadsheetUrl("Bar Margaux", "melbourne"),
+    "https://www.broadsheet.com.au/melbourne/search?q=Bar%20Margaux"
+  );
+  assert.equal(
+    buildConcretePlaygroundUrl("Easey's", "melbourne"),
+    "https://concreteplayground.com/melbourne?s=Easey's"
+  );
+  assert.equal(
+    buildGourmetTravellerUrl("Bistecca"),
+    "https://www.gourmettraveller.com.au/?s=Bistecca"
+  );
+  assert.equal(
+    buildUrbanListUrl("The Gidley", "sydney"),
+    "https://www.theurbanlist.com/sydney/search?q=The%20Gidley"
+  );
+  assert.equal(
+    buildSitchuUrl("Single O"),
+    "https://sitchu.com.au/?s=Single%20O"
+  );
+
+  for (const goodCommunityUrl of [
+    "https://www.worlds101best.com/burgers/our-list",
+    "https://www.theworldsbestburgers.com/",
+    "https://www.burgerdudes.se/australia/sydney/the-gidley/",
+    "https://www.gourmettraveller.com.au/",
+    "https://www.theurbanlist.com/sydney",
+    "https://sitchu.com.au/"
+  ]) {
+    assert.ok(
+      sanitizeCommunitySourceUrl(goodCommunityUrl),
+      `Expected allowlisted community source URL: ${goodCommunityUrl}`
+    );
+  }
+  assert.equal(sanitizeCommunitySourceUrl("https://evil.example/burgers"), undefined);
+
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const sydneyMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "venues_master.json"), "utf8")
+  );
+  const sydneyEnriched = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "enriched_media_and_events.json"), "utf8")
+  );
+  const melbMaster = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "melbourne_venues_master.json"), "utf8")
+  );
+  const melbEnriched = JSON.parse(
+    fs.readFileSync(path.join(fullstackDir, "data", "melbourne_enriched_media.json"), "utf8")
+  );
+
+  const sydneyIds = new Set(sydneyMaster.venues.map((v) => v.id));
+  const melbIds = new Set(melbMaster.venues.map((v) => v.id));
+
+  for (const vid of [
+    "wine-bar-at-the-international",
+    "the-gidley",
+    "restaurant-hubert",
+    "clam-bar",
+    "saint-peter",
+    "belles-hot-chicken-barangaroo"
+  ]) {
+    assert.equal(sydneyIds.has(vid), true, `Missing Sydney venue ${vid}`);
+    const refs = sydneyEnriched.venues[vid]?.editorial_refs ?? [];
+    assert.ok(refs.length > 0, `Expected non-empty editorial_refs for Sydney venue ${vid}`);
+    for (const ref of refs) {
+      assert.equal(isSafeEditorialUrl(ref.url), true, `Unsafe ref URL on ${vid}: ${ref.url}`);
+    }
+  }
+
+  for (const vid of [
+    "easeys-collingwood",
+    "bar-margaux",
+    "juanita-peaches",
+    "caretakers-cottage"
+  ]) {
+    assert.equal(melbIds.has(vid), true, `Missing Melbourne venue ${vid}`);
+    const refs = melbEnriched.venues[vid]?.editorial_refs ?? [];
+    assert.ok(refs.length > 0, `Expected non-empty editorial_refs for Melbourne venue ${vid}`);
+    for (const ref of refs) {
+      assert.equal(isSafeEditorialUrl(ref.url), true, `Unsafe ref URL on ${vid}: ${ref.url}`);
+    }
+  }
+});
+
+test("Instagram & TikTok creator avatars: SSRF-safe buffer fetch, manifest file parity, and static index.html wiring", async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const fullstackDir = path.resolve(testDir, "..");
+  const repoRoot = path.resolve(fullstackDir, "..");
+
+  // 1. safeFetchPublicBuffer enforces HTTPS, host allowlist, and private/loopback IP blocking for IG & TikTok
+  for (const [badHttp, badEvil, goodUrl, hostCheck] of [
+    [
+      "http://scontent.cdninstagram.com/pic.jpg",
+      "https://evil.example/pic.jpg",
+      "https://scontent.cdninstagram.com/pic.jpg",
+      isAllowedInstagramAvatarHost
+    ],
+    [
+      "http://p16-common-sign.tiktokcdn.com/pic.jpg",
+      "https://evil.example/pic.jpg",
+      "https://p16-common-sign.tiktokcdn.com/pic.jpg",
+      isAllowedTikTokAvatarHost
+    ]
+  ]) {
+    await assert.rejects(
+      () => safeFetchPublicBuffer(badHttp, hostCheck),
+      SsrfBlockedError
+    );
+    await assert.rejects(
+      () => safeFetchPublicBuffer(badEvil, hostCheck),
+      SsrfBlockedError
+    );
+    await assert.rejects(
+      () =>
+        safeFetchPublicBuffer(
+          goodUrl,
+          hostCheck,
+          {},
+          async () => [{ address: "127.0.0.1", family: 4 }]
+        ),
+      SsrfBlockedError
+    );
+  }
+
+  // 2. Creator avatar helpers & handle validation
+  assert.equal(isValidInstagramHandle("broadsheet_syd"), true);
+  assert.equal(isValidInstagramHandle("gimlet.melbourne"), true);
+  assert.equal(isValidTikTokHandle("eat.withlexi"), true);
+  assert.equal(isValidInstagramHandle("../etc/passwd"), false);
+  assert.equal(isValidTikTokHandle("../etc/passwd"), false);
+  assert.equal(getCreatorAvatarUrl("broadsheet_syd", "instagram"), "/avatars/instagram/broadsheet_syd.jpg");
+  assert.equal(getCreatorAvatarUrl("sydneyfoodboy", "tiktok"), "/avatars/tiktok/sydneyfoodboy.jpg");
+  assert.equal(
+    extractInstagramOgImage('<meta property="og:image" content="https://evil.example/a.jpg" />'),
+    null
+  );
+  assert.equal(
+    extractTikTokEmbedAvatar('{"avatarThumbUrl":"https://evil.example/a.jpg"}'),
+    null
+  );
+  assert.equal(detectAllowedImageMime(new Uint8Array([0xff, 0xd8, 0xff])), "image/jpeg");
+
+  // 3. Every bundled IG & TikTok avatar in data/creator_avatars.json exists identically in assets/ and fullstack/public/
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "data", "creator_avatars.json"), "utf8")
+  );
+  const igEntries = Object.entries(manifest.instagram || {});
+  const ttEntries = Object.entries(manifest.tiktok || {});
+  assert.ok(igEntries.length >= 6, "Expected bundled Instagram creator avatars in manifest");
+  assert.ok(ttEntries.length >= 35, "Expected bundled TikTok creator avatars in manifest");
+  for (const [plat, entries] of [
+    ["instagram", igEntries],
+    ["tiktok", ttEntries]
+  ]) {
+    for (const [handle, relPath] of entries) {
+      assert.match(
+        relPath,
+        new RegExp(`^avatars/${plat}/[a-z0-9._-]+\\.(?:jpg|jpeg|png|webp)$`)
+      );
+      const assetFile = path.join(repoRoot, "assets", relPath);
+      const pubFile = path.join(fullstackDir, "public", relPath);
+      assert.equal(fs.existsSync(assetFile), true, `Missing asset avatar for ${handle}: ${assetFile}`);
+      assert.equal(fs.existsSync(pubFile), true, `Missing public avatar for ${handle}: ${pubFile}`);
+      assert.deepEqual(fs.readFileSync(assetFile), fs.readFileSync(pubFile));
+    }
+  }
+
+  // 4. Static index.html replaced __CREATOR_AVATARS_JSON__ and includes bundled Instagram & TikTok avatars
+  const indexHtml = fs.readFileSync(path.join(repoRoot, "index.html"), "utf8");
+  assert.equal(indexHtml.includes("__CREATOR_AVATARS_JSON__"), false);
+  assert.equal(indexHtml.includes("avatars/instagram/broadsheet_syd.jpg"), true);
+  assert.equal(indexHtml.includes("avatars/tiktok/sydneyfoodboy.jpg"), true);
+  assert.equal(indexHtml.includes("avatars/tiktok/kimmyyliew.jpg"), true);
 });

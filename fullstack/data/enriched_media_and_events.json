@@ -113,6 +113,36 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/x0lrMYOz6TE",
           "thumbnailUrl": "https://i.ytimg.com/vi/x0lrMYOz6TE/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#94 APAC Coffee Shop",
+          "title": "Single O — No. 94 on World's 100 Best Coffee Shops (Asia-Pacific)",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Surry Hills roastery flagship & pioneer of Australian specialty coffee.",
+          "rank": 94,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Single O — Broadsheet Sydney Coverage",
+          "url": "https://www.broadsheet.com.au/sydney/search?q=Single%20O"
+        },
+        {
+          "outlet": "Time Out Sydney",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Sydney",
+          "title": "Time Out Sydney — Single O Surry Hills",
+          "url": "https://www.timeout.com/sydney/search?q=Single%20O",
+          "year": 2026
+        }
       ]
     },
     "sydney-fish-market": {
@@ -367,7 +397,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "hojiakhaymarket",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Ho Jiak Haymarket Is a Love Letter to Malaysian Home-Style Cooking",
+          "url": "https://www.broadsheet.com.au/sydney/haymarket/restaurants/ho-jiak-haymarket"
+        },
+        {
+          "outlet": "Time Out Sydney",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Sydney",
+          "title": "Time Out Sydney — Ho Jiak Haymarket",
+          "url": "https://www.timeout.com/sydney/search?q=Ho%20Jiak%20Haymarket",
+          "year": 2026
+        }
+      ]
     },
     "bistecca": {
       "instagram_handle": "bisteccasydney",
@@ -492,7 +541,37 @@
       "booking_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "bistecca",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#97 World's Best Steaks 2026",
+          "title": "Bistecca — No. 97 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Subterranean Tuscan osteria dedicated to charcoal-grilled Bistecca alla Fiorentina.",
+          "rank": 97,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Bistecca | Restaurant | CBD",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/bistecca"
+        },
+        {
+          "outlet": "Gourmet Traveller",
+          "slug": "gourmet_traveller",
+          "kind": "review",
+          "badge": "Gourmet Traveller",
+          "title": "Gourmet Traveller — Bistecca Sydney",
+          "url": "https://www.gourmettraveller.com.au/?s=Bistecca",
+          "year": 2026
+        }
+      ]
     },
     "paramount-coffee-project": {
       "instagram_handle": "pcp_sydney",
@@ -605,6 +684,16 @@
           "url": "https://www.youtube.com/watch?v=Xx-vxfRyv88",
           "embedUrl": "https://www.youtube-nocookie.com/embed/Xx-vxfRyv88",
           "thumbnailUrl": "https://i.ytimg.com/vi/Xx-vxfRyv88/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Paramount Coffee Project | Cafe | Surry Hills",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/cafes/paramount-coffee-project"
         }
       ]
     },
@@ -719,7 +808,46 @@
       "booking_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "firedoorsydney",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#11 World's Best Steaks 2026",
+          "title": "Firedoor — No. 11 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Lennox Hastie's open-fire kitchen cooking exclusively over wood and charcoal with 200-day dry-aged cuts.",
+          "rank": 11,
+          "year": 2026
+        },
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Firedoor — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Firedoor",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Firedoor | Restaurant | Surry Hills",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/restaurants/firedoor"
+        },
+        {
+          "outlet": "Time Out Sydney",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Sydney",
+          "title": "Time Out Sydney — Firedoor",
+          "url": "https://www.timeout.com/sydney/search?q=Firedoor",
+          "year": 2026
+        }
+      ]
     },
     "the-gidley": {
       "instagram_handle": "thegidley",
@@ -865,7 +993,57 @@
       "booking_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "thegidley",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Burgers",
+          "slug": "worlds_best_burgers",
+          "kind": "ranking",
+          "badge": "#19 World's Best Burgers 2026",
+          "title": "The Gidley — No. 19 in the World's 101 Best Burger Places 2026",
+          "url": "https://www.worlds101best.com/burgers/our-list",
+          "quote": "Opulent subterranean steakhouse serving its cult double-patty prime-aged cheeseburger.",
+          "rank": 19,
+          "year": 2026
+        },
+        {
+          "outlet": "Burgerdudes",
+          "slug": "burgerdudes",
+          "kind": "review",
+          "badge": "Burgerdudes · 4/5",
+          "title": "The Gidley — Burgerdudes Sydney Review",
+          "url": "https://www.burgerdudes.se/australia/sydney/the-gidley/",
+          "quote": "Rated 4/5 by Burgerdudes for its tableside-assembled double-patty prime-aged cheeseburger with seared crust & rich egg yolk."
+        },
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#48 World's Best Steaks 2026",
+          "title": "The Gidley — No. 48 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Wood-panelled CBD steakhouse celebrated globally for rib eye cuts and hospitality.",
+          "rank": 48,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "The Gidley, An Opulent CBD Steakhouse",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/gidley"
+        },
+        {
+          "outlet": "Concrete Playground",
+          "slug": "concrete_playground",
+          "kind": "guide",
+          "badge": "Concrete Playground Sydney",
+          "title": "Concrete Playground Sydney — The Gidley",
+          "url": "https://concreteplayground.com/sydney?s=The%20Gidley",
+          "year": 2026
+        }
+      ]
     },
     "marrickville-pork-roll-darling-sq": {
       "instagram_handle": "marrickville.porkroll",
@@ -1302,7 +1480,56 @@
       "booking_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "restauranthubert",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Burgers",
+          "slug": "worlds_best_burgers",
+          "kind": "ranking",
+          "badge": "#16 World's Best Burgers 2026",
+          "title": "Hubert — No. 16 in the World's 101 Best Burger Places 2026",
+          "url": "https://www.worlds101best.com/burgers/our-list",
+          "quote": "Subterranean French bistro burger with dry-aged beef & Gruyere on the bar menu.",
+          "rank": 16,
+          "year": 2026
+        },
+        {
+          "outlet": "Burgerdudes",
+          "slug": "burgerdudes",
+          "kind": "review",
+          "badge": "Burgerdudes · 4/5",
+          "title": "Hubert (Bar Pincer) — Burgerdudes Sydney Review",
+          "url": "https://www.burgerdudes.se/australia/sydney/hubert/",
+          "quote": "Rated 4/5 by Burgerdudes for the Normandy Burger served during 5–6 PM happy hour on a sesame bun with thick-cut onions & pickles."
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Hubert | French Restaurant | CBD",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/hubert",
+          "quote": "Swillhouse's underground French dining room, live jazz hall, and celebrated bar burger."
+        },
+        {
+          "outlet": "Time Out Sydney",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Sydney",
+          "title": "Time Out Sydney Restaurant Hubert Review",
+          "url": "https://www.timeout.com/sydney/search?q=Restaurant%20Hubert",
+          "year": 2026
+        },
+        {
+          "outlet": "Gourmet Traveller",
+          "slug": "gourmet_traveller",
+          "kind": "review",
+          "badge": "Gourmet Traveller",
+          "title": "Gourmet Traveller Dining Guide — Restaurant Hubert",
+          "url": "https://www.gourmettraveller.com.au/?s=Restaurant%20Hubert",
+          "year": 2026
+        }
+      ]
     },
     "edition-roasters": {
       "instagram_handle": "editionroasters",
@@ -1433,6 +1660,16 @@
           "url": "https://www.youtube.com/watch?v=rk5Xd0qbKro",
           "embedUrl": "https://www.youtube-nocookie.com/embed/rk5Xd0qbKro",
           "thumbnailUrl": "https://i.ytimg.com/vi/rk5Xd0qbKro/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Edition Coffee Roasters | Haymarket",
+          "url": "https://www.broadsheet.com.au/sydney/haymarket/cafes/edition-coffee-roasters"
         }
       ]
     },
@@ -1683,7 +1920,17 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Ramblin' Rascal",
-      "booking_url": "https://www.ramblinrascal.com/bookings"
+      "booking_url": "https://www.ramblinrascal.com/bookings",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Ramblin' Rascal Tavern | Bar | CBD",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/bars/ramblin-rascal-tavern"
+        }
+      ]
     },
     "an-an-vietnamese-eatery": {
       "instagram_handle": "anan_vietnameseeatery",
@@ -1912,6 +2159,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/JKbIKnB_ddA",
           "thumbnailUrl": "https://i.ytimg.com/vi/JKbIKnB_ddA/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Reuben Hills | Cafe & Roastery | Surry Hills",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/cafes/reuben-hills"
+        }
       ]
     },
     "rockpool-bar-grill": {
@@ -2047,7 +2304,37 @@
       "booking_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "rockpoolbargrillsydney",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#38 World's Best Steaks 2026",
+          "title": "Rockpool Bar & Grill — No. 38 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Benchmark Sydney Art Deco steakhouse with custom wood/charcoal grills and dry-aging rooms.",
+          "rank": 38,
+          "year": 2026
+        },
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Rockpool Bar & Grill — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Rockpool%20Bar%20%26%20Grill",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Rockpool Bar & Grill",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/rockpool-bar-grill"
+        }
+      ]
     },
     "gelato-messina": {
       "instagram_handle": "gelatomessina",
@@ -2260,7 +2547,26 @@
       "booking_mode": "external",
       "booking_provider": "Pellegrino 2000",
       "booking_url": "https://www.pellegrino2000.com/book",
-      "booking_note": "Reservations open 30 days ahead; phone (02) 8593 0114."
+      "booking_note": "Reservations open 30 days ahead; phone (02) 8593 0114.",
+      "editorial_refs": [
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Pellegrino 2000 — Upgraded to 2 Hats in the 2026 SMH Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Pellegrino%202000",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Pellegrino 2000",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/restaurants/pellegrino-2000"
+        }
+      ]
     },
     "spice-alley": {
       "instagram_handle": "spicealleysydney",
@@ -2311,7 +2617,17 @@
           "dateLabel": "Verified Dec 2026"
         }
       ],
-      "youtube_videos": []
+      "youtube_videos": [],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Lune Croissanterie | Sydney",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/cafes/lune-croissanterie"
+        }
+      ]
     },
     "loulou-boulangerie": {
       "instagram_handle": "loulou.sydney",
@@ -2360,6 +2676,16 @@
           "rating": 5,
           "snippet": "CroissantBench v1 5/5 standout next to Messina Darlinghurst; order the vegemite avo fermented chilli scroll and macadamia mandarin croissant.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Why Darlinghurst's Shadow Baking Is A TikTok Sensation",
+          "url": "https://www.broadsheet.com.au/sydney/darlinghurst/cafes/shadow-baking"
         }
       ]
     },
@@ -2411,7 +2737,46 @@
       "booking_embed_type": "opentable",
       "booking_embed_id": "60911",
       "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=60911&type=standard&theme=standard&lang=en-AU&iframe=true",
-      "opentable_rid": "60911"
+      "opentable_rid": "60911",
+      "editorial_refs": [
+        {
+          "outlet": "The World's 50 Best Restaurants",
+          "slug": "worlds_50_best",
+          "kind": "ranking",
+          "badge": "#50 World's 50 Best 2026",
+          "title": "Saint Peter — No. 50 on The World's 50 Best Restaurants 2026 & Best Restaurant in Oceania",
+          "url": "https://www.theworlds50best.com/list/1-50",
+          "quote": "Josh and Julie Niland's fin-to-gill seafood flagship inside Paddington's Grand National Hotel.",
+          "rank": 50,
+          "year": 2026
+        },
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "3 Hats · Good Food Guide 2026",
+          "title": "Saint Peter — 3 Hats & Restaurant of the Year (SMH Good Food Guide 2026)",
+          "url": "https://www.goodfood.com.au/search?text=Saint%20Peter",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Saint Peter at the Grand National Hotel",
+          "url": "https://www.broadsheet.com.au/sydney/paddington/restaurants/saint-peter"
+        },
+        {
+          "outlet": "Gourmet Traveller",
+          "slug": "gourmet_traveller",
+          "kind": "review",
+          "badge": "Gourmet Traveller",
+          "title": "Gourmet Traveller Review — Saint Peter Paddington",
+          "url": "https://www.gourmettraveller.com.au/?s=Saint%20Peter",
+          "year": 2026
+        }
+      ]
     },
     "gumshara-ramen": {
       "instagram_handle": "gumshara",
@@ -2454,6 +2819,16 @@
           "url": "https://www.youtube.com/watch?v=zjHDUyObSgQ",
           "embedUrl": "https://www.youtube-nocookie.com/embed/zjHDUyObSgQ",
           "thumbnailUrl": "https://i.ytimg.com/vi/zjHDUyObSgQ/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Chinatown's Gumshara Is a Ramen Shop Like No Other",
+          "url": "https://www.broadsheet.com.au/sydney/haymarket/restaurants/gumshara-ramen"
         }
       ]
     },
@@ -2580,6 +2955,16 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/PP8ZVMocIw0",
           "thumbnailUrl": "https://i.ytimg.com/vi/PP8ZVMocIw0/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Humble Bakery | Surry Hills",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/cafes/humble-bakery"
+        }
       ]
     },
     "lode-pies-pastries": {
@@ -2597,6 +2982,16 @@
           "rating": 5,
           "snippet": "Caramelised pork and shiitake mushroom pithivier with warm chicken gravy and the flaky Wagyu beef pie are buttery, hyper-laminated perfection.",
           "dateLabel": "Verified Dec 2026"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Lode Pies and Pastries | Surry Hills",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/cafes/lode-pies-and-pastries"
         }
       ]
     },
@@ -2646,7 +3041,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "barcopains",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Bar Copains — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Bar%20Copains",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Bar Copains, a Surry Hills Wine Bar by Two Top Sydney Chefs",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/bars/bar-copains"
+        }
+      ]
     },
     "flour-stone": {
       "instagram_handle": "flourandstone",
@@ -2788,7 +3202,28 @@
       "booking_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "porteno",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#36 World's Best Steaks 2026",
+          "title": "Porteño — No. 36 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Surry Hills Argentine wood-fire parilla institution ranked No. 36 in the world.",
+          "rank": 36,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Porteño, a South American Diner and Wine Bar in Surry Hills",
+          "url": "https://www.broadsheet.com.au/sydney/surry-hills/restaurants/porteno"
+        }
+      ]
     },
     "6head": {
       "instagram_handle": "6head_sydney",
@@ -2938,7 +3373,17 @@
       ],
       "booking_mode": "walk_in",
       "booking_provider": null,
-      "booking_url": null
+      "booking_url": null,
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Chat Thai Haymarket | Restaurant | Sydney",
+          "url": "https://www.broadsheet.com.au/sydney/haymarket/restaurants/chat-thai"
+        }
+      ]
     },
     "bottega-coco": {
       "instagram_handle": "bottegacocosydney",
@@ -3314,7 +3759,17 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Merivale",
-      "booking_url": "https://merivale.com/venues/bartottis/"
+      "booking_url": "https://merivale.com/venues/bartottis/",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Bar Totti's in the CBD",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/bar-tottis"
+        }
+      ]
     },
     "bourke-street-bakery": {
       "instagram_handle": "bourkestreetbakery",
@@ -3527,7 +3982,26 @@
       "booking_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "brasserie1930",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search",
+      "editorial_refs": [
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "Brasserie 1930 — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Brasserie%201930",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Brasserie 1930",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/brasserie-1930"
+        }
+      ]
     },
     "artificer": {
       "instagram_handle": "artificercoffee",
@@ -3663,7 +4137,26 @@
       "booking_embed_type": "opentable",
       "booking_embed_id": "25799",
       "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=25799&type=standard&theme=standard&lang=en-AU&iframe=true",
-      "opentable_rid": "25799"
+      "opentable_rid": "25799",
+      "editorial_refs": [
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Cho Cho San — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Cho%20Cho%20San",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Cho Cho San | Japanese Restaurant | Potts Point",
+          "url": "https://www.broadsheet.com.au/sydney/potts-point/restaurants/cho-cho-san"
+        }
+      ]
     },
     "the-apollo": {
       "instagram_handle": "theapollo_sydney",
@@ -3680,7 +4173,17 @@
       "booking_embed_type": "opentable",
       "booking_embed_id": "44477",
       "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=44477&type=standard&theme=standard&lang=en-AU&iframe=true",
-      "opentable_rid": "44477"
+      "opentable_rid": "44477",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "The Apollo | Greek Restaurant | Potts Point",
+          "url": "https://www.broadsheet.com.au/sydney/potts-point/restaurants/apollo"
+        }
+      ]
     },
     "yulli-s": {
       "instagram_handle": "yullissurryhills",
@@ -4474,7 +4977,17 @@
       "hours_verified": true,
       "booking_mode": "external",
       "booking_provider": "Neptune's Grotto",
-      "booking_url": "https://neptunesgrotto.com/"
+      "booking_url": "https://neptunesgrotto.com/",
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Neptune's Grotto, the Clam Bar Team's Love Letter to Northern Italy",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/neptunes-grotto"
+        }
+      ]
     },
     "the-plaza-hotel": {
       "tiktok_videos": [
@@ -4657,6 +5170,19 @@
           "url": "https://www.youtube.com/watch?v=boagBdFx7ZU",
           "embedUrl": "https://www.youtube-nocookie.com/embed/boagBdFx7ZU",
           "thumbnailUrl": "https://i.ytimg.com/vi/boagBdFx7ZU/hqdefault.jpg"
+        }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#6 APAC Coffee Shop",
+          "title": "Beta Coffee — No. 6 on World's 100 Best Coffee Shops (Asia-Pacific)",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Surry Hills specialty roastery & brew bar ranked top 10 in APAC.",
+          "rank": 6,
+          "year": 2026
         }
       ]
     },
@@ -4896,6 +5422,26 @@
       "hours_verified": true,
       "dietary_tags": [
         "walk_in"
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Belles Hot Chicken | Barangaroo | Broadsheet Sydney",
+          "url": "https://www.broadsheet.com.au/sydney/barangaroo/restaurants/belles-hot-chicken-barangaroo",
+          "quote": "Morgan McGlone's Nashville-style hot chicken & crispy chicken sandwiches at Barangaroo."
+        },
+        {
+          "outlet": "Time Out Sydney",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Sydney",
+          "title": "Time Out Sydney — Belles Hot Chicken Barangaroo",
+          "url": "https://www.timeout.com/sydney/search?q=Belles%20Hot%20Chicken",
+          "year": 2026
+        }
       ]
     },
     "cantina-ok": {
@@ -4954,6 +5500,25 @@
       "hours_verified": true,
       "dietary_tags": [
         "walk_in"
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Cantina OK! | Bar | Sydney",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/bars/cantina-ok"
+        },
+        {
+          "outlet": "Time Out Sydney",
+          "slug": "timeout",
+          "kind": "guide",
+          "badge": "Time Out Sydney",
+          "title": "Time Out Sydney — Cantina OK!",
+          "url": "https://www.timeout.com/sydney/search?q=Cantina%20OK%21",
+          "year": 2026
+        }
       ]
     },
     "mamak-haymarket": {
@@ -5089,7 +5654,26 @@
       "hours_verified": true,
       "booking_mode": "external",
       "booking_provider": "Porkfat",
-      "booking_url": "https://www.porkfat.com.au/"
+      "booking_url": "https://www.porkfat.com.au/",
+      "editorial_refs": [
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "1 Hat · Good Food Guide 2026",
+          "title": "Porkfat — 1 Hat in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=Porkfat",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Porkfat | Haymarket",
+          "url": "https://www.broadsheet.com.au/sydney/haymarket/restaurants/porkfat"
+        }
+      ]
     },
     "ragazzi-wine-pasta": {
       "instagram_handle": "ragazziwinepasta",
@@ -5147,6 +5731,16 @@
       "hours_verified": true,
       "dietary_tags": [
         "groups_6_plus"
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Ragazzi | Italian Restaurant | Sydney",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/ragazzi"
+        }
       ]
     },
     "clam-bar": {
@@ -5156,7 +5750,28 @@
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [],
-      "youtube_videos": []
+      "youtube_videos": [],
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Burgers",
+          "slug": "worlds_best_burgers",
+          "kind": "ranking",
+          "badge": "#21 World's Best Burgers 2026",
+          "title": "Clam Bar — No. 21 in the World's 101 Best Burger Places 2026",
+          "url": "https://www.worlds101best.com/burgers/our-list",
+          "quote": "NYC-inspired seafood grill and steakhouse whose bar cheeseburger cracked the global top 25.",
+          "rank": 21,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Clam, A Seafood Grill and Steakhouse Inspired by NYC",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/clam-bar"
+        }
+      ]
     },
     "the-dolphin-hotel": {
       "instagram_handle": "dolphinhotel",
@@ -5557,6 +6172,16 @@
       "youtube_videos": [],
       "dietary_tags": [
         "walk_in"
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Good Ways Deli | Redfern",
+          "url": "https://www.broadsheet.com.au/sydney/redfern/cafes/good-ways-deli"
+        }
       ]
     },
     "tios-cerveceria": {
@@ -6300,7 +6925,39 @@
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [],
-      "youtube_videos": []
+      "youtube_videos": [],
+      "editorial_refs": [
+        {
+          "outlet": "World's 101 Best Burgers",
+          "slug": "worlds_best_burgers",
+          "kind": "ranking",
+          "badge": "#10 World's Best Burgers 2026",
+          "title": "The Grill at The International — No. 10 in the World's 101 Best Burger Places 2026",
+          "url": "https://www.worlds101best.com/burgers/our-list",
+          "quote": "180g O'Connor beef patty with Australian cheddar, American cheese & cognac-flambeed onions on a potato milk bun.",
+          "rank": 10,
+          "year": 2026
+        },
+        {
+          "outlet": "World's 101 Best Steaks",
+          "slug": "worlds_best_steaks",
+          "kind": "ranking",
+          "badge": "#33 World's Best Steaks 2026",
+          "title": "The Grill at The International — No. 33 in the World's 101 Best Steak Restaurants 2026",
+          "url": "https://www.worlds101best.com/steaks/the-list",
+          "quote": "Martin Place wood-fired grill ranked No. 33 globally for beef provenance and aging.",
+          "rank": 33,
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "The Grill at The International",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/grill-international"
+        }
+      ]
     },
     "babas-place": {
       "instagram_handle": "babasplace_",
@@ -6312,6 +6969,16 @@
       "youtube_videos": [],
       "dietary_tags": [
         "groups_6_plus"
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Baba's Place Is a Celebration of Suburban Sydney",
+          "url": "https://www.broadsheet.com.au/sydney/marrickville/restaurants/babas-place"
+        }
       ]
     },
     "cairo-takeaway": {
@@ -6761,6 +7428,26 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/_CbhTTSBb3Q",
           "thumbnailUrl": "https://i.ytimg.com/vi/_CbhTTSBb3Q/hqdefault.jpg"
         }
+      ],
+      "editorial_refs": [
+        {
+          "outlet": "Concrete Playground",
+          "slug": "concrete_playground",
+          "kind": "guide",
+          "badge": "Concrete Playground Sydney",
+          "title": "Concrete Playground Sydney — Betty's Burgers Darling Quarter",
+          "url": "https://concreteplayground.com/sydney?s=Betty%27s%20Burgers",
+          "year": 2026
+        },
+        {
+          "outlet": "Urban List Sydney",
+          "slug": "urban_list",
+          "kind": "guide",
+          "badge": "Urban List Sydney",
+          "title": "Urban List Sydney — Betty's Burgers",
+          "url": "https://www.theurbanlist.com/sydney/search?q=Betty%27s%20Burgers",
+          "year": 2026
+        }
       ]
     },
     "stitch-coffee": {
@@ -6803,13 +7490,72 @@
       ],
       "hours_summary": "Tue-Sun 12:00 PM - 2:30 PM · Mon-Thu 5:30 PM - 9:00 PM · Fri-Sat 5:30 PM - 9:30 PM · Sun 5:30 PM - 8:45 PM",
       "hours_schedule": {
-        "0": [[12, 14.5], [17.5, 20.75]],
-        "1": [[17.5, 21]],
-        "2": [[12, 14.5], [17.5, 21]],
-        "3": [[12, 14.5], [17.5, 21]],
-        "4": [[12, 14.5], [17.5, 21]],
-        "5": [[12, 14.5], [17.5, 21.5]],
-        "6": [[12, 14.5], [17.5, 21.5]]
+        "0": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            20.75
+          ]
+        ],
+        "1": [
+          [
+            17.5,
+            21
+          ]
+        ],
+        "2": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "3": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "4": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "5": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ],
+        "6": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21.5
+          ]
+        ]
       },
       "hours_verified": true,
       "busy_peak": "6:30 PM - 8:30 PM (Harbourfront terrace & weekend dinners book out ahead)",
@@ -6824,6 +7570,84 @@
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "woodcutcrownsydney",
       "booking_embed_url": "https://www.sevenrooms.com/explore/woodcutcrownsydney/reservations/create/search"
+    },
+    "king-clarence": {
+      "editorial_refs": [
+        {
+          "outlet": "SMH Good Food Guide",
+          "slug": "goodfood",
+          "kind": "hat",
+          "badge": "2 Hats · Good Food Guide 2026",
+          "title": "King Clarence — 2 Hats in the 2026 Good Food Guide",
+          "url": "https://www.goodfood.com.au/search?text=King%20Clarence",
+          "year": 2026
+        },
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "King Clarence, the Bentley Group's East Asian Diner in the CBD",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/king-clarence"
+        }
+      ]
+    },
+    "only-coffee-project": {
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#2 APAC Coffee Shop",
+          "title": "Only Coffee Project — No. 2 on World's 100 Best Coffee Shops (Asia-Pacific)",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Minimalist purist espresso & filter bar in Crows Nest.",
+          "rank": 2,
+          "year": 2026
+        }
+      ]
+    },
+    "tobys-estate-chippendale": {
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#9 APAC · World #1 (2025)",
+          "title": "Toby's Estate Flagship — #9 APAC & former #1 World's Best Coffee Shop",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Chippendale flagship roastery & espresso bar.",
+          "rank": 9,
+          "year": 2026
+        }
+      ]
+    },
+    "ona-coffee-marrickville": {
+      "editorial_refs": [
+        {
+          "outlet": "World's 100 Best Coffee Shops",
+          "slug": "worlds_best_coffee",
+          "kind": "ranking",
+          "badge": "#40 APAC Coffee Shop",
+          "title": "ONA Coffee — No. 40 on World's 100 Best Coffee Shops (Asia-Pacific)",
+          "url": "https://theworlds100bestcoffeeshops.com/top-100-coffee-shops/",
+          "quote": "Award-winning Marrickville specialty coffee cellar door.",
+          "rank": 40,
+          "year": 2026
+        }
+      ]
+    },
+    "jimmys-falafel": {
+      "editorial_refs": [
+        {
+          "outlet": "Broadsheet",
+          "slug": "broadsheet",
+          "kind": "review",
+          "badge": "Broadsheet Sydney",
+          "title": "Jimmy's Falafel | CBD",
+          "url": "https://www.broadsheet.com.au/sydney/cbd/restaurants/jimmys-falafel"
+        }
+      ]
     }
   },
   "real_neurips_events": [

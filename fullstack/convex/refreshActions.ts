@@ -623,10 +623,10 @@ export const discoverDailySydneyTrends = internalAction({
       matchers: SYDNEY_VENUE_MATCHERS
     });
 
-    // 4. Sydney Editorial Food Guides RSS (Broadsheet, Good Food, Concrete Playground, Time Out)
+    // 4. Sydney Editorial Food Guides RSS (Broadsheet, Good Food, Concrete Playground, Time Out, Gourmet Traveller, Urban List, Sitchu)
     try {
       const xml = await fetchTextBounded(
-        "https://news.google.com/rss/search?q=(site:broadsheet.com.au+OR+site:goodfood.com.au+OR+site:concreteplayground.com+OR+site:timeout.com)+Sydney+restaurant+OR+cafe+OR+bar&hl=en-AU&gl=AU&ceid=AU:en",
+        "https://news.google.com/rss/search?q=(site:broadsheet.com.au+OR+site:goodfood.com.au+OR+site:concreteplayground.com+OR+site:timeout.com+OR+site:gourmettraveller.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au)+Sydney+restaurant+OR+cafe+OR+bar+OR+burger&hl=en-AU&gl=AU&ceid=AU:en",
         { headers: { "User-Agent": ua } },
         10000
       );
@@ -1231,6 +1231,7 @@ export const refreshMultiPlatformIntegrations = internalAction({
 export const discoverDailyMelbourneTrends = internalAction({
   args: {},
   handler: async (ctx) => {
+    const ua = "wheresgood-food-atlas/1.0 (+https://wheresgood.food)";
     const { discovered, sourceNotes } = await runCityTrendDiscovery({
       city: "melbourne",
       cityLabel: "Melbourne",
@@ -1243,6 +1244,56 @@ export const discoverDailyMelbourneTrends = internalAction({
         "https://news.google.com/rss/search?q=Melbourne+restaurant+OR+cafe+OR+bakery+OR+bar+opening+review&hl=en-AU&gl=AU&ceid=AU:en",
       matchers: MELBOURNE_VENUE_MATCHERS
     });
+
+    // Melbourne Editorial Food Guides RSS (Broadsheet, Good Food, Concrete Playground, Time Out, Gourmet Traveller, Urban List, Sitchu)
+    try {
+      const xml = await fetchTextBounded(
+        "https://news.google.com/rss/search?q=(site:broadsheet.com.au+OR+site:goodfood.com.au+OR+site:concreteplayground.com+OR+site:timeout.com+OR+site:gourmettraveller.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au)+Melbourne+restaurant+OR+cafe+OR+bar+OR+burger&hl=en-AU&gl=AU&ceid=AU:en",
+        { headers: { "User-Agent": ua } },
+        10000
+      );
+      if (xml) {
+        const items = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+        const nowFallback = new Date().toISOString();
+        let edAdded = 0;
+        for (const item of items.slice(0, 8)) {
+          if (discovered.length >= 18) break;
+          const titleMatch = item.match(/<title>([\s\S]*?)<\/title>/);
+          const linkMatch = item.match(/<link>([\s\S]*?)<\/link>/);
+          const sourceMatch = item.match(/<source[^>]*>([\s\S]*?)<\/source>/);
+          const pubMatch = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+          const guidMatch = item.match(/<guid[^>]*>([\s\S]*?)<\/guid>/);
+
+          const title = titleMatch
+            ? safeUtf8Slice(decodeXmlEntities(titleMatch[1]), 180)
+            : "";
+          const url = linkMatch
+            ? safeHttpsExternalUrl(decodeXmlEntities(linkMatch[1]))
+            : undefined;
+          const pubSource = sourceMatch
+            ? safeUtf8Slice(decodeXmlEntities(sourceMatch[1]), 60)
+            : "Melbourne Editorial Guide";
+          if (!title || !url) continue;
+
+          discovered.push({
+            externalId: `mel-editorial:${(guidMatch?.[1] || url).slice(-36)}`,
+            city: "melbourne",
+            source: "editorial",
+            title,
+            url,
+            author: pubSource,
+            score: 0,
+            snippet: `Melbourne guide coverage on ${pubSource}.`,
+            matchedVenueId: matchVenue(title, MELBOURNE_VENUE_MATCHERS),
+            publishedAt: safeIsoDate(pubMatch?.[1], nowFallback)
+          });
+          edAdded += 1;
+        }
+        if (edAdded > 0) sourceNotes.push(`Editorial Guides (${edAdded})`);
+      }
+    } catch {
+      // Ignore transient network errors
+    }
 
     if (discovered.length > 0) {
       await ctx.runMutation(internal.venues.upsertTrendingDiscoveries, {

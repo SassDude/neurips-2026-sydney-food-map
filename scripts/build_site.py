@@ -33,6 +33,40 @@ SOCIAL_HOST_ALLOWLIST = {
     "reddit.com",
     "www.reddit.com",
 }
+EDITORIAL_HOST_ALLOWLIST = (
+    "broadsheet.com.au",
+    "goodfood.com.au",
+    "smh.com.au",
+    "theage.com.au",
+    "timeout.com",
+    "concreteplayground.com",
+    "gourmettraveller.com.au",
+    "theurbanlist.com",
+    "sitchu.com.au",
+    "worlds101best.com",
+    "worldbeststeaks.com",
+    "theworldsbestburgers.com",
+    "burgerdudes.se",
+    "theworlds100bestcoffeeshops.com",
+    "theworlds50best.com",
+    "the50.com",
+)
+EDITORIAL_ALLOWED_SLUGS = {
+    "broadsheet",
+    "goodfood",
+    "timeout",
+    "concrete_playground",
+    "gourmet_traveller",
+    "urban_list",
+    "sitchu",
+    "worlds_best_burgers",
+    "burgerdudes",
+    "worlds_best_steaks",
+    "worlds_best_coffee",
+    "worlds_50_best",
+    "editorial",
+}
+EDITORIAL_ALLOWED_KINDS = {"ranking", "hat", "review", "guide"}
 TIKTOK_PLAYER_QUERY = "description=1&music_info=1"
 TIKTOK_EMBED_RE = re.compile(
     r"^https://www\.tiktok\.com/(?:embed/v2|player/v1)/(\d{10,24})$", re.ASCII
@@ -517,12 +551,62 @@ def sanitize_integrations(raw_integ: Any) -> dict[str, Any]:
     return clean_integ
 
 
-def build_platform_urls(item: dict) -> dict[str, str]:
+def sanitize_editorial_refs(raw_list: Any) -> list[dict[str, Any]]:
+    """Keep only allowlisted HTTPS editorial/ranking references with bounded metadata."""
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for item in raw_list or []:
+        if not isinstance(item, dict):
+            continue
+        safe_url = safe_https_provider_url(item.get("url"), EDITORIAL_HOST_ALLOWLIST)
+        if not safe_url:
+            continue
+        slug = str(item.get("slug") or "").strip().lower()
+        if slug not in EDITORIAL_ALLOWED_SLUGS:
+            continue
+        kind = str(item.get("kind") or "guide").strip().lower()
+        if kind not in EDITORIAL_ALLOWED_KINDS:
+            kind = "guide"
+        outlet = str(item.get("outlet") or "").strip()[:80]
+        badge = str(item.get("badge") or outlet).strip()[:80]
+        title = str(item.get("title") or badge or outlet).strip()[:200]
+        if not outlet or not title:
+            continue
+        key = (slug, safe_url)
+        if key in seen:
+            continue
+        seen.add(key)
+        rec: dict[str, Any] = {
+            "outlet": outlet,
+            "slug": slug,
+            "kind": kind,
+            "badge": badge,
+            "title": title,
+            "url": safe_url,
+        }
+        quote = str(item.get("quote") or "").strip()[:300]
+        if quote:
+            rec["quote"] = quote
+        raw_rank = item.get("rank")
+        if isinstance(raw_rank, int) and not isinstance(raw_rank, bool) and 1 <= raw_rank <= 500:
+            rec["rank"] = raw_rank
+        raw_year = item.get("year")
+        if isinstance(raw_year, int) and not isinstance(raw_year, bool) and 2000 <= raw_year <= 2035:
+            rec["year"] = raw_year
+        out.append(rec)
+    return out
+
+
+def build_platform_urls(item: dict, city: str | None = None) -> dict[str, str]:
     """Build deterministic zero-key deep links for OpenTable, Yelp, Zomato, TripAdvisor, Foursquare, Resy, Guides, Delivery, and Uber."""
+    city_slug = "melbourne" if str(city or item.get("city") or "").strip().lower() == "melbourne" else "sydney"
+    city_name = "Melbourne" if city_slug == "melbourne" else "Sydney"
+    state_code = "VIC" if city_slug == "melbourne" else "NSW"
+
     name = str(item.get("name") or "")
     clean_name = name.split("(")[0].strip() or name
-    neighborhood = str(item.get("neighborhood") or "Sydney").strip()
-    address = str(item.get("address") or f"{clean_name}, Sydney NSW").strip()
+    neighborhood = str(item.get("neighborhood") or city_name).strip()
+    address = str(item.get("address") or f"{clean_name}, {city_name} {state_code}").strip()
     lat_s = f"{float(item['lat']):.6f}"
     lng_s = f"{float(item['lng']):.6f}"
 
@@ -540,39 +624,60 @@ def build_platform_urls(item: dict) -> dict[str, str]:
         )
     else:
         ot_url = (
-            f"https://www.opentable.com.au/s/?term={urllib.parse.quote(f'{clean_name} Sydney')}"
+            f"https://www.opentable.com.au/s/?term={urllib.parse.quote(f'{clean_name} {city_name}')}"
             f"&covers=2&dateTime=2026-12-08T19%3A00%3A00&ot_source=wheresgood.food"
         )
 
     yelp_alias = re.sub(r"[^A-Za-z0-9_-]", "", str(item.get("yelp_alias") or ""))
-    loc = f"{neighborhood}, Sydney NSW" if neighborhood and neighborhood != "Sydney" else "Sydney NSW"
+    loc = (
+        f"{neighborhood}, {city_name} {state_code}"
+        if neighborhood and neighborhood != city_name
+        else f"{city_name} {state_code}"
+    )
     yelp_url = (
         f"https://www.yelp.com.au/biz/{urllib.parse.quote(yelp_alias)}"
         if yelp_alias
         else f"https://www.yelp.com.au/search?find_desc={urllib.parse.quote(clean_name)}&find_loc={urllib.parse.quote(loc)}"
     )
 
-    zomato_q = f"{clean_name} {neighborhood}".strip() if neighborhood and neighborhood != "Sydney" else clean_name
+    zomato_q = (
+        f"{clean_name} {neighborhood}".strip()
+        if neighborhood and neighborhood != city_name
+        else clean_name
+    )
     zomato_url = safe_https_provider_url(item.get("zomato_url"), ("zomato.com",)) or (
-        f"https://www.zomato.com/sydney/restaurants?q={urllib.parse.quote(zomato_q)}"
+        f"https://www.zomato.com/{city_slug}/restaurants?q={urllib.parse.quote(zomato_q)}"
     )
 
     ta_url = safe_https_provider_url(
         item.get("tripadvisor_url"), ("tripadvisor.com", "tripadvisor.com.au")
-    ) or f"https://www.tripadvisor.com.au/Search?q={urllib.parse.quote(f'{clean_name} {neighborhood} Sydney')}"
+    ) or f"https://www.tripadvisor.com.au/Search?q={urllib.parse.quote(f'{clean_name} {neighborhood} {city_name}')}"
 
     fsq_id = re.sub(r"[^A-Za-z0-9]", "", str(item.get("foursquare_id") or ""))
+    fsq_near = urllib.parse.quote(f"{city_name}, {state_code}")
     fsq_url = (
         f"https://foursquare.com/v/{urllib.parse.quote(fsq_id)}"
         if fsq_id
-        else f"https://foursquare.com/explore?near=Sydney%2C%20NSW&q={urllib.parse.quote(clean_name)}"
+        else f"https://foursquare.com/explore?near={fsq_near}&q={urllib.parse.quote(clean_name)}"
     )
 
+    resy_city = "melbourne-vic" if city_slug == "melbourne" else "sydney-nsw"
     resy_slug = re.sub(r"[^A-Za-z0-9-]", "", str(item.get("resy_slug") or ""))
     resy_url = (
-        f"https://resy.com/cities/sydney-nsw/venues/{urllib.parse.quote(resy_slug)}?date=2026-12-08&seats=2"
+        f"https://resy.com/cities/{resy_city}/venues/{urllib.parse.quote(resy_slug)}?date=2026-12-08&seats=2"
         if resy_slug
-        else f"https://resy.com/cities/sydney-nsw?date=2026-12-08&seats=2&query={urllib.parse.quote(clean_name)}"
+        else f"https://resy.com/cities/{resy_city}?date=2026-12-08&seats=2&query={urllib.parse.quote(clean_name)}"
+    )
+
+    direct_broadsheet = safe_https_provider_url(item.get("broadsheet_url"), ("broadsheet.com.au",))
+    if not direct_broadsheet:
+        for ref in sanitize_editorial_refs(item.get("editorial_refs")):
+            if ref["slug"] == "broadsheet":
+                direct_broadsheet = ref["url"]
+                break
+    broadsheet_url = (
+        direct_broadsheet
+        or f"https://www.broadsheet.com.au/{city_slug}/search?q={urllib.parse.quote(clean_name)}"
     )
 
     return {
@@ -582,10 +687,15 @@ def build_platform_urls(item: dict) -> dict[str, str]:
         "tripadvisor_search": ta_url,
         "foursquare_search": fsq_url,
         "resy_search": resy_url,
-        "broadsheet_search": f"https://www.broadsheet.com.au/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "broadsheet_search": broadsheet_url,
         "goodfood_search": f"https://www.goodfood.com.au/search?text={urllib.parse.quote(clean_name)}",
-        "timeout_search": f"https://www.timeout.com/sydney/search?q={urllib.parse.quote(clean_name)}",
-        "concrete_playground_search": f"https://concreteplayground.com/sydney/search?q={urllib.parse.quote(clean_name)}",
+        "timeout_search": f"https://www.timeout.com/{city_slug}/search?q={urllib.parse.quote(clean_name)}",
+        "concrete_playground_search": f"https://concreteplayground.com/{city_slug}?s={urllib.parse.quote(clean_name)}",
+        "gourmet_traveller_search": f"https://www.gourmettraveller.com.au/?s={urllib.parse.quote(clean_name)}",
+        "urban_list_search": f"https://www.theurbanlist.com/{city_slug}/search?q={urllib.parse.quote(clean_name)}",
+        "sitchu_search": f"https://sitchu.com.au/?s={urllib.parse.quote(clean_name)}",
+        "worlds_best_burgers_url": "https://www.worlds101best.com/burgers/our-list",
+        "burgerdudes_url": "https://www.theworldsbestburgers.com/",
         "ubereats_search": f"https://www.ubereats.com/au/search?q={urllib.parse.quote(clean_name)}",
         "doordash_search": f"https://www.doordash.com/en-AU/search/store/{urllib.parse.quote(clean_name, safe='')}/",
         "uber_ride": (
@@ -831,7 +941,17 @@ def _sync_venue_creators_and_urls(
                 c["url"] = safe_social_url(c.get("url"))
 
         if v.get("tier") != "hq":
-            x_handles = [h for h in handles if not h["url"] or "x.com/" in h["url"]]
+            existing_non_x = {
+                (c.get("handle") or "").lower()
+                for c in creators
+                if (c.get("platform") or "").lower() in ("instagram", "tiktok")
+            }
+            x_handles = [
+                h
+                for h in handles
+                if "x.com/" in h["url"]
+                or (not h["url"] and h["handle"].lower() not in existing_non_x)
+            ]
             if city == "sydney":
                 v["citations"] = len(handles)
             elif not v.get("citations"):
@@ -843,9 +963,9 @@ def _sync_venue_creators_and_urls(
                 for c in creators
                 if (c.get("platform") or "").lower() == "x"
             }
-            for h in handles:
+            for h in x_handles:
                 hl = h["handle"].lower()
-                if hl and (not h["url"] or "x.com/" in h["url"]) and hl not in existing_x:
+                if hl and hl not in existing_x:
                     creators.append({"handle": h["handle"], "platform": "x", "url": h["url"]})
                     existing_x.add(hl)
             if x_handles and "x" not in sources:
@@ -1069,6 +1189,26 @@ def merge_enriched_html(
         )
         item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
         item["featured_reviews"] = extra.get("featured_reviews") or []
+        editorial_refs = sanitize_editorial_refs(
+            extra.get("editorial_refs") or item.get("editorial_refs") or []
+        )
+        if editorial_refs:
+            item["editorial_refs"] = editorial_refs
+            item_sources = list(item.get("sources") or [])
+            if "editorial" not in item_sources:
+                item_sources.append("editorial")
+            if any(r["slug"] == "broadsheet" for r in editorial_refs) and "broadsheet" not in item_sources:
+                item_sources.append("broadsheet")
+            if (
+                any(r["slug"] in ("worlds_best_burgers", "burgerdudes") for r in editorial_refs)
+                and "worlds_best_burgers" not in item_sources
+            ):
+                item_sources.append("worlds_best_burgers")
+            if any(r["kind"] in ("ranking", "hat") for r in editorial_refs) and "awards" not in item_sources:
+                item_sources.append("awards")
+            item["sources"] = item_sources
+        else:
+            item.pop("editorial_refs", None)
         yt_out = []
         for yt in extra.get("youtube_videos") or []:
             if not isinstance(yt, dict):
@@ -1153,7 +1293,7 @@ def merge_enriched_html(
             ig_handle=ig_handle,
             fallback_slug=fallback_slug,
         )
-        item["urls"].update(build_platform_urls(item))
+        item["urls"].update(build_platform_urls(item, city=city))
         venues_for_html.append(item)
 
     return venues_for_html, real_events
@@ -1357,6 +1497,13 @@ def build():
         melb_by_id,
     )
 
+    creator_avatars_path = DATA_DIR / "creator_avatars.json"
+    creator_avatars = (
+        json.loads(creator_avatars_path.read_text(encoding="utf-8"))
+        if creator_avatars_path.exists()
+        else {"instagram": {}, "tiktok": {}}
+    )
+
     tpl = (SCRIPTS_DIR / "atlas_template.html").read_text(encoding="utf-8")
     kicker = f"NEURIPS 2026 SYDNEY · N = {thread_count} X THREADS · {venue_count} VENUES · OPEN-CHECKED {synced_label.upper()}"
     rendered = render_template_single_pass(
@@ -1376,6 +1523,7 @@ def build():
             "__MELBOURNE_TRAILS_JSON__": safe_inline_json(melb_trails),
             "__EVENTS_JSON__": safe_inline_json(real_events),
             "__MELBOURNE_EVENTS_JSON__": safe_inline_json(melb_events),
+            "__CREATOR_AVATARS_JSON__": safe_inline_json(creator_avatars),
         },
     )
     (ROOT / "index.html").write_text(rendered, encoding="utf-8", newline="\n")
@@ -1388,6 +1536,7 @@ def build():
         "melbourne_venues_master.json",
         "melbourne_enriched_media.json",
         "melbourne_thumbnails.json",
+        "creator_avatars.json",
     ):
         src = DATA_DIR / fname
         if src.exists():

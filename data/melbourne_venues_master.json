@@ -93,18 +93,12 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "reddit",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Soi 38",
@@ -176,18 +170,12 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@broadsheet_melb",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "reddit",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Embla",
@@ -265,18 +253,12 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "reddit",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Pidapipó (Degraves St)",
@@ -342,8 +324,7 @@
       "instagram_handle": "warkop.melbourne",
       "sources": [
         "instagram",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "handles": [
         {
@@ -374,16 +355,6 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@eatswithmarie",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "match_terms": [
@@ -518,18 +489,12 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "reddit",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Hector's Deli (South Melbourne)",
@@ -1219,17 +1184,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Umee Cafe",
@@ -1295,8 +1254,7 @@
       "instagram_handle": "regulars.melb",
       "sources": [
         "instagram",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "handles": [
         {
@@ -1327,16 +1285,6 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@dinewithcarmen",
-          "platform": "x",
-          "url": ""
         }
       ],
       "match_terms": [
@@ -1529,18 +1477,12 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "reddit",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Good Measure",
@@ -1952,17 +1894,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Dua Bakehouse",
@@ -4164,8 +4100,7 @@
       "instagram_handle": "maisonbake.melbourne",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -4186,16 +4121,6 @@
         {
           "handle": "@eatswithmarie",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@eatswithmarie",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -4512,8 +4437,7 @@
       "instagram_handle": "shanghaistreetmelb",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -4534,16 +4458,6 @@
         {
           "handle": "@foodie_or_fatty",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbcheapfeeds",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -4728,8 +4642,7 @@
       "instagram_handle": "kudo.artisan",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -4750,16 +4663,6 @@
         {
           "handle": "@melbfoodieee",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@feedmeelaine",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -5204,8 +5107,7 @@
       "instagram_handle": "ssamkbbq",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -5226,16 +5128,6 @@
         {
           "handle": "@foodie_or_fatty",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbcheapfeeds",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -5407,8 +5299,7 @@
       "instagram_handle": "poodlefitzroy",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -5429,16 +5320,6 @@
         {
           "handle": "@dinewithcarmen",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbsupperclub",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@dinewithcarmen",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -5498,8 +5379,7 @@
       "instagram_handle": "hareruya.pantry",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -5520,16 +5400,6 @@
         {
           "handle": "@feedmeelaine",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@feedmeelaine",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -5703,8 +5573,7 @@
       "instagram_handle": "sevenseedscoffee",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -5725,16 +5594,6 @@
         {
           "handle": "@coffeemapmelb",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@coffeemapmelb",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -5858,8 +5717,7 @@
       "instagram_handle": "docgroup",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -5880,16 +5738,6 @@
         {
           "handle": "@dinewithcarmen",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbsupperclub",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@dinewithcarmen",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -5943,8 +5791,7 @@
       "instagram_handle": "hungsbakery",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -5965,16 +5812,6 @@
         {
           "handle": "@eatswithmarie",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbcheapfeeds",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@eatswithmarie",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -6515,8 +6352,7 @@
       "instagram_handle": "pacificbbqrichmond",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -6537,16 +6373,6 @@
         {
           "handle": "@melbcheapfeeds",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@melbcheapfeeds",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -6781,8 +6607,7 @@
       "instagram_handle": "brookibakehouse",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -6803,16 +6628,6 @@
         {
           "handle": "@sweettoothmelb",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@sweettoothmelb",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -6866,8 +6681,7 @@
       "instagram_handle": "yugendining",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -6888,16 +6702,6 @@
         {
           "handle": "@melbsupperclub",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@dinewithcarmen",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@melbsupperclub",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -6951,8 +6755,7 @@
       "instagram_handle": "luckyschapelst",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -6973,16 +6776,6 @@
         {
           "handle": "@nightcapmelb",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@dinewithcarmen",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@nightcapmelb",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -7036,8 +6829,7 @@
       "instagram_handle": "hanoihannah_melb",
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "handles": [
         {
@@ -7058,16 +6850,6 @@
         {
           "handle": "@melbsupperclub",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@dinewithcarmen",
-          "platform": "x",
-          "url": ""
-        },
-        {
-          "handle": "@melbsupperclub",
-          "platform": "x",
           "url": ""
         }
       ],
@@ -7555,18 +7337,12 @@
           "handle": "@melbfoodieee",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "tiktok",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Supernormal",
@@ -7626,13 +7402,13 @@
       "tips": "Andrew McConnell's art-deco dining hall and late-night cocktail palace. Must-orders: caviar tarts, wood-fired rock lobster, and dry-aged steak.",
       "handles": [
         {
-          "handle": "@gimletmelbourne",
+          "handle": "@gimlet.melbourne",
           "url": ""
         }
       ],
       "creators": [
         {
-          "handle": "@gimletmelbourne",
+          "handle": "@gimlet.melbourne",
           "platform": "instagram",
           "url": ""
         },
@@ -7640,18 +7416,12 @@
           "handle": "@melbfoodieee",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@gimletmelbourne",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "tiktok",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Gimlet at Cavendish House",
@@ -7670,7 +7440,7 @@
       "watch_out": "Main dining room books weeks ahead; walk-ins can try the marble bar.",
       "recent_review_summary": "Andrew McConnell's art-deco dining hall and late-night cocktail palace. Must-orders: caviar tarts, wood-fired rock lobster, and dry-aged steak.",
       "price": "$$$",
-      "instagram_handle": "gimletmelbourne",
+      "instagram_handle": "gimlet.melbourne",
       "tiktok_buzz": "Viral for tableside cheeseburgers after 10pm and candlelit art-deco dining room reels.",
       "urls": {
         "google_maps": "https://www.google.com/maps/search/?api=1&query=Gimlet%20at%20Cavendish%20House%2C%2033%20Russell%20St%2C%20Melbourne%20VIC%203000&query_place_id=ChIJJRqhf2RD1moRJE_NJVnW784",
@@ -7784,18 +7554,12 @@
           "handle": "@foodie_or_fatty",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
         "instagram",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Agathé Pâtisserie (Royal Arcade)",
@@ -8050,17 +7814,11 @@
           "handle": "@foodie_or_fatty",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "match_terms": [
         "Kariton Sorbetes",
@@ -8269,18 +8027,12 @@
           "handle": "@foodie_or_fatty",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "reddit",
-        "tiktok",
-        "x"
+        "tiktok"
       ],
       "match_terms": [
         "Tipo 00",
@@ -8531,26 +8283,20 @@
       "tips": "Meticulously sourced, bright single-origin espresso and pour-overs inside heritage Mitchell House (plus Queen Vic Market & Collins St).",
       "handles": [
         {
-          "handle": "@marketlanecoffee",
+          "handle": "@marketlane",
           "url": ""
         }
       ],
       "creators": [
         {
-          "handle": "@marketlanecoffee",
+          "handle": "@marketlane",
           "platform": "instagram",
-          "url": ""
-        },
-        {
-          "handle": "@marketlanecoffee",
-          "platform": "x",
           "url": ""
         }
       ],
       "sources": [
         "instagram",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Market Lane Coffee (Mitchell House)",
@@ -8569,7 +8315,7 @@
       "watch_out": "Light pastry selection only; no hot kitchen.",
       "recent_review_summary": "Meticulously sourced, bright single-origin espresso and pour-overs inside heritage Mitchell House (plus Queen Vic Market & Collins St).",
       "price": "$",
-      "instagram_handle": "marketlanecoffee",
+      "instagram_handle": "marketlane",
       "urls": {
         "google_maps": "https://www.google.com/maps/search/?api=1&query=Market%20Lane%20Coffee%2C%20358%20Lonsdale%20St%2C%20Melbourne%20VIC%203000&query_place_id=ChIJKZzZHgBD1moRJ4lAT5gtxk8",
         "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Market%20Lane%20Coffee%2C%20358%20Lonsdale%20St%2C%20Melbourne%20VIC%203000&destination_place_id=ChIJKZzZHgBD1moRJ4lAT5gtxk8&travelmode=walking",
@@ -8617,18 +8363,12 @@
           "handle": "@bakemono_bakers",
           "platform": "instagram",
           "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
         "instagram",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Bakemono Bakers",
@@ -8760,18 +8500,12 @@
           "handle": "@pcoffeebrewers",
           "platform": "instagram",
           "url": ""
-        },
-        {
-          "handle": "@foodie_or_fatty",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
         "instagram",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Patricia Coffee Brewers",
@@ -9091,18 +8825,12 @@
           "handle": "@melbfoodieee",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
         "instagram",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Higher Ground",
@@ -9165,17 +8893,11 @@
           "handle": "@melbfoodieee",
           "platform": "tiktok",
           "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
-        "instagram",
-        "x"
+        "instagram"
       ],
       "match_terms": [
         "Operator 25",
@@ -9687,18 +9409,12 @@
           "handle": "@proudmarycoffee",
           "platform": "instagram",
           "url": ""
-        },
-        {
-          "handle": "@proudmarycoffee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "instagram",
         "tiktok",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Proud Mary",
@@ -9960,18 +9676,12 @@
           "handle": "@broadsheet_melb",
           "platform": "instagram",
           "url": ""
-        },
-        {
-          "handle": "@melbfoodieee",
-          "platform": "x",
-          "url": ""
         }
       ],
       "sources": [
         "tiktok",
         "instagram",
-        "reddit",
-        "x"
+        "reddit"
       ],
       "match_terms": [
         "Lune Croissanterie (Fitzroy)",
