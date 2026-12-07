@@ -128,6 +128,7 @@ export function BookingModal({
       ariaLabel={`Book table at ${venue.name}`}
       layer="modal"
       placement="center"
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/50 sm:dark:bg-black/70 sm:backdrop-blur-xs"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

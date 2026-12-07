@@ -939,7 +939,7 @@ export function CommandFilterBar({
         layer="modal"
         placement="bottom-sheet"
         wrapperClassName="md:hidden"
-        backdropClassName="bg-ink/55"
+        backdropClassName="bg-ink/55 dark:bg-black/70"
         closeOnEscape={false}
       >
         {({ maxCardHeight, handleClose }) => (

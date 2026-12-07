@@ -1072,7 +1072,7 @@ export function VenueSheet({
         ariaLabel={venue.name}
         layer="sheet"
         placement="drawer-right"
-        backdropClassName="bg-ink/45 sm:backdrop-blur-[3px]"
+        backdropClassName="bg-ink/45 dark:bg-black/70 sm:backdrop-blur-[3px]"
         closeOnEscape={false}
       >
         {({ maxCardHeight, handleClose }) => (
@@ -2221,7 +2221,7 @@ export function VenueSheet({
             )}
 
             {showListPrompt && (
-              <div className="rounded-xl border border-matcha-border bg-[#F4FBF6] p-3 space-y-2.5">
+              <div className="rounded-xl border border-matcha-border bg-matcha-soft/80 p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-matcha-ink">
@@ -3577,7 +3577,7 @@ export function VenueSheet({
             {saved ? "Saved" : "Save Spot"}
           </button>
         </div>
-          </div>
+        </div>
         )}
       </ModalShell>
 
@@ -3588,7 +3588,7 @@ export function VenueSheet({
         backdropAriaLabel="Close photo preview"
         layer="lightbox"
         placement="center"
-        backdropClassName="bg-ink/85 sm:backdrop-blur-sm"
+        backdropClassName="bg-ink/85 dark:bg-black/85 sm:backdrop-blur-sm"
         closeOnEscape={false}
         adjustForKeyboard={false}
       >

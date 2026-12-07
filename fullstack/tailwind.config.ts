@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,51 +10,51 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        mist: "#EFF3F0",
-        surface: "#FFFFFF",
-        subtle: "#F6F9F7",
+        mist: "rgb(var(--wg-mist) / <alpha-value>)",
+        surface: "rgb(var(--wg-surface) / <alpha-value>)",
+        subtle: "rgb(var(--wg-subtle) / <alpha-value>)",
         ink: {
-          DEFAULT: "#141B17",
-          2: "#24312A"
+          DEFAULT: "rgb(var(--wg-ink) / <alpha-value>)",
+          2: "rgb(var(--wg-ink-2) / <alpha-value>)"
         },
         muted: {
-          DEFAULT: "#4E5E55",
-          soft: "#DEE6E1"
+          DEFAULT: "rgb(var(--wg-muted) / <alpha-value>)",
+          soft: "rgb(var(--wg-muted-soft) / <alpha-value>)"
         },
         line: {
-          DEFAULT: "#D1DDD5",
-          strong: "#A3B5AA"
+          DEFAULT: "rgb(var(--wg-line) / <alpha-value>)",
+          strong: "rgb(var(--wg-line-strong) / <alpha-value>)"
         },
         accent: {
-          DEFAULT: "#C8286B",
-          hover: "#A91E58",
-          soft: "#FCE8F1",
-          ink: "#8A1647"
+          DEFAULT: "rgb(var(--wg-accent) / <alpha-value>)",
+          hover: "rgb(var(--wg-accent-hover) / <alpha-value>)",
+          soft: "rgb(var(--wg-accent-soft) / <alpha-value>)",
+          ink: "rgb(var(--wg-accent-ink) / <alpha-value>)"
         },
         matcha: {
-          DEFAULT: "#157347",
-          hover: "#105A37",
-          soft: "#E4F5EC",
-          ink: "#0E5333",
-          border: "#A7DFC2"
+          DEFAULT: "rgb(var(--wg-matcha) / <alpha-value>)",
+          hover: "rgb(var(--wg-matcha-hover) / <alpha-value>)",
+          soft: "rgb(var(--wg-matcha-soft) / <alpha-value>)",
+          ink: "rgb(var(--wg-matcha-ink) / <alpha-value>)",
+          border: "rgb(var(--wg-matcha-border) / <alpha-value>)"
         },
         honey: {
-          DEFAULT: "#D97706",
-          soft: "#FEF3C7",
-          border: "#FCD34D",
-          ink: "#854D0E"
+          DEFAULT: "rgb(var(--wg-honey) / <alpha-value>)",
+          soft: "rgb(var(--wg-honey-soft) / <alpha-value>)",
+          border: "rgb(var(--wg-honey-border) / <alpha-value>)",
+          ink: "rgb(var(--wg-honey-ink) / <alpha-value>)"
         },
         rush: {
-          DEFAULT: "#C2410C",
-          soft: "#FFEDD5",
-          border: "#FDBA74",
-          ink: "#9A3412"
+          DEFAULT: "rgb(var(--wg-rush) / <alpha-value>)",
+          soft: "rgb(var(--wg-rush-soft) / <alpha-value>)",
+          border: "rgb(var(--wg-rush-border) / <alpha-value>)",
+          ink: "rgb(var(--wg-rush-ink) / <alpha-value>)"
         },
         closed: {
-          DEFAULT: "#B91C1C",
-          soft: "#FEE2E2",
-          border: "#FCA5A5",
-          ink: "#991B1B"
+          DEFAULT: "rgb(var(--wg-closed) / <alpha-value>)",
+          soft: "rgb(var(--wg-closed-soft) / <alpha-value>)",
+          border: "rgb(var(--wg-closed-border) / <alpha-value>)",
+          ink: "rgb(var(--wg-closed-ink) / <alpha-value>)"
         }
       },
       fontFamily: {
@@ -63,10 +64,10 @@ const config: Config = {
         mono: ["var(--font-mono)", "monospace"]
       },
       boxShadow: {
-        card: "inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 24px -12px rgba(20,27,23,0.12), 0 1px 2px rgba(20,27,23,0.05)",
-        pill: "inset 0 1px 0 rgba(255,255,255,0.9), 0 12px 30px -12px rgba(20,27,23,0.16), 0 1px 3px rgba(20,27,23,0.06)",
-        float: "inset 0 1px 0 rgba(255,255,255,0.95), 0 22px 48px -16px rgba(20,27,23,0.24), 0 2px 6px rgba(20,27,23,0.08)",
-        glass: "inset 0 1px 0 rgba(255,255,255,0.85), 0 10px 28px -14px rgba(20,27,23,0.14)"
+        card: "var(--wg-shadow-card)",
+        pill: "var(--wg-shadow-pill)",
+        float: "var(--wg-shadow-float)",
+        glass: "var(--wg-shadow-glass)"
       }
     }
   },

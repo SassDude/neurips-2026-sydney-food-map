@@ -105,7 +105,7 @@ export function VenueCard({
       style={{ "--stagger-i": index } as React.CSSProperties}
       className={`anim-card-enter hover-lift btn-press group relative min-w-0 overflow-hidden flex flex-col justify-between rounded-2xl border p-3.5 shadow-card cursor-pointer ${
         isClosedPerm
-          ? "border-dashed border-closed-border bg-[#FFF8F8] opacity-75"
+          ? "border-dashed border-closed-border bg-closed-soft/60 opacity-75"
           : "border-line bg-surface"
       }`}
     >

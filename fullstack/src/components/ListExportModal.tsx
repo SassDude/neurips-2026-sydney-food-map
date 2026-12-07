@@ -230,6 +230,7 @@ export function ListExportModal({
       ariaLabel={`Export ${list.title} to Google Maps`}
       layer="modal"
       placement="bottom-sheet"
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

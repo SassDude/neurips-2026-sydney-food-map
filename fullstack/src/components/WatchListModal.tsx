@@ -460,6 +460,7 @@ export function WatchListModal({
       layer="modal"
       placement="bottom-sheet"
       closeOnEscape={false}
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

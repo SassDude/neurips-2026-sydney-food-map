@@ -281,6 +281,7 @@ export function SubmitSpotModal({
       layer="priority"
       placement="center"
       dismissDisabled={busy}
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

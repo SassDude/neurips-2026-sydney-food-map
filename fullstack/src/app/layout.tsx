@@ -3,6 +3,7 @@ import { Caveat, JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/f
 import { Analytics } from "@vercel/analytics/next";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import { PwaProvider } from "@/components/PwaManager";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 const caveat = Caveat({
@@ -26,7 +27,10 @@ const mono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#EFF3F0",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#EFF3F0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0C110E" }
+  ],
   width: "device-width",
   initialScale: 1
 };
@@ -72,6 +76,8 @@ export const metadata: Metadata = {
   }
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem("wg_theme");if(p!=="light"&&p!=="dark")p="system";var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var r=p==="dark"||(p==="system"&&d)?"dark":"light";var el=document.documentElement;el.classList.toggle("dark",r==="dark");el.dataset.theme=r;el.dataset.themePref=p;el.style.colorScheme=r;}catch(e){}})();`;
+
 export default function RootLayout({
   children
 }: Readonly<{
@@ -80,12 +86,18 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${caveat.variable} ${jakarta.variable} ${display.variable} ${mono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased">
-        <ConvexClientProvider>
-          <PwaProvider>{children}</PwaProvider>
-        </ConvexClientProvider>
+        <ThemeProvider>
+          <ConvexClientProvider>
+            <PwaProvider>{children}</PwaProvider>
+          </ConvexClientProvider>
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>

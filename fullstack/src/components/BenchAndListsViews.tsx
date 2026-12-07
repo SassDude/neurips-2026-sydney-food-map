@@ -1631,7 +1631,7 @@ export function ListsView({
                 <article
                   key={entry.venueId}
                   onClick={() => onOpenVenue(v)}
-                  className="hover-lift rounded-2xl border border-matcha-border bg-[#FAFDFB] p-4 shadow-card cursor-pointer space-y-2.5"
+                  className="hover-lift rounded-2xl border border-matcha-border bg-surface p-4 shadow-card cursor-pointer space-y-2.5"
                 >
                   {hasPhoto && entry.photoUrl && (
                     <div className="h-28 w-full overflow-hidden rounded-xl border border-line bg-subtle">
@@ -2267,6 +2267,7 @@ export function CalendarSyncModal({
       ariaLabel="Sync Calendar"
       layer="modal"
       placement="center"
+      backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div

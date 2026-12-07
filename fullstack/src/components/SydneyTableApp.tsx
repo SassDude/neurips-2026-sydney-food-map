@@ -162,6 +162,16 @@ import {
   FreshSydneyFeed,
   type CityVoteSummary
 } from "./CityAndTrends";
+import { SpinWheelModal } from "./SpinWheelModal";
+import { ThemeToggle, useTheme } from "./ThemeProvider";
+import {
+  classifyLocationCoverage,
+  forwardGeocodePlace,
+  haversineKm,
+  reverseGeocodeArea,
+  type LocationCoverage
+} from "@/lib/location";
+import { decodeWheelShareParam, type SpinWheelMode } from "@/lib/spin-wheel";
 
 type TabId = "timeline" | "map" | "bench" | "lists" | "social" | "deals";
 type SocialSubId = "meetups" | "match" | "curators" | "snapshots";
@@ -271,23 +281,6 @@ interface ToastItem {
   id: number;
   message: string;
   undo?: () => void;
-}
-
-function haversineKm(
-  lat1: number,
-  lng1: number,
-  lat2: number,
-  lng2: number
-): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function generateLocalInviteHex(): string {
@@ -933,12 +926,33 @@ export function SydneyTableApp({
   const [externalEditList, setExternalEditList] = useState<UserListItem | null>(
     null
   );
+  const { resolvedTheme } = useTheme();
   const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [cityModalPrefill, setCityModalPrefill] = useState<{
+    areaLabel?: string;
+    citySlug?: string;
+  } | null>(null);
   const [shareNearMsg, setShareNearMsg] = useState<string | null>(null);
   const [localCityVotes, setLocalCityVotes] = useState<CityVoteSummary>({
     counts: {},
     nominations: {}
   });
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const [wheelInitialMode, setWheelInitialMode] =
+    useState<SpinWheelMode>("nearby");
+  const [wheelInitialRadiusKm, setWheelInitialRadiusKm] = useState<
+    number | null
+  >(5);
+  const [wheelSharedEntries, setWheelSharedEntries] = useState<Array<{
+    label: string;
+    addedBy?: string;
+    venueId?: string;
+  }> | null>(null);
+  const [liveAreaLabel, setLiveAreaLabel] = useState<string | null>(null);
+  const [locationCoverage, setLocationCoverage] =
+    useState<LocationCoverage | null>(null);
+  const [locationFocusSeq, setLocationFocusSeq] = useState(0);
+  const [locating, setLocating] = useState(false);
 
   const [localSavedIds, setLocalSavedIds] = useState<Set<string>>(new Set());
   const [localRsvpState, setLocalRsvpState] = useState<
@@ -1658,18 +1672,33 @@ export function SydneyTableApp({
           setCityModalOpen(true);
         }
       }
+      const sharedWheel = decodeWheelShareParam(params.get("wheel"));
+      if (sharedWheel) {
+        if (!sharedCity && sharedWheel.city && sharedWheel.city !== resolvedCity) {
+          resolvedCity = sharedWheel.city;
+          setActiveCity(sharedWheel.city);
+        }
+        setWheelInitialMode(sharedWheel.mode);
+        setWheelInitialRadiusKm(sharedWheel.radiusKm ?? 5);
+        setWheelSharedEntries(sharedWheel.entries);
+        setWheelOpen(true);
+      }
       const sharedLat = Number(params.get("lat"));
       const sharedLng = Number(params.get("lng"));
       const b = CITY_CONFIGS[resolvedCity].bounds;
-      if (
+      const hasDeepGeo =
         Number.isFinite(sharedLat) &&
         Number.isFinite(sharedLng) &&
         sharedLat >= b.minLat - 0.1 &&
         sharedLat <= b.maxLat + 0.1 &&
         sharedLng >= b.minLng - 0.1 &&
-        sharedLng <= b.maxLng + 0.1
-      ) {
+        sharedLng <= b.maxLng + 0.1;
+      if (hasDeepGeo) {
         setUserLocation({ lat: sharedLat, lng: sharedLng });
+        setLocationCoverage(
+          classifyLocationCoverage(sharedLat, sharedLng, datasetsByCity)
+        );
+        setLocationFocusSeq((n) => n + 1);
         setFilters((f) => ({ ...f, openNowOnly: true }));
       }
       const sharedTab = params.get("tab");
@@ -2062,6 +2091,8 @@ export function SydneyTableApp({
     setCollabModalListId(null);
     setExternalEditList(null);
     setUserLocation(null);
+    setLiveAreaLabel(null);
+    setLocationCoverage(null);
     setSelectedVenueId(null);
     setSelectedCustomVenue(null);
     setHostTargetVenue(null);
@@ -3230,26 +3261,174 @@ export function SydneyTableApp({
     pushToast(next[meetupId] ? `Marked ${status}` : "RSVP removed");
   };
 
-  const requestGps = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserLocation({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude
-        });
-        if (!filters.maxDistanceKm) {
-          setFilters((f) => ({ ...f, maxDistanceKm: 1.5 }));
+  const openRequestAreaModal = useCallback(
+    (areaLabel?: string, citySlug?: string | null) => {
+      setCityModalPrefill({
+        areaLabel: areaLabel || liveAreaLabel || undefined,
+        citySlug: citySlug || locationCoverage?.matchedExpansionSlug || undefined
+      });
+      setCityModalOpen(true);
+    },
+    [liveAreaLabel, locationCoverage]
+  );
+
+  const openSpinWheel = useCallback(
+    (mode: SpinWheelMode = "nearby", radiusKm: number | null = 5) => {
+      setWheelSharedEntries(null);
+      setWheelInitialMode(mode);
+      setWheelInitialRadiusKm(radiusKm);
+      setWheelOpen(true);
+    },
+    []
+  );
+
+  const locateUser = useCallback(
+    (opts?: {
+      silent?: boolean;
+      autoSwitchCity?: boolean;
+      setRadiusKm?: number | null;
+    }) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        if (!opts?.silent) {
+          pushToast("Geolocation is unavailable in this browser.");
         }
-        pushToast("Sorting distance from your GPS");
-      },
-      () => {
-        setUserLocation({ lat: cfg.center.lat, lng: cfg.center.lng });
-        pushToast(`Centered on ${cfg.hubName}`);
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  };
+        return;
+      }
+      setLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const coverage = classifyLocationCoverage(lat, lng, datasetsByCity);
+          setLocationCoverage(coverage);
+          setLiveAreaLabel(coverage.fallbackAreaLabel);
+          setUserLocation({ lat, lng });
+          setLocationFocusSeq((n) => n + 1);
+
+          if (
+            opts?.autoSwitchCity &&
+            coverage.matchedLiveCity &&
+            coverage.matchedLiveCity !== activeCity
+          ) {
+            const nextCity = coverage.matchedLiveCity;
+            setActiveCity(nextCity);
+            setSelectedVenueId(null);
+            setSelectedCustomVenue(null);
+            setHostTargetVenue(null);
+            setActiveListVenueIds(null);
+            setActiveListCustomPlaces([]);
+            setRoulettePickId(null);
+            setAzLetter("All");
+            if (typeof window !== "undefined") {
+              try {
+                const targetPath = nextCity === "melbourne" ? "/melbourne" : "/";
+                window.history.replaceState({}, "", targetPath);
+              } catch {
+                // Ignore history rewrite error
+              }
+            }
+          }
+
+          if (opts?.setRadiusKm !== undefined) {
+            setFilters((f) => ({ ...f, maxDistanceKm: opts.setRadiusKm ?? null }));
+          } else if (coverage.status === "covered" && !filters.maxDistanceKm) {
+            setFilters((f) => ({ ...f, maxDistanceKm: 5 }));
+          } else if (coverage.status !== "covered") {
+            setFilters((f) => ({ ...f, maxDistanceKm: null }));
+          }
+
+          void reverseGeocodeArea(lat, lng).then((resolvedName) => {
+            if (resolvedName) {
+              setLiveAreaLabel(resolvedName);
+            }
+          });
+
+          if (!opts?.silent) {
+            if (coverage.status === "covered") {
+              pushToast(
+                `Centered near ${coverage.fallbackAreaLabel} (${coverage.countWithin5Km} spots within 5 km)`
+              );
+            } else {
+              pushToast(
+                `${coverage.fallbackAreaLabel} isn't mapped yet — tap Request Area on the map!`
+              );
+            }
+          }
+          setLocating(false);
+        },
+        (err) => {
+          setLocating(false);
+          if (!opts?.silent) {
+            pushToast(
+              err.code === 1
+                ? "Location permission denied — allow GPS or search your suburb."
+                : "Could not detect your live location right now."
+            );
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    },
+    [activeCity, datasetsByCity, filters.maxDistanceKm, pushToast]
+  );
+
+  const requestGps = useCallback(() => {
+    locateUser({ silent: false, autoSwitchCity: true });
+  }, [locateUser]);
+
+  const autoLocateRanRef = useRef(false);
+  useEffect(() => {
+    if (autoLocateRanRef.current) return;
+    autoLocateRanRef.current = true;
+    if (typeof window === "undefined" || typeof navigator === "undefined") return;
+    if (navigator.webdriver || !navigator.geolocation) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (
+        params.get("lat") ||
+        params.get("lng") ||
+        params.get("venue") ||
+        params.get("table") ||
+        params.get("list")
+      ) {
+        return;
+      }
+      const hadExplicitCity = Boolean(params.get("city"));
+      const autoSwitch = !hadExplicitCity;
+
+      const perms = navigator.permissions;
+      if (perms && typeof perms.query === "function") {
+        void perms
+          .query({ name: "geolocation" as PermissionName })
+          .then((status) => {
+            if (status.state === "granted") {
+              locateUser({ silent: true, autoSwitchCity: autoSwitch });
+            } else if (status.state === "prompt") {
+              try {
+                if (!window.sessionStorage.getItem("wg_auto_geo_v1")) {
+                  window.sessionStorage.setItem("wg_auto_geo_v1", "1");
+                  locateUser({ silent: true, autoSwitchCity: autoSwitch });
+                }
+              } catch {
+                locateUser({ silent: true, autoSwitchCity: autoSwitch });
+              }
+            }
+          })
+          .catch(() => {});
+      } else {
+        try {
+          if (!window.sessionStorage.getItem("wg_auto_geo_v1")) {
+            window.sessionStorage.setItem("wg_auto_geo_v1", "1");
+            locateUser({ silent: true, autoSwitchCity: autoSwitch });
+          }
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
+      }
+    } catch {
+      // Ignore URL/permissions issues
+    }
+  }, [locateUser]);
 
   const handleSwitchCity = useCallback(
     (nextCity: CitySlug) => {
@@ -3264,6 +3443,8 @@ export function SydneyTableApp({
       setRoulettePickId(null);
       setFinderQuery((q) => ({ ...q, distance: "any" }));
       setUserLocation(null);
+      setLiveAreaLabel(null);
+      setLocationCoverage(null);
       setAzLetter("All");
       setFilters((f) => ({
         ...f,
@@ -4572,8 +4753,15 @@ export function SydneyTableApp({
     const q = cmdQuery.trim().toLowerCase();
     const actions = [
       {
+        id: "act-wheel",
+        title: "Open Food Spin Wheel (Friends & Within 5 km)",
+        sub: "Add friends' choices or spin verified spots within 5 km",
+        kind: "RUN" as const,
+        run: () => openSpinWheel("nearby", 5)
+      },
+      {
         id: "act-spin",
-        title: "Spin a Pick (Quick Decide Roulette)",
+        title: "Spin a Quick Pick (Instant Roulette)",
         sub: "Instant recommendation for right now",
         kind: "RUN" as const,
         run: () => {
@@ -4959,6 +5147,76 @@ export function SydneyTableApp({
     return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
   };
 
+  const countWithin5Km = useMemo(
+    () =>
+      nonHqVenues.filter(
+        (v) =>
+          v.business_status !== "CLOSED_PERMANENTLY" &&
+          haversineKm(distanceOrigin.lat, distanceOrigin.lng, v.lat, v.lng) <= 5
+      ).length,
+    [nonHqVenues, distanceOrigin]
+  );
+
+  const otherCitySearchMatches = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    if (!q) return { city: null as CitySlug | null, count: 0 };
+    const otherCity: CitySlug = activeCity === "sydney" ? "melbourne" : "sydney";
+    const list = datasetsByCity[otherCity]?.venues || [];
+    const count = list.filter((v) => {
+      if (v.tier === "hq" || v.business_status === "CLOSED_PERMANENTLY") {
+        return false;
+      }
+      const hay = `${v.name} ${v.cuisine} ${v.neighborhood} ${v.tips} ${v.address}`.toLowerCase();
+      return hay.includes(q);
+    }).length;
+    return { city: otherCity, count };
+  }, [filters.search, activeCity, datasetsByCity]);
+
+  const uncoveredMapNotice = useMemo(() => {
+    if (!userLocation || !locationCoverage || locationCoverage.status === "covered") {
+      return null;
+    }
+    const areaLabel = liveAreaLabel || locationCoverage.fallbackAreaLabel;
+    const nearestCity = locationCoverage.nearestVenue?.city || activeCity;
+    const nearestCityName = CITY_CONFIGS[nearestCity].name;
+    const nearestDistKm =
+      locationCoverage.nearestVenue?.distKm ??
+      Math.round(
+        haversineKm(
+          userLocation.lat,
+          userLocation.lng,
+          cfg.center.lat,
+          cfg.center.lng
+        )
+      );
+    return {
+      areaLabel,
+      status: locationCoverage.status,
+      nearestDistKm,
+      nearestCityName,
+      onRequestArea: () =>
+        openRequestAreaModal(areaLabel, locationCoverage.matchedExpansionSlug),
+      onJumpToCity: () => {
+        setUserLocation(null);
+        setLiveAreaLabel(null);
+        setLocationCoverage(null);
+        setFilters((f) => ({ ...f, maxDistanceKm: null }));
+        if (nearestCity !== activeCity) {
+          handleSwitchCity(nearestCity);
+        }
+      }
+    };
+  }, [
+    userLocation,
+    locationCoverage,
+    liveAreaLabel,
+    activeCity,
+    cfg.center.lat,
+    cfg.center.lng,
+    openRequestAreaModal,
+    handleSwitchCity
+  ]);
+
   const handleShareNearMe = async () => {
     const buildAndShare = async (lat: number, lng: number, isGps: boolean) => {
       const dining = venues.filter(
@@ -5081,7 +5339,10 @@ export function SydneyTableApp({
             </div>
             <button
               type="button"
-              onClick={() => setCityModalOpen(true)}
+              onClick={() => {
+                setCityModalPrefill(null);
+                setCityModalOpen(true);
+              }}
               className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 lg:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
               title="Switch city or vote for the next city edition"
             >
@@ -5097,6 +5358,7 @@ export function SydneyTableApp({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => {
@@ -5241,7 +5503,9 @@ export function SydneyTableApp({
                     selectNavTab(item.id);
                   }}
                   className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-                    active ? "text-white" : "text-muted hover:text-ink"
+                    active
+                      ? "text-white dark:text-[#0D1310]"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   <span>{item.label}</span>
@@ -5249,7 +5513,7 @@ export function SydneyTableApp({
                     <span
                       className={`font-mono tabular rounded-full px-1.5 text-[10px] border ${
                         active
-                          ? "bg-white/20 text-white border-transparent"
+                          ? "bg-white/20 dark:bg-black/15 text-white dark:text-[#0D1310] border-transparent"
                           : "bg-subtle text-muted border-line"
                       }`}
                     >
@@ -5308,7 +5572,7 @@ export function SydneyTableApp({
           );
           if (!mealVenue) return null;
           return (
-            <div className="anim-arc-in rounded-2xl border border-matcha-border bg-[#F4FBF6] px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
+            <div className="anim-arc-in rounded-2xl border border-matcha-border bg-matcha-soft/80 px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1 min-w-0 flex-1">
                 <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-matcha-ink">
                   Shared Meal Invite
@@ -5410,7 +5674,7 @@ export function SydneyTableApp({
                   ? "Your saved reservation window wrapped up — add a quick star rating, dish note, or photo."
                   : "If you went, tap a star below to log it and tune future recommendations.";
           return (
-            <div className="anim-arc-in rounded-2xl border border-honey-border bg-[#FFFDF6] px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
+            <div className="anim-arc-in rounded-2xl border border-honey-border bg-honey-soft/75 px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-honey-soft border border-honey-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-honey-ink">
@@ -5555,6 +5819,49 @@ export function SydneyTableApp({
           </div>
         )}
 
+        {uncoveredMapNotice && (
+          <div className="anim-arc-in rounded-2xl border border-accent/30 bg-surface px-4 py-3 shadow-card flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-accent-soft border border-accent/25 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-accent-ink">
+                  Live Location · Not Mapped Yet
+                </span>
+                <span className="text-[11px] font-mono text-muted tabular">
+                  {uncoveredMapNotice.nearestDistKm} km from {uncoveredMapNotice.nearestCityName}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-ink">
+                No verified spots around{" "}
+                <span className="text-accent font-bold">{uncoveredMapNotice.areaLabel}</span>{" "}
+                yet. Request this area or use the Spin Wheel with friends&apos; choices.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={uncoveredMapNotice.onRequestArea}
+                className="btn-press rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-white hover:bg-accent-hover"
+              >
+                Request {uncoveredMapNotice.areaLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => openSpinWheel("friends", null)}
+                className="btn-press rounded-full border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Friends&apos; Wheel
+              </button>
+              <button
+                type="button"
+                onClick={uncoveredMapNotice.onJumpToCity}
+                className="btn-press rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+              >
+                Jump to {uncoveredMapNotice.nearestCityName}
+              </button>
+            </div>
+          </div>
+        )}
+
         {(tab === "timeline" || tab === "map") && (
           <CommandFilterBar
             cityName={cfg.name}
@@ -5625,9 +5932,29 @@ export function SydneyTableApp({
             {/* Mobile-First Compact Hero Header (carousel + picks stay in first viewport) */}
             <div className="md:hidden rounded-2xl border border-line bg-surface/90 p-3.5 shadow-card space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-subtle border border-line px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
-                  <span className="w-1.5 h-1.5 rounded-full bg-matcha" />
-                  {openNowTotal} Open Now · {nonHqVenues.length} {cfg.name} Spots
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-subtle border border-line px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                    <span className="w-1.5 h-1.5 rounded-full bg-matcha" />
+                    {openNowTotal} Open Now · {nonHqVenues.length} {cfg.name} Spots
+                  </div>
+                  <button
+                    type="button"
+                    onClick={requestGps}
+                    disabled={locating}
+                    className={`btn-press inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      userLocation
+                        ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                        : "bg-accent-soft border-accent/25 text-accent-ink hover:border-accent"
+                    }`}
+                  >
+                    <span>
+                      {locating
+                        ? "Locating…"
+                        : userLocation
+                          ? `📍 ${liveAreaLabel || "Live"} · ${countWithin5Km} ≤5km`
+                          : "📍 Live Location"}
+                    </span>
+                  </button>
                 </div>
                 <button
                   type="button"
@@ -5678,9 +6005,29 @@ export function SydneyTableApp({
               <div className="lg:col-span-5 rounded-2xl border border-line bg-surface/85 backdrop-blur-md p-3.5 sm:p-5 shadow-card flex flex-col justify-between gap-3.5">
                 <div className="hidden md:block space-y-3.5">
                   <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-surface border border-line px-2.5 py-1 font-mono text-[10.5px] font-semibold text-ink">
-                      <span className="w-2 h-2 rounded-full bg-matcha" />
-                      {nonHqVenues.length} {cfg.name.toUpperCase()} SPOTS · VERIFIED {activeSyncedLabel.toUpperCase()}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="inline-flex items-center gap-2 rounded-full bg-surface border border-line px-2.5 py-1 font-mono text-[10.5px] font-semibold text-ink">
+                        <span className="w-2 h-2 rounded-full bg-matcha" />
+                        {nonHqVenues.length} {cfg.name.toUpperCase()} SPOTS · VERIFIED {activeSyncedLabel.toUpperCase()}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={requestGps}
+                        disabled={locating}
+                        className={`btn-press inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold ${
+                          userLocation
+                            ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                            : "bg-accent-soft border-accent/25 text-accent-ink hover:border-accent"
+                        }`}
+                      >
+                        <span>
+                          {locating
+                            ? "Locating…"
+                            : userLocation
+                              ? `📍 ${liveAreaLabel || "Live"} · ${countWithin5Km} ≤5km`
+                              : "📍 Use Live Location"}
+                        </span>
+                      </button>
                     </div>
                     <h1 className="font-display text-2xl sm:text-[29px] font-bold tracking-[-0.03em] text-ink leading-[1.1]">
                       {cfg.heroTitle}
@@ -5763,6 +6110,27 @@ export function SydneyTableApp({
                   shareNearMsg={shareNearMsg}
                   hasTasteSignals={tasteProfile.signalCount > 0}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface/90 px-3 py-2">
+                  <span className="text-[11px] font-semibold text-muted">
+                    🎡 Can&apos;t pick? Spin the wheel or add friends&apos; votes
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openSpinWheel("nearby", 5)}
+                      className="btn-press rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white hover:bg-accent-hover"
+                    >
+                      Spin Wheel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openSpinWheel("friends", 5)}
+                      className="btn-press rounded-full border border-accent/35 bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:border-accent"
+                    >
+                      + Friends&apos; Picks
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div
@@ -5794,6 +6162,12 @@ export function SydneyTableApp({
                   }
                   tablesTonightActive={filters.tablesTonightOnly}
                   tablesTonightDayLabel={tonightSlotDayLabel}
+                  resolvedTheme={resolvedTheme}
+                  locationFocusSeq={locationFocusSeq}
+                  liveAreaLabel={liveAreaLabel}
+                  locating={locating}
+                  onLocateMe={requestGps}
+                  uncoveredNotice={uncoveredMapNotice}
                 />
               </div>
             </div>
@@ -6170,71 +6544,148 @@ export function SydneyTableApp({
               </div>
             ) : hasNarrowFilter || nonHqMatchingCount === 0 ? (
               nonHqMatchingCount === 0 ? (
-                <div className="rounded-2xl border border-line bg-surface p-6 text-center space-y-3 shadow-card">
-                  <p className="text-sm font-bold text-ink">
-                    No spots match your current filters.
-                  </p>
-                  <p className="text-xs text-muted">
-                    {filters.search.trim()
-                      ? `Nothing in ${cfg.name} matched "${filters.search.trim()}" under the active toggles.`
-                      : `Try clearing one of your active ${cfg.name} filters or let us know what's missing.`}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveListVenueIds(null);
-                        setActiveListCustomPlaces([]);
-                        setActiveShortlistTitle(null);
-                        setFinderQuery(DEFAULT_FOOD_FINDER_QUERY);
-                        setRoulettePickId(null);
-                        setFilters({
-                          search: "",
-                          cuisine: "All",
-                          craving: "all",
-                          whenWindow: "anytime",
-                          source: "all",
-                          creator: "all",
-                          dietary: "all",
-                          benchTier: "all",
-                          minBenchScore: 0,
-                          maxPrice: "all",
-                          maxDistanceKm: null,
-                          minRating: 0,
-                          minSentiment: 0,
-                          minRecs: 0,
-                          hot30dOnly: false,
-                          dealsOnly: false,
-                          tablesTonightOnly: false,
-                          openOnly: true,
-                          openNowOnly: false,
-                          savedOnly: false,
-                          triedOnly: false
-                        });
-                      }}
-                      className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
-                    >
-                      Reset Filters
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openFeedbackModal({
-                          category: filters.search.trim()
-                            ? "missing_spot"
-                            : "ux",
-                          title: filters.search.trim()
-                            ? `Missing spot or search hit: ${filters.search.trim().slice(0, 60)}`
-                            : `0 results for ${filters.cuisine} filter in ${cfg.name}`,
-                          details: `Got 0 matching spots in ${cfg.name}. Search: "${filters.search.trim() || "none"}", Cuisine: ${filters.cuisine}, OpenNow: ${filters.openNowOnly}, TablesTonight: ${filters.tablesTonightOnly}.`
-                        })
-                      }
-                      className="btn-press rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
-                    >
-                      Missing a spot or filter issue? Tell us -&gt; PR
-                    </button>
-                  </div>
-                </div>
+                (() => {
+                  const searchTerm = filters.search.trim();
+                  const otherCfg = otherCitySearchMatches.city
+                    ? CITY_CONFIGS[otherCitySearchMatches.city]
+                    : null;
+                  return (
+                    <div className="rounded-2xl border border-line bg-surface p-6 text-center space-y-3 shadow-card">
+                      <span className="inline-block rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-accent-ink">
+                        Not on the {cfg.name} map yet
+                      </span>
+                      <h3 className="font-display text-lg font-bold text-ink">
+                        {searchTerm
+                          ? `No mapped spots matching "${searchTerm}" in ${cfg.name}`
+                          : `No spots match your current ${cfg.name} filters`}
+                      </h3>
+                      <p className="text-xs text-muted max-w-md mx-auto">
+                        {searchTerm
+                          ? "Request this suburb or area so we add it next, submit your favourite local spot, or center the map on it."
+                          : `Try clearing one of your active ${cfg.name} filters or let us know what's missing.`}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        {otherCitySearchMatches.count > 0 && otherCfg && (
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchCity(otherCfg.slug)}
+                            className="btn-press rounded-full bg-matcha px-4 py-2 text-xs font-bold text-white hover:bg-matcha-hover"
+                          >
+                            Found {otherCitySearchMatches.count} in {otherCfg.name} · Switch →
+                          </button>
+                        )}
+                        {searchTerm && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openRequestAreaModal(searchTerm)}
+                              className="btn-press rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover"
+                            >
+                              Request &ldquo;{searchTerm}&rdquo; on Map
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSubmitSpotPrefill({
+                                  city: activeCity,
+                                  neighborhood: searchTerm
+                                });
+                                setSubmitSpotOpen(true);
+                              }}
+                              className="btn-press rounded-full border border-accent/35 bg-accent-soft px-4 py-2 text-xs font-bold text-accent-ink hover:border-accent"
+                            >
+                              + Add a Spot in {searchTerm}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const geo = await forwardGeocodePlace(
+                                  searchTerm,
+                                  cfg.center
+                                );
+                                if (!geo) {
+                                  openRequestAreaModal(searchTerm);
+                                  return;
+                                }
+                                const cov = classifyLocationCoverage(
+                                  geo.lat,
+                                  geo.lng,
+                                  datasetsByCity
+                                );
+                                setLocationCoverage(cov);
+                                setLiveAreaLabel(geo.label);
+                                setUserLocation({ lat: geo.lat, lng: geo.lng });
+                                setLocationFocusSeq((n) => n + 1);
+                                setFilters((f) => ({
+                                  ...f,
+                                  search: "",
+                                  maxDistanceKm: cov.status === "covered" ? 5 : null
+                                }));
+                                setTab("map");
+                              }}
+                              className="btn-press rounded-full border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+                            >
+                              Show on Map
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveListVenueIds(null);
+                            setActiveListCustomPlaces([]);
+                            setActiveShortlistTitle(null);
+                            setFinderQuery(DEFAULT_FOOD_FINDER_QUERY);
+                            setRoulettePickId(null);
+                            setFilters({
+                              search: "",
+                              cuisine: "All",
+                              craving: "all",
+                              whenWindow: "anytime",
+                              source: "all",
+                              creator: "all",
+                              dietary: "all",
+                              benchTier: "all",
+                              minBenchScore: 0,
+                              maxPrice: "all",
+                              maxDistanceKm: null,
+                              minRating: 0,
+                              minSentiment: 0,
+                              minRecs: 0,
+                              hot30dOnly: false,
+                              dealsOnly: false,
+                              tablesTonightOnly: false,
+                              openOnly: true,
+                              openNowOnly: false,
+                              savedOnly: false,
+                              triedOnly: false
+                            });
+                          }}
+                          className="btn-press rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+                        >
+                          Reset Filters
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openFeedbackModal({
+                              category: filters.search.trim()
+                                ? "missing_spot"
+                                : "ux",
+                              title: filters.search.trim()
+                                ? `Missing spot or search hit: ${filters.search.trim().slice(0, 60)}`
+                                : `0 results for ${filters.cuisine} filter in ${cfg.name}`,
+                              details: `Got 0 matching spots in ${cfg.name}. Search: "${filters.search.trim() || "none"}", Cuisine: ${filters.cuisine}, OpenNow: ${filters.openNowOnly}, TablesTonight: ${filters.tablesTonightOnly}.`
+                            })
+                          }
+                          className="btn-press rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+                        >
+                          Missing a spot or filter issue? Tell us -&gt; PR
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {filteredVenues
@@ -6263,7 +6714,7 @@ export function SydneyTableApp({
             ) : (
               <div className="space-y-6">
                 {tasteProfile.signalCount > 0 && forYouRecommendations.length > 0 && (
-                  <section className="rounded-2xl border border-accent/25 bg-[#FFFDFB] p-4 shadow-card space-y-3">
+                  <section className="rounded-2xl border border-accent/25 bg-surface p-4 shadow-card space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
@@ -6388,6 +6839,12 @@ export function SydneyTableApp({
             tablesTonightActive={filters.tablesTonightOnly}
             tablesTonightDayLabel={tonightSlotDayLabel}
             fullHeight
+            resolvedTheme={resolvedTheme}
+            locationFocusSeq={locationFocusSeq}
+            liveAreaLabel={liveAreaLabel}
+            locating={locating}
+            onLocateMe={requestGps}
+            uncoveredNotice={uncoveredMapNotice}
           />
         )}
 
@@ -7548,6 +8005,7 @@ export function SydneyTableApp({
         layer="modal"
         placement="top"
         closeOnEscape={false}
+        backdropClassName="bg-ink/45 dark:bg-black/70 sm:backdrop-blur-[3px]"
       >
         {({ maxCardHeight, handleClose }) => (
           <div
@@ -8137,11 +8595,45 @@ export function SydneyTableApp({
         onToast={pushToast}
       />
 
+      <SpinWheelModal
+        key={`spin-${sessionResetKey}`}
+        open={wheelOpen}
+        city={activeCity}
+        cityName={cfg.name}
+        hubShort={cfg.hubShort}
+        venues={venues}
+        userLocation={userLocation}
+        distanceOrigin={distanceOrigin}
+        liveAreaLabel={liveAreaLabel}
+        locating={locating}
+        savedIds={savedIds}
+        lists={allLists}
+        reviewStatsByVenue={reviewStatsByVenue}
+        initialMode={wheelInitialMode}
+        initialRadiusKm={wheelInitialRadiusKm}
+        initialSharedEntries={wheelSharedEntries}
+        onLocateMe={requestGps}
+        onRequestArea={(area) => openRequestAreaModal(area)}
+        onOpenVenue={(v) => setSelectedVenueId(v.id)}
+        onHostTable={handleInstaHost}
+        onRecordIntent={(vid, kind) => void recordIntent(vid, kind)}
+        onToast={pushToast}
+        onClose={() => {
+          setWheelOpen(false);
+          setWheelSharedEntries(null);
+        }}
+      />
+
       <CitySwitcherModal
         open={cityModalOpen}
         activeCity={activeCity}
         onSwitchCity={handleSwitchCity}
-        onClose={() => setCityModalOpen(false)}
+        onClose={() => {
+          setCityModalOpen(false);
+          setCityModalPrefill(null);
+        }}
+        initialRequestArea={cityModalPrefill?.areaLabel ?? null}
+        initialRequestSlug={cityModalPrefill?.citySlug ?? null}
         cityVotes={convex?.isLive ? convex.liveCityVotes : localCityVotes}
         onVoteCity={async ({ citySlug, spotSuggestion, socialUrl }) => {
           if (convex?.isLive && convex.user) {

@@ -4,10 +4,85 @@
 
 :root {
   color-scheme: light;
+  --wg-mist: 239 243 240;
+  --wg-surface: 255 255 255;
+  --wg-subtle: 246 249 247;
+  --wg-ink: 20 27 23;
+  --wg-ink-2: 36 49 42;
+  --wg-muted: 78 94 85;
+  --wg-muted-soft: 222 230 225;
+  --wg-line: 209 221 213;
+  --wg-line-strong: 163 181 170;
+  --wg-accent: 200 40 107;
+  --wg-accent-hover: 169 30 88;
+  --wg-accent-soft: 252 232 241;
+  --wg-accent-ink: 138 22 71;
+  --wg-matcha: 21 115 71;
+  --wg-matcha-hover: 16 90 55;
+  --wg-matcha-soft: 228 245 236;
+  --wg-matcha-ink: 14 83 51;
+  --wg-matcha-border: 167 223 194;
+  --wg-honey: 217 119 6;
+  --wg-honey-soft: 254 243 199;
+  --wg-honey-border: 252 211 77;
+  --wg-honey-ink: 133 77 14;
+  --wg-rush: 194 65 12;
+  --wg-rush-soft: 255 237 213;
+  --wg-rush-border: 253 186 116;
+  --wg-rush-ink: 154 52 18;
+  --wg-closed: 185 28 28;
+  --wg-closed-soft: 254 226 226;
+  --wg-closed-border: 252 165 165;
+  --wg-closed-ink: 153 27 27;
+
+  --wg-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px -12px rgba(20, 27, 23, 0.12), 0 1px 2px rgba(20, 27, 23, 0.05);
+  --wg-shadow-pill: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 30px -12px rgba(20, 27, 23, 0.16), 0 1px 3px rgba(20, 27, 23, 0.06);
+  --wg-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 22px 48px -16px rgba(20, 27, 23, 0.24), 0 2px 6px rgba(20, 27, 23, 0.08);
+  --wg-shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 28px -14px rgba(20, 27, 23, 0.14);
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+
+html.dark {
+  color-scheme: dark;
+  --wg-mist: 12 17 14;
+  --wg-surface: 20 28 24;
+  --wg-subtle: 27 37 32;
+  --wg-ink: 236 243 238;
+  --wg-ink-2: 207 221 213;
+  --wg-muted: 154 173 162;
+  --wg-muted-soft: 37 50 43;
+  --wg-line: 42 57 49;
+  --wg-line-strong: 68 90 78;
+  --wg-accent: 232 75 138;
+  --wg-accent-hover: 240 101 157;
+  --wg-accent-soft: 64 21 41;
+  --wg-accent-ink: 255 184 214;
+  --wg-matcha: 34 176 107;
+  --wg-matcha-hover: 45 196 122;
+  --wg-matcha-soft: 18 52 35;
+  --wg-matcha-ink: 134 239 172;
+  --wg-matcha-border: 33 97 64;
+  --wg-honey: 245 158 11;
+  --wg-honey-soft: 61 42 12;
+  --wg-honey-border: 133 90 22;
+  --wg-honey-ink: 253 224 138;
+  --wg-rush: 249 115 22;
+  --wg-rush-soft: 66 31 14;
+  --wg-rush-border: 148 64 24;
+  --wg-rush-ink: 253 186 116;
+  --wg-closed: 239 68 68;
+  --wg-closed-soft: 69 20 24;
+  --wg-closed-border: 143 38 44;
+  --wg-closed-ink: 252 165 165;
+
+  --wg-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px -12px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --wg-shadow-pill: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 30px -12px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --wg-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 52px -16px rgba(0, 0, 0, 0.78), 0 2px 6px rgba(0, 0, 0, 0.45);
+  --wg-shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
 }
 
 html,
@@ -16,8 +91,8 @@ body {
 }
 
 body {
-  background-color: #EFF3F0;
-  color: #141B17;
+  background-color: rgb(var(--wg-mist));
+  color: rgb(var(--wg-ink));
   background-image:
     radial-gradient(ellipse 55% 380px at 22% -90px, rgba(232, 75, 138, 0.13), transparent 70%),
     radial-gradient(ellipse 55% 380px at 78% -90px, rgba(21, 115, 71, 0.08), transparent 70%),
@@ -25,8 +100,39 @@ body {
   background-size: 100% 100%, 100% 100%, 18px 18px;
 }
 
+html.dark body {
+  background-image:
+    radial-gradient(ellipse 55% 380px at 22% -90px, rgba(232, 75, 138, 0.16), transparent 70%),
+    radial-gradient(ellipse 55% 380px at 78% -90px, rgba(34, 176, 107, 0.12), transparent 70%),
+    radial-gradient(rgba(236, 243, 238, 0.05) 0.75px, transparent 0.75px);
+}
+
+/* Dark-mode contrast inversion for primary bg-ink + text-white pills/buttons */
+html.dark .bg-ink.text-white,
+html.dark .bg-ink .text-white,
+html.dark .hover\:bg-ink:hover.hover\:text-white:hover {
+  color: #0D1310;
+}
+
+html.dark .bg-ink .bg-white\/20 {
+  background-color: rgba(13, 19, 16, 0.14);
+  color: #0D1310;
+}
+
+html.dark .bg-ink .bg-white\/10 {
+  background-color: rgba(13, 19, 16, 0.1);
+}
+
+html.dark .bg-ink .border-white\/30 {
+  border-color: rgba(13, 19, 16, 0.28);
+}
+
+html.dark .hover\:bg-ink-2:hover {
+  background-color: rgb(215 228 220);
+}
+
 :focus-visible {
-  outline: 2px solid #C8286B;
+  outline: 2px solid rgb(var(--wg-accent));
   outline-offset: 2px;
 }
 
@@ -45,6 +151,28 @@ body {
 .maplibregl-ctrl-attrib.maplibregl-compact {
   background-color: rgba(255, 255, 255, 0.88);
   font-size: 10px;
+}
+
+html.dark .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: rgba(20, 28, 24, 0.88);
+  color: #ECF3EE;
+}
+
+html.dark .maplibregl-ctrl-attrib a {
+  color: #9AADA2;
+}
+
+html.dark .maplibregl-ctrl-group {
+  background-color: rgba(20, 28, 24, 0.92);
+  border: 1px solid rgb(var(--wg-line));
+}
+
+html.dark .maplibregl-ctrl-group button + button {
+  border-top-color: rgb(var(--wg-line));
+}
+
+html.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 @keyframes cardEnter {
@@ -122,7 +250,7 @@ body {
   position: absolute;
   inset: -3px;
   border-radius: 999px;
-  border: 2px solid #C8286B;
+  border: 2px solid rgb(var(--wg-accent));
   opacity: 0;
   pointer-events: none;
   animation: ringRipple 340ms var(--ease-out) forwards;
@@ -141,8 +269,8 @@ body {
   }
   .hover-lift:hover {
     transform: translateY(-2px);
-    border-color: #A3B5AA;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 12px 30px -12px rgba(20,27,23,0.16), 0 1px 3px rgba(20,27,23,0.06);
+    border-color: rgb(var(--wg-line-strong));
+    box-shadow: var(--wg-shadow-pill);
   }
 }
 
