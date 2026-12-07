@@ -846,7 +846,7 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     getSnapshot,
     { now }
   );
-  assert.equal(resList.body.result.resources.length, 3);
+  assert.equal(resList.body.result.resources.length, 4);
 
   const resMeta = await mcpServer.handleMcpPayload(
     {
@@ -859,6 +859,18 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     { now }
   );
   assert.equal(resMeta.body.result.contents[0].mimeType, "application/json");
+
+  const resMelbMeta = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 140,
+      method: "resources/read",
+      params: { uri: "wheresgood://melbourne/meta" }
+    },
+    getSnapshot,
+    { now }
+  );
+  assert.equal(resMelbMeta.body.result.contents[0].mimeType, "application/json");
 
   const resGuide = await mcpServer.handleMcpPayload(
     {

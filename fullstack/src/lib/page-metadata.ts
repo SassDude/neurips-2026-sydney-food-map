@@ -22,11 +22,36 @@ export function pickSearchParam(
   return typeof raw === "string" ? raw : undefined;
 }
 
+function pickTopConsensusKey(
+  spotVotes: Record<string, { score: number; mustGo: number }> | undefined
+): string | null {
+  if (!spotVotes) return null;
+  let bestKey: string | null = null;
+  let bestScore = 0;
+  let bestMustGo = -1;
+  for (const [key, summary] of Object.entries(spotVotes)) {
+    if (!summary || summary.score <= 0) continue;
+    if (
+      summary.score > bestScore ||
+      (summary.score === bestScore && summary.mustGo > bestMustGo)
+    ) {
+      bestKey = key;
+      bestScore = summary.score;
+      bestMustGo = summary.mustGo;
+    }
+  }
+  return bestKey;
+}
+
 export async function buildCityPageMetadata(
   resolved: Record<string, string | string[] | undefined>,
   forcedCity?: CitySlug
 ): Promise<Metadata> {
-  const city = forcedCity ?? parseCitySlug(pickSearchParam(resolved, "city"));
+  const requestedCity = parseCitySlug(pickSearchParam(resolved, "city"));
+  const matchedList = await resolvePublicListForShare(
+    pickSearchParam(resolved, "list")
+  );
+  const city = forcedCity ?? matchedList?.city ?? requestedCity;
   const cfg = CITY_CONFIGS[city];
   const { byCity } = loadMultiCityAtlasData();
   const { venues } = byCity[city];
@@ -39,9 +64,6 @@ export async function buildCityPageMetadata(
   const matchedCreator = resolveCatalogCreator(
     venues,
     pickSearchParam(resolved, "creator")
-  );
-  const matchedList = await resolvePublicListForShare(
-    pickSearchParam(resolved, "list")
   );
   const tableParam = pickSearchParam(resolved, "table")?.trim() || "";
   const matchedMeetup = tableParam
@@ -102,14 +124,30 @@ export async function buildCityPageMetadata(
   if (matchedList) {
     const totalSpots =
       matchedList.venueIds.length + matchedList.customPlaces.length;
-    title = `${matchedList.title} (${totalSpots} spots) | wheresgood.food`;
+    const topConsensusKey = pickTopConsensusKey(matchedList.spotVotes);
+    const topSpotName = topConsensusKey
+      ? venues.find((v) => v.id === topConsensusKey)?.name ||
+        matchedList.customPlaces.find((c) => c.id === topConsensusKey)?.name
+      : undefined;
+    const collabEditorsCount = (matchedList.collaborators?.length ?? 0) + 1;
+    const collabLead = matchedList.collaborative
+      ? `${collabEditorsCount} editors · `
+      : "";
+    title = matchedList.collaborative
+      ? `${matchedList.title} (Group List · ${totalSpots} spots) | wheresgood.food`
+      : `${matchedList.title} (${totalSpots} spots) | wheresgood.food`;
     ogTitle = title;
-    description = `Curated by ${matchedList.authorHandle} · ${totalSpots} ${cfg.name} spots${
+    description = `${collabLead}Curated by ${matchedList.authorHandle} · ${totalSpots} ${cfg.name} spots${
+      topSpotName ? ` · ★ Top Pick: ${topSpotName}` : ""
+    }${
       matchedList.attachedVideos.length > 0
         ? ` · ${matchedList.attachedVideos.length} video reels`
         : ""
     } · watch clips & export to Google Maps on wheresgood.food.`;
-    canonicalShareUrl = `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
+    canonicalShareUrl =
+      city === "melbourne"
+        ? `https://wheresgood.food/melbourne?list=${encodeURIComponent(matchedList.id)}`
+        : `https://wheresgood.food/?list=${encodeURIComponent(matchedList.id)}`;
   } else if (matchedMeetup) {
     const seatsLeft = Math.max(
       0,

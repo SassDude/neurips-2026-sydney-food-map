@@ -492,6 +492,13 @@ export const MCP_RESOURCES = [
     mimeType: "application/json"
   },
   {
+    uri: "wheresgood://melbourne/meta",
+    name: "Melbourne Atlas Metadata",
+    description:
+      "Live Melbourne venue counts, Melbourne clock, and supported cuisines, neighborhoods, dietary tags, moods, and landmarks.",
+    mimeType: "application/json"
+  },
+  {
     uri: "wheresgood://sydney/guide",
     name: "Agent Usage Guide",
     description:
@@ -1170,16 +1177,25 @@ async function handleSingleRpcItem(
     }
 
     const uri = params.uri.trim();
-    if (uri === "wheresgood://sydney/meta") {
+    if (uri === "wheresgood://sydney/meta" || uri === "wheresgood://melbourne/meta") {
       const snapshot = await getSnapshot();
       const lists = snapshot.publicLists ?? SEED_PUBLIC_LISTS;
+      const targetCity =
+        uri === "wheresgood://melbourne/meta" ? "melbourne" : "sydney";
+      const pool =
+        targetCity === "melbourne"
+          ? snapshot.melbourneVenues ?? []
+          : snapshot.venues;
       const meta = getAtlasMeta(
-        snapshot.venues,
+        pool,
         snapshot.meetups,
         snapshot.lastSyncedLabel,
         snapshot.liveOverlay,
         now,
-        { publicListsCount: lists.filter((l) => l.isPublic === true).length }
+        {
+          city: targetCity,
+          publicListsCount: lists.filter((l) => l.isPublic === true).length
+        }
       );
       return {
         response: makeRpcSuccess(id, {
