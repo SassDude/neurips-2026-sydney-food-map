@@ -1234,6 +1234,54 @@ class SecurityRegressionTests(unittest.TestCase):
                                 f"{vid} deal URL points to dead page {bad}: {u}",
                             )
 
+    def test_autopost_creators_workflow_hardening(self):
+        wf_path = ROOT / ".github" / "workflows" / "autopost-creators.yml"
+        self.assertTrue(wf_path.exists(), "autopost-creators.yml workflow is missing")
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", wf)
+        self.assertIn("persist-credentials: false", wf)
+        self.assertNotIn("github.event.inputs.spotlight_handle", wf)
+        # Ensure no run: line or block contains raw ${{ inputs.* }} / ${{ github.event.inputs.* }} interpolation
+        in_run_block = False
+        run_indent = 0
+        for line in wf.splitlines():
+            if not line.strip():
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if in_run_block:
+                if indent > run_indent:
+                    self.assertNotRegex(
+                        line,
+                        r"\$\{\{\s*(?:github\.event\.)?inputs\.",
+                        f"Workflow run: block must not interpolate inputs directly: {line!r}",
+                    )
+                    continue
+                in_run_block = False
+            if re.match(r"^\s*run:\s*\|", line):
+                in_run_block = True
+                run_indent = indent
+            elif re.match(r"^\s*run:\s+", line):
+                self.assertNotRegex(
+                    line,
+                    r"\$\{\{\s*(?:github\.event\.)?inputs\.",
+                    f"Workflow run: must not interpolate inputs directly: {line!r}",
+                )
+        uses_lines = [line.strip() for line in wf.splitlines() if "uses:" in line]
+        self.assertGreaterEqual(len(uses_lines), 2)
+        for line in uses_lines:
+            self.assertRegex(
+                line,
+                r"uses:\s+[^\s]+@[0-9a-f]{40}\b",
+                f"GitHub Action must be pinned to 40-char commit SHA: {line}",
+            )
+
+        state_path = ROOT / "data" / "autopost_state.json"
+        self.assertTrue(state_path.exists(), "data/autopost_state.json baseline file must exist")
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertIsInstance(state.get("creators"), dict)
+        self.assertGreaterEqual(len(state["creators"]), 30)
+        self.assertIsInstance(state.get("post_history"), list)
+
     def test_booking_link_audit_script_and_weekly_workflow(self):
         import check_booking_links
 

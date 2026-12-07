@@ -149,6 +149,7 @@ interface VenueSheetProps {
     opts?: { dateTimeLocal?: string; guests?: number }
   ) => void;
   onSaveBooking?: (item: SavedBookingItem) => void;
+  onReportVenueFeedback?: (venue: Venue) => void;
 }
 
 export function VenueSheet({
@@ -185,7 +186,8 @@ export function VenueSheet({
   onHostMeetupAtVenue,
   savedBookings = [],
   onOpenBookingModal,
-  onSaveBooking
+  onSaveBooking,
+  onReportVenueFeedback
 }: VenueSheetProps) {
   const [socialUrl, setSocialUrl] = useState("");
   const [embedding, setEmbedding] = useState(false);
@@ -3526,6 +3528,16 @@ export function VenueSheet({
               {venueCity === "melbourne"
                 ? `Host a Group Table Meetup at ${venue.name}`
                 : `Host a NeurIPS Table Meetup at ${venue.name}`}
+            </button>
+          )}
+
+          {onReportVenueFeedback && (
+            <button
+              type="button"
+              onClick={() => onReportVenueFeedback(venue)}
+              className="btn-press w-full rounded-xl border border-line bg-subtle py-2.5 text-xs font-semibold text-muted hover:border-ink hover:text-ink"
+            >
+              Wrong hours, closed, or spot tip? Send feedback -&gt; PR
             </button>
           )}
         </div>

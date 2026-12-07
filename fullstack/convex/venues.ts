@@ -11,10 +11,18 @@ import { getActiveAuthUserId } from "./authHelpers";
 import {
   ALLOWED_EXPANSION_CITIES,
   cleanBoundedText,
+  cleanFeedbackDetails,
   cleanInstagramHandle,
+  constantTimeStringEqual,
   isValidCommunityCoords,
   sanitizeCommunitySourceUrl,
-  shouldIncrementCityVoteLiveDelta
+  sha256Hex,
+  shouldIncrementCityVoteLiveDelta,
+  validateFeedbackBranchName,
+  validateFeedbackCategory,
+  validateFeedbackKey,
+  validateFeedbackPrUrl,
+  validateFeedbackRating
 } from "./validation";
 
 export const listLiveStatuses = query({
@@ -1008,53 +1016,107 @@ export const moderateCommunityVenue = internalMutation({
   }
 });
 
+const CLICK_EVENT_TYPES = [
+  "referral_first_table",
+  "referral_eatclub",
+  "booking_click",
+  "share_near_me",
+  "venue_open",
+  "integration_click",
+  "session_start",
+  "tab_switch",
+  "filter_use",
+  "directions_click",
+  "save_toggle",
+  "roulette_spin",
+  "auth_open",
+  "list_export",
+  "watch_play",
+  "feedback_open",
+  "feedback_submit",
+  "city_switch",
+  "inapp_open_external"
+] as const;
+
+type ClickEventType = (typeof CLICK_EVENT_TYPES)[number];
+
+const clickEventTypeValidator = v.union(
+  v.literal("referral_first_table"),
+  v.literal("referral_eatclub"),
+  v.literal("booking_click"),
+  v.literal("share_near_me"),
+  v.literal("venue_open"),
+  v.literal("integration_click"),
+  v.literal("session_start"),
+  v.literal("tab_switch"),
+  v.literal("filter_use"),
+  v.literal("directions_click"),
+  v.literal("save_toggle"),
+  v.literal("roulette_spin"),
+  v.literal("auth_open"),
+  v.literal("list_export"),
+  v.literal("watch_play"),
+  v.literal("feedback_open"),
+  v.literal("feedback_submit"),
+  v.literal("city_switch"),
+  v.literal("inapp_open_external")
+);
+
+async function insertBoundedClickEvent(
+  ctx: MutationCtx,
+  args: {
+    eventType: ClickEventType;
+    targetId: string;
+    label: string;
+    city?: "sydney" | "melbourne";
+  }
+) {
+  const now = Date.now();
+  const minuteAgo = now - 60_000;
+  const recentGlobal = await ctx.db
+    .query("clickEvents")
+    .withIndex("by_createdAt", (q) => q.gt("createdAt", minuteAgo))
+    .take(181);
+  if (recentGlobal.length >= 180) {
+    return { throttled: true };
+  }
+  const targetId = cleanBoundedText(args.targetId, 80, "Target", 1);
+  const label = cleanBoundedText(args.label, 120, "Label", 1);
+  await ctx.db.insert("clickEvents", {
+    eventType: args.eventType,
+    targetId,
+    label,
+    ...(args.city ? { city: args.city } : {}),
+    createdAt: now
+  });
+  return { throttled: false };
+}
+
 export const recordClickEvent = internalMutation({
   args: {
-    eventType: v.union(
-      v.literal("referral_first_table"),
-      v.literal("referral_eatclub"),
-      v.literal("booking_click"),
-      v.literal("share_near_me"),
-      v.literal("venue_open"),
-      v.literal("integration_click")
-    ),
+    eventType: clickEventTypeValidator,
     targetId: v.string(),
-    label: v.string()
+    label: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne")))
   },
-  handler: async (ctx, args) => {
-    const minuteAgo = Date.now() - 60_000;
-    const recent = await ctx.db
-      .query("clickEvents")
-      .withIndex("by_type_created", (q) =>
-        q.eq("eventType", args.eventType).gt("createdAt", minuteAgo)
-      )
-      .take(61);
-    if (recent.length >= 60) {
-      return { throttled: true };
-    }
-    await ctx.db.insert("clickEvents", {
-      eventType: args.eventType,
-      targetId: cleanBoundedText(args.targetId, 80, "Target", 1),
-      label: cleanBoundedText(args.label, 100, "Label", 1),
-      createdAt: Date.now()
-    });
-    return { throttled: false };
-  }
+  handler: async (ctx, args) => insertBoundedClickEvent(ctx, args)
+});
+
+export const logInteractionEvent = mutation({
+  args: {
+    eventType: clickEventTypeValidator,
+    targetId: v.string(),
+    label: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne")))
+  },
+  handler: async (ctx, args) => insertBoundedClickEvent(ctx, args)
 });
 
 export const getAnalyticsSummary = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const types = [
-      "referral_first_table",
-      "referral_eatclub",
-      "booking_click",
-      "share_near_me",
-      "venue_open",
-      "integration_click"
-    ] as const;
     const totals: Record<string, number> = {};
-    for (const t of types) {
+    for (const t of CLICK_EVENT_TYPES) {
       const rows = await ctx.db
         .query("clickEvents")
         .withIndex("by_type_created", (q) => q.eq("eventType", t))
@@ -1062,6 +1124,633 @@ export const getAnalyticsSummary = internalQuery({
         .take(500);
       totals[t] = rows.length;
     }
-    return totals;
+    const feedbackStatuses = [
+      "queued",
+      "pr_opened",
+      "triaged",
+      "resolved"
+    ] as const;
+    const feedbackCounts: Record<string, number> = {};
+    for (const status of feedbackStatuses) {
+      const rows = await ctx.db
+        .query("userFeedback")
+        .withIndex("by_status_createdAt", (q) => q.eq("status", status))
+        .order("desc")
+        .take(500);
+      feedbackCounts[status] = rows.length;
+    }
+    return {
+      ...totals,
+      feedbackCounts
+    };
+  }
+});
+
+const feedbackCategoryValidator = v.union(
+  v.literal("bug"),
+  v.literal("feature"),
+  v.literal("wrong_info"),
+  v.literal("missing_spot"),
+  v.literal("ux")
+);
+
+const feedbackStatusValidator = v.union(
+  v.literal("queued"),
+  v.literal("pr_opened"),
+  v.literal("triaged"),
+  v.literal("resolved")
+);
+
+function sanitizeAuthorHandle(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^@+/, "").replace(/[^A-Za-z0-9_.-]/g, "");
+  if (!cleaned) return undefined;
+  return `@${cleaned.slice(0, 32)}`;
+}
+
+export const submitUserFeedback = mutation({
+  args: {
+    feedbackKey: v.string(),
+    category: feedbackCategoryValidator,
+    rating: v.optional(v.number()),
+    title: v.string(),
+    details: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    activeTab: v.optional(v.string()),
+    pagePath: v.optional(v.string()),
+    venueId: v.optional(v.string()),
+    venueName: v.optional(v.string()),
+    viewport: v.optional(v.union(v.literal("mobile"), v.literal("desktop"))),
+    inAppBrowser: v.optional(v.string()),
+    authorHandle: v.optional(v.string()),
+    privateContact: v.optional(v.string()),
+    attachTokenHash: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const hourAgo = now - 3_600_000;
+    const recent = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_createdAt", (q) => q.gt("createdAt", hourAgo))
+      .take(26);
+    if (recent.length >= 25) {
+      throw new ConvexError(
+        "Feedback queue is busy right now. Please try again shortly."
+      );
+    }
+
+    const feedbackKey = validateFeedbackKey(args.feedbackKey);
+    const existing = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_feedbackKey", (q) => q.eq("feedbackKey", feedbackKey))
+      .unique();
+    if (existing) {
+      throw new ConvexError("Feedback submission already recorded.");
+    }
+
+    const category = validateFeedbackCategory(args.category);
+    const rating = validateFeedbackRating(args.rating);
+    const title = asConvexValidationError(() =>
+      cleanBoundedText(args.title, 120, "Feedback title", 4)
+    );
+    const details = cleanFeedbackDetails(args.details, 2000, 10);
+    const activeTab = args.activeTab?.trim()
+      ? asConvexValidationError(() =>
+          cleanBoundedText(args.activeTab, 40, "Active tab", 1)
+        )
+      : undefined;
+    const pagePath = args.pagePath?.trim()
+      ? asConvexValidationError(() =>
+          cleanBoundedText(args.pagePath, 160, "Page path", 1)
+        )
+      : undefined;
+    const venueId = args.venueId?.trim()
+      ? asConvexValidationError(() =>
+          cleanBoundedText(args.venueId, 80, "Venue ID", 1)
+        )
+      : undefined;
+    const venueName = args.venueName?.trim()
+      ? asConvexValidationError(() =>
+          cleanBoundedText(args.venueName, 120, "Venue name", 1)
+        )
+      : undefined;
+    const inAppBrowser = args.inAppBrowser?.trim()
+      ? asConvexValidationError(() =>
+          cleanBoundedText(args.inAppBrowser, 40, "Browser hint", 1)
+        )
+      : undefined;
+    const authorHandle = sanitizeAuthorHandle(args.authorHandle);
+    const privateContact = args.privateContact?.trim()
+      ? asConvexValidationError(() =>
+          cleanBoundedText(args.privateContact, 160, "Private contact", 3)
+        )
+      : undefined;
+
+    let attachTokenHash: string | undefined;
+    if (args.attachTokenHash !== undefined) {
+      const normalizedHash = args.attachTokenHash.trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(normalizedHash)) {
+        throw new ConvexError("Invalid feedback attach token digest.");
+      }
+      attachTokenHash = normalizedHash;
+    }
+
+    const userId = await getActiveAuthUserId(ctx);
+
+    await ctx.db.insert("userFeedback", {
+      feedbackKey,
+      category,
+      ...(rating !== undefined ? { rating } : {}),
+      title,
+      details,
+      city: args.city,
+      ...(activeTab ? { activeTab } : {}),
+      ...(pagePath ? { pagePath } : {}),
+      ...(venueId ? { venueId } : {}),
+      ...(venueName ? { venueName } : {}),
+      ...(args.viewport ? { viewport: args.viewport } : {}),
+      ...(inAppBrowser ? { inAppBrowser } : {}),
+      ...(userId ? { userId } : {}),
+      ...(authorHandle ? { authorHandle } : {}),
+      ...(privateContact ? { privateContact } : {}),
+      ...(attachTokenHash ? { attachTokenHash } : {}),
+      status: "queued",
+      createdAt: now
+    });
+
+    return {
+      feedbackKey,
+      status: "queued" as const
+    };
+  }
+});
+
+export const attachFeedbackPr = mutation({
+  args: {
+    feedbackKey: v.string(),
+    attachToken: v.string(),
+    prNumber: v.number(),
+    prUrl: v.string(),
+    branchName: v.string()
+  },
+  handler: async (ctx, args) => {
+    const feedbackKey = validateFeedbackKey(args.feedbackKey);
+    const row = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_feedbackKey", (q) => q.eq("feedbackKey", feedbackKey))
+      .unique();
+    if (!row || !row.attachTokenHash) {
+      throw new ConvexError("Feedback item cannot accept a PR attachment.");
+    }
+    const candidateHash = await sha256Hex(args.attachToken);
+    if (!constantTimeStringEqual(candidateHash, row.attachTokenHash)) {
+      throw new ConvexError("Invalid feedback PR attach token.");
+    }
+    if (!Number.isSafeInteger(args.prNumber) || args.prNumber <= 0) {
+      throw new ConvexError("Invalid pull request number.");
+    }
+    const prUrl = validateFeedbackPrUrl(args.prUrl);
+    const branchName = validateFeedbackBranchName(args.branchName);
+
+    await ctx.db.patch(row._id, {
+      status: "pr_opened",
+      prNumber: args.prNumber,
+      prUrl,
+      branchName,
+      attachTokenHash: undefined
+    });
+    return {
+      feedbackKey,
+      status: "pr_opened" as const,
+      prNumber: args.prNumber,
+      prUrl
+    };
+  }
+});
+
+export const listPendingFeedback = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const queuedRows = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_status_createdAt", (q) => q.eq("status", "queued"))
+      .order("desc")
+      .take(50);
+    const prOpenedRows = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_status_createdAt", (q) => q.eq("status", "pr_opened"))
+      .order("desc")
+      .take(50);
+
+    const combined = [
+      ...queuedRows,
+      ...prOpenedRows.filter((r) => !r.notifiedAt)
+    ]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 50);
+
+    return combined.map((row) => ({
+      feedbackKey: row.feedbackKey,
+      category: row.category,
+      rating: row.rating,
+      title: row.title,
+      details: row.details,
+      city: row.city,
+      activeTab: row.activeTab,
+      pagePath: row.pagePath,
+      venueId: row.venueId,
+      venueName: row.venueName,
+      viewport: row.viewport,
+      inAppBrowser: row.inAppBrowser,
+      authorHandle: row.authorHandle,
+      status: row.status,
+      prNumber: row.prNumber,
+      prUrl: row.prUrl,
+      branchName: row.branchName,
+      notifiedAt: row.notifiedAt,
+      createdAt: row.createdAt
+    }));
+  }
+});
+
+export const updateFeedbackPipelineState = internalMutation({
+  args: {
+    feedbackKey: v.string(),
+    status: v.optional(feedbackStatusValidator),
+    prNumber: v.optional(v.number()),
+    prUrl: v.optional(v.string()),
+    branchName: v.optional(v.string()),
+    notifiedAt: v.optional(v.number())
+  },
+  handler: async (ctx, args) => {
+    const feedbackKey = validateFeedbackKey(args.feedbackKey);
+    const row = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_feedbackKey", (q) => q.eq("feedbackKey", feedbackKey))
+      .unique();
+    if (!row) {
+      throw new ConvexError("Feedback entry not found.");
+    }
+    const patch: {
+      status?: "queued" | "pr_opened" | "triaged" | "resolved";
+      prNumber?: number;
+      prUrl?: string;
+      branchName?: string;
+      notifiedAt?: number;
+      attachTokenHash?: undefined;
+    } = {};
+    if (args.status !== undefined) patch.status = args.status;
+    if (args.prNumber !== undefined) {
+      if (!Number.isSafeInteger(args.prNumber) || args.prNumber <= 0) {
+        throw new ConvexError("Invalid pull request number.");
+      }
+      patch.prNumber = args.prNumber;
+    }
+    if (args.prUrl !== undefined) patch.prUrl = validateFeedbackPrUrl(args.prUrl);
+    if (args.branchName !== undefined) {
+      patch.branchName = validateFeedbackBranchName(args.branchName);
+    }
+    if (args.notifiedAt !== undefined) {
+      if (!Number.isFinite(args.notifiedAt) || args.notifiedAt <= 0) {
+        throw new ConvexError("Invalid notification timestamp.");
+      }
+      patch.notifiedAt = args.notifiedAt;
+    }
+    if (args.prUrl !== undefined || args.status === "pr_opened") {
+      patch.attachTokenHash = undefined;
+    }
+    await ctx.db.patch(row._id, patch);
+    return { updated: true, feedbackKey };
+  }
+});
+
+const VISIT_ID_RE = /^[A-Za-z0-9_-]{8,48}$/;
+const YMD_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const returnGapBucketValidator = v.union(
+  v.literal("first"),
+  v.literal("<1h"),
+  v.literal("1-6h"),
+  v.literal("6-24h"),
+  v.literal("1-3d"),
+  v.literal("3d+")
+);
+
+const exitOutcomeValidator = v.union(
+  v.literal("happy_outbound"),
+  v.literal("engaged_saved"),
+  v.literal("auth_abandoned"),
+  v.literal("zero_results_exit"),
+  v.literal("browsed_no_action"),
+  v.literal("quick_exit"),
+  v.literal("instant_bounce")
+);
+
+function clampInt(n: number, min: number, max: number): number {
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function sanitizeSessionTabs(raw: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const cleaned = String(item ?? "")
+      .replace(/[^A-Za-z0-9_:-]/g, "")
+      .slice(0, 24);
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+export const upsertSessionSummary = mutation({
+  args: {
+    visitId: v.string(),
+    cohortDay: v.string(),
+    visitDay: v.string(),
+    daysSinceFirst: v.number(),
+    visitNumber: v.number(),
+    returnGapBucket: returnGapBucketValidator,
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    entryReferrer: v.string(),
+    inAppBrowser: v.string(),
+    viewport: v.union(v.literal("mobile"), v.literal("desktop")),
+    dwellSec: v.number(),
+    maxScrollPct: v.number(),
+    firstActionSec: v.optional(v.number()),
+    actionsCount: v.number(),
+    tabsVisited: v.array(v.string()),
+    venuesOpenedCount: v.number(),
+    zeroResultHits: v.number(),
+    authOpened: v.boolean(),
+    authCompleted: v.boolean(),
+    exitOutcome: exitOutcomeValidator,
+    lastAction: v.string()
+  },
+  handler: async (ctx, args) => {
+    const visitId = args.visitId.trim();
+    if (!VISIT_ID_RE.test(visitId)) {
+      throw new ConvexError("Invalid session visit ID.");
+    }
+    const cohortDay = args.cohortDay.trim();
+    const visitDay = args.visitDay.trim();
+    if (!YMD_DATE_RE.test(cohortDay) || !YMD_DATE_RE.test(visitDay)) {
+      throw new ConvexError("Invalid cohort or visit date.");
+    }
+
+    const now = Date.now();
+    const daysSinceFirst = clampInt(args.daysSinceFirst, 0, 365);
+    const visitNumber = clampInt(args.visitNumber, 1, 999);
+    const dwellSec = clampInt(args.dwellSec, 0, 7200);
+    const maxScrollPct = clampInt(args.maxScrollPct, 0, 100);
+    const firstActionSec =
+      args.firstActionSec !== undefined
+        ? clampInt(args.firstActionSec, 0, 7200)
+        : undefined;
+    const actionsCount = clampInt(args.actionsCount, 0, 500);
+    const venuesOpenedCount = clampInt(args.venuesOpenedCount, 0, 200);
+    const zeroResultHits = clampInt(args.zeroResultHits, 0, 100);
+    const tabsVisited = sanitizeSessionTabs(args.tabsVisited);
+    const entryReferrer =
+      cleanBoundedText(args.entryReferrer || "direct", 64, "Referrer", 1);
+    const inAppBrowser =
+      cleanBoundedText(args.inAppBrowser || "none", 32, "Browser", 1);
+    const lastAction =
+      cleanBoundedText(args.lastAction || "none", 80, "Last action", 1);
+
+    const existing = await ctx.db
+      .query("sessionSummaries")
+      .withIndex("by_visitId", (q) => q.eq("visitId", visitId))
+      .unique();
+
+    if (existing) {
+      const mergedTabs = sanitizeSessionTabs([
+        ...existing.tabsVisited,
+        ...tabsVisited
+      ]);
+      const mergedFirstAction =
+        existing.firstActionSec !== undefined && firstActionSec !== undefined
+          ? Math.min(existing.firstActionSec, firstActionSec)
+          : (existing.firstActionSec ?? firstActionSec);
+      await ctx.db.patch(existing._id, {
+        city: args.city,
+        dwellSec: Math.max(existing.dwellSec, dwellSec),
+        maxScrollPct: Math.max(existing.maxScrollPct, maxScrollPct),
+        ...(mergedFirstAction !== undefined
+          ? { firstActionSec: mergedFirstAction }
+          : {}),
+        actionsCount: Math.max(existing.actionsCount, actionsCount),
+        tabsVisited: mergedTabs,
+        venuesOpenedCount: Math.max(
+          existing.venuesOpenedCount,
+          venuesOpenedCount
+        ),
+        zeroResultHits: Math.max(existing.zeroResultHits, zeroResultHits),
+        authOpened: existing.authOpened || args.authOpened,
+        authCompleted: existing.authCompleted || args.authCompleted,
+        exitOutcome: args.exitOutcome,
+        lastAction,
+        updatedAt: now
+      });
+      return { ok: true, throttled: false, updated: true };
+    }
+
+    const minuteAgo = now - 60_000;
+    const recentNew = await ctx.db
+      .query("sessionSummaries")
+      .withIndex("by_createdAt", (q) => q.gt("createdAt", minuteAgo))
+      .take(121);
+    if (recentNew.length >= 120) {
+      return { ok: false, throttled: true, updated: false };
+    }
+
+    await ctx.db.insert("sessionSummaries", {
+      visitId,
+      cohortDay,
+      visitDay,
+      daysSinceFirst,
+      visitNumber,
+      returnGapBucket: args.returnGapBucket,
+      city: args.city,
+      entryReferrer,
+      inAppBrowser,
+      viewport: args.viewport,
+      dwellSec,
+      maxScrollPct,
+      ...(firstActionSec !== undefined ? { firstActionSec } : {}),
+      actionsCount,
+      tabsVisited,
+      venuesOpenedCount,
+      zeroResultHits,
+      authOpened: args.authOpened,
+      authCompleted: args.authCompleted,
+      exitOutcome: args.exitOutcome,
+      lastAction,
+      updatedAt: now,
+      createdAt: now
+    });
+    return { ok: true, throttled: false, updated: false };
+  }
+});
+
+function computeMedian(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+const EXIT_OUTCOME_LIST = [
+  "happy_outbound",
+  "engaged_saved",
+  "auth_abandoned",
+  "zero_results_exit",
+  "browsed_no_action",
+  "quick_exit",
+  "instant_bounce"
+] as const;
+
+const NON_HAPPY_EXIT_SET = new Set<string>([
+  "auth_abandoned",
+  "zero_results_exit",
+  "browsed_no_action",
+  "quick_exit",
+  "instant_bounce"
+]);
+
+function summarizeExitSlice(
+  rows: Array<{ exitOutcome: string }>
+): Record<string, { count: number; pct: number }> {
+  const total = rows.length || 1;
+  const counts: Record<string, number> = {};
+  for (const key of EXIT_OUTCOME_LIST) counts[key] = 0;
+  for (const r of rows) {
+    counts[r.exitOutcome] = (counts[r.exitOutcome] ?? 0) + 1;
+  }
+  const out: Record<string, { count: number; pct: number }> = {};
+  for (const key of EXIT_OUTCOME_LIST) {
+    out[key] = {
+      count: counts[key],
+      pct: rows.length
+        ? Math.round((counts[key] / total) * 1000) / 10
+        : 0
+    };
+  }
+  return out;
+}
+
+export const getRetentionReport = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("sessionSummaries")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .take(1000);
+
+    const queuedFeedback = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_status_createdAt", (q) => q.eq("status", "queued"))
+      .take(50);
+    const prOpenedFeedback = await ctx.db
+      .query("userFeedback")
+      .withIndex("by_status_createdAt", (q) => q.eq("status", "pr_opened"))
+      .take(50);
+    const pendingFeedbackCount =
+      queuedFeedback.length +
+      prOpenedFeedback.filter((r) => !r.notifiedAt).length;
+
+    const totalSessions = rows.length;
+    const returningSessions = rows.filter((r) => r.visitNumber >= 2).length;
+    const sameDayReturnSessions = rows.filter((r) =>
+      ["<1h", "1-6h", "6-24h"].includes(r.returnGapBucket)
+    ).length;
+    const multiDayReturnSessions = rows.filter(
+      (r) => r.daysSinceFirst >= 1
+    ).length;
+
+    const cohortMap = new Map<
+      string,
+      { d0: number; d1: number; d2: number; d3: number; d7: number; totalVisits: number }
+    >();
+    for (const r of rows) {
+      let bucket = cohortMap.get(r.cohortDay);
+      if (!bucket) {
+        bucket = { d0: 0, d1: 0, d2: 0, d3: 0, d7: 0, totalVisits: 0 };
+        cohortMap.set(r.cohortDay, bucket);
+      }
+      bucket.totalVisits += 1;
+      if (r.daysSinceFirst === 0 && r.visitNumber === 1) bucket.d0 += 1;
+      else if (r.daysSinceFirst === 1) bucket.d1 += 1;
+      else if (r.daysSinceFirst === 2) bucket.d2 += 1;
+      else if (r.daysSinceFirst === 3) bucket.d3 += 1;
+      else if (r.daysSinceFirst >= 7) bucket.d7 += 1;
+    }
+    const cohorts = Object.fromEntries(
+      Array.from(cohortMap.entries()).sort((a, b) => b[0].localeCompare(a[0]))
+    );
+
+    const twitterRows = rows.filter((r) => r.inAppBrowser === "twitter");
+    const standardRows = rows.filter((r) => r.inAppBrowser === "none");
+    const mobileRows = rows.filter((r) => r.viewport === "mobile");
+    const desktopRows = rows.filter((r) => r.viewport === "desktop");
+
+    const dwellMedianSec = computeMedian(rows.map((r) => r.dwellSec));
+    const firstActionMedianSec = computeMedian(
+      rows
+        .map((r) => r.firstActionSec)
+        .filter((v): v is number => typeof v === "number")
+    );
+    const zeroResultSessionCount = rows.filter(
+      (r) => r.zeroResultHits > 0
+    ).length;
+    const authOpenedCount = rows.filter((r) => r.authOpened).length;
+    const authCompletedCount = rows.filter((r) => r.authCompleted).length;
+
+    const lastActionCounts = new Map<string, number>();
+    for (const r of rows) {
+      if (!NON_HAPPY_EXIT_SET.has(r.exitOutcome)) continue;
+      const key = `${r.exitOutcome}|${r.lastAction}`;
+      lastActionCounts.set(key, (lastActionCounts.get(key) ?? 0) + 1);
+    }
+    const topLastActions = Array.from(lastActionCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 15)
+      .map(([key, count]) => {
+        const [exitOutcome, lastAction] = key.split("|");
+        return { exitOutcome, lastAction, count };
+      });
+
+    return {
+      totalSessions,
+      returningSessions,
+      returningPct: totalSessions
+        ? Math.round((returningSessions / totalSessions) * 1000) / 10
+        : 0,
+      sameDayReturnSessions,
+      multiDayReturnSessions,
+      cohorts,
+      exitOutcomes: {
+        overall: summarizeExitSlice(rows),
+        twitterInApp: summarizeExitSlice(twitterRows),
+        standardBrowser: summarizeExitSlice(standardRows),
+        mobile: summarizeExitSlice(mobileRows),
+        desktop: summarizeExitSlice(desktopRows)
+      },
+      dwellMedianSec,
+      firstActionMedianSec,
+      zeroResultSessionCount,
+      authFunnel: {
+        opened: authOpenedCount,
+        completed: authCompletedCount,
+        abandoned: rows.filter((r) => r.authOpened && !r.authCompleted).length
+      },
+      topLastActions,
+      pendingFeedbackCount
+    };
   }
 });

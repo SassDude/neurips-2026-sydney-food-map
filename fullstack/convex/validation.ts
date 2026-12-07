@@ -240,7 +240,8 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "tobys-estate-chippendale",
   "vin-cenzos",
   "wine-bar-at-the-international",
-  "yok-yor-thai-food-factory"
+  "yok-yor-thai-food-factory",
+  "woodcut"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [
@@ -2683,4 +2684,85 @@ export function selectDueBookingReminderWindow(
     return reminder2hSentAt ? null : "2h";
   }
   return null;
+}
+
+export const FEEDBACK_CATEGORIES = [
+  "bug",
+  "feature",
+  "wrong_info",
+  "missing_spot",
+  "ux"
+] as const;
+
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+
+const FEEDBACK_CATEGORY_SET = new Set<string>(FEEDBACK_CATEGORIES);
+const FEEDBACK_KEY_RE = /^fb-\d{8}-[a-z0-9]{6,12}$/;
+const FEEDBACK_BRANCH_RE = /^feedback\/fb-\d{8}-[a-z0-9]{6,12}$/;
+const FEEDBACK_PR_URL_RE =
+  /^https:\/\/github\.com\/SassDude\/neurips-2026-sydney-food-map\/pull\/\d+$/;
+
+export function validateFeedbackCategory(raw: unknown): FeedbackCategory {
+  if (typeof raw !== "string" || !FEEDBACK_CATEGORY_SET.has(raw)) {
+    throw new ConvexError("Unsupported feedback category.");
+  }
+  return raw as FeedbackCategory;
+}
+
+export function validateFeedbackRating(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > 5) {
+    throw new ConvexError("Feedback rating must be an integer between 1 and 5.");
+  }
+  return raw;
+}
+
+export function validateFeedbackKey(raw: unknown): string {
+  if (typeof raw !== "string" || !FEEDBACK_KEY_RE.test(raw.trim())) {
+    throw new ConvexError("Invalid feedback key.");
+  }
+  return raw.trim();
+}
+
+export function validateFeedbackBranchName(raw: unknown): string {
+  if (typeof raw !== "string" || !FEEDBACK_BRANCH_RE.test(raw.trim())) {
+    throw new ConvexError("Invalid feedback branch name.");
+  }
+  return raw.trim();
+}
+
+export function validateFeedbackPrUrl(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new ConvexError("Invalid feedback PR URL.");
+  }
+  const trimmed = raw.trim();
+  if (!FEEDBACK_PR_URL_RE.test(trimmed)) {
+    throw new ConvexError("Invalid feedback PR URL.");
+  }
+  return trimmed;
+}
+
+export function cleanFeedbackDetails(
+  raw: unknown,
+  maxLen = 2000,
+  minLen = 10
+): string {
+  const cleaned = String(raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .trim();
+  if (cleaned.length < minLen) {
+    throw new ConvexError(
+      `Feedback details must be at least ${minLen} characters.`
+    );
+  }
+  return cleaned.slice(0, maxLen);
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }

@@ -13,7 +13,11 @@ const MAX_BRIDGE_RESPONSE_BYTES = 128 * 1024;
 export function resolveConvexHttpSiteUrl(
   env: Record<string, string | undefined> = process.env
 ): string | null {
-  const candidates = [env.CONVEX_SITE_URL, env.NEXT_PUBLIC_CONVEX_URL];
+  const candidates = [
+    env.CONVEX_SITE_URL,
+    env.NEXT_PUBLIC_CONVEX_SITE_URL,
+    env.NEXT_PUBLIC_CONVEX_URL
+  ];
   for (const raw of candidates) {
     if (!raw || !raw.trim()) continue;
     try {

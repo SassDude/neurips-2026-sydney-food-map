@@ -362,3 +362,71 @@ export const sendUpcomingTableReminders = internalAction({
     return { tablesNotified, emailsSent };
   }
 });
+
+export const sendWaitlistSeatOpenedEmails = internalAction({
+  args: {
+    meetupId: v.id("meetups"),
+    excludeUserId: v.optional(v.id("users"))
+  },
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ sent: number; pushSent: number }> => {
+    const data = await ctx.runQuery(internal.meetups.getWaitlistEmailContext, {
+      meetupId: args.meetupId,
+      excludeUserId: args.excludeUserId
+    });
+    if (
+      !data ||
+      (data.recipientEmails.length === 0 && data.recipientUserIds.length === 0)
+    ) {
+      return { sent: 0, pushSent: 0 };
+    }
+
+    const shortPath = `/t/${encodeURIComponent(String(args.meetupId))}`;
+    const inviteUrl = `https://wheresgood.food${shortPath}`;
+    const seatWord = data.seatsRemaining === 1 ? "seat" : "seats";
+    const html = buildBrandedEmailHtml({
+      badge: "Seat Opened",
+      heading: `A seat just opened: ${data.title}`,
+      intro: `Good news — ${data.seatsRemaining} ${seatWord} just opened up at ${data.venueName} (${data.neighborhood}). Claim it before someone else does.`,
+      details: [
+        ["When", `${data.dateGroup} at ${data.timeLabel}`],
+        ["Venue", `${data.venueName} (${data.neighborhood})`],
+        ["Host", data.hostName],
+        ["Type", data.sourceLabel]
+      ],
+      ctaLabel: "Claim Open Seat",
+      ctaUrl: inviteUrl
+    });
+    const text = `A seat just opened for ${data.title} at ${data.venueName} (${data.neighborhood}) on ${data.dateGroup} at ${data.timeLabel}. Hosted by ${data.hostName}.\n\nClaim the open seat: ${inviteUrl}`;
+
+    let sent = 0;
+    for (const email of data.recipientEmails.slice(0, 20)) {
+      const ok = await sendResendEmail({
+        to: email,
+        subject: `Seat opened: ${data.title} (${data.dateGroup} ${data.timeLabel})`,
+        html,
+        text
+      });
+      if (ok) sent += 1;
+    }
+
+    let pushSent = 0;
+    if (data.recipientUserIds.length > 0) {
+      const pushRes = await ctx.runAction(
+        internal.pushActions.sendPushToUsers,
+        {
+          userIds: data.recipientUserIds.slice(0, 20),
+          title: `Seat opened: ${data.venueName}`,
+          body: `A spot just opened at ${data.title} (${data.dateGroup} ${data.timeLabel}) — tap to claim it.`,
+          url: shortPath,
+          tag: `waitlist-${String(args.meetupId)}`
+        }
+      );
+      pushSent = pushRes.sent;
+    }
+
+    return { sent, pushSent };
+  }
+});

@@ -6,6 +6,7 @@ import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
+import { detectInAppBrowser } from "@/lib/feedback";
 import { NEURIPS_RESEARCH_TRACKS } from "@/lib/matching";
 import { blurActiveElement } from "@/lib/modal-lock";
 import { normalizeSocialLinks } from "@/lib/socials";
@@ -70,7 +71,8 @@ export function AuthModal({
   onPasswordAuth,
   onUpdateProfile,
   onLocalSignIn,
-  onSignOut
+  onSignOut,
+  promptMessage
 }: {
   open: boolean;
   onClose: () => void;
@@ -87,6 +89,7 @@ export function AuthModal({
   }) => Promise<void> | void;
   onLocalSignIn: (profile: UserProfile) => void;
   onSignOut: () => void | Promise<void>;
+  promptMessage?: string | null;
 }) {
   const [mode, setMode] = useState<AuthModalMode>("signUp");
   const [email, setEmail] = useState("");
@@ -638,6 +641,15 @@ export function AuthModal({
             : "Local Mode: Configure Convex environment variables (`npx convex dev`) for cross-device sync."}
         </div>
 
+        {!user && promptMessage && (
+          <div
+            role="status"
+            className="rounded-xl border border-ink/20 bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink"
+          >
+            {promptMessage}
+          </div>
+        )}
+
         {user ? (
           <div className="space-y-3">
             <div className="rounded-xl border border-line bg-subtle p-3.5 text-xs space-y-1">
@@ -748,6 +760,12 @@ export function AuthModal({
                   >
                     <span>Continue with Google</span>
                   </button>
+                  {typeof window !== "undefined" &&
+                    detectInAppBrowser(window.navigator.userAgent || "") !== "none" && (
+                      <p className="rounded-lg border border-honey-border bg-honey-soft px-2.5 py-1.5 text-[11px] font-medium text-honey-ink">
+                        In-app browsers (X/Instagram) block Google Sign-In — use Email below or open in Safari/Chrome.
+                      </p>
+                    )}
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
                     <span className="h-px flex-1 bg-line" />
                     <span>or email</span>

@@ -1,6 +1,6 @@
 {
   "type": "FeatureCollection",
-  "name": "NeurIPS 2026 Sydney Food Recommendations (55 X Threads)",
+  "name": "NeurIPS 2026 Sydney Food Recommendations (56 X Threads)",
   "features": [
     {
       "type": "Feature",
@@ -389,6 +389,40 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.206585,
+          -33.8754
+        ]
+      },
+      "properties": {
+        "id": "yo-chi",
+        "city": "sydney",
+        "name": "Yo-Chi",
+        "tier": "multi",
+        "rank": null,
+        "citations": 4,
+        "category": "Desserts & Pastries",
+        "neighborhood": "Multiple locations",
+        "address": "614 George St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.64,
+        "walk_min_from_icc": 10,
+        "transit_label": "10m walk from ICC",
+        "tips": "Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).",
+        "cited_by": [
+          "@raealisa",
+          "@Joannaayou",
+          "@blackbirdvc",
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=Yo-Chi"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.215205,
           -33.887169
         ]
@@ -482,39 +516,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bornga%2C%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJdRbCpRmvEmsRpnBSWgy3ELA",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bornga%2C%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJdRbCpRmvEmsRpnBSWgy3ELA&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.878996,151.203530&q=Bornga"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.206585,
-          -33.8754
-        ]
-      },
-      "properties": {
-        "id": "yo-chi",
-        "city": "sydney",
-        "name": "Yo-Chi",
-        "tier": "multi",
-        "rank": null,
-        "citations": 3,
-        "category": "Desserts & Pastries",
-        "neighborhood": "Multiple locations",
-        "address": "614 George St, Sydney NSW 2000",
-        "dist_km_from_icc": 0.64,
-        "walk_min_from_icc": 10,
-        "transit_label": "10m walk from ICC",
-        "tips": "Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).",
-        "cited_by": [
-          "@raealisa",
-          "@Joannaayou",
-          "@blackbirdvc"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=Yo-Chi"
       }
     },
     {
@@ -4456,6 +4457,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Loulou%20Boulangerie%2C%20Metro%20Martin%20Place%2C%201%20Elizabeth%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJy96Niu2vEmsRtCanoCPGWY8",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Loulou%20Boulangerie%2C%20Metro%20Martin%20Place%2C%201%20Elizabeth%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJy96Niu2vEmsRtCanoCPGWY8&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.866680,151.210400&q=Loulou%20Boulangerie"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.201195,
+          -33.86268
+        ]
+      },
+      "properties": {
+        "id": "woodcut",
+        "city": "sydney",
+        "name": "Woodcut",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Barangaroo",
+        "address": "Level 1, Crown Sydney, 1 Barangaroo Ave, Barangaroo NSW 2000",
+        "dist_km_from_icc": 1.4,
+        "walk_min_from_icc": 22,
+        "transit_label": "9m Uber / 22m walk",
+        "tips": "Crown Sydney harbourfront steakhouse celebrating Australian produce over fire, steam, smoke, and ice. Must-orders (@brianluidog): Miche boule with cultured butter & red gum smoked salt, Moreton Bay bug roll with miso dressing, and the 600g Robbins Island Galiciana 5-year-old Rib Eye 3+ for two.",
+        "cited_by": [
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&query_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&destination_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862680,151.201195&q=Woodcut"
       }
     },
     {

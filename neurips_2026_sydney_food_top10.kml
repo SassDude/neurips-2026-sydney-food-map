@@ -2,7 +2,7 @@
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>NeurIPS 2026 Sydney Top 10 Food Consensus</name>
-    <description>ICC Sydney + Top 10 most-cited Sydney food recommendations from 55 audited NeurIPS 2026 X threads.</description>
+    <description>ICC Sydney + Top 10 most-cited Sydney food recommendations from 56 audited NeurIPS 2026 X threads.</description>
     <Style id="style_hq">
       <IconStyle>
         <color>ff1f1a17</color>

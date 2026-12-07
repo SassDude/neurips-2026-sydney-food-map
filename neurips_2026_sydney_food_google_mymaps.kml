@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
-    <name>NeurIPS 2026 Sydney Food Guide (55 X Threads)</name>
-    <description>All 218 physical Sydney food spots + 10 food precincts + ICC Sydney HQ sourced from 55 audited NeurIPS 2026 X threads (synced Dec 7, 2026).</description>
+    <name>NeurIPS 2026 Sydney Food Guide (56 X Threads)</name>
+    <description>All 219 physical Sydney food spots + 10 food precincts + ICC Sydney HQ sourced from 56 audited NeurIPS 2026 X threads (synced Dec 7, 2026).</description>
     <Style id="style_hq">
       <IconStyle>
         <color>ff1f1a17</color>
@@ -754,6 +754,14 @@
         </Point>
       </Placemark>
       <Placemark>
+        <name>Woodcut</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Barangaroo</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 1, Crown Sydney, 1 Barangaroo Ave, Barangaroo NSW 2000<br/><b>From ICC Sydney:</b> 9m Uber / 22m walk (1.4 km)<br/><br/>Crown Sydney harbourfront steakhouse celebrating Australian produce over fire, steam, smoke, and ice. Must-orders (@brianluidog): Miche boule with cultured butter &amp; red gum smoked salt, Moreton Bay bug roll with miso dressing, and the 600g Robbins Island Galiciana 5-year-old Rib Eye 3+ for two.<br/><br/><b>Cited by:</b> @brianluidog<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&amp;destination_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&amp;destination_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&amp;query_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.201195,-33.86268,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
         <name>Chophouse</name>
         <description><![CDATA[<b>Steak &amp; Bistro · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> 25 Bligh St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 9m Uber / 23m walk (1.44 km)<br/><br/>25 Bligh St, CBD. Reliable steakhouse option: order the wagyu.<br/><br/><b>Cited by:</b> @odyzhou<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Chophouse%2C%2025%20Bligh%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJZ-VZ30GuEmsRwLVCmEo-B2I&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Chophouse%2C%2025%20Bligh%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJZ-VZ30GuEmsRwLVCmEo-B2I&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Chophouse%2C%2025%20Bligh%20St%2C%20Sydney%20NSW%202000&amp;query_place_id=ChIJZ-VZ30GuEmsRwLVCmEo-B2I">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_steak___bistro</styleUrl>
@@ -1396,7 +1404,7 @@
       <name>06 · Desserts, Gelato &amp; CroissantBench</name>
       <Placemark>
         <name>Yo-Chi</name>
-        <description><![CDATA[<b>Desserts &amp; Pastries · Multiple locations</b><br/><b>Status:</b> 3 citations<br/><b>Address:</b> 614 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk from ICC (0.64 km)<br/><br/>Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).<br/><br/><b>Cited by:</b> @raealisa, @Joannaayou, @blackbirdvc<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&amp;query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU">Open Place in Google Maps</a>]]></description>
+        <description><![CDATA[<b>Desserts &amp; Pastries · Multiple locations</b><br/><b>Status:</b> 4 citations<br/><b>Address:</b> 614 George St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 10m walk from ICC (0.64 km)<br/><br/>Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).<br/><br/><b>Cited by:</b> @raealisa, @Joannaayou, @blackbirdvc, @brianluidog<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&amp;query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU">Open Place in Google Maps</a>]]></description>
         <styleUrl>#style_desserts___pastries</styleUrl>
         <Point>
           <coordinates>151.206585,-33.8754,0</coordinates>

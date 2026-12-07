@@ -75,6 +75,7 @@ export function ListBuilder({
   userDisplayName,
   mode = "create",
   initialList = null,
+  isAuthenticated = true,
   onCreateList,
   onClose
 }: {
@@ -85,6 +86,7 @@ export function ListBuilder({
   userDisplayName: string;
   mode?: "create" | "edit" | "fork";
   initialList?: UserListItem | null;
+  isAuthenticated?: boolean;
   onCreateList: (list: {
     title: string;
     description: string;
@@ -109,7 +111,7 @@ export function ListBuilder({
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialList?.description ?? "");
   const [isPublic, setIsPublic] = useState(
-    mode === "edit" && initialList ? initialList.isPublic : true
+    mode === "edit" && initialList ? initialList.isPublic : isAuthenticated
   );
   const [collaborative, setCollaborative] = useState(
     mode === "edit" && initialList ? Boolean(initialList.collaborative) : false
@@ -137,7 +139,7 @@ export function ListBuilder({
       if (mode === "create") {
         setTitle("");
         setDescription("");
-        setIsPublic(true);
+        setIsPublic(isAuthenticated);
         setCollaborative(false);
         setPickedIds(savedIds.size > 0 ? Array.from(savedIds).slice(0, 8) : []);
         setCustomPlaces([]);
@@ -151,7 +153,7 @@ export function ListBuilder({
         : `${initialList.title} (Remix)`.slice(0, 80)
     );
     setDescription(initialList.description);
-    setIsPublic(mode === "edit" ? initialList.isPublic : true);
+    setIsPublic(mode === "edit" ? initialList.isPublic : isAuthenticated);
     setCollaborative(mode === "edit" ? Boolean(initialList.collaborative) : false);
     setPickedIds([...initialList.venueIds]);
     setCustomPlaces(initialList.customPlaces ? [...initialList.customPlaces] : []);
@@ -160,7 +162,7 @@ export function ListBuilder({
     );
     setFormErr(null);
     setStagedImport(null);
-  }, [mode, initialList?.id, initialList, savedIds]);
+  }, [mode, initialList?.id, initialList, savedIds, isAuthenticated]);
   const [pickSearch, setPickSearch] = useState("");
 
   // Manual place form state
@@ -1023,6 +1025,20 @@ export function ListBuilder({
         )}
       </div>
 
+      {!isAuthenticated && !isNonOwnerCoEditor && (
+        <p
+          className={`rounded-xl border px-3 py-1.5 text-[11px] font-medium ${
+            !isPublic && !collaborative
+              ? "border-matcha-border bg-matcha-soft/60 text-matcha-ink"
+              : "border-accent/25 bg-accent-soft/60 text-accent-ink"
+          }`}
+        >
+          {!isPublic && !collaborative
+            ? "Saves right on this device with a 1-tap share link — no account required."
+            : "Publishing publicly or collaborating requires quick sign-in — switch to Private to save locally now."}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <input
           type="text"
@@ -1877,7 +1893,9 @@ export function ListBuilder({
                   : "Save Remixed List"
                 : isPublic
                   ? "Publish Public List"
-                  : "Save Private List"}
+                  : !isAuthenticated && !collaborative
+                    ? "Save Local List (No Sign-In)"
+                    : "Save Private List"}
         </button>
       </div>
     </form>

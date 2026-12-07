@@ -50,6 +50,7 @@ import type {
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatCommunityVenueError } from "@/lib/convex-errors";
+import type { InteractionEventType } from "@/lib/telemetry";
 import { SydneyTableApp } from "./SydneyTableApp";
 import type {
   CityVoteSummary,
@@ -273,7 +274,7 @@ export interface ConvexRuntimeBridge {
     note?: string;
   }) => Promise<{ removed?: boolean; saved?: boolean; vote?: SpotVoteChoice }>;
   onUpvoteList: (listId: string) => Promise<void>;
-  onCreateMeetup: (item: MeetupItem) => Promise<void>;
+  onCreateMeetup: (item: MeetupItem) => Promise<string | void>;
   onUpdateMeetup: (args: {
     meetupId: string;
     title: string;
@@ -334,6 +335,12 @@ export interface ConvexRuntimeBridge {
     userAgentLabel?: string;
   }) => Promise<void>;
   onRemovePushSubscription: (endpoint?: string) => Promise<void>;
+  onLogInteraction?: (args: {
+    eventType: InteractionEventType;
+    targetId: string;
+    label: string;
+    city?: CitySlug;
+  }) => Promise<void>;
   onSignOut: () => Promise<boolean>;
 }
 
@@ -925,6 +932,7 @@ function ConvexConnectedShell(props: ShellProps) {
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
   const savePushSubMut = useMutation(api.push.saveSubscription);
   const removePushSubMut = useMutation(api.push.removeSubscription);
+  const logInteractionMut = useMutation(api.venues.logInteractionEvent);
 
   const liveTableMatchStates: Record<string, TableMatchState> = {};
   if (Array.isArray(liveMatchStatesRaw)) {
@@ -1257,7 +1265,7 @@ function ConvexConnectedShell(props: ShellProps) {
         item.bookingMode === "official_side_event"
           ? "standard"
           : item.bookingMode;
-      await createMeetupMut({
+      const createdId = await createMeetupMut({
         title: item.title,
         venueId: item.venueId,
         venueName: item.venueName,
@@ -1273,6 +1281,7 @@ function ConvexConnectedShell(props: ShellProps) {
         description: item.description,
         hostName: item.hostName
       });
+      return String(createdId);
     },
     onUpdateMeetup: async (args) => {
       await updateMeetupMut({
@@ -1496,6 +1505,18 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     onRemovePushSubscription: async (endpoint) => {
       await removePushSubMut({ endpoint });
+    },
+    onLogInteraction: async ({ eventType, targetId, label, city }) => {
+      try {
+        await logInteractionMut({
+          eventType,
+          targetId,
+          label,
+          ...(city ? { city } : {})
+        });
+      } catch {
+        // Non-fatal first-party telemetry failure
+      }
     },
     onSignOut: async () => {
       if (signOutInFlightRef.current) {

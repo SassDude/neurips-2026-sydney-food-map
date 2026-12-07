@@ -11,6 +11,7 @@ import {
 import { ListCollabModal } from "@/components/ListCollabModal";
 import { ListExportModal } from "@/components/ListExportModal";
 import { AuthModal, SocialImportModal } from "@/components/Modals";
+import { FeedbackModal } from "@/components/FeedbackModal";
 import { SubmitSpotModal } from "@/components/SubmitSpotModal";
 import { VenueSheet } from "@/components/VenueSheet";
 import { WatchListModal } from "@/components/WatchListModal";
@@ -652,5 +653,118 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
       screen.getByRole("button", { name: "Close Book table at Single O" })
     );
     expect(bookingClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders FeedbackModal via iOS-safe ModalShell, enforces touchmove guard, and handles pr_opened & queued responses", async () => {
+    setNavigatorEnv(IOS_SAFARI_UA, "iPhone", 5);
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSubmitted = vi.fn();
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            mode: "pr_opened",
+            feedbackKey: "fb-20261207-a1b2c3d4",
+            prNumber: 77,
+            prUrl:
+              "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/77"
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            mode: "queued",
+            feedbackKey: "fb-20261207-deadbeef"
+          }),
+          { status: 202, headers: { "Content-Type": "application/json" } }
+        )
+      );
+
+    render(
+      <FeedbackModal
+        open
+        onClose={onClose}
+        city="sydney"
+        activeTab="timeline"
+        onSubmitted={onSubmitted}
+      />
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Send Feedback" });
+    expect(dialog.className).toContain("z-[75]");
+    expect(dialog.parentElement).toBe(document.body);
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(document.body.style.overflow).toBe("");
+
+    const scrollArea = dialog.querySelector(
+      '[data-modal-scroll="true"]'
+    ) as HTMLElement;
+    expect(scrollArea).toBeTruthy();
+    Object.defineProperty(scrollArea, "scrollHeight", {
+      value: 300,
+      configurable: true
+    });
+    Object.defineProperty(scrollArea, "clientHeight", {
+      value: 300,
+      configurable: true
+    });
+    const blockedMove = dispatchSingleTouchMove(scrollArea);
+    expect(blockedMove.defaultPrevented).toBe(true);
+
+    // Submit PR-opened feedback
+    await user.type(
+      screen.getByPlaceholderText(/Map pins fail to open/i),
+      "Map filter chip clipped on iOS"
+    );
+    await user.type(
+      screen.getByPlaceholderText(/What happened/i),
+      "Opening the map filter sheet cuts off the bottom row on iOS Safari."
+    );
+    await user.click(screen.getByRole("button", { name: "Submit Feedback" }));
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const prLink = await screen.findByRole("link", {
+      name: /View GitHub PR #77/i
+    });
+    expect(prLink).toHaveAttribute(
+      "href",
+      "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/77"
+    );
+    expect(onSubmitted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "pr_opened",
+        feedbackKey: "fb-20261207-a1b2c3d4",
+        prNumber: 77
+      })
+    );
+
+    // Reset and submit queued fallback response
+    await user.click(screen.getByRole("button", { name: "Send Another" }));
+    await user.type(
+      screen.getByPlaceholderText(/Map pins fail to open/i),
+      "Add late night ramen filter"
+    );
+    await user.type(
+      screen.getByPlaceholderText(/What happened/i),
+      "Would love a quick chip for places open past 11pm near Haymarket."
+    );
+    await user.click(screen.getByRole("button", { name: "Submit Feedback" }));
+
+    expect(
+      await screen.findByText(/Feedback logged — review PR & maintainer alert queued/i)
+    ).toBeInTheDocument();
+
+    // Dismiss via ×, backdrop button, and Escape
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Close Send Feedback" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });
