@@ -7889,7 +7889,11 @@ export function SydneyTableApp({
                   }
                   setHostTargetVenue(null);
                   setHostTablePreset(null);
-                  pushToast("Published group table");
+                  pushToast(
+                    item.tweetOptIn && item.hostXHandle
+                      ? "Published group table & queued @wheresgoodfood shoutout"
+                      : "Published group table"
+                  );
                   return resolvedId;
                 }}
                 onUpdateMeetup={async (args) => {
@@ -8001,6 +8005,7 @@ export function SydneyTableApp({
                 defaultVenue={hostTargetVenue}
                 defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}
+                userXHandle={effectiveSocials?.xHandle}
               />
               </>
             )}
@@ -8059,7 +8064,11 @@ export function SydneyTableApp({
                       return next;
                     });
                   }
-                  pushToast("Joined Table Drop");
+                  pushToast(
+                    m.tweetOptIn && m.socials?.xHandle
+                      ? "Joined Table Drop & queued @wheresgoodfood shoutout"
+                      : "Joined Table Drop"
+                  );
                   return true;
                 }}
                 onLeaveMatch={async (profileId) => {
@@ -8095,15 +8104,22 @@ export function SydneyTableApp({
                   }
                 }}
                 onPublishToMeetups={async (meetup) => {
+                  const meetupWithCity: MeetupItem = {
+                    ...meetup,
+                    city: activeCity,
+                    tweetOptIn: false
+                  };
                   if (convex?.isLive && convex.user) {
-                    const createdId = await convex.onCreateMeetup(meetup);
+                    const createdId = await convex.onCreateMeetup(meetupWithCity);
                     return createdId || meetup.id;
                   }
                   setLocalMeetups((prev) => {
-                    if (prev.some((m) => m.id === meetup.id)) {
-                      return prev.map((m) => (m.id === meetup.id ? meetup : m));
+                    if (prev.some((m) => m.id === meetupWithCity.id)) {
+                      return prev.map((m) =>
+                        m.id === meetupWithCity.id ? meetupWithCity : m
+                      );
                     }
-                    return [meetup, ...prev];
+                    return [meetupWithCity, ...prev];
                   });
                   return meetup.id;
                 }}

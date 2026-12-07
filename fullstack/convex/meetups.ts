@@ -9,6 +9,11 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { getActiveAuthUserId, getServerAuthorIdentity } from "./authHelpers";
+import { enqueueGroupTweetForUser } from "./groupTweets";
+import {
+  normalizeGroupXHandle,
+  validateConferenceId
+} from "./groupTweetFormat";
 import {
   KNOWN_STATIC_MEETUP_KEYS,
   STATIC_MEETUP_CAPACITIES,
@@ -702,6 +707,9 @@ export const listLive = query({
           : undefined;
         return {
           id: m._id,
+          city: m.city,
+          conference: m.conference,
+          hostXHandle: m.hostXHandle,
           title: m.title,
           venueId: m.venueId,
           venueName: m.venueName,
@@ -737,6 +745,10 @@ export const listLive = query({
 
 export const create = mutation({
   args: {
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    hostXHandle: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     title: v.string(),
     venueId: v.optional(v.string()),
     venueName: v.string(),
@@ -761,7 +773,13 @@ export const create = mutation({
     if (!userId) {
       throw new Error("Sign in to publish a live multi-user table.");
     }
-    const identity = await getServerAuthorIdentity(ctx, userId);
+    const [identity, profile] = await Promise.all([
+      getServerAuthorIdentity(ctx, userId),
+      ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .unique()
+    ]);
 
     const [activeTagged, legacyUntagged] = await Promise.all([
       ctx.db
@@ -794,6 +812,13 @@ export const create = mutation({
       );
     }
 
+    const city = args.city === "melbourne" ? ("melbourne" as const) : ("sydney" as const);
+    const conference = validateConferenceId(args.conference, city);
+    const hostXHandle = normalizeGroupXHandle(
+      args.hostXHandle || profile?.xHandle
+    );
+    const tweetOptIn = Boolean(args.tweetOptIn && hostXHandle);
+
     const startsAtIso = validateStartsAtIso(args.startsAtIso);
     const seatsTotal = validateSeatsTotal(args.seatsTotal);
     const title = cleanBoundedText(args.title, 100, "Title");
@@ -825,6 +850,10 @@ export const create = mutation({
     const meetupId = await ctx.db.insert("meetups", {
       hostUserId: userId,
       hostName: identity.displayName,
+      city,
+      conference,
+      hostXHandle,
+      tweetOptIn,
       venueId,
       venueName,
       neighborhood,
@@ -861,6 +890,29 @@ export const create = mutation({
       interestedDelta: 0,
       updatedAt: now
     });
+
+    if (tweetOptIn && hostXHandle) {
+      await enqueueGroupTweetForUser(ctx, {
+        userId,
+        sourceId: String(meetupId),
+        tweetOptIn: true,
+        input: {
+          sourceType: "meetup",
+          sourceId: String(meetupId),
+          city,
+          conference,
+          requesterXHandle: hostXHandle,
+          title,
+          venueName,
+          neighborhood,
+          dateGroup,
+          timeLabel,
+          seatsTotal,
+          bookingMode: args.bookingMode,
+          description
+        }
+      });
+    }
 
     return meetupId;
   }

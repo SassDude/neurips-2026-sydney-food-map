@@ -9,6 +9,11 @@ import {
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { getActiveAuthUserId, getServerAuthorIdentity } from "./authHelpers";
+import { enqueueGroupTweetForUser } from "./groupTweets";
+import {
+  normalizeGroupXHandle,
+  validateConferenceId
+} from "./groupTweetFormat";
 import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
@@ -332,6 +337,8 @@ export const listTableDrops = query({
         validateResearchTrack(d.researchTrack) || socials?.researchTrack;
       return {
         id: d._id,
+        city: d.city,
+        conference: d.conference,
         displayName: d.displayName,
         handle: d.handle,
         area: d.area,
@@ -376,6 +383,9 @@ export const cancelTableDrop = mutation({
 
 export const joinTableDrop = mutation({
   args: {
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     displayName: v.optional(v.string()),
     handle: v.optional(v.string()),
     area: v.string(),
@@ -412,6 +422,9 @@ export const joinTableDrop = mutation({
       throw new Error("Select at least one cuisine preference.");
     }
 
+    const city = args.city === "melbourne" ? ("melbourne" as const) : ("sydney" as const);
+    const conference = validateConferenceId(args.conference, city);
+
     const cleanTrack = validateResearchTrack(
       args.researchTrack || args.socials?.researchTrack || profile?.researchTrack
     );
@@ -419,6 +432,10 @@ export const joinTableDrop = mutation({
       ...args.socials,
       researchTrack: cleanTrack
     });
+    const effectiveXHandle = normalizeGroupXHandle(
+      cleanSocials?.xHandle || profile?.xHandle
+    );
+    const tweetOptIn = Boolean(args.tweetOptIn && effectiveXHandle);
 
     const savedRows = await ctx.db
       .query("savedPlaces")
@@ -450,6 +467,9 @@ export const joinTableDrop = mutation({
 
     const payload = {
       userId,
+      city,
+      conference,
+      tweetOptIn,
       displayName,
       handle,
       area: cleanBoundedText(args.area, 80, "area"),
@@ -475,12 +495,39 @@ export const joinTableDrop = mutation({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .first();
 
+    let dropId: Id<"tableDrops">;
     if (existing) {
       await ctx.db.patch(existing._id, payload);
-      return existing._id;
+      dropId = existing._id;
+    } else {
+      dropId = await ctx.db.insert("tableDrops", payload);
     }
 
-    return await ctx.db.insert("tableDrops", payload);
+    if (tweetOptIn && effectiveXHandle) {
+      await enqueueGroupTweetForUser(ctx, {
+        userId,
+        sourceId: String(dropId),
+        tweetOptIn: true,
+        input: {
+          sourceType: "table_drop",
+          city,
+          conference,
+          requesterXHandle: effectiveXHandle,
+          area: payload.area,
+          lookingFor: payload.lookingFor,
+          preferredCuisines: payload.preferredCuisines,
+          timeWindow: payload.timeWindow,
+          groupSize: payload.groupSize,
+          budgetTier: payload.budgetTier,
+          dietary: payload.dietary,
+          firstTableOptIn: payload.firstTableOptIn,
+          vibeNote: payload.vibeNote,
+          researchTrack: payload.researchTrack
+        }
+      });
+    }
+
+    return dropId;
   }
 });
 

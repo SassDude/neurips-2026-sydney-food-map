@@ -33,6 +33,14 @@ import {
   X_DEFAULT_VIA_HANDLE,
   X_MAX_TEXT_WITH_URL_CHARS
 } from "@/lib/x-post-intent";
+import {
+  formatGroupRequestTweet,
+  getConferenceOption,
+  getConferenceOptionsForCity,
+  normalizeGroupXHandle,
+  validateConferenceId,
+  type ConferenceId
+} from "@/lib/group-tweets";
 import { SocialLinksBadges } from "./SocialLinksBadges";
 
 function XBrandIcon({ className = "h-3 w-3" }: { className?: string }) {
@@ -103,6 +111,7 @@ interface MeetupsViewProps {
   defaultPreset?: HostTablePreset | null;
   userDisplayName: string;
   userSocials?: SocialLinks;
+  userXHandle?: string;
 }
 
 type VenuePoolMode = "all" | "saved" | "bench" | "deals" | "list";
@@ -377,7 +386,8 @@ export function MeetupsView({
   defaultVenue,
   defaultPreset,
   userDisplayName,
-  userSocials
+  userSocials,
+  userXHandle
 }: MeetupsViewProps) {
   const cfg = CITY_CONFIGS[city];
   const defaultPhysical = venues.find(
@@ -418,7 +428,41 @@ export function MeetupsView({
   );
   const [guestNote, setGuestNote] = useState("");
   const [lumaUrl, setLumaUrl] = useState("");
+  const [conference, setConference] = useState<ConferenceId>(() =>
+    validateConferenceId(undefined, city)
+  );
+  const resolvedDefaultXHandle = userXHandle || userSocials?.xHandle || "";
+  const [hostXHandle, setHostXHandle] = useState(resolvedDefaultXHandle);
+  const [tweetOptIn, setTweetOptIn] = useState<boolean>(() =>
+    Boolean(normalizeGroupXHandle(resolvedDefaultXHandle))
+  );
+  const [tweetOptInTouched, setTweetOptInTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const conferenceOptions = useMemo(
+    () => getConferenceOptionsForCity(city),
+    [city]
+  );
+  const normalizedHostXHandle = useMemo(
+    () => normalizeGroupXHandle(hostXHandle),
+    [hostXHandle]
+  );
+
+  useEffect(() => {
+    setConference(validateConferenceId(undefined, city));
+  }, [city]);
+
+  useEffect(() => {
+    if (resolvedDefaultXHandle && !hostXHandle.trim()) {
+      setHostXHandle(resolvedDefaultXHandle);
+    }
+  }, [resolvedDefaultXHandle, hostXHandle]);
+
+  useEffect(() => {
+    if (normalizedHostXHandle && !tweetOptInTouched) {
+      setTweetOptIn(true);
+    }
+  }, [normalizedHostXHandle, tweetOptInTouched]);
 
   const [expandedAttendanceId, setExpandedAttendanceId] = useState<
     string | null
@@ -766,6 +810,62 @@ export function MeetupsView({
     }
   };
 
+  const effectiveMeetupTweetOptIn = Boolean(
+    tweetOptIn && normalizedHostXHandle
+  );
+
+  const liveMeetupTweetPreview = useMemo(() => {
+    if (!effectiveMeetupTweetOptIn || !normalizedHostXHandle) return null;
+    const chosenVenue = venues.find((v) => v.id === venueId);
+    const venueName = chosenVenue?.name || cfg.defaultNeighborhood;
+    const neighborhood = chosenVenue?.neighborhood || cfg.name;
+    const dt = new Date(dateTime);
+    const validDt = Number.isFinite(dt.getTime())
+      ? dt
+      : new Date("2026-12-08T18:00:00+11:00");
+    try {
+      return formatGroupRequestTweet({
+        sourceType: "meetup",
+        city,
+        conference,
+        requesterXHandle: normalizedHostXHandle,
+        title: title.trim() || `Table at ${venueName}`,
+        venueName,
+        neighborhood,
+        dateGroup: validDt.toLocaleDateString("en-AU", {
+          weekday: "short",
+          month: "short",
+          day: "numeric"
+        }),
+        timeLabel: validDt.toLocaleTimeString("en-AU", {
+          hour: "numeric",
+          minute: "2-digit"
+        }),
+        seatsTotal: seats,
+        bookingMode,
+        description:
+          description.trim() ||
+          "Open NeurIPS 2026 dinner table. RSVP so we can confirm final headcount."
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    bookingMode,
+    cfg.defaultNeighborhood,
+    cfg.name,
+    city,
+    conference,
+    dateTime,
+    description,
+    effectiveMeetupTweetOptIn,
+    normalizedHostXHandle,
+    seats,
+    title,
+    venueId,
+    venues
+  ]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const chosenVenue = venues.find((v) => v.id === venueId);
@@ -773,6 +873,10 @@ export function MeetupsView({
     const dt = new Date(dateTime);
     const newItem: MeetupItem = {
       id: `table-${Date.now()}`,
+      city,
+      conference,
+      hostXHandle: normalizedHostXHandle,
+      tweetOptIn: effectiveMeetupTweetOptIn,
       title: title.trim() || `Table at ${venueName}`,
       venueId: chosenVenue?.id,
       venueName,
@@ -1166,6 +1270,24 @@ export function MeetupsView({
                 <option value="standard">Standard Walk-in / Booking</option>
               </select>
             </label>
+
+            <label className="block space-y-1 text-xs sm:col-span-2">
+              <span className="font-semibold text-ink">Conference / Event</span>
+              <select
+                aria-label="Conference or event"
+                value={conference}
+                onChange={(e) =>
+                  setConference(validateConferenceId(e.target.value, city))
+                }
+                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              >
+                {conferenceOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {supportsLiveSevenRooms && selectedVenueObj && (
@@ -1257,6 +1379,50 @@ export function MeetupsView({
                 className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
               />
             </label>
+          </div>
+
+          <div className="rounded-xl border border-line bg-subtle/70 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(normalizedHostXHandle && tweetOptIn)}
+                  disabled={!normalizedHostXHandle}
+                  onChange={(e) => {
+                    setTweetOptInTouched(true);
+                    setTweetOptIn(e.target.checked);
+                  }}
+                  className="rounded border-line accent-ink h-4 w-4 disabled:opacity-50"
+                />
+                <span>
+                  Tweet this open table from @wheresgoodfood tagging me
+                </span>
+              </label>
+
+              <input
+                type="text"
+                aria-label="X handle for @wheresgoodfood shoutout"
+                value={hostXHandle}
+                onChange={(e) => setHostXHandle(e.target.value)}
+                placeholder="@yourhandle (for @wheresgoodfood tag)"
+                className="w-full sm:w-64 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink"
+              />
+            </div>
+
+            {!normalizedHostXHandle ? (
+              <p className="text-[11px] text-muted">
+                Add your X @handle to let @wheresgoodfood tag you and your conference group table.
+              </p>
+            ) : liveMeetupTweetPreview ? (
+              <div className="rounded-lg border border-line bg-surface px-3 py-2 text-[11px] text-ink">
+                <div className="font-mono text-[10px] font-bold uppercase text-muted mb-0.5">
+                  @wheresgoodfood X Preview
+                </div>
+                <p className="leading-relaxed break-words">
+                  {liveMeetupTweetPreview}
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex justify-end gap-2">
@@ -1458,6 +1624,7 @@ export function MeetupsView({
             inviteUrl
           };
           const googleCalUrl = buildGoogleCalendarUrl(calEvent);
+          const confOpt = getConferenceOption(m.conference, m.city ?? city);
           const safeLumaHref =
             m.lumaUrl && isSafeHttpUrl(m.lumaUrl) ? m.lumaUrl : undefined;
           const xDraft = buildMeetupXPostDraft({
@@ -1499,6 +1666,11 @@ export function MeetupsView({
                     >
                       {m.sourceLabel}
                     </span>
+                    {m.conference && (
+                      <span className="rounded-full px-2 py-0.5 font-semibold border border-line bg-subtle text-ink">
+                        {confOpt.shortName}
+                      </span>
+                    )}
                     {!m.isOfficialSideEvent && (
                       <span
                         className={`rounded-full px-2 py-0.5 font-semibold border tabular ${

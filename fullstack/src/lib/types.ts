@@ -413,6 +413,7 @@ export interface Venue {
 export interface MeetupItem {
   id: string;
   city?: CitySlug;
+  conference?: string;
   title: string;
   venueId?: string;
   venueName: string;
@@ -423,6 +424,8 @@ export interface MeetupItem {
   hostName: string;
   hostHandle?: string;
   hostSocials?: SocialLinks;
+  hostXHandle?: string;
+  tweetOptIn?: boolean;
   seatsTotal: number;
   rsvpCount: number;
   interestedCount: number;
@@ -487,6 +490,8 @@ export interface SocialLinks {
 export interface TableMatchProfile {
   id: string;
   city?: CitySlug;
+  conference?: string;
+  tweetOptIn?: boolean;
   displayName: string;
   handle: string;
   area: string;

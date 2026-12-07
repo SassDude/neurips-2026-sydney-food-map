@@ -8983,3 +8983,62 @@ test("restaurant meal-count & spend-threshold loyalty coupons, PIN gating & prog
   assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_local_offers_v1"));
   assert.ok(ACCOUNT_SCOPED_STORAGE_KEYS.includes("wg_offer_notified_v1"));
 });
+
+test("groupTweetFormat.ts, groupTweets.ts, groupTweetActions.ts, and meetups.ts enforce anti-abuse, secret hygiene, and private guestNote isolation", async () => {
+  const fmt = await import("../convex/groupTweetFormat.ts");
+
+  assert.equal(fmt.normalizeGroupXHandle("@wheresgoodfood"), undefined);
+  assert.equal(fmt.normalizeGroupXHandle("intent"), undefined);
+  assert.equal(fmt.normalizeGroupXHandle("https://evil.example/alice"), undefined);
+  assert.equal(fmt.normalizeGroupXHandle("@alice_ml"), "@alice_ml");
+
+  const sanitizedTweet = fmt.formatGroupRequestTweet({
+    sourceType: "table_drop",
+    city: "sydney",
+    conference: "neurips_2026",
+    requesterXHandle: "@alice_ml",
+    area: "Darling Harbour",
+    lookingFor: "Casual research chat @attacker1 https://phish.example/steal",
+    preferredCuisines: ["Japanese"],
+    timeWindow: "Tue Dec 8 · 7:00 PM Dinner Drop",
+    groupSize: 4,
+    budgetTier: "$$",
+    vibeNote: "ping @attacker2 www.evil.test"
+  });
+  assert.equal(sanitizedTweet.startsWith("@"), false);
+  assert.match(sanitizedTweet, /@alice_ml/);
+  assert.match(sanitizedTweet, /#NeurIPS2026/);
+  assert.doesNotMatch(sanitizedTweet, /@attacker1/);
+  assert.doesNotMatch(sanitizedTweet, /@attacker2/);
+  assert.doesNotMatch(sanitizedTweet, /https:\/\/phish\.example/);
+  assert.doesNotMatch(sanitizedTweet, /www\.evil\.test/);
+  assert.ok(fmt.countXWeightedLength(sanitizedTweet) <= 280);
+
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const groupTweetsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "groupTweets.ts"),
+    "utf8"
+  );
+  assert.match(groupTweetsSrc, /getActiveAuthUserId\(ctx\)/);
+  assert.match(groupTweetsSrc, /listPendingFallbackQueue\s*=\s*internalQuery/);
+  assert.match(groupTweetsSrc, /claimOutboxItem\s*=\s*internalMutation/);
+  assert.match(groupTweetsSrc, /markOutboxResult\s*=\s*internalMutation/);
+
+  const groupTweetActionsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "groupTweetActions.ts"),
+    "utf8"
+  );
+  assert.match(groupTweetActionsSrc, /https:\/\/api\.x\.com\/2\/tweets/);
+  assert.match(groupTweetActionsSrc, /redirect:\s*"error"/);
+  assert.doesNotMatch(groupTweetActionsSrc, /markOutboxResult[\s\S]*X_API_SECRET/);
+
+  const meetupsSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "meetups.ts"),
+    "utf8"
+  );
+  const enqueueMatch = meetupsSrc.match(
+    /enqueueGroupTweetForUser\(ctx,\s*\{[\s\S]*?\}\);/
+  );
+  assert.ok(enqueueMatch, "meetups.ts must call enqueueGroupTweetForUser");
+  assert.doesNotMatch(enqueueMatch[0], /guestNote/);
+});

@@ -117,6 +117,10 @@ export default defineSchema({
   meetups: defineTable({
     hostUserId: v.optional(v.id("users")),
     hostName: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    hostXHandle: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     venueId: v.optional(v.string()),
     venueName: v.string(),
     neighborhood: v.string(),
@@ -235,6 +239,9 @@ export default defineSchema({
   // Timeleft-style NeurIPS Week Table Drops
   tableDrops: defineTable({
     userId: v.optional(v.id("users")),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
+    conference: v.optional(v.string()),
+    tweetOptIn: v.optional(v.boolean()),
     displayName: v.string(),
     handle: v.string(),
     area: v.string(),
@@ -1086,5 +1093,36 @@ export default defineSchema({
     sentAt: v.number()
   })
     .index("by_user_meetup_kind", ["userId", "meetupId", "kind"])
-    .index("by_user_sentAt", ["userId", "sentAt"])
+    .index("by_user_sentAt", ["userId", "sentAt"]),
+
+  // Outbox & audit log for @wheresgoodfood automated group-search tweets (+ Resend 1-click fallback)
+  groupTweetOutbox: defineTable({
+    sourceType: v.union(v.literal("table_drop"), v.literal("meetup")),
+    sourceId: v.string(),
+    userId: v.id("users"),
+    requesterXHandle: v.string(),
+    conference: v.string(),
+    tweetText: v.string(),
+    intentUrl: v.string(),
+    dedupeKey: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("processing"),
+      v.literal("posted"),
+      v.literal("emailed_fallback"),
+      v.literal("rate_limited"),
+      v.literal("failed")
+    ),
+    tweetId: v.optional(v.string()),
+    tweetUrl: v.optional(v.string()),
+    fallbackEmailSent: v.optional(v.boolean()),
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+    processedAt: v.optional(v.number())
+  })
+    .index("by_source", ["sourceType", "sourceId"])
+    .index("by_dedupeKey", ["dedupeKey"])
+    .index("by_user_created", ["userId", "createdAt"])
+    .index("by_status_created", ["status", "createdAt"])
+    .index("by_createdAt", ["createdAt"])
 });

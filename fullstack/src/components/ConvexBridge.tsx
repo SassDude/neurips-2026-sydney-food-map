@@ -1555,6 +1555,10 @@ function ConvexConnectedShell(props: ShellProps) {
           ? "standard"
           : item.bookingMode;
       const createdId = await createMeetupMut({
+        city: item.city,
+        conference: item.conference,
+        hostXHandle: item.hostXHandle,
+        tweetOptIn: item.tweetOptIn,
         title: item.title,
         venueId: item.venueId,
         venueName: item.venueName,
@@ -1621,6 +1625,9 @@ function ConvexConnectedShell(props: ShellProps) {
       const budget =
         m.budgetTier === "$" || m.budgetTier === "$$$" ? m.budgetTier : "$$";
       await joinDropMut({
+        city: m.city,
+        conference: m.conference,
+        tweetOptIn: m.tweetOptIn,
         displayName: m.displayName,
         handle: m.handle,
         area: m.area,

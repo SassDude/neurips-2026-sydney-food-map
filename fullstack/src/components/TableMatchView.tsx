@@ -38,6 +38,14 @@ import {
   MATCH_SCENARIO_PRESETS,
   createCompatibleSandboxDiner
 } from "@/lib/matching-scenarios";
+import {
+  formatGroupRequestTweet,
+  getConferenceOption,
+  getConferenceOptionsForCity,
+  normalizeGroupXHandle,
+  validateConferenceId,
+  type ConferenceId
+} from "@/lib/group-tweets";
 import { CuisineIcon } from "./CuisineIcon";
 import { SocialLinksBadges } from "./SocialLinksBadges";
 import {
@@ -245,8 +253,28 @@ export function TableMatchView({
   const [githubUrl, setGithubUrl] = useState(userSocials?.githubUrl || "");
   const [linkedinUrl, setLinkedinUrl] = useState(userSocials?.linkedinUrl || "");
   const [websiteUrl, setWebsiteUrl] = useState(userSocials?.websiteUrl || "");
+  const [conference, setConference] = useState<ConferenceId>(() =>
+    validateConferenceId(undefined, city)
+  );
+  const [tweetOptIn, setTweetOptIn] = useState<boolean>(() =>
+    Boolean(normalizeGroupXHandle(userSocials?.xHandle))
+  );
+  const [tweetOptInTouched, setTweetOptInTouched] = useState(false);
   const [joinedNotice, setJoinedNotice] = useState<string | null>(null);
   const [myJoinedIds, setMyJoinedIds] = useState<string[]>([]);
+
+  const conferenceOptions = useMemo(
+    () => getConferenceOptionsForCity(city),
+    [city]
+  );
+  const normalizedXHandle = useMemo(
+    () => normalizeGroupXHandle(xHandle),
+    [xHandle]
+  );
+
+  useEffect(() => {
+    setConference(validateConferenceId(undefined, city));
+  }, [city]);
 
   useEffect(() => {
     setAffiliation(userSocials?.affiliation || "");
@@ -257,6 +285,12 @@ export function TableMatchView({
     setLinkedinUrl(userSocials?.linkedinUrl || "");
     setWebsiteUrl(userSocials?.websiteUrl || "");
   }, [userSocials]);
+
+  useEffect(() => {
+    if (normalizedXHandle && !tweetOptInTouched) {
+      setTweetOptIn(true);
+    }
+  }, [normalizedXHandle, tweetOptInTouched]);
 
   // Test Matching Lab (isolated Sandbox Mode)
   const [labOpen, setLabOpen] = useState(false);
@@ -415,6 +449,51 @@ export function TableMatchView({
     [affiliation, researchTrack, xHandle, scholarUrl, githubUrl, linkedinUrl, websiteUrl]
   );
 
+  const effectiveTweetOptIn = Boolean(
+    !sandboxActive && tweetOptIn && normalizedXHandle
+  );
+
+  const liveTweetPreview = useMemo(() => {
+    if (!effectiveTweetOptIn || !normalizedXHandle) return null;
+    try {
+      return formatGroupRequestTweet({
+        sourceType: "table_drop",
+        city,
+        conference,
+        requesterXHandle: normalizedXHandle,
+        area,
+        lookingFor,
+        preferredCuisines:
+          selectedCuisines.length > 0 ? selectedCuisines : ["Coffee & Brunch"],
+        timeWindow,
+        groupSize,
+        budgetTier,
+        dietary,
+        firstTableOptIn,
+        vibeNote,
+        researchTrack:
+          researchTrack !== "Any / Open" ? researchTrack : undefined
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    area,
+    budgetTier,
+    city,
+    conference,
+    dietary,
+    effectiveTweetOptIn,
+    firstTableOptIn,
+    groupSize,
+    lookingFor,
+    normalizedXHandle,
+    researchTrack,
+    selectedCuisines,
+    timeWindow,
+    vibeNote
+  ]);
+
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedCuisines.length === 0) return;
@@ -425,6 +504,9 @@ export function TableMatchView({
       researchTrack !== "Any / Open" ? researchTrack : undefined;
     const item: TableMatchProfile = {
       id: newId,
+      city,
+      conference,
+      tweetOptIn: effectiveTweetOptIn,
       displayName,
       handle,
       area,
@@ -463,7 +545,9 @@ export function TableMatchView({
         return;
       }
       setJoinedNotice(
-        "Added to the NeurIPS Week Drop pool! Live matches & table updates sync automatically."
+        effectiveTweetOptIn && normalizedXHandle
+          ? `Added to the NeurIPS Week Drop pool! Live matches & table updates sync automatically — @wheresgoodfood shoutout queued for ${normalizedXHandle}.`
+          : "Added to the NeurIPS Week Drop pool! Live matches & table updates sync automatically."
       );
     }
     setVibeNote("");
@@ -908,7 +992,7 @@ export function TableMatchView({
 
         {/* Join Drop Form */}
         <form onSubmit={handleJoin} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">
                 Your name (optional)
@@ -968,6 +1052,26 @@ export function TableMatchView({
                 {NEURIPS_RESEARCH_TRACKS.map((track) => (
                   <option key={track} value={track}>
                     {track}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1 text-xs sm:col-span-2 lg:col-span-1">
+              <span className="font-semibold text-ink">
+                Conference / Event
+              </span>
+              <select
+                aria-label="Conference or event"
+                value={conference}
+                onChange={(e) =>
+                  setConference(validateConferenceId(e.target.value, city))
+                }
+                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+              >
+                {conferenceOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -1185,6 +1289,52 @@ export function TableMatchView({
                 </label>
               </div>
             )}
+          </div>
+
+          <div className="rounded-xl border border-line bg-paper/70 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(!sandboxActive && normalizedXHandle && tweetOptIn)}
+                  disabled={sandboxActive || !normalizedXHandle}
+                  onChange={(e) => {
+                    setTweetOptInTouched(true);
+                    setTweetOptIn(e.target.checked);
+                  }}
+                  className="rounded border-line accent-ink h-4 w-4 disabled:opacity-50"
+                />
+                <span>
+                  Shout out my group search on @wheresgoodfood (X)
+                </span>
+              </label>
+
+              <input
+                type="text"
+                aria-label="X handle for @wheresgoodfood shoutout"
+                value={xHandle}
+                onChange={(e) => setXHandle(e.target.value)}
+                placeholder="@yourhandle (for @wheresgoodfood tag)"
+                className="w-full sm:w-64 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
+              />
+            </div>
+
+            {sandboxActive ? (
+              <p className="text-[11px] text-amber-900">
+                Sandbox mode: live @wheresgoodfood tweets are disabled.
+              </p>
+            ) : !normalizedXHandle ? (
+              <p className="text-[11px] text-muted">
+                Add your X @handle to let @wheresgoodfood tag you and your conference group search.
+              </p>
+            ) : liveTweetPreview ? (
+              <div className="rounded-lg border border-line bg-white px-3 py-2 text-[11px] text-ink">
+                <div className="font-mono text-[10px] font-bold uppercase text-muted mb-0.5">
+                  @wheresgoodfood X Preview
+                </div>
+                <p className="leading-relaxed break-words">{liveTweetPreview}</p>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2">
@@ -2085,8 +2235,15 @@ export function TableMatchView({
                     )}
                   </div>
 
-                  <div className="font-mono text-[11px] font-semibold text-rose-maple">
-                    {m.timeWindow}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[11px] font-semibold text-rose-maple">
+                      {m.timeWindow}
+                    </span>
+                    {m.conference && (
+                      <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-semibold text-ink">
+                        {getConferenceOption(m.conference, m.city ?? city).shortName}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-ink">
                     <span className="font-semibold">Area:</span> {m.area} ·{" "}

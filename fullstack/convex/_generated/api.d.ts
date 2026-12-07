@@ -11,6 +11,9 @@
 import type * as auth from "../auth.js";
 import type * as authHelpers from "../authHelpers.js";
 import type * as crons from "../crons.js";
+import type * as groupTweetActions from "../groupTweetActions.js";
+import type * as groupTweetFormat from "../groupTweetFormat.js";
+import type * as groupTweets from "../groupTweets.js";
 import type * as http from "../http.js";
 import type * as meetupEmails from "../meetupEmails.js";
 import type * as meetups from "../meetups.js";
@@ -37,6 +40,9 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   authHelpers: typeof authHelpers;
   crons: typeof crons;
+  groupTweetActions: typeof groupTweetActions;
+  groupTweetFormat: typeof groupTweetFormat;
+  groupTweets: typeof groupTweets;
   http: typeof http;
   meetupEmails: typeof meetupEmails;
   meetups: typeof meetups;
