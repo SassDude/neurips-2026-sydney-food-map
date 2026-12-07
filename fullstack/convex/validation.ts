@@ -266,13 +266,18 @@ const APPROVED_SNAPSHOT_SUFFIXES = [
 ];
 
 const MEDIA_THUMB_SUFFIXES = [
-  ".tiktokcdn.com",
-  ".tiktokcdn-us.com",
-  ".tiktokcdn-eu.com",
-  ".muscdn.com",
-  ".ibytedtos.com",
-  ".byteoversea.com"
+  "tiktokcdn.com",
+  "tiktokcdn-us.com",
+  "tiktokcdn-eu.com",
+  "tiktokcdn-in.com",
+  "tiktokv.com",
+  "muscdn.com",
+  "ibytedtos.com",
+  "byteoversea.com"
 ];
+
+const ASCII_MEDIA_THUMB_HOST_RE =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 const MIN_MEETUP_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
 const MAX_MEETUP_MS = Date.UTC(2027, 11, 31, 23, 59, 59);
@@ -385,13 +390,40 @@ export function validateVenueMediaThumbnail(
 ): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 500) return undefined;
+  if (
+    !trimmed ||
+    trimmed.length > 500 ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u0020\u007f]/.test(trimmed)
+  ) {
+    return undefined;
+  }
   try {
     const u = new URL(trimmed);
-    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    if (
+      u.protocol !== "https:" ||
+      u.username ||
+      u.password ||
+      u.port ||
+      u.search ||
+      u.hash ||
+      u.pathname.length <= 1 ||
+      u.pathname.includes("\\")
+    ) {
+      return undefined;
+    }
     const host = u.hostname.toLowerCase();
-    if (host === "i.ytimg.com" || host === "upload.wikimedia.org") return trimmed;
-    if (MEDIA_THUMB_SUFFIXES.some((sfx) => host.endsWith(sfx))) return trimmed;
+    if (!ASCII_MEDIA_THUMB_HOST_RE.test(host)) return undefined;
+    if (host === "i.ytimg.com" || host === "upload.wikimedia.org") {
+      return `https://${host}${u.pathname}`;
+    }
+    if (
+      MEDIA_THUMB_SUFFIXES.some(
+        (sfx) => host === sfx || host.endsWith(`.${sfx}`)
+      )
+    ) {
+      return `https://${host}${u.pathname}`;
+    }
   } catch {
     return undefined;
   }

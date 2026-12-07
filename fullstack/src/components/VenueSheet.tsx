@@ -363,38 +363,65 @@ export function VenueSheet({
     fetch(
       `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}&city=${encodeURIComponent(venueCity)}${skipYoutubeParam}`
     )
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          d: {
-            videos?: VenueYouTubeVideo[];
-            tiktoks?: VenueTikTokVideo[];
-            instagramReels?: VenueInstagramReel[];
-            reels?: VenueInstagramReel[];
-          } | null
-        ) => {
-          if (cancelled || !d) return;
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const cacheControl = (
+          r.headers.get("cache-control") || ""
+        ).toLowerCase();
+        const data = (await r.json()) as {
+          videos?: VenueYouTubeVideo[];
+          tiktoks?: VenueTikTokVideo[];
+          instagramReels?: VenueInstagramReel[];
+          reels?: VenueInstagramReel[];
+          discoveryStatus?: {
+            youtube?: string;
+            tiktok?: string;
+            instagram?: string;
+          };
+        } | null;
+        if (!data) return null;
+        const statuses = [
+          data.discoveryStatus?.youtube,
+          data.discoveryStatus?.tiktok,
+          data.discoveryStatus?.instagram
+        ].filter((s): s is string => typeof s === "string");
+        const hasTransientStatus =
+          cacheControl.includes("no-store") ||
+          statuses.some(
+            (s) =>
+              s === "http_429" ||
+              s === "error" ||
+              s === "provider_error" ||
+              s === "rate_limited" ||
+              s.startsWith("http_")
+          );
+        return { data, hasTransientStatus };
+      })
+      .then((result) => {
+        if (cancelled || !result) return;
+        const { data: d, hasTransientStatus } = result;
+        if (!hasTransientStatus) {
           autoFetchedVenues.add(cacheKey);
-          const yt = Array.isArray(d.videos) ? d.videos : [];
-          const tt = Array.isArray(d.tiktoks) ? d.tiktoks : [];
-          const ig = Array.isArray(d.instagramReels)
-            ? d.instagramReels
-            : Array.isArray(d.reels)
-              ? d.reels
-              : [];
-          if (yt.length > 0 || tt.length > 0 || ig.length > 0) {
-            onAttachMedia(
-              venue.id,
-              {
-                ...(yt.length > 0 ? { youtube: yt } : {}),
-                ...(tt.length > 0 ? { tiktoks: tt } : {}),
-                ...(ig.length > 0 ? { reels: ig } : {})
-              },
-              { persist: false, targetCity: venueCity }
-            );
-          }
         }
-      )
+        const yt = Array.isArray(d.videos) ? d.videos : [];
+        const tt = Array.isArray(d.tiktoks) ? d.tiktoks : [];
+        const ig = Array.isArray(d.instagramReels)
+          ? d.instagramReels
+          : Array.isArray(d.reels)
+            ? d.reels
+            : [];
+        if (yt.length > 0 || tt.length > 0 || ig.length > 0) {
+          onAttachMedia(
+            venue.id,
+            {
+              ...(yt.length > 0 ? { youtube: yt } : {}),
+              ...(tt.length > 0 ? { tiktoks: tt } : {}),
+              ...(ig.length > 0 ? { reels: ig } : {})
+            },
+            { persist: false, targetCity: venueCity }
+          );
+        }
+      })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setAutoLoading(false);
