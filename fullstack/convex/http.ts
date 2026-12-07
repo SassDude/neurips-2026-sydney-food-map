@@ -127,7 +127,8 @@ http.route({
             createdEntityType:
               rawArgs.createdEntityType === "meetup" ||
               rawArgs.createdEntityType === "table_drop" ||
-              rawArgs.createdEntityType === "place_request"
+              rawArgs.createdEntityType === "place_request" ||
+              rawArgs.createdEntityType === "app_feedback"
                 ? rawArgs.createdEntityType
                 : undefined,
             createdEntityId:
@@ -258,6 +259,45 @@ http.route({
                 typeof rawArgs.matchedExistingVenueId === "string"
                   ? rawArgs.matchedExistingVenueId
                   : undefined
+            }
+          );
+          return jsonHttpResponse({ ok: true, data }, 200);
+        }
+        case "createAppFeedback": {
+          const rawCategory = String(rawArgs.category ?? "feature");
+          const category =
+            rawCategory === "bug" ||
+            rawCategory === "wrong_info" ||
+            rawCategory === "ux"
+              ? rawCategory
+              : "feature";
+          const data = await ctx.runMutation(
+            internal.xBot.createAppFeedbackFromX,
+            {
+              feedbackKey: String(rawArgs.feedbackKey ?? ""),
+              category,
+              title: String(rawArgs.title ?? ""),
+              details: String(rawArgs.details ?? ""),
+              city: rawArgs.city === "melbourne" ? "melbourne" : "sydney",
+              xAuthorId: String(rawArgs.xAuthorId ?? ""),
+              xHandle: String(rawArgs.xHandle ?? ""),
+              sourceTweetId: String(rawArgs.sourceTweetId ?? ""),
+              sourceTweetUrl:
+                typeof rawArgs.sourceTweetUrl === "string"
+                  ? rawArgs.sourceTweetUrl
+                  : undefined
+            }
+          );
+          return jsonHttpResponse({ ok: true, data }, 200);
+        }
+        case "attachAppFeedbackPr": {
+          const data = await ctx.runMutation(
+            internal.xBot.attachAppFeedbackPrFromX,
+            {
+              feedbackKey: String(rawArgs.feedbackKey ?? ""),
+              prNumber: Number(rawArgs.prNumber ?? 0),
+              prUrl: String(rawArgs.prUrl ?? ""),
+              branchName: String(rawArgs.branchName ?? "")
             }
           );
           return jsonHttpResponse({ ok: true, data }, 200);

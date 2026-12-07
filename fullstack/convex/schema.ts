@@ -892,6 +892,8 @@ export default defineSchema({
     authorHandle: v.optional(v.string()),
     privateContact: v.optional(v.string()),
     attachTokenHash: v.optional(v.string()),
+    sourceTweetId: v.optional(v.string()),
+    sourceTweetUrl: v.optional(v.string()),
     status: v.union(
       v.literal("queued"),
       v.literal("pr_opened"),
@@ -906,7 +908,8 @@ export default defineSchema({
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_status_createdAt", ["status", "createdAt"])
-    .index("by_feedbackKey", ["feedbackKey"]),
+    .index("by_feedbackKey", ["feedbackKey"])
+    .index("by_sourceTweetId", ["sourceTweetId"]),
 
   // Zero-PII session drop-off & D0/D1/D7 retention summary (sent via /api/telemetry sendBeacon)
   sessionSummaries: defineTable({
@@ -1065,7 +1068,8 @@ export default defineSchema({
       v.union(
         v.literal("meetup"),
         v.literal("table_drop"),
-        v.literal("place_request")
+        v.literal("place_request"),
+        v.literal("app_feedback")
       )
     ),
     createdEntityId: v.optional(v.string()),

@@ -9271,3 +9271,40 @@ test("Instagram & TikTok creator avatars: SSRF-safe buffer fetch, manifest file 
   assert.equal(indexHtml.includes("avatars/tiktok/sydneyfoodboy.jpg"), true);
   assert.equal(indexHtml.includes("avatars/tiktok/kimmyyliew.jpg"), true);
 });
+
+test("X bot app-feedback PR pipeline enforces sanitization, bounds, simulate isolation & rate limits", () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const fullstackDir = path.resolve(testDir, "..");
+
+  const xBotSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "xBot.ts"),
+    "utf8"
+  );
+  for (const needle of [
+    "createAppFeedbackFromX = internalMutation(",
+    "attachAppFeedbackPrFromX = internalMutation(",
+    "validateFeedbackKey",
+    "validateFeedbackCategory",
+    "validateFeedbackPrUrl",
+    "validateFeedbackBranchName",
+    "cleanFeedbackDetails",
+    "if (recent.length >= 25)"
+  ]) {
+    assert.ok(xBotSrc.includes(needle), `convex/xBot.ts missing ${needle}`);
+  }
+
+  const botSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "twitter-bot.ts"),
+    "utf8"
+  );
+  assert.match(botSrc, /if \(parsed\.type === "app_feedback"\)/);
+  assert.match(botSrc, /sanitizeForPublicPr\(parsed\.title/);
+  assert.match(botSrc, /sanitizeForPublicPr\(parsed\.details/);
+
+  const simSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "x", "simulate", "route.ts"),
+    "utf8"
+  );
+  assert.equal(simSrc.includes("createFeedbackGitHubPr"), false);
+  assert.equal(simSrc.includes("createFeedbackPr"), false);
+});

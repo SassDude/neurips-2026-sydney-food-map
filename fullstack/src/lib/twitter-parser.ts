@@ -132,6 +132,16 @@ export type ParsedMentionIntent =
       referencedReplyMode: boolean;
     }
   | {
+      type: "app_feedback";
+      isWriteAction: true;
+      commandMode: "cli" | "nl";
+      category: "bug" | "feature" | "ux" | "wrong_info";
+      title: string;
+      details: string;
+      city?: CitySlug;
+      referenceUrls: string[];
+    }
+  | {
       type: "recommend";
       isWriteAction: false;
       commandMode: "nl";
@@ -182,6 +192,10 @@ const CLI_VERBS = new Set([
   "request",
   "requests",
   "suggest",
+  "feedback",
+  "bug",
+  "feature",
+  "idea",
   "meta",
   "help"
 ]);
@@ -253,7 +267,8 @@ const VALUE_CLI_FLAGS = new Set([
   "--address",
   "--url",
   "--status",
-  "--name"
+  "--name",
+  "--category"
 ]);
 
 function decodeTweetEntities(raw: string): string {
@@ -658,6 +673,94 @@ function extractPlaceCandidateFromTweet(rawText: string): {
   };
 }
 
+const APP_FEEDBACK_EXPLICIT_RE =
+  /\b(?:feature\s+request|app\s+feedback|bug\s+report|found\s+a\s+bug|change\s+request|roadmap\s+idea|open\s+a\s+pr|make\s+a\s+pr|submit\s+a\s+pr)\b/i;
+
+const WRONG_INFO_RE =
+  /\b(?:wrong\s+(?:hours|address|price|info|link|location)|hours\s+are\s+wrong|permanently\s+closed|outdated\s+(?:hours|info|link))\b/i;
+
+const BUG_SIGNAL_RE =
+  /\b(?:bug|glitch|broken|not\s+working|doesn'?t\s+work|does\s+not\s+work|won'?t\s+(?:open|load|scroll|click)|overlapping|cut\s+off|stuck)\b/i;
+
+const UX_SIGNAL_RE =
+  /\b(?:ux|ui|design|layout|spacing|font|contrast|hard\s+to\s+find|confusing|scroll(?:ing)?|polish|mobile\s+view)\b/i;
+
+const APP_TARGET_RE =
+  /\b(?:app|site|website|webapp|ui|ux|interface|button|buttons|modal|drawer|sheet|filter(?!\s+coffee)|filters|toggle|tab|tabs|sidebar|header|footer|search\s+bar|dark\s+mode|light\s+mode|theme|sort|sorting|export|import|calendar|login|sign\s*in|signup|scroll|scrolling|loading|layout|font|map\s+(?:pins?|markers?|zoom|view|filters?|style|clustering)|carousel|spin\s+wheel|notifications?|push\s+alerts?|bookmarks?|profile|share\s+link|mobile\s+view|ios|safari|android|feature|page|homepage|apple\s+maps|google\s+maps\s+export|saved\s+spots?)\b/i;
+
+const APP_CHANGE_VERB_RE =
+  /\b(?:add|change|update|fix|improve|redesign|remove|tweak|build|support|enable|allow|export|make\s+(?:it|the)|would\s+love|wish\s+(?:you|it|there)|should\s+(?:have|add|show|let)|needs?\s+(?:a|an|to)|want\s+(?:to\s+be\s+able|you\s+to|done|changes?|a|an)|could\s+you|can\s+(?:you|we))\b/i;
+
+function normalizeAppFeedbackCategory(
+  raw: string | undefined
+): "bug" | "feature" | "ux" | "wrong_info" | undefined {
+  const s = (raw ?? "").trim().toLowerCase();
+  if (s === "bug" || s === "feature" || s === "ux" || s === "wrong_info") {
+    return s;
+  }
+  return undefined;
+}
+
+function inferAppFeedbackCategory(
+  text: string
+): "bug" | "feature" | "ux" | "wrong_info" {
+  if (WRONG_INFO_RE.test(text)) return "wrong_info";
+  if (BUG_SIGNAL_RE.test(text) || /\bfix\b/i.test(text)) return "bug";
+  if (UX_SIGNAL_RE.test(text)) return "ux";
+  return "feature";
+}
+
+function buildAppFeedbackTitle(rawText: string): string {
+  const stripped = rawText
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(
+      /^(?:feature\s+request|bug\s+report|app\s+feedback|change\s+request|bug|feature|ux|idea)\s*[:\-–]\s*/i,
+      ""
+    )
+    .replace(
+      /^(?:please\s+|pls\s+|can\s+(?:you|we)\s+|could\s+(?:you|we)\s+|would\s+love\s+(?:to\s+see|to\s+have)?\s*)/i,
+      ""
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  const firstSentence = stripped.split(/(?<=[.!?])\s+|\n/)[0]?.trim() || stripped;
+  const trimmed = firstSentence.replace(/[.!?]+$/, "").trim();
+  const base = trimmed.length >= 4 ? trimmed : rawText.trim();
+  const cap = base.slice(0, 110).trim();
+  if (cap.length < 4) return "App change request from X";
+  return cap.charAt(0).toUpperCase() + cap.slice(1);
+}
+
+function buildAppFeedbackDetails(
+  cleanText: string,
+  mention: XMentionInput,
+  extraNote?: string
+): string {
+  const parts = [cleanText.trim(), extraNote?.trim()];
+  const parentText =
+    mention.parentTweet?.text?.trim() || mention.quotedTweet?.text?.trim();
+  if (parentText) {
+    parts.push(`Context: ${parentText}`);
+  }
+  const combined = parts.filter(Boolean).join("\n\n").trim();
+  if (combined.length >= 10) return combined.slice(0, 1800);
+  return `${combined || "App change request"} (submitted via @wheresgoodfood on X)`.slice(
+    0,
+    1800
+  );
+}
+
+function isAppFeedbackNaturalLanguage(cleanText: string): boolean {
+  if (
+    APP_FEEDBACK_EXPLICIT_RE.test(cleanText) ||
+    WRONG_INFO_RE.test(cleanText) ||
+    BUG_SIGNAL_RE.test(cleanText)
+  ) {
+    return true;
+  }
+  return APP_TARGET_RE.test(cleanText) && APP_CHANGE_VERB_RE.test(cleanText);
+}
+
 export function parseTwitterMention(
   mention: XMentionInput,
   opts?: { botHandle?: string }
@@ -695,6 +798,10 @@ export function parseTwitterMention(
       ["create", "new", "host", "start", "join", "list"].includes(subVerb)) ||
     firstLower === "table-drop" ||
     firstLower === "tabledrop" ||
+    firstLower === "feedback" ||
+    firstLower === "bug" ||
+    firstLower === "feature" ||
+    firstLower === "idea" ||
     (firstLower === "search" && tokens.length <= 3) ||
     (firstLower === "add" &&
       tokens.length >= 2 &&
@@ -1017,10 +1124,85 @@ export function parseTwitterMention(
         referencedReplyMode: !nameArg && Boolean(mention.parentTweet || mention.quotedTweet)
       };
     }
+    if (
+      firstLower === "feedback" ||
+      firstLower === "bug" ||
+      firstLower === "feature" ||
+      firstLower === "idea"
+    ) {
+      const explicitTitle = flags["--title"]?.trim();
+      const explicitNote = flags["--note"]?.trim();
+      const bodyText = positionals.join(" ").trim();
+      const parentText =
+        mention.parentTweet?.text?.trim() || mention.quotedTweet?.text?.trim();
+      if (!explicitTitle && !bodyText && !explicitNote && !parentText) {
+        return {
+          type: "cli_error",
+          isWriteAction: false,
+          commandMode: "cli",
+          error:
+            'Usage: feedback [--category bug|feature|ux|wrong_info] "Short summary of change"',
+          command: firstLower
+        };
+      }
+      const urls = collectReferenceUrls(mention);
+      if (flags["--url"] && /^https:\/\//i.test(flags["--url"])) {
+        urls.unshift(flags["--url"]);
+      }
+      const fallbackText =
+        bodyText || explicitTitle || explicitNote || parentText || "";
+      const explicitCategory = normalizeAppFeedbackCategory(
+        flags["--category"]
+      );
+      const defaultCategory =
+        firstLower === "bug"
+          ? "bug"
+          : firstLower === "feature" || firstLower === "idea"
+            ? "feature"
+            : inferAppFeedbackCategory(fallbackText);
+      const category = explicitCategory ?? defaultCategory;
+      const title =
+        explicitTitle && explicitTitle.length >= 4
+          ? explicitTitle.slice(0, 120)
+          : buildAppFeedbackTitle(fallbackText);
+      const details = buildAppFeedbackDetails(
+        bodyText || explicitTitle || fallbackText,
+        mention,
+        explicitNote
+      );
+      return {
+        type: "app_feedback",
+        isWriteAction: true,
+        commandMode: "cli",
+        category,
+        title,
+        details,
+        ...(city ? { city } : {}),
+        referenceUrls: Array.from(new Set(urls)).slice(0, 3)
+      };
+    }
   }
 
   // --- Natural-language mode ---
   const low = cleanText.toLowerCase();
+
+  // 0.5 App feature, bug, UX, or wrong-info feedback -> sanitized PR for team review
+  if (isAppFeedbackNaturalLanguage(cleanText)) {
+    const areaInfo = extractAreaPhraseFromNl(cleanText);
+    const cityFromNl = parseCityFlag(
+      areaInfo.city ?? (/\bmelbourne\b/i.test(low) ? "melbourne" : undefined)
+    );
+    return {
+      type: "app_feedback",
+      isWriteAction: true,
+      commandMode: "nl",
+      category: inferAppFeedbackCategory(cleanText),
+      title: buildAppFeedbackTitle(cleanText),
+      details: buildAppFeedbackDetails(cleanText, mention),
+      ...(cityFromNl ? { city: cityFromNl } : {}),
+      referenceUrls: collectReferenceUrls(mention)
+    };
+  }
 
   // 1. Place addition requests ("add Pina in Potts Point", "suggest ...", "add this place")
   const isAddReply =

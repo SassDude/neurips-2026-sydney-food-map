@@ -34,7 +34,13 @@ DATA_DIR = ROOT / "data"
 DEFAULT_STATE_PATH = DATA_DIR / "autopost_state.json"
 
 sys.path.insert(0, str(ROOT / "scripts"))
-import render_creator_map
+try:
+    import render_creator_map
+except ModuleNotFoundError as exc:
+    if exc.name == "PIL":
+        render_creator_map = None
+    else:
+        raise
 
 DEFAULT_X_API_BASE = "https://api.x.com/2"
 MAX_API_RESPONSE_BYTES = 1 * 1024 * 1024
@@ -1168,6 +1174,8 @@ def execute_plan(
     posted: list[dict] = []
 
     for idx, action in enumerate(actions):
+        if render_creator_map is None:
+            raise RuntimeError("Pillow is required to render creator map PNGs")
         kind = action["kind"]
         city = action["city"]
 

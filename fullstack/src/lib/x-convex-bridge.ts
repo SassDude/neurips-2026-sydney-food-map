@@ -1,8 +1,10 @@
 import { readStreamTextBounded } from "./ssrf";
 import type {
+  AttachAppFeedbackPrArgs,
   BotPersistenceAdapter,
   ClaimMentionResult,
   CompleteMentionArgs,
+  CreateAppFeedbackFromXArgs,
   CreateMeetupFromXArgs,
   CreatePlaceRequestFromXArgs,
   CreateTableDropFromXArgs
@@ -143,6 +145,18 @@ export function createConvexXBotBridge(opts?: {
         requestCount: number;
         status: string;
       }>("createPlaceRequest", { ...args });
+    },
+    async createAppFeedback(args: CreateAppFeedbackFromXArgs) {
+      return await callBridge<{
+        feedbackKey: string;
+        status: string;
+        alreadyRecorded: boolean;
+        prNumber?: number;
+        prUrl?: string;
+      }>("createAppFeedback", { ...args });
+    },
+    async attachAppFeedbackPr(args: AttachAppFeedbackPrArgs) {
+      await callBridge("attachAppFeedbackPr", { ...args });
     }
   };
 }
