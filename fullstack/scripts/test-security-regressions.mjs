@@ -1288,9 +1288,9 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
     appSrc,
     /onSignOut=\{async \(\) => \{\s*clearSessionStorageAndState\(\);\s*const revoked/
   );
-  assert.match(appSrc, /<DealsView\s+key=\{sessionResetKey\}/);
-  assert.match(appSrc, /<AuthModal\s+key=\{sessionResetKey\}/);
-  assert.match(appSrc, /<CalendarSyncModal\s+key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<DealsView\s+key=\{`deals-\$\{sessionResetKey\}`\}/);
+  assert.match(appSrc, /<AuthModal\s+key=\{`auth-\$\{sessionResetKey\}`\}/);
+  assert.match(appSrc, /<CalendarSyncModal\s+key=\{`calendar-\$\{sessionResetKey\}`\}/);
   assert.match(modalsSrc, /if \(open\) return;\s*setEmail\(""\);\s*setPassword\(""\)/);
 });
 
@@ -4900,6 +4900,14 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
     path.join(fullstackDir, "src", "components", "Modals.tsx"),
     "utf8"
   );
+  const modalShellSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ModalShell.tsx"),
+    "utf8"
+  );
+  const modalLockSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "modal-lock.ts"),
+    "utf8"
+  );
   const bridgeSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
     "utf8"
@@ -4933,10 +4941,15 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
     assert.doesNotMatch(inputTag, /\btext-xs\b/);
   }
 
+  assert.match(modalsSrc, /<ModalShell\b/);
+  assert.match(modalsSrc, /layer="auth"/);
+  assert.match(modalsSrc, /layer="modal"/);
   assert.match(modalsSrc, /\boverflow-y-auto\b/);
   assert.match(modalsSrc, /\boverscroll-contain\b/);
-  assert.match(modalsSrc, /\bvisualViewport\b/);
-  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalLockSrc, /\bvisualViewport\b/);
+  assert.match(modalShellSrc, /\bcreatePortal\b/);
+  assert.match(modalShellSrc, /\bonPointerDown=/);
+  assert.match(modalShellSrc, /\buseSafeModalViewport\b/);
   assert.match(modalsSrc, /\banim-modal-fade\b/);
   assert.match(authModalSrc, /autoCapitalize="none"/);
   assert.match(authModalSrc, /\bnoValidate\b/);
@@ -4944,7 +4957,6 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
   assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
   assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
 
-  assert.match(modalsSrc, /\bonPointerDown=/);
   assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
 
   assert.match(modalsSrc, /function withAuthTimeout</);
@@ -5042,11 +5054,11 @@ test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner an
   assert.match(shareClientSrc, /setTitleInput\(""\)/);
   assert.match(shareClientSrc, /setSubmitSpotPrefill\(null\)/);
   assert.match(shareClientSrc, /clearShareSessionAndStorage\(\)/);
-  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{sessionResetKey\}/);
-  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{`share-auth-\$\{sessionResetKey\}`\}/);
+  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{`share-submit-spot-\$\{sessionResetKey\}`\}/);
 
   // SydneyTableApp keys SubmitSpotModal and SubmitSpotModal clears internal state when closed
-  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{`submit-spot-\$\{sessionResetKey\}`\}/);
   assert.match(submitModalSrc, /if\s*\(!open\)\s*\{[\s\S]*?setName\(""\)/);
 });
 
@@ -6789,6 +6801,185 @@ test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-s
     "utf8"
   );
   assert.match(appSrc, /"wg_bookings"/);
+});
+
+test("iOS Safari modal hit-testing, scroll lock, and safe z-index layering invariants hold", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalLockSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "modal-lock.ts"),
+    "utf8"
+  );
+  const modalShellSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ModalShell.tsx"),
+    "utf8"
+  );
+  const componentsDir = path.join(fullstackDir, "src", "components");
+  const componentFiles = fs
+    .readdirSync(componentsDir)
+    .filter((f) => f.endsWith(".tsx"))
+    .sort();
+
+  // modal-lock.ts never mutates documentElement overflow, uses ref-counted lock & iOS touchmove scoping
+  assert.doesNotMatch(modalLockSrc, /documentElement\.style\.overflow/);
+  assert.match(modalLockSrc, /export function isIosTouchDevice\(/);
+  assert.match(modalLockSrc, /export function acquireModalScrollLock\(/);
+  assert.match(modalLockSrc, /export function useSafeModalViewport\(/);
+  assert.match(modalLockSrc, /rawDiff > 110/);
+  assert.doesNotMatch(
+    modalLockSrc,
+    /addEventListener\(\s*["'](?:touchstart|touchend|pointerdown)["']/
+  );
+
+  // ModalShell.tsx enforces canonical z-layers, portal, isolate/overflow-hidden, safe viewport & sibling <button> backdrop
+  assert.match(modalShellSrc, /export const MODAL_LAYERS\s*=/);
+  for (const token of ['"z-50"', '"z-[60]"', '"z-[70]"', '"z-[75]"', '"z-[80]"']) {
+    assert.ok(modalShellSrc.includes(token), `ModalShell must define layer ${token}`);
+  }
+  assert.match(modalShellSrc, /\bcreatePortal\(/);
+  assert.match(modalShellSrc, /\buseSafeModalViewport\(/);
+  assert.match(modalShellSrc, /fixed inset-0[\s\S]{0,120}\bisolate\b[\s\S]{0,120}\boverflow-hidden\b/);
+  assert.match(
+    modalShellSrc,
+    /<button[\s\S]{0,300}cursor-pointer[\s\S]{0,300}touch-none[\s\S]{0,300}onPointerDown[\s\S]{0,300}onPointerCancel[\s\S]{0,300}onClick/
+  );
+  assert.doesNotMatch(modalShellSrc, /\banim-arc-in\b/);
+
+  // Repo-wide scan across all src/components/*.tsx (excluding ModalShell.tsx)
+  // Allows CommandFilterBar's inline `absolute` non-modal popover (no `aria-modal`, no `fixed inset-0`).
+  const nonShellComponents = componentFiles.filter((f) => f !== "ModalShell.tsx");
+  assert.ok(nonShellComponents.length >= 10, "Expected full components scan");
+
+  for (const name of nonShellComponents) {
+    const src = fs.readFileSync(path.join(componentsDir, name), "utf8");
+    assert.doesNotMatch(
+      src,
+      /\baria-modal\b/,
+      `${name} must delegate aria-modal portals to <ModalShell>`
+    );
+    assert.doesNotMatch(
+      src,
+      /fixed[^"\n`]*inset-0[\s\S]{0,260}role="dialog"/,
+      `${name} must use <ModalShell> instead of ad-hoc fixed inset-0 role="dialog"`
+    );
+    assert.doesNotMatch(
+      src,
+      /role="dialog"[\s\S]{0,260}fixed[^"\n`]*inset-0/,
+      `${name} must use <ModalShell> instead of ad-hoc role="dialog" fixed inset-0`
+    );
+    assert.doesNotMatch(
+      src,
+      /document\.documentElement\.style\.overflow\s*=\s*["']hidden["']/,
+      `${name} must not mutate html overflow`
+    );
+    assert.doesNotMatch(
+      src,
+      /document\.body\.style\.overflow\s*=\s*["']hidden["']/,
+      `${name} must delegate body overflow lock to modal-lock.ts`
+    );
+    assert.doesNotMatch(
+      src,
+      /top:\s*vpBounds\.top/,
+      `${name} must not shift fixed overlay top via vpBounds.top`
+    );
+    assert.doesNotMatch(
+      src,
+      /fixed[^"\n`]*inset-0[^"\n`]*overflow-y-auto/,
+      `${name} must keep fixed inset-0 overlay overflow-hidden with internal scroll container`
+    );
+    for (const [, cls] of src.matchAll(/backdropClassName="([^"]*)"/g)) {
+      assert.doesNotMatch(
+        cls,
+        /(?:^|\s)backdrop-blur(?:-|\s|\[|$)/,
+        `${name} backdropClassName must responsive-prefix backdrop-blur`
+      );
+    }
+    if (src.includes("<ModalShell")) {
+      assert.doesNotMatch(
+        src,
+        /(?<![a-zA-Z0-9_-])(?:max-h|h)-\[\d+vh\]/,
+        `${name} must use dvh rather than vh inside <ModalShell>`
+      );
+    }
+    assert.doesNotMatch(
+      src,
+      /key=\{\s*sessionResetKey\s*\}/,
+      `${name} must namespace key={\`<name>-\${sessionResetKey}\`} uniquely instead of bare key={sessionResetKey}`
+    );
+    const seenResetKeys = new Set();
+    for (const [, resetKeyExpr] of src.matchAll(
+      /key=\{(`[^`]*\$\{sessionResetKey\}[^`]*`)\}/g
+    )) {
+      assert.ok(
+        !seenResetKeys.has(resetKeyExpr),
+        `${name} must not reuse duplicate reset key ${resetKeyExpr}`
+      );
+      seenResetKeys.add(resetKeyExpr);
+    }
+  }
+
+  const readComp = (file) => fs.readFileSync(path.join(componentsDir, file), "utf8");
+
+  for (const modalFile of [
+    "Modals.tsx",
+    "BookingModal.tsx",
+    "SubmitSpotModal.tsx",
+    "CityAndTrends.tsx",
+    "CommandFilterBar.tsx",
+    "ListCollabModal.tsx",
+    "ListExportModal.tsx",
+    "WatchListModal.tsx"
+  ]) {
+    assert.doesNotMatch(
+      readComp(modalFile),
+      /\banim-arc-in\b/,
+      `${modalFile} must use anim-modal-fade rather than transform-animated anim-arc-in`
+    );
+  }
+  const calendarSyncSlice = readComp("BenchAndListsViews.tsx").match(
+    /export function CalendarSyncModal\([\s\S]*$/
+  );
+  assert.ok(calendarSyncSlice, "CalendarSyncModal must exist in BenchAndListsViews.tsx");
+  assert.doesNotMatch(
+    calendarSyncSlice[0],
+    /\banim-arc-in\b/,
+    "CalendarSyncModal must use anim-modal-fade rather than transform-animated anim-arc-in"
+  );
+  for (const name of nonShellComponents) {
+    const src = readComp(name);
+    if (!src.includes("<ModalShell")) continue;
+    assert.doesNotMatch(
+      src,
+      /<ModalShell[\s\S]{0,500}anim-arc-in/,
+      `${name} <ModalShell> card must use anim-modal-fade rather than anim-arc-in`
+    );
+  }
+
+  // Layer order: auth (z-[80]) > priority (z-[75]) > modal (z-[70]) > lightbox (z-[60]) > sheet (z-50)
+  assert.match(readComp("Modals.tsx"), /layer="auth"/);
+  assert.match(readComp("Modals.tsx"), /layer="modal"/);
+  assert.match(readComp("SubmitSpotModal.tsx"), /layer="priority"/);
+  for (const modalFile of [
+    "BenchAndListsViews.tsx",
+    "BookingModal.tsx",
+    "CityAndTrends.tsx",
+    "CommandFilterBar.tsx",
+    "ListCollabModal.tsx",
+    "ListExportModal.tsx",
+    "WatchListModal.tsx",
+    "SydneyTableApp.tsx"
+  ]) {
+    assert.match(
+      readComp(modalFile),
+      /layer="modal"/,
+      `${modalFile} must render on <ModalShell layer="modal">`
+    );
+  }
+  const venueSheetSrc = readComp("VenueSheet.tsx");
+  assert.match(venueSheetSrc, /layer="sheet"/);
+  assert.match(venueSheetSrc, /layer="lightbox"/);
 });
 
 test("Booking v2 security: Convex userBookings validation, auth-gating, post_booking prompts, tonight availability & SKILL parity", () => {

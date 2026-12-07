@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import type { SpotVoteChoice, UserListItem, Venue } from "@/lib/types";
+import { ModalShell } from "./ModalShell";
 
 export function ListCollabModal({
   open,
@@ -61,14 +62,8 @@ export function ListCollabModal({
       setBusyAction(null);
       setNoteDrafts({});
       setEditingNoteKey(null);
-      return;
     }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   const venueById = useMemo(() => {
     const map = new Map<string, Venue>();
@@ -179,71 +174,80 @@ export function ListCollabModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-[3px]"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Collaborate on ${list.title}`}
+    <ModalShell
+      open={open && Boolean(list)}
+      onClose={onClose}
+      ariaLabel={`Collaborate on ${list.title}`}
+      layer="modal"
+      placement="bottom-sheet"
+      backdropClassName="bg-black/75 sm:backdrop-blur-[3px]"
     >
-      <div
-        className="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-white/10 bg-[#0d0d10] p-5 sm:p-6 text-white shadow-2xl space-y-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-              Collaborative Group List · {totalSpots} spots
-            </span>
-            <h2 className="font-display text-lg font-bold text-white mt-0.5">
-              {list.title}
-            </h2>
-            <p className="text-xs text-white/60 mt-0.5">
-              Owned by {list.authorHandle}
-              {list.lastEditedByHandle
-                ? ` · Last edited by ${list.lastEditedByHandle}${
-                    list.lastEditedAtLabel ? ` (${list.lastEditedAtLabel})` : ""
-                  }`
-                : ""}
-            </p>
-            {(onHostTableFromList || onEnablePushAlerts || pushEnabled) && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                {onHostTableFromList && topAtlasVenue && (
-                  <button
-                    type="button"
-                    onClick={() => onHostTableFromList(list, topAtlasVenue)}
-                    className="rounded-xl bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-emerald-400 transition"
-                  >
-                    Host Table at {topAtlasVenue.name}
-                  </button>
-                )}
-                {pushEnabled ? (
-                  <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200">
-                    Push alerts active
-                  </span>
-                ) : (
-                  onEnablePushAlerts && (
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex w-full sm:max-w-lg max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-white/10 bg-[#0d0d10] text-white shadow-2xl"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                Collaborative Group List · {totalSpots} spots
+              </span>
+              <h2 className="font-display text-lg font-bold text-white mt-0.5">
+                {list.title}
+              </h2>
+              <p className="text-xs text-white/60 mt-0.5">
+                Owned by {list.authorHandle}
+                {list.lastEditedByHandle
+                  ? ` · Last edited by ${list.lastEditedByHandle}${
+                      list.lastEditedAtLabel ? ` (${list.lastEditedAtLabel})` : ""
+                    }`
+                  : ""}
+              </p>
+              {(onHostTableFromList || onEnablePushAlerts || pushEnabled) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {onHostTableFromList && topAtlasVenue && (
                     <button
                       type="button"
-                      onClick={() => void onEnablePushAlerts()}
-                      className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-[10.5px] font-semibold text-white/80 hover:bg-white/10"
+                      onClick={() => onHostTableFromList(list, topAtlasVenue)}
+                      className="rounded-xl bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-emerald-400 transition"
                     >
-                      Enable co-edit push alerts
+                      Host Table at {topAtlasVenue.name}
                     </button>
-                  )
-                )}
-              </div>
-            )}
+                  )}
+                  {pushEnabled ? (
+                    <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200">
+                      Push alerts active
+                    </span>
+                  ) : (
+                    onEnablePushAlerts && (
+                      <button
+                        type="button"
+                        onClick={() => void onEnablePushAlerts()}
+                        className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-[10.5px] font-semibold text-white/80 hover:bg-white/10"
+                      >
+                        Enable co-edit push alerts
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close collaboration settings"
+              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/80 cursor-pointer touch-manipulation hover:bg-white/10"
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close collaboration settings"
-            className="h-8 w-8 shrink-0 rounded-full border border-white/15 bg-white/5 text-white/80 hover:bg-white/10"
+
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-5 [-webkit-overflow-scrolling:touch]"
           >
-            ×
-          </button>
-        </div>
 
         {/* Owner Collaboration Controls */}
         {isOwner && (
@@ -660,7 +664,9 @@ export function ListCollabModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
 }

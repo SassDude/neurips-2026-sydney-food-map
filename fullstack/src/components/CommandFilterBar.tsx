@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { FilterState } from "@/lib/types";
+import { blurActiveElement } from "@/lib/modal-lock";
 import { CuisineIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
+import { ModalShell } from "./ModalShell";
 
 interface CommandFilterBarProps {
   cityName?: string;
@@ -57,7 +58,6 @@ export function CommandFilterBar({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement | null>(null);
-  const drawerBackdropDownRef = useRef(false);
 
   const update = (patch: Partial<FilterState>) =>
     onChange({ ...filters, ...patch });
@@ -71,6 +71,7 @@ export function CommandFilterBar({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setPopoverOpen(false);
+        blurActiveElement();
         setMobileDrawerOpen(false);
       }
     };
@@ -81,18 +82,6 @@ export function CommandFilterBar({
       document.removeEventListener("keydown", onKey);
     };
   }, []);
-
-  useEffect(() => {
-    if (!mobileDrawerOpen || typeof window === "undefined") return;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-    };
-  }, [mobileDrawerOpen]);
 
   const activeAdvancedCount =
     (filters.minRating > 0 ? 1 : 0) +
@@ -753,29 +742,25 @@ export function CommandFilterBar({
       </section>
 
       {/* MOBILE BOTTOM-SHEET FILTER DRAWER */}
-      {mobileDrawerOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
+      <ModalShell
+        open={mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        ariaLabel="Mobile filters"
+        backdropAriaLabel="Close mobile filters"
+        layer="modal"
+        placement="bottom-sheet"
+        wrapperClassName="md:hidden"
+        backdropClassName="bg-ink/55"
+        closeOnEscape={false}
+      >
+        {({ maxCardHeight, handleClose }) => (
           <div
-            className="fixed inset-0 z-[70] md:hidden flex items-end bg-ink/55 overscroll-contain"
-            onPointerDown={(e) => {
-              drawerBackdropDownRef.current = e.target === e.currentTarget;
-            }}
-            onClick={(e) => {
-              const startedOnBackdrop = drawerBackdropDownRef.current;
-              drawerBackdropDownRef.current = false;
-              if (startedOnBackdrop && e.target === e.currentTarget) {
-                setMobileDrawerOpen(false);
-              }
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mobile filters"
+            style={
+              maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+            }
+            className="anim-modal-fade relative z-10 w-full max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl bg-surface shadow-float"
           >
-            <div
-              className="anim-modal-fade w-full max-h-[88%] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-float space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="shrink-0 px-5 pt-4 pb-2 space-y-3">
               <div className="mx-auto h-1 w-10 rounded-full bg-line-strong" />
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-base font-bold text-ink">
@@ -785,20 +770,26 @@ export function CommandFilterBar({
                   <button
                     type="button"
                     onClick={resetAll}
-                    className="text-xs font-bold text-accent underline"
+                    className="cursor-pointer touch-manipulation text-xs font-bold text-accent underline"
                   >
                     Reset all
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMobileDrawerOpen(false)}
+                    onClick={handleClose}
                     aria-label="Close"
-                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink hover:bg-subtle active:scale-95"
+                    className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
                   >
                     ×
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div
+              data-modal-scroll="true"
+              className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-4 [-webkit-overflow-scrolling:touch]"
+            >
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="block space-y-1 text-xs">
@@ -948,15 +939,15 @@ export function CommandFilterBar({
 
             <button
               type="button"
-              onClick={() => setMobileDrawerOpen(false)}
-              className="w-full rounded-2xl bg-ink py-3.5 text-sm font-bold text-white"
+              onClick={handleClose}
+              className="w-full cursor-pointer touch-manipulation rounded-2xl bg-ink py-3.5 text-sm font-bold text-white"
             >
               Show {totalMatching} {cityName} Spots
             </button>
             </div>
-          </div>,
-          document.body
+          </div>
         )}
+      </ModalShell>
     </>
   );
 }
