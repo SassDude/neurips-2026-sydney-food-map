@@ -6,6 +6,7 @@ import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
+import { detectInAppBrowser } from "@/lib/feedback";
 import { NEURIPS_RESEARCH_TRACKS } from "@/lib/matching";
 import { blurActiveElement } from "@/lib/modal-lock";
 import { normalizeSocialLinks } from "@/lib/socials";
@@ -748,6 +749,12 @@ export function AuthModal({
                   >
                     <span>Continue with Google</span>
                   </button>
+                  {typeof window !== "undefined" &&
+                    detectInAppBrowser(window.navigator.userAgent || "") !== "none" && (
+                      <p className="rounded-lg border border-honey-border bg-honey-soft px-2.5 py-1.5 text-[11px] font-medium text-honey-ink">
+                        In-app browsers (X/Instagram) block Google Sign-In — use Email below or open in Safari/Chrome.
+                      </p>
+                    )}
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
                     <span className="h-px flex-1 bg-line" />
                     <span>or email</span>

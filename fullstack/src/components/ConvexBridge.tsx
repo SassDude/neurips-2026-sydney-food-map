@@ -50,6 +50,7 @@ import type {
 } from "@/lib/types";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatCommunityVenueError } from "@/lib/convex-errors";
+import type { InteractionEventType } from "@/lib/telemetry";
 import { SydneyTableApp } from "./SydneyTableApp";
 import type {
   CityVoteSummary,
@@ -334,6 +335,12 @@ export interface ConvexRuntimeBridge {
     userAgentLabel?: string;
   }) => Promise<void>;
   onRemovePushSubscription: (endpoint?: string) => Promise<void>;
+  onLogInteraction?: (args: {
+    eventType: InteractionEventType;
+    targetId: string;
+    label: string;
+    city?: CitySlug;
+  }) => Promise<void>;
   onSignOut: () => Promise<boolean>;
 }
 
@@ -925,6 +932,7 @@ function ConvexConnectedShell(props: ShellProps) {
   const revokeSessionMut = useMutation(api.social.revokeCurrentSession);
   const savePushSubMut = useMutation(api.push.saveSubscription);
   const removePushSubMut = useMutation(api.push.removeSubscription);
+  const logInteractionMut = useMutation(api.venues.logInteractionEvent);
 
   const liveTableMatchStates: Record<string, TableMatchState> = {};
   if (Array.isArray(liveMatchStatesRaw)) {
@@ -1496,6 +1504,18 @@ function ConvexConnectedShell(props: ShellProps) {
     },
     onRemovePushSubscription: async (endpoint) => {
       await removePushSubMut({ endpoint });
+    },
+    onLogInteraction: async ({ eventType, targetId, label, city }) => {
+      try {
+        await logInteractionMut({
+          eventType,
+          targetId,
+          label,
+          ...(city ? { city } : {})
+        });
+      } catch {
+        // Non-fatal first-party telemetry failure
+      }
     },
     onSignOut: async () => {
       if (signOutInFlightRef.current) {
