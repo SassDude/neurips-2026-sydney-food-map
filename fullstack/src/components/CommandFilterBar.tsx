@@ -18,6 +18,8 @@ interface CommandFilterBarProps {
   onRequestGps: () => void;
   onOpenCommandPalette?: () => void;
   compact?: boolean;
+  tablesTonightLoading?: boolean;
+  tablesTonightCount?: number | null;
 }
 
 const DIETARY_OPTIONS = [
@@ -48,7 +50,9 @@ export function CommandFilterBar({
   gpsActive,
   onRequestGps,
   onOpenCommandPalette,
-  compact = false
+  compact = false,
+  tablesTonightLoading = false,
+  tablesTonightCount = null
 }: CommandFilterBarProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -117,6 +121,7 @@ export function CommandFilterBar({
       minRecs: 0,
       hot30dOnly: false,
       dealsOnly: false,
+      tablesTonightOnly: false,
       openOnly: true,
       openNowOnly: false,
       savedOnly: false,
@@ -124,6 +129,16 @@ export function CommandFilterBar({
     });
 
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (filters.tablesTonightOnly) {
+    activeChips.push({
+      key: "tonight",
+      label:
+        typeof tablesTonightCount === "number"
+          ? `Tables Tonight (${tablesTonightCount})`
+          : "Tables Tonight",
+      clear: () => update({ tablesTonightOnly: false })
+    });
+  }
   if (filters.creator !== "all") {
     activeChips.push({
       key: "creator",
@@ -298,6 +313,30 @@ export function CommandFilterBar({
               >
                 50% Deals
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  update({ tablesTonightOnly: !filters.tablesTonightOnly })
+                }
+                aria-pressed={filters.tablesTonightOnly}
+                className={`btn-press shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold border ${
+                  filters.tablesTonightOnly
+                    ? "bg-matcha text-white border-matcha"
+                    : "bg-surface text-ink border-line"
+                }`}
+              >
+                <span>
+                  {tablesTonightLoading && filters.tablesTonightOnly
+                    ? "Checking Tonight..."
+                    : "Tables Tonight"}
+                </span>
+                {filters.tablesTonightOnly &&
+                  typeof tablesTonightCount === "number" && (
+                    <span className="rounded-full bg-white/20 px-1 text-[10px] tabular">
+                      {tablesTonightCount}
+                    </span>
+                  )}
+              </button>
             </div>
             <span className="shrink-0 pl-2 font-mono font-bold text-ink tabular">
               {totalMatching} spots
@@ -398,6 +437,46 @@ export function CommandFilterBar({
               }`}
             >
               50% Deals
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                update({ tablesTonightOnly: !filters.tablesTonightOnly })
+              }
+              aria-pressed={filters.tablesTonightOnly}
+              title="Filter to restaurants with verified live table openings tonight"
+              className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+                filters.tablesTonightOnly
+                  ? "bg-matcha text-white border-matcha"
+                  : "bg-surface text-ink border-line hover:border-ink"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  tablesTonightLoading
+                    ? "bg-amber-400 animate-pulse"
+                    : filters.tablesTonightOnly
+                      ? "bg-white"
+                      : "bg-matcha"
+                }`}
+              />
+              <span>
+                {tablesTonightLoading && filters.tablesTonightOnly
+                  ? "Checking Tonight..."
+                  : "Tables Tonight"}
+              </span>
+              {typeof tablesTonightCount === "number" && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular ${
+                    filters.tablesTonightOnly
+                      ? "bg-white/20 text-white"
+                      : "bg-matcha-soft text-matcha-ink"
+                  }`}
+                >
+                  {tablesTonightCount}
+                </span>
+              )}
             </button>
 
             {/* Origin-Aware More Filters Popover */}

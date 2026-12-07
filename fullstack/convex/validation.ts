@@ -2498,3 +2498,157 @@ export function validateListCity(
   if (cleaned === "melbourne" || cleaned === "melb") return "melbourne";
   return "sydney";
 }
+
+export const MAX_USER_BOOKINGS = 60;
+const MIN_BOOKING_MS = Date.UTC(2025, 0, 1, 0, 0, 0);
+const MAX_BOOKING_MS = Date.UTC(2028, 11, 31, 23, 59, 59);
+
+/**
+ * Parse a local `YYYY-MM-DDTHH:mm` booking timestamp in the venue's city timezone
+ * (`Australia/Sydney` or `Australia/Melbourne`) into UTC epoch milliseconds.
+ */
+export function parseCityLocalDateTimeMs(
+  dateTimeLocal: string,
+  city: "sydney" | "melbourne" = "sydney"
+): number {
+  const cleaned = String(dateTimeLocal ?? "").trim();
+  const match = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!match) {
+    throw new Error("Booking dateTimeLocal must use YYYY-MM-DDTHH:mm format.");
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const verify = new Date(utcGuess);
+  if (
+    verify.getUTCFullYear() !== year ||
+    verify.getUTCMonth() !== month - 1 ||
+    verify.getUTCDate() !== day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    throw new Error("Invalid booking calendar date or time.");
+  }
+
+  const timeZone =
+    city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
+  let offsetMinutes = 11 * 60;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(utcGuess));
+    const getNum = (t: string) =>
+      Number(parts.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc)) {
+      offsetMinutes = Math.round((tzWallUtc - utcGuess) / 60_000);
+    }
+  } catch {
+    // Default AEDT (+11:00)
+  }
+
+  let resolvedMs = utcGuess - offsetMinutes * 60_000;
+  // Refine once across DST transitions
+  try {
+    const parts2 = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(resolvedMs));
+    const getNum = (t: string) =>
+      Number(parts2.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc2 = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc2)) {
+      const offsetMinutes2 = Math.round((tzWallUtc2 - resolvedMs) / 60_000);
+      resolvedMs = utcGuess - offsetMinutes2 * 60_000;
+    }
+  } catch {
+    // keep first pass
+  }
+
+  if (
+    !Number.isFinite(resolvedMs) ||
+    resolvedMs < MIN_BOOKING_MS ||
+    resolvedMs > MAX_BOOKING_MS
+  ) {
+    throw new Error("Booking timestamp is outside the supported 2025-2028 range.");
+  }
+  return resolvedMs;
+}
+
+export function validateBookingGuests(guests: number): number {
+  if (!Number.isInteger(guests) || guests < 1 || guests > 20) {
+    throw new Error("Booking guest count must be an integer between 1 and 20.");
+  }
+  return guests;
+}
+
+export function validateOptionalHttpsBookingUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 500) {
+    throw new Error("Booking URL exceeds 500 character limit.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Booking URL must be a valid HTTPS URL.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Booking URL must be an HTTPS URL with no credentials.");
+  }
+  return parsed.toString();
+}
+
+export function selectDueBookingReminderWindow(
+  startsAtMs: number,
+  nowMs: number,
+  reminder2hSentAt?: number,
+  reminder30mSentAt?: number
+): "2h" | "30m" | null {
+  if (!Number.isFinite(startsAtMs) || !Number.isFinite(nowMs)) return null;
+  const msUntilStart = startsAtMs - nowMs;
+  if (msUntilStart >= -5 * 60_000 && msUntilStart <= 45 * 60_000) {
+    return reminder30mSentAt ? null : "30m";
+  }
+  if (msUntilStart > 45 * 60_000 && msUntilStart <= 135 * 60_000) {
+    return reminder2hSentAt ? null : "2h";
+  }
+  return null;
+}

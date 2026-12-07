@@ -55,6 +55,7 @@ register(
 );
 
 const agentQuery = await import("../src/lib/agent-query.ts");
+const bookingAvailability = await import("../src/lib/booking-availability.ts");
 const mcpServer = await import("../src/lib/mcp-server.ts");
 
 function makeVenue(overrides = {}) {
@@ -723,7 +724,7 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     getSnapshot,
     { now }
   );
-  assert.equal(listRes.body.result.tools.length, 8);
+  assert.equal(listRes.body.result.tools.length, 9);
   for (const t of listRes.body.result.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.annotations.destructiveHint, false);
@@ -923,6 +924,7 @@ test("static security & parity invariants hold across /api/v1/*, /api/mcp, and S
     path.join(fullstackDir, "src", "app", "api", "v1", "lists", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "lists", "[id]", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "itinerary", "route.ts"),
+    path.join(fullstackDir, "src", "app", "api", "v1", "booking-slots", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "meetups", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "v1", "meta", "route.ts"),
     path.join(fullstackDir, "src", "app", "api", "mcp", "route.ts")
@@ -1165,4 +1167,161 @@ test("Stage 2 public lists, multi-city itineraries & MCP/REST helpers exclude pr
   );
   const parsedRes = JSON.parse(mcpListResource.body.result.contents[0].text);
   assert.equal(parsedRes.lists.length, 2);
+});
+
+test("booking metadata filters (bookable/inAppBookable) and check_booking_slots MCP + availability helper work", async () => {
+  bookingAvailability.clearBookingAvailabilityCaches();
+
+  const venues = [
+    makeVenue({
+      id: "xopp-darling-square",
+      name: "XOPP by Golden Century",
+      city: "sydney",
+      booking_mode: "embedded",
+      booking_provider: "SevenRooms",
+      booking_embed_type: "sevenrooms",
+      booking_embed_id: "xopp",
+      booking_url: "https://www.sevenrooms.com/reservations/xopp",
+      booking_embed_url: "https://www.sevenrooms.com/reservations/xopp"
+    }),
+    makeVenue({
+      id: "external-only",
+      name: "Pellegrino 2000",
+      city: "sydney",
+      booking_mode: "external",
+      booking_provider: "Venue Website",
+      booking_url: "https://www.pellegrino2000.com/book"
+    }),
+    makeVenue({
+      id: "walkin-only",
+      name: "Single O",
+      city: "sydney",
+      booking_mode: "walk_in",
+      booking_url: undefined,
+      booking_provider: undefined
+    })
+  ];
+
+  // Compact fields & filters
+  const inAppOnly = agentQuery.queryVenues(venues, { inAppBookable: true });
+  assert.equal(inAppOnly.ok, true);
+  assert.deepEqual(
+    inAppOnly.data.venues.map((v) => v.id),
+    ["xopp-darling-square"]
+  );
+  assert.equal(inAppOnly.data.venues[0].bookingMode, "embedded");
+  assert.equal(inAppOnly.data.venues[0].inAppBookable, true);
+
+  const bookableOnly = agentQuery.queryVenues(venues, { bookable: true });
+  assert.equal(bookableOnly.ok, true);
+  assert.deepEqual(
+    bookableOnly.data.venues.map((v) => v.id).sort(),
+    ["external-only", "xopp-darling-square"]
+  );
+
+  const meta = agentQuery.getAtlasMeta(venues, [], "Dec 2026", false);
+  assert.equal(meta.counts.bookableCount, 2);
+  assert.equal(meta.counts.inAppBookableCount, 1);
+
+  // Mocked SevenRooms availability fetch for check_booking_slots MCP tool
+  const mockFetch = async (url) => {
+    const u = new URL(url);
+    assert.equal(u.hostname, "www.sevenrooms.com");
+    assert.equal(u.searchParams.get("num_days"), "1");
+    return new Response(
+      JSON.stringify({
+        status: 200,
+        data: {
+          availability: {
+            "2026-12-08": [
+              {
+                title: "Dinner",
+                times: [
+                  { time: "18:30", type: "book" },
+                  { time: "19:15", type: "book" }
+                ]
+              }
+            ]
+          }
+        }
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
+  const snap = async () => ({
+    venues,
+    melbourneVenues: [],
+    meetups: [],
+    publicLists: [],
+    lastSyncedLabel: "Dec 2026",
+    liveOverlay: false
+  });
+
+  // tools/list includes check_booking_slots
+  const listRes = await mcpServer.handleMcpPayload(
+    { jsonrpc: "2.0", id: 200, method: "tools/list", params: {} },
+    snap
+  );
+  assert.ok(
+    listRes.body.result.tools.some((t) => t.name === "check_booking_slots")
+  );
+
+  // Single venue slots check
+  const singleRes = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 201,
+      method: "tools/call",
+      params: {
+        name: "check_booking_slots",
+        arguments: {
+          venueId: "xopp-darling-square",
+          date: "2026-12-08",
+          time: "19:00",
+          guests: 4
+        }
+      }
+    },
+    snap,
+    { fetchImpl: mockFetch, bypassBookingCache: true }
+  );
+  const singlePayload = JSON.parse(singleRes.body.result.content[0].text);
+  assert.equal(singlePayload.booking.available, true);
+  assert.equal(singlePayload.booking.slots.length, 2);
+  assert.equal(singlePayload.booking.slots[0].time24, "18:30");
+
+  // City tonight batch sweep
+  const batchRes = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 202,
+      method: "tools/call",
+      params: {
+        name: "check_booking_slots",
+        arguments: { city: "sydney", date: "2026-12-08", time: "19:00", guests: 2 }
+      }
+    },
+    snap,
+    { fetchImpl: mockFetch, bypassBookingCache: true }
+  );
+  const batchPayload = JSON.parse(batchRes.body.result.content[0].text);
+  assert.equal(batchPayload.meta.checkedCount, 1);
+  assert.equal(batchPayload.meta.availableCount, 1);
+  assert.equal(batchPayload.venues[0].id, "xopp-darling-square");
+
+  // Unknown venue returns suggestions with isError=true
+  const missingRes = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 203,
+      method: "tools/call",
+      params: {
+        name: "check_booking_slots",
+        arguments: { venueId: "xopp-missing-venue" }
+      }
+    },
+    snap
+  );
+  assert.equal(missingRes.body.result.isError, true);
 });

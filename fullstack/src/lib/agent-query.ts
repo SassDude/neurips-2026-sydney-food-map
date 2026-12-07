@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { computeBench, type BenchResult } from "./bench";
+import { resolveVenueBooking } from "./bookings";
 import { resolveCatalogCuisine } from "./catalog-filters";
 import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
 import { buildAllVenuePlatformUrls } from "./integrations";
@@ -23,6 +24,7 @@ import {
   type ExportableCustomPlace
 } from "./list-export";
 import type {
+  BookingMode,
   BusinessStatus,
   ListAttachedVideo,
   MeetupItem,
@@ -238,6 +240,8 @@ const VenueQueryShape = {
   openNow: z.boolean().optional(),
   deals: z.boolean().optional(),
   hot: z.boolean().optional(),
+  bookable: z.boolean().optional(),
+  inAppBookable: z.boolean().optional(),
   tier: z
     .enum(["Must Visit", "Need to Try", "Strong Pick", "Local Gem"])
     .optional(),
@@ -320,6 +324,8 @@ export interface CompactVenue {
   };
   tips: string;
   watchOut?: string;
+  bookingMode: BookingMode;
+  inAppBookable: boolean;
   bookingUrl?: string;
   bookingProvider?: string;
   url: string;
@@ -328,6 +334,7 @@ export interface CompactVenue {
 }
 
 export interface VenueDetail extends CompactVenue {
+  bookingNote?: string;
   benchBreakdown: BenchResult["breakdown"];
   hoursSummary: string;
   busyPeak: string;
@@ -784,6 +791,8 @@ function extractBaseVenueParams(searchParams: URLSearchParams): Record<string, u
     "openNow",
     "deals",
     "hot",
+    "bookable",
+    "inAppBookable",
     "includeClosed",
     "includeNonDining"
   ] as const;
@@ -897,10 +906,14 @@ export function toCompactVenue(
   const safeDirectionsUrl = isSafeHttpUrl(rawDirections)
     ? rawDirections
     : undefined;
+  const resolvedBooking = resolveVenueBooking(venue);
   const safeBookingUrl =
-    venue.booking_url && isSafeHttpUrl(venue.booking_url)
-      ? venue.booking_url
-      : undefined;
+    resolvedBooking.externalUrl && isSafeHttpUrl(resolvedBooking.externalUrl)
+      ? resolvedBooking.externalUrl
+      : venue.booking_url && isSafeHttpUrl(venue.booking_url)
+        ? venue.booking_url
+        : undefined;
+  const bookingProvider = resolvedBooking.provider || venue.booking_provider;
 
   const deal = venue.deal
     ? {
@@ -940,9 +953,11 @@ export function toCompactVenue(
     ...(deal ? { deal } : {}),
     tips: truncateSafe(venue.tips || "", 240),
     ...(venue.watch_out ? { watchOut: truncateSafe(venue.watch_out, 180) } : {}),
+    bookingMode: resolvedBooking.mode,
+    inAppBookable: resolvedBooking.mode === "embedded",
     ...(safeBookingUrl ? { bookingUrl: safeBookingUrl } : {}),
-    ...(safeBookingUrl && venue.booking_provider
-      ? { bookingProvider: venue.booking_provider }
+    ...(safeBookingUrl && bookingProvider
+      ? { bookingProvider }
       : {}),
     url: `${SITE_BASE_URL}/?venue=${encodeURIComponent(venue.id)}`,
     ...(safeGoogleMapsUrl ? { googleMapsUrl: safeGoogleMapsUrl } : {}),
@@ -983,6 +998,7 @@ export function toVenueDetail(
 
   return {
     ...baseCompact,
+    ...(venue.booking_note ? { bookingNote: truncateSafe(venue.booking_note, 220) } : {}),
     tips: venue.tips || "",
     benchBreakdown: bench.breakdown,
     hoursSummary: hoursMeta.summary,
@@ -1231,6 +1247,8 @@ export function queryVenues(
     const compact = toCompactVenue(v, origin, customOrigin, now);
 
     if (params.openNow && !compact.openNow) continue;
+    if (params.bookable && compact.bookingMode === "walk_in") continue;
+    if (params.inAppBookable && !compact.inAppBookable) continue;
     if (params.tier && compact.benchTier !== params.tier) continue;
     if (params.grade && compact.benchGrade !== params.grade) continue;
     if (params.minScore !== undefined && compact.benchScore < params.minScore) {
@@ -2228,6 +2246,12 @@ export function getAtlasMeta(
     (v) => getSydneyOpenStatus(v, now).isOpenNow
   ).length;
   const dealsCount = dining.filter((v) => Boolean(v.deal)).length;
+  const bookableCount = dining.filter(
+    (v) => resolveVenueBooking(v).mode !== "walk_in"
+  ).length;
+  const inAppBookableCount = dining.filter(
+    (v) => resolveVenueBooking(v).mode === "embedded"
+  ).length;
 
   const cuisines = Array.from(new Set(dining.map((v) => v.cuisine))).sort();
   const neighborhoods = Array.from(
@@ -2254,6 +2278,8 @@ export function getAtlasMeta(
       totalDiningVenues: dining.length,
       openNowCount,
       dealsCount,
+      bookableCount,
+      inAppBookableCount,
       meetupsCount: meetups.length,
       ...(options?.publicListsCount !== undefined
         ? { publicListsCount: options.publicListsCount }
@@ -2270,6 +2296,7 @@ export function getAtlasMeta(
     endpoints: {
       site: SITE_BASE_URL,
       apiBase: `${SITE_BASE_URL}/api/v1`,
+      bookingSlots: `${SITE_BASE_URL}/api/v1/booking-slots`,
       lists: `${SITE_BASE_URL}/api/v1/lists`,
       itinerary: `${SITE_BASE_URL}/api/v1/itinerary`,
       mcpEndpoint: `${SITE_BASE_URL}/api/mcp`,
