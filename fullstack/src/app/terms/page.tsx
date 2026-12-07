@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import {
+  OFFICIAL_X_HANDLE,
+  OFFICIAL_X_URL,
+  OfficialXLink
+} from "@/components/OfficialXLink";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -34,6 +39,7 @@ export default function TermsOfServicePage() {
             <span className="text-ink font-semibold" aria-current="page">
               Terms
             </span>
+            <OfficialXLink variant="subtle" size="xs" />
           </nav>
         </header>
 
@@ -115,8 +121,17 @@ export default function TermsOfServicePage() {
                   className="font-medium text-accent-ink underline hover:text-accent"
                 >
                   GitHub repository
-                </a>
-                .
+                </a>{" "}
+                or reach out to{" "}
+                <a
+                  href={OFFICIAL_X_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-accent-ink underline hover:text-accent"
+                >
+                  {OFFICIAL_X_HANDLE}
+                </a>{" "}
+                on X.
               </p>
             </section>
           </div>

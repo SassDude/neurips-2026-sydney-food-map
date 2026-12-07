@@ -8144,3 +8144,82 @@ test("auth sign-in/sign-out transport, timeout/network errors, WebView storage f
   });
   assert.ok(throwingStorage && typeof throwingStorage.setItem === "function");
 });
+
+test("Official @wheresgoodfood X account links are safely wired across fullstack and static atlas", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repoDir = path.resolve(fullstackDir, "..");
+
+  const xLinkSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "OfficialXLink.tsx"),
+    "utf8"
+  );
+  assert.equal(xLinkSrc.trimStart().startsWith('"use client"'), false);
+  assert.equal(
+    xLinkSrc.includes('OFFICIAL_X_URL = "https://x.com/wheresgoodfood"'),
+    true
+  );
+  assert.equal(xLinkSrc.includes('target="_blank"'), true);
+  assert.equal(xLinkSrc.includes('rel="noopener noreferrer"'), true);
+
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  assert.equal(appSrc.includes('<OfficialXLink variant="header"'), true);
+  const heroXMatches = appSrc.match(/<OfficialXLink variant="ink" size="xs"/g) || [];
+  assert.ok(heroXMatches.length >= 2, "Expected OfficialXLink in both mobile and desktop hero");
+  assert.equal(appSrc.includes('<OfficialXLink variant="ink" size="sm"'), true);
+
+  for (const relPath of [
+    ["src", "components", "SocialTabs.tsx"],
+    ["src", "components", "FeedbackModal.tsx"],
+    ["src", "app", "privacy", "page.tsx"],
+    ["src", "app", "terms", "page.tsx"]
+  ]) {
+    const src = fs.readFileSync(path.join(fullstackDir, ...relPath), "utf8");
+    assert.equal(
+      src.includes("OfficialXLink"),
+      true,
+      `Expected OfficialXLink in ${relPath.join("/")}`
+    );
+  }
+
+  for (const relHtml of [
+    path.join("scripts", "atlas_template.html"),
+    "index.html"
+  ]) {
+    const html = fs.readFileSync(path.join(repoDir, relHtml), "utf8");
+    const pillAnchor =
+      '<a class="x-follow-pill" href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer"';
+    const sliceBetween = (startMarker, endMarker) => {
+      const start = html.indexOf(startMarker);
+      if (start < 0) return "";
+      const end = html.indexOf(endMarker, start + startMarker.length);
+      return end < 0 ? html.slice(start) : html.slice(start, end);
+    };
+    const topbarSlice = sliceBetween('<div class="city-switcher-slot">', '<div class="top-actions">');
+    assert.equal(
+      topbarSlice.includes(pillAnchor),
+      true,
+      `Expected @wheresgoodfood pill inside .city-switcher-slot in ${relHtml}`
+    );
+    const heroSlice = sliceBetween('<div class="hero-kicker-row">', '<h1 class="hero-title"');
+    assert.equal(
+      heroSlice.includes(pillAnchor),
+      true,
+      `Expected @wheresgoodfood pill inside .hero-kicker-row in ${relHtml}`
+    );
+    const curatorsSlice = sliceBetween('<div id="sub-curators"', 'id="curatorsGrid"');
+    assert.equal(
+      curatorsSlice.includes(pillAnchor),
+      true,
+      `Expected @wheresgoodfood pill inside #sub-curators in ${relHtml}`
+    );
+    const footerSlice = sliceBetween('<footer class="atlas-footer">', '</footer>');
+    assert.equal(
+      footerSlice.includes('href="https://x.com/wheresgoodfood" target="_blank" rel="noopener noreferrer"'),
+      true,
+      `Expected safe @wheresgoodfood link in footer of ${relHtml}`
+    );
+  }
+});

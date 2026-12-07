@@ -129,6 +129,7 @@ import {
   type FoodFinderQuery
 } from "@/lib/food-finder";
 import { BrandLogo } from "./BrandLogo";
+import { OfficialXLink } from "./OfficialXLink";
 import { BookingModal } from "./BookingModal";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { FeedbackModal, type FeedbackPrefill } from "./FeedbackModal";
@@ -5337,24 +5338,27 @@ export function SydneyTableApp({
                 );
               })}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setCityModalPrefill(null);
-                setCityModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 lg:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
-              title="Switch city or vote for the next city edition"
-            >
-              <span className="lg:hidden">
-                {activeCity === "melbourne" ? "MEL" : "SYD"} · More
-              </span>
-              <span className="hidden lg:inline">
-                {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
-                {activeSyncedLabel}
-              </span>
-              <span aria-hidden="true">▾</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <OfficialXLink variant="header" />
+              <button
+                type="button"
+                onClick={() => {
+                  setCityModalPrefill(null);
+                  setCityModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2.5 py-1 lg:py-0.5 font-mono text-[10.5px] font-semibold text-muted hover:border-ink hover:text-ink transition shrink-0"
+                title="Switch city or vote for the next city edition"
+              >
+                <span className="lg:hidden">
+                  {activeCity === "melbourne" ? "MEL" : "SYD"} · More
+                </span>
+                <span className="hidden lg:inline">
+                  {activeCity === "melbourne" ? "MEL" : "SYD"}//26 ·{" "}
+                  {activeSyncedLabel}
+                </span>
+                <span aria-hidden="true">▾</span>
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -5956,13 +5960,16 @@ export function SydneyTableApp({
                     </span>
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSubmitSpotOpen(true)}
-                  className="btn-press rounded-full border border-accent/35 bg-accent-soft px-2.5 py-1 text-[10.5px] font-semibold text-accent-ink"
-                >
-                  + Add Spot
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <OfficialXLink variant="ink" size="xs" />
+                  <button
+                    type="button"
+                    onClick={() => setSubmitSpotOpen(true)}
+                    className="btn-press rounded-full border border-accent/35 bg-accent-soft px-2.5 py-1 text-[10.5px] font-semibold text-accent-ink"
+                  >
+                    + Add Spot
+                  </button>
+                </div>
               </div>
               <h2 className="font-display text-lg font-bold tracking-[-0.025em] text-ink leading-tight">
                 {cfg.heroTitle}
@@ -6010,6 +6017,7 @@ export function SydneyTableApp({
                         <span className="w-2 h-2 rounded-full bg-matcha" />
                         {nonHqVenues.length} {cfg.name.toUpperCase()} SPOTS · VERIFIED {activeSyncedLabel.toUpperCase()}
                       </div>
+                      <OfficialXLink variant="ink" size="xs" />
                       <button
                         type="button"
                         onClick={requestGps}
@@ -7701,22 +7709,7 @@ export function SydneyTableApp({
                 : "Open-data Sydney dining atlas built for NeurIPS 2026 attendees around ICC Sydney."}
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-2 text-xs">
-              <a
-                href="https://x.com/wheresgoodfood"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-press inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-3.5 h-3.5"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </svg>
-                @wheresgoodfood
-              </a>
+              <OfficialXLink variant="ink" size="sm" />
               <span className="text-[11px] text-muted">
                 Tag @wheresgoodfood on X for nearby recs, CLI commands, group tables, table drops, or place requests
               </span>

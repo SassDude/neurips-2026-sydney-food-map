@@ -1,6 +1,7 @@
 # wheresgood.food — Sydney & Melbourne Food & Bars Atlas (NeurIPS 2026)
 
 > Token-compact, read-only Sydney + Melbourne restaurant, cafe, bar, deal, public list, itinerary, and NeurIPS 2026 meetup guide centered around ICC Sydney (`-33.8752, 151.1997`) and Melbourne CBD (`-37.8136, 144.9631`). All endpoints require zero API keys or authentication.
+> Official X (Twitter): `@wheresgoodfood` (https://x.com/wheresgoodfood)
 
 ## What This Provides
 - **180+ curated Sydney spots + 180+ Melbourne spots** compiled from local dining threads, Google Places open/closed status checks, and community additions.
