@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-06",
+  "last_updated": "2026-12-07",
   "venues": {
     "single-o": {
       "instagram_handle": "single_o",
@@ -3289,9 +3289,17 @@
       "instagram_handle": "bartottis",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
-      "hot_30d": false,
+      "hot_30d": true,
       "recent_30d_mentions": 1,
-      "tiktok_videos": [],
+      "tiktok_videos": [
+        {
+          "videoId": "7675979576580787478",
+          "url": "https://www.tiktok.com/@hollyfolkardsmith/video/7675979576580787478",
+          "embedUrl": "https://www.tiktok.com/embed/v2/7675979576580787478",
+          "author": "@hollyfolkardsmith",
+          "caption": "Part 2 | the 20 best restaurants in Sydney 🇦🇺🍽️ if you’re a foodie you have to save this -> 11. Totti’s, Bondi (I think this is their best location) @Merivale 12. The Butler, Potts Point 13. @tablemanners, Bronte 14. Fre"
+        }
+      ],
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [
@@ -6744,6 +6752,18 @@
           "url": "https://www.youtube.com/watch?v=_CbhTTSBb3Q",
           "embedUrl": "https://www.youtube-nocookie.com/embed/_CbhTTSBb3Q",
           "thumbnailUrl": "https://i.ytimg.com/vi/_CbhTTSBb3Q/hqdefault.jpg"
+        }
+      ]
+    },
+    "stitch-coffee": {
+      "hot_30d": true,
+      "tiktok_videos": [
+        {
+          "videoId": "7417997355699457298",
+          "url": "https://www.tiktok.com/@breakfastshirts/video/7417997355699457298",
+          "embedUrl": "https://www.tiktok.com/embed/v2/7417997355699457298",
+          "author": "@breakfastshirts",
+          "caption": "Stitch Coffee, sydney cbd. Thanks OMG!"
         }
       ]
     }
