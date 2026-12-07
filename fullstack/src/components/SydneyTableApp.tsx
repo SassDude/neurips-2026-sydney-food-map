@@ -2676,21 +2676,37 @@ export function SydneyTableApp({
 
     if (!persist) return;
 
-    const existingVenue =
-      venues.find((v) => v.id === venueId) ||
-      allMultiCityVenues.find((v) => v.id === venueId);
-    const existingTtIds = new Set(
-      (existingVenue?.tiktok_videos || []).map((x) => x.videoId)
+    const confirmedTtIds = new Set(
+      (convex?.liveVenueMedia ?? [])
+        .filter(
+          (rec) =>
+            rec.venueId === venueId && rec.mediaType === "tiktok_video"
+        )
+        .map((rec) => rec.externalId)
     );
-    const existingIgCodes = new Set(
-      (existingVenue?.instagram_reels || []).map((x) => x.shortcode)
+    const confirmedIgCodes = new Set(
+      (convex?.liveVenueMedia ?? [])
+        .filter(
+          (rec) =>
+            rec.venueId === venueId &&
+            (rec.mediaType === "instagram_reel" ||
+              rec.mediaType === "instagram_post")
+        )
+        .map((rec) => rec.externalId)
     );
-    const existingYtIds = new Set(
-      (existingVenue?.youtube_videos || []).map((x) => x.videoId)
+    const confirmedYtIds = new Set(
+      (convex?.liveVenueMedia ?? [])
+        .filter(
+          (rec) =>
+            rec.venueId === venueId && rec.mediaType === "youtube_video"
+        )
+        .map((rec) => rec.externalId)
     );
-    const deltaTt = incomingTt.filter((x) => !existingTtIds.has(x.videoId));
-    const deltaIg = incomingIg.filter((x) => !existingIgCodes.has(x.shortcode));
-    const deltaYt = incomingYt.filter((x) => !existingYtIds.has(x.videoId));
+    const deltaTt = incomingTt.filter((x) => !confirmedTtIds.has(x.videoId));
+    const deltaIg = incomingIg.filter(
+      (x) => !confirmedIgCodes.has(x.shortcode)
+    );
+    const deltaYt = incomingYt.filter((x) => !confirmedYtIds.has(x.videoId));
 
     setLocalVenueMedia((prev) => {
       const merged = mergeEntry(prev[key] || prev[venueId] || {});

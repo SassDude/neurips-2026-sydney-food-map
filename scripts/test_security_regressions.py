@@ -1287,6 +1287,45 @@ class SecurityRegressionTests(unittest.TestCase):
                 f"Workflow action must be pinned to 40-char commit SHA: {ref}",
             )
 
+    def test_thumbnail_canonicalization_port_safety_and_static_dedupe(self):
+        import sync_social_media
+
+        for fn in (build_site.safe_tiktok_thumbnail, sync_social_media.sanitize_tiktok_thumbnail):
+            # Rejects backslash spoofs, control chars, queries, fragments, non-default ports, and out-of-range ports
+            self.assertFalse(fn("https://evil.com\\.tiktokcdn.com/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/img.jpg?x=1"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/img.jpg#frag"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:443/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:8443/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:99999/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/\x00bad"))
+            self.assertEqual(
+                fn("  HTTPS://P16-Sign-SG.tiktokcdn.com/obj/img.jpg  "),
+                "https://p16-sign-sg.tiktokcdn.com/obj/img.jpg",
+            )
+
+        # parse_social_url must reject malformed/out-of-range ports cleanly without raising ValueError
+        self.assertIsNone(
+            sync_social_media.parse_social_url(
+                "https://www.tiktok.com:99999/@food/video/7456123456789012345"
+            )
+        )
+        self.assertIsNone(
+            sync_social_media.parse_social_url(
+                "https://evil.com\\.tiktok.com/@food/video/7456123456789012345"
+            )
+        )
+
+        # Static atlas template & rebuilt index.html include cross-list & cross-format deduplication
+        tpl_src = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        idx_src = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl_src, idx_src):
+            self.assertIn("function mediaIdentityKey(", doc)
+            self.assertIn("function collectVenueMedia(", doc)
+            self.assertIn("function upsertUserMedia(", doc)
+            self.assertIn("collectVenueMedia(v).totalVids", doc)
+
 
 if __name__ == "__main__":
     unittest.main()

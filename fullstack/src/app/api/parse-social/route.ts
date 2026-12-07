@@ -13,13 +13,13 @@ import {
   isAllowedGoogleMapsRedirectHost,
   isAllowedInstagramRedirectHost,
   isAllowedTikTokRedirectHost,
-  isAllowedTikTokThumbnailUrl,
   isSafeHttpUrl,
   parseDiningPlatformUrl,
   parseSharedMapsUrl,
   parseSupportedSocialPost,
   parseTikTokCollectionUrl,
   resolveTikTokSourceUrl,
+  sanitizeTikTokThumbnailUrl,
   type DiningPlatform,
   type SocialPlatform
 } from "@/lib/url-safety";
@@ -369,9 +369,7 @@ export async function POST(request: Request) {
               /^\d{10,24}$/.test(oembed.embed_product_id)
                 ? oembed.embed_product_id
                 : undefined;
-            const validThumb = isAllowedTikTokThumbnailUrl(oembed.thumbnail_url)
-              ? oembed.thumbnail_url
-              : undefined;
+            const validThumb = sanitizeTikTokThumbnailUrl(oembed.thumbnail_url);
             ttMeta = {
               caption:
                 typeof oembed.title === "string"
