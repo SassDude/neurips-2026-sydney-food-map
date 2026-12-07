@@ -85,6 +85,10 @@ import { prepareReviewPhoto } from "@/lib/image-upload";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
 import { downloadBookingIcs, resolveVenueBooking } from "@/lib/bookings";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
+import {
+  buildShortlistShareUrl,
+  parseShortlistShareParams
+} from "@/lib/shortlist-share";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import {
   planStorageOwnershipTransition,
@@ -900,6 +904,10 @@ export function SydneyTableApp({
   const [activeListVenueIds, setActiveListVenueIds] = useState<string[] | null>(
     null
   );
+  const [activeShortlistTitle, setActiveShortlistTitle] = useState<string | null>(
+    null
+  );
+  const [mobileHeroToolsOpen, setMobileHeroToolsOpen] = useState(false);
   const [activeListCustomPlaces, setActiveListCustomPlaces] = useState<
     ListCustomPlace[]
   >([]);
@@ -1465,8 +1473,11 @@ export function SydneyTableApp({
   }, [convex, sharedListId]);
 
   const allLists = useMemo(() => {
+    const liveIds = new Set(
+      (convex?.isLive ? convex.liveLists : []).map((l) => l.id)
+    );
     const rawCityLists: UserListItem[] = convex?.isLive
-      ? convex.liveLists
+      ? [...localLists.filter((l) => !liveIds.has(l.id)), ...convex.liveLists]
       : localLists;
     const base: UserListItem[] = [
       ...rawCityLists.filter((l) => (l.city ?? "sydney") === activeCity),
@@ -1512,7 +1523,11 @@ export function SydneyTableApp({
           : {})
       };
 
-      if (convex?.isLive && !l.id.startsWith("seed-")) {
+      if (
+        convex?.isLive &&
+        !l.id.startsWith("seed-") &&
+        !l.id.startsWith("list-")
+      ) {
         return {
           ...l,
           ...exportFields
@@ -1666,6 +1681,21 @@ export function SydneyTableApp({
             : window.location.pathname;
           window.history.replaceState(null, "", nextUrl);
         }
+      }
+      const validCityVenueIds = new Set(
+        datasetsByCity[resolvedCity].venues
+          .filter((v) => v.tier !== "hq")
+          .map((v) => v.id)
+      );
+      const parsedShortlist = parseShortlistShareParams(
+        window.location.search,
+        validCityVenueIds
+      );
+      if (parsedShortlist) {
+        setActiveListVenueIds(parsedShortlist.venueIds);
+        setActiveListCustomPlaces([]);
+        setActiveShortlistTitle(parsedShortlist.title);
+        setTab("timeline");
       }
       if (typeof Notification !== "undefined") {
         setNotifPermission(Notification.permission);
@@ -1977,6 +2007,7 @@ export function SydneyTableApp({
     setShowMicroPulse(false);
     setActiveListVenueIds(null);
     setActiveListCustomPlaces([]);
+    setActiveShortlistTitle(null);
     setSharedListId(null);
     setAutoWatchSharedList(false);
     setCollabModalListId(null);
@@ -2374,9 +2405,29 @@ export function SydneyTableApp({
   const handleShareList = useCallback(
     async (list: UserListItem) => {
       if (typeof window === "undefined") return;
-      const shareUrl = `${window.location.origin}/?list=${encodeURIComponent(list.id)}`;
-      const spotCount =
-        list.venueIds.length + (list.customPlaces?.length ?? 0);
+      const isLocalList = list.id.startsWith("list-");
+      if (isLocalList && list.venueIds.length === 0) {
+        pushToast(
+          "Add at least one Atlas spot to copy a share link, or sign in to publish custom spots."
+        );
+        return;
+      }
+      const shareUrl = isLocalList
+        ? buildShortlistShareUrl({
+            origin: window.location.origin,
+            city: list.city ?? activeCity,
+            venueIds: list.venueIds,
+            title: list.title
+          })
+        : `${window.location.origin}/?list=${encodeURIComponent(list.id)}`;
+      const spotCount = isLocalList
+        ? Math.min(list.venueIds.length, 30)
+        : list.venueIds.length + (list.customPlaces?.length ?? 0);
+      emitInteraction(
+        "list_export",
+        list.id,
+        isLocalList ? "shortlist_url" : "list_url"
+      );
       try {
         track("share_list_link", {
           listId: list.id,
@@ -2390,10 +2441,14 @@ export function SydneyTableApp({
         if (navigator.share) {
           await navigator.share({
             title: list.title,
-            text: `${list.title} — ${spotCount} curated Sydney dining spots`,
+            text: `${list.title} — ${spotCount} curated ${cfg.name} dining spots`,
             url: shareUrl
           });
-          pushToast("Shared list link");
+          pushToast(
+            isLocalList
+              ? "Shared shortlist link (no sign-in needed to view)"
+              : "Shared list link"
+          );
           return;
         }
       } catch (err) {
@@ -2403,13 +2458,91 @@ export function SydneyTableApp({
       }
       try {
         await navigator.clipboard.writeText(shareUrl);
-        pushToast("Copied shareable list link");
+        pushToast(
+          isLocalList
+            ? "Copied shareable shortlist link (no sign-in needed to view)"
+            : "Copied shareable list link"
+        );
       } catch {
         pushToast(`Share link: ${shareUrl}`);
       }
     },
-    [pushToast]
+    [activeCity, cfg.name, emitInteraction, pushToast]
   );
+
+  const handleShareSavedShortlist = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    const ids = Array.from(savedIds);
+    if (ids.length === 0) {
+      pushToast("Save a spot first to copy a shareable shortlist link.");
+      return;
+    }
+    const shareTitle = `${cfg.name} Shortlist`;
+    const shareUrl = buildShortlistShareUrl({
+      origin: window.location.origin,
+      city: activeCity,
+      venueIds: ids,
+      title: shareTitle
+    });
+    const spotCount = Math.min(ids.length, 30);
+    emitInteraction("list_export", "saved", "shortlist_url");
+    try {
+      track("share_list_link", {
+        listId: "saved-want-to-try",
+        isSeed: false,
+        spotCount
+      });
+    } catch {
+      // Ignore analytics errors
+    }
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: shareTitle,
+          text: `${shareTitle} — ${spotCount} saved ${cfg.name} dining spots`,
+          url: shareUrl
+        });
+        pushToast("Shared shortlist link (no sign-in needed to view)");
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      pushToast("Copied shareable shortlist link (no sign-in needed to view)");
+    } catch {
+      pushToast(`Share link: ${shareUrl}`);
+    }
+  }, [activeCity, cfg.name, emitInteraction, pushToast, savedIds]);
+
+  const handleSaveActiveShortlistToDevice = async () => {
+    const toSave = (activeListVenueIds ?? []).filter((id) => !savedIds.has(id));
+    if (toSave.length === 0) {
+      pushToast("All shortlist spots are already saved on this device");
+      return;
+    }
+    emitInteraction("save_toggle", "shortlist_batch", String(toSave.length));
+    if (convex?.isLive && convex.user) {
+      for (const vid of toSave) {
+        await convex.onToggleSave(vid);
+      }
+      pushToast(
+        `Saved ${toSave.length} spot${toSave.length === 1 ? "" : "s"} to your shortlist`
+      );
+      return;
+    }
+    const next = new Set(localSavedIds);
+    for (const vid of toSave) {
+      next.add(vid);
+    }
+    persistSaved(next);
+    pushToast(
+      `Saved ${toSave.length} spot${toSave.length === 1 ? "" : "s"} to your shortlist`
+    );
+  };
 
   const toggleSave = async (venueId: string) => {
     const venueName = venues.find((v) => v.id === venueId)?.name || "venue";
@@ -2783,12 +2916,7 @@ export function SydneyTableApp({
   }): Promise<boolean> => {
     const authorName = user?.displayName || `${cfg.name} Diner`;
     const authorHandle = user?.handle || "@diner";
-    if (convex?.isLive) {
-      if (!convex.user) {
-        setAuthOpen(true);
-        pushToast("Sign in to publish live to wheresgood.food");
-        return false;
-      }
+    if (convex?.isLive && convex.user) {
       try {
         await convex.onCreateList({
           city: activeCity,
@@ -2802,10 +2930,21 @@ export function SydneyTableApp({
           isPublic,
           collaborative
         });
+        emitInteraction(
+          "save_toggle",
+          title.slice(0, 40),
+          isPublic ? "live_public" : "live_private"
+        );
       } catch (err) {
         pushToast(err instanceof Error ? err.message : "Could not save list");
         return false;
       }
+    } else if (convex?.isLive && !convex.user && (isPublic || collaborative)) {
+      setAuthOpen(true);
+      pushToast(
+        "Sign in to publish live or collaborative lists — or switch to Private to save locally with no account."
+      );
+      return false;
     } else {
       const next: UserListItem = {
         id: `list-${Date.now()}`,
@@ -2817,11 +2956,13 @@ export function SydneyTableApp({
         venueIds,
         ...(customPlaces.length > 0 ? { customPlaces } : {}),
         ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
-        isPublic,
+        isPublic: convex?.isLive ? false : isPublic,
         isOwner: true,
         canEdit: true,
-        collaborative,
-        ...(collaborative ? { inviteCode: generateLocalInviteHex() } : {}),
+        collaborative: convex?.isLive ? false : collaborative,
+        ...(!convex?.isLive && collaborative
+          ? { inviteCode: generateLocalInviteHex() }
+          : {}),
         upvotes: 1,
         upvotedByMe: true,
         createdAt: Date.now(),
@@ -2830,6 +2971,13 @@ export function SydneyTableApp({
       const updated = [next, ...localLists];
       setLocalLists(updated);
       persistUserStorage("wg_lists", updated);
+      emitInteraction("save_toggle", next.id, "local_private");
+      if (convex?.isLive && !convex.user) {
+        pushToast(
+          `Saved "${title}" locally — copy a share link anytime without signing in`
+        );
+        return true;
+      }
     }
     pushToast(isPublic ? `Published "${title}"` : `Saved list "${title}"`);
     return true;
@@ -2837,7 +2985,7 @@ export function SydneyTableApp({
 
   const handleToggleVenueInList = async (listId: string, venueId: string) => {
     const venueName = venues.find((v) => v.id === venueId)?.name || "spot";
-    if (convex?.isLive) {
+    if (convex?.isLive && !listId.startsWith("list-")) {
       if (!convex.user) {
         setAuthOpen(true);
         pushToast("Sign in to edit your live lists");
@@ -4133,6 +4281,8 @@ export function SydneyTableApp({
   const selectNavTab = (nextTab: TabId) => {
     setActiveListVenueIds(null);
     setActiveListCustomPlaces([]);
+    setActiveShortlistTitle(null);
+    setActiveShortlistTitle(null);
     if (nextTab === "timeline") {
       setFilters((f) => ({ ...f, savedOnly: false }));
     }
@@ -4621,6 +4771,7 @@ export function SydneyTableApp({
             onClick={() => {
               setActiveListVenueIds(null);
               setActiveListCustomPlaces([]);
+              setActiveShortlistTitle(null);
               setFilters((f) => ({ ...f, cuisine: "All" }));
               selectNavTab("timeline");
             }}
@@ -4750,6 +4901,8 @@ export function SydneyTableApp({
               type="button"
               onClick={() => {
                 setActiveListVenueIds(null);
+                setActiveListCustomPlaces([]);
+                setActiveShortlistTitle(null);
                 setTab("lists");
               }}
               title="Places you've been, return picks, & conversion"
@@ -4810,6 +4963,7 @@ export function SydneyTableApp({
                   onClick={() => {
                     setActiveListVenueIds(null);
                     setActiveListCustomPlaces([]);
+                    setActiveShortlistTitle(null);
                     selectNavTab(item.id);
                   }}
                   className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
@@ -5093,23 +5247,37 @@ export function SydneyTableApp({
         {activeListVenueIds && (
           <div className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-accent-ink">
             <span>
-              Viewing custom list (
-              {activeListVenueIds.length + activeListCustomPlaces.length} spots
+              {activeShortlistTitle
+                ? `Shared shortlist: "${activeShortlistTitle}"`
+                : "Viewing custom list"}{" "}
+              ({activeListVenueIds.length + activeListCustomPlaces.length} spots
               {activeListCustomPlaces.length > activeListCustomVenues.length
                 ? ` · ${activeListCustomPlaces.length - activeListCustomVenues.length} without map pins`
                 : ""}
               )
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveListVenueIds(null);
-                setActiveListCustomPlaces([]);
-              }}
-              className="underline"
-            >
-              Show all spots
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {activeShortlistTitle && (
+                <button
+                  type="button"
+                  onClick={() => void handleSaveActiveShortlistToDevice()}
+                  className="btn-press rounded-full bg-matcha px-3 py-1 text-[11px] font-bold text-white hover:bg-matcha/90"
+                >
+                  Save All to My Device
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveListVenueIds(null);
+                  setActiveListCustomPlaces([]);
+                  setActiveShortlistTitle(null);
+                }}
+                className="underline"
+              >
+                Show all spots
+              </button>
+            </div>
           </div>
         )}
 
@@ -5178,7 +5346,120 @@ export function SydneyTableApp({
                 </div>
               );
             })()}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Mobile-First Compact Hero Bar (keeps top picks in first viewport) */}
+            <div className="md:hidden rounded-2xl border border-line bg-surface/90 p-3.5 shadow-card space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-subtle border border-line px-2.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                  <span className="w-1.5 h-1.5 rounded-full bg-matcha" />
+                  {openNowTotal} Open Now · {nonHqVenues.length} {cfg.name} Spots
+                </div>
+              </div>
+              <h2 className="font-display text-lg font-bold tracking-[-0.025em] text-ink leading-tight">
+                {cfg.heroTitle}
+              </h2>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => spinRoulette()}
+                  className={`btn-press rounded-full bg-accent px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-accent-hover transition-transform ${
+                    spinning ? "scale-[0.95]" : ""
+                  }`}
+                >
+                  Spin a Pick
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters((f) => ({ ...f, openNowOnly: !f.openNowOnly }))
+                  }
+                  aria-pressed={filters.openNowOnly}
+                  className={`btn-press rounded-full px-3 py-1.5 text-[11px] font-semibold border ${
+                    filters.openNowOnly
+                      ? "bg-matcha text-white border-matcha"
+                      : "bg-subtle text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  Open Now
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={mobileHeroToolsOpen}
+                  onClick={() => {
+                    const next = !mobileHeroToolsOpen;
+                    setMobileHeroToolsOpen(next);
+                    emitInteraction(
+                      "filter_use",
+                      "mobile_hero_tools",
+                      next ? "expand" : "collapse"
+                    );
+                  }}
+                  className="btn-press rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                >
+                  {mobileHeroToolsOpen
+                    ? "Hide Map & Roulette"
+                    : "Map & Roulette"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubmitSpotOpen(true)}
+                  className="btn-press rounded-full border border-accent/35 bg-accent-soft px-3 py-1.5 text-[11px] font-semibold text-accent-ink"
+                >
+                  + Add Spot
+                </button>
+              </div>
+              {roulettePick &&
+                !mobileHeroToolsOpen &&
+                (() => {
+                  const safeWalkHref = isSafeHttpUrl(
+                    roulettePick.urls.directions_from_here
+                  )
+                    ? roulettePick.urls.directions_from_here
+                    : undefined;
+                  return (
+                    <div className="rounded-xl border border-line bg-subtle p-2.5 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <strong className="block text-xs font-bold text-ink truncate">
+                          {roulettePick.name}
+                        </strong>
+                        <span className="block text-[11px] text-muted truncate">
+                          {roulettePick.neighborhood} · {roulettePick.walk_min}m from{" "}
+                          {cfg.hubShort}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVenueId(roulettePick.id)}
+                          className="btn-press rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white"
+                        >
+                          Inspect
+                        </button>
+                        {safeWalkHref && (
+                          <a
+                            href={safeWalkHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              void recordIntent(roulettePick.id, "directions")
+                            }
+                            className="btn-press rounded-full bg-accent-soft border border-accent/25 px-2.5 py-1 text-[11px] font-semibold text-accent-ink"
+                          >
+                            Walk
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+            </div>
+
+            <div
+              className={
+                mobileHeroToolsOpen
+                  ? "grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+                  : "hidden md:grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+              }
+            >
               <div className="lg:col-span-5 rounded-2xl border border-line bg-surface/85 backdrop-blur-md p-4 sm:p-5 shadow-card flex flex-col justify-between gap-3.5">
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 rounded-full bg-surface border border-line px-2.5 py-1 font-mono text-[10.5px] font-semibold text-ink">
@@ -5406,13 +5687,15 @@ export function SydneyTableApp({
             </div>
 
             {filters.cuisine === "All" && !filters.search && (
-              <FreshSydneyFeed
-                city={activeCity}
-                trends={convex?.liveTrendsByCity?.[activeCity] ?? []}
-                cronRuns={convex?.liveCronRuns ?? []}
-                venues={venues}
-                onOpenVenue={(v) => setSelectedVenueId(v.id)}
-              />
+              <div className="hidden md:block">
+                <FreshSydneyFeed
+                  city={activeCity}
+                  trends={convex?.liveTrendsByCity?.[activeCity] ?? []}
+                  cronRuns={convex?.liveCronRuns ?? []}
+                  venues={venues}
+                  onOpenVenue={(v) => setSelectedVenueId(v.id)}
+                />
+              </div>
             )}
 
             {/* Explore Segmented Switcher: For You | By Time of Day | A-Z Index */}
@@ -5505,6 +5788,7 @@ export function SydneyTableApp({
                           setActiveListVenueIds(
                             forYouRecommendations.map((r) => r.venue.id)
                           );
+                          setActiveShortlistTitle(null);
                           setTab("map");
                         }}
                         className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2 shrink-0"
@@ -5787,6 +6071,7 @@ export function SydneyTableApp({
                       onClick={() => {
                         setActiveListVenueIds(null);
                         setActiveListCustomPlaces([]);
+                        setActiveShortlistTitle(null);
                         setFilters({
                           search: "",
                           cuisine: "All",
@@ -5944,6 +6229,18 @@ export function SydneyTableApp({
                 ))}
               </div>
             )}
+
+            {filters.cuisine === "All" && !filters.search && (
+              <div className="md:hidden">
+                <FreshSydneyFeed
+                  city={activeCity}
+                  trends={convex?.liveTrendsByCity?.[activeCity] ?? []}
+                  cronRuns={convex?.liveCronRuns ?? []}
+                  venues={venues}
+                  onOpenVenue={(v) => setSelectedVenueId(v.id)}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -6059,6 +6356,46 @@ export function SydneyTableApp({
                   );
                   return false;
                 }
+              } else if (
+                convex?.isLive &&
+                !convex.user &&
+                (isPublic || collaborative)
+              ) {
+                setAuthOpen(true);
+                pushToast(
+                  "Sign in to publish publicly or collaborate — keep Private to save locally."
+                );
+                return false;
+              } else if (
+                convex?.isLive &&
+                convex.user &&
+                listId.startsWith("list-") &&
+                (isPublic || collaborative)
+              ) {
+                try {
+                  await convex.onCreateList({
+                    city: activeCity,
+                    title,
+                    description,
+                    authorName: user?.displayName || `${cfg.name} Diner`,
+                    authorHandle: user?.handle || "@diner",
+                    venueIds,
+                    ...(customPlaces.length > 0 ? { customPlaces } : {}),
+                    ...(attachedVideos.length > 0 ? { attachedVideos } : {}),
+                    isPublic,
+                    collaborative
+                  });
+                  const remaining = localLists.filter((item) => item.id !== listId);
+                  setLocalLists(remaining);
+                  persistUserStorage("wg_lists", remaining);
+                  pushToast(`Published "${title}" live`);
+                  return true;
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not publish list"
+                  );
+                  return false;
+                }
               } else {
                 const updated = localLists.map((item) =>
                   item.id === listId
@@ -6128,6 +6465,7 @@ export function SydneyTableApp({
             }}
             onTrackListExport={handleTrackListExport}
             onShareList={handleShareList}
+            onShareSavedShortlist={handleShareSavedShortlist}
             onAttachVenueYoutube={handleAttachVenueYoutube}
             onOpenVenue={(v) => {
               setSelectedCustomVenue(null);
@@ -6149,6 +6487,7 @@ export function SydneyTableApp({
               const listCustom = custom ?? [];
               setActiveListVenueIds(ids);
               setActiveListCustomPlaces(listCustom);
+              setActiveShortlistTitle(null);
               setActiveListAuthorName(user?.displayName || `${cfg.name} Diner`);
               setTab("map");
               const unpinned = listCustom.filter(
@@ -6164,9 +6503,11 @@ export function SydneyTableApp({
             }}
             onViewAllVisitedOnMap={(ids) => {
               setActiveListVenueIds(ids);
+              setActiveShortlistTitle(null);
               setTab("map");
             }}
             userDisplayName={user?.displayName || `${cfg.name} Diner`}
+            isAuthenticated={Boolean(user)}
           />
         )}
 

@@ -24,6 +24,13 @@ import {
   resetRateLimitBucketsForTests
 } from "../src/lib/rate-limit.ts";
 import { extractSharePayload } from "../src/lib/share-intent.ts";
+import {
+  buildShortlistShareUrl,
+  MAX_SHARED_SHORTLIST_SPOTS,
+  MAX_SHARED_SHORTLIST_TITLE,
+  parseShortlistShareParams,
+  sanitizeShortlistTitle
+} from "../src/lib/shortlist-share.ts";
 import { matchVenuesFromShare } from "../src/lib/venue-match.ts";
 import {
   extractTikTokAuthorHandle,
@@ -7379,4 +7386,77 @@ test("retention telemetry classifier, visit cohort gaps, referrer sanitizer, and
   );
   assert.match(venuesConvexSrc, /export const upsertSessionSummary = mutation\(/);
   assert.match(venuesConvexSrc, /getRetentionReport = internalQuery\([\s\S]*?\.take\(1000\)/);
+});
+
+test("shortlist-share.ts validates IDs/bounds, strips unsafe title chars, and ?spots= never mutates storage on GET", () => {
+  // 1. Sydney and Melbourne roundtrips + deduplication + 30-spot cap
+  const manyIds = Array.from({ length: 45 }, (_, idx) => `venue_${idx}`);
+  manyIds.splice(1, 0, "venue_0"); // duplicate should be dropped
+  const validSet = new Set(manyIds);
+
+  const sydneyUrl = buildShortlistShareUrl({
+    origin: "https://wheresgood.food/",
+    city: "sydney",
+    venueIds: manyIds,
+    title: "Late <script>alert(1)</script> Noodles\u0007"
+  });
+  const parsedSydUrl = new URL(sydneyUrl);
+  assert.equal(parsedSydUrl.pathname, "/");
+  const parsedSyd = parseShortlistShareParams(parsedSydUrl.search, validSet);
+  assert.ok(parsedSyd);
+  assert.equal(parsedSyd.venueIds.length, MAX_SHARED_SHORTLIST_SPOTS);
+  assert.equal(new Set(parsedSyd.venueIds).size, MAX_SHARED_SHORTLIST_SPOTS);
+  assert.doesNotMatch(parsedSyd.title, /[<>]/);
+  assert.ok(!/[\u0000-\u001f\u007f]/.test(parsedSyd.title));
+
+  const melbUrl = buildShortlistShareUrl({
+    origin: "https://wheresgood.food",
+    city: "melbourne",
+    venueIds: ["mel-1", "mel-2"],
+    title: "Melbourne Favorites"
+  });
+  const parsedMelbUrl = new URL(melbUrl);
+  assert.equal(parsedMelbUrl.pathname, "/melbourne");
+  const parsedMelb = parseShortlistShareParams(
+    parsedMelbUrl.search,
+    new Set(["mel-1", "mel-2"])
+  );
+  assert.deepEqual(parsedMelb, {
+    venueIds: ["mel-1", "mel-2"],
+    title: "Melbourne Favorites"
+  });
+
+  // 2. Reject unknown/injected IDs and clamp title length
+  const rejected = parseShortlistShareParams(
+    "?spots=__proto__,<script>,../etc/passwd,unknown_spot",
+    new Set(["safe-spot-1"])
+  );
+  assert.equal(rejected, null);
+
+  const partial = parseShortlistShareParams(
+    "?spots=../bad,safe-spot-1,unknown",
+    new Set(["safe-spot-1"])
+  );
+  assert.deepEqual(partial, {
+    venueIds: ["safe-spot-1"],
+    title: "Shared Shortlist"
+  });
+
+  const longTitle = sanitizeShortlistTitle("A".repeat(120));
+  assert.equal(longTitle.length, MAX_SHARED_SHORTLIST_TITLE);
+
+  // 3. Static verification: GET ?spots= hydration in SydneyTableApp.tsx only updates React view state
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const spotsBlockMatch = appSrc.match(
+    /const parsedShortlist = parseShortlistShareParams\([\s\S]{0,600}?\}\s*\n/
+  );
+  assert.ok(spotsBlockMatch, "Expected parseShortlistShareParams hydration block");
+  assert.equal(spotsBlockMatch[0].includes("persistSaved"), false);
+  assert.equal(spotsBlockMatch[0].includes("persistUserStorage"), false);
+  assert.equal(spotsBlockMatch[0].includes("onToggleSave"), false);
+  assert.equal(spotsBlockMatch[0].includes("localStorage"), false);
 });

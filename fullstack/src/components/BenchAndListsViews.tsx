@@ -382,6 +382,7 @@ export function ListsView({
   onUpvoteList,
   onTrackListExport,
   onShareList,
+  onShareSavedShortlist,
   onAttachVenueYoutube,
   onToggleSave,
   onToggleTried,
@@ -392,6 +393,7 @@ export function ListsView({
   onViewListOnMap,
   onViewAllVisitedOnMap,
   userDisplayName,
+  isAuthenticated = true,
   calendarEvents = [],
   onOpenCalendarSync,
   onOpenCollabList,
@@ -471,6 +473,7 @@ export function ListsView({
     spotCount: number
   ) => Promise<void> | void;
   onShareList?: (list: UserListItem) => void;
+  onShareSavedShortlist?: () => void;
   onAttachVenueYoutube?: (
     venueId: string,
     videos: VenueYouTubeVideo[]
@@ -487,6 +490,7 @@ export function ListsView({
   ) => void;
   onViewAllVisitedOnMap?: (venueIds: string[]) => void;
   userDisplayName: string;
+  isAuthenticated?: boolean;
   calendarEvents?: CalendarBusyEvent[];
   onOpenCalendarSync?: () => void;
   onOpenCollabList?: (list: UserListItem) => void;
@@ -933,7 +937,9 @@ export function ListsView({
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV.
+              {!isAuthenticated
+                ? "Local saves & private lists work with zero sign-up — sign in only to sync across devices."
+                : "Import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV."}
             </p>
           </div>
           <div className="space-y-1.5">
@@ -962,6 +968,15 @@ export function ListsView({
                 >
                   Export Saved
                 </button>
+                {onShareSavedShortlist && (
+                  <button
+                    type="button"
+                    onClick={onShareSavedShortlist}
+                    className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-semibold text-matcha-ink hover:border-matcha"
+                  >
+                    Share Link
+                  </button>
+                )}
               </div>
             )}
             <button
@@ -1087,6 +1102,7 @@ export function ListsView({
           userDisplayName={userDisplayName}
           mode={builderSession.mode}
           initialList={builderSession.list ?? null}
+          isAuthenticated={isAuthenticated}
           onCreateList={async (payload) => {
             if (
               builderSession.mode === "edit" &&
@@ -2101,13 +2117,16 @@ export function ListsView({
                       )}
                     </>
                   )}
-                  {onShareList && list.isPublic && (
+                  {onShareList &&
+                    (list.isPublic ||
+                      (list.id.startsWith("list-") &&
+                        list.venueIds.length > 0)) && (
                     <button
                       type="button"
                       onClick={() => onShareList(list)}
                       className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                     >
-                      Share
+                      {list.id.startsWith("list-") ? "Share Link" : "Share"}
                     </button>
                   )}
                   <button
