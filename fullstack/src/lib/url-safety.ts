@@ -13,13 +13,18 @@ const APPROVED_IMAGE_HOST_SUFFIXES = [
 ];
 
 const TIKTOK_THUMB_HOST_SUFFIXES = [
-  ".tiktokcdn.com",
-  ".tiktokcdn-us.com",
-  ".tiktokcdn-eu.com",
-  ".muscdn.com",
-  ".ibytedtos.com",
-  ".byteoversea.com"
+  "tiktokcdn.com",
+  "tiktokcdn-us.com",
+  "tiktokcdn-eu.com",
+  "tiktokcdn-in.com",
+  "tiktokv.com",
+  "muscdn.com",
+  "ibytedtos.com",
+  "byteoversea.com"
 ];
+
+const ASCII_THUMB_HOST_RE =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 export const MAX_SNAPSHOT_DATA_URL_LENGTH = 350_000;
 
@@ -192,20 +197,50 @@ export function isSafeEmbedUrl(raw: string | undefined | null): boolean {
   }
 }
 
-export function isAllowedTikTokThumbnailUrl(raw: string | undefined | null): boolean {
-  if (!raw) return false;
+export function sanitizeTikTokThumbnailUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 500) return false;
+  if (
+    !trimmed ||
+    trimmed.length > 500 ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u0020\u007f]/.test(trimmed)
+  ) {
+    return undefined;
+  }
   try {
     const u = new URL(trimmed);
-    if (u.protocol !== "https:" || u.username || u.password || u.port) {
-      return false;
+    if (
+      u.protocol !== "https:" ||
+      u.username ||
+      u.password ||
+      u.port ||
+      u.search ||
+      u.hash ||
+      u.pathname.length <= 1 ||
+      u.pathname.includes("\\")
+    ) {
+      return undefined;
     }
     const host = u.hostname.toLowerCase();
-    return TIKTOK_THUMB_HOST_SUFFIXES.some((sfx) => host.endsWith(sfx));
+    if (!ASCII_THUMB_HOST_RE.test(host)) return undefined;
+    if (
+      !TIKTOK_THUMB_HOST_SUFFIXES.some(
+        (sfx) => host === sfx || host.endsWith(`.${sfx}`)
+      )
+    ) {
+      return undefined;
+    }
+    return `https://${host}${u.pathname}`;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+export function isAllowedTikTokThumbnailUrl(raw: string | undefined | null): boolean {
+  return sanitizeTikTokThumbnailUrl(raw) !== undefined;
 }
 
 export type SocialPlatform = "tiktok" | "instagram" | "youtube" | "x";
@@ -448,6 +483,19 @@ export function parseSupportedSocialPost(raw: string): SupportedSocialPost | nul
         username,
         oembedTargetUrl: `https://www.tiktok.com/${userSeg}/video/${videoId}`,
         sourceUrl: `https://www.tiktok.com/${userSeg}/video/${videoId}`
+      };
+    }
+    const embedMatch = pathname.match(
+      /^\/(?:embed\/v2|player\/v1)\/(\d{10,24})\/?$/
+    );
+    if (embedMatch) {
+      const videoId = embedMatch[1];
+      return {
+        platform: "tiktok",
+        isShortLink: false,
+        videoId,
+        oembedTargetUrl: `https://www.tiktok.com/@tiktok/video/${videoId}`,
+        sourceUrl: `https://www.tiktok.com/@tiktok/video/${videoId}`
       };
     }
   }

@@ -38,6 +38,7 @@ import {
   sanitizeDishesClient
 } from "@/lib/visits";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
+import { blurActiveElement } from "@/lib/modal-lock";
 import {
   formatHourFloat,
   getCityClock,
@@ -65,6 +66,7 @@ import {
   StarIcon
 } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
+import { ModalShell } from "./ModalShell";
 
 const BUSY_HOURS_LABELS = [
   "6a", "7a", "8a", "9a", "10a", "11a", "12p", "1p", "2p",
@@ -147,6 +149,7 @@ interface VenueSheetProps {
     opts?: { dateTimeLocal?: string; guests?: number }
   ) => void;
   onSaveBooking?: (item: SavedBookingItem) => void;
+  onReportVenueFeedback?: (venue: Venue) => void;
 }
 
 export function VenueSheet({
@@ -183,7 +186,8 @@ export function VenueSheet({
   onHostMeetupAtVenue,
   savedBookings = [],
   onOpenBookingModal,
-  onSaveBooking
+  onSaveBooking,
+  onReportVenueFeedback
 }: VenueSheetProps) {
   const [socialUrl, setSocialUrl] = useState("");
   const [embedding, setEmbedding] = useState(false);
@@ -327,6 +331,7 @@ export function VenueSheet({
         if (lightboxPhoto) {
           setLightboxPhoto(null);
         } else {
+          blurActiveElement();
           onClose();
         }
       }
@@ -360,38 +365,65 @@ export function VenueSheet({
     fetch(
       `/api/venue-media?venueId=${encodeURIComponent(venue.id)}&name=${encodeURIComponent(venue.name)}&neighborhood=${encodeURIComponent(venue.neighborhood)}&city=${encodeURIComponent(venueCity)}${skipYoutubeParam}`
     )
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          d: {
-            videos?: VenueYouTubeVideo[];
-            tiktoks?: VenueTikTokVideo[];
-            instagramReels?: VenueInstagramReel[];
-            reels?: VenueInstagramReel[];
-          } | null
-        ) => {
-          if (cancelled || !d) return;
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const cacheControl = (
+          r.headers.get("cache-control") || ""
+        ).toLowerCase();
+        const data = (await r.json()) as {
+          videos?: VenueYouTubeVideo[];
+          tiktoks?: VenueTikTokVideo[];
+          instagramReels?: VenueInstagramReel[];
+          reels?: VenueInstagramReel[];
+          discoveryStatus?: {
+            youtube?: string;
+            tiktok?: string;
+            instagram?: string;
+          };
+        } | null;
+        if (!data) return null;
+        const statuses = [
+          data.discoveryStatus?.youtube,
+          data.discoveryStatus?.tiktok,
+          data.discoveryStatus?.instagram
+        ].filter((s): s is string => typeof s === "string");
+        const hasTransientStatus =
+          cacheControl.includes("no-store") ||
+          statuses.some(
+            (s) =>
+              s === "http_429" ||
+              s === "error" ||
+              s === "provider_error" ||
+              s === "rate_limited" ||
+              s.startsWith("http_")
+          );
+        return { data, hasTransientStatus };
+      })
+      .then((result) => {
+        if (cancelled || !result) return;
+        const { data: d, hasTransientStatus } = result;
+        if (!hasTransientStatus) {
           autoFetchedVenues.add(cacheKey);
-          const yt = Array.isArray(d.videos) ? d.videos : [];
-          const tt = Array.isArray(d.tiktoks) ? d.tiktoks : [];
-          const ig = Array.isArray(d.instagramReels)
-            ? d.instagramReels
-            : Array.isArray(d.reels)
-              ? d.reels
-              : [];
-          if (yt.length > 0 || tt.length > 0 || ig.length > 0) {
-            onAttachMedia(
-              venue.id,
-              {
-                ...(yt.length > 0 ? { youtube: yt } : {}),
-                ...(tt.length > 0 ? { tiktoks: tt } : {}),
-                ...(ig.length > 0 ? { reels: ig } : {})
-              },
-              { persist: false, targetCity: venueCity }
-            );
-          }
         }
-      )
+        const yt = Array.isArray(d.videos) ? d.videos : [];
+        const tt = Array.isArray(d.tiktoks) ? d.tiktoks : [];
+        const ig = Array.isArray(d.instagramReels)
+          ? d.instagramReels
+          : Array.isArray(d.reels)
+            ? d.reels
+            : [];
+        if (yt.length > 0 || tt.length > 0 || ig.length > 0) {
+          onAttachMedia(
+            venue.id,
+            {
+              ...(yt.length > 0 ? { youtube: yt } : {}),
+              ...(tt.length > 0 ? { tiktoks: tt } : {}),
+              ...(ig.length > 0 ? { reels: ig } : {})
+            },
+            { persist: false, targetCity: venueCity }
+          );
+        }
+      })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setAutoLoading(false);
@@ -1033,84 +1065,91 @@ export function VenueSheet({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-ink/45 backdrop-blur-[3px]"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={venue.name}
-    >
-      <div
-        ref={sheetRef}
-        className="relative w-full max-h-[92%] sm:max-h-full sm:h-full sm:max-w-xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-mist shadow-float border-t sm:border-t-0 sm:border-l border-line flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+    <>
+      <ModalShell
+        open
+        onClose={onClose}
+        ariaLabel={venue.name}
+        layer="sheet"
+        placement="drawer-right"
+        backdropClassName="bg-ink/45 sm:backdrop-blur-[3px]"
+        closeOnEscape={false}
       >
-        {/* Mobile rubber-band drag handle */}
-        <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          className="sm:hidden pt-2.5 pb-1 flex justify-center bg-mist/95 touch-none cursor-grab"
-        >
-          <div className="h-1 w-10 rounded-full bg-line-strong" />
-        </div>
+        {({ maxCardHeight, handleClose }) => (
+          <div
+            ref={sheetRef}
+            data-modal-scroll="true"
+            style={
+              maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+            }
+            className="relative z-10 w-full max-h-[92dvh] sm:max-h-full sm:h-full sm:max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-none bg-mist shadow-float border-t sm:border-t-0 sm:border-l border-line flex flex-col [-webkit-overflow-scrolling:touch]"
+          >
+            {/* Mobile rubber-band drag handle */}
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              className="sm:hidden pt-2.5 pb-1 flex justify-center bg-mist/95 touch-none cursor-grab"
+            >
+              <div className="h-1 w-10 rounded-full bg-line-strong" />
+            </div>
 
-        {/* Sticky Top Header */}
-        <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-mist/92 backdrop-blur-md px-4 sm:px-5 py-3"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <CuisineIcon
-              cuisine={venue.cuisine}
-              className="w-4 h-4 text-accent shrink-0"
-            />
-            <span className="truncate text-xs font-semibold text-muted">
-              {venue.cuisine} · {venue.neighborhood}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={xShareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Share on X"
-              className="btn-press inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            {/* Sticky Top Header */}
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-mist/92 backdrop-blur-md px-4 sm:px-5 py-3"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-3.5 h-3.5"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-              </svg>
-              <span className="hidden sm:inline">Post</span>
-            </a>
-            <button
-              type="button"
-              onClick={() => onToggleSave(venue.id)}
-              className={`btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
-                saved
-                  ? "bg-accent text-white border-accent"
-                  : "bg-surface text-ink border-line hover:border-ink"
-              }`}
-            >
-              <HeartIcon filled={saved} className="w-3.5 h-3.5" />
-              {saved ? "Saved" : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink"
-              aria-label="Close venue details"
-            >
-              ×
-            </button>
-          </div>
-        </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <CuisineIcon
+                  cuisine={venue.cuisine}
+                  className="w-4 h-4 text-accent shrink-0"
+                />
+                <span className="truncate text-xs font-semibold text-muted">
+                  {venue.cuisine} · {venue.neighborhood}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={xShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Share on X"
+                  className="btn-press inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-3.5 h-3.5"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                  <span className="hidden sm:inline">Post</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onToggleSave(venue.id)}
+                  className={`btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+                    saved
+                      ? "bg-accent text-white border-accent"
+                      : "bg-surface text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  <HeartIcon filled={saved} className="w-3.5 h-3.5" />
+                  {saved ? "Saved" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="inline-flex h-10 w-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink"
+                  aria-label="Close venue details"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
 
         <div className="p-4 sm:p-5 pb-24 sm:pb-8 space-y-3.5 flex-1">
           {/* Open / Closed Verification Banner */}
@@ -3491,6 +3530,16 @@ export function VenueSheet({
                 : `Host a NeurIPS Table Meetup at ${venue.name}`}
             </button>
           )}
+
+          {onReportVenueFeedback && (
+            <button
+              type="button"
+              onClick={() => onReportVenueFeedback(venue)}
+              className="btn-press w-full rounded-xl border border-line bg-subtle py-2.5 text-xs font-semibold text-muted hover:border-ink hover:text-ink"
+            >
+              Wrong hours, closed, or spot tip? Send feedback -&gt; PR
+            </button>
+          )}
         </div>
 
         {/* Sticky Mobile Bottom Action Bar */}
@@ -3528,43 +3577,45 @@ export function VenueSheet({
             {saved ? "Saved" : "Save Spot"}
           </button>
         </div>
-      </div>
-
-      {lightboxPhoto && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/85 p-4 backdrop-blur-sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            setLightboxPhoto(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Enlarged venue photo"
-        >
-          <div
-            className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-surface border border-line shadow-float"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxPhoto(null)}
-              aria-label="Close photo preview"
-              className="absolute right-3 top-3 z-10 h-9 w-9 rounded-full bg-ink/80 text-white font-bold flex items-center justify-center hover:bg-ink"
-            >
-              ×
-            </button>
-            <img
-              src={lightboxPhoto.url}
-              alt={lightboxPhoto.caption}
-              referrerPolicy="no-referrer"
-              className="max-h-[75vh] w-full object-contain bg-ink"
-            />
-            <div className="px-4 py-2.5 text-xs text-ink bg-surface border-t border-line">
-              {lightboxPhoto.caption}
-            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </ModalShell>
+
+      <ModalShell
+        open={Boolean(lightboxPhoto)}
+        onClose={() => setLightboxPhoto(null)}
+        ariaLabel="Enlarged venue photo"
+        backdropAriaLabel="Close photo preview"
+        layer="lightbox"
+        placement="center"
+        backdropClassName="bg-ink/85 sm:backdrop-blur-sm"
+        closeOnEscape={false}
+        adjustForKeyboard={false}
+      >
+        {({ handleClose }) =>
+          lightboxPhoto ? (
+            <div className="anim-modal-fade relative z-10 max-w-2xl w-full rounded-2xl overflow-hidden bg-surface border border-line shadow-float">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close photo preview"
+                className="absolute right-3 top-3 z-10 h-10 w-10 cursor-pointer touch-manipulation rounded-full bg-ink/80 text-white font-bold flex items-center justify-center hover:bg-ink"
+              >
+                ×
+              </button>
+              <img
+                src={lightboxPhoto.url}
+                alt={lightboxPhoto.caption}
+                referrerPolicy="no-referrer"
+                className="max-h-[75dvh] w-full object-contain bg-ink"
+              />
+              <div className="px-4 py-2.5 text-xs text-ink bg-surface border-t border-line">
+                {lightboxPhoto.caption}
+              </div>
+            </div>
+          ) : null
+        }
+      </ModalShell>
+    </>
   );
 }

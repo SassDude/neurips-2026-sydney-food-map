@@ -80,9 +80,19 @@ export default function PrivacyPolicyPage() {
                   dining windows; your calendar credentials are not stored.
                 </li>
                 <li>
-                  <strong>Aggregate web analytics:</strong> We use
+                  <strong>Aggregate web analytics &amp; retention telemetry:</strong> We use
                   privacy-friendly aggregate page-view analytics via Vercel Web
-                  Analytics.
+                  Analytics plus anonymous, zero-PII session retention and
+                  interaction counts (tabs, venue opens, dwell duration, scroll
+                  milestones, and drop-off categories with no user IDs or
+                  tracking cookies) to see what needs improvement.
+                </li>
+                <li>
+                  <strong>Feedback &amp; bug reports:</strong> When you submit the
+                  feedback form, your category, message, and app context (city,
+                  tab, viewport) are sanitized and filed as a public GitHub Pull
+                  Request for review. Optional private contact details stay
+                  strictly inside Convex and are never published to GitHub.
                 </li>
               </ul>
             </section>

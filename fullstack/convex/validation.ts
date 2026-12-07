@@ -240,7 +240,8 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "tobys-estate-chippendale",
   "vin-cenzos",
   "wine-bar-at-the-international",
-  "yok-yor-thai-food-factory"
+  "yok-yor-thai-food-factory",
+  "woodcut"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [
@@ -266,13 +267,18 @@ const APPROVED_SNAPSHOT_SUFFIXES = [
 ];
 
 const MEDIA_THUMB_SUFFIXES = [
-  ".tiktokcdn.com",
-  ".tiktokcdn-us.com",
-  ".tiktokcdn-eu.com",
-  ".muscdn.com",
-  ".ibytedtos.com",
-  ".byteoversea.com"
+  "tiktokcdn.com",
+  "tiktokcdn-us.com",
+  "tiktokcdn-eu.com",
+  "tiktokcdn-in.com",
+  "tiktokv.com",
+  "muscdn.com",
+  "ibytedtos.com",
+  "byteoversea.com"
 ];
+
+const ASCII_MEDIA_THUMB_HOST_RE =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 const MIN_MEETUP_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
 const MAX_MEETUP_MS = Date.UTC(2027, 11, 31, 23, 59, 59);
@@ -385,13 +391,40 @@ export function validateVenueMediaThumbnail(
 ): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 500) return undefined;
+  if (
+    !trimmed ||
+    trimmed.length > 500 ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u0020\u007f]/.test(trimmed)
+  ) {
+    return undefined;
+  }
   try {
     const u = new URL(trimmed);
-    if (u.protocol !== "https:" || u.username || u.password) return undefined;
+    if (
+      u.protocol !== "https:" ||
+      u.username ||
+      u.password ||
+      u.port ||
+      u.search ||
+      u.hash ||
+      u.pathname.length <= 1 ||
+      u.pathname.includes("\\")
+    ) {
+      return undefined;
+    }
     const host = u.hostname.toLowerCase();
-    if (host === "i.ytimg.com" || host === "upload.wikimedia.org") return trimmed;
-    if (MEDIA_THUMB_SUFFIXES.some((sfx) => host.endsWith(sfx))) return trimmed;
+    if (!ASCII_MEDIA_THUMB_HOST_RE.test(host)) return undefined;
+    if (host === "i.ytimg.com" || host === "upload.wikimedia.org") {
+      return `https://${host}${u.pathname}`;
+    }
+    if (
+      MEDIA_THUMB_SUFFIXES.some(
+        (sfx) => host === sfx || host.endsWith(`.${sfx}`)
+      )
+    ) {
+      return `https://${host}${u.pathname}`;
+    }
   } catch {
     return undefined;
   }
@@ -2497,4 +2530,239 @@ export function validateListCity(
   const cleaned = String(raw ?? "").trim().toLowerCase();
   if (cleaned === "melbourne" || cleaned === "melb") return "melbourne";
   return "sydney";
+}
+
+export const MAX_USER_BOOKINGS = 60;
+const MIN_BOOKING_MS = Date.UTC(2025, 0, 1, 0, 0, 0);
+const MAX_BOOKING_MS = Date.UTC(2028, 11, 31, 23, 59, 59);
+
+/**
+ * Parse a local `YYYY-MM-DDTHH:mm` booking timestamp in the venue's city timezone
+ * (`Australia/Sydney` or `Australia/Melbourne`) into UTC epoch milliseconds.
+ */
+export function parseCityLocalDateTimeMs(
+  dateTimeLocal: string,
+  city: "sydney" | "melbourne" = "sydney"
+): number {
+  const cleaned = String(dateTimeLocal ?? "").trim();
+  const match = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  if (!match) {
+    throw new Error("Booking dateTimeLocal must use YYYY-MM-DDTHH:mm format.");
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const verify = new Date(utcGuess);
+  if (
+    verify.getUTCFullYear() !== year ||
+    verify.getUTCMonth() !== month - 1 ||
+    verify.getUTCDate() !== day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    throw new Error("Invalid booking calendar date or time.");
+  }
+
+  const timeZone =
+    city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
+  let offsetMinutes = 11 * 60;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(utcGuess));
+    const getNum = (t: string) =>
+      Number(parts.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc)) {
+      offsetMinutes = Math.round((tzWallUtc - utcGuess) / 60_000);
+    }
+  } catch {
+    // Default AEDT (+11:00)
+  }
+
+  let resolvedMs = utcGuess - offsetMinutes * 60_000;
+  // Refine once across DST transitions
+  try {
+    const parts2 = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(resolvedMs));
+    const getNum = (t: string) =>
+      Number(parts2.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc2 = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc2)) {
+      const offsetMinutes2 = Math.round((tzWallUtc2 - resolvedMs) / 60_000);
+      resolvedMs = utcGuess - offsetMinutes2 * 60_000;
+    }
+  } catch {
+    // keep first pass
+  }
+
+  if (
+    !Number.isFinite(resolvedMs) ||
+    resolvedMs < MIN_BOOKING_MS ||
+    resolvedMs > MAX_BOOKING_MS
+  ) {
+    throw new Error("Booking timestamp is outside the supported 2025-2028 range.");
+  }
+  return resolvedMs;
+}
+
+export function validateBookingGuests(guests: number): number {
+  if (!Number.isInteger(guests) || guests < 1 || guests > 20) {
+    throw new Error("Booking guest count must be an integer between 1 and 20.");
+  }
+  return guests;
+}
+
+export function validateOptionalHttpsBookingUrl(
+  raw: string | undefined | null
+): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 500) {
+    throw new Error("Booking URL exceeds 500 character limit.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Booking URL must be a valid HTTPS URL.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error("Booking URL must be an HTTPS URL with no credentials.");
+  }
+  return parsed.toString();
+}
+
+export function selectDueBookingReminderWindow(
+  startsAtMs: number,
+  nowMs: number,
+  reminder2hSentAt?: number,
+  reminder30mSentAt?: number
+): "2h" | "30m" | null {
+  if (!Number.isFinite(startsAtMs) || !Number.isFinite(nowMs)) return null;
+  const msUntilStart = startsAtMs - nowMs;
+  if (msUntilStart >= -5 * 60_000 && msUntilStart <= 45 * 60_000) {
+    return reminder30mSentAt ? null : "30m";
+  }
+  if (msUntilStart > 45 * 60_000 && msUntilStart <= 135 * 60_000) {
+    return reminder2hSentAt ? null : "2h";
+  }
+  return null;
+}
+
+export const FEEDBACK_CATEGORIES = [
+  "bug",
+  "feature",
+  "wrong_info",
+  "missing_spot",
+  "ux"
+] as const;
+
+export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
+
+const FEEDBACK_CATEGORY_SET = new Set<string>(FEEDBACK_CATEGORIES);
+const FEEDBACK_KEY_RE = /^fb-\d{8}-[a-z0-9]{6,12}$/;
+const FEEDBACK_BRANCH_RE = /^feedback\/fb-\d{8}-[a-z0-9]{6,12}$/;
+const FEEDBACK_PR_URL_RE =
+  /^https:\/\/github\.com\/SassDude\/neurips-2026-sydney-food-map\/pull\/\d+$/;
+
+export function validateFeedbackCategory(raw: unknown): FeedbackCategory {
+  if (typeof raw !== "string" || !FEEDBACK_CATEGORY_SET.has(raw)) {
+    throw new ConvexError("Unsupported feedback category.");
+  }
+  return raw as FeedbackCategory;
+}
+
+export function validateFeedbackRating(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1 || raw > 5) {
+    throw new ConvexError("Feedback rating must be an integer between 1 and 5.");
+  }
+  return raw;
+}
+
+export function validateFeedbackKey(raw: unknown): string {
+  if (typeof raw !== "string" || !FEEDBACK_KEY_RE.test(raw.trim())) {
+    throw new ConvexError("Invalid feedback key.");
+  }
+  return raw.trim();
+}
+
+export function validateFeedbackBranchName(raw: unknown): string {
+  if (typeof raw !== "string" || !FEEDBACK_BRANCH_RE.test(raw.trim())) {
+    throw new ConvexError("Invalid feedback branch name.");
+  }
+  return raw.trim();
+}
+
+export function validateFeedbackPrUrl(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new ConvexError("Invalid feedback PR URL.");
+  }
+  const trimmed = raw.trim();
+  if (!FEEDBACK_PR_URL_RE.test(trimmed)) {
+    throw new ConvexError("Invalid feedback PR URL.");
+  }
+  return trimmed;
+}
+
+export function cleanFeedbackDetails(
+  raw: unknown,
+  maxLen = 2000,
+  minLen = 10
+): string {
+  const cleaned = String(raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .trim();
+  if (cleaned.length < minLen) {
+    throw new ConvexError(
+      `Feedback details must be at least ${minLen} characters.`
+    );
+  }
+  return cleaned.slice(0, maxLen);
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }

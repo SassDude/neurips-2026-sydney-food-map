@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_utc": "2026-12-07T00:20:53Z",
+  "updated_utc": "2026-12-07T10:40:28Z",
   "creators": {
     "melbourne:@broadsheet_melb": {
       "city": "melbourne",
@@ -295,7 +295,9 @@
       "announced_venue_ids": [
         "an-an-vietnamese-eatery",
         "guzman-y-gomez",
-        "pho-gia-hoi"
+        "pho-gia-hoi",
+        "woodcut",
+        "yo-chi"
       ],
       "last_announced_utc": null,
       "last_tweet_id": null,

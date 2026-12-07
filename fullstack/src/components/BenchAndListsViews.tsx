@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { CitySlug } from "@/lib/cities";
 import type {
   ListAttachedVideo,
@@ -30,6 +29,7 @@ import { isSafeHttpUrl, isSafeReviewPhotoUrl } from "@/lib/url-safety";
 import { CameraIcon, CuisineIcon, StarIcon } from "./CuisineIcon";
 import { ListBuilder } from "./ListBuilder";
 import { ListExportModal } from "./ListExportModal";
+import { ModalShell } from "./ModalShell";
 import { WatchListModal } from "./WatchListModal";
 
 export function BenchView({
@@ -382,6 +382,7 @@ export function ListsView({
   onUpvoteList,
   onTrackListExport,
   onShareList,
+  onShareSavedShortlist,
   onAttachVenueYoutube,
   onToggleSave,
   onToggleTried,
@@ -392,6 +393,7 @@ export function ListsView({
   onViewListOnMap,
   onViewAllVisitedOnMap,
   userDisplayName,
+  isAuthenticated = true,
   calendarEvents = [],
   onOpenCalendarSync,
   onOpenCollabList,
@@ -471,6 +473,7 @@ export function ListsView({
     spotCount: number
   ) => Promise<void> | void;
   onShareList?: (list: UserListItem) => void;
+  onShareSavedShortlist?: () => void;
   onAttachVenueYoutube?: (
     venueId: string,
     videos: VenueYouTubeVideo[]
@@ -487,6 +490,7 @@ export function ListsView({
   ) => void;
   onViewAllVisitedOnMap?: (venueIds: string[]) => void;
   userDisplayName: string;
+  isAuthenticated?: boolean;
   calendarEvents?: CalendarBusyEvent[];
   onOpenCalendarSync?: () => void;
   onOpenCollabList?: (list: UserListItem) => void;
@@ -933,7 +937,9 @@ export function ListsView({
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV.
+              {!isAuthenticated
+                ? "Local saves & private lists work with zero sign-up — sign in only to sync across devices."
+                : "Import from Google Maps, TikTok, Instagram, YouTube Shorts, or CSV."}
             </p>
           </div>
           <div className="space-y-1.5">
@@ -962,6 +968,15 @@ export function ListsView({
                 >
                   Export Saved
                 </button>
+                {onShareSavedShortlist && (
+                  <button
+                    type="button"
+                    onClick={onShareSavedShortlist}
+                    className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-semibold text-matcha-ink hover:border-matcha"
+                  >
+                    Share Link
+                  </button>
+                )}
               </div>
             )}
             <button
@@ -1087,6 +1102,7 @@ export function ListsView({
           userDisplayName={userDisplayName}
           mode={builderSession.mode}
           initialList={builderSession.list ?? null}
+          isAuthenticated={isAuthenticated}
           onCreateList={async (payload) => {
             if (
               builderSession.mode === "edit" &&
@@ -2101,13 +2117,16 @@ export function ListsView({
                       )}
                     </>
                   )}
-                  {onShareList && list.isPublic && (
+                  {onShareList &&
+                    (list.isPublic ||
+                      (list.id.startsWith("list-") &&
+                        list.venueIds.length > 0)) && (
                     <button
                       type="button"
                       onClick={() => onShareList(list)}
                       className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                     >
-                      Share
+                      {list.id.startsWith("list-") ? "Share Link" : "Share"}
                     </button>
                   )}
                   <button
@@ -2177,65 +2196,6 @@ export function CalendarSyncModal({
   const [icsUrl, setIcsUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const pointerDownOnBackdropRef = useRef(false);
-  const [vpBounds, setVpBounds] = useState<{ top: number; height: number } | null>(
-    null
-  );
-
-  useEffect(() => {
-    if (!open || typeof window === "undefined") {
-      setVpBounds(null);
-      return;
-    }
-
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-
-    const vp = window.visualViewport;
-    const syncViewport = () => {
-      if (!vp) {
-        setVpBounds(null);
-        return;
-      }
-      const keyboardOpen = vp.height < window.innerHeight - 80;
-      const viewportShifted = vp.offsetTop > 0;
-      if (!keyboardOpen && !viewportShifted) {
-        setVpBounds((prev) => (prev === null ? prev : null));
-        return;
-      }
-      const nextTop = Math.max(0, Math.round(vp.offsetTop));
-      const nextHeight = Math.max(200, Math.round(vp.height));
-      setVpBounds((prev) =>
-        prev && prev.top === nextTop && prev.height === nextHeight
-          ? prev
-          : { top: nextTop, height: nextHeight }
-      );
-    };
-
-    syncViewport();
-    if (vp) {
-      vp.addEventListener("resize", syncViewport);
-      vp.addEventListener("scroll", syncViewport);
-    }
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-      if (vp) {
-        vp.removeEventListener("resize", syncViewport);
-        vp.removeEventListener("scroll", syncViewport);
-      }
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
-  if (!open || typeof document === "undefined") return null;
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -2290,151 +2250,144 @@ export function CalendarSyncModal({
     );
   };
 
-  const modalNode = (
-    <div
-      style={
-        vpBounds
-          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
-          : undefined
-      }
-      className={`fixed ${vpBounds ? "" : "inset-0 "}z-[70] flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = pointerDownOnBackdropRef.current;
-        pointerDownOnBackdropRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sync Calendar"
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel="Sync Calendar"
+      layer="modal"
+      placement="center"
     >
-      <div
-        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-              Smart Availability Check
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Sync Your Calendar (.ics)
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink hover:bg-subtle active:scale-95"
-          >
-            ×
-          </button>
-        </div>
-
-        <p className="text-xs text-muted leading-relaxed">
-          Import your Google Calendar, Apple Calendar, Outlook, or NeurIPS `.ics` file/URL. Every Meetup and Booking slot automatically shows whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
-        </p>
-
-        <form onSubmit={handleUrlSync} className="space-y-2">
-          <label className="block text-xs font-semibold text-ink">
-            Paste Public / Secret .ics Calendar URL
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="url"
-              value={icsUrl}
-              onChange={(e) => setIcsUrl(e.target.value)}
-              placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-              className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white shrink-0"
-            >
-              {loading ? "..." : "Sync"}
-            </button>
-          </div>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="btn-press cursor-pointer rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
-            Upload .ics File
-            <input
-              type="file"
-              accept=".ics,text/calendar"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={addNeuripsPreset}
-            className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:border-matcha"
-          >
-            Load NeurIPS Daytime Schedule
-          </button>
-          {events.length > 0 && (
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+                Smart Availability Check
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+                Sync Your Calendar (.ics)
+              </h2>
+            </div>
             <button
               type="button"
-              onClick={() => {
-                onSetEvents([]);
-                setStatusMsg("Cleared synced calendar.");
-              }}
-              className="text-xs text-muted underline"
+              onClick={handleClose}
+              aria-label="Close"
+              className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
             >
-              Clear ({events.length})
+              ×
             </button>
-          )}
-        </div>
-
-        {statusMsg && (
-          <div className="rounded-xl bg-matcha-soft border border-matcha-border px-3 py-2 text-xs font-semibold text-matcha-ink">
-            {statusMsg}
           </div>
-        )}
 
-        {events.length > 0 && (
-          <div className="space-y-1.5 max-h-44 overflow-y-auto pt-1">
-            <div className="font-mono text-[10.5px] font-bold uppercase text-muted">
-              Synced Busy Blocks ({events.length})
-            </div>
-            {events.slice(0, 12).map((ev) => (
-              <div
-                key={ev.id}
-                className="rounded-lg bg-subtle border border-line px-3 py-1.5 text-xs flex justify-between gap-2"
-              >
-                <span className="font-semibold text-ink truncate">
-                  {ev.title}
-                </span>
-                <span className="font-mono text-[10px] text-muted shrink-0">
-                  {new Date(ev.startMs).toLocaleDateString("en-AU", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short"
-                  })}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="pt-1 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-press rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+            <p className="text-xs text-muted leading-relaxed">
+              Import your Google Calendar, Apple Calendar, Outlook, or NeurIPS `.ics` file/URL. Every Meetup and Booking slot automatically shows whether you are <strong>Free</strong> or have a <strong>Conflict</strong>.
+            </p>
 
-  return createPortal(modalNode, document.body);
+            <form onSubmit={handleUrlSync} className="space-y-2">
+              <label className="block text-xs font-semibold text-ink">
+                Paste Public / Secret .ics Calendar URL
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={icsUrl}
+                  onChange={(e) => setIcsUrl(e.target.value)}
+                  placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+                  className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-press cursor-pointer touch-manipulation rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white shrink-0"
+                >
+                  {loading ? "..." : "Sync"}
+                </button>
+              </div>
+            </form>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="btn-press cursor-pointer touch-manipulation rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
+                Upload .ics File
+                <input
+                  type="file"
+                  accept=".ics,text/calendar"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={addNeuripsPreset}
+                className="btn-press cursor-pointer touch-manipulation rounded-xl border border-matcha-border bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:border-matcha"
+              >
+                Load NeurIPS Daytime Schedule
+              </button>
+              {events.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetEvents([]);
+                    setStatusMsg("Cleared synced calendar.");
+                  }}
+                  className="cursor-pointer touch-manipulation text-xs text-muted underline"
+                >
+                  Clear ({events.length})
+                </button>
+              )}
+            </div>
+
+            {statusMsg && (
+              <div className="rounded-xl bg-matcha-soft border border-matcha-border px-3 py-2 text-xs font-semibold text-matcha-ink">
+                {statusMsg}
+              </div>
+            )}
+
+            {events.length > 0 && (
+              <div className="space-y-1.5 max-h-44 overflow-y-auto pt-1">
+                <div className="font-mono text-[10.5px] font-bold uppercase text-muted">
+                  Synced Busy Blocks ({events.length})
+                </div>
+                {events.slice(0, 12).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="rounded-lg bg-subtle border border-line px-3 py-1.5 text-xs flex justify-between gap-2"
+                  >
+                    <span className="font-semibold text-ink truncate">
+                      {ev.title}
+                    </span>
+                    <span className="font-mono text-[10px] text-muted shrink-0">
+                      {new Date(ev.startMs).toLocaleDateString("en-AU", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short"
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="btn-press min-h-[40px] cursor-pointer touch-manipulation rounded-xl border border-line bg-subtle px-4 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
+  );
 }

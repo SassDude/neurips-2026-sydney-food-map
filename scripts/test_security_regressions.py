@@ -1282,6 +1282,98 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertGreaterEqual(len(state["creators"]), 30)
         self.assertIsInstance(state.get("post_history"), list)
 
+    def test_booking_link_audit_script_and_weekly_workflow(self):
+        import check_booking_links
+
+        # SSRF & credential blocking
+        for unsafe_url in (
+            "http://example.com/book",
+            "https://localhost/book",
+            "https://127.0.0.1/book",
+            "https://169.254.169.254/latest/meta-data",
+            "https://10.0.0.1/internal",
+            "https://[::1]/book",
+            "https://[::ffff:127.0.0.1]/book",
+            "https://user:pass@sevenrooms.com/reservations/bistecca",
+            "javascript:alert(1)",
+        ):
+            self.assertFalse(
+                check_booking_links.is_safe_public_audit_url(unsafe_url),
+                f"Expected unsafe URL to be blocked: {unsafe_url}",
+            )
+        self.assertTrue(
+            check_booking_links.is_safe_public_audit_url(
+                "https://www.sevenrooms.com/reservations/xopp"
+            )
+        )
+
+        # Static audit must pass with 0 issues across expanded Sydney + Melbourne datasets
+        report = check_booking_links.run_audit(static_only=True)
+        self.assertEqual(report["summary"]["staticIssues"], 0, report["staticIssues"])
+
+        # Expanded coverage check (>= 65 embedded venues across Sydney + Melbourne)
+        total_embedded = 0
+        for _, dpath in check_booking_links.DATASETS:
+            venues = check_booking_links.load_venues(dpath)
+            total_embedded += sum(
+                1 for v in venues if v.get("booking_mode") == "embedded"
+            )
+        self.assertGreaterEqual(total_embedded, 65)
+
+        # Weekly audit workflow uses permissions: {}, persist-credentials: false, 40-char SHAs
+        wf_path = ROOT / ".github" / "workflows" / "booking-link-audit.yml"
+        self.assertTrue(wf_path.exists(), "Missing booking-link-audit.yml workflow")
+        wf_src = wf_path.read_text(encoding="utf-8")
+        self.assertRegex(wf_src, r"(?m)^permissions:\s*\{\}$")
+        self.assertIn("persist-credentials: false", wf_src)
+        uses_refs = re.findall(r"uses:\s*([^\s#]+)", wf_src)
+        self.assertGreaterEqual(len(uses_refs), 3)
+        for ref in uses_refs:
+            self.assertRegex(
+                ref,
+                r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$",
+                f"Workflow action must be pinned to 40-char commit SHA: {ref}",
+            )
+
+    def test_thumbnail_canonicalization_port_safety_and_static_dedupe(self):
+        import sync_social_media
+
+        for fn in (build_site.safe_tiktok_thumbnail, sync_social_media.sanitize_tiktok_thumbnail):
+            # Rejects backslash spoofs, control chars, queries, fragments, non-default ports, and out-of-range ports
+            self.assertFalse(fn("https://evil.com\\.tiktokcdn.com/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/img.jpg?x=1"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/img.jpg#frag"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:443/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:8443/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com:99999/img.jpg"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/"))
+            self.assertFalse(fn("https://p16-sign-sg.tiktokcdn.com/\x00bad"))
+            self.assertEqual(
+                fn("  HTTPS://P16-Sign-SG.tiktokcdn.com/obj/img.jpg  "),
+                "https://p16-sign-sg.tiktokcdn.com/obj/img.jpg",
+            )
+
+        # parse_social_url must reject malformed/out-of-range ports cleanly without raising ValueError
+        self.assertIsNone(
+            sync_social_media.parse_social_url(
+                "https://www.tiktok.com:99999/@food/video/7456123456789012345"
+            )
+        )
+        self.assertIsNone(
+            sync_social_media.parse_social_url(
+                "https://evil.com\\.tiktok.com/@food/video/7456123456789012345"
+            )
+        )
+
+        # Static atlas template & rebuilt index.html include cross-list & cross-format deduplication
+        tpl_src = (ROOT / "scripts" / "atlas_template.html").read_text(encoding="utf-8")
+        idx_src = (ROOT / "index.html").read_text(encoding="utf-8")
+        for doc in (tpl_src, idx_src):
+            self.assertIn("function mediaIdentityKey(", doc)
+            self.assertIn("function collectVenueMedia(", doc)
+            self.assertIn("function upsertUserMedia(", doc)
+            self.assertIn("collectVenueMedia(v).totalVids", doc)
+
 
 if __name__ == "__main__":
     unittest.main()

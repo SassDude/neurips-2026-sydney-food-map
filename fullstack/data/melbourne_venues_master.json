@@ -1,8 +1,8 @@
 {
   "title": "wheresgood.food Melbourne Food Atlas",
   "city": "melbourne",
-  "last_synced_utc": "2026-12-06T10:00:00Z",
-  "last_synced_label": "Dec 6, 2026",
+  "last_synced_utc": "2026-12-06T22:29:57Z",
+  "last_synced_label": "Dec 7, 2026",
   "thread_count": 48,
   "origin": {
     "name": "Flinders St Station / Melbourne CBD",
@@ -426,6 +426,10 @@
         {
           "handle": "@p0stman.pat",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@jasyan_",
+          "url": "https://www.tiktok.com/@jasyan_/video/7297049092021062919"
         }
       ],
       "creators": [
@@ -433,6 +437,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@jasyan_",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@jasyan_/video/7297049092021062919"
         }
       ],
       "sources": [
@@ -643,6 +652,10 @@
         {
           "handle": "@p0stman.pat",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@twilltastes",
+          "url": "https://www.tiktok.com/@twilltastes/video/7434721514773040401"
         }
       ],
       "creators": [
@@ -650,6 +663,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@twilltastes",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@twilltastes/video/7434721514773040401"
         }
       ],
       "sources": [
@@ -4031,7 +4049,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Bar%20Bambi%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJd5o3LLhD1moRqyrZNfl78F4"
+      "google_place_id": "ChIJd5o3LLhD1moRqyrZNfl78F4",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "barbambi",
+      "booking_url": "https://www.sevenrooms.com/reservations/barbambi",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/barbambi"
     },
     {
       "id": "street-taste-melbourne",
@@ -4076,6 +4100,10 @@
         {
           "handle": "@melbfoodieee",
           "url": "https://www.tiktok.com/@melbfoodieee/video/7454074482680974610"
+        },
+        {
+          "handle": "@streettastemelbourne",
+          "url": "https://www.tiktok.com/@streettastemelbourne/video/7489754412412357906"
         }
       ],
       "creators": [
@@ -4088,6 +4116,11 @@
           "handle": "@melbfoodieee",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@melbfoodieee/video/7454074482680974610"
+        },
+        {
+          "handle": "@streettastemelbourne",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@streettastemelbourne/video/7489754412412357906"
         }
       ],
       "match_terms": [
@@ -4235,7 +4268,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Myrtle%20Wine%20Bar%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJX36Kyv5D1moRDQ0CII3vxWM"
+      "google_place_id": "ChIJX36Kyv5D1moRDQ0CII3vxWM",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "myrtlewinebar",
+      "booking_url": "https://www.sevenrooms.com/reservations/myrtlewinebar",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/myrtlewinebar"
     },
     {
       "id": "claypots-barbarossa",
@@ -4409,6 +4448,10 @@
         {
           "handle": "@quinnieliman",
           "url": "https://www.tiktok.com/@quinnieliman/video/7414408227275787527"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7060682045940305154"
         }
       ],
       "creators": [
@@ -4421,6 +4464,11 @@
           "handle": "@quinnieliman",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@quinnieliman/video/7414408227275787527"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7060682045940305154"
         }
       ],
       "match_terms": [
@@ -4842,6 +4890,10 @@
         {
           "handle": "@eatswithclaire",
           "url": "https://www.tiktok.com/@eatswithclaire/video/7609609540807544072"
+        },
+        {
+          "handle": "@eat.withlexi",
+          "url": "https://www.tiktok.com/@eat.withlexi/video/7563909242281905426"
         }
       ],
       "creators": [
@@ -4854,6 +4906,11 @@
           "handle": "@eatswithclaire",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@eatswithclaire/video/7609609540807544072"
+        },
+        {
+          "handle": "@eat.withlexi",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@eat.withlexi/video/7563909242281905426"
         }
       ],
       "match_terms": [
@@ -5399,7 +5456,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Poodle%20Bar%20%26%20Bistro%20Fitzroy%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJGwHXBBpD1moRvGYMHlad_CU"
+      "google_place_id": "ChIJGwHXBBpD1moRvGYMHlad_CU",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "poodlebarbistro",
+      "booking_url": "https://www.sevenrooms.com/reservations/poodlebarbistro",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/poodlebarbistro"
     },
     {
       "id": "hareruya-pantry",
@@ -7022,7 +7085,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Hanoi%20Hannah%20Prahran%20Melbourne"
       },
       "city": "melbourne",
-      "google_place_id": "ChIJ_TBkij9p1moRRG6O94pmAKQ"
+      "google_place_id": "ChIJ_TBkij9p1moRRG6O94pmAKQ",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "hanoihannahprahran",
+      "booking_url": "https://www.sevenrooms.com/reservations/hanoihannahprahran",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/hanoihannahprahran"
     },
     {
       "id": "wild-life-bakery",
@@ -7177,6 +7246,10 @@
         {
           "handle": "@explorewithjake",
           "url": "https://www.tiktok.com/@explorewithjake/video/7594750721174686994"
+        },
+        {
+          "handle": "@miachamberlinn",
+          "url": "https://www.tiktok.com/@miachamberlinn/video/7674510523043450120"
         }
       ],
       "creators": [
@@ -7189,6 +7262,11 @@
           "handle": "@explorewithjake",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@explorewithjake/video/7594750721174686994"
+        },
+        {
+          "handle": "@miachamberlinn",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@miachamberlinn/video/7674510523043450120"
         }
       ],
       "match_terms": [
@@ -8121,6 +8199,14 @@
         {
           "handle": "@pvillya",
           "url": "https://www.tiktok.com/@pvillya/video/7585444129195461909"
+        },
+        {
+          "handle": "@girlaboutmelb",
+          "url": "https://www.tiktok.com/@girlaboutmelb/video/7631469517784222996"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7579097701011197195"
         }
       ],
       "creators": [
@@ -8133,6 +8219,16 @@
           "handle": "@pvillya",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@pvillya/video/7585444129195461909"
+        },
+        {
+          "handle": "@girlaboutmelb",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@girlaboutmelb/video/7631469517784222996"
+        },
+        {
+          "handle": "@broadsheet_au",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@broadsheet_au/video/7579097701011197195"
         }
       ],
       "match_terms": [
@@ -10014,6 +10110,10 @@
         {
           "handle": "@melbpigout",
           "url": "https://www.tiktok.com/@melbpigout/video/7651201912242752788"
+        },
+        {
+          "handle": "@banginsangas",
+          "url": "https://www.tiktok.com/@banginsangas/video/7604804921510087957"
         }
       ],
       "creators": [
@@ -10026,6 +10126,11 @@
           "handle": "@melbpigout",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@melbpigout/video/7651201912242752788"
+        },
+        {
+          "handle": "@banginsangas",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@banginsangas/video/7604804921510087957"
         }
       ],
       "match_terms": [
@@ -10783,6 +10888,10 @@
         {
           "handle": "@kimmyyliew",
           "url": "https://www.tiktok.com/@kimmyyliew/video/7599930850918026503"
+        },
+        {
+          "handle": "@bl4ckjon",
+          "url": "https://www.tiktok.com/@bl4ckjon/video/7658965775172062486"
         }
       ],
       "creators": [
@@ -10795,6 +10904,11 @@
           "handle": "@kimmyyliew",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@kimmyyliew/video/7599930850918026503"
+        },
+        {
+          "handle": "@bl4ckjon",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@bl4ckjon/video/7658965775172062486"
         }
       ],
       "match_terms": [
@@ -12320,6 +12434,10 @@
         {
           "handle": "@karam.eats",
           "url": "https://www.tiktok.com/@karam.eats/video/7670122389044235527"
+        },
+        {
+          "handle": "@tungthitsizzlingsteak",
+          "url": "https://www.tiktok.com/@tungthitsizzlingsteak/video/7638922660541418760"
         }
       ],
       "creators": [
@@ -12332,6 +12450,11 @@
           "handle": "@karam.eats",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@karam.eats/video/7670122389044235527"
+        },
+        {
+          "handle": "@tungthitsizzlingsteak",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@tungthitsizzlingsteak/video/7638922660541418760"
         }
       ],
       "match_terms": [

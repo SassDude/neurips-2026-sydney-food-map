@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { BrandLogo } from "./BrandLogo";
 import type { PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { formatAuthError, type AuthModalMode } from "@/lib/auth-errors";
+import { detectInAppBrowser } from "@/lib/feedback";
 import { NEURIPS_RESEARCH_TRACKS } from "@/lib/matching";
+import { blurActiveElement } from "@/lib/modal-lock";
 import { normalizeSocialLinks } from "@/lib/socials";
 import type { ShareIntentPayload } from "@/lib/share-intent";
 import type {
@@ -17,6 +18,7 @@ import type {
   VenueInstagramReel,
   VenueTikTokVideo
 } from "@/lib/types";
+import { ModalShell } from "./ModalShell";
 import { SocialLinksBadges } from "./SocialLinksBadges";
 import type { SubmitSpotPrefill } from "./SubmitSpotModal";
 import {
@@ -28,62 +30,6 @@ import {
   type ParsedSocialApiResponse,
   type ShareMediaEmbed
 } from "./ShareImportBlocks";
-
-function useModalViewportLock(open: boolean): { top: number; height: number } | null {
-  const [vpBounds, setVpBounds] = useState<{ top: number; height: number } | null>(
-    null
-  );
-
-  useEffect(() => {
-    if (!open || typeof window === "undefined") {
-      setVpBounds(null);
-      return;
-    }
-
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-
-    const vp = window.visualViewport;
-    const syncViewport = () => {
-      if (!vp) {
-        setVpBounds(null);
-        return;
-      }
-      const keyboardOpen = vp.height < window.innerHeight - 80;
-      const viewportShifted = vp.offsetTop > 0;
-      if (!keyboardOpen && !viewportShifted) {
-        setVpBounds((prev) => (prev === null ? prev : null));
-        return;
-      }
-      const nextTop = Math.max(0, Math.round(vp.offsetTop));
-      const nextHeight = Math.max(200, Math.round(vp.height));
-      setVpBounds((prev) =>
-        prev && prev.top === nextTop && prev.height === nextHeight
-          ? prev
-          : { top: nextTop, height: nextHeight }
-      );
-    };
-
-    syncViewport();
-    if (vp) {
-      vp.addEventListener("resize", syncViewport);
-      vp.addEventListener("scroll", syncViewport);
-    }
-
-    return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-      if (vp) {
-        vp.removeEventListener("resize", syncViewport);
-        vp.removeEventListener("scroll", syncViewport);
-      }
-    };
-  }, [open]);
-
-  return vpBounds;
-}
 
 function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
   const el = e.currentTarget;
@@ -166,11 +112,10 @@ export function AuthModal({
   const [loading, setLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const openEpochRef = useRef(0);
-  const pointerDownOnBackdropRef = useRef(false);
   const wasAnonymousWhileOpenRef = useRef(false);
-  const vpBounds = useModalViewportLock(open);
 
   const handleDismiss = useCallback(() => {
+    blurActiveElement();
     openEpochRef.current += 1;
     setLoading(false);
     onClose();
@@ -643,48 +588,44 @@ export function AuthModal({
           ? "Enter 8-Digit Reset Code"
           : "Sign In & Sync Live via Convex";
 
-  const modalNode = (
-    <div
-      style={
-        vpBounds
-          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
-          : undefined
-      }
-      className={`fixed ${vpBounds ? "" : "inset-0 "}z-50 flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = pointerDownOnBackdropRef.current;
-        pointerDownOnBackdropRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget && !loading) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Account sign in"
+  return (
+    <ModalShell
+      open={open}
+      onClose={handleDismiss}
+      ariaLabel="Account sign in"
+      layer="auth"
+      placement="center"
+      dismissDisabled={loading}
+      closeOnEscape={false}
     >
-      <div
-        className="anim-modal-fade my-auto w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <BrandLogo size="sm" />
-            <h2 className="font-display text-lg font-bold text-ink mt-1">
-              {headingText}
-            </h2>
+      {({ maxCardHeight }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <BrandLogo size="sm" />
+              <h2 className="font-display text-lg font-bold text-ink mt-1">
+                {headingText}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              aria-label="Close"
+              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="Close"
-            className="h-8 w-8 shrink-0 rounded-full border border-line text-ink hover:bg-subtle"
+
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
-            ×
-          </button>
-        </div>
 
         <div
           className={`rounded-xl px-3 py-2 text-[11px] font-semibold border ${
@@ -808,6 +749,12 @@ export function AuthModal({
                   >
                     <span>Continue with Google</span>
                   </button>
+                  {typeof window !== "undefined" &&
+                    detectInAppBrowser(window.navigator.userAgent || "") !== "none" && (
+                      <p className="rounded-lg border border-honey-border bg-honey-soft px-2.5 py-1.5 text-[11px] font-medium text-honey-ink">
+                        In-app browsers (X/Instagram) block Google Sign-In — use Email below or open in Safari/Chrome.
+                      </p>
+                    )}
                   <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted">
                     <span className="h-px flex-1 bg-line" />
                     <span>or email</span>
@@ -1139,13 +1086,11 @@ export function AuthModal({
             </form>
           </div>
         )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
-
-  return typeof document !== "undefined"
-    ? createPortal(modalNode, document.body)
-    : modalNode;
 }
 
 export function SocialImportModal({
@@ -1201,17 +1146,6 @@ export function SocialImportModal({
     meta: { sourceLink?: string; note?: string };
   } | null>(null);
   const lastAutoParsedRef = useRef<ShareIntentPayload | null>(null);
-  const pointerDownOnBackdropRef = useRef(false);
-  const vpBounds = useModalViewportLock(open);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !loading) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, loading, onClose]);
 
   useEffect(() => {
     if (open) return;
@@ -1385,51 +1319,46 @@ export function SocialImportModal({
     }
   };
 
-  const modalNode = (
-    <div
-      style={
-        vpBounds
-          ? { top: vpBounds.top, left: 0, right: 0, height: vpBounds.height }
-          : undefined
-      }
-      className={`fixed ${vpBounds ? "" : "inset-0 "}z-50 flex justify-center overflow-y-auto overscroll-contain bg-ink/55 sm:bg-ink/45 p-4 sm:backdrop-blur-[3px]`}
-      onPointerDown={(e) => {
-        pointerDownOnBackdropRef.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        const startedOnBackdrop = pointerDownOnBackdropRef.current;
-        pointerDownOnBackdropRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget && !loading) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sync TikTok, Instagram Reel, or YouTube Short"
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel="Sync TikTok, Instagram Reel, or YouTube Short"
+      layer="modal"
+      placement="center"
+      dismissDisabled={loading}
     >
-      <div
-        className="anim-modal-fade my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-float space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
-              Rodeo / Corner Style Import
-            </span>
-            <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-              Drop a Reel, TikTok, X, YouTube Short or Maps Pin
-            </h2>
+      {({ maxCardHeight, handleClose }) => (
+        <div
+          style={
+            maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+          }
+          className="anim-modal-fade relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
+                Rodeo / Corner Style Import
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+                Drop a Reel, TikTok, X, YouTube Short or Maps Pin
+              </h2>
+            </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleClose}
+              aria-label="Close"
+              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95 disabled:opacity-50"
+            >
+              ×
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onClose}
-            aria-label="Close"
-            className="h-8 w-8 shrink-0 rounded-full border border-line text-ink hover:bg-subtle disabled:opacity-50"
+
+          <div
+            data-modal-scroll="true"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
-            ×
-          </button>
-        </div>
 
         <p className="text-xs text-muted leading-relaxed">
           Paste any TikTok, Instagram Reel, YouTube Short, X post, Google/Apple Maps link, Yelp, OpenTable, Zomato, Resy, TripAdvisor, or Foursquare URL. Our server resolves metadata, matches or geocodes the {cfg.name} venue, saves it to your profile, and embeds video when supported.
@@ -1651,11 +1580,9 @@ export function SocialImportModal({
         )}
 
         <PhoneDirectShareCard compact />
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ModalShell>
   );
-
-  return typeof document !== "undefined"
-    ? createPortal(modalNode, document.body)
-    : modalNode;
 }

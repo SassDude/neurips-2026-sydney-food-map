@@ -726,6 +726,7 @@ export interface FilterState {
   minRecs: number;
   hot30dOnly: boolean;
   dealsOnly: boolean;
+  tablesTonightOnly: boolean;
   openOnly: boolean;
   openNowOnly: boolean;
   savedOnly: boolean;

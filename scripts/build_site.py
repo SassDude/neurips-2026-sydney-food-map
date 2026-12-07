@@ -46,9 +46,13 @@ TIKTOK_THUMB_HOST_SUFFIXES = (
     "tiktokcdn-eu.com",
     "tiktokcdn-in.com",
     "tiktokv.com",
-    "byteoversea.com",
-    "ibytedtos.com",
     "muscdn.com",
+    "ibytedtos.com",
+    "byteoversea.com",
+)
+ASCII_HOST_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$",
+    re.ASCII,
 )
 X_STATUS_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/status/([0-9]{1,20})/?$", re.ASCII)
 X_PROFILE_PATH_RE = re.compile(r"^/([A-Za-z0-9_]{1,15})/?$", re.ASCII)
@@ -306,29 +310,40 @@ def safe_inline_json(obj) -> str:
 
 
 def safe_tiktok_thumbnail(raw_url: str | None) -> str:
-    """Allow only clean https TikTok CDN thumbnail URLs without credentials or ports."""
+    """Allow only clean https TikTok CDN thumbnail URLs without creds, ports, queries, or fragments."""
     if not raw_url or not isinstance(raw_url, str):
         return ""
     cleaned = raw_url.strip()
-    if not cleaned or len(cleaned) > 500:
+    if (
+        not cleaned
+        or len(cleaned) > 500
+        or "\\" in cleaned
+        or any(ord(c) <= 32 or ord(c) == 127 for c in cleaned)
+    ):
         return ""
     try:
-        parsed = urllib.parse.urlparse(cleaned)
+        parsed = urllib.parse.urlsplit(cleaned)
+        port = parsed.port
         host = (parsed.hostname or "").lower()
         if (
             parsed.scheme != "https"
             or parsed.username
             or parsed.password
-            or parsed.port
-            or not host
+            or port is not None
+            or parsed.query
+            or parsed.fragment
+            or "@" in (parsed.netloc or "")
+            or not ASCII_HOST_RE.fullmatch(host)
+            or not parsed.path.startswith("/")
+            or len(parsed.path) <= 1
         ):
             return ""
         if any(
             host == suffix or host.endswith("." + suffix)
             for suffix in TIKTOK_THUMB_HOST_SUFFIXES
         ):
-            return cleaned
-    except Exception:
+            return urllib.parse.urlunsplit(("https", host, parsed.path, "", ""))
+    except ValueError:
         return ""
     return ""
 

@@ -670,12 +670,113 @@ export default defineSchema({
       v.literal("booking_click"),
       v.literal("share_near_me"),
       v.literal("venue_open"),
-      v.literal("integration_click")
+      v.literal("integration_click"),
+      v.literal("session_start"),
+      v.literal("tab_switch"),
+      v.literal("filter_use"),
+      v.literal("directions_click"),
+      v.literal("save_toggle"),
+      v.literal("roulette_spin"),
+      v.literal("auth_open"),
+      v.literal("list_export"),
+      v.literal("watch_play"),
+      v.literal("feedback_open"),
+      v.literal("feedback_submit"),
+      v.literal("city_switch"),
+      v.literal("inapp_open_external")
     ),
     targetId: v.string(),
     label: v.string(),
+    city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
     createdAt: v.number()
-  }).index("by_type_created", ["eventType", "createdAt"]),
+  })
+    .index("by_type_created", ["eventType", "createdAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // User feedback & bug reports queued or auto-filed as GitHub PRs
+  userFeedback: defineTable({
+    feedbackKey: v.string(),
+    category: v.union(
+      v.literal("bug"),
+      v.literal("feature"),
+      v.literal("wrong_info"),
+      v.literal("missing_spot"),
+      v.literal("ux")
+    ),
+    rating: v.optional(v.number()),
+    title: v.string(),
+    details: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    activeTab: v.optional(v.string()),
+    pagePath: v.optional(v.string()),
+    venueId: v.optional(v.string()),
+    venueName: v.optional(v.string()),
+    viewport: v.optional(v.union(v.literal("mobile"), v.literal("desktop"))),
+    inAppBrowser: v.optional(v.string()),
+    userId: v.optional(v.id("users")),
+    authorHandle: v.optional(v.string()),
+    privateContact: v.optional(v.string()),
+    attachTokenHash: v.optional(v.string()),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("pr_opened"),
+      v.literal("triaged"),
+      v.literal("resolved")
+    ),
+    prNumber: v.optional(v.number()),
+    prUrl: v.optional(v.string()),
+    branchName: v.optional(v.string()),
+    notifiedAt: v.optional(v.number()),
+    createdAt: v.number()
+  })
+    .index("by_createdAt", ["createdAt"])
+    .index("by_status_createdAt", ["status", "createdAt"])
+    .index("by_feedbackKey", ["feedbackKey"]),
+
+  // Zero-PII session drop-off & D0/D1/D7 retention summary (sent via /api/telemetry sendBeacon)
+  sessionSummaries: defineTable({
+    visitId: v.string(),
+    cohortDay: v.string(),
+    visitDay: v.string(),
+    daysSinceFirst: v.number(),
+    visitNumber: v.number(),
+    returnGapBucket: v.union(
+      v.literal("first"),
+      v.literal("<1h"),
+      v.literal("1-6h"),
+      v.literal("6-24h"),
+      v.literal("1-3d"),
+      v.literal("3d+")
+    ),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    entryReferrer: v.string(),
+    inAppBrowser: v.string(),
+    viewport: v.union(v.literal("mobile"), v.literal("desktop")),
+    dwellSec: v.number(),
+    maxScrollPct: v.number(),
+    firstActionSec: v.optional(v.number()),
+    actionsCount: v.number(),
+    tabsVisited: v.array(v.string()),
+    venuesOpenedCount: v.number(),
+    zeroResultHits: v.number(),
+    authOpened: v.boolean(),
+    authCompleted: v.boolean(),
+    exitOutcome: v.union(
+      v.literal("happy_outbound"),
+      v.literal("engaged_saved"),
+      v.literal("auth_abandoned"),
+      v.literal("zero_results_exit"),
+      v.literal("browsed_no_action"),
+      v.literal("quick_exit"),
+      v.literal("instant_bounce")
+    ),
+    lastAction: v.string(),
+    updatedAt: v.number(),
+    createdAt: v.number()
+  })
+    .index("by_visitId", ["visitId"])
+    .index("by_createdAt", ["createdAt"])
+    .index("by_cohortDay", ["cohortDay", "daysSinceFirst"]),
 
   // Daily Google Places open-status & review refresh audit log
   cronLogs: defineTable({
@@ -695,6 +796,29 @@ export default defineSchema({
   })
     .index("by_bucketKey", ["bucketKey"])
     .index("by_updatedAt", ["updatedAt"]),
+
+  // Saved reservations synced per signed-in user for cross-device access & push reminders
+  userBookings: defineTable({
+    userId: v.id("users"),
+    bookingKey: v.string(),
+    venueId: v.string(),
+    venueName: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    neighborhood: v.string(),
+    dateTimeLocal: v.string(),
+    startsAtMs: v.number(),
+    guests: v.number(),
+    provider: v.optional(v.string()),
+    bookingUrl: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    reminder2hSentAt: v.optional(v.number()),
+    reminder30mSentAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  })
+    .index("by_userId", ["userId"])
+    .index("by_user_key", ["userId", "bookingKey"])
+    .index("by_startsAtMs", ["startsAtMs"]),
 
   // Opt-in PWA Web Push subscriptions for lock-screen table reminders & chat alerts
   pushSubscriptions: defineTable({

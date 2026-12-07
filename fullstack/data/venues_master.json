@@ -1,8 +1,8 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-06T16:35:33Z",
+  "last_synced_utc": "2026-12-07T07:25:00Z",
   "last_synced_label": "Dec 7, 2026",
-  "thread_count": 55,
+  "thread_count": 56,
   "seen_tweet_ids": [
     "2123216545069563973",
     "2124685139066118554",
@@ -1217,6 +1217,82 @@
       "google_place_id": "ChIJN52xUOyvEmsRs3KAeEx_g9I"
     },
     {
+      "id": "yo-chi",
+      "canonical_name": "Yo-Chi",
+      "name": "Yo-Chi",
+      "rank": null,
+      "tier": "multi",
+      "citations": 4,
+      "category": "Desserts & Pastries",
+      "neighborhood": "Multiple locations",
+      "address": "614 George St, Sydney NSW 2000",
+      "lat": -33.8754,
+      "lng": 151.206585,
+      "dist_km": 0.64,
+      "walk_min": 10,
+      "transit_label": "10m walk from ICC",
+      "tips": "Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).",
+      "handles": [
+        {
+          "handle": "@raealisa",
+          "url": "https://x.com/raealisa/status/2127506397097263554"
+        },
+        {
+          "handle": "@Joannaayou",
+          "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@blackbirdvc",
+          "url": "https://x.com/blackbirdvc/status/2125857933292662878"
+        },
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=Yo-Chi",
+        "tiktok_search": "https://www.tiktok.com/search?q=Yo-Chi%20Sydney",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Yo-Chi%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU"
+      },
+      "match_terms": [
+        "Yo-Chi",
+        "yochi"
+      ],
+      "cuisine": "Gelato & Desserts",
+      "sources": [
+        "x"
+      ],
+      "creators": [
+        {
+          "handle": "@raealisa",
+          "platform": "x",
+          "url": "https://x.com/raealisa/status/2127506397097263554"
+        },
+        {
+          "handle": "@Joannaayou",
+          "platform": "x",
+          "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@blackbirdvc",
+          "platform": "x",
+          "url": "https://x.com/blackbirdvc/status/2125857933292662878"
+        },
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "city": "sydney",
+      "google_place_id": "ChIJ51F1c2uvEmsRWmTCVBrdwbU"
+    },
+    {
       "id": "artificer",
       "canonical_name": "Artificer",
       "name": "Artificer",
@@ -1462,73 +1538,6 @@
       "booking_mode": "walk_in",
       "booking_provider": null,
       "booking_url": null
-    },
-    {
-      "id": "yo-chi",
-      "canonical_name": "Yo-Chi",
-      "name": "Yo-Chi",
-      "rank": null,
-      "tier": "multi",
-      "citations": 3,
-      "category": "Desserts & Pastries",
-      "neighborhood": "Multiple locations",
-      "address": "614 George St, Sydney NSW 2000",
-      "lat": -33.8754,
-      "lng": 151.206585,
-      "dist_km": 0.64,
-      "walk_min": 10,
-      "transit_label": "10m walk from ICC",
-      "tips": "Hugely popular Australian self-serve frozen yoghurt and acai chain (George St / Surry Hills / Bondi branches).",
-      "handles": [
-        {
-          "handle": "@raealisa",
-          "url": "https://x.com/raealisa/status/2127506397097263554"
-        },
-        {
-          "handle": "@Joannaayou",
-          "url": "https://x.com/Joannaayou/status/2126519618986787311"
-        },
-        {
-          "handle": "@blackbirdvc",
-          "url": "https://x.com/blackbirdvc/status/2125857933292662878"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.875400,151.206585&q=Yo-Chi",
-        "tiktok_search": "https://www.tiktok.com/search?q=Yo-Chi%20Sydney",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Yo-Chi%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Yo-Chi%2C%20614%20George%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ51F1c2uvEmsRWmTCVBrdwbU"
-      },
-      "match_terms": [
-        "Yo-Chi",
-        "yochi"
-      ],
-      "cuisine": "Gelato & Desserts",
-      "sources": [
-        "x"
-      ],
-      "creators": [
-        {
-          "handle": "@raealisa",
-          "platform": "x",
-          "url": "https://x.com/raealisa/status/2127506397097263554"
-        },
-        {
-          "handle": "@Joannaayou",
-          "platform": "x",
-          "url": "https://x.com/Joannaayou/status/2126519618986787311"
-        },
-        {
-          "handle": "@blackbirdvc",
-          "platform": "x",
-          "url": "https://x.com/blackbirdvc/status/2125857933292662878"
-        }
-      ],
-      "city": "sydney",
-      "google_place_id": "ChIJ51F1c2uvEmsRWmTCVBrdwbU"
     },
     {
       "id": "the-gidley",
@@ -2695,13 +2704,24 @@
           "handle": "@Joannaayou",
           "platform": "x",
           "url": "https://x.com/Joannaayou/status/2126519618986787311"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@p0stman.pat/collection/Sydney-7418730709810744082"
+        },
+        {
+          "handle": "@hollyfolkardsmith",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@hollyfolkardsmith/video/7675979576580787478"
         }
       ],
       "city": "sydney",
       "google_place_id": "ChIJJ_iexRyvEmsRDszlhtBpDUQ",
       "booking_mode": "external",
       "booking_provider": "Merivale",
-      "booking_url": "https://merivale.com/venues/bartottis/"
+      "booking_url": "https://merivale.com/venues/bartottis/",
+      "hot_30d": true
     },
     {
       "id": "lune-croissanterie",
@@ -3584,7 +3604,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Fratelli%20Fresh%20Darling%20Harbour%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI"
+      "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "fratellifreshdarlingharbour",
+      "booking_url": "https://www.sevenrooms.com/reservations/fratellifreshdarlingharbour",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/fratellifreshdarlingharbour"
     },
     {
       "id": "guzman-y-gomez",
@@ -4382,7 +4408,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=XOPP%20by%20Golden%20Century%20Darling%20Square%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8"
+      "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "xopp",
+      "booking_url": "https://www.sevenrooms.com/reservations/xopp",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/xopp"
     },
     {
       "id": "chinta-ria-buddha-love",
@@ -4529,7 +4561,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Baia%20the%20Italian%20Cockle%20Bay%20Wharf%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ"
+      "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "baiatheitalian",
+      "booking_url": "https://www.sevenrooms.com/reservations/baiatheitalian",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/baiatheitalian"
     },
     {
       "id": "dopa-darling-square",
@@ -5226,9 +5264,12 @@
       },
       "city": "sydney",
       "google_place_id": "ChIJExIofZ6vEmsRlWxsfo7bgcs",
-      "booking_mode": "external",
-      "booking_provider": "Porkfat",
-      "booking_url": "https://www.porkfat.com.au/"
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_id": "7122755d-172d-4148-9275-86f60ac6b902:7331",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17"
     },
     {
       "id": "don-don",
@@ -5835,10 +5876,21 @@
           "handle": "@rene3zhang",
           "platform": "x",
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        },
+        {
+          "handle": "@p0stman.pat",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@p0stman.pat/collection/Sydney-7418730709810744082"
+        },
+        {
+          "handle": "@breakfastshirts",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@breakfastshirts/video/7417997355699457298"
         }
       ],
       "sources": [
-        "x"
+        "x",
+        "tiktok"
       ],
       "match_terms": [
         "Stitch Coffee"
@@ -5852,7 +5904,8 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Stitch%20Coffee%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJ81mBlAqvEmsReFXdToAwS5w"
+      "google_place_id": "ChIJ81mBlAqvEmsReFXdToAwS5w",
+      "hot_30d": true
     },
     {
       "id": "sushi-hub",
@@ -7585,7 +7638,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Osteria%20Luna%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo"
+      "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "osterialuna",
+      "booking_url": "https://www.sevenrooms.com/reservations/osterialuna",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/osterialuna"
     },
     {
       "id": "jimmys-falafel",
@@ -8343,10 +8402,10 @@
       "google_place_id": "ChIJz66NJ0OuEmsRRA_Dvawy8kI",
       "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/explore/glenmorehotel/reservations/create/search",
+      "booking_url": "https://www.sevenrooms.com/reservations/glenmorehotel",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "glenmorehotel",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/glenmorehotel/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/glenmorehotel"
     },
     {
       "id": "the-meat-wine-co",
@@ -8472,6 +8531,63 @@
       "google_place_id": "ChIJy96Niu2vEmsRtCanoCPGWY8"
     },
     {
+      "id": "woodcut",
+      "canonical_name": "Woodcut",
+      "name": "Woodcut",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "category": "Steak & Bistro",
+      "cuisine": "Steakhouse & Grill",
+      "neighborhood": "Barangaroo",
+      "address": "Level 1, Crown Sydney, 1 Barangaroo Ave, Barangaroo NSW 2000",
+      "lat": -33.86268,
+      "lng": 151.201195,
+      "dist_km": 1.4,
+      "walk_min": 22,
+      "transit_label": "9m Uber / 22m walk",
+      "tips": "Crown Sydney harbourfront steakhouse celebrating Australian produce over fire, steam, smoke, and ice. Must-orders (@brianluidog): Miche boule with cultured butter & red gum smoked salt, Moreton Bay bug roll with miso dressing, and the 600g Robbins Island Galiciana 5-year-old Rib Eye 3+ for two.",
+      "price": "$$$$",
+      "handles": [
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Woodcut",
+        "Woodcut Crown Sydney",
+        "Woodcut Barangaroo"
+      ],
+      "urls": {
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Woodcut%22%20Sydney",
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&query_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&query_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&destination_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Woodcut%2C%20Level%201%2C%20Crown%20Sydney%2C%201%20Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&destination_place_id=ChIJ0ZcWNCSvEmsRUn0P-i2A8No&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.862680,151.201195&q=Woodcut",
+        "tiktok_search": "https://www.tiktok.com/search?q=Woodcut%20Barangaroo%20Sydney"
+      },
+      "city": "sydney",
+      "google_place_id": "ChIJ0ZcWNCSvEmsRUn0P-i2A8No",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/woodcutcrownsydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "woodcutcrownsydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/woodcutcrownsydney/reservations/create/search"
+    },
+    {
       "id": "chophouse",
       "canonical_name": "Chophouse",
       "name": "Chophouse",
@@ -8574,7 +8690,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Dean%20%26%20Nancy%20on%2022%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc"
+      "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "deanandnancyon22",
+      "booking_url": "https://www.sevenrooms.com/reservations/deanandnancyon22",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/deanandnancyon22"
     },
     {
       "id": "flour-stone",
@@ -9536,7 +9658,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Cafe%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY"
+      "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "cafesydneytf",
+      "booking_url": "https://www.sevenrooms.com/reservations/cafesydneytf",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/cafesydneytf"
     },
     {
       "id": "dumpling-and-noodle-house",
@@ -11184,7 +11312,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Baba%27s%20Place%20Marrickville%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE"
+      "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_id": "4077ded4-baa2-4fbc-98a7-761464354110:5866",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=4077ded4-baa2-4fbc-98a7-761464354110&venueid=5866&theme=light&accent=hex,141b17",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=4077ded4-baa2-4fbc-98a7-761464354110&venueid=5866&theme=light&accent=hex,141b17"
     },
     {
       "id": "the-grounds-of-alexandria",

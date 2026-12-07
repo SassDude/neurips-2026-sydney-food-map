@@ -24,6 +24,13 @@ import {
   resetRateLimitBucketsForTests
 } from "../src/lib/rate-limit.ts";
 import { extractSharePayload } from "../src/lib/share-intent.ts";
+import {
+  buildShortlistShareUrl,
+  MAX_SHARED_SHORTLIST_SPOTS,
+  MAX_SHARED_SHORTLIST_TITLE,
+  parseShortlistShareParams,
+  sanitizeShortlistTitle
+} from "../src/lib/shortlist-share.ts";
 import { matchVenuesFromShare } from "../src/lib/venue-match.ts";
 import {
   extractTikTokAuthorHandle,
@@ -45,6 +52,7 @@ import {
   parseTikTokCollectionUrl,
   resolveTikTokSourceUrl,
   sanitizePhoneHref,
+  sanitizeTikTokThumbnailUrl,
   toSafeXCitationUrl
 } from "../src/lib/url-safety.ts";
 import { computeBench, summarizeTriedEntries } from "../src/lib/bench.ts";
@@ -70,6 +78,7 @@ import {
   recommendVenues
 } from "../src/lib/taste.ts";
 import {
+  BOOKING_MEAL_DURATION_MS,
   CHECKIN_FOLLOWUP_MIN_MS,
   dismissPrompt,
   EMPTY_VISIT_PROMPT_STORE,
@@ -79,6 +88,7 @@ import {
   GPS_DWELL_MIN_MS,
   INTENT_FOLLOWUP_MAX_MS,
   INTENT_FOLLOWUP_MIN_MS,
+  parseBookingDateTimeLocalMs,
   reconcileVisitPrompts,
   snoozePrompt,
   SNOOZE_DURATION_MS
@@ -182,6 +192,7 @@ import {
   MAX_REVIEW_PHOTO_BYTES,
   NEURIPS_RESEARCH_TRACKS,
   normalizeOtpCode,
+  parseCityLocalDateTimeMs,
   resolveResendFromAddress,
   sanitizeClientExportKey,
   sanitizeCommunitySourceUrl,
@@ -190,16 +201,22 @@ import {
   sanitizePasswordFlowParams,
   sanitizeProfileSocials,
   sanitizeSpotVoteNote,
+  selectDueBookingReminderWindow,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
+  validateBookingGuests,
   validateCustomPlaces,
   validateCompanions,
   validateDishes,
   validateDistanceMeters,
   validateEmail,
+  validateFeedbackBranchName,
+  validateFeedbackKey,
+  validateFeedbackPrUrl,
   validateListAttachedVideos,
   validateListCity,
   validateListExportFormat,
+  validateOptionalHttpsBookingUrl,
   validatePushSubscription,
   validateResearchTrack,
   validateReviewPhotoMetadata,
@@ -207,6 +224,7 @@ import {
   validateReviewVenueId,
   validateSeatsTotal,
   validateSnapshotImageUrl,
+  validateVenueMediaThumbnail,
   validateSpotKey,
   validateSpotVote,
   validateStartsAtIso,
@@ -230,6 +248,21 @@ import {
   planStorageOwnershipTransition,
   writeAccountScopedStorage
 } from "../src/lib/storage-ownership.ts";
+import {
+  buildFeedbackMarkdown,
+  detectInAppBrowser,
+  isValidFeedbackBranchName,
+  isValidFeedbackKey,
+  isValidFeedbackPrUrl,
+  sanitizeForPublicPr
+} from "../src/lib/feedback.ts";
+import { signWebhookPayload } from "../src/lib/feedback-server.ts";
+import {
+  classifyExitOutcome,
+  classifyReturnGapBucket,
+  normalizeReferrerHost,
+  readOrAdvanceVisitHistory
+} from "../src/lib/telemetry.ts";
 import { Email } from "../node_modules/@convex-dev/auth/dist/providers/Email.js";
 import { Password } from "../node_modules/@convex-dev/auth/dist/providers/Password.js";
 import {
@@ -1282,9 +1315,9 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
     appSrc,
     /onSignOut=\{async \(\) => \{\s*clearSessionStorageAndState\(\);\s*const revoked/
   );
-  assert.match(appSrc, /<DealsView\s+key=\{sessionResetKey\}/);
-  assert.match(appSrc, /<AuthModal\s+key=\{sessionResetKey\}/);
-  assert.match(appSrc, /<CalendarSyncModal\s+key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<DealsView\s+key=\{`deals-\$\{sessionResetKey\}`\}/);
+  assert.match(appSrc, /<AuthModal\s+key=\{`auth-\$\{sessionResetKey\}`\}/);
+  assert.match(appSrc, /<CalendarSyncModal\s+key=\{`calendar-\$\{sessionResetKey\}`\}/);
   assert.match(modalsSrc, /if \(open\) return;\s*setEmail\(""\);\s*setPassword\(""\)/);
 });
 
@@ -4894,6 +4927,14 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
     path.join(fullstackDir, "src", "components", "Modals.tsx"),
     "utf8"
   );
+  const modalShellSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ModalShell.tsx"),
+    "utf8"
+  );
+  const modalLockSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "modal-lock.ts"),
+    "utf8"
+  );
   const bridgeSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
     "utf8"
@@ -4927,10 +4968,15 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
     assert.doesNotMatch(inputTag, /\btext-xs\b/);
   }
 
+  assert.match(modalsSrc, /<ModalShell\b/);
+  assert.match(modalsSrc, /layer="auth"/);
+  assert.match(modalsSrc, /layer="modal"/);
   assert.match(modalsSrc, /\boverflow-y-auto\b/);
   assert.match(modalsSrc, /\boverscroll-contain\b/);
-  assert.match(modalsSrc, /\bvisualViewport\b/);
-  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalLockSrc, /\bvisualViewport\b/);
+  assert.match(modalShellSrc, /\bcreatePortal\b/);
+  assert.match(modalShellSrc, /\bonPointerDown=/);
+  assert.match(modalShellSrc, /\buseSafeModalViewport\b/);
   assert.match(modalsSrc, /\banim-modal-fade\b/);
   assert.match(authModalSrc, /autoCapitalize="none"/);
   assert.match(authModalSrc, /\bnoValidate\b/);
@@ -4938,7 +4984,6 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
   assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
   assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
 
-  assert.match(modalsSrc, /\bonPointerDown=/);
   assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
 
   assert.match(modalsSrc, /function withAuthTimeout</);
@@ -5036,11 +5081,11 @@ test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner an
   assert.match(shareClientSrc, /setTitleInput\(""\)/);
   assert.match(shareClientSrc, /setSubmitSpotPrefill\(null\)/);
   assert.match(shareClientSrc, /clearShareSessionAndStorage\(\)/);
-  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{sessionResetKey\}/);
-  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{`share-auth-\$\{sessionResetKey\}`\}/);
+  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{`share-submit-spot-\$\{sessionResetKey\}`\}/);
 
   // SydneyTableApp keys SubmitSpotModal and SubmitSpotModal clears internal state when closed
-  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{`submit-spot-\$\{sessionResetKey\}`\}/);
   assert.match(submitModalSrc, /if\s*\(!open\)\s*\{[\s\S]*?setName\(""\)/);
 });
 
@@ -6769,12 +6814,17 @@ test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-s
     path.join(fullstackDir, "src", "app", "api", "booking-slots", "route.ts"),
     "utf8"
   );
+  const availLibSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
   assert.match(slotsRoute, /export const runtime = "nodejs"/);
   assert.match(slotsRoute, /checkRateLimitDistributed\(/);
-  assert.match(slotsRoute, /readStreamTextBounded\(/);
   assert.match(slotsRoute, /loadMultiCityAtlasData\(/);
-  assert.match(slotsRoute, /redirect:\s*"error"/);
-  assert.match(slotsRoute, /"num_days",\s*"1"/);
+  assert.match(slotsRoute, /fetchVenueBookingSlots\(/);
+  assert.match(availLibSrc, /readStreamTextBounded\(/);
+  assert.match(availLibSrc, /redirect:\s*"error"/);
+  assert.match(availLibSrc, /"num_days",\s*"1"/);
 
   const referralsSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "lib", "referrals.ts"),
@@ -6807,4 +6857,635 @@ test("resolveCatalogCreator normalizes missing @ and mixed case", () => {
   ];
   assert.equal(resolveCatalogCreator(sampleVenues, "justiinqin"), "@justiinqin");
   assert.equal(resolveCatalogCreator(sampleVenues, "@JustiinQin"), "@justiinqin");
+});
+
+test("iOS Safari modal hit-testing, scroll lock, and safe z-index layering invariants hold", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalLockSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "modal-lock.ts"),
+    "utf8"
+  );
+  const modalShellSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ModalShell.tsx"),
+    "utf8"
+  );
+  const componentsDir = path.join(fullstackDir, "src", "components");
+  const componentFiles = fs
+    .readdirSync(componentsDir)
+    .filter((f) => f.endsWith(".tsx"))
+    .sort();
+
+  // modal-lock.ts never mutates documentElement overflow, uses ref-counted lock & iOS touchmove scoping
+  assert.doesNotMatch(modalLockSrc, /documentElement\.style\.overflow/);
+  assert.match(modalLockSrc, /export function isIosTouchDevice\(/);
+  assert.match(modalLockSrc, /export function acquireModalScrollLock\(/);
+  assert.match(modalLockSrc, /export function useSafeModalViewport\(/);
+  assert.match(modalLockSrc, /rawDiff > 110/);
+  assert.doesNotMatch(
+    modalLockSrc,
+    /addEventListener\(\s*["'](?:touchstart|touchend|pointerdown)["']/
+  );
+
+  // ModalShell.tsx enforces canonical z-layers, portal, isolate/overflow-hidden, safe viewport & sibling <button> backdrop
+  assert.match(modalShellSrc, /export const MODAL_LAYERS\s*=/);
+  for (const token of ['"z-50"', '"z-[60]"', '"z-[70]"', '"z-[75]"', '"z-[80]"']) {
+    assert.ok(modalShellSrc.includes(token), `ModalShell must define layer ${token}`);
+  }
+  assert.match(modalShellSrc, /\bcreatePortal\(/);
+  assert.match(modalShellSrc, /\buseSafeModalViewport\(/);
+  assert.match(modalShellSrc, /fixed inset-0[\s\S]{0,120}\bisolate\b[\s\S]{0,120}\boverflow-hidden\b/);
+  assert.match(
+    modalShellSrc,
+    /<button[\s\S]{0,300}cursor-pointer[\s\S]{0,300}touch-none[\s\S]{0,300}onPointerDown[\s\S]{0,300}onPointerCancel[\s\S]{0,300}onClick/
+  );
+  assert.doesNotMatch(modalShellSrc, /\banim-arc-in\b/);
+
+  // Repo-wide scan across all src/components/*.tsx (excluding ModalShell.tsx)
+  // Allows CommandFilterBar's inline `absolute` non-modal popover (no `aria-modal`, no `fixed inset-0`).
+  const nonShellComponents = componentFiles.filter((f) => f !== "ModalShell.tsx");
+  assert.ok(nonShellComponents.length >= 10, "Expected full components scan");
+
+  for (const name of nonShellComponents) {
+    const src = fs.readFileSync(path.join(componentsDir, name), "utf8");
+    assert.doesNotMatch(
+      src,
+      /\baria-modal\b/,
+      `${name} must delegate aria-modal portals to <ModalShell>`
+    );
+    assert.doesNotMatch(
+      src,
+      /fixed[^"\n`]*inset-0[\s\S]{0,260}role="dialog"/,
+      `${name} must use <ModalShell> instead of ad-hoc fixed inset-0 role="dialog"`
+    );
+    assert.doesNotMatch(
+      src,
+      /role="dialog"[\s\S]{0,260}fixed[^"\n`]*inset-0/,
+      `${name} must use <ModalShell> instead of ad-hoc role="dialog" fixed inset-0`
+    );
+    assert.doesNotMatch(
+      src,
+      /document\.documentElement\.style\.overflow\s*=\s*["']hidden["']/,
+      `${name} must not mutate html overflow`
+    );
+    assert.doesNotMatch(
+      src,
+      /document\.body\.style\.overflow\s*=\s*["']hidden["']/,
+      `${name} must delegate body overflow lock to modal-lock.ts`
+    );
+    assert.doesNotMatch(
+      src,
+      /top:\s*vpBounds\.top/,
+      `${name} must not shift fixed overlay top via vpBounds.top`
+    );
+    assert.doesNotMatch(
+      src,
+      /fixed[^"\n`]*inset-0[^"\n`]*overflow-y-auto/,
+      `${name} must keep fixed inset-0 overlay overflow-hidden with internal scroll container`
+    );
+    for (const [, cls] of src.matchAll(/backdropClassName="([^"]*)"/g)) {
+      assert.doesNotMatch(
+        cls,
+        /(?:^|\s)backdrop-blur(?:-|\s|\[|$)/,
+        `${name} backdropClassName must responsive-prefix backdrop-blur`
+      );
+    }
+    if (src.includes("<ModalShell")) {
+      assert.doesNotMatch(
+        src,
+        /(?<![a-zA-Z0-9_-])(?:max-h|h)-\[\d+vh\]/,
+        `${name} must use dvh rather than vh inside <ModalShell>`
+      );
+    }
+    assert.doesNotMatch(
+      src,
+      /key=\{\s*sessionResetKey\s*\}/,
+      `${name} must namespace key={\`<name>-\${sessionResetKey}\`} uniquely instead of bare key={sessionResetKey}`
+    );
+    const seenResetKeys = new Set();
+    for (const [, resetKeyExpr] of src.matchAll(
+      /key=\{(`[^`]*\$\{sessionResetKey\}[^`]*`)\}/g
+    )) {
+      assert.ok(
+        !seenResetKeys.has(resetKeyExpr),
+        `${name} must not reuse duplicate reset key ${resetKeyExpr}`
+      );
+      seenResetKeys.add(resetKeyExpr);
+    }
+  }
+
+  const readComp = (file) => fs.readFileSync(path.join(componentsDir, file), "utf8");
+
+  for (const modalFile of [
+    "Modals.tsx",
+    "BookingModal.tsx",
+    "SubmitSpotModal.tsx",
+    "CityAndTrends.tsx",
+    "CommandFilterBar.tsx",
+    "ListCollabModal.tsx",
+    "ListExportModal.tsx",
+    "WatchListModal.tsx"
+  ]) {
+    assert.doesNotMatch(
+      readComp(modalFile),
+      /\banim-arc-in\b/,
+      `${modalFile} must use anim-modal-fade rather than transform-animated anim-arc-in`
+    );
+  }
+  const calendarSyncSlice = readComp("BenchAndListsViews.tsx").match(
+    /export function CalendarSyncModal\([\s\S]*$/
+  );
+  assert.ok(calendarSyncSlice, "CalendarSyncModal must exist in BenchAndListsViews.tsx");
+  assert.doesNotMatch(
+    calendarSyncSlice[0],
+    /\banim-arc-in\b/,
+    "CalendarSyncModal must use anim-modal-fade rather than transform-animated anim-arc-in"
+  );
+  for (const name of nonShellComponents) {
+    const src = readComp(name);
+    if (!src.includes("<ModalShell")) continue;
+    assert.doesNotMatch(
+      src,
+      /<ModalShell[\s\S]{0,500}anim-arc-in/,
+      `${name} <ModalShell> card must use anim-modal-fade rather than anim-arc-in`
+    );
+  }
+
+  // Layer order: auth (z-[80]) > priority (z-[75]) > modal (z-[70]) > lightbox (z-[60]) > sheet (z-50)
+  assert.match(readComp("Modals.tsx"), /layer="auth"/);
+  assert.match(readComp("Modals.tsx"), /layer="modal"/);
+  assert.match(readComp("SubmitSpotModal.tsx"), /layer="priority"/);
+  for (const modalFile of [
+    "BenchAndListsViews.tsx",
+    "BookingModal.tsx",
+    "CityAndTrends.tsx",
+    "CommandFilterBar.tsx",
+    "ListCollabModal.tsx",
+    "ListExportModal.tsx",
+    "WatchListModal.tsx",
+    "SydneyTableApp.tsx"
+  ]) {
+    assert.match(
+      readComp(modalFile),
+      /layer="modal"/,
+      `${modalFile} must render on <ModalShell layer="modal">`
+    );
+  }
+  const venueSheetSrc = readComp("VenueSheet.tsx");
+  assert.match(venueSheetSrc, /layer="sheet"/);
+  assert.match(venueSheetSrc, /layer="lightbox"/);
+});
+
+test("Booking v2 security: Convex userBookings validation, auth-gating, post_booking prompts, tonight availability & SKILL parity", () => {
+  // 1. Booking time parsing & validation
+  const sydMs = parseCityLocalDateTimeMs("2026-12-08T19:00", "sydney");
+  assert.equal(new Date(sydMs).toISOString(), "2026-12-08T08:00:00.000Z");
+  assert.throws(() => parseCityLocalDateTimeMs("2026-02-30T19:00", "sydney"));
+  assert.throws(() => parseCityLocalDateTimeMs("2020-01-01T12:00", "sydney"));
+
+  assert.equal(validateBookingGuests(4), 4);
+  assert.throws(() => validateBookingGuests(0));
+  assert.throws(() => validateBookingGuests(21));
+  assert.throws(() => validateBookingGuests(2.5));
+
+  assert.equal(
+    validateOptionalHttpsBookingUrl("https://www.sevenrooms.com/reservations/xopp"),
+    "https://www.sevenrooms.com/reservations/xopp"
+  );
+  assert.throws(() => validateOptionalHttpsBookingUrl("http://sevenrooms.com/reservations/xopp"));
+  assert.throws(() => validateOptionalHttpsBookingUrl("javascript:alert(1)"));
+  assert.throws(() => validateOptionalHttpsBookingUrl("https://u:p@sevenrooms.com/x"));
+
+  // 2. Push reminder window selection & idempotency
+  const bookingStart = sydMs;
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 110 * 60_000),
+    "2h"
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 110 * 60_000, Date.now()),
+    null
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 25 * 60_000),
+    "30m"
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 25 * 60_000, Date.now(), Date.now()),
+    null
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 4 * 3_600_000),
+    null
+  );
+
+  // 3. Post-booking review prompt trigger fires after 90m meal ends and skips reviewed or future bookings
+  const baseStart = parseBookingDateTimeLocalMs("2026-12-08T19:00", "sydney");
+  assert.ok(baseStart !== null);
+  const venues = [
+    {
+      id: "xopp-darling-square",
+      name: "XOPP",
+      lat: -33.878,
+      lng: 151.202
+    }
+  ];
+  const tooEarly = reconcileVisitPrompts(EMPTY_VISIT_PROMPT_STORE, {
+    venues,
+    triedMap: {},
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + 30 * 60_000
+  });
+  assert.equal(tooEarly.prompts.length, 0);
+
+  const afterMeal = reconcileVisitPrompts(EMPTY_VISIT_PROMPT_STORE, {
+    venues,
+    triedMap: {},
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + BOOKING_MEAL_DURATION_MS + 10 * 60_000
+  });
+  assert.equal(afterMeal.prompts.length, 1);
+  assert.equal(afterMeal.prompts[0].trigger, "post_booking");
+  assert.equal(afterMeal.prompts[0].venueId, "xopp-darling-square");
+
+  const alreadyReviewed = reconcileVisitPrompts(afterMeal, {
+    venues,
+    triedMap: { "xopp-darling-square": { venueId: "xopp-darling-square", rating: 5, note: "Amazing", triedAtLabel: "Now" } },
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + BOOKING_MEAL_DURATION_MS + 15 * 60_000
+  });
+  assert.equal(alreadyReviewed.prompts.length, 0);
+
+  // 4. ConvexBridge booking query skip gating + availability SSRF/rate-limit guards + SKILL parity
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repoRoot = path.resolve(fullstackDir, "..");
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  assert.match(bridgeSrc, /useQuery\(\s*api\.saved\.listMyBookings,\s*authenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/);
+  assert.match(bridgeSrc, /liveBookings:\s*effectiveAuthenticated\s*\?\s*\(liveBookings\s*\?\?\s*\[\]\)\s*:\s*\[\]/);
+
+  const availRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "booking-availability", "route.ts"),
+    "utf8"
+  );
+  assert.match(availRoute, /export const runtime = "nodejs"/);
+  assert.match(availRoute, /checkRateLimitDistributed\(/);
+
+  const availLib = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
+  assert.match(availLib, /redirect:\s*"error"/);
+  assert.match(availLib, /readStreamTextBounded\(/);
+  assert.match(availLib, /MAX_BOOKING_SLOTS_RESPONSE_BYTES\s*=\s*786_432/);
+
+  const rootSkill = fs.readFileSync(path.join(repoRoot, "cli", "SKILL.md"), "utf8");
+  const publicSkill = fs.readFileSync(path.join(fullstackDir, "public", "skill.md"), "utf8");
+  assert.equal(rootSkill, publicSkill, "cli/SKILL.md and fullstack/public/skill.md must stay identical");
+});
+
+test("Codex review media hardenings: thumbnail parity/canonicalization, TikTok embed post parsing, delta sync, and cache propagation", () => {
+  // 1. Client & Convex thumbnail validators reject query/fragment/port/backslash/control chars and reconstruct canonical HTTPS URLs
+  for (const unsafeThumb of [
+    "https://p16-sign-sg.tiktokcdn.com/img.jpg?x=1",
+    "https://p16-sign-sg.tiktokcdn.com/img.jpg#frag",
+    "https://p16-sign-sg.tiktokcdn.com:8443/img.jpg",
+    "https://evil.com\\.tiktokcdn.com/img.jpg",
+    "https://p16-sign-sg.tiktokcdn.com/",
+    "https://p16-sign-sg.tiktokcdn.com/\u0007img.jpg",
+    "https://evil-tiktokcdn.com/img.jpg"
+  ]) {
+    assert.equal(isAllowedTikTokThumbnailUrl(unsafeThumb), false, `Expected client rejection for ${unsafeThumb}`);
+    assert.equal(sanitizeTikTokThumbnailUrl(unsafeThumb), undefined);
+    assert.equal(validateVenueMediaThumbnail(unsafeThumb), undefined, `Expected Convex rejection for ${unsafeThumb}`);
+  }
+  assert.equal(
+    sanitizeTikTokThumbnailUrl("  https://P16-Sign-SG.tiktokcdn.com:443/obj/img.jpg  "),
+    "https://p16-sign-sg.tiktokcdn.com/obj/img.jpg"
+  );
+  assert.equal(
+    validateVenueMediaThumbnail("https://P16-Sign-SG.tiktokcdn-in.com/obj/img.jpg"),
+    "https://p16-sign-sg.tiktokcdn-in.com/obj/img.jpg"
+  );
+  assert.equal(
+    validateVenueMediaThumbnail("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"),
+    "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+  );
+  assert.equal(
+    validateVenueMediaThumbnail("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=1"),
+    undefined
+  );
+
+  // 2. parseSupportedSocialPost recognizes TikTok player/v1 and embed/v2 paths
+  const ttPlayer = parseSupportedSocialPost(
+    "https://www.tiktok.com/player/v1/7456123456789012345?description=1&music_info=1"
+  );
+  assert.equal(ttPlayer?.platform, "tiktok");
+  assert.equal(ttPlayer?.isShortLink, false);
+  assert.equal(ttPlayer?.videoId, "7456123456789012345");
+
+  const ttEmbedV2 = parseSupportedSocialPost(
+    "https://www.tiktok.com/embed/v2/7456123456789012345"
+  );
+  assert.equal(ttEmbedV2?.platform, "tiktok");
+  assert.equal(ttEmbedV2?.videoId, "7456123456789012345");
+
+  // 3. Source invariants for Convex confirmed-only write delta, single-write LRU cache + oEmbed error propagation, and VenueSheet no-store retry
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const sheetSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueSheet.tsx"),
+    "utf8"
+  );
+  const venueMediaSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "venue-media", "route.ts"),
+    "utf8"
+  );
+
+  assert.match(appSrc, /const confirmedTtIds = new Set\([\s\S]*?convex\?\.liveVenueMedia/);
+  assert.doesNotMatch(appSrc, /existingVenue\?\.tiktok_videos/);
+
+  assert.match(venueMediaSrc, /sawOembed429/);
+  assert.match(venueMediaSrc, /sawOembedError/);
+  assert.match(venueMediaSrc, /if\s*\(mediaCache\.has\(cacheKey\)\)\s*\{\s*mediaCache\.delete\(cacheKey\)/);
+  assert.match(venueMediaSrc, /inflightLookups\s*=\s*new Map<\s*string,\s*Promise<\{\s*payload:\s*DiscoveryPayload;\s*transientError:\s*boolean\s*\}>/);
+
+  assert.match(sheetSrc, /cacheControl\.includes\("no-store"\)/);
+  assert.match(sheetSrc, /if\s*\(!hasTransientStatus\)\s*\{\s*autoFetchedVenues\.add\(cacheKey\)/);
+});
+
+test("feedback pipeline sanitization, PR URL/branch validation, webhook HMAC, and in-app browser detection", () => {
+  // 1. Public PR sanitization strips HTML, emails, tokens, markdown images, @mentions, and auto-closing keywords
+  const dirty =
+    "Check <script>alert(1)</script> email alice@example.com token ghp_1234567890abcdef sk_live_1234567890abcdef eyJhbGciOiJIUzI1NiJ9.payload123456.sig ![x](https://evil.test/p.png) @octocat fixes #42";
+  const cleaned = sanitizeForPublicPr(dirty);
+  assert.equal(cleaned.includes("<script>"), false);
+  assert.equal(cleaned.includes("alice@example.com"), false);
+  assert.equal(cleaned.includes("[redacted-email]"), true);
+  assert.equal(cleaned.includes("ghp_1234567890abcdef"), false);
+  assert.equal(cleaned.includes("sk_live_1234567890abcdef"), false);
+  assert.equal(cleaned.includes("eyJhbGciOiJIUzI1NiJ9"), false);
+  assert.equal(cleaned.includes("[redacted-token]"), true);
+  assert.equal(cleaned.includes("![x]"), false);
+  assert.equal(cleaned.includes("[image omitted]"), true);
+  assert.equal(cleaned.includes("`@octocat`"), true);
+  assert.equal(cleaned.includes("fixes `#42`"), true);
+
+  // 2. Strict PR URL, branch, and key validators (client + Convex parity)
+  assert.equal(isValidFeedbackKey("fb-20261207-a1b2c3d4"), true);
+  assert.equal(validateFeedbackKey("fb-20261207-a1b2c3d4"), "fb-20261207-a1b2c3d4");
+  assert.equal(isValidFeedbackKey("../etc/passwd"), false);
+  assert.throws(() => validateFeedbackKey("bad-key"), /Invalid feedback key/i);
+
+  assert.equal(isValidFeedbackBranchName("feedback/fb-20261207-a1b2c3d4"), true);
+  assert.equal(
+    validateFeedbackBranchName("feedback/fb-20261207-a1b2c3d4"),
+    "feedback/fb-20261207-a1b2c3d4"
+  );
+  assert.equal(isValidFeedbackBranchName("main"), false);
+  assert.throws(() => validateFeedbackBranchName("feedback/../main"), /Invalid feedback branch/i);
+
+  assert.equal(
+    isValidFeedbackPrUrl("https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"),
+    true
+  );
+  assert.equal(
+    validateFeedbackPrUrl("https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"),
+    "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"
+  );
+  for (const badUrl of [
+    "https://github.com/evil/repo/pull/1",
+    "https://github.com/SassDude/neurips-2026-sydney-food-map/pull/99?x=1",
+    "https://github.com/SassDude/neurips-2026-sydney-food-map/issues/99",
+    "http://github.com/SassDude/neurips-2026-sydney-food-map/pull/99"
+  ]) {
+    assert.equal(isValidFeedbackPrUrl(badUrl), false, `Expected rejection for ${badUrl}`);
+    assert.throws(() => validateFeedbackPrUrl(badUrl), /Invalid feedback PR URL/i);
+  }
+
+  // 3. HMAC webhook signature format
+  const sig = signWebhookPayload("super-secret", '{"feedbackKey":"fb-20261207-a1b2c3d4"}');
+  assert.match(sig, /^sha256=[0-9a-f]{64}$/);
+
+  // 4. In-app browser detection
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Twitter for iPhone"),
+    "twitter"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Instagram 312.0"),
+    "instagram"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (Linux; Android 14) BytedanceWebview/d8a21c6 TikTok"),
+    "tiktok"
+  );
+  assert.equal(
+    detectInAppBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1"),
+    "none"
+  );
+
+  // 5. Markdown artifact never leaks private contact & includes untrusted-data framing
+  const md = buildFeedbackMarkdown({
+    feedbackKey: "fb-20261207-a1b2c3d4",
+    category: "bug",
+    rating: 4,
+    title: "Google button issue @team",
+    details: "Saw error with secret ghp_1234567890abcdef and mail me@example.com",
+    city: "sydney",
+    activeTab: "timeline",
+    viewport: "mobile",
+    inAppBrowser: "twitter",
+    submittedAtIso: "2026-12-07T08:45:00.000Z"
+  });
+  assert.match(md, /Untrusted user feedback submission/i);
+  assert.equal(md.includes("ghp_1234567890abcdef"), false);
+  assert.equal(md.includes("me@example.com"), false);
+  assert.equal(md.includes("`@team`"), true);
+
+  // 6. Verify /api/feedback route & Convex listPendingFeedback never leak privateContact
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const feedbackRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "feedback", "route.ts"),
+    "utf8"
+  );
+  assert.match(feedbackRouteSrc, /export const runtime = "nodejs"/);
+  assert.match(feedbackRouteSrc, /checkRateLimitDistributed\(/);
+  assert.match(feedbackRouteSrc, /readRequestTextBounded\(/);
+
+  const venuesConvexSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  const pendingFnMatch = venuesConvexSrc.match(
+    /export const listPendingFeedback[\s\S]*?export const updateFeedbackPipelineState/
+  );
+  assert.ok(pendingFnMatch, "listPendingFeedback must exist in convex/venues.ts");
+  assert.equal(
+    pendingFnMatch[0].includes("privateContact"),
+    false,
+    "listPendingFeedback must never return privateContact"
+  );
+  assert.equal(
+    pendingFnMatch[0].includes("attachTokenHash"),
+    false,
+    "listPendingFeedback must never return attachTokenHash"
+  );
+});
+
+test("retention telemetry classifier, visit cohort gaps, referrer sanitizer, and /api/telemetry bounds", () => {
+  // 1. All 7 exit outcomes classify deterministically
+  const base = {
+    hasOutbound: false,
+    hasEngagedSave: false,
+    authOpened: false,
+    authCompleted: false,
+    zeroResultHits: 0,
+    venuesOpenedCount: 0,
+    actionsCount: 0,
+    dwellSec: 20,
+    maxScrollPct: 25
+  };
+  assert.equal(classifyExitOutcome({ ...base, hasOutbound: true, authOpened: true }), "happy_outbound");
+  assert.equal(classifyExitOutcome({ ...base, hasEngagedSave: true }), "engaged_saved");
+  assert.equal(classifyExitOutcome({ ...base, authOpened: true, authCompleted: false }), "auth_abandoned");
+  assert.equal(classifyExitOutcome({ ...base, zeroResultHits: 1, venuesOpenedCount: 0 }), "zero_results_exit");
+  assert.equal(classifyExitOutcome({ ...base, dwellSec: 5, actionsCount: 0, maxScrollPct: 0 }), "instant_bounce");
+  assert.equal(classifyExitOutcome({ ...base, dwellSec: 15, actionsCount: 1, venuesOpenedCount: 0 }), "quick_exit");
+  assert.equal(classifyExitOutcome({ ...base, dwellSec: 45, venuesOpenedCount: 2, actionsCount: 2 }), "browsed_no_action");
+
+  // 2. Return gap buckets & visit history progression (zero PII)
+  const t0 = Date.UTC(2026, 11, 7, 1, 0, 0);
+  assert.equal(classifyReturnGapBucket(null, t0), "first");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 25 * 60_000), "<1h");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 3 * 3_600_000), "1-6h");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 12 * 3_600_000), "6-24h");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 36 * 3_600_000), "1-3d");
+  assert.equal(classifyReturnGapBucket(t0, t0 + 96 * 3_600_000), "3d+");
+
+  const memStore = new Map();
+  const fakeStorage = {
+    getItem: (k) => memStore.get(k) ?? null,
+    setItem: (k, v) => memStore.set(k, String(v))
+  };
+  const v1 = readOrAdvanceVisitHistory(t0, fakeStorage);
+  assert.equal(v1.visitNumber, 1);
+  assert.equal(v1.daysSinceFirst, 0);
+  assert.equal(v1.returnGapBucket, "first");
+
+  const vSameWin = readOrAdvanceVisitHistory(t0 + 5 * 60_000, fakeStorage);
+  assert.equal(vSameWin.visitNumber, 1);
+
+  const vNextDay = readOrAdvanceVisitHistory(t0 + 26 * 3_600_000, fakeStorage);
+  assert.equal(vNextDay.visitNumber, 2);
+  assert.equal(vNextDay.daysSinceFirst, 1);
+  assert.equal(vNextDay.returnGapBucket, "1-3d");
+
+  // 3. Referrer normalization strips path/query/self-referrals
+  assert.equal(normalizeReferrerHost(""), "direct");
+  assert.equal(normalizeReferrerHost("https://wheresgood.food/melbourne?tab=map"), "direct");
+  assert.equal(normalizeReferrerHost("https://www.wheresgood.bar/"), "direct");
+  assert.equal(normalizeReferrerHost("https://t.co/abc123?foo=bar"), "t.co");
+  assert.equal(normalizeReferrerHost("https://www.google.com/search?q=sydney"), "google.com");
+
+  // 4. /api/telemetry route & Convex retention summary bounds
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const telemetryRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "telemetry", "route.ts"),
+    "utf8"
+  );
+  assert.match(telemetryRouteSrc, /export const runtime = "nodejs"/);
+  assert.match(telemetryRouteSrc, /readRequestTextBounded\(request,\s*MAX_BODY_BYTES\)/);
+  assert.match(telemetryRouteSrc, /checkRateLimitDistributed\(/);
+  assert.match(telemetryRouteSrc, /isAllowedAppOrigin\(request\)/);
+
+  const venuesConvexSrc = fs.readFileSync(
+    path.join(fullstackDir, "convex", "venues.ts"),
+    "utf8"
+  );
+  assert.match(venuesConvexSrc, /export const upsertSessionSummary = mutation\(/);
+  assert.match(venuesConvexSrc, /getRetentionReport = internalQuery\([\s\S]*?\.take\(1000\)/);
+});
+
+test("shortlist-share.ts validates IDs/bounds, strips unsafe title chars, and ?spots= never mutates storage on GET", () => {
+  // 1. Sydney and Melbourne roundtrips + deduplication + 30-spot cap
+  const manyIds = Array.from({ length: 45 }, (_, idx) => `venue_${idx}`);
+  manyIds.splice(1, 0, "venue_0"); // duplicate should be dropped
+  const validSet = new Set(manyIds);
+
+  const sydneyUrl = buildShortlistShareUrl({
+    origin: "https://wheresgood.food/",
+    city: "sydney",
+    venueIds: manyIds,
+    title: "Late <script>alert(1)</script> Noodles\u0007"
+  });
+  const parsedSydUrl = new URL(sydneyUrl);
+  assert.equal(parsedSydUrl.pathname, "/");
+  const parsedSyd = parseShortlistShareParams(parsedSydUrl.search, validSet);
+  assert.ok(parsedSyd);
+  assert.equal(parsedSyd.venueIds.length, MAX_SHARED_SHORTLIST_SPOTS);
+  assert.equal(new Set(parsedSyd.venueIds).size, MAX_SHARED_SHORTLIST_SPOTS);
+  assert.doesNotMatch(parsedSyd.title, /[<>]/);
+  assert.ok(!/[\u0000-\u001f\u007f]/.test(parsedSyd.title));
+
+  const melbUrl = buildShortlistShareUrl({
+    origin: "https://wheresgood.food",
+    city: "melbourne",
+    venueIds: ["mel-1", "mel-2"],
+    title: "Melbourne Favorites"
+  });
+  const parsedMelbUrl = new URL(melbUrl);
+  assert.equal(parsedMelbUrl.pathname, "/melbourne");
+  const parsedMelb = parseShortlistShareParams(
+    parsedMelbUrl.search,
+    new Set(["mel-1", "mel-2"])
+  );
+  assert.deepEqual(parsedMelb, {
+    venueIds: ["mel-1", "mel-2"],
+    title: "Melbourne Favorites"
+  });
+
+  // 2. Reject unknown/injected IDs and clamp title length
+  const rejected = parseShortlistShareParams(
+    "?spots=__proto__,<script>,../etc/passwd,unknown_spot",
+    new Set(["safe-spot-1"])
+  );
+  assert.equal(rejected, null);
+
+  const partial = parseShortlistShareParams(
+    "?spots=../bad,safe-spot-1,unknown",
+    new Set(["safe-spot-1"])
+  );
+  assert.deepEqual(partial, {
+    venueIds: ["safe-spot-1"],
+    title: "Shared Shortlist"
+  });
+
+  const longTitle = sanitizeShortlistTitle("A".repeat(120));
+  assert.equal(longTitle.length, MAX_SHARED_SHORTLIST_TITLE);
+
+  // 3. Static verification: GET ?spots= hydration in SydneyTableApp.tsx only updates React view state
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  const spotsBlockMatch = appSrc.match(
+    /const parsedShortlist = parseShortlistShareParams\([\s\S]{0,600}?\}\s*\n/
+  );
+  assert.ok(spotsBlockMatch, "Expected parseShortlistShareParams hydration block");
+  assert.equal(spotsBlockMatch[0].includes("persistSaved"), false);
+  assert.equal(spotsBlockMatch[0].includes("persistUserStorage"), false);
+  assert.equal(spotsBlockMatch[0].includes("onToggleSave"), false);
+  assert.equal(spotsBlockMatch[0].includes("localStorage"), false);
 });
