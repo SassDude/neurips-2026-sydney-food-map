@@ -6,6 +6,51 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
+export const ACCOUNT_SCOPED_STORAGE_KEYS = [
+  "wg_saved",
+  "wg_tried",
+  "wg_intents",
+  "wg_visit_prompts",
+  "wg_review_alerts",
+  "wg_disliked",
+  "wg_taste_prefs",
+  "wg_wait_reports",
+  "wg_lists",
+  "wg_votes",
+  "wg_list_exports",
+  "wg_export_history",
+  "wg_calendar",
+  "wg_bookings",
+  "wg_refs",
+  "wg_rsvps",
+  "wg_matches_v1",
+  "wg_match_states_v1",
+  "wg_profile_socials",
+  "wg_user",
+  "wg_verifications_v1",
+  "wg_ux_pulse_v1",
+  "wg_exit_pulse_seen_v1",
+  "wg_imported_media",
+  "wg_venue_media_v1",
+  "wg_storage_owner"
+] as const;
+
+/**
+ * Remove all account-scoped localStorage keys for sign-out or cross-account transitions.
+ */
+export function purgeAccountScopedStorage(
+  storage: StorageLike,
+  keys: readonly string[] = ACCOUNT_SCOPED_STORAGE_KEYS
+): void {
+  for (const k of keys) {
+    try {
+      storage.removeItem(k);
+    } catch {
+      // Ignore storage cleanup errors
+    }
+  }
+}
+
 export interface StorageOwnershipTransitionPlan {
   action: "defer" | "restore" | "noop";
   clearExisting: boolean;
@@ -122,9 +167,7 @@ export function writeAccountScopedStorage(params: {
     (existingOwner !== null && existingOwner !== targetOwner) ||
     (userId !== null && existingOwner === null);
   if (shouldPurge) {
-    for (const k of keys) {
-      storage.removeItem(k);
-    }
+    purgeAccountScopedStorage(storage, keys);
     purged = true;
   }
   storage.setItem(key, JSON.stringify(value));

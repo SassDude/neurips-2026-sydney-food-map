@@ -98,7 +98,9 @@ import {
 } from "@/lib/shortlist-share";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import {
+  ACCOUNT_SCOPED_STORAGE_KEYS,
   planStorageOwnershipTransition,
+  purgeAccountScopedStorage,
   writeAccountScopedStorage
 } from "@/lib/storage-ownership";
 import {
@@ -154,33 +156,7 @@ type SocialSubId = "meetups" | "match" | "curators" | "snapshots";
 type ExploreViewId = "for_you" | "time" | "az";
 type RouletteMood = "for_you" | "open_close" | "coffee" | "lunch" | "dinner" | "deal";
 
-const WG_STORAGE_KEYS = [
-  "wg_saved",
-  "wg_tried",
-  "wg_intents",
-  "wg_visit_prompts",
-  "wg_review_alerts",
-  "wg_disliked",
-  "wg_taste_prefs",
-  "wg_wait_reports",
-  "wg_lists",
-  "wg_votes",
-  "wg_list_exports",
-  "wg_export_history",
-  "wg_calendar",
-  "wg_bookings",
-  "wg_refs",
-  "wg_rsvps",
-  "wg_matches_v1",
-  "wg_match_states_v1",
-  "wg_profile_socials",
-  "wg_user",
-  "wg_verifications_v1",
-  "wg_ux_pulse_v1",
-  "wg_imported_media",
-  "wg_venue_media_v1",
-  "wg_storage_owner"
-] as const;
+const WG_STORAGE_KEYS = ACCOUNT_SCOPED_STORAGE_KEYS;
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -1323,6 +1299,26 @@ export function SydneyTableApp({
   }, [selectedVenueId, venues, emitInteraction]);
 
   const user = convex?.isLive ? convex.user : localUser;
+  const handleCloseAuth = useCallback(() => {
+    setAuthOpen(false);
+    setAuthPromptMessage(null);
+  }, []);
+  const wasAnonymousAuthOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (!authOpen) {
+      wasAnonymousAuthOpenRef.current = false;
+      return;
+    }
+    if (!user) {
+      wasAnonymousAuthOpenRef.current = true;
+    } else if (wasAnonymousAuthOpenRef.current) {
+      wasAnonymousAuthOpenRef.current = false;
+      setAuthOpen(false);
+      setAuthPromptMessage(null);
+    }
+  }, [authOpen, user]);
+
   const wasAuthOpenRef = useRef(false);
   useEffect(() => {
     if (authOpen && !wasAuthOpenRef.current) {
@@ -1984,9 +1980,7 @@ export function SydneyTableApp({
       radarWatchIdRef.current = null;
     }
     try {
-      for (const k of WG_STORAGE_KEYS) {
-        localStorage.removeItem(k);
-      }
+      purgeAccountScopedStorage(localStorage, WG_STORAGE_KEYS);
     } catch {
       // Ignore storage cleanup errors
     }
@@ -7817,10 +7811,7 @@ export function SydneyTableApp({
       <AuthModal
         key={`auth-${sessionResetKey}`}
         open={authOpen}
-        onClose={() => {
-          setAuthOpen(false);
-          setAuthPromptMessage(null);
-        }}
+        onClose={handleCloseAuth}
         promptMessage={authPromptMessage}
         user={user}
         socials={effectiveSocials}
@@ -7905,7 +7896,10 @@ export function SydneyTableApp({
             next.add(venueId);
             persistSaved(next);
             if (embed && (embed.tiktok || embed.reel || embed.youtube)) {
-              appendLocalImportedMedia(venueId, embed, "local");
+              appendLocalImportedMedia(venueId, embed, "local", {
+                isLive: Boolean(convex?.isLive),
+                authResolved: convex ? Boolean(convex.authResolved) : true
+              });
             }
           }
           if (embed) {
@@ -8047,29 +8041,32 @@ export function SydneyTableApp({
           );
           return resultState;
         }}
-        onRemoveCollaborator={async ({ listId, handle }) => {
+        onRemoveCollaborator={async ({ listId, collaboratorId, handle }) => {
           if (convex?.isLive && !listId.startsWith("list-")) {
             const res = await convex.onRemoveListCollaborator({
               listId,
+              collaboratorId,
               handle
             });
             pushToast(
-              handle
-                ? `Removed ${handle} from co-editors`
+              handle || collaboratorId
+                ? `Removed ${handle || "co-editor"} from co-editors`
                 : "Left collaborative list"
             );
             return res.removed;
           }
           const updated = localLists.map((item) => {
             if (item.id !== listId) return item;
-            if (!handle) {
+            if (!handle && !collaboratorId) {
               return { ...item, isCollaborator: false };
             }
             return {
               ...item,
-              collaborators: (item.collaborators ?? []).filter(
-                (c) => c.handle.toLowerCase() !== handle.toLowerCase()
-              )
+              collaborators: (item.collaborators ?? []).filter((c) => {
+                if (collaboratorId && c.id) return c.id !== collaboratorId;
+                if (handle) return c.handle.toLowerCase() !== handle.toLowerCase();
+                return true;
+              })
             };
           });
           setLocalLists(updated);

@@ -33,6 +33,7 @@ export function ListCollabModal({
   }) => Promise<{ collaborative: boolean; inviteCode?: string } | void>;
   onRemoveCollaborator: (args: {
     listId: string;
+    collaboratorId?: string;
     handle?: string;
   }) => Promise<boolean | void>;
   onAddSpotToList: (args: {
@@ -619,7 +620,7 @@ export function ListCollabModal({
 
             {collaborators.map((c) => (
               <div
-                key={c.handle}
+                key={c.id ?? c.handle}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs gap-2"
               >
                 <div className="min-w-0">
@@ -638,10 +639,11 @@ export function ListCollabModal({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={async () => {
-                        setBusyAction(`kick:${c.handle}`);
+                        setBusyAction(`kick:${c.id ?? c.handle}`);
                         try {
                           await onRemoveCollaborator({
                             listId: list.id,
+                            ...(c.id ? { collaboratorId: c.id } : {}),
                             handle: c.handle
                           });
                         } finally {

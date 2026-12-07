@@ -8,6 +8,7 @@ export interface PublicFetchOptions {
   maxBytes?: number;
   maxRedirects?: number;
   userAgent?: string;
+  allowedHostCheck?: (hostname: string) => boolean;
 }
 
 export class SsrfBlockedError extends Error {
@@ -353,6 +354,19 @@ export async function safeFetchPublicText(
 
   let currentUrl = rawUrl;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    if (options.allowedHostCheck) {
+      let parsedHop: URL;
+      try {
+        parsedHop = new URL(currentUrl);
+      } catch {
+        throw new SsrfBlockedError("Invalid destination URL.");
+      }
+      const hopHost = normalizeHostForAllowlist(parsedHop);
+      if (!hopHost || !options.allowedHostCheck(hopHost)) {
+        throw new SsrfBlockedError("Redirect target host is not allowlisted.");
+      }
+    }
+
     const remainingBeforeDns = deadline - Date.now();
     if (remainingBeforeDns <= 0) {
       throw new Error("Upstream fetch timed out.");

@@ -14,7 +14,11 @@
     "test:security": "node --experimental-strip-types scripts/test-security-regressions.mjs",
     "test:agent": "node --experimental-strip-types scripts/test-agent-stack.mjs",
     "test:twitter": "node --experimental-strip-types scripts/test-twitter-bot.mjs",
-    "test:e2e": "node scripts/test-e2e-browser.mjs"
+    "test:e2e": "node scripts/test-e2e-browser.mjs",
+    "test:e2e:pw": "playwright test --grep-invert @synthetic",
+    "test:e2e:mobile": "playwright test --project=mobile-webkit --grep-invert @synthetic",
+    "test:e2e:desktop": "playwright test --project=desktop-chromium --grep-invert @synthetic",
+    "test:e2e:synthetic": "playwright test --project=mobile-webkit e2e/prod-synthetic.spec.ts"
   },
   "dependencies": {
     "@auth/core": "^0.41.3",
@@ -29,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

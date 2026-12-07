@@ -18,6 +18,7 @@ Interactive zero-API-key Sydney dining atlas and Google My Maps KML/CSV/GeoJSON 
   - `npm --prefix fullstack run test:security`
   - `npm --prefix fullstack run build`
   - `npm --prefix fullstack run test:e2e`
+  - `npm --prefix fullstack run test:e2e:pw` (Chromium + Mobile WebKit QA; see `.agents/skills/verify-wheresgood/SKILL.md`)
 
 ## Rules
 

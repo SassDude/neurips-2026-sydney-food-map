@@ -296,7 +296,10 @@ export function parseGoogleMapsUrl(raw: string): ParsedGoogleMapsUrl | null {
   }
 
   const isMapsPath =
-    host.startsWith("maps.") ||
+    (host.startsWith("maps.") &&
+      (parsed.pathname === "/" ||
+        parsed.pathname === "/maps" ||
+        parsed.pathname.startsWith("/maps/"))) ||
     parsed.pathname === "/maps" ||
     parsed.pathname.startsWith("/maps/");
   if (!isMapsPath) return null;

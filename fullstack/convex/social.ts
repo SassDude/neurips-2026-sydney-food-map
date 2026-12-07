@@ -21,6 +21,7 @@ import {
   KNOWN_SEED_LISTS,
   KNOWN_SEED_LIST_KEYS,
   MAX_COLLABORATORS_PER_LIST,
+  projectTableMatchForViewer,
   sanitizeClientExportKey,
   sanitizeListInviteCode,
   sanitizeListPlaceSourceUrl,
@@ -496,19 +497,27 @@ export const leaveTableDrop = mutation({
 export const listTableMatchStates = query({
   args: {},
   handler: async (ctx) => {
+    const userId = await getActiveAuthUserId(ctx);
+    const myDropIdsByWindow = new Map<string, Set<string>>();
+    if (userId) {
+      const myDrops = await ctx.db
+        .query("tableDrops")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .take(20);
+      for (const drop of myDrops) {
+        let bucket = myDropIdsByWindow.get(drop.timeWindow);
+        if (!bucket) {
+          bucket = new Set<string>();
+          myDropIdsByWindow.set(drop.timeWindow, bucket);
+        }
+        bucket.add(String(drop._id));
+      }
+    }
+
     const rows = await ctx.db.query("tableMatches").take(80);
-    return rows.map((row) => ({
-      matchKey: row.matchKey,
-      timeWindow: row.timeWindow,
-      venueId: row.venueId,
-      captainHandle: row.captainHandle,
-      bookingStatus: row.bookingStatus,
-      bookingNote: row.bookingNote,
-      revealedEarly: row.revealedEarly,
-      confirmations: row.confirmations,
-      messages: row.messages,
-      updatedAt: row.updatedAt
-    }));
+    return rows.map((row) =>
+      projectTableMatchForViewer(row, userId, myDropIdsByWindow)
+    );
   }
 });
 
@@ -1678,6 +1687,7 @@ function formatShortAuDate(ts: number): string {
 
 function formatCollaborators(
   rows: Array<{
+    _id: Id<"listCollaborators">;
     handle: string;
     displayName: string;
     role: "editor";
@@ -1685,6 +1695,7 @@ function formatCollaborators(
   }>
 ) {
   return rows.map((r) => ({
+    id: String(r._id),
     handle: r.handle,
     displayName: r.displayName,
     role: r.role,
@@ -1900,13 +1911,29 @@ function summarizeListSpotVotes(
 
 async function notifyListCoEditors(
   ctx: MutationCtx,
-  doc: { _id: Id<"userLists">; userId?: Id<"users"> },
+  doc: {
+    _id: Id<"userLists">;
+    userId?: Id<"users">;
+    collaborative?: boolean;
+    lastPushNotifiedAt?: number;
+  },
   actorUserId: Id<"users">,
   title: string,
   body: string,
-  tag: string
+  tag: string,
+  cooldownMs = 15_000
 ): Promise<void> {
   try {
+    if (doc.collaborative !== true) return;
+    const now = Date.now();
+    if (
+      cooldownMs > 0 &&
+      typeof doc.lastPushNotifiedAt === "number" &&
+      now - doc.lastPushNotifiedAt < cooldownMs
+    ) {
+      return;
+    }
+
     const collabRows = await ctx.db
       .query("listCollaborators")
       .withIndex("by_listId", (q) => q.eq("listId", doc._id))
@@ -1929,6 +1956,7 @@ async function notifyListCoEditors(
 
     if (recipients.length === 0) return;
 
+    await ctx.db.patch(doc._id, { lastPushNotifiedAt: now });
     await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUsers, {
       userIds: recipients,
       title: title.slice(0, 100),
@@ -2366,6 +2394,7 @@ export const updateUserList = mutation({
         : Boolean(doc.collaborative)
       : Boolean(doc.collaborative);
 
+    const nextPublic = isOwner ? Boolean(args.isPublic) : doc.isPublic;
     await ctx.db.patch(args.listId, {
       city,
       title,
@@ -2373,7 +2402,7 @@ export const updateUserList = mutation({
       venueIds,
       customPlaces: customPlaces.length > 0 ? customPlaces : undefined,
       attachedVideos: attachedVideos.length > 0 ? attachedVideos : undefined,
-      isPublic: isOwner ? Boolean(args.isPublic) : doc.isPublic,
+      isPublic: nextPublic,
       collaborative: nextCollaborative,
       ...(isOwner && nextCollaborative && !doc.inviteCode
         ? { inviteCode: generateInviteCodeHex() }
@@ -2382,6 +2411,15 @@ export const updateUserList = mutation({
       lastEditedByHandle: identity.handle,
       lastEditedAt: Date.now()
     });
+    if (isOwner && !nextPublic && doc.isPublic) {
+      const exportCountRow = await ctx.db
+        .query("listExportCounts")
+        .withIndex("by_listKey", (q) => q.eq("listKey", String(args.listId)))
+        .unique();
+      if (exportCountRow) {
+        await ctx.db.delete(exportCountRow._id);
+      }
+    }
     return args.listId;
   }
 });
@@ -2420,6 +2458,7 @@ export const addSpotToCollaborativeList = mutation({
 
     let nextVenueIds = [...doc.venueIds];
     let nextCustomPlaces = sanitizeStoredCustomPlaces(doc.customPlaces);
+    let didChange = false;
 
     if (args.venueId && args.venueId.trim()) {
       const cleanedIds = validateVenueIds(
@@ -2427,6 +2466,7 @@ export const addSpotToCollaborativeList = mutation({
         150,
         false
       );
+      didChange = cleanedIds.length > nextVenueIds.length;
       nextVenueIds = cleanedIds;
     } else if (args.customPlace) {
       const validatedIncoming = validateCustomPlaces([args.customPlace], 1);
@@ -2444,6 +2484,7 @@ export const addSpotToCollaborativeList = mutation({
           [...nextCustomPlaces, place],
           150
         );
+        didChange = true;
       }
     } else {
       throw new Error("Provide an Atlas venueId or customPlace to add.");
@@ -2455,10 +2496,21 @@ export const addSpotToCollaborativeList = mutation({
 
     let nextVideos = sanitizeStoredAttachedVideos(doc.attachedVideos);
     if (args.attachedVideo) {
+      const prevVideoCount = nextVideos.length;
       nextVideos = validateListAttachedVideos(
         [...nextVideos, args.attachedVideo],
         60
       );
+      if (nextVideos.length > prevVideoCount) {
+        didChange = true;
+      }
+    }
+
+    if (!didChange) {
+      return {
+        added: false,
+        spotCount: nextVenueIds.length + nextCustomPlaces.length
+      };
     }
 
     const identity = await getServerAuthorIdentity(ctx, userId);
@@ -2582,7 +2634,7 @@ export const voteListSpot = mutation({
       });
     }
 
-    if (vote === "must_go") {
+    if (vote === "must_go" && existing?.vote !== "must_go") {
       await notifyListCoEditors(
         ctx,
         doc,
@@ -2709,6 +2761,7 @@ export const joinCollaborativeList = mutation({
 export const removeListCollaborator = mutation({
   args: {
     listId: v.id("userLists"),
+    collaboratorId: v.optional(v.id("listCollaborators")),
     handle: v.optional(v.string())
   },
   handler: async (ctx, args) => {
@@ -2722,7 +2775,7 @@ export const removeListCollaborator = mutation({
     }
 
     const targetHandle = args.handle?.trim();
-    if (!targetHandle) {
+    if (!args.collaboratorId && !targetHandle) {
       const selfRow = await ctx.db
         .query("listCollaborators")
         .withIndex("by_list_user", (q) =>
@@ -2737,16 +2790,31 @@ export const removeListCollaborator = mutation({
     if (doc.userId !== userId) {
       throw new Error("Only the list owner can remove co-editors.");
     }
-    const normalizedTarget = targetHandle.toLowerCase();
+
+    if (args.collaboratorId) {
+      const target = await ctx.db.get(args.collaboratorId);
+      if (!target || target.listId !== args.listId) {
+        return { removed: false };
+      }
+      await ctx.db.delete(target._id);
+      return { removed: true };
+    }
+
+    const normalizedTarget = targetHandle!.toLowerCase();
     const rows = await ctx.db
       .query("listCollaborators")
       .withIndex("by_listId", (q) => q.eq("listId", args.listId))
       .take(MAX_COLLABORATORS_PER_LIST);
-    const match = rows.find(
+    const matches = rows.filter(
       (r) => r.handle.toLowerCase() === normalizedTarget
     );
-    if (!match) return { removed: false };
-    await ctx.db.delete(match._id);
+    if (matches.length === 0) return { removed: false };
+    if (matches.length > 1) {
+      throw new Error(
+        "Multiple co-editors share this handle; specify collaboratorId to remove."
+      );
+    }
+    await ctx.db.delete(matches[0]._id);
     return { removed: true };
   }
 });
@@ -2785,6 +2853,14 @@ export const deleteUserList = mutation({
       .take(500);
     for (const row of spotVotes) {
       await ctx.db.delete(row._id);
+    }
+
+    const exportCountRow = await ctx.db
+      .query("listExportCounts")
+      .withIndex("by_listKey", (q) => q.eq("listKey", String(args.listId)))
+      .unique();
+    if (exportCountRow) {
+      await ctx.db.delete(exportCountRow._id);
     }
 
     await ctx.db.delete(args.listId);
@@ -2853,6 +2929,13 @@ export const listExportStats = query({
       }
     > = {};
     for (const row of rows) {
+      if (!KNOWN_SEED_LIST_KEYS.has(row.listKey)) {
+        const normalizedId = ctx.db.normalizeId("userLists", row.listKey);
+        const doc = normalizedId ? await ctx.db.get(normalizedId) : null;
+        if (!doc || doc.isPublic !== true) {
+          continue;
+        }
+      }
       stats[row.listKey] = {
         exportCount: row.exportCount,
         lastExportedAt: row.lastExportedAt,
@@ -2923,10 +3006,14 @@ export const recordListExport = mutation({
       serverSpotCount = doc.venueIds.length + (doc.customPlaces?.length ?? 0);
     }
 
-    const existingCountRow = await ctx.db
-      .query("listExportCounts")
-      .withIndex("by_listKey", (q) => q.eq("listKey", listKey))
-      .unique();
+    const shouldPublishCount =
+      KNOWN_SEED_LIST_KEYS.has(listKey) || userListDoc?.isPublic === true;
+    const existingCountRow = shouldPublishCount
+      ? await ctx.db
+          .query("listExportCounts")
+          .withIndex("by_listKey", (q) => q.eq("listKey", listKey))
+          .unique()
+      : null;
     const currentCount =
       existingCountRow?.exportCount ?? userListDoc?.exportCount ?? 0;
     const currentLast =
@@ -3018,17 +3105,19 @@ export const recordListExport = mutation({
       exportedAt: now
     });
 
-    if (existingCountRow) {
-      await ctx.db.patch(existingCountRow._id, {
-        exportCount: nextCount,
-        lastExportedAt: now
-      });
-    } else {
-      await ctx.db.insert("listExportCounts", {
-        listKey,
-        exportCount: nextCount,
-        lastExportedAt: now
-      });
+    if (shouldPublishCount) {
+      if (existingCountRow) {
+        await ctx.db.patch(existingCountRow._id, {
+          exportCount: nextCount,
+          lastExportedAt: now
+        });
+      } else {
+        await ctx.db.insert("listExportCounts", {
+          listKey,
+          exportCount: nextCount,
+          lastExportedAt: now
+        });
+      }
     }
 
     if (userListDoc) {

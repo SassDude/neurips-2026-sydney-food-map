@@ -6,7 +6,7 @@ import {
   optionsApiResponse
 } from "@/lib/agent-live";
 import { handleMcpPayload, MAX_MCP_BODY_BYTES } from "@/lib/mcp-server";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { readRequestTextBounded } from "@/lib/ssrf";
 
 export const runtime = "nodejs";
@@ -43,7 +43,7 @@ export async function DELETE() {
 
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
-  const rl = checkRateLimit(`api-mcp:${clientIp}`, 90, 60_000);
+  const rl = await checkRateLimitDistributed(`api-mcp:${clientIp}`, 60, 60_000);
   if (!rl.allowed) {
     return jsonApiResponse(
       {

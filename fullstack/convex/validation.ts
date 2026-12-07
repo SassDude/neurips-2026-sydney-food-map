@@ -2383,6 +2383,68 @@ export function computeNextTableMatchState<TUserId extends string>(input: {
 }
 
 /**
+ * Project a `tableMatches` document for a viewer, redacting private table chat
+ * messages and booking confirmation notes unless the caller is an authenticated,
+ * non-declined member, table seed, or captain for that drop time window.
+ */
+export function projectTableMatchForViewer<TUserId extends string = string>(
+  row: TableMatchRowLike<TUserId> & { updatedAt: number },
+  viewerUserId: TUserId | null | undefined,
+  viewerDropIdsByWindow: ReadonlyMap<string, ReadonlySet<string>>
+): {
+  matchKey: string;
+  timeWindow: string;
+  venueId: string | undefined;
+  captainHandle: string | undefined;
+  bookingStatus: "unbooked" | "booked";
+  bookingNote: string | undefined;
+  revealedEarly: boolean;
+  confirmations: TableConfirmationRecord[];
+  messages: TableChatMessageRecord[];
+  updatedAt: number;
+} {
+  const viewerDropIds = viewerUserId
+    ? viewerDropIdsByWindow.get(row.timeWindow)
+    : undefined;
+  const seedDropId = row.matchKey.startsWith(`${row.timeWindow}::`)
+    ? row.matchKey.slice(row.timeWindow.length + 2)
+    : null;
+  const isDeclined = Boolean(
+    viewerDropIds &&
+      row.confirmations.some(
+        (c) => viewerDropIds.has(c.profileId) && c.status === "declined"
+      )
+  );
+  const isCaptain = Boolean(
+    viewerUserId && row.captainUserId && row.captainUserId === viewerUserId
+  );
+  const isSeed = Boolean(
+    viewerDropIds && seedDropId && viewerDropIds.has(seedDropId)
+  );
+  const isMember = Boolean(
+    viewerDropIds &&
+      row.confirmations.some(
+        (c) => viewerDropIds.has(c.profileId) && c.status !== "declined"
+      )
+  );
+  const canViewPrivate =
+    Boolean(viewerUserId) && !isDeclined && (isCaptain || isSeed || isMember);
+
+  return {
+    matchKey: row.matchKey,
+    timeWindow: row.timeWindow,
+    venueId: row.venueId,
+    captainHandle: row.captainHandle,
+    bookingStatus: row.bookingStatus,
+    bookingNote: canViewPrivate ? row.bookingNote : undefined,
+    revealedEarly: row.revealedEarly,
+    confirmations: row.confirmations,
+    messages: canViewPrivate ? row.messages : [],
+    updatedAt: row.updatedAt
+  };
+}
+
+/**
  * Determine whether a row modified during a resumable ascending `_creationTime`
  * backfill has already been scanned (or postdates the snapshot cutoff) and
  * therefore needs live delta reconciliation.

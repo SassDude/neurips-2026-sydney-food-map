@@ -148,7 +148,9 @@ export default defineSchema({
     .index("by_startsAt", ["startsAtIso"])
     .index("by_hostUserId", ["hostUserId"])
     .index("by_xAuthorId", ["xAuthorId"])
-    .index("by_sourceTweetId", ["sourceTweetId"]),
+    .index("by_sourceTweetId", ["sourceTweetId"])
+    .index("by_host_status", ["hostUserId", "status"])
+    .index("by_host_createdAt", ["hostUserId", "createdAt"]),
 
   // Lightweight confirmed-guests-only coordination messages for a live table
   meetupMessages: defineTable({
@@ -514,6 +516,7 @@ export default defineSchema({
     lastEditedByName: v.optional(v.string()),
     lastEditedByHandle: v.optional(v.string()),
     lastEditedAt: v.optional(v.number()),
+    lastPushNotifiedAt: v.optional(v.number()),
     upvoteCount: v.number(),
     exportCount: v.optional(v.number()),
     lastExportedAt: v.optional(v.number()),
@@ -916,5 +919,15 @@ export default defineSchema({
     key: v.string(),
     value: v.string(),
     updatedAt: v.number()
-  }).index("by_key", ["key"])
+  }).index("by_key", ["key"]),
+
+  // Deduplication and per-user rate-limit log for transactional meetup RSVP emails
+  meetupEmailLogs: defineTable({
+    userId: v.id("users"),
+    meetupId: v.id("meetups"),
+    kind: v.literal("rsvp_confirmation"),
+    sentAt: v.number()
+  })
+    .index("by_user_meetup_kind", ["userId", "meetupId", "kind"])
+    .index("by_user_sentAt", ["userId", "sentAt"])
 });

@@ -259,6 +259,7 @@ export interface ConvexRuntimeBridge {
   }>;
   onRemoveListCollaborator: (args: {
     listId: string;
+    collaboratorId?: string;
     handle?: string;
   }) => Promise<{ removed: boolean }>;
   onAddSpotToList: (args: {
@@ -771,6 +772,7 @@ function ConvexConnectedShell(props: ShellProps) {
   const [signingOut, setSigningOut] = useState(false);
   const [locallySignedOut, setLocallySignedOut] = useState(false);
   const signOutInFlightRef = useRef<Promise<boolean> | null>(null);
+  const authEpochRef = useRef(0);
   const [googleAuthEnabled, setGoogleAuthEnabled] = useState(false);
   const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -1151,8 +1153,13 @@ function ConvexConnectedShell(props: ShellProps) {
       }
     },
     onGoogleSignIn: async () => {
-      setLocallySignedOut(false);
-      await signIn("google");
+      authEpochRef.current += 1;
+      signOutInFlightRef.current = null;
+      setSigningOut(false);
+      const res = await signIn("google");
+      if (res?.signingIn) {
+        setLocallySignedOut(false);
+      }
     },
     onToggleSave: async (venueId, meta) => {
       await toggleSaveMut({
@@ -1235,9 +1242,12 @@ function ConvexConnectedShell(props: ShellProps) {
         inviteCode
       });
     },
-    onRemoveListCollaborator: async ({ listId, handle }) => {
+    onRemoveListCollaborator: async ({ listId, collaboratorId, handle }) => {
       return await removeListCollabMut({
         listId: listId as Id<"userLists">,
+        ...(collaboratorId
+          ? { collaboratorId: collaboratorId as Id<"listCollaborators"> }
+          : {}),
         ...(handle ? { handle } : {})
       });
     },
@@ -1446,7 +1456,9 @@ function ConvexConnectedShell(props: ShellProps) {
       await submitClaimMut(claim);
     },
     onPasswordAuth: async (args) => {
-      setLocallySignedOut(false);
+      authEpochRef.current += 1;
+      signOutInFlightRef.current = null;
+      setSigningOut(false);
       const normalizedEmail = args.email.trim().toLowerCase();
       let payload: Record<string, string>;
       if (args.flow === "signUp") {
@@ -1484,7 +1496,11 @@ function ConvexConnectedShell(props: ShellProps) {
         };
       }
       const res = await signIn("password", payload);
-      return { signingIn: Boolean(res?.signingIn) };
+      const signingIn = Boolean(res?.signingIn);
+      if (signingIn) {
+        setLocallySignedOut(false);
+      }
+      return { signingIn };
     },
     onUpdateProfile: async ({ displayName, socials }) => {
       await updateProfileMut({
@@ -1522,8 +1538,10 @@ function ConvexConnectedShell(props: ShellProps) {
       if (signOutInFlightRef.current) {
         return await signOutInFlightRef.current;
       }
+      const signOutEpoch = ++authEpochRef.current;
       setSigningOut(true);
-      const task = (async () => {
+      let task!: Promise<boolean>;
+      task = (async () => {
         try {
           const result = await performConvexSignOut({
             beforeRevoke: () =>
@@ -1534,15 +1552,23 @@ function ConvexConnectedShell(props: ShellProps) {
             revokeServerSession: () => revokeSessionMut({}),
             clientSignOut: () => signOut(),
             clearClientAuth: () => convexClient.clearAuth(),
-            storageNamespace: convexClient.url
+            storageNamespace: convexClient.url,
+            shouldSkipLocalCleanup: () => authEpochRef.current !== signOutEpoch
           });
-          if (!result.localSignOutCompleted) {
+          if (
+            !result.localSignOutCompleted &&
+            authEpochRef.current === signOutEpoch
+          ) {
             setLocallySignedOut(true);
           }
           return result.revokedServer;
         } finally {
-          setSigningOut(false);
-          signOutInFlightRef.current = null;
+          if (authEpochRef.current === signOutEpoch) {
+            setSigningOut(false);
+          }
+          if (signOutInFlightRef.current === task) {
+            signOutInFlightRef.current = null;
+          }
         }
       })();
       signOutInFlightRef.current = task;
