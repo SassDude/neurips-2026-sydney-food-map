@@ -130,4 +130,28 @@ describe("spin-wheel geometry, nearby radius filtering & share links", () => {
     expect(decodeWheelShareParam("not-valid-base64!!!")).toBeNull();
     expect(decodeWheelShareParam("a".repeat(4001))).toBeNull();
   });
+
+  it("excludes Beaches & Ocean Pools and Walks & Sights from dining wheel spins", () => {
+    const res = buildNearbyWheelEntries({
+      venues: SYDNEY_VENUES,
+      origin: ICC_HUB,
+      radiusKm: null,
+      mood: "all",
+      maxSlices: 100
+    });
+    for (const entry of res.entries) {
+      const venue = SYDNEY_VENUES.find((v) => v.id === entry.venueId);
+      expect(venue?.category).not.toBe("Beaches & Ocean Pools");
+      expect(venue?.category).not.toBe("Walks & Sights");
+      expect(venue?.cuisine).not.toBe("Beaches & Ocean Pools");
+      expect(venue?.cuisine).not.toBe("Walks & Sights");
+    }
+    expect(
+      res.entries.some(
+        (e) =>
+          e.venueId === "bondi-icebergs-pool" ||
+          e.venueId === "bondi-to-coogee-walk"
+      )
+    ).toBe(false);
+  });
 });

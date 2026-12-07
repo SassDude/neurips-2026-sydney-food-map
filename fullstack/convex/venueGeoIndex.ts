@@ -1,6 +1,3 @@
-// Auto-generated canonical physical venue geo index (Sydney & Melbourne).
-// Keeps venue coordinates authoritative server-side for proximity offer matching.
-
 export interface CanonicalVenueGeo {
   city: "sydney" | "melbourne";
   name: string;
@@ -80,6 +77,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.863356,
     "lng": 151.207683
   },
+  "yo-chi": {
+    "city": "sydney",
+    "name": "Yo-Chi",
+    "neighborhood": "Multiple locations",
+    "lat": -33.8754,
+    "lng": 151.206585
+  },
   "artificer": {
     "city": "sydney",
     "name": "Artificer",
@@ -100,13 +104,6 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "Haymarket / CBD",
     "lat": -33.878996,
     "lng": 151.20353
-  },
-  "yo-chi": {
-    "city": "sydney",
-    "name": "Yo-Chi",
-    "neighborhood": "Multiple locations",
-    "lat": -33.8754,
-    "lng": 151.206585
   },
   "the-gidley": {
     "city": "sydney",
@@ -843,6 +840,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.884774,
     "lng": 151.200539
   },
+  "australian-museum": {
+    "city": "sydney",
+    "name": "Australian Museum",
+    "neighborhood": "Sydney CBD",
+    "lat": -33.874349,
+    "lng": 151.213256
+  },
   "gogyo-surry-hills": {
     "city": "sydney",
     "name": "Gogyo",
@@ -870,6 +874,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "CBD",
     "lat": -33.868989,
     "lng": 151.209002
+  },
+  "blackwattle-bay-sydney-uni": {
+    "city": "sydney",
+    "name": "Glebe, Sydney Uni & Blackwattle Bay Kayaking",
+    "neighborhood": "Glebe",
+    "lat": -33.87252,
+    "lng": 151.185372
   },
   "jimmys-falafel": {
     "city": "sydney",
@@ -990,6 +1001,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.86668,
     "lng": 151.2104
   },
+  "woodcut": {
+    "city": "sydney",
+    "name": "Woodcut",
+    "neighborhood": "Barangaroo",
+    "lat": -33.86268,
+    "lng": 151.201195
+  },
   "chophouse": {
     "city": "sydney",
     "name": "Chophouse",
@@ -1046,6 +1064,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.86485,
     "lng": 151.21065
   },
+  "art-gallery-of-nsw": {
+    "city": "sydney",
+    "name": "Art Gallery of NSW",
+    "neighborhood": "The Domain / CBD",
+    "lat": -33.868607,
+    "lng": 151.217418
+  },
   "axil-coffee-surry-hills": {
     "city": "sydney",
     "name": "Axil Coffee Roasters",
@@ -1066,6 +1091,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "Surry Hills",
     "lat": -33.886724,
     "lng": 151.209137
+  },
+  "sydney-observatory": {
+    "city": "sydney",
+    "name": "Sydney Observatory",
+    "neighborhood": "Millers Point / The Rocks",
+    "lat": -33.859537,
+    "lng": 151.204673
   },
   "the-lord-nelson": {
     "city": "sydney",
@@ -1143,6 +1175,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "Surry Hills",
     "lat": -33.891706,
     "lng": 151.212956
+  },
+  "the-tea-cosy": {
+    "city": "sydney",
+    "name": "The Tea Cosy",
+    "neighborhood": "The Rocks",
+    "lat": -33.857924,
+    "lng": 151.208395
   },
   "armorica": {
     "city": "sydney",
@@ -1235,6 +1274,20 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.856794,
     "lng": 151.205846
   },
+  "sydney-opera-house-circular-quay": {
+    "city": "sydney",
+    "name": "Sydney Opera House & Circular Quay",
+    "neighborhood": "Circular Quay",
+    "lat": -33.856784,
+    "lng": 151.215297
+  },
+  "bella-brutta": {
+    "city": "sydney",
+    "name": "Bella Brutta",
+    "neighborhood": "Newtown",
+    "lat": -33.893085,
+    "lng": 151.183601
+  },
   "pina-potts-point": {
     "city": "sydney",
     "name": "Pina",
@@ -1262,6 +1315,20 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "Darlinghurst",
     "lat": -33.878704,
     "lng": 151.224653
+  },
+  "royal-botanic-garden-mrs-macquaries": {
+    "city": "sydney",
+    "name": "Royal Botanic Garden & Mrs Macquarie's Chair",
+    "neighborhood": "Sydney CBD",
+    "lat": -33.859706,
+    "lng": 151.222565
+  },
+  "elizabeth-bay-to-rose-bay-walk": {
+    "city": "sydney",
+    "name": "Elizabeth Bay to Rose Bay Sunset Walk",
+    "neighborhood": "Elizabeth Bay",
+    "lat": -33.8703,
+    "lng": 151.229442
   },
   "cho-cho-san": {
     "city": "sydney",
@@ -1312,6 +1379,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.898464,
     "lng": 151.211878
   },
+  "kirribilli-jacaranda-walk": {
+    "city": "sydney",
+    "name": "Kirribilli (Jacaranda Streets)",
+    "neighborhood": "Kirribilli",
+    "lat": -33.844158,
+    "lng": 151.213771
+  },
   "saint-peter": {
     "city": "sydney",
     "name": "Saint Peter",
@@ -1332,6 +1406,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "McMahons Point",
     "lat": -33.844433,
     "lng": 151.204466
+  },
+  "redleaf-beach": {
+    "city": "sydney",
+    "name": "Redleaf Beach (Murray Rose Pool)",
+    "neighborhood": "Double Bay",
+    "lat": -33.872316,
+    "lng": 151.246685
   },
   "hearthe": {
     "city": "sydney",
@@ -1361,12 +1442,26 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.90263,
     "lng": 151.169189
   },
+  "bradleys-head-to-chowder-bay": {
+    "city": "sydney",
+    "name": "Bradleys Head to Chowder Bay Walk",
+    "neighborhood": "Mosman",
+    "lat": -33.853614,
+    "lng": 151.246731
+  },
   "deluca-coffee": {
     "city": "sydney",
     "name": "Deluca Coffee",
     "neighborhood": "Marrickville",
     "lat": -33.903819,
     "lng": 151.165923
+  },
+  "athol-beach-wharf": {
+    "city": "sydney",
+    "name": "Athol Beach & Athol Wharf",
+    "neighborhood": "Mosman",
+    "lat": -33.8467,
+    "lng": 151.245333
   },
   "double-tap-coffee": {
     "city": "sydney",
@@ -1396,12 +1491,47 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.913364,
     "lng": 151.161576
   },
+  "hermitage-foreshore-walk": {
+    "city": "sydney",
+    "name": "Hermitage Foreshore Walk",
+    "neighborhood": "Vaucluse",
+    "lat": -33.862459,
+    "lng": 151.268663
+  },
   "only-coffee-project": {
     "city": "sydney",
     "name": "Only Coffee Project",
     "neighborhood": "Crows Nest / North Sydney",
     "lat": -33.82429,
     "lng": 151.200632
+  },
+  "milk-beach": {
+    "city": "sydney",
+    "name": "Milk Beach",
+    "neighborhood": "Vaucluse",
+    "lat": -33.856545,
+    "lng": 151.267319
+  },
+  "queens-beach-vaucluse": {
+    "city": "sydney",
+    "name": "Queens Beach",
+    "neighborhood": "Vaucluse",
+    "lat": -33.861131,
+    "lng": 151.268932
+  },
+  "shark-beach-nielsen-park": {
+    "city": "sydney",
+    "name": "Shark Beach (Nielsen Park)",
+    "neighborhood": "Vaucluse",
+    "lat": -33.851373,
+    "lng": 151.26656
+  },
+  "tamarama-beach": {
+    "city": "sydney",
+    "name": "Tamarama Beach",
+    "neighborhood": "Tamarama",
+    "lat": -33.900535,
+    "lng": 151.270617
   },
   "sit-marrickville": {
     "city": "sydney",
@@ -1410,6 +1540,83 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.914982,
     "lng": 151.152292
   },
+  "bondi-icebergs-pool": {
+    "city": "sydney",
+    "name": "Bondi Icebergs Pool & Sauna",
+    "neighborhood": "Bondi Beach",
+    "lat": -33.895273,
+    "lng": 151.274408
+  },
+  "bronte-baths": {
+    "city": "sydney",
+    "name": "Bronte Baths (Bronte Ocean Pool)",
+    "neighborhood": "Bronte",
+    "lat": -33.905234,
+    "lng": 151.269304
+  },
+  "balmoral-beach": {
+    "city": "sydney",
+    "name": "Balmoral Beach",
+    "neighborhood": "Mosman",
+    "lat": -33.824069,
+    "lng": 151.251289
+  },
+  "bondi-beach": {
+    "city": "sydney",
+    "name": "Bondi Beach",
+    "neighborhood": "Bondi Beach",
+    "lat": -33.890105,
+    "lng": 151.27758
+  },
+  "bondi-to-coogee-walk": {
+    "city": "sydney",
+    "name": "Bondi to Coogee Coastal Walk",
+    "neighborhood": "Bondi to Coogee",
+    "lat": -33.898436,
+    "lng": 151.275061
+  },
+  "coogee-beach": {
+    "city": "sydney",
+    "name": "Coogee Beach",
+    "neighborhood": "Coogee",
+    "lat": -33.920834,
+    "lng": 151.257915
+  },
+  "clovelly-beach": {
+    "city": "sydney",
+    "name": "Clovelly Beach",
+    "neighborhood": "Clovelly",
+    "lat": -33.913508,
+    "lng": 151.266355
+  },
+  "gordons-bay": {
+    "city": "sydney",
+    "name": "Gordon's Bay",
+    "neighborhood": "Clovelly",
+    "lat": -33.915797,
+    "lng": 151.264812
+  },
+  "parsley-bay-beach": {
+    "city": "sydney",
+    "name": "Parsley Bay Reserve & Beach",
+    "neighborhood": "Vaucluse",
+    "lat": -33.851851,
+    "lng": 151.277772
+  },
+  "mcivers-ladies-baths": {
+    "city": "sydney",
+    "name": "McIver's Ladies Baths",
+    "neighborhood": "Coogee",
+    "lat": -33.924259,
+    "lng": 151.258656
+  },
+  "wylies-baths": {
+    "city": "sydney",
+    "name": "Wylie's Baths",
+    "neighborhood": "Coogee",
+    "lat": -33.925584,
+    "lng": 151.259411
+  },
   "the-shop-wine-bar": {
     "city": "sydney",
     "name": "The Shop & Wine Bar",
@@ -1417,12 +1624,26 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.887174,
     "lng": 151.271802
   },
+  "camp-cove-beach": {
+    "city": "sydney",
+    "name": "Camp Cove & Watsons Bay",
+    "neighborhood": "Watsons Bay",
+    "lat": -33.839689,
+    "lng": 151.279032
+  },
   "my-flower-man": {
     "city": "sydney",
     "name": "My Flower Man",
     "neighborhood": "Bondi",
     "lat": -33.89768,
     "lng": 151.273687
+  },
+  "spit-to-manly-walk": {
+    "city": "sydney",
+    "name": "Spit to Manly Coastal Walk",
+    "neighborhood": "Mosman / Manly",
+    "lat": -33.806607,
+    "lng": 151.247115
   },
   "north-bondi-rsl": {
     "city": "sydney",
@@ -1438,12 +1659,47 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.889649,
     "lng": 151.28352
   },
+  "maroubra-beach": {
+    "city": "sydney",
+    "name": "Maroubra Beach",
+    "neighborhood": "Maroubra",
+    "lat": -33.949637,
+    "lng": 151.256701
+  },
+  "malabar-headland-walk": {
+    "city": "sydney",
+    "name": "Malabar Headland Coastal Walk & Beach",
+    "neighborhood": "Malabar",
+    "lat": -33.964395,
+    "lng": 151.251873
+  },
   "cafe-crop": {
     "city": "sydney",
     "name": "Cafe Crop",
     "neighborhood": "Strathfield / Burwood / CBD",
     "lat": -33.872297,
     "lng": 151.093921
+  },
+  "manly-beach": {
+    "city": "sydney",
+    "name": "Manly Beach",
+    "neighborhood": "Manly",
+    "lat": -33.797742,
+    "lng": 151.28894
+  },
+  "shelly-beach-manly": {
+    "city": "sydney",
+    "name": "Shelly Beach (Manly)",
+    "neighborhood": "Manly",
+    "lat": -33.800499,
+    "lng": 151.298003
+  },
+  "freshwater-beach": {
+    "city": "sydney",
+    "name": "Freshwater Beach (Freshie)",
+    "neighborhood": "Freshwater",
+    "lat": -33.782093,
+    "lng": 151.290581
   },
   "butter-boy": {
     "city": "sydney",
@@ -1458,6 +1714,48 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "Sydney",
     "lat": -33.842231,
     "lng": 151.069777
+  },
+  "avalon-beach": {
+    "city": "sydney",
+    "name": "Avalon Beach",
+    "neighborhood": "Avalon Beach",
+    "lat": -33.636504,
+    "lng": 151.32903
+  },
+  "wattamolla-beach-rnp": {
+    "city": "sydney",
+    "name": "Wattamolla Beach (Royal National Park)",
+    "neighborhood": "Royal National Park",
+    "lat": -34.137709,
+    "lng": 151.114765
+  },
+  "ku-ring-gai-chase-np": {
+    "city": "sydney",
+    "name": "Ku-ring-gai Chase National Park",
+    "neighborhood": "Ku-ring-gai Chase",
+    "lat": -33.57914,
+    "lng": 151.309244
+  },
+  "palm-beach-barrenjoey": {
+    "city": "sydney",
+    "name": "Palm Beach & Barrenjoey Lighthouse",
+    "neighborhood": "Palm Beach",
+    "lat": -33.580189,
+    "lng": 151.329826
+  },
+  "maitland-bay-bouddi": {
+    "city": "sydney",
+    "name": "Maitland Bay & Bouddi Coastal Walk",
+    "neighborhood": "Bouddi National Park",
+    "lat": -33.523998,
+    "lng": 151.395612
+  },
+  "minnehaha-falls-blue-mountains": {
+    "city": "sydney",
+    "name": "Minnehaha Falls & Blue Mountains",
+    "neighborhood": "Blue Mountains",
+    "lat": -33.679375,
+    "lng": 150.32727
   },
   "bar-morris": {
     "city": "sydney",
@@ -1535,13 +1833,6 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "neighborhood": "Surry Hills",
     "lat": -33.88682,
     "lng": 151.21398
-  },
-  "woodcut": {
-    "city": "sydney",
-    "name": "Woodcut",
-    "neighborhood": "Barangaroo",
-    "lat": -33.86268,
-    "lng": 151.201195
   },
   "soi-38": {
     "city": "melbourne",
@@ -2250,6 +2541,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -37.83737,
     "lng": 144.995668
   },
+  "dutton-garage-cafe": {
+    "city": "melbourne",
+    "name": "Dutton Garage Cafe (Dutton Cafeteria)",
+    "neighborhood": "Richmond",
+    "lat": -37.828014,
+    "lng": 145.005932
+  },
   "luckys-chapel-st": {
     "city": "melbourne",
     "name": "Lucky's",
@@ -2935,6 +3233,7 @@ export const MELBOURNE_CLAIMABLE_VENUE_IDS = new Set<string>([
   "yan-melbourne",
   "brooki-bakehouse-melb",
   "yugen-dining",
+  "dutton-garage-cafe",
   "luckys-chapel-st",
   "hanoi-hannah-prahran",
   "wild-life-bakery",

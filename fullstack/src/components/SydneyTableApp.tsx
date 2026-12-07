@@ -5117,7 +5117,11 @@ export function SydneyTableApp({
               v.walk_min <= 18 &&
               v.cuisine !== "Coffee & Brunch" &&
               v.cuisine !== "Bakery & Croissants" &&
-              v.cuisine !== "Gelato & Desserts"
+              v.cuisine !== "Gelato & Desserts" &&
+              v.cuisine !== "Beaches & Ocean Pools" &&
+              v.cuisine !== "Walks & Sights" &&
+              v.category !== "Beaches & Ocean Pools" &&
+              v.category !== "Walks & Sights"
           )
           .slice(0, 6)
       },
@@ -5147,6 +5151,21 @@ export function SydneyTableApp({
             (v) =>
               v.cuisine === "Gelato & Desserts" ||
               v.cuisine === "Pubs & Wine Bars"
+          )
+          .slice(0, 6)
+      },
+      {
+        id: "beaches-walks",
+        timeTag: "DAY OFF · SUNRISE TO SUNSET",
+        title: "Beaches, Ocean Pools & Coastal Walks",
+        subtitle: "Skip the CBD: ocean swims, secret harbour coves & hikes from @slugell's local guide",
+        items: dining
+          .filter(
+            (v) =>
+              v.category === "Beaches & Ocean Pools" ||
+              v.category === "Walks & Sights" ||
+              v.cuisine === "Beaches & Ocean Pools" ||
+              v.cuisine === "Walks & Sights"
           )
           .slice(0, 6)
       }

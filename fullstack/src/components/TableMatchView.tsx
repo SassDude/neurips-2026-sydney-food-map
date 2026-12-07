@@ -139,6 +139,17 @@ export function TableMatchView({
   dislikedIds,
   onHostMeetupAtVenue
 }: TableMatchViewProps) {
+  const diningCuisines = useMemo(
+    () =>
+      cuisines.filter(
+        (c) =>
+          c !== "Beaches & Ocean Pools" &&
+          c !== "Walks & Sights" &&
+          c !== "Food Precincts"
+      ),
+    [cuisines]
+  );
+
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [groupDietaryFilter, setGroupDietaryFilter] = useState<string>("");
   const [groupBudgetCap, setGroupBudgetCap] = useState<string>("");
@@ -1083,7 +1094,7 @@ export function TableMatchView({
               Pick up to 3 cuisines
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {cuisines.slice(0, 12).map((c) => {
+              {diningCuisines.slice(0, 12).map((c) => {
                 const active = selectedCuisines.includes(c);
                 return (
                   <button

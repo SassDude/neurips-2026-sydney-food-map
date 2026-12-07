@@ -567,6 +567,11 @@ function sortRanked(items: RankedFoodVenue[]): RankedFoodVenue[] {
   );
 }
 
+const NON_DINING_CATEGORIES = new Set([
+  "Beaches & Ocean Pools",
+  "Walks & Sights"
+]);
+
 export function rankFoodFinderVenues(
   input: RankFoodFinderInput
 ): FoodFinderResult {
@@ -578,6 +583,8 @@ export function rankFoodFinderVenues(
     (v) =>
       v.tier !== "hq" &&
       v.tier !== "precinct" &&
+      !NON_DINING_CATEGORIES.has(v.category) &&
+      !NON_DINING_CATEGORIES.has(v.cuisine) &&
       v.business_status !== "CLOSED_PERMANENTLY"
   );
 

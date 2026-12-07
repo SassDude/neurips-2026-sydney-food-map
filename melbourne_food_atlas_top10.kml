@@ -73,6 +73,20 @@
         <Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon>
       </IconStyle>
     </Style>
+    <Style id="style_beaches___ocean_pools">
+      <IconStyle>
+        <color>ffd49a2a</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/swimming.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_walks___sights">
+      <IconStyle>
+        <color>ff3a8a5c</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/hiker.png</href></Icon>
+      </IconStyle>
+    </Style>
     <Folder>
       <name>Melbourne CBD Hub (Flinders St)</name>
       <Placemark>

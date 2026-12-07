@@ -64,7 +64,7 @@ export const MELBOURNE_ORIGIN: OriginPoint = {
 export const SYDNEY_BOUNDS = {
   minLat: -34.3,
   maxLat: -33.4,
-  minLng: 150.5,
+  minLng: 150.2,
   maxLng: 151.6
 } as const;
 

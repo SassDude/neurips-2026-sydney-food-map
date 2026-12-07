@@ -33,7 +33,7 @@ CITY_SPEC = {
         "hub_name": "ICC",
         "hub_lat": -33.8752,
         "hub_lng": 151.1997,
-        "bounds": (-34.15, -33.65, 150.85, 151.35),
+        "bounds": (-34.25, -33.48, 150.20, 151.50),
         "master": "venues_master.json",
         "enriched": "enriched_media_and_events.json",
         "thumbs": "thumbnails.json",

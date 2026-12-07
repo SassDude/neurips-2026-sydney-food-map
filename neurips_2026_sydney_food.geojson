@@ -1,6 +1,6 @@
 {
   "type": "FeatureCollection",
-  "name": "NeurIPS 2026 Sydney Food Recommendations (56 X Threads)",
+  "name": "NeurIPS 2026 Sydney Food Recommendations (57 X Threads)",
   "features": [
     {
       "type": "Feature",
@@ -3813,6 +3813,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.213256,
+          -33.874349
+        ]
+      },
+      "properties": {
+        "id": "australian-museum",
+        "city": "sydney",
+        "name": "Australian Museum",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Sydney CBD",
+        "address": "1 William St, Darlinghurst NSW 2010",
+        "dist_km_from_icc": 1.26,
+        "walk_min_from_icc": 17,
+        "transit_label": "16m walk / 8m transit",
+        "tips": "Natalie (@slugell) City Day: Australia's oldest museum right across from Hyde Park — great stop for natural history, Pacific & First Nations galleries, and dinosaurs.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Australian%20Museum%2C%201%20William%20St%2C%20Darlinghurst%20NSW%202010&query_place_id=ChIJlwsH0RWuEmsR3Cg3WEDw76I",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Australian%20Museum%2C%201%20William%20St%2C%20Darlinghurst%20NSW%202010&destination_place_id=ChIJlwsH0RWuEmsR3Cg3WEDw76I&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.874349,151.213256&q=Australian%20Museum"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.210204,
           -33.884211
         ]
@@ -3930,6 +3961,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Osteria%20Luna%2C%20Underground%2C%2068%20King%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJhdffbKuvEmsRmQaMqyC6qvo",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Osteria%20Luna%2C%20Underground%2C%2068%20King%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJhdffbKuvEmsRmQaMqyC6qvo&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.868989,151.209002&q=Osteria%20Luna"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.185372,
+          -33.87252
+        ]
+      },
+      "properties": {
+        "id": "blackwattle-bay-sydney-uni",
+        "city": "sydney",
+        "name": "Glebe, Sydney Uni & Blackwattle Bay Kayaking",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Glebe",
+        "address": "Blackwattle Bay Park, Glebe NSW 2037",
+        "dist_km_from_icc": 1.36,
+        "walk_min_from_icc": 18,
+        "transit_label": "18m walk / 10m light rail",
+        "tips": "Natalie (@slugell) City Day: Wander Glebe's cute cafes & bookstores and the sandstone University of Sydney campus (gorgeous in Jacaranda season), or kayak around Blackwattle Bay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Glebe%2C%20Sydney%20Uni%20%26%20Blackwattle%20Bay%20Kayaking%2C%20Blackwattle%20Bay%20Park%2C%20Glebe%20NSW%202037&query_place_id=ChIJbw_ggs2vEmsRb8xy4RrG4RE",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Glebe%2C%20Sydney%20Uni%20%26%20Blackwattle%20Bay%20Kayaking%2C%20Blackwattle%20Bay%20Park%2C%20Glebe%20NSW%202037&destination_place_id=ChIJbw_ggs2vEmsRb8xy4RrG4RE&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872520,151.185372&q=Glebe%2C%20Sydney%20Uni%20%26%20Blackwattle%20Bay%20Kayaking"
       }
     },
     {
@@ -4743,6 +4805,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.217418,
+          -33.868607
+        ]
+      },
+      "properties": {
+        "id": "art-gallery-of-nsw",
+        "city": "sydney",
+        "name": "Art Gallery of NSW",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "The Domain / CBD",
+        "address": "Art Gallery Rd, Sydney NSW 2000",
+        "dist_km_from_icc": 1.79,
+        "walk_min_from_icc": 24,
+        "transit_label": "22m walk / 12m transit",
+        "tips": "Natalie (@slugell) City Day: Major Australian, First Nations, and international art collections (plus the modern Sydney Modern building) right beside the Royal Botanic Gardens.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Art%20Gallery%20of%20NSW%2C%20Art%20Gallery%20Rd%2C%20Sydney%20NSW%202000&query_place_id=ChIJPVqlfGyuEmsRHPcnCX1X1OE",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Art%20Gallery%20of%20NSW%2C%20Art%20Gallery%20Rd%2C%20Sydney%20NSW%202000&destination_place_id=ChIJPVqlfGyuEmsRHPcnCX1X1OE&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868607,151.217418&q=Art%20Gallery%20of%20NSW"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.213529,
           -33.887838
         ]
@@ -4829,6 +4922,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Sample%20Coffee%2C%20118%20Devonshire%20St%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJHUVSMyCuEmsRcOVnCCEwodc",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sample%20Coffee%2C%20118%20Devonshire%20St%2C%20Surry%20Hills%20NSW%202010&destination_place_id=ChIJHUVSMyCuEmsRcOVnCCEwodc&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.886724,151.209137&q=Sample%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.204673,
+          -33.859537
+        ]
+      },
+      "properties": {
+        "id": "sydney-observatory",
+        "city": "sydney",
+        "name": "Sydney Observatory",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Millers Point / The Rocks",
+        "address": "1003 Upper Fort St, Millers Point NSW 2000",
+        "dist_km_from_icc": 1.8,
+        "walk_min_from_icc": 24,
+        "transit_label": "22m walk / 10m train to Wynyard",
+        "tips": "Natalie (@slugell) City Day: Historic sandstone hilltop observatory overlooking Sydney Harbour Bridge — go for stargazing sessions and sweeping night views.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Sydney%20Observatory%2C%201003%20Upper%20Fort%20St%2C%20Millers%20Point%20NSW%202000&query_place_id=ChIJhXXngUOuEmsRryJYPyfsBtQ",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sydney%20Observatory%2C%201003%20Upper%20Fort%20St%2C%20Millers%20Point%20NSW%202000&destination_place_id=ChIJhXXngUOuEmsRryJYPyfsBtQ&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.859537,151.204673&q=Sydney%20Observatory"
       }
     },
     {
@@ -5170,6 +5294,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Erciyes%2C%20Cleveland%20St%2C%20Surry%20Hills%20NSW&query_place_id=ChIJxdflSuCxEmsRGfkp6T0DK2Y",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Erciyes%2C%20Cleveland%20St%2C%20Surry%20Hills%20NSW&destination_place_id=ChIJxdflSuCxEmsRGfkp6T0DK2Y&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.891706,151.212956&q=Erciyes"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.208395,
+          -33.857924
+        ]
+      },
+      "properties": {
+        "id": "the-tea-cosy",
+        "city": "sydney",
+        "name": "The Tea Cosy",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "The Rocks",
+        "address": "7 Atherden St, The Rocks NSW 2000",
+        "dist_km_from_icc": 2.08,
+        "walk_min_from_icc": 28,
+        "transit_label": "28m walk / 12m light rail",
+        "tips": "Natalie (@slugell) Local's Guide: A very cute little tea shop in The Rocks — famous for freshly baked Irish/Devonshire scones, house jams, and pots of tea.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=The%20Tea%20Cosy%2C%207%20Atherden%20St%2C%20The%20Rocks%20NSW%202000&query_place_id=ChIJ1UbjO12uEmsRh3_Pxy-rQDE",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=The%20Tea%20Cosy%2C%207%20Atherden%20St%2C%20The%20Rocks%20NSW%202000&destination_place_id=ChIJ1UbjO12uEmsRh3_Pxy-rQDE&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.857924,151.208395&q=The%20Tea%20Cosy"
       }
     },
     {
@@ -5580,6 +5735,68 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.215297,
+          -33.856784
+        ]
+      },
+      "properties": {
+        "id": "sydney-opera-house-circular-quay",
+        "city": "sydney",
+        "name": "Sydney Opera House & Circular Quay",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Circular Quay",
+        "address": "Bennelong Point, Sydney NSW 2000",
+        "dist_km_from_icc": 2.5,
+        "walk_min_from_icc": 34,
+        "transit_label": "14m light rail / 30m walk",
+        "tips": "Natalie (@slugell) City Day: See the city in one day by wandering Circular Quay, The Rocks, and the Opera House forecourt — and use Circular Quay's ferries as your scenic transit to Manly, Athol Wharf, and Watsons Bay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Sydney%20Opera%20House%20%26%20Circular%20Quay%2C%20Bennelong%20Point%2C%20Sydney%20NSW%202000&query_place_id=ChIJ3S-JXmauEmsRUcIaWtf4MzE",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sydney%20Opera%20House%20%26%20Circular%20Quay%2C%20Bennelong%20Point%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ3S-JXmauEmsRUcIaWtf4MzE&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.856784,151.215297&q=Sydney%20Opera%20House%20%26%20Circular%20Quay"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.183601,
+          -33.893085
+        ]
+      },
+      "properties": {
+        "id": "bella-brutta",
+        "city": "sydney",
+        "name": "Bella Brutta",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "French & Italian",
+        "neighborhood": "Newtown",
+        "address": "135 King St, Newtown NSW 2042",
+        "dist_km_from_icc": 2.48,
+        "walk_min_from_icc": 35,
+        "transit_label": "12m train / 35m walk",
+        "tips": "Cult Newtown sourdough wood-fired pizzeria on King St (famed for clam pizza and mortadella with pickled chillies) — recommended by @zirichii.",
+        "cited_by": [
+          "@zirichii"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bella%20Brutta%2C%20135%20King%20St%2C%20Newtown%20NSW%202042&query_place_id=ChIJk9jN2s2xEmsR-4pWvG_3zeE",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bella%20Brutta%2C%20135%20King%20St%2C%20Newtown%20NSW%202042&destination_place_id=ChIJk9jN2s2xEmsR-4pWvG_3zeE&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.893085,151.183601&q=Bella%20Brutta"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.22369,
           -33.871968
         ]
@@ -5697,6 +5914,68 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=KASKA%20Eatery%20%26%20Cafe%2C%2019A%20Boundary%20St%2C%20Darlinghurst%20NSW%202010&query_place_id=ChIJgRA2hbWvEmsRmYUFb9_zWlU",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=KASKA%20Eatery%20%26%20Cafe%2C%2019A%20Boundary%20St%2C%20Darlinghurst%20NSW%202010&destination_place_id=ChIJgRA2hbWvEmsRmYUFb9_zWlU&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.878704,151.224653&q=KASKA%20Eatery%20%26%20Cafe"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.222565,
+          -33.859706
+        ]
+      },
+      "properties": {
+        "id": "royal-botanic-garden-mrs-macquaries",
+        "city": "sydney",
+        "name": "Royal Botanic Garden & Mrs Macquarie's Chair",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Sydney CBD",
+        "address": "Mrs Macquaries Rd, Sydney NSW 2000",
+        "dist_km_from_icc": 2.72,
+        "walk_min_from_icc": 37,
+        "transit_label": "28m walk / 12m transit",
+        "tips": "Natalie (@slugell) City Day: Harbourfront botanical gardens wrapping around Farm Cove to Mrs Macquarie's Chair — ideal picnic spot with the classic postcard angle of the Opera House and Harbour Bridge.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Royal%20Botanic%20Garden%20%26%20Mrs%20Macquarie%27s%20Chair%2C%20Mrs%20Macquaries%20Rd%2C%20Sydney%20NSW%202000&query_place_id=ChIJWaTdYGuuEmsRoOfx-Wh9AQ8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Royal%20Botanic%20Garden%20%26%20Mrs%20Macquarie%27s%20Chair%2C%20Mrs%20Macquaries%20Rd%2C%20Sydney%20NSW%202000&destination_place_id=ChIJWaTdYGuuEmsRoOfx-Wh9AQ8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.859706,151.222565&q=Royal%20Botanic%20Garden%20%26%20Mrs%20Macquarie%27s%20Chair"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.229442,
+          -33.8703
+        ]
+      },
+      "properties": {
+        "id": "elizabeth-bay-to-rose-bay-walk",
+        "city": "sydney",
+        "name": "Elizabeth Bay to Rose Bay Sunset Walk",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Elizabeth Bay",
+        "address": "Beare Park, 13 Esplanade, Elizabeth Bay NSW 2011",
+        "dist_km_from_icc": 2.8,
+        "walk_min_from_icc": 38,
+        "transit_label": "14m Uber / 22m train + walk",
+        "tips": "Natalie (@slugell) Local's Guide: Quiet sunset wander close to the city weaving through harbour bays and leafy waterfront parks (Beare Park, Rushcutters Bay, Double Bay) between Elizabeth Bay and Rose Bay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Elizabeth%20Bay%20to%20Rose%20Bay%20Sunset%20Walk%2C%20Beare%20Park%2C%2013%20Esplanade%2C%20Elizabeth%20Bay%20NSW%202011&query_place_id=ChIJh3jnQXSuEmsRUPbx-Wh9AQ8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Elizabeth%20Bay%20to%20Rose%20Bay%20Sunset%20Walk%2C%20Beare%20Park%2C%2013%20Esplanade%2C%20Elizabeth%20Bay%20NSW%202011&destination_place_id=ChIJh3jnQXSuEmsRUPbx-Wh9AQ8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.870300,151.229442&q=Elizabeth%20Bay%20to%20Rose%20Bay%20Sunset%20Walk"
       }
     },
     {
@@ -5921,6 +6200,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.213771,
+          -33.844158
+        ]
+      },
+      "properties": {
+        "id": "kirribilli-jacaranda-walk",
+        "city": "sydney",
+        "name": "Kirribilli (Jacaranda Streets)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Kirribilli",
+        "address": "McDougall St, Kirribilli NSW 2061",
+        "dist_km_from_icc": 3.69,
+        "walk_min_from_icc": 50,
+        "transit_label": "18m train to Milsons Point / ferry",
+        "tips": "Natalie (@slugell) City Day: Leafy harbourside village just across the Bridge famous for streets lined with lavender-coloured Jacaranda trees (especially McDougall St in late spring).",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Kirribilli%2C%20McDougall%20St%2C%20Kirribilli%20NSW%202061&query_place_id=EixNY0RvdWdhbGwgU3QsIEtpcnJpYmlsbGkgTlNXIDIwNjEsIEF1c3RyYWxpYSIuKiwKFAoSCS9RiYCLrhJrEYnaQVB23WdfEhQKEgnFETNq9a4SaxGwh7o_a30BHA",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Kirribilli%2C%20McDougall%20St%2C%20Kirribilli%20NSW%202061&destination_place_id=EixNY0RvdWdhbGwgU3QsIEtpcnJpYmlsbGkgTlNXIDIwNjEsIEF1c3RyYWxpYSIuKiwKFAoSCS9RiYCLrhJrEYnaQVB23WdfEhQKEgnFETNq9a4SaxGwh7o_a30BHA&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.844158,151.213771&q=Kirribilli%20%28Jacaranda%20Streets%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.231885,
           -33.886506
         ]
@@ -6007,6 +6317,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Fiore%20Bread%2C%20129%20Blues%20Point%20Rd%2C%20McMahons%20Point%20NSW%202060&query_place_id=ChIJu-vxd9KvEmsR44k95iU4W2Y",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Fiore%20Bread%2C%20129%20Blues%20Point%20Rd%2C%20McMahons%20Point%20NSW%202060&destination_place_id=ChIJu-vxd9KvEmsR44k95iU4W2Y&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.844433,151.204466&q=Fiore%20Bread"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.246685,
+          -33.872316
+        ]
+      },
+      "properties": {
+        "id": "redleaf-beach",
+        "city": "sydney",
+        "name": "Redleaf Beach (Murray Rose Pool)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Double Bay",
+        "address": "536 New South Head Rd, Double Bay NSW 2028",
+        "dist_km_from_icc": 4.35,
+        "walk_min_from_icc": 59,
+        "transit_label": "15m Uber / 25m transit from CBD",
+        "tips": "Natalie (@slugell) Eastern Suburbs: Picturesque wraparound harbour swimming jetty & sandy beach just 15 minutes from the CBD — ideal quick dip between conference days.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Redleaf%20Beach%2C%20536%20New%20South%20Head%20Rd%2C%20Double%20Bay%20NSW%202028&query_place_id=ChIJp2J79cStEmsRCBjaimotaGs",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Redleaf%20Beach%2C%20536%20New%20South%20Head%20Rd%2C%20Double%20Bay%20NSW%202028&destination_place_id=ChIJp2J79cStEmsRCBjaimotaGs&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872316,151.246685&q=Redleaf%20Beach%20%28Murray%20Rose%20Pool%29"
       }
     },
     {
@@ -6138,6 +6479,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.246731,
+          -33.853614
+        ]
+      },
+      "properties": {
+        "id": "bradleys-head-to-chowder-bay",
+        "city": "sydney",
+        "name": "Bradleys Head to Chowder Bay Walk",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Mosman",
+        "address": "Bradleys Head Rd, Mosman NSW 2088",
+        "dist_km_from_icc": 4.96,
+        "walk_min_from_icc": 67,
+        "transit_label": "15m F2 ferry to Athol Wharf",
+        "tips": "Natalie (@slugell) Top 6 & North of the Harbour: Take the ferry to Athol Wharf, swim at Athol Beach, then follow this lush headland trail past Bradleys Head Amphitheatre to Chowder Bay (extend to Balmoral Beach if you have time).",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bradleys%20Head%20to%20Chowder%20Bay%20Walk%2C%20Bradleys%20Head%20Rd%2C%20Mosman%20NSW%202088&query_place_id=ChIJadYnBT6sEmsRrQ5-NbknaT4",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bradleys%20Head%20to%20Chowder%20Bay%20Walk%2C%20Bradleys%20Head%20Rd%2C%20Mosman%20NSW%202088&destination_place_id=ChIJadYnBT6sEmsRrQ5-NbknaT4&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.853614,151.246731&q=Bradleys%20Head%20to%20Chowder%20Bay%20Walk"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.165923,
           -33.903819
         ]
@@ -6162,6 +6534,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Deluca%20Coffee%2C%205%20Denby%20St%2C%20Marrickville%20NSW%202204&query_place_id=ChIJrXTBcqSxEmsRrrsTnqOaAiU",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Deluca%20Coffee%2C%205%20Denby%20St%2C%20Marrickville%20NSW%202204&destination_place_id=ChIJrXTBcqSxEmsRrrsTnqOaAiU&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.903819,151.165923&q=Deluca%20Coffee"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.245333,
+          -33.8467
+        ]
+      },
+      "properties": {
+        "id": "athol-beach-wharf",
+        "city": "sydney",
+        "name": "Athol Beach & Athol Wharf",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Mosman",
+        "address": "Athol Wharf Rd, Mosman NSW 2088",
+        "dist_km_from_icc": 5.27,
+        "walk_min_from_icc": 71,
+        "transit_label": "15m F2 ferry from Circular Quay",
+        "tips": "Natalie (@slugell) Top 6: Take the harbour ferry to Athol Wharf (Taronga Zoo Wharf) for unbeatable harbour views, swim at quiet Athol Beach, then walk Bradleys Head to Chowder Bay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Athol%20Beach%20%26%20Athol%20Wharf%2C%20Athol%20Wharf%20Rd%2C%20Mosman%20NSW%202088&query_place_id=ChIJtTrxKTCsEmsRtJunLO855YU",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Athol%20Beach%20%26%20Athol%20Wharf%2C%20Athol%20Wharf%20Rd%2C%20Mosman%20NSW%202088&destination_place_id=ChIJtTrxKTCsEmsRtJunLO855YU&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.846700,151.245333&q=Athol%20Beach%20%26%20Athol%20Wharf"
       }
     },
     {
@@ -6293,6 +6696,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.268663,
+          -33.862459
+        ]
+      },
+      "properties": {
+        "id": "hermitage-foreshore-walk",
+        "city": "sydney",
+        "name": "Hermitage Foreshore Walk",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Vaucluse",
+        "address": "Bayview Hill Rd to Nielsen Park, Vaucluse NSW 2030",
+        "dist_km_from_icc": 6.52,
+        "walk_min_from_icc": 88,
+        "transit_label": "22m Uber / 40m transit",
+        "tips": "Natalie (@slugell) Top 6: Easy, jaw-dropping harbour foreshore boardwalk through coastal bushland with constant Opera House & Bridge views — finish with a picnic at Milk Beach.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Hermitage%20Foreshore%20Walk%2C%20Bayview%20Hill%20Rd%20to%20Nielsen%20Park%2C%20Vaucluse%20NSW%202030&query_place_id=ChIJ8XsaLa2tEmsRYms9ioEhM4I",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Hermitage%20Foreshore%20Walk%2C%20Bayview%20Hill%20Rd%20to%20Nielsen%20Park%2C%20Vaucluse%20NSW%202030&destination_place_id=ChIJ8XsaLa2tEmsRYms9ioEhM4I&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.862459,151.268663&q=Hermitage%20Foreshore%20Walk"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.200632,
           -33.82429
         ]
@@ -6317,6 +6751,130 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Only%20Coffee%20Project%2C%20Shop%202%2F118%20Willoughby%20Rd%2C%20Crows%20Nest%20NSW%202065&query_place_id=ChIJJWPz6M6vEmsR34uUIX1KxjA",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Only%20Coffee%20Project%2C%20Shop%202%2F118%20Willoughby%20Rd%2C%20Crows%20Nest%20NSW%202065&destination_place_id=ChIJJWPz6M6vEmsR34uUIX1KxjA&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.824290,151.200632&q=Only%20Coffee%20Project"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.267319,
+          -33.856545
+        ]
+      },
+      "properties": {
+        "id": "milk-beach",
+        "city": "sydney",
+        "name": "Milk Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Vaucluse",
+        "address": "Strickland Estate, 52 Vaucluse Rd, Vaucluse NSW 2030",
+        "dist_km_from_icc": 6.58,
+        "walk_min_from_icc": 89,
+        "transit_label": "24m Uber / 42m transit",
+        "tips": "Natalie (@slugell) Top 6 & Secret Beaches: Pair the Hermitage Foreshore Walk with a picnic at this tucked-away Vaucluse harbour cove — panoramic Harbour Bridge & skyline views and a prime NYE fireworks vantage.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Milk%20Beach%2C%20Strickland%20Estate%2C%2052%20Vaucluse%20Rd%2C%20Vaucluse%20NSW%202030&query_place_id=ChIJNeNALE6sEmsRoOqKbn8k_Xg",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Milk%20Beach%2C%20Strickland%20Estate%2C%2052%20Vaucluse%20Rd%2C%20Vaucluse%20NSW%202030&destination_place_id=ChIJNeNALE6sEmsRoOqKbn8k_Xg&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.856545,151.267319&q=Milk%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.268932,
+          -33.861131
+        ]
+      },
+      "properties": {
+        "id": "queens-beach-vaucluse",
+        "city": "sydney",
+        "name": "Queens Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Vaucluse",
+        "address": "Hermitage Foreshore Track, Vaucluse NSW 2030",
+        "dist_km_from_icc": 6.58,
+        "walk_min_from_icc": 89,
+        "transit_label": "22m Uber / 40m transit",
+        "tips": "Natalie (@slugell) Secret Beaches: Tiny secluded harbour beach tucked along the Hermitage Foreshore Walk with classic views across Sydney Harbour.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Queens%20Beach%2C%20Hermitage%20Foreshore%20Track%2C%20Vaucluse%20NSW%202030&query_place_id=ChIJj3eCDE6sEmsRrEzBWwGExkM",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Queens%20Beach%2C%20Hermitage%20Foreshore%20Track%2C%20Vaucluse%20NSW%202030&destination_place_id=ChIJj3eCDE6sEmsRrEzBWwGExkM&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.861131,151.268932&q=Queens%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.26656,
+          -33.851373
+        ]
+      },
+      "properties": {
+        "id": "shark-beach-nielsen-park",
+        "city": "sydney",
+        "name": "Shark Beach (Nielsen Park)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Vaucluse",
+        "address": "Greycliffe Ave, Vaucluse NSW 2030",
+        "dist_km_from_icc": 6.72,
+        "walk_min_from_icc": 91,
+        "transit_label": "24m Uber / 42m transit",
+        "tips": "Natalie (@slugell) Secret Beaches: Sheltered Vaucluse harbour beach backed by grassy fig-tree shade in Nielsen Park — gorgeous harbour views and a favourite spot for NYE fireworks.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Shark%20Beach%2C%20Greycliffe%20Ave%2C%20Vaucluse%20NSW%202030&query_place_id=ChIJJ4eyJwCtEmsRN18iw7-tXqA",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Shark%20Beach%2C%20Greycliffe%20Ave%2C%20Vaucluse%20NSW%202030&destination_place_id=ChIJJ4eyJwCtEmsRN18iw7-tXqA&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.851373,151.266560&q=Shark%20Beach%20%28Nielsen%20Park%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.270617,
+          -33.900535
+        ]
+      },
+      "properties": {
+        "id": "tamarama-beach",
+        "city": "sydney",
+        "name": "Tamarama Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Tamarama",
+        "address": "Tamarama Marine Dr, Tamarama NSW 2026",
+        "dist_km_from_icc": 7.13,
+        "walk_min_from_icc": 96,
+        "transit_label": "24m Uber / 40m transit",
+        "tips": "Natalie (@slugell) Eastern Suburbs: Scenic pocket cove between Bondi and Bronte along the coastal walk — gorgeous turquoise water and clifftop views.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Tamarama%20Beach%2C%20Tamarama%20Marine%20Dr%2C%20Tamarama%20NSW%202026&query_place_id=ChIJobeFboatEmsRrw6FDA9lXNc",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Tamarama%20Beach%2C%20Tamarama%20Marine%20Dr%2C%20Tamarama%20NSW%202026&destination_place_id=ChIJobeFboatEmsRrw6FDA9lXNc&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.900535,151.270617&q=Tamarama%20Beach"
       }
     },
     {
@@ -6355,6 +6913,347 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.274408,
+          -33.895273
+        ]
+      },
+      "properties": {
+        "id": "bondi-icebergs-pool",
+        "city": "sydney",
+        "name": "Bondi Icebergs Pool & Sauna",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Bondi Beach",
+        "address": "1 Notts Ave, Bondi Beach NSW 2026",
+        "dist_km_from_icc": 7.25,
+        "walk_min_from_icc": 98,
+        "transit_label": "25m Uber / 40m transit",
+        "tips": "Natalie (@slugell) Top 6 & Ocean Pools: Sunrise swim in the iconic ocean-edge saltwater pool + sauna + coffee at the on-site cafe overlooking the surf. Weirdly busiest at 6am, and an unforgettable way to start the day.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bondi%20Icebergs%20Pool%20%26%20Sauna%2C%201%20Notts%20Ave%2C%20Bondi%20Beach%20NSW%202026&query_place_id=ChIJn5qtqpytEmsRn2juKNy2hjQ",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bondi%20Icebergs%20Pool%20%26%20Sauna%2C%201%20Notts%20Ave%2C%20Bondi%20Beach%20NSW%202026&destination_place_id=ChIJn5qtqpytEmsRn2juKNy2hjQ&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.895273,151.274408&q=Bondi%20Icebergs%20Pool%20%26%20Sauna"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.269304,
+          -33.905234
+        ]
+      },
+      "properties": {
+        "id": "bronte-baths",
+        "city": "sydney",
+        "name": "Bronte Baths (Bronte Ocean Pool)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Bronte",
+        "address": "Bronte Rd & Beach Promenade, Bronte NSW 2024",
+        "dist_km_from_icc": 7.24,
+        "walk_min_from_icc": 98,
+        "transit_label": "25m Uber / 42m transit",
+        "tips": "Natalie (@slugell) Top 6 & Ocean Pools: Free clifftop ocean pool tucked into the south end of Bronte Beach along the Bondi to Coogee coastal walk — great for a sunrise swim and nearby brekky.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bronte%20Baths%2C%20Bronte%20Rd%20%26%20Beach%20Promenade%2C%20Bronte%20NSW%202024&query_place_id=ChIJqcsqG3iyEmsRSA9F8iGmNW8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bronte%20Baths%2C%20Bronte%20Rd%20%26%20Beach%20Promenade%2C%20Bronte%20NSW%202024&destination_place_id=ChIJqcsqG3iyEmsRSA9F8iGmNW8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.905234,151.269304&q=Bronte%20Baths%20%28Bronte%20Ocean%20Pool%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.251289,
+          -33.824069
+        ]
+      },
+      "properties": {
+        "id": "balmoral-beach",
+        "city": "sydney",
+        "name": "Balmoral Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Mosman",
+        "address": "The Esplanade, Mosman NSW 2088",
+        "dist_km_from_icc": 7.42,
+        "walk_min_from_icc": 100,
+        "transit_label": "25m Uber / 35m bus north of harbour",
+        "tips": "Natalie (@slugell) North of the Harbour: Calm, family-friendly harbour beach with waterfront cafes and rock island; the Bradleys Head to Chowder Bay walk extends all the way here.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Balmoral%20Beach%2C%20The%20Esplanade%2C%20Mosman%20NSW%202088&query_place_id=ChIJFUGQQQysEmsRX2zPqqBm_Mk",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Balmoral%20Beach%2C%20The%20Esplanade%2C%20Mosman%20NSW%202088&destination_place_id=ChIJFUGQQQysEmsRX2zPqqBm_Mk&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.824069,151.251289&q=Balmoral%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.27758,
+          -33.890105
+        ]
+      },
+      "properties": {
+        "id": "bondi-beach",
+        "city": "sydney",
+        "name": "Bondi Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Bondi Beach",
+        "address": "Queen Elizabeth Dr, Bondi Beach NSW 2026",
+        "dist_km_from_icc": 7.38,
+        "walk_min_from_icc": 100,
+        "transit_label": "24m Uber / 38m transit",
+        "tips": "Natalie (@slugell) Eastern Suburbs & Nightlife: Classic Sydney surf beach with plenty of nearby cafes, saunas and hot magnesium pools to warm up after a cold swim, plus sunset drinks, live music, and laid-back beachy nightlife.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bondi%20Beach%2C%20Queen%20Elizabeth%20Dr%2C%20Bondi%20Beach%20NSW%202026&query_place_id=ChIJx4FyRJytEmsReOktxgkYwyA",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bondi%20Beach%2C%20Queen%20Elizabeth%20Dr%2C%20Bondi%20Beach%20NSW%202026&destination_place_id=ChIJx4FyRJytEmsReOktxgkYwyA&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.890105,151.277580&q=Bondi%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.275061,
+          -33.898436
+        ]
+      },
+      "properties": {
+        "id": "bondi-to-coogee-walk",
+        "city": "sydney",
+        "name": "Bondi to Coogee Coastal Walk",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Bondi to Coogee",
+        "address": "Marks Park, Fletcher St, Tamarama NSW 2026",
+        "dist_km_from_icc": 7.42,
+        "walk_min_from_icc": 100,
+        "transit_label": "24m Uber / 38m transit",
+        "tips": "Natalie (@slugell) Top 6: Sydney's signature 6 km coastal cliff walk linking 7 swimmable beaches (Bondi, Tamarama, Bronte, Clovelly, Gordon's Bay, Coogee) — stop to swim at Bronte Ocean Pool or snorkel Gordon's Bay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Bondi%20to%20Coogee%20Coastal%20Walk%2C%20Marks%20Park%2C%20Fletcher%20St%2C%20Tamarama%20NSW%202026&query_place_id=ChIJvZDZpoOtEmsRRqQ_kfMMJx0",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Bondi%20to%20Coogee%20Coastal%20Walk%2C%20Marks%20Park%2C%20Fletcher%20St%2C%20Tamarama%20NSW%202026&destination_place_id=ChIJvZDZpoOtEmsRRqQ_kfMMJx0&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.898436,151.275061&q=Bondi%20to%20Coogee%20Coastal%20Walk"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.257915,
+          -33.920834
+        ]
+      },
+      "properties": {
+        "id": "coogee-beach",
+        "city": "sydney",
+        "name": "Coogee Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Coogee",
+        "address": "Arden St, Coogee NSW 2034",
+        "dist_km_from_icc": 7.39,
+        "walk_min_from_icc": 100,
+        "transit_label": "24m Uber / 38m light rail + bus",
+        "tips": "Natalie (@slugell) Eastern Suburbs & Nightlife: Relaxed Eastern Suburbs swimming beach at the southern end of the Bondi–Coogee walk — great nearby food, ocean pools, sunset drinks, and live music.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Coogee%20Beach%2C%20Arden%20St%2C%20Coogee%20NSW%202034&query_place_id=ChIJa9YK62qyEmsRoi01bweIxV8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Coogee%20Beach%2C%20Arden%20St%2C%20Coogee%20NSW%202034&destination_place_id=ChIJa9YK62qyEmsRoi01bweIxV8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.920834,151.257915&q=Coogee%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.266355,
+          -33.913508
+        ]
+      },
+      "properties": {
+        "id": "clovelly-beach",
+        "city": "sydney",
+        "name": "Clovelly Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Clovelly",
+        "address": "Clovelly Rd, Clovelly NSW 2031",
+        "dist_km_from_icc": 7.48,
+        "walk_min_from_icc": 101,
+        "transit_label": "24m Uber / 40m transit",
+        "tips": "Natalie (@slugell) Eastern Suburbs: Calm, narrow concrete-lined bay along the Bondi to Coogee coastal walk — effortless lap swimming with cafe stops nearby.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Clovelly%20Beach%2C%20Clovelly%20Rd%2C%20Clovelly%20NSW%202031&query_place_id=ChIJ22eaL3CyEmsRQ1nKBWsK_EU",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Clovelly%20Beach%2C%20Clovelly%20Rd%2C%20Clovelly%20NSW%202031&destination_place_id=ChIJ22eaL3CyEmsRQ1nKBWsK_EU&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.913508,151.266355&q=Clovelly%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.264812,
+          -33.915797
+        ]
+      },
+      "properties": {
+        "id": "gordons-bay",
+        "city": "sydney",
+        "name": "Gordon's Bay",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Clovelly",
+        "address": "Major St & Lowe St, Clovelly NSW 2031",
+        "dist_km_from_icc": 7.52,
+        "walk_min_from_icc": 102,
+        "transit_label": "25m Uber / 40m transit",
+        "tips": "Natalie (@slugell) Top 6 & Eastern Suburbs: Secluded rocky cove between Clovelly and Coogee along the Bondi to Coogee coastal walk — famous for calm-water snorkelling along its underwater nature trail.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Gordon%27s%20Bay%2C%20Major%20St%20%26%20Lowe%20St%2C%20Clovelly%20NSW%202031&query_place_id=ChIJG_XN4JazEmsR4UVK2GpSJ0o",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Gordon%27s%20Bay%2C%20Major%20St%20%26%20Lowe%20St%2C%20Clovelly%20NSW%202031&destination_place_id=ChIJG_XN4JazEmsR4UVK2GpSJ0o&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.915797,151.264812&q=Gordon%27s%20Bay"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.277772,
+          -33.851851
+        ]
+      },
+      "properties": {
+        "id": "parsley-bay-beach",
+        "city": "sydney",
+        "name": "Parsley Bay Reserve & Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Vaucluse",
+        "address": "Horler Ave, Vaucluse NSW 2030",
+        "dist_km_from_icc": 7.66,
+        "walk_min_from_icc": 103,
+        "transit_label": "25m Uber / 45m transit",
+        "tips": "Natalie (@slugell) Secret Beaches: Ungatekept local harbour cove framed by bushland and an iconic pedestrian suspension bridge — calm swimming and picnic lawns.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Parsley%20Bay%20Reserve%20%26%20Beach%2C%20Horler%20Ave%2C%20Vaucluse%20NSW%202030&query_place_id=ChIJu_wnv1isEmsRsOnx-Wh9AQ8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Parsley%20Bay%20Reserve%20%26%20Beach%2C%20Horler%20Ave%2C%20Vaucluse%20NSW%202030&destination_place_id=ChIJu_wnv1isEmsRsOnx-Wh9AQ8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.851851,151.277772&q=Parsley%20Bay%20Reserve%20%26%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.258656,
+          -33.924259
+        ]
+      },
+      "properties": {
+        "id": "mcivers-ladies-baths",
+        "city": "sydney",
+        "name": "McIver's Ladies Baths",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Coogee",
+        "address": "145R Arden St, Coogee NSW 2034",
+        "dist_km_from_icc": 7.7,
+        "walk_min_from_icc": 104,
+        "transit_label": "25m Uber / 42m transit",
+        "tips": "Natalie (@slugell) Ocean Pools: Heritage women-only cliffside rock pool in Coogee — peaceful ocean swim with its own little community library.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=McIver%27s%20Ladies%20Baths%2C%20145R%20Arden%20St%2C%20Coogee%20NSW%202034&query_place_id=ChIJFblNXUCyEmsRMAqgEDo37OM",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=McIver%27s%20Ladies%20Baths%2C%20145R%20Arden%20St%2C%20Coogee%20NSW%202034&destination_place_id=ChIJFblNXUCyEmsRMAqgEDo37OM&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.924259,151.258656&q=McIver%27s%20Ladies%20Baths"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.259411,
+          -33.925584
+        ]
+      },
+      "properties": {
+        "id": "wylies-baths",
+        "city": "sydney",
+        "name": "Wylie's Baths",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Coogee",
+        "address": "4B Neptune St, Coogee NSW 2034",
+        "dist_km_from_icc": 7.86,
+        "walk_min_from_icc": 106,
+        "transit_label": "25m Uber / 42m transit",
+        "tips": "Natalie (@slugell) Ocean Pools: Historic tidal ocean pool for everyone just south of Coogee Beach with sweeping views of Wedding Cake Island — ideal for a sunrise swim + brekky.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Wylie%27s%20Baths%2C%204B%20Neptune%20St%2C%20Coogee%20NSW%202034&query_place_id=ChIJQcPPoECyEmsRvrK5zuD5lbw",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Wylie%27s%20Baths%2C%204B%20Neptune%20St%2C%20Coogee%20NSW%202034&destination_place_id=ChIJQcPPoECyEmsRvrK5zuD5lbw&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.925584,151.259411&q=Wylie%27s%20Baths"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.271802,
           -33.887174
         ]
@@ -6386,6 +7285,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.279032,
+          -33.839689
+        ]
+      },
+      "properties": {
+        "id": "camp-cove-beach",
+        "city": "sydney",
+        "name": "Camp Cove & Watsons Bay",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Watsons Bay",
+        "address": "Cliff St, Watsons Bay NSW 2030",
+        "dist_km_from_icc": 8.32,
+        "walk_min_from_icc": 112,
+        "transit_label": "25m ferry from Circular Quay to Watsons Bay",
+        "tips": "Natalie (@slugell) Secret Beaches & Nightlife: Calm west-facing harbour beach looking back toward the city skyline; pair a late-afternoon swim with sunset drinks and seafood in Watsons Bay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Camp%20Cove%20%26%20Watsons%20Bay%2C%20Cliff%20St%2C%20Watsons%20Bay%20NSW%202030&query_place_id=ChIJNcOXF2KsEmsRlBlwh1VvrEQ",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Camp%20Cove%20%26%20Watsons%20Bay%2C%20Cliff%20St%2C%20Watsons%20Bay%20NSW%202030&destination_place_id=ChIJNcOXF2KsEmsRlBlwh1VvrEQ&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.839689,151.279032&q=Camp%20Cove%20%26%20Watsons%20Bay"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.273687,
           -33.89768
         ]
@@ -6410,6 +7340,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=My%20Flower%20Man%2C%2032A%20Fletcher%20St%2C%20Bondi%20NSW%202026&query_place_id=ChIJK0yEYcitEmsRTPujFiYvxQQ",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=My%20Flower%20Man%2C%2032A%20Fletcher%20St%2C%20Bondi%20NSW%202026&destination_place_id=ChIJK0yEYcitEmsRTPujFiYvxQQ&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.897680,151.273687&q=My%20Flower%20Man"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.247115,
+          -33.806607
+        ]
+      },
+      "properties": {
+        "id": "spit-to-manly-walk",
+        "city": "sydney",
+        "name": "Spit to Manly Coastal Walk",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Mosman / Manly",
+        "address": "Spit Bridge, Spit Rd, Mosman NSW 2088",
+        "dist_km_from_icc": 8.79,
+        "walk_min_from_icc": 119,
+        "transit_label": "25m Uber / 30m bus from Wynyard",
+        "tips": "Natalie (@slugell) North of the Harbour: Classic 10 km bushland & harbour-cove trek from Spit Bridge to Manly — reward yourself with a swim at Manly Beach and the sunset ferry back to Circular Quay.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Spit%20to%20Manly%20Coastal%20Walk%2C%20Spit%20Bridge%2C%20Spit%20Rd%2C%20Mosman%20NSW%202088&query_place_id=ChIJfyFbd--rEmsRT1jkVAb3Ku8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Spit%20to%20Manly%20Coastal%20Walk%2C%20Spit%20Bridge%2C%20Spit%20Rd%2C%20Mosman%20NSW%202088&destination_place_id=ChIJfyFbd--rEmsRT1jkVAb3Ku8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.806607,151.247115&q=Spit%20to%20Manly%20Coastal%20Walk"
       }
     },
     {
@@ -6479,6 +7440,68 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.256701,
+          -33.949637
+        ]
+      },
+      "properties": {
+        "id": "maroubra-beach",
+        "city": "sydney",
+        "name": "Maroubra Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Maroubra",
+        "address": "Marine Parade, Maroubra NSW 2035",
+        "dist_km_from_icc": 9.81,
+        "walk_min_from_icc": 132,
+        "transit_label": "24m Uber / ~15m from Sydney Airport",
+        "tips": "Natalie (@slugell) Eastern Suburbs (Close to Airport): Wide, locals-first surf beach about 15 minutes from Sydney Airport — great for a surf or a relaxed beachside breakfast before/after a flight.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Maroubra%20Beach%2C%20Marine%20Parade%2C%20Maroubra%20NSW%202035&query_place_id=ChIJDy7rJbWzEmsRo1IG5dFfY68",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Maroubra%20Beach%2C%20Marine%20Parade%2C%20Maroubra%20NSW%202035&destination_place_id=ChIJDy7rJbWzEmsRo1IG5dFfY68&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.949637,151.256701&q=Maroubra%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.251873,
+          -33.964395
+        ]
+      },
+      "properties": {
+        "id": "malabar-headland-walk",
+        "city": "sydney",
+        "name": "Malabar Headland Coastal Walk & Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Malabar",
+        "address": "Bay Parade, Malabar NSW 2036",
+        "dist_km_from_icc": 11.02,
+        "walk_min_from_icc": 149,
+        "transit_label": "26m Uber / ~15m from Sydney Airport",
+        "tips": "Natalie (@slugell) Eastern Suburbs (Close to Airport): Rugged ocean cliffs and bushland track ~15 minutes from the airport — finish with a calm swim at Malabar Beach.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Malabar%20Headland%20Coastal%20Walk%20%26%20Beach%2C%20Bay%20Parade%2C%20Malabar%20NSW%202036&query_place_id=ChIJH_UP7cOzEmsRLX1fqewUFQ8",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Malabar%20Headland%20Coastal%20Walk%20%26%20Beach%2C%20Bay%20Parade%2C%20Malabar%20NSW%202036&destination_place_id=ChIJH_UP7cOzEmsRLX1fqewUFQ8&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.964395,151.251873&q=Malabar%20Headland%20Coastal%20Walk%20%26%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.093921,
           -33.872297
         ]
@@ -6503,6 +7526,99 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Cafe%20Crop%2C%201%20Churchill%20Ave%2C%20Strathfield%20NSW%202135&query_place_id=ChIJo0yI4Ui7EmsROyJeDy6htLg",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Cafe%20Crop%2C%201%20Churchill%20Ave%2C%20Strathfield%20NSW%202135&destination_place_id=ChIJo0yI4Ui7EmsROyJeDy6htLg&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.872297,151.093921&q=Cafe%20Crop"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.28894,
+          -33.797742
+        ]
+      },
+      "properties": {
+        "id": "manly-beach",
+        "city": "sydney",
+        "name": "Manly Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Manly",
+        "address": "North Steyne, Manly NSW 2095",
+        "dist_km_from_icc": 11.92,
+        "walk_min_from_icc": 161,
+        "transit_label": "30m F1 Manly ferry from Circular Quay",
+        "tips": "Natalie (@slugell) Top 6 & Nightlife: Take the iconic ferry across Sydney Harbour to Manly — finish the Spit to Manly walk here, snorkel nearby Shelly Beach, and stay for sunset drinks and live music.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Manly%20Beach%2C%20North%20Steyne%2C%20Manly%20NSW%202095&query_place_id=ChIJQyYU8QOrEmsRFno4dKGQTYo",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Manly%20Beach%2C%20North%20Steyne%2C%20Manly%20NSW%202095&destination_place_id=ChIJQyYU8QOrEmsRFno4dKGQTYo&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.797742,151.288940&q=Manly%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.298003,
+          -33.800499
+        ]
+      },
+      "properties": {
+        "id": "shelly-beach-manly",
+        "city": "sydney",
+        "name": "Shelly Beach (Manly)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Manly",
+        "address": "Bower St, Manly NSW 2095",
+        "dist_km_from_icc": 12.31,
+        "walk_min_from_icc": 166,
+        "transit_label": "30m Manly ferry from Circular Quay + walk",
+        "tips": "Natalie (@slugell) Top 6: Catch the ferry to Manly and stroll past the promenade to snorkel at Shelly Beach — a calm, west-facing protected marine reserve teeming with blue gropers and rays.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Shelly%20Beach%2C%20Bower%20St%2C%20Manly%20NSW%202095&query_place_id=ChIJX80yHRGrEmsR5ElSvD3Nf-w",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Shelly%20Beach%2C%20Bower%20St%2C%20Manly%20NSW%202095&destination_place_id=ChIJX80yHRGrEmsR5ElSvD3Nf-w&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.800499,151.298003&q=Shelly%20Beach%20%28Manly%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.290581,
+          -33.782093
+        ]
+      },
+      "properties": {
+        "id": "freshwater-beach",
+        "city": "sydney",
+        "name": "Freshwater Beach (Freshie)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Freshwater",
+        "address": "Moore Rd, Freshwater NSW 2096",
+        "dist_km_from_icc": 13.33,
+        "walk_min_from_icc": 180,
+        "transit_label": "30m Manly ferry + 10m bus / 35m drive",
+        "tips": "Natalie (@slugell) North of the Harbour: Beloved local surf beach (\"Freshie\") just north of Manly with a headland rock pool — great for surfing and worth a day trip north of the harbour.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Freshwater%20Beach%2C%20Moore%20Rd%2C%20Freshwater%20NSW%202096&query_place_id=ChIJm2Pg6vuqEmsRLrfUiKGsnbU",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Freshwater%20Beach%2C%20Moore%20Rd%2C%20Freshwater%20NSW%202096&destination_place_id=ChIJm2Pg6vuqEmsRLrfUiKGsnbU&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.782093,151.290581&q=Freshwater%20Beach%20%28Freshie%29"
       }
     },
     {
@@ -6565,6 +7681,192 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Dolce%20Bakehouse%20%26%20Gelato%2C%20Unit%2020%2C%203%20Australia%20Ave%2C%20Sydney%20Olympic%20Park%20NSW%202127&query_place_id=ChIJa-4ONQClEmsRDyNC3r97iiM",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Dolce%20Bakehouse%20%26%20Gelato%2C%20Unit%2020%2C%203%20Australia%20Ave%2C%20Sydney%20Olympic%20Park%20NSW%202127&destination_place_id=ChIJa-4ONQClEmsRDyNC3r97iiM&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.842231,151.069777&q=Dolce%20Bakehouse%20%26%20Gelato"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.32903,
+          -33.636504
+        ]
+      },
+      "properties": {
+        "id": "avalon-beach",
+        "city": "sydney",
+        "name": "Avalon Beach",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Avalon Beach",
+        "address": "Barrenjoey Rd, Avalon Beach NSW 2107",
+        "dist_km_from_icc": 29.11,
+        "walk_min_from_icc": 393,
+        "transit_label": "~55m drive / 199 bus from CBD",
+        "tips": "Natalie (@slugell) Day Trip: Laid-back Northern Beaches village and surf break — pair with hiking or kayaking in Ku-ring-gai Chase National Park.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Avalon%20Beach%2C%20Barrenjoey%20Rd%2C%20Avalon%20Beach%20NSW%202107&query_place_id=Ei1CYXJyZW5qb2V5IFJkLCBDbGFyZXZpbGxlIE5TVyAyMTA3LCBBdXN0cmFsaWEiLiosChQKEgkhbqgzKVMNaxGN303kr1kxlRIUChIJf_AFwzFTDWsRwJC6P2t9ARw",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Avalon%20Beach%2C%20Barrenjoey%20Rd%2C%20Avalon%20Beach%20NSW%202107&destination_place_id=Ei1CYXJyZW5qb2V5IFJkLCBDbGFyZXZpbGxlIE5TVyAyMTA3LCBBdXN0cmFsaWEiLiosChQKEgkhbqgzKVMNaxGN303kr1kxlRIUChIJf_AFwzFTDWsRwJC6P2t9ARw&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.636504,151.329030&q=Avalon%20Beach"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.114765,
+          -34.137709
+        ]
+      },
+      "properties": {
+        "id": "wattamolla-beach-rnp",
+        "city": "sydney",
+        "name": "Wattamolla Beach (Royal National Park)",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Royal National Park",
+        "address": "Wattamolla Rd, Royal National Park NSW 2232",
+        "dist_km_from_icc": 30.22,
+        "walk_min_from_icc": 408,
+        "transit_label": "~1 hr drive / train to Cronulla + ferry",
+        "tips": "Natalie (@slugell) Day Trip: Iconic Royal National Park cove south of Cronulla — swim in the calm turquoise Wattamolla lagoon and coastal beach backed by waterfall cliffs.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Wattamolla%20Beach%2C%20Wattamolla%20Rd%2C%20Royal%20National%20Park%20NSW%202232&query_place_id=ChIJGyBeVLzFEmsRhS8yByvblGQ",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Wattamolla%20Beach%2C%20Wattamolla%20Rd%2C%20Royal%20National%20Park%20NSW%202232&destination_place_id=ChIJGyBeVLzFEmsRhS8yByvblGQ&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-34.137709,151.114765&q=Wattamolla%20Beach%20%28Royal%20National%20Park%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.309244,
+          -33.57914
+        ]
+      },
+      "properties": {
+        "id": "ku-ring-gai-chase-np",
+        "city": "sydney",
+        "name": "Ku-ring-gai Chase National Park",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Ku-ring-gai Chase",
+        "address": "West Head Rd, Ku-ring-gai Chase NSW 2084",
+        "dist_km_from_icc": 34.44,
+        "walk_min_from_icc": 465,
+        "transit_label": "~1 hr drive / train + ferry from Palm Beach",
+        "tips": "Natalie (@slugell) Day Trip: Hike sandstone ridges, Aboriginal engraving sites, and West Head lookouts or go kayaking on Pittwater — pair with Palm Beach or Avalon Beach.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Ku-ring-gai%20Chase%20National%20Park%2C%20West%20Head%20Rd%2C%20Ku-ring-gai%20Chase%20NSW%202084&query_place_id=ChIJA20X4_9SDWsR1eJ7NAeBIko",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Ku-ring-gai%20Chase%20National%20Park%2C%20West%20Head%20Rd%2C%20Ku-ring-gai%20Chase%20NSW%202084&destination_place_id=ChIJA20X4_9SDWsR1eJ7NAeBIko&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.579140,151.309244&q=Ku-ring-gai%20Chase%20National%20Park"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.329826,
+          -33.580189
+        ]
+      },
+      "properties": {
+        "id": "palm-beach-barrenjoey",
+        "city": "sydney",
+        "name": "Palm Beach & Barrenjoey Lighthouse",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Palm Beach",
+        "address": "Barrenjoey Lighthouse Track, Palm Beach NSW 2108",
+        "dist_km_from_icc": 34.94,
+        "walk_min_from_icc": 472,
+        "transit_label": "~1 hr drive / 199 bus from CBD",
+        "tips": "Natalie (@slugell) Top 6: Classic day trip to Sydney's northern peninsula (Home and Away filming beach!) — hike up to Barrenjoey Lighthouse for panoramic Pittwater & ocean views, swim at the beach, and stay after dark for stargazing and the Southern Cross.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Palm%20Beach%20%26%20Barrenjoey%20Lighthouse%2C%20Barrenjoey%20Lighthouse%20Track%2C%20Palm%20Beach%20NSW%202108&query_place_id=ChIJvXoL61RNDWsRSJDrKYXXs1Q",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Palm%20Beach%20%26%20Barrenjoey%20Lighthouse%2C%20Barrenjoey%20Lighthouse%20Track%2C%20Palm%20Beach%20NSW%202108&destination_place_id=ChIJvXoL61RNDWsRSJDrKYXXs1Q&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.580189,151.329826&q=Palm%20Beach%20%26%20Barrenjoey%20Lighthouse"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.395612,
+          -33.523998
+        ]
+      },
+      "properties": {
+        "id": "maitland-bay-bouddi",
+        "city": "sydney",
+        "name": "Maitland Bay & Bouddi Coastal Walk",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Beaches & Ocean Pools",
+        "neighborhood": "Bouddi National Park",
+        "address": "Maitland Bay Track, Bouddi NSW 2251",
+        "dist_km_from_icc": 43.05,
+        "walk_min_from_icc": 581,
+        "transit_label": "~1.5 hr drive / Central Coast train + bus",
+        "tips": "Natalie (@slugell) Day Trip: Gorgeous secluded Central Coast bay reached via the Bouddi Coastal Walk in Bouddi National Park — crystal water and shipwreck remains at low tide.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Maitland%20Bay%20%26%20Bouddi%20Coastal%20Walk%2C%20Maitland%20Bay%20Track%2C%20Bouddi%20NSW%202251&query_place_id=ChIJq8ptFIW1cmsRWX7mCRk1j1Q",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Maitland%20Bay%20%26%20Bouddi%20Coastal%20Walk%2C%20Maitland%20Bay%20Track%2C%20Bouddi%20NSW%202251&destination_place_id=ChIJq8ptFIW1cmsRWX7mCRk1j1Q&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.523998,151.395612&q=Maitland%20Bay%20%26%20Bouddi%20Coastal%20Walk"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          150.32727,
+          -33.679375
+        ]
+      },
+      "properties": {
+        "id": "minnehaha-falls-blue-mountains",
+        "city": "sydney",
+        "name": "Minnehaha Falls & Blue Mountains",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Walks & Sights",
+        "neighborhood": "Blue Mountains",
+        "address": "Minni Ha Ha Rd, Katoomba NSW 2780",
+        "dist_km_from_icc": 83.52,
+        "walk_min_from_icc": 1128,
+        "transit_label": "~1.5 hr drive / ~2 hr train to Katoomba",
+        "tips": "Natalie (@slugell) Day Trip: 1.5 hour drive from Sydney CBD — hike down to swim beneath a natural mountain waterfall (take care; cliff jumping carries real risks). While in the Blue Mountains, 100% do the zipline too.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Minnehaha%20Falls%20%26%20Blue%20Mountains%2C%20Minni%20Ha%20Ha%20Rd%2C%20Katoomba%20NSW%202780&query_place_id=ChIJFWa01j9uEmsRQO69u_q_Z-g",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Minnehaha%20Falls%20%26%20Blue%20Mountains%2C%20Minni%20Ha%20Ha%20Rd%2C%20Katoomba%20NSW%202780&destination_place_id=ChIJFWa01j9uEmsRQO69u_q_Z-g&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.679375,150.327270&q=Minnehaha%20Falls%20%26%20Blue%20Mountains"
       }
     },
     {
@@ -6901,7 +8203,7 @@
         "name": "Chinatown / Haymarket",
         "tier": "precinct",
         "rank": null,
-        "citations": 2,
+        "citations": 3,
         "category": "Food Precincts",
         "neighborhood": "Haymarket",
         "address": "Dixon St, Haymarket NSW 2000",
@@ -6911,11 +8213,78 @@
         "tips": "A quick walk from ICC Sydney; best immediate precinct for affordable, high-quality Asian lunches and dinners.",
         "cited_by": [
           "@cminehan",
-          "@odyzhou"
+          "@odyzhou",
+          "@zirichii"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Chinatown%20%2F%20Haymarket%2C%20Dixon%20St%2C%20Haymarket%20NSW%202000",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Chinatown%20%2F%20Haymarket%2C%20Dixon%20St%2C%20Haymarket%20NSW%202000&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.878012,151.204164&q=Chinatown%20/%20Haymarket"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.184999,
+          -33.893049
+        ]
+      },
+      "properties": {
+        "id": "newtown-enmore",
+        "city": "sydney",
+        "name": "Newtown / Enmore",
+        "tier": "precinct",
+        "rank": null,
+        "citations": 3,
+        "category": "Food Precincts",
+        "neighborhood": "Newtown / Enmore",
+        "address": "King St & Enmore Rd, Newtown NSW 2042",
+        "dist_km_from_icc": 2.4,
+        "walk_min_from_icc": 38,
+        "transit_label": "12m Uber / 20m transit",
+        "tips": "Inner West dining and nightlife strip (King St & Enmore Rd): packed with casual eats, bars, and late-night spots.",
+        "cited_by": [
+          "@brianluidog",
+          "@PrinceofCross",
+          "@zirichii"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Newtown%20%2F%20Enmore%2C%20King%20St%20%26%20Enmore%20Rd%2C%20Newtown%20NSW%202042",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Newtown%20%2F%20Enmore%2C%20King%20St%20%26%20Enmore%20Rd%2C%20Newtown%20NSW%202042&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.893049,151.184999&q=Newtown%20/%20Enmore"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.104038,
+          -33.877144
+        ]
+      },
+      "properties": {
+        "id": "burwood",
+        "city": "sydney",
+        "name": "Burwood",
+        "tier": "precinct",
+        "rank": null,
+        "citations": 3,
+        "category": "Food Precincts",
+        "neighborhood": "Burwood",
+        "address": "Burwood Rd, Burwood NSW 2134",
+        "dist_km_from_icc": 8.83,
+        "walk_min_from_icc": 141,
+        "transit_label": "29m Uber / 44m transit",
+        "tips": "Inner West suburb easily reached by train; locals strongly recommend it over Strathfield for top-tier authentic Chinese and Asian street food.",
+        "cited_by": [
+          "@mattshu04",
+          "@rayzhudev",
+          "@zirichii"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Burwood%20Rd%2C%20Burwood%20NSW%202134",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Burwood%20Rd%2C%20Burwood%20NSW%202134&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877144,151.104038&q=Burwood"
       }
     },
     {
@@ -6987,31 +8356,31 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.184999,
-          -33.893049
+          151.094267,
+          -33.872965
         ]
       },
       "properties": {
-        "id": "newtown-enmore",
+        "id": "strathfield",
         "city": "sydney",
-        "name": "Newtown / Enmore",
+        "name": "Strathfield",
         "tier": "precinct",
         "rank": null,
         "citations": 2,
         "category": "Food Precincts",
-        "neighborhood": "Newtown / Enmore",
-        "address": "King St & Enmore Rd, Newtown NSW 2042",
-        "dist_km_from_icc": 2.4,
-        "walk_min_from_icc": 38,
-        "transit_label": "12m Uber / 20m transit",
-        "tips": "Inner West dining and nightlife strip (King St & Enmore Rd): packed with casual eats, bars, and late-night spots.",
+        "neighborhood": "Strathfield",
+        "address": "The Boulevarde, Strathfield NSW 2135",
+        "dist_km_from_icc": 9.74,
+        "walk_min_from_icc": 156,
+        "transit_label": "31m Uber / 47m transit",
+        "tips": "CAVEAT: Two locals (@mattshu04, @rayzhudev) strongly pushed back in replies, advising visitors to skip Strathfield and go 5 minutes away to Burwood instead.",
         "cited_by": [
-          "@brianluidog",
-          "@PrinceofCross"
+          "@raealisa",
+          "@zirichii"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Newtown%20%2F%20Enmore%2C%20King%20St%20%26%20Enmore%20Rd%2C%20Newtown%20NSW%202042",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Newtown%20%2F%20Enmore%2C%20King%20St%20%26%20Enmore%20Rd%2C%20Newtown%20NSW%202042&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.893049,151.184999&q=Newtown%20/%20Enmore"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Strathfield%2C%20The%20Boulevarde%2C%20Strathfield%20NSW%202135",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Strathfield%2C%20The%20Boulevarde%2C%20Strathfield%20NSW%202135&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872965,151.094267&q=Strathfield"
       }
     },
     {
@@ -7019,31 +8388,31 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.104038,
-          -33.877144
+          151.086213,
+          -33.790535
         ]
       },
       "properties": {
-        "id": "burwood",
+        "id": "eastwood",
         "city": "sydney",
-        "name": "Burwood",
+        "name": "Eastwood",
         "tier": "precinct",
         "rank": null,
         "citations": 2,
         "category": "Food Precincts",
-        "neighborhood": "Burwood",
-        "address": "Burwood Rd, Burwood NSW 2134",
-        "dist_km_from_icc": 8.83,
-        "walk_min_from_icc": 141,
-        "transit_label": "29m Uber / 44m transit",
-        "tips": "Inner West suburb easily reached by train; locals strongly recommend it over Strathfield for top-tier authentic Chinese and Asian street food.",
+        "neighborhood": "Eastwood",
+        "address": "Rowe St, Eastwood NSW 2122",
+        "dist_km_from_icc": 14.09,
+        "walk_min_from_icc": 225,
+        "transit_label": "42m Uber / 62m transit",
+        "tips": "Suburban hub famous for authentic Chinese and Korean food (note: farther out from ICC Sydney than Haymarket or Burwood).",
         "cited_by": [
-          "@mattshu04",
-          "@rayzhudev"
+          "@raealisa",
+          "@zirichii"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Burwood%20Rd%2C%20Burwood%20NSW%202134",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Burwood%20Rd%2C%20Burwood%20NSW%202134&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.877144,151.104038&q=Burwood"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Eastwood%2C%20Rowe%20St%2C%20Eastwood%20NSW%202122",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Eastwood%2C%20Rowe%20St%2C%20Eastwood%20NSW%202122&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.790535,151.086213&q=Eastwood"
       }
     },
     {
@@ -7082,6 +8451,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.191133,
+          -33.883129
+        ]
+      },
+      "properties": {
+        "id": "glebe",
+        "city": "sydney",
+        "name": "Glebe",
+        "tier": "precinct",
+        "rank": null,
+        "citations": 1,
+        "category": "Food Precincts",
+        "neighborhood": "Glebe",
+        "address": "Glebe Point Rd, Glebe NSW 2037",
+        "dist_km_from_icc": 1.18,
+        "walk_min_from_icc": 16,
+        "transit_label": "14m walk / 6m light rail from ICC",
+        "tips": "Natalie (@slugell) Tea & Cake Precinct: Cute cafes, independent bookstores, and leafy village energy right next to Sydney Uni (Jacaranda trees) and Blackwattle Bay — also home to MaMUKI Bake Bar.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Glebe%20Point%20Rd%2C%20Glebe%20NSW%202037",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Glebe%20Point%20Rd%2C%20Glebe%20NSW%202037&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.883129,151.191133&q=Glebe"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.201516,
           -33.863928
         ]
@@ -7106,6 +8506,68 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Barangaroo%20Ave%2C%20Barangaroo%20NSW%202000&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.863928,151.201516&q=Barangaroo"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.221069,
+          -33.867601
+        ]
+      },
+      "properties": {
+        "id": "woolloomooloo",
+        "city": "sydney",
+        "name": "Woolloomooloo",
+        "tier": "precinct",
+        "rank": null,
+        "citations": 1,
+        "category": "Food Precincts",
+        "neighborhood": "Woolloomooloo",
+        "address": "6 Cowper Wharf Rd, Woolloomooloo NSW 2011",
+        "dist_km_from_icc": 2.15,
+        "walk_min_from_icc": 29,
+        "transit_label": "12m Uber / 25m walk from ICC",
+        "tips": "Natalie (@slugell) Tea & Cake Precinct: Waterfront cafes along the historic Finger Wharf plus local icons like Flour & Stone bakery, Old Fitzroy Hotel, and Harry's Cafe de Wheels.",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Woolloomooloo%2C%206%20Cowper%20Wharf%20Rd%2C%20Woolloomooloo%20NSW%202011",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Woolloomooloo%2C%206%20Cowper%20Wharf%20Rd%2C%20Woolloomooloo%20NSW%202011&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.867601,151.221069&q=Woolloomooloo"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.223011,
+          -33.884135
+        ]
+      },
+      "properties": {
+        "id": "paddington",
+        "city": "sydney",
+        "name": "Paddington",
+        "tier": "precinct",
+        "rank": null,
+        "citations": 1,
+        "category": "Food Precincts",
+        "neighborhood": "Paddington",
+        "address": "Oxford St, Paddington NSW 2021",
+        "dist_km_from_icc": 2.37,
+        "walk_min_from_icc": 32,
+        "transit_label": "12m Uber / 20m bus from ICC",
+        "tips": "Natalie (@slugell) Tea & Cake Precinct: Close to the city with pretty Victorian terrace streets, boutique tea/cake stops, and lunch spots (home to Adelaide's Kitchen, Funkis Köket, and Saint Peter).",
+        "cited_by": [
+          "@slugell"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Paddington%2C%20Oxford%20St%2C%20Paddington%20NSW%202021",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Paddington%2C%20Oxford%20St%2C%20Paddington%20NSW%202021&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.884135,151.223011&q=Paddington"
       }
     },
     {
@@ -7144,61 +8606,30 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          151.094267,
-          -33.872965
+          151.153524,
+          -33.851289
         ]
       },
       "properties": {
-        "id": "strathfield",
+        "id": "drummoyne",
         "city": "sydney",
-        "name": "Strathfield",
+        "name": "Drummoyne",
         "tier": "precinct",
         "rank": null,
         "citations": 1,
         "category": "Food Precincts",
-        "neighborhood": "Strathfield",
-        "address": "The Boulevarde, Strathfield NSW 2135",
-        "dist_km_from_icc": 9.74,
-        "walk_min_from_icc": 156,
-        "transit_label": "31m Uber / 47m transit",
-        "tips": "CAVEAT: Two locals (@mattshu04, @rayzhudev) strongly pushed back in replies, advising visitors to skip Strathfield and go 5 minutes away to Burwood instead.",
+        "neighborhood": "Drummoyne",
+        "address": "Lyons Rd, Drummoyne NSW 2047",
+        "dist_km_from_icc": 5.02,
+        "walk_min_from_icc": 68,
+        "transit_label": "16m Uber / 25m bus from CBD",
+        "tips": "Natalie (@slugell) Tea & Cake Precinct: Inner West bayside suburb loved by locals for relaxed neighborhood cafes, tea & cake stops, and scenic waterside walks along the Bay Run / Iron Cove.",
         "cited_by": [
-          "@raealisa"
+          "@slugell"
         ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Strathfield%2C%20The%20Boulevarde%2C%20Strathfield%20NSW%202135",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Strathfield%2C%20The%20Boulevarde%2C%20Strathfield%20NSW%202135&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872965,151.094267&q=Strathfield"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.086213,
-          -33.790535
-        ]
-      },
-      "properties": {
-        "id": "eastwood",
-        "city": "sydney",
-        "name": "Eastwood",
-        "tier": "precinct",
-        "rank": null,
-        "citations": 1,
-        "category": "Food Precincts",
-        "neighborhood": "Eastwood",
-        "address": "Rowe St, Eastwood NSW 2122",
-        "dist_km_from_icc": 14.09,
-        "walk_min_from_icc": 225,
-        "transit_label": "42m Uber / 62m transit",
-        "tips": "Suburban hub famous for authentic Chinese and Korean food (note: farther out from ICC Sydney than Haymarket or Burwood).",
-        "cited_by": [
-          "@raealisa"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Eastwood%2C%20Rowe%20St%2C%20Eastwood%20NSW%202122",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Eastwood%2C%20Rowe%20St%2C%20Eastwood%20NSW%202122&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.790535,151.086213&q=Eastwood"
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Drummoyne%2C%20Lyons%20Rd%2C%20Drummoyne%20NSW%202047",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Drummoyne%2C%20Lyons%20Rd%2C%20Drummoyne%20NSW%202047&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.851289,151.153524&q=Drummoyne"
       }
     }
   ]

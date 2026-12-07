@@ -122,6 +122,22 @@
       "last_checked_utc": "2026-12-06T15:08:00Z",
       "expanded_reply_count": 30,
       "note": "Extracted all 30 Sydney coffee/bakery entries from sydney.renee.wiki."
+    },
+    "slugell-substack-2026-11-25": {
+      "id": "slugell-substack-2026-11-25",
+      "conversation_id": "slugell-substack-2026-11-25",
+      "handle": "@slugell",
+      "url": "https://x.com/slugell",
+      "text": "made a little Sydney guide for anyone visiting (where I convince you to skip the city and head to the beaches) https://slugell.substack.com/p/a-locals-guide-to-sydney",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-11-25T12:38:00Z",
+      "last_checked_utc": "2026-12-07T06:20:00Z",
+      "expanded_reply_count": 45,
+      "note": "Expanded from Natalie (@slugell)'s Substack 'a local's guide to Sydney' (Nov 25, 2026): 45 Sydney spots ingested (1 tea shop The Tea Cosy, 25 beaches & ocean pools, 15 coastal walks/parks/city sights, and 4 tea/cafe precincts: Glebe, Paddington, Woolloomooloo, Drummoyne)."
     }
   },
   "classified_non_venue_tweets": {

@@ -195,6 +195,7 @@ const SYDNEY_PRECINCTS: PrecinctDef[] = [
       "chippendale",
       "waterloo",
       "elizabeth bay",
+      "woolloomooloo",
       "kings cross"
     ]
   },
@@ -209,6 +210,7 @@ const SYDNEY_PRECINCTS: PrecinctDef[] = [
       "glebe",
       "balmain",
       "rozelle",
+      "drummoyne",
       "erskineville",
       "petersham",
       "dulwich hill",
@@ -219,7 +221,23 @@ const SYDNEY_PRECINCTS: PrecinctDef[] = [
     name: "Bondi & Coastal East",
     order: 4,
     center: { lat: -33.891, lng: 151.274 },
-    keywords: ["bondi", "coogee", "bronte", "double bay", "rose bay", "woollahra"]
+    keywords: [
+      "bondi",
+      "coogee",
+      "bronte",
+      "tamarama",
+      "clovelly",
+      "gordons bay",
+      "gordon's bay",
+      "vaucluse",
+      "watsons bay",
+      "watson's bay",
+      "maroubra",
+      "malabar",
+      "double bay",
+      "rose bay",
+      "woollahra"
+    ]
   },
   {
     name: "North Shore & Greater Sydney",
@@ -230,6 +248,19 @@ const SYDNEY_PRECINCTS: PrecinctDef[] = [
       "chatswood",
       "crows nest",
       "manly",
+      "mosman",
+      "balmoral",
+      "freshwater",
+      "palm beach",
+      "avalon",
+      "kirribilli",
+      "ku-ring-gai",
+      "bouddi",
+      "spit",
+      "royal national park",
+      "wattamolla",
+      "blue mountains",
+      "katoomba",
       "parramatta",
       "burwood",
       "eastwood",
@@ -439,13 +470,13 @@ function classifyPrecinct(
 
 export function inferDayPart(categoryOrCuisine: string | undefined): DayPart {
   const c = (categoryOrCuisine || "").toLowerCase();
-  if (/(coffee|caf[eé]|brunch|bakery|croissant|pastry|breakfast|matcha)/.test(c)) {
+  if (/(coffee|caf[eé]|brunch|bakery|croissant|pastry|breakfast|matcha|beach|ocean pool|swim)/.test(c)) {
     return "morning";
   }
   if (/(gelato|dessert|bingsu|frozen yogurt|ice cream|\bpub\b|\bwine\b|\bbar\b|cocktail|jazz|speakeasy)/.test(c)) {
     return "late";
   }
-  if (/(ramen|\bpho\b|banh mi|pork roll|udon|burger|casual|noodle|lunch|deli|malaysian|vietnamese|thai)/.test(c)) {
+  if (/(ramen|\bpho\b|banh mi|pork roll|udon|burger|casual|noodle|lunch|deli|malaysian|vietnamese|thai|walk|sight|hike|museum|gallery|garden)/.test(c)) {
     return "midday";
   }
   return "evening";

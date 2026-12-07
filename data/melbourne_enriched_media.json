@@ -20894,6 +20894,89 @@
         "walk_in"
       ],
       "youtube_videos": []
+    },
+    "dutton-garage-cafe": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": false,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "featured_reviews": [
+        {
+          "source": "youtube",
+          "author": "Outlaw Garage",
+          "rating": 5,
+          "snippet": "Specialty cafe right inside the Dutton Garage supercar & classic car showroom near Burnley Station in Richmond.",
+          "dateLabel": "Verified Dec 2026",
+          "url": "https://www.youtube.com/watch?v=pJIhIaCazq8"
+        }
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "pJIhIaCazq8",
+          "title": "Dutton Garage Cafeteria Cars & Coffee || Outlaw Garage",
+          "author": "Outlaw Garage",
+          "url": "https://www.youtube.com/watch?v=pJIhIaCazq8",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/pJIhIaCazq8",
+          "thumbnailUrl": "https://i.ytimg.com/vi/pJIhIaCazq8/hqdefault.jpg",
+          "isShort": false
+        },
+        {
+          "videoId": "2dSqEf0fL1s",
+          "title": "LUXURY CARS VLOG | DUTTON GARAGE CAFE | RICHMOND MELBOUNE |",
+          "author": "Garrie Talks",
+          "url": "https://www.youtube.com/watch?v=2dSqEf0fL1s",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/2dSqEf0fL1s",
+          "thumbnailUrl": "https://i.ytimg.com/vi/2dSqEf0fL1s/hqdefault.jpg",
+          "isShort": false
+        }
+      ],
+      "hours_summary": "Mon-Fri 7:00 AM - 3:00 PM · Sat-Sun 8:00 AM - 3:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            8,
+            15
+          ]
+        ],
+        "1": [
+          [
+            7,
+            15
+          ]
+        ],
+        "2": [
+          [
+            7,
+            15
+          ]
+        ],
+        "3": [
+          [
+            7,
+            15
+          ]
+        ],
+        "4": [
+          [
+            7,
+            15
+          ]
+        ],
+        "5": [
+          [
+            7,
+            15
+          ]
+        ],
+        "6": [
+          [
+            8,
+            15
+          ]
+        ]
+      }
     }
   },
   "real_events": []

@@ -3032,26 +3032,34 @@ export function VenueSheet({
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="font-mono text-[10px] font-bold uppercase text-muted mr-0.5">
-                  Order / Ride:
+                  {venue.category === "Beaches & Ocean Pools" ||
+                  venue.category === "Walks & Sights"
+                    ? "Get There:"
+                    : "Order / Ride:"}
                 </span>
-                <a
-                  href={venue.urls.ubereats_search}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onTrackIntegrationClick?.("ubereats", venue)}
-                  className="rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-1 font-semibold text-matcha-ink hover:border-matcha"
-                >
-                  Uber Eats AU
-                </a>
-                <a
-                  href={venue.urls.doordash_search}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onTrackIntegrationClick?.("doordash", venue)}
-                  className="rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
-                >
-                  DoorDash AU
-                </a>
+                {venue.category !== "Beaches & Ocean Pools" &&
+                  venue.category !== "Walks & Sights" && (
+                    <>
+                      <a
+                        href={venue.urls.ubereats_search}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => onTrackIntegrationClick?.("ubereats", venue)}
+                        className="rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-1 font-semibold text-matcha-ink hover:border-matcha"
+                      >
+                        Uber Eats AU
+                      </a>
+                      <a
+                        href={venue.urls.doordash_search}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => onTrackIntegrationClick?.("doordash", venue)}
+                        className="rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
+                      >
+                        DoorDash AU
+                      </a>
+                    </>
+                  )}
                 <a
                   href={venue.urls.uber_ride}
                   target="_blank"

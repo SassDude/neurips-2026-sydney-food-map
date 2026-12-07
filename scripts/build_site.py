@@ -718,6 +718,8 @@ KML_STYLES = {
     "Desserts & Pastries": ("ff6b9cb5", "http://maps.google.com/mapfiles/kml/shapes/snack_bar.png", 1.05),
     "Pubs & Wine Bars": ("ff382d7a", "http://maps.google.com/mapfiles/kml/shapes/bars.png", 1.05),
     "Food Precincts": ("ff8c856e", "http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png", 1.0),
+    "Beaches & Ocean Pools": ("ffd49a2a", "http://maps.google.com/mapfiles/kml/shapes/swimming.png", 1.05),
+    "Walks & Sights": ("ff3a8a5c", "http://maps.google.com/mapfiles/kml/shapes/hiker.png", 1.05),
 }
 
 
@@ -1112,6 +1114,8 @@ def normalize_master_and_export(
         ("06 · Desserts, Gelato & CroissantBench", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Desserts & Pastries"]),
         ("07 · Pubs & Wine Bars", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Pubs & Wine Bars"]),
         ("08 · Food Precincts & Suburbs", [v for v in venues if v["tier"] == "precinct"]),
+        ("09 · Beaches & Ocean Pools", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Beaches & Ocean Pools"]),
+        ("10 · Coastal Walks, Parks & Sights", [v for v in venues if v["tier"] not in ("hq", "top10") and v["category"] == "Walks & Sights"]),
     ]
     (ROOT / full_kml_filename).write_text(
         build_kml(
@@ -1188,7 +1192,19 @@ def merge_enriched_html(
             else (citations >= 2 or "tiktok" in (item.get("sources") or []))
         )
         item["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or citations)
-        item["featured_reviews"] = extra.get("featured_reviews") or []
+        rev_out = []
+        for rev in extra.get("featured_reviews") or []:
+            if not isinstance(rev, dict):
+                continue
+            rev_copy = dict(rev)
+            if rev_copy.get("url"):
+                safe_rev_url = safe_http_url(rev_copy.get("url"))
+                if safe_rev_url:
+                    rev_copy["url"] = safe_rev_url
+                else:
+                    rev_copy.pop("url", None)
+            rev_out.append(rev_copy)
+        item["featured_reviews"] = rev_out
         editorial_refs = sanitize_editorial_refs(
             extra.get("editorial_refs") or item.get("editorial_refs") or []
         )
@@ -1411,6 +1427,36 @@ def build():
                     cname_to_id.get("Mr Wong", ""),
                     cname_to_id.get("Restaurant Hubert", ""),
                     cname_to_id.get("Ramblin Rascal Tavern", ""),
+                ],
+            },
+            {
+                "id": "bondi-to-coogee-swims",
+                "city": "sydney",
+                "name": "Bondi to Coogee Walk & Ocean Pools",
+                "subtitle": "@slugell's iconic 6 km clifftop walk & ocean swim stops",
+                "mode": "walking",
+                "stops": [
+                    "bondi-icebergs-pool",
+                    "tamarama-beach",
+                    "bronte-baths",
+                    "gordons-bay",
+                    "clovelly-beach",
+                    "wylies-baths",
+                ],
+            },
+            {
+                "id": "harbour-secret-beaches",
+                "city": "sydney",
+                "name": "Harbour Secret Beaches & Foreshore Walk",
+                "subtitle": "@slugell's ungatekept Vaucluse harbour coves & picnic trail",
+                "mode": "walking",
+                "stops": [
+                    "hermitage-foreshore-walk",
+                    "queens-beach-vaucluse",
+                    "milk-beach",
+                    "shark-beach-nielsen-park",
+                    "parsley-bay-beach",
+                    "camp-cove-beach",
                 ],
             },
         ],

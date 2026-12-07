@@ -543,6 +543,11 @@ function mealTypeFit(cuisine: string, mealType: DropMealType): { delta: number; 
   return { delta: 5 };
 }
 
+const NON_DINING_CATEGORIES = new Set([
+  "Beaches & Ocean Pools",
+  "Walks & Sights"
+]);
+
 export function pickVenuesForGroup(
   members: TableMatchProfile[],
   timeWindow: string,
@@ -587,6 +592,8 @@ export function pickVenuesForGroup(
     (v) =>
       v.tier !== "hq" &&
       v.tier !== "precinct" &&
+      !NON_DINING_CATEGORIES.has(v.category) &&
+      !NON_DINING_CATEGORIES.has(v.cuisine) &&
       v.business_status !== "CLOSED_PERMANENTLY" &&
       v.business_status !== "CLOSED_TEMPORARILY"
   );
@@ -1192,6 +1199,8 @@ export function formMatchedTables(
             v.id === st.venueId &&
             v.tier !== "hq" &&
             v.tier !== "precinct" &&
+            !NON_DINING_CATEGORIES.has(v.category) &&
+            !NON_DINING_CATEGORIES.has(v.cuisine) &&
             v.business_status !== "CLOSED_PERMANENTLY"
         );
         if (directVenue) {

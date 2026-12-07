@@ -241,7 +241,49 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "vin-cenzos",
   "wine-bar-at-the-international",
   "yok-yor-thai-food-factory",
-  "woodcut"
+  "woodcut",
+  "bella-brutta",
+  "art-gallery-of-nsw",
+  "athol-beach-wharf",
+  "australian-museum",
+  "avalon-beach",
+  "balmoral-beach",
+  "blackwattle-bay-sydney-uni",
+  "bondi-beach",
+  "bondi-icebergs-pool",
+  "bondi-to-coogee-walk",
+  "bradleys-head-to-chowder-bay",
+  "bronte-baths",
+  "camp-cove-beach",
+  "clovelly-beach",
+  "coogee-beach",
+  "elizabeth-bay-to-rose-bay-walk",
+  "freshwater-beach",
+  "gordons-bay",
+  "hermitage-foreshore-walk",
+  "kirribilli-jacaranda-walk",
+  "ku-ring-gai-chase-np",
+  "maitland-bay-bouddi",
+  "malabar-headland-walk",
+  "manly-beach",
+  "maroubra-beach",
+  "mcivers-ladies-baths",
+  "milk-beach",
+  "minnehaha-falls-blue-mountains",
+  "palm-beach-barrenjoey",
+  "parsley-bay-beach",
+  "queens-beach-vaucluse",
+  "redleaf-beach",
+  "royal-botanic-garden-mrs-macquaries",
+  "shark-beach-nielsen-park",
+  "shelly-beach-manly",
+  "spit-to-manly-walk",
+  "sydney-observatory",
+  "sydney-opera-house-circular-quay",
+  "tamarama-beach",
+  "the-tea-cosy",
+  "wattamolla-beach-rnp",
+  "wylies-baths"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [
@@ -1411,6 +1453,10 @@ export const KNOWN_SEED_LISTS: Record<
   "seed-steak-jazz": {
     title: "Sydney Basement Steakhouses & Late-Night Jazz",
     spotCount: 5
+  },
+  "seed-slugell-local-sydney": {
+    title: "Natalie's Local's Guide to Sydney (Beaches, Ocean Pools & Walks)",
+    spotCount: 14
   },
   "seed-melb-laneways": {
     title: "Melbourne CBD Laneway Icons (Coffee, Boat Noodles & Wine)",

@@ -342,4 +342,36 @@ describe("food-finder engine", () => {
     const next = pickWeightedRouletteVenue(ranked, "v1", () => 0.1);
     expect(next?.venue.id).toBe("v2");
   });
+
+  it("excludes non-dining categories (Beaches & Ocean Pools, Walks & Sights) from food-finder matches", () => {
+    const icc = { lat: -33.875, lng: 151.199 };
+    const cafe = makeTestVenue({
+      id: "tea-cosy",
+      name: "The Tea Cosy",
+      cuisine: "Coffee & Brunch",
+      category: "Coffee & Cafes"
+    });
+    const beach = makeTestVenue({
+      id: "bronte-baths",
+      name: "Bronte Baths",
+      cuisine: "Beaches & Ocean Pools",
+      category: "Beaches & Ocean Pools"
+    });
+    const walk = makeTestVenue({
+      id: "bondi-to-coogee-walk",
+      name: "Bondi to Coogee Coastal Walk",
+      cuisine: "Walks & Sights",
+      category: "Walks & Sights"
+    });
+
+    const result = rankFoodFinderVenues({
+      venues: [cafe, beach, walk],
+      query: DEFAULT_FOOD_FINDER_QUERY,
+      origin: icc
+    });
+    const ids = result.matches.map((m) => m.venue.id);
+    expect(ids).toContain("tea-cosy");
+    expect(ids).not.toContain("bronte-baths");
+    expect(ids).not.toContain("bondi-to-coogee-walk");
+  });
 });

@@ -360,7 +360,7 @@ export function CitySwitcherModal({
                   </div>
                   <p className="text-[11px] text-muted mt-0.5">
                     {slug === "melbourne"
-                      ? "191 verified pins · Fitzroy, CBD & Collingwood · TikTok & YouTube embeds"
+                      ? "192 verified pins · Fitzroy, CBD & Collingwood · TikTok & YouTube embeds"
                       : "156 verified pins · RestaurantBench · Daily trend discovery · 14 deals"}
                   </p>
                 </div>

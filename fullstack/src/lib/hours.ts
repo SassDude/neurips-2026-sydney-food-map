@@ -23,6 +23,30 @@ function fallbackScheduleForCuisine(cuisine: string): {
   busy_bars: number[];
 } {
   const c = cuisine.toLowerCase();
+  if (c.includes("beach") || c.includes("ocean pool") || c.includes("swim")) {
+    return {
+      summary: "Open daily · Sunrise to sunset (best 6 AM - 6 PM)",
+      schedule: {
+        "0": [[5.5, 20]], "1": [[5.5, 20]], "2": [[5.5, 20]], "3": [[5.5, 20]],
+        "4": [[5.5, 20]], "5": [[5.5, 20]], "6": [[5.5, 20]]
+      },
+      busy_peak: "8:00 AM - 12:00 PM & 3:00 PM - 5:30 PM",
+      quiet_window: "6:00 AM - 7:30 AM sunrise or late afternoon",
+      busy_bars: [70, 80, 90, 95, 85, 75, 75, 80, 85, 90, 85, 75, 55, 35, 15, 0, 0]
+    };
+  }
+  if (c.includes("walk") || c.includes("sight") || c.includes("hike")) {
+    return {
+      summary: "Daylight hours · 6:00 AM - 7:00 PM (verify venue hours on Maps)",
+      schedule: {
+        "0": [[6, 19]], "1": [[6, 19]], "2": [[6, 19]], "3": [[6, 19]],
+        "4": [[6, 19]], "5": [[6, 19]], "6": [[6, 19]]
+      },
+      busy_peak: "9:30 AM - 2:30 PM",
+      quiet_window: "Early morning or golden hour",
+      busy_bars: [20, 45, 65, 80, 90, 90, 85, 80, 75, 70, 60, 50, 35, 15, 0, 0, 0]
+    };
+  }
   if (c.includes("coffee") || c.includes("brunch") || c.includes("bakery")) {
     return {
       summary: "Typical cafe hours: 7:00 AM - 3:00 PM (verify on Maps)",

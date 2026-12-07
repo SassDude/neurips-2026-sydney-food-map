@@ -2,7 +2,7 @@
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>wheresgood.food Melbourne Food Atlas</name>
-    <description>All 184 physical Melbourne food spots + 6 food precincts + Flinders St CBD Hub (synced Dec 7, 2026).</description>
+    <description>All 185 physical Melbourne food spots + 6 food precincts + Flinders St CBD Hub (synced Dec 7, 2026).</description>
     <Style id="style_hq">
       <IconStyle>
         <color>ff1f1a17</color>
@@ -71,6 +71,20 @@
         <color>ff8c856e</color>
         <scale>1.0</scale>
         <Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_beaches___ocean_pools">
+      <IconStyle>
+        <color>ffd49a2a</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/swimming.png</href></Icon>
+      </IconStyle>
+    </Style>
+    <Style id="style_walks___sights">
+      <IconStyle>
+        <color>ff3a8a5c</color>
+        <scale>1.05</scale>
+        <Icon><href>http://maps.google.com/mapfiles/kml/shapes/hiker.png</href></Icon>
       </IconStyle>
     </Style>
     <Folder>

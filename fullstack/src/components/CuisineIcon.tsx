@@ -229,6 +229,27 @@ export function CuisineIcon({
     );
   }
 
+  // Beaches & Ocean Pools: ocean waves
+  if (c.includes("beach") || c.includes("ocean pool") || c.includes("swim")) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+        <path d="M2 12c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.8 0 4.4-2.2 6.6 0" />
+        <path d="M2 17c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.8 0 4.4-2.2 6.6 0" />
+        <circle cx="17.5" cy="6.5" r="2.5" />
+      </svg>
+    );
+  }
+
+  // Coastal Walks, Parks & City Sights: trail & peaks
+  if (c.includes("walk") || c.includes("sight") || c.includes("hike") || c.includes("park")) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+        <path d="M3 19l6-11 4.5 7 3-4.5L21 19H3z" />
+        <circle cx="17" cy="6" r="2" />
+      </svg>
+    );
+  }
+
   // Food Precincts: compass / district
   if (c.includes("precinct")) {
     return (

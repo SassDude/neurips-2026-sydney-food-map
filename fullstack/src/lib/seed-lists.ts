@@ -77,6 +77,34 @@ export const SEED_PUBLIC_LISTS: SeedPublicList[] = [
     createdAtLabel: "Dec 2026"
   },
   {
+    id: "seed-slugell-local-sydney",
+    city: "sydney",
+    title: "Natalie's Local's Guide to Sydney (Beaches, Ocean Pools & Walks)",
+    description:
+      "Skip the tourist traps: @slugell's local top 6, Bondi–Coogee ocean pools, secret harbour beaches, ferries, and The Rocks tea.",
+    authorName: "Natalie (@slugell)",
+    authorHandle: "@slugell",
+    venueIds: [
+      "hermitage-foreshore-walk",
+      "milk-beach",
+      "athol-beach-wharf",
+      "bradleys-head-to-chowder-bay",
+      "shelly-beach-manly",
+      "bondi-to-coogee-walk",
+      "bronte-baths",
+      "gordons-bay",
+      "bondi-icebergs-pool",
+      "palm-beach-barrenjoey",
+      "wylies-baths",
+      "mcivers-ladies-baths",
+      "the-tea-cosy",
+      "elizabeth-bay-to-rose-bay-walk"
+    ],
+    isPublic: true,
+    upvotes: 10,
+    createdAtLabel: "Nov 2026"
+  },
+  {
     id: "seed-melb-laneways",
     city: "melbourne",
     title: "Melbourne CBD Laneway Icons (Coffee, Boat Noodles & Wine)",
