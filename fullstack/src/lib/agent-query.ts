@@ -2,7 +2,12 @@ import { z } from "zod";
 import { computeBench, type BenchResult } from "./bench";
 import { resolveVenueBooking } from "./bookings";
 import { resolveCatalogCuisine } from "./catalog-filters";
-import { getSydneyClock, getSydneyOpenStatus, getVenueHoursMeta } from "./hours";
+import {
+  getCityClock,
+  getCityOpenStatus,
+  getSydneyClock,
+  getVenueHoursMeta
+} from "./hours";
 import { buildAllVenuePlatformUrls } from "./integrations";
 import {
   CITY_HUB_PLACE_QUERIES,
@@ -78,6 +83,35 @@ export const SYDNEY_LANDMARKS: Record<string, OriginPoint> = {
   marrickville: { label: "Marrickville", lat: -33.9114, lng: 151.1558 },
   bondi: { label: "Bondi", lat: -33.8915, lng: 151.2767 },
   manly: { label: "Manly", lat: -33.7975, lng: 151.2869 }
+};
+
+export const MELBOURNE_ORIGIN: OriginPoint = {
+  label: "Melbourne CBD",
+  lat: -37.8136,
+  lng: 144.9631
+};
+
+export const MELBOURNE_BOUNDS = {
+  minLat: -38.3,
+  maxLat: -37.4,
+  minLng: 144.4,
+  maxLng: 145.6
+} as const;
+
+export const MELBOURNE_LANDMARKS: Record<string, OriginPoint> = {
+  cbd: { label: "Melbourne CBD", lat: -37.8136, lng: 144.9631 },
+  "flinders-st": { label: "Flinders St Station", lat: -37.8183, lng: 144.9671 },
+  "flinders-street": { label: "Flinders St Station", lat: -37.8183, lng: 144.9671 },
+  "flinders-lane": { label: "Flinders Lane", lat: -37.8165, lng: 144.9676 },
+  chinatown: { label: "Chinatown Melbourne", lat: -37.8117, lng: 144.9693 },
+  fitzroy: { label: "Fitzroy", lat: -37.7984, lng: 144.9787 },
+  collingwood: { label: "Collingwood", lat: -37.8027, lng: 144.9886 },
+  carlton: { label: "Carlton", lat: -37.8001, lng: 144.9669 },
+  richmond: { label: "Richmond", lat: -37.8187, lng: 144.9985 },
+  "south-yarra": { label: "South Yarra", lat: -37.8396, lng: 144.9912 },
+  prahran: { label: "Prahran", lat: -37.8511, lng: 144.9936 },
+  "south-melbourne": { label: "South Melbourne", lat: -37.8323, lng: 144.9571 },
+  footscray: { label: "Footscray", lat: -37.8002, lng: 144.9001 }
 };
 
 export const VALID_DIETARY_TAGS = [
@@ -230,6 +264,7 @@ export interface LiveMeetupsPayload {
 }
 
 const VenueQueryShape = {
+  city: z.enum(["sydney", "melbourne"]).default("sydney"),
   q: z.string().trim().max(120).optional(),
   cuisine: z.string().trim().max(60).optional(),
   area: z.string().trim().max(60).optional(),
@@ -296,6 +331,7 @@ export type MeetupQueryInput = z.input<typeof MeetupQuerySchema>;
 
 export interface CompactVenue {
   id: string;
+  city?: CitySlug;
   name: string;
   cuisine: string;
   neighborhood: string;
@@ -404,14 +440,15 @@ export function estimateWalkMin(distKm: number): number {
   return Math.max(1, Math.round((distKm / 4.8) * 60));
 }
 
-function isWithinSydneyBounds(lat: number, lng: number): boolean {
+function isWithinCityBounds(city: CitySlug, lat: number, lng: number): boolean {
+  const bounds = city === "melbourne" ? MELBOURNE_BOUNDS : SYDNEY_BOUNDS;
   return (
     Number.isFinite(lat) &&
     Number.isFinite(lng) &&
-    lat >= SYDNEY_BOUNDS.minLat &&
-    lat <= SYDNEY_BOUNDS.maxLat &&
-    lng >= SYDNEY_BOUNDS.minLng &&
-    lng <= SYDNEY_BOUNDS.maxLng
+    lat >= bounds.minLat &&
+    lat <= bounds.maxLat &&
+    lng >= bounds.minLng &&
+    lng <= bounds.maxLng
   );
 }
 
@@ -440,10 +477,16 @@ export function normalizeDietaryTag(raw: string): string {
 
 export function parseNearOrigin(
   venues: Venue[],
-  opts: { near?: string; lat?: number; lng?: number }
+  opts: { near?: string; lat?: number; lng?: number; city?: CitySlug }
 ):
   | { ok: true; origin: OriginPoint; customOrigin: boolean }
   | { ok: false; error: string } {
+  const city: CitySlug = opts.city === "melbourne" ? "melbourne" : "sydney";
+  const defaultOrigin = city === "melbourne" ? MELBOURNE_ORIGIN : ICC_ORIGIN;
+  const landmarks = city === "melbourne" ? MELBOURNE_LANDMARKS : SYDNEY_LANDMARKS;
+  const boundsLabel =
+    city === "melbourne" ? "Greater Melbourne" : "Greater Sydney";
+
   const hasLat = opts.lat !== undefined;
   const hasLng = opts.lng !== undefined;
   if (hasLat !== hasLng) {
@@ -456,10 +499,10 @@ export function parseNearOrigin(
   if (hasLat && hasLng) {
     const lat = opts.lat as number;
     const lng = opts.lng as number;
-    if (!isWithinSydneyBounds(lat, lng)) {
+    if (!isWithinCityBounds(city, lat, lng)) {
       return {
         ok: false,
-        error: "Coordinates must be within the Greater Sydney area."
+        error: `Coordinates must be within the ${boundsLabel} area.`
       };
     }
     return {
@@ -475,7 +518,7 @@ export function parseNearOrigin(
 
   const nearRaw = opts.near?.trim();
   if (!nearRaw) {
-    return { ok: true, origin: ICC_ORIGIN, customOrigin: false };
+    return { ok: true, origin: defaultOrigin, customOrigin: false };
   }
 
   const coordMatch = nearRaw.match(
@@ -484,10 +527,10 @@ export function parseNearOrigin(
   if (coordMatch) {
     const lat = Number(coordMatch[1]);
     const lng = Number(coordMatch[2]);
-    if (!isWithinSydneyBounds(lat, lng)) {
+    if (!isWithinCityBounds(city, lat, lng)) {
       return {
         ok: false,
-        error: "Coordinates must be within the Greater Sydney area."
+        error: `Coordinates must be within the ${boundsLabel} area.`
       };
     }
     return {
@@ -506,13 +549,16 @@ export function parseNearOrigin(
     .replace(/['"]/g, "")
     .replace(/[\s_]+/g, "-")
     .replace(/-+/g, "-");
-  const landmark = SYDNEY_LANDMARKS[slug];
+  const landmark = landmarks[slug];
   if (landmark) {
-    const isDefaultIcc = slug === "icc" || slug === "icc-sydney";
+    const isDefaultOrigin =
+      city === "melbourne"
+        ? slug === "cbd"
+        : slug === "icc" || slug === "icc-sydney";
     return {
       ok: true,
       origin: landmark,
-      customOrigin: !isDefaultIcc
+      customOrigin: !isDefaultOrigin
     };
   }
 
@@ -536,9 +582,13 @@ export function parseNearOrigin(
     };
   }
 
+  const landmarkHint =
+    city === "melbourne"
+      ? "Melbourne landmark (cbd, flinders-lane, fitzroy, collingwood, carlton)"
+      : "Sydney landmark (icc, haymarket, cbd, barangaroo, surry-hills)";
   return {
     ok: false,
-    error: `Unknown origin "${nearRaw}". Use a Sydney landmark (icc, haymarket, cbd, barangaroo, surry-hills), a venue ID, or "lat,lng".`
+    error: `Unknown origin "${nearRaw}". Use a ${landmarkHint}, a venue ID, or "lat,lng".`
   };
 }
 
@@ -600,8 +650,10 @@ export function mergeLiveOverlay(
     existingIds.add(c.id);
     extraRank += 1;
 
+    const venueCity: CitySlug = c.city === "melbourne" ? "melbourne" : "sydney";
+    const cityOrigin = venueCity === "melbourne" ? MELBOURNE_ORIGIN : ICC_ORIGIN;
     const distKm = Number(
-      haversineKm(ICC_ORIGIN.lat, ICC_ORIGIN.lng, c.lat, c.lng).toFixed(2)
+      haversineKm(cityOrigin.lat, cityOrigin.lng, c.lat, c.lng).toFixed(2)
     );
     const walkMin = Math.max(3, Math.round((distKm / 4.8) * 60));
     const safeSource =
@@ -611,7 +663,7 @@ export function mergeLiveOverlay(
 
     mergedVenues.push({
       id: c.id,
-      city: c.city === "melbourne" ? "melbourne" : "sydney",
+      city: venueCity,
       canonical_name: c.name,
       name: c.name,
       rank: extraRank,
@@ -629,7 +681,7 @@ export function mergeLiveOverlay(
       lng: c.lng,
       dist_km: distKm,
       walk_min: walkMin,
-      transit_label: `${walkMin}m walk from ICC`,
+      transit_label: `${walkMin}m walk from ${CITY_CONFIGS[venueCity].hubShort}`,
       tips: c.tips,
       price: c.price,
       pros: [`Added by ${c.submittedByName}`],
@@ -688,8 +740,8 @@ export function mergeLiveOverlay(
         directions_from_icc: buildDirectDirectionsUrl(
           c.lat,
           c.lng,
-          ICC_ORIGIN.lat,
-          ICC_ORIGIN.lng,
+          cityOrigin.lat,
+          cityOrigin.lng,
           c.name,
           c.address,
           c.neighborhood,
@@ -771,6 +823,7 @@ function parseListParam(searchParams: URLSearchParams, key: string): string[] | 
 function extractBaseVenueParams(searchParams: URLSearchParams): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const strKeys = [
+    "city",
     "q",
     "cuisine",
     "area",
@@ -877,8 +930,9 @@ export function toCompactVenue(
   customOrigin: boolean,
   now: Date = new Date()
 ): CompactVenue {
+  const venueCity: CitySlug = venue.city === "melbourne" ? "melbourne" : "sydney";
   const bench = computeBench(venue);
-  const openStatus = getSydneyOpenStatus(venue, now);
+  const openStatus = getCityOpenStatus(venue, now);
   const hoursMeta = getVenueHoursMeta(venue);
   const { distanceKm, walkMin } = computeDistanceFromOrigin(
     venue,
@@ -925,6 +979,7 @@ export function toCompactVenue(
 
   const compact: CompactVenue = {
     id: venue.id,
+    city: venueCity,
     name: venue.name,
     cuisine: venue.cuisine,
     neighborhood: venue.neighborhood,
@@ -959,7 +1014,10 @@ export function toCompactVenue(
     ...(safeBookingUrl && bookingProvider
       ? { bookingProvider }
       : {}),
-    url: `${SITE_BASE_URL}/?venue=${encodeURIComponent(venue.id)}`,
+    url:
+      venueCity === "melbourne"
+        ? `${SITE_BASE_URL}/?city=melbourne&venue=${encodeURIComponent(venue.id)}`
+        : `${SITE_BASE_URL}/?venue=${encodeURIComponent(venue.id)}`,
     ...(safeGoogleMapsUrl ? { googleMapsUrl: safeGoogleMapsUrl } : {}),
     ...(safeDirectionsUrl ? { directionsUrl: safeDirectionsUrl } : {})
   };
@@ -973,7 +1031,9 @@ export function toVenueDetail(
 ): VenueDetail {
   const bench = computeBench(venue);
   const hoursMeta = getVenueHoursMeta(venue);
-  const baseCompact = toCompactVenue(venue, ICC_ORIGIN, false, now);
+  const defaultOrigin =
+    venue.city === "melbourne" ? MELBOURNE_ORIGIN : ICC_ORIGIN;
+  const baseCompact = toCompactVenue(venue, defaultOrigin, false, now);
 
   const safeCreators: VenueCreator[] = venue.creators
     .filter((c) => isSafeHttpUrl(c.url))
@@ -1035,7 +1095,7 @@ function matchesMood(
   now: Date
 ): boolean {
   if (mood === "open_close") {
-    return getSydneyOpenStatus(venue, now).isOpenNow && venue.walk_min <= 18;
+    return getCityOpenStatus(venue, now).isOpenNow && venue.walk_min <= 18;
   }
   if (mood === "coffee") {
     return ["Coffee & Brunch", "Bakery & Croissants"].includes(venue.cuisine);
@@ -1108,6 +1168,9 @@ function matchesCuisineFilter(
 
 export interface VenueQueryResult {
   meta: {
+    city: CitySlug;
+    localTime: string;
+    localDay: string;
     sydneyTime: string;
     sydneyDay: string;
     origin: OriginPoint;
@@ -1134,6 +1197,7 @@ export function queryVenues(
   const params = parsed.data;
 
   const originRes = parseNearOrigin(venues, {
+    city: params.city,
     near: params.near,
     lat: params.lat,
     lng: params.lng
@@ -1290,12 +1354,15 @@ export function queryVenues(
   const sliced = matches
     .slice(params.offset, params.offset + params.limit)
     .map((m) => m.compact);
-  const clock = getSydneyClock(now);
+  const clock = getCityClock(params.city, now);
 
   return {
     ok: true,
     data: {
       meta: {
+        city: params.city,
+        localTime: clock.formattedTime,
+        localDay: clock.dayName,
         sydneyTime: clock.formattedTime,
         sydneyDay: clock.dayName,
         origin,
@@ -1342,7 +1409,13 @@ export function getVenueDetail(
 ):
   | {
       found: true;
-      meta: { sydneyTime: string; sydneyDay: string };
+      meta: {
+        city: CitySlug;
+        localTime: string;
+        localDay: string;
+        sydneyTime: string;
+        sydneyDay: string;
+      };
       venue: VenueDetail;
     }
   | { found: false; suggestions: VenueSuggestion[] } {
@@ -1361,10 +1434,14 @@ export function getVenueDetail(
     );
 
   if (matched) {
-    const clock = getSydneyClock(now);
+    const venueCity: CitySlug = matched.city === "melbourne" ? "melbourne" : "sydney";
+    const clock = getCityClock(venueCity, now);
     return {
       found: true,
       meta: {
+        city: venueCity,
+        localTime: clock.formattedTime,
+        localDay: clock.dayName,
         sydneyTime: clock.formattedTime,
         sydneyDay: clock.dayName
       },
@@ -1415,6 +1492,9 @@ export function getVenueDetail(
 
 export interface PickVenuesResult {
   meta: {
+    city: CitySlug;
+    localTime: string;
+    localDay: string;
     sydneyTime: string;
     sydneyDay: string;
     origin: OriginPoint;
@@ -1513,6 +1593,9 @@ export function pickVenues(
     ok: true,
     data: {
       meta: {
+        city: queryRes.data.meta.city,
+        localTime: queryRes.data.meta.localTime,
+        localDay: queryRes.data.meta.localDay,
         sydneyTime: queryRes.data.meta.sydneyTime,
         sydneyDay: queryRes.data.meta.sydneyDay,
         origin: queryRes.data.meta.origin,
@@ -2232,9 +2315,10 @@ export function getAtlasMeta(
   lastSyncedLabel: string,
   liveOverlay: boolean,
   now: Date = new Date(),
-  options?: { publicListsCount?: number }
+  options?: { publicListsCount?: number; city?: CitySlug }
 ) {
-  const clock = getSydneyClock(now);
+  const city: CitySlug = options?.city === "melbourne" ? "melbourne" : "sydney";
+  const clock = getCityClock(city, now);
   const dining = venues.filter(
     (v) =>
       v.tier !== "hq" &&
@@ -2243,7 +2327,7 @@ export function getAtlasMeta(
   );
 
   const openNowCount = dining.filter(
-    (v) => getSydneyOpenStatus(v, now).isOpenNow
+    (v) => getCityOpenStatus(v, now).isOpenNow
   ).length;
   const dealsCount = dining.filter((v) => Boolean(v.deal)).length;
   const bookableCount = dining.filter(
@@ -2261,15 +2345,25 @@ export function getAtlasMeta(
     new Set(dining.flatMap((v) => v.dietary_tags))
   ).sort();
 
-  const landmarks = Object.entries(SYDNEY_LANDMARKS).map(([key, pt]) => ({
+  const landmarkMap =
+    city === "melbourne" ? MELBOURNE_LANDMARKS : SYDNEY_LANDMARKS;
+  const landmarks = Object.entries(landmarkMap).map(([key, pt]) => ({
     key,
     label: pt.label
   }));
 
   return {
-    name: "wheresgood.food Sydney",
-    city: "Sydney, Australia",
-    conference: "NeurIPS 2026 (ICC Sydney)",
+    name:
+      city === "melbourne" ? "wheresgood.food Melbourne" : "wheresgood.food Sydney",
+    city: city === "melbourne" ? "Melbourne, Australia" : "Sydney, Australia",
+    citySlug: city,
+    supportedCities: ["sydney", "melbourne"],
+    conference:
+      city === "melbourne"
+        ? "wheresgood.food Melbourne Dining Atlas"
+        : "NeurIPS 2026 (ICC Sydney)",
+    localTime: clock.formattedTime,
+    localDay: clock.dayName,
     sydneyTime: clock.formattedTime,
     sydneyDay: clock.dayName,
     lastSyncedLabel,

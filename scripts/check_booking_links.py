@@ -451,36 +451,60 @@ def _check_public_url(
         }
 
 
+def _empty_kind_bucket() -> dict[str, int]:
+    return {"checked": 0, "ok": 0, "broken": 0, "warnings": 0, "skipped": 0}
+
+
 def run_audit(static_only: bool = False) -> dict[str, Any]:
     static_issues: list[dict[str, Any]] = []
     jobs: list[tuple[str, str, str, dict[str, Any] | str]] = []
+    datasets_stats: dict[str, dict[str, int]] = {}
 
     for city, path in DATASETS:
         venues = load_venues(path)
         static_issues.extend(audit_dataset_static(venues, city))
+        city_stat = {
+            "totalDining": 0,
+            "closedPermanently": 0,
+            "embeddedTotal": 0,
+            "sevenrooms": 0,
+            "nowbookit": 0,
+            "externalBooking": 0,
+            "deals": 0,
+        }
         for v in venues:
             if v.get("tier") in {"hq", "precinct"}:
                 continue
             if v.get("business_status") == "CLOSED_PERMANENTLY":
+                city_stat["closedPermanently"] += 1
                 continue
+            city_stat["totalDining"] += 1
             vid = str(v["id"])
             if (
                 v.get("booking_mode") == "embedded"
                 and v.get("booking_embed_type") == "sevenrooms"
                 and v.get("booking_embed_id")
             ):
+                city_stat["embeddedTotal"] += 1
+                city_stat["sevenrooms"] += 1
                 jobs.append(("sevenrooms", city, vid, v))
             elif (
                 v.get("booking_mode") == "embedded"
                 and v.get("booking_embed_type") == "nowbookit"
                 and v.get("booking_embed_url")
             ):
+                city_stat["embeddedTotal"] += 1
+                city_stat["nowbookit"] += 1
                 jobs.append(("nowbookit", city, vid, str(v["booking_embed_url"])))
+            elif v.get("booking_mode") == "embedded":
+                city_stat["embeddedTotal"] += 1
             elif v.get("booking_url"):
+                city_stat["externalBooking"] += 1
                 jobs.append(("external_booking", city, vid, str(v["booking_url"])))
 
             deal = v.get("deal")
             if isinstance(deal, dict):
+                city_stat["deals"] += 1
                 if deal.get("url"):
                     jobs.append(("deal", city, vid, str(deal["url"])))
                 purls = deal.get("platform_urls")
@@ -488,6 +512,7 @@ def run_audit(static_only: bool = False) -> dict[str, Any]:
                     for _, purl in purls.items():
                         if purl and purl != deal.get("url"):
                             jobs.append(("deal", city, vid, str(purl)))
+        datasets_stats[city] = city_stat
 
     live_results: list[dict[str, Any]] = []
     if not static_only:
@@ -507,6 +532,21 @@ def run_audit(static_only: bool = False) -> dict[str, Any]:
     skipped = [r for r in live_results if r.get("status") == "skipped_akamai"]
     ok_count = sum(1 for r in live_results if r.get("status") == "ok")
 
+    by_kind: dict[str, dict[str, int]] = {}
+    for row in live_results:
+        kind = str(row.get("kind") or "other")
+        bucket = by_kind.setdefault(kind, _empty_kind_bucket())
+        bucket["checked"] += 1
+        st = row.get("status")
+        if st == "ok":
+            bucket["ok"] += 1
+        elif st == "broken":
+            bucket["broken"] += 1
+        elif st == "waf_or_bot_blocked":
+            bucket["warnings"] += 1
+        elif st == "skipped_akamai":
+            bucket["skipped"] += 1
+
     return {
         "checkedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
         "staticOnly": static_only,
@@ -518,10 +558,84 @@ def run_audit(static_only: bool = False) -> dict[str, Any]:
             "warnings": len(warnings),
             "skipped": len(skipped),
         },
+        "datasets": datasets_stats,
+        "byKind": by_kind,
         "staticIssues": static_issues,
         "broken": broken,
         "warnings": warnings,
     }
+
+
+def _md_escape(val: Any) -> str:
+    return str(val or "").replace("\r", " ").replace("\n", " ").replace("|", "\\|").strip()
+
+
+def render_markdown_summary(report: dict[str, Any]) -> str:
+    """Render a compact GitHub-flavored Markdown report suitable for $GITHUB_STEP_SUMMARY."""
+    s = report.get("summary") or {}
+    healthy = s.get("staticIssues", 0) == 0 and s.get("broken", 0) == 0
+    badge = "✅ PASS" if healthy else "❌ ISSUES FOUND"
+    mode = "Static Only" if report.get("staticOnly") else "Static + Live HTTP"
+
+    lines = [
+        f"## Booking & Deal Link Audit — {badge}",
+        "",
+        f"- **Checked at:** `{_md_escape(report.get('checkedAt'))}` ({mode})",
+        f"- **Static issues:** **{s.get('staticIssues', 0)}** | **Live checked:** **{s.get('liveChecked', 0)}** | **OK:** **{s.get('ok', 0)}** | **Broken:** **{s.get('broken', 0)}** | **WAF/Bot warnings:** {s.get('warnings', 0)} | **Skipped (Akamai):** {s.get('skipped', 0)}",
+        "",
+        "### City Dataset Coverage",
+        "| City | Dining Venues | Closed | Embedded | SevenRooms | NowBookIt | External | Deals |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for city, st in (report.get("datasets") or {}).items():
+        lines.append(
+            f"| {_md_escape(city.title())} | {st.get('totalDining', 0)} | {st.get('closedPermanently', 0)} "
+            f"| {st.get('embeddedTotal', 0)} | {st.get('sevenrooms', 0)} | {st.get('nowbookit', 0)} "
+            f"| {st.get('externalBooking', 0)} | {st.get('deals', 0)} |"
+        )
+
+    by_kind = report.get("byKind") or {}
+    if by_kind:
+        lines.extend(
+            [
+                "",
+                "### Live Checks Breakdown",
+                "| Kind | Checked | OK | Broken | WAF Warn | Skipped |",
+                "| --- | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for kind, b in sorted(by_kind.items()):
+            lines.append(
+                f"| `{_md_escape(kind)}` | {b.get('checked', 0)} | {b.get('ok', 0)} "
+                f"| {b.get('broken', 0)} | {b.get('warnings', 0)} | {b.get('skipped', 0)} |"
+            )
+
+    if report.get("staticIssues"):
+        lines.extend(["", "### Static Validation Issues"])
+        for issue in report["staticIssues"][:25]:
+            lines.append(
+                f"- `{_md_escape(issue.get('city'))}:{_md_escape(issue.get('venueId'))}` "
+                f"({_md_escape(issue.get('kind'))}): {_md_escape(issue.get('detail'))}"
+            )
+
+    if report.get("broken"):
+        lines.extend(["", "### Broken Live Targets"])
+        for row in report["broken"][:25]:
+            lines.append(
+                f"- `{_md_escape(row.get('city'))}:{_md_escape(row.get('venueId'))}` "
+                f"({_md_escape(row.get('kind'))}) — HTTP `{_md_escape(row.get('httpStatus'))}` "
+                f"{_md_escape(row.get('error'))} (`{_md_escape(row.get('target'))}`)"
+            )
+
+    if report.get("warnings"):
+        lines.extend(["", f"### WAF / Bot-Protected Targets ({len(report['warnings'])})"])
+        for row in report["warnings"][:15]:
+            lines.append(
+                f"- `{_md_escape(row.get('city'))}:{_md_escape(row.get('venueId'))}` "
+                f"({_md_escape(row.get('kind'))}) — HTTP `{_md_escape(row.get('httpStatus'))}`"
+            )
+
+    return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -529,6 +643,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--static-only", action="store_true", help="Skip live HTTP checks.")
     parser.add_argument("--strict", action="store_true", help="Exit 1 on static or broken issues.")
     parser.add_argument("--json-out", type=str, default="", help="Optional path to write JSON report.")
+    parser.add_argument(
+        "--markdown-summary",
+        type=str,
+        default="",
+        help="Optional path to write a Markdown summary report (e.g. $GITHUB_STEP_SUMMARY).",
+    )
     args = parser.parse_args(argv)
 
     report = run_audit(static_only=args.static_only)
@@ -536,6 +656,10 @@ def main(argv: list[str] | None = None) -> int:
         out_path = Path(args.json_out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.markdown_summary:
+        md_path = Path(args.markdown_summary)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(render_markdown_summary(report), encoding="utf-8")
 
     s = report["summary"]
     print(

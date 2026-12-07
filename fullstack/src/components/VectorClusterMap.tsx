@@ -23,6 +23,9 @@ interface VectorClusterMapProps {
   userLocation: { lat: number; lng: number } | null;
   maxDistanceKm: number | null;
   fullHeight?: boolean;
+  tonightAvailableIds?: Set<string>;
+  tablesTonightActive?: boolean;
+  tablesTonightDayLabel?: string;
 }
 
 function createCircleGeoJson(
@@ -57,7 +60,10 @@ export function VectorClusterMap({
   onSelectVenue,
   userLocation,
   maxDistanceKm,
-  fullHeight = false
+  fullHeight = false,
+  tonightAvailableIds,
+  tablesTonightActive = false,
+  tablesTonightDayLabel = "Tonight"
 }: VectorClusterMapProps) {
   const cfg = CITY_CONFIGS[city];
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -85,6 +91,7 @@ export function VectorClusterMap({
           is_hq: v.tier === "hq" ? 1 : 0,
           is_closed: v.business_status === "CLOSED_PERMANENTLY" ? 1 : 0,
           has_deal: v.deal ? 1 : 0,
+          has_tonight_table: tonightAvailableIds?.has(v.id) ? 1 : 0,
           rating: v.google_rating ?? 0,
           label:
             v.tier === "hq"
@@ -101,7 +108,7 @@ export function VectorClusterMap({
         }
       }))
     };
-  }, [venues, cfg.hubShort]);
+  }, [venues, cfg.hubShort, tonightAvailableIds]);
 
   const addDataLayers = (map: maplibregl.Map) => {
     if (map.getSource("venues")) return;
@@ -114,7 +121,8 @@ export function VectorClusterMap({
       clusterRadius: 46,
       clusterProperties: {
         total_recs: ["+", ["get", "citations"]],
-        hot_count: ["+", ["get", "hot_30d"]]
+        hot_count: ["+", ["get", "hot_30d"]],
+        tonight_count: ["+", ["get", "has_tonight_table"]]
       }
     });
 
@@ -151,6 +159,8 @@ export function VectorClusterMap({
       paint: {
         "circle-color": [
           "case",
+          [">", ["get", "tonight_count"], 0],
+          "#0F9D58",
           [">", ["get", "hot_count"], 0],
           "#141B17",
           "#33433B"
@@ -197,6 +207,8 @@ export function VectorClusterMap({
           "#141B17",
           ["==", ["get", "is_closed"], 1],
           "#B91C1C",
+          ["==", ["get", "has_tonight_table"], 1],
+          "#0F9D58",
           ["==", ["get", "hot_30d"], 1],
           "#C8286B",
           ["==", ["get", "has_deal"], 1],
@@ -207,12 +219,19 @@ export function VectorClusterMap({
           "case",
           ["==", ["get", "is_hq"], 1],
           15,
+          ["==", ["get", "has_tonight_table"], 1],
+          14,
           [">=", ["get", "citations"], 3],
           14,
           12
         ],
         "circle-stroke-width": 2.5,
-        "circle-stroke-color": "#FFFFFF"
+        "circle-stroke-color": [
+          "case",
+          ["==", ["get", "has_tonight_table"], 1],
+          "#D1FAE5",
+          "#FFFFFF"
+        ]
       }
     });
 
@@ -409,6 +428,12 @@ export function VectorClusterMap({
             <span className="w-2 h-2 rounded-full bg-accent inline-block" />
             Hot 30d
           </span>
+          {tablesTonightActive && (
+            <span className="inline-flex items-center gap-1.5 text-[#0F9D58] font-bold">
+              <span className="w-2 h-2 rounded-full bg-[#0F9D58] inline-block" />
+              Open {tablesTonightDayLabel}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-matcha inline-block" />
             Deal

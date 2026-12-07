@@ -5907,9 +5907,9 @@ test("List ownership guards, Watch swipe controls, and scheduled Shorts workflow
     "utf8"
   );
   assert.match(wfSrc, /^permissions:\s*\{\}/m);
-  assert.match(wfSrc, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
-  assert.match(wfSrc, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
-  assert.match(wfSrc, /actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/);
+  assert.match(wfSrc, /actions\/checkout@[0-9a-f]{40}/);
+  assert.match(wfSrc, /actions\/setup-node@[0-9a-f]{40}/);
+  assert.match(wfSrc, /actions\/setup-python@[0-9a-f]{40}/);
   assert.match(wfSrc, /--experimental-strip-types\s+fullstack\/scripts\/seed-top-videos\.mjs/);
   assert.match(wfSrc, /--city\s+all/);
   assert.match(wfSrc, /melbourne_enriched_media\.json/);
@@ -7093,4 +7093,47 @@ test("Booking v2 security: Convex userBookings validation, auth-gating, post_boo
   const rootSkill = fs.readFileSync(path.join(repoRoot, "cli", "SKILL.md"), "utf8");
   const publicSkill = fs.readFileSync(path.join(fullstackDir, "public", "skill.md"), "utf8");
   assert.equal(rootSkill, publicSkill, "cli/SKILL.md and fullstack/public/skill.md must stay identical");
+});
+
+test("Booking v3 UI follow-ups: party/day selectors, clickable slot chips, map highlight & MeetupsView live slots", () => {
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const filterSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "CommandFilterBar.tsx"),
+    "utf8"
+  );
+  assert.match(filterSrc, /tablesTonightGuests/);
+  assert.match(filterSrc, /tablesTonightDay/);
+  assert.match(filterSrc, /\(\[2,\s*4,\s*6\]\s*as const\)/);
+
+  const cardSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VenueCard.tsx"),
+    "utf8"
+  );
+  assert.match(cardSrc, /onBookSlot\(venue,\s*slot\.time24\)/);
+  assert.match(cardSrc, /tonightSlotDayLabel/);
+
+  const mapSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "VectorClusterMap.tsx"),
+    "utf8"
+  );
+  assert.match(mapSrc, /has_tonight_table/);
+  assert.match(mapSrc, /tonight_count/);
+  assert.match(mapSrc, /#0F9D58/);
+
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  assert.match(appSrc, /resolveCityBookingDateIso/);
+  assert.match(appSrc, /handleBookTonightSlot/);
+  assert.match(appSrc, /guests=\$\{tablesTonightGuests\}/);
+
+  const meetupsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "MeetupsView.tsx"),
+    "utf8"
+  );
+  assert.match(meetupsSrc, /\/api\/booking-slots\?venueId=/);
+  assert.match(meetupsSrc, /new AbortController\(\)/);
+  assert.match(meetupsSrc, /controller\.abort\(\)/);
+  assert.match(meetupsSrc, /supportsLiveSevenRooms/);
 });

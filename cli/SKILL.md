@@ -26,9 +26,10 @@ All endpoints are **read-only, zero-auth, and CORS-enabled** (`https://wheresgoo
 
 ## Quick Recipes
 
-### 1. Open right now near ICC Sydney (or another landmark)
+### 1. Open right now near ICC Sydney or Melbourne CBD
 ```bash
 curl -s "https://wheresgood.food/api/v1/venues?openNow=true&near=icc&maxWalkMin=15&limit=8"
+curl -s "https://wheresgood.food/api/v1/venues?city=melbourne&openNow=true&near=flinders-lane&maxWalkMin=15&limit=8"
 curl -s "https://wheresgood.food/api/v1/venues?openNow=true&near=surry-hills&cuisine=coffee&limit=5"
 curl -s "https://wheresgood.food/api/v1/venues?openNow=true&near=barangaroo&cuisine=bars&deals=true"
 curl -s "https://wheresgood.food/api/v1/venues?inAppBookable=true&cuisine=steakhouse"
@@ -36,6 +37,7 @@ curl -s "https://wheresgood.food/api/v1/venues?inAppBookable=true&cuisine=steakh
 CLI equivalent:
 ```bash
 npx wheresgood open --near icc --max-walk 15 --limit 8
+npx wheresgood open --city melbourne --near flinders-lane --max-walk 15 --limit 8
 npx wheresgood open --near surry-hills --cuisine coffee --limit 5
 npx wheresgood open --near barangaroo --cuisine bars --deals
 npx wheresgood search --in-app-bookable --cuisine steakhouse
@@ -55,12 +57,14 @@ npx wheresgood slots --tonight --city melbourne --guests 2
 ### 3. Quick recommendation for a mood or group size
 ```bash
 curl -s "https://wheresgood.food/api/v1/pick?mood=lunch&near=icc&count=3"
+curl -s "https://wheresgood.food/api/v1/pick?city=melbourne&mood=dinner&near=fitzroy&count=3"
 curl -s "https://wheresgood.food/api/v1/pick?mood=dinner&groupSize=6&area=cbd&bookable=true&count=3"
 curl -s "https://wheresgood.food/api/v1/pick?mood=deal&openNow=true&count=3"
 ```
 CLI equivalent:
 ```bash
 npx wheresgood pick --mood lunch --near icc --count 3
+npx wheresgood pick --city melbourne --mood dinner --near fitzroy --count 3
 npx wheresgood pick --mood dinner --group 6 --area cbd --bookable --count 3
 npx wheresgood pick --mood deal --open-now --count 3
 ```
@@ -119,10 +123,11 @@ npx wheresgood meetups --area darling-harbour --official --include-past
 ### 8. Discover all valid cuisines, suburbs, and landmarks
 ```bash
 curl -s "https://wheresgood.food/api/v1/meta"
+curl -s "https://wheresgood.food/api/v1/meta?city=melbourne"
 ```
-CLI equivalent: `npx wheresgood meta`
+CLI equivalent: `npx wheresgood meta` (or `npx wheresgood meta --city melbourne`)
 
-Valid `near` landmarks include: `icc`, `darling-harbour`, `haymarket`, `chinatown`, `barangaroo`, `cbd`, `town-hall`, `wynyard`, `circular-quay`, `the-rocks`, `central`, `surry-hills`, `darlinghurst`, `potts-point`, `chippendale`, `pyrmont`, `newtown`, `marrickville`, `bondi`, `manly` — or any venue ID (e.g. `bistecca`) or `lat,lng` in Greater Sydney.
+Valid Sydney `near` landmarks include: `icc`, `darling-harbour`, `haymarket`, `chinatown`, `barangaroo`, `cbd`, `town-hall`, `wynyard`, `circular-quay`, `the-rocks`, `central`, `surry-hills`, `darlinghurst`, `potts-point`, `chippendale`, `pyrmont`, `newtown`, `marrickville`, `bondi`, `manly`. Valid Melbourne `near` landmarks (with `city=melbourne`) include: `cbd`, `flinders-st`, `flinders-lane`, `chinatown`, `fitzroy`, `collingwood`, `carlton`, `richmond`, `south-yarra`, `prahran`, `south-melbourne`, `footscray` — plus any venue ID (e.g. `bistecca`, `lune-fitzroy`) or `lat,lng`.
 
 ## Response Guidelines for Agents
 

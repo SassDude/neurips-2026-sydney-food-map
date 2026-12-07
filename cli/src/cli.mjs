@@ -12,6 +12,7 @@ const PACKAGE_ROOT = path.resolve(
 );
 
 const VENUE_VALUE_FLAGS = new Map([
+  ["--city", "city"],
   ["--cuisine", "cuisine"],
   ["--area", "area"],
   ["--near", "near"],
@@ -53,6 +54,8 @@ const SLOTS_VALUE_FLAGS = new Map([
 ]);
 
 const SLOTS_BOOL_FLAGS = new Map([["--tonight", "tonight"]]);
+
+const CITY_ONLY_VALUE_FLAGS = new Map([["--city", "city"]]);
 
 const PICK_EXTRA_VALUE_FLAGS = new Map([
   ["--group", "groupSize"],
@@ -140,10 +143,11 @@ function getHelpText(command) {
       `Usage: wheresgood ${command} [query...] [options]`,
       "",
       "Options:",
+      "  --city <city>          sydney (default) | melbourne",
       "  --cuisine <name>       Cuisine or alias (ramen, coffee, bars, steakhouse)",
-      "  --area <suburb>        Neighborhood/suburb (haymarket, cbd, surry-hills)",
-      "  --near <origin>        Landmark slug (icc, barangaroo), venue ID, or 'lat,lng'",
-      "  --lat <n> --lng <n>    Custom Greater Sydney coordinates",
+      "  --area <suburb>        Neighborhood/suburb (haymarket, cbd, surry-hills, fitzroy)",
+      "  --near <origin>        Landmark slug (icc, barangaroo, cbd, flinders-lane, fitzroy), venue ID, or 'lat,lng'",
+      "  --lat <n> --lng <n>    Custom coordinates within Greater Sydney or Greater Melbourne",
       "  --max-walk <min>       Max walk minutes from origin",
       "  --max-km <km>          Max distance in km from origin",
       "  --dietary <tags>       Comma-separated (vegetarian,gluten_free,halal_friendly,groups_6_plus,walk_in)",
@@ -215,11 +219,12 @@ function getHelpText(command) {
 
   if (command === "venue") {
     return [
-      "Usage: wheresgood venue <id-or-name> [--json|--text]",
+      "Usage: wheresgood venue <id-or-name> [--city sydney|melbourne] [--json|--text]",
       "",
       "Examples:",
       "  wheresgood venue bistecca",
-      '  wheresgood venue "Single O"'
+      '  wheresgood venue "Single O"',
+      "  wheresgood venue lune-fitzroy --city melbourne"
     ].join("\n");
   }
 
@@ -266,16 +271,16 @@ function getHelpText(command) {
     "Usage: wheresgood <command> [options]",
     "",
     "Commands:",
-    "  open [query...]        Spots open right now in Sydney (auto-sorts by distance with --near)",
-    "  search [query...]      Filter 180+ Sydney spots by cuisine, area, dietary, deals, walk time",
-    "  pick [query...]        Smart 1-5 picks for a mood, group size, and origin",
+    "  open [query...]        Spots open right now (pass --city melbourne, auto-sorts with --near)",
+    "  search [query...]      Filter 360+ Sydney & Melbourne spots by cuisine, area, dietary, deals",
+    "  pick [query...]        Smart 1-5 picks for a mood, group size, city, and origin",
     "  venue <id>             Full hours, busy peak, pros, watch-outs, reviews, and links",
     "  slots [<id>]           Live SevenRooms slots for one spot, or --tonight city sweep",
     "  lists [query...]       Browse curated & community dining lists (Sydney + Melbourne)",
     "  list <id>              Inspect spots & day-by-day preview of a public list",
     "  itinerary              Build a precinct-clustered day-by-day food walk",
     "  meetups [query...]     NeurIPS 2026 food meetups and official side events",
-    "  meta                   Live open-now counts and valid facets/landmarks",
+    "  meta [--city <city>]   Live open-now counts and valid facets/landmarks",
     "  skill                  Print the bundled SKILL.md guide for AI agents",
     "",
     "Global Options:",
@@ -407,7 +412,8 @@ function parseTokens(argv, valueFlagMap, boolFlagMap) {
 
 function formatVenuesText(data) {
   const { meta, venues } = data;
-  const header = `${sanitizeTerminalText(meta.sydneyTime)} · ${meta.returned}/${meta.total} spots · origin: ${sanitizeTerminalText(meta.origin?.label || "ICC Sydney")}`;
+  const timeStr = sanitizeTerminalText(meta.localTime || meta.sydneyTime);
+  const header = `${timeStr} · ${meta.returned}/${meta.total} spots · origin: ${sanitizeTerminalText(meta.origin?.label || (meta.city === "melbourne" ? "Melbourne CBD" : "ICC Sydney"))}`;
   if (!venues || venues.length === 0) {
     return `${header}\nNo matching spots found.`;
   }
@@ -437,8 +443,8 @@ function formatVenuesText(data) {
 function formatPickText(data) {
   const { meta, picks } = data;
   const parts = [
-    sanitizeTerminalText(meta.sydneyTime),
-    `origin: ${sanitizeTerminalText(meta.origin?.label || "ICC Sydney")}`
+    sanitizeTerminalText(meta.localTime || meta.sydneyTime),
+    `origin: ${sanitizeTerminalText(meta.origin?.label || (meta.city === "melbourne" ? "Melbourne CBD" : "ICC Sydney"))}`
   ];
   if (meta.mood) parts.push(`mood: ${sanitizeTerminalText(meta.mood)}`);
   if (meta.groupSize) parts.push(`group: ${meta.groupSize}`);
@@ -466,9 +472,12 @@ function formatPickText(data) {
 
 function formatVenueDetailText(data) {
   const v = data.venue;
+  const originLabel = sanitizeTerminalText(
+    v.originLabel || (v.city === "melbourne" ? "Melbourne CBD" : "ICC Sydney")
+  );
   const lines = [
     `${sanitizeTerminalText(v.name)} (${sanitizeTerminalText(v.id)}) — ${sanitizeTerminalText(v.cuisine)} · ${sanitizeTerminalText(v.neighborhood)}`,
-    `Address: ${sanitizeTerminalText(v.address)} | ${v.walkMin}m walk (${v.distanceKm}km from ICC Sydney)`,
+    `Address: ${sanitizeTerminalText(v.address)} | ${v.walkMin}m walk (${v.distanceKm}km from ${originLabel})`,
     `Status: ${sanitizeTerminalText(v.openLabel)} (${sanitizeTerminalText(v.hoursSummary)})`,
     `Bench: ${v.benchScore}/100 (${sanitizeTerminalText(v.benchGrade)} · ${sanitizeTerminalText(v.benchTier)}) | Citations: ${v.citations}${v.googleRating ? ` | Google: ★${v.googleRating} (${v.googleReviews ?? 0})` : ""}${v.price ? ` | ${sanitizeTerminalText(v.price)}` : ""}`
   ];
@@ -535,7 +544,7 @@ function formatMeetupsText(data) {
 
 function formatMetaText(data) {
   const lines = [
-    `${sanitizeTerminalText(data.name)} · ${sanitizeTerminalText(data.sydneyTime)} (${sanitizeTerminalText(data.sydneyDay)}) · Synced: ${sanitizeTerminalText(data.lastSyncedLabel)}`,
+    `${sanitizeTerminalText(data.name)} · ${sanitizeTerminalText(data.localTime || data.sydneyTime)} (${sanitizeTerminalText(data.localDay || data.sydneyDay)}) · Synced: ${sanitizeTerminalText(data.lastSyncedLabel)}`,
     `Counts: ${data.counts?.totalDiningVenues ?? 0} dining venues (${data.counts?.openNowCount ?? 0} open now, ${data.counts?.dealsCount ?? 0} with deals) · ${data.counts?.meetupsCount ?? 0} meetups${data.counts?.publicListsCount !== undefined ? ` · ${data.counts.publicListsCount} public lists` : ""}`,
     `Cuisines: ${(data.facets?.cuisines || []).map(sanitizeTerminalText).join(", ")}`,
     `Dietary tags: ${(data.facets?.dietaryTags || []).map(sanitizeTerminalText).join(", ")}`,
@@ -720,6 +729,8 @@ export async function runCli(argv = [], io = {}) {
   } else if (command === "slots") {
     valueFlags = SLOTS_VALUE_FLAGS;
     boolFlags = SLOTS_BOOL_FLAGS;
+  } else if (command === "venue" || command === "meta") {
+    valueFlags = CITY_ONLY_VALUE_FLAGS;
   }
 
   const parsed = parseTokens(argv, valueFlags, boolFlags);
@@ -821,6 +832,9 @@ export async function runCli(argv = [], io = {}) {
       return 2;
     }
     endpointPath = `/api/v1/venues/${encodeURIComponent(idOrName)}`;
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
   } else if (cmd === "meetups") {
     endpointPath = "/api/v1/meetups";
     for (const [k, v] of Object.entries(cmdFlags)) {
@@ -862,10 +876,13 @@ export async function runCli(argv = [], io = {}) {
     }
   } else if (cmd === "meta") {
     if (restArgs.length > 0) {
-      writeErr("Usage: wheresgood meta");
+      writeErr("Usage: wheresgood meta [--city sydney|melbourne]");
       return 2;
     }
     endpointPath = "/api/v1/meta";
+    for (const [k, v] of Object.entries(cmdFlags)) {
+      query.set(k, v);
+    }
   } else if (cmd === "slots") {
     endpointPath = "/api/v1/booking-slots";
     for (const [k, v] of Object.entries(cmdFlags)) {

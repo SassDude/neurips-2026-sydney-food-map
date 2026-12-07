@@ -32,7 +32,11 @@ export async function GET(request: Request) {
   }
 
   const snapshot = await getLiveAtlasSnapshot();
-  const result = queryVenues(snapshot.venues, parsed.data);
+  const cityVenues =
+    parsed.data.city === "melbourne"
+      ? snapshot.melbourneVenues
+      : snapshot.venues;
+  const result = queryVenues(cityVenues, parsed.data);
   if (!result.ok) {
     return jsonApiResponse({ error: result.error }, { status: 400 });
   }
