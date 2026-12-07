@@ -1234,6 +1234,59 @@ class SecurityRegressionTests(unittest.TestCase):
                                 f"{vid} deal URL points to dead page {bad}: {u}",
                             )
 
+    def test_booking_link_audit_script_and_weekly_workflow(self):
+        import check_booking_links
+
+        # SSRF & credential blocking
+        for unsafe_url in (
+            "http://example.com/book",
+            "https://localhost/book",
+            "https://127.0.0.1/book",
+            "https://169.254.169.254/latest/meta-data",
+            "https://10.0.0.1/internal",
+            "https://[::1]/book",
+            "https://[::ffff:127.0.0.1]/book",
+            "https://user:pass@sevenrooms.com/reservations/bistecca",
+            "javascript:alert(1)",
+        ):
+            self.assertFalse(
+                check_booking_links.is_safe_public_audit_url(unsafe_url),
+                f"Expected unsafe URL to be blocked: {unsafe_url}",
+            )
+        self.assertTrue(
+            check_booking_links.is_safe_public_audit_url(
+                "https://www.sevenrooms.com/reservations/xopp"
+            )
+        )
+
+        # Static audit must pass with 0 issues across expanded Sydney + Melbourne datasets
+        report = check_booking_links.run_audit(static_only=True)
+        self.assertEqual(report["summary"]["staticIssues"], 0, report["staticIssues"])
+
+        # Expanded coverage check (>= 65 embedded venues across Sydney + Melbourne)
+        total_embedded = 0
+        for _, dpath in check_booking_links.DATASETS:
+            venues = check_booking_links.load_venues(dpath)
+            total_embedded += sum(
+                1 for v in venues if v.get("booking_mode") == "embedded"
+            )
+        self.assertGreaterEqual(total_embedded, 65)
+
+        # Weekly audit workflow uses permissions: {}, persist-credentials: false, 40-char SHAs
+        wf_path = ROOT / ".github" / "workflows" / "booking-link-audit.yml"
+        self.assertTrue(wf_path.exists(), "Missing booking-link-audit.yml workflow")
+        wf_src = wf_path.read_text(encoding="utf-8")
+        self.assertRegex(wf_src, r"(?m)^permissions:\s*\{\}$")
+        self.assertIn("persist-credentials: false", wf_src)
+        uses_refs = re.findall(r"uses:\s*([^\s#]+)", wf_src)
+        self.assertGreaterEqual(len(uses_refs), 3)
+        for ref in uses_refs:
+            self.assertRegex(
+                ref,
+                r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$",
+                f"Workflow action must be pinned to 40-char commit SHA: {ref}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

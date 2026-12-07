@@ -3584,7 +3584,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Fratelli%20Fresh%20Darling%20Harbour%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI"
+      "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "fratellifreshdarlingharbour",
+      "booking_url": "https://www.sevenrooms.com/reservations/fratellifreshdarlingharbour",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/fratellifreshdarlingharbour"
     },
     {
       "id": "guzman-y-gomez",
@@ -4382,7 +4388,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=XOPP%20by%20Golden%20Century%20Darling%20Square%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8"
+      "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "xopp",
+      "booking_url": "https://www.sevenrooms.com/reservations/xopp",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/xopp"
     },
     {
       "id": "chinta-ria-buddha-love",
@@ -4529,7 +4541,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Baia%20the%20Italian%20Cockle%20Bay%20Wharf%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ"
+      "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "baiatheitalian",
+      "booking_url": "https://www.sevenrooms.com/reservations/baiatheitalian",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/baiatheitalian"
     },
     {
       "id": "dopa-darling-square",
@@ -5226,9 +5244,12 @@
       },
       "city": "sydney",
       "google_place_id": "ChIJExIofZ6vEmsRlWxsfo7bgcs",
-      "booking_mode": "external",
-      "booking_provider": "Porkfat",
-      "booking_url": "https://www.porkfat.com.au/"
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_id": "7122755d-172d-4148-9275-86f60ac6b902:7331",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17"
     },
     {
       "id": "don-don",
@@ -7585,7 +7606,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Osteria%20Luna%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo"
+      "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "osterialuna",
+      "booking_url": "https://www.sevenrooms.com/reservations/osterialuna",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/osterialuna"
     },
     {
       "id": "jimmys-falafel",
@@ -8343,10 +8370,10 @@
       "google_place_id": "ChIJz66NJ0OuEmsRRA_Dvawy8kI",
       "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/explore/glenmorehotel/reservations/create/search",
+      "booking_url": "https://www.sevenrooms.com/reservations/glenmorehotel",
       "booking_embed_type": "sevenrooms",
       "booking_embed_id": "glenmorehotel",
-      "booking_embed_url": "https://www.sevenrooms.com/explore/glenmorehotel/reservations/create/search"
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/glenmorehotel"
     },
     {
       "id": "the-meat-wine-co",
@@ -8574,7 +8601,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Dean%20%26%20Nancy%20on%2022%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc"
+      "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "deanandnancyon22",
+      "booking_url": "https://www.sevenrooms.com/reservations/deanandnancyon22",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/deanandnancyon22"
     },
     {
       "id": "flour-stone",
@@ -9536,7 +9569,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Cafe%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY"
+      "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "cafesydneytf",
+      "booking_url": "https://www.sevenrooms.com/reservations/cafesydneytf",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/cafesydneytf"
     },
     {
       "id": "dumpling-and-noodle-house",
@@ -11184,7 +11223,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Baba%27s%20Place%20Marrickville%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE"
+      "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_id": "4077ded4-baa2-4fbc-98a7-761464354110:5866",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=4077ded4-baa2-4fbc-98a7-761464354110&venueid=5866&theme=light&accent=hex,141b17",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=4077ded4-baa2-4fbc-98a7-761464354110&venueid=5866&theme=light&accent=hex,141b17"
     },
     {
       "id": "the-grounds-of-alexandria",
