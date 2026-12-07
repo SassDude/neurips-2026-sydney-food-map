@@ -43,4 +43,12 @@ crons.interval(
   {}
 );
 
+// Runs every 15 minutes to send 2h and 30m Web Push reminders for personal saved bookings
+crons.interval(
+  "booking-push-reminders",
+  { minutes: 15 },
+  internal.pushActions.sendUpcomingBookingReminders,
+  {}
+);
+
 export default crons;

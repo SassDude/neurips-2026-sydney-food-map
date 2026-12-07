@@ -362,8 +362,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/uI6VxijZ0Fk/hqdefault.jpg"
         }
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.hojiak.com.au/haymarket/"
+      "booking_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "hojiakhaymarket",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search"
     },
     "bistecca": {
       "instagram_handle": "bisteccasydney",
@@ -483,8 +487,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/05VSumFQxIY/hqdefault.jpg"
         }
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/bistecca"
+      "booking_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "bistecca",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search"
     },
     "paramount-coffee-project": {
       "instagram_handle": "pcp_sydney",
@@ -706,8 +714,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/Dds_A7375IQ/hqdefault.jpg"
         }
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.firedoor.com.au/reservations/"
+      "booking_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "firedoorsydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search"
     },
     "the-gidley": {
       "instagram_handle": "thegidley",
@@ -848,8 +860,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/RYAtbt04mAU/hqdefault.jpg"
         }
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/thegidley"
+      "booking_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "thegidley",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search"
     },
     "marrickville-pork-roll-darling-sq": {
       "instagram_handle": "marrickville.porkroll",
@@ -1124,8 +1140,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/ZlKs3ApUcbE/hqdefault.jpg"
         }
       ],
-      "booking_provider": "Merivale / SevenRooms",
-      "booking_url": "https://merivale.com/venues/mrwong/"
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/mrwong/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "mrwong",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/mrwong/reservations/create/search"
     },
     "restaurant-hubert": {
       "instagram_handle": "restauranthubert",
@@ -1277,8 +1297,12 @@
           "isShort": true
         }
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert"
+      "booking_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "restauranthubert",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search"
     },
     "edition-roasters": {
       "instagram_handle": "editionroasters",
@@ -1546,8 +1570,9 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/t2m952gOCcE/hqdefault.jpg"
         }
       ],
-      "booking_provider": "Bornga Sydney",
-      "booking_url": "https://www.google.com/maps/search/?api=1&query=Bornga%2C%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJdRbCpRmvEmsRpnBSWgy3ELA"
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_url": null
     },
     "ramblin-rascal-tavern": {
       "instagram_handle": "ramblinrascaltavern",
@@ -1656,8 +1681,9 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/bXwdpm4fzps/hqdefault.jpg"
         }
       ],
-      "booking_url": "https://www.ramblinrascal.com/bookings",
-      "booking_provider": "Ramblin' Rascal"
+      "booking_mode": "external",
+      "booking_provider": "Ramblin' Rascal",
+      "booking_url": "https://www.ramblinrascal.com/bookings"
     },
     "an-an-vietnamese-eatery": {
       "instagram_handle": "anan_vietnameseeatery",
@@ -2016,8 +2042,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/MtrFicqey7Y/hqdefault.jpg"
         }
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/"
+      "booking_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "rockpoolbargrillsydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search"
     },
     "gelato-messina": {
       "instagram_handle": "gelatomessina",
@@ -2181,8 +2211,6 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/zsd85XEq9t4/hqdefault.jpg"
         }
       ],
-      "booking_url": "https://www.sevenrooms.com/reservations/pellegrino2000",
-      "booking_provider": "SevenRooms",
       "hours_summary": "Mon-Wed 5:00 PM - 11:00 PM · Thu-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 10:00 PM",
       "hours_schedule": {
         "0": [
@@ -2228,7 +2256,11 @@
           ]
         ]
       },
-      "hours_verified": true
+      "hours_verified": true,
+      "booking_mode": "external",
+      "booking_provider": "Pellegrino 2000",
+      "booking_url": "https://www.pellegrino2000.com/book",
+      "booking_note": "Reservations open 30 days ahead; phone (02) 8593 0114."
     },
     "spice-alley": {
       "instagram_handle": "spicealleysydney",
@@ -2372,7 +2404,14 @@
           "embedUrl": "https://www.youtube-nocookie.com/embed/fl35KEZX7cU",
           "thumbnailUrl": "https://i.ytimg.com/vi/fl35KEZX7cU/hqdefault.jpg"
         }
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=60911&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "60911",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=60911&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "60911"
     },
     "gumshara-ramen": {
       "instagram_handle": "gumshara",
@@ -2569,7 +2608,13 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/albertoslounge/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "albertoslounge",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/albertoslounge/reservations/create/search"
     },
     "bar-copains": {
       "instagram_handle": "barcopains",
@@ -2596,8 +2641,12 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/barcopains",
-      "booking_provider": "SevenRooms"
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "barcopains",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search"
     },
     "flour-stone": {
       "instagram_handle": "flourandstone",
@@ -2708,8 +2757,12 @@
         "gluten_free",
         "groups_6_plus"
       ],
+      "booking_mode": "embedded",
       "booking_provider": "SevenRooms",
-      "booking_url": "https://www.alfiessydney.com.au/"
+      "booking_url": "https://www.sevenrooms.com/explore/alfies/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "alfies",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/alfies/reservations/create/search"
     },
     "banksia-bakehouse": {
       "instagram_handle": "banksiabakehouse",
@@ -2729,7 +2782,13 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "porteno",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search"
     },
     "6head": {
       "instagram_handle": "6head_sydney",
@@ -2739,7 +2798,13 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/6headtherocks/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "6headtherocks",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/6headtherocks/reservations/create/search"
     },
     "black-star-pastry": {
       "instagram_handle": "blackstarpastry",
@@ -2871,8 +2936,9 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/Mc8Rkn1TqkU/hqdefault.jpg"
         }
       ],
-      "booking_provider": "Chat Thai",
-      "booking_url": "https://www.chatthai.com.au/"
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_url": null
     },
     "bottega-coco": {
       "instagram_handle": "bottegacocosydney",
@@ -2955,8 +3021,11 @@
         "gluten_free",
         "groups_6_plus"
       ],
-      "booking_provider": "Bottega Coco",
-      "booking_url": "https://www.bottegacoco.com.au/"
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=dd9d57a5-562b-4147-bf76-5c50ac309d37&venueid=10180&theme=light",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=dd9d57a5-562b-4147-bf76-5c50ac309d37&venueid=10180&theme=light"
     },
     "lotus-barangaroo": {
       "instagram_handle": "lotusbarangaroo",
@@ -3084,8 +3153,12 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/F7c0CfZSS7g/hqdefault.jpg"
         }
       ],
-      "booking_provider": "Lotus / First Table",
-      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/"
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/lotusbarangaroo/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "lotusbarangaroo",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/lotusbarangaroo/reservations/create/search"
     },
     "bills-surry-hills": {
       "instagram_handle": "billsaustralia",
@@ -3194,8 +3267,13 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/k-wAHkTzK7g/hqdefault.jpg"
         }
       ],
-      "booking_provider": "bills Reservations",
-      "booking_url": "https://www.bills.com.au/sydney/surry-hills"
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/billssurryhills/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "billssurryhills",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/billssurryhills/reservations/create/search",
+      "booking_note": "Dinner reservations from 5:00 PM; breakfast & lunch are walk-in."
     },
     "hearthe": {
       "instagram_handle": "hearthe_aus",
@@ -3234,8 +3312,9 @@
           "thumbnailUrl": "https://i.ytimg.com/vi/wvEW09H8eVQ/hqdefault.jpg"
         }
       ],
-      "booking_url": "https://merivale.com/venues/bar-tottis/",
-      "booking_provider": "Merivale"
+      "booking_mode": "external",
+      "booking_provider": "Merivale",
+      "booking_url": "https://merivale.com/venues/bartottis/"
     },
     "bourke-street-bakery": {
       "instagram_handle": "bourkestreetbakery",
@@ -3265,7 +3344,13 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/goldencentury/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "goldencentury",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/goldencentury/reservations/create/search"
     },
     "nel-restaurant": {
       "instagram_handle": "nelrestaurant",
@@ -3341,8 +3426,11 @@
         "vegetarian",
         "gluten_free"
       ],
-      "booking_provider": "NEL Reservations",
-      "booking_url": "https://nelrestaurant.com.au/"
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=d0518987-125b-469a-8c07-7d848ff75753&venueid=1215&theme=light",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=d0518987-125b-469a-8c07-7d848ff75753&venueid=1215&theme=light"
     },
     "brasserie-1930": {
       "instagram_handle": "brasserie1930",
@@ -3434,8 +3522,12 @@
         "gluten_free",
         "groups_6_plus"
       ],
-      "booking_provider": "Capella / SevenRooms",
-      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930"
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "brasserie1930",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search"
     },
     "artificer": {
       "instagram_handle": "artificercoffee",
@@ -3564,7 +3656,14 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=25799&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "25799",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=25799&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "25799"
     },
     "the-apollo": {
       "instagram_handle": "theapollo_sydney",
@@ -3574,7 +3673,14 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=44477&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "44477",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=44477&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "44477"
     },
     "yulli-s": {
       "instagram_handle": "yullissurryhills",
@@ -3584,7 +3690,14 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=56369&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "56369",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=56369&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "56369"
     },
     "malibu-sydney": {
       "instagram_handle": "malibusydney",
@@ -3632,7 +3745,13 @@
         }
       ],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/bouillonlentrecte/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "bouillonlentrecte",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bouillonlentrecte/reservations/create/search"
     },
     "armorica": {
       "instagram_handle": "armoricasurryhills",
@@ -3650,7 +3769,13 @@
         }
       ],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/armorica/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "armorica",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/armorica/reservations/create/search"
     },
     "chophouse": {
       "instagram_handle": "chophousesydney",
@@ -3660,7 +3785,13 @@
       "recent_30d_mentions": 1,
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": []
+      "featured_reviews": [],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/chophousesydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "chophousesydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/chophousesydney/reservations/create/search"
     },
     "thanon-khaosan": {
       "instagram_handle": "thanonkhaosan",
@@ -3796,7 +3927,11 @@
     "sushi-hub": {},
     "common-supply": {},
     "kajiken": {},
-    "hotel-cbd": {},
+    "hotel-cbd": {
+      "booking_mode": "external",
+      "booking_provider": "Merivale",
+      "booking_url": "https://merivale.com/venues/hotelcbd/"
+    },
     "ace-hotel-sydney-good-chemistry-coffee": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
@@ -3856,9 +3991,17 @@
       ]
     },
     "mamuki-bake-bar": {},
-    "zushi": {},
+    "zushi": {
+      "booking_mode": "external",
+      "booking_provider": "Zushi Online",
+      "booking_url": "https://zushi.com.au/book-online/"
+    },
     "fishbowl": {},
-    "pool-club-at-ivy": {},
+    "pool-club-at-ivy": {
+      "booking_mode": "external",
+      "booking_provider": "Merivale",
+      "booking_url": "https://merivale.com/venues/jimmys-rooftop/"
+    },
     "jibbi": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
@@ -3929,10 +4072,32 @@
         "walk_in"
       ]
     },
-    "the-meat-wine-co": {},
-    "the-australian-the-rocks": {},
+    "the-meat-wine-co": {
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/themeatandwinecobarangaroo/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "themeatandwinecobarangaroo",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/themeatandwinecobarangaroo/reservations/create/search"
+    },
+    "the-australian-the-rocks": {
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/theaustralianhotel/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "theaustralianhotel",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/theaustralianhotel/reservations/create/search"
+    },
     "jinius": {},
-    "iki-dining": {},
+    "iki-dining": {
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=301373&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "301373",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=301373&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "301373"
+    },
     "el-jannah": {
       "youtube_videos": [
         {
@@ -4029,7 +4194,15 @@
       ]
     },
     "fiore-bread": {},
-    "the-grounds-of-alexandria": {},
+    "the-grounds-of-alexandria": {
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=44429&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "44429",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=44429&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "44429"
+    },
     "frangos": {},
     "algorithm": {
       "business_status": "OPERATIONAL",
@@ -4108,45 +4281,65 @@
         "walk_in"
       ]
     },
-    "the-shop-wine-bar": {},
-    "north-bondi-rsl": {},
+    "the-shop-wine-bar": {
+      "booking_mode": "external",
+      "booking_provider": "The Shop & Wine Bar",
+      "booking_url": "https://theshopandwinebar.com/"
+    },
+    "north-bondi-rsl": {
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=133316&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "133316",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=133316&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "133316"
+    },
     "little-l-s": {},
     "cafe-crop": {},
     "butter-boy": {},
     "dolce-bakehouse-gelato": {},
     "auvers-haymarket": {
-      "booking_provider": "First Table",
-      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
       "instagram_handle": "auversdining",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "external",
+      "booking_provider": "Auvers Dining",
+      "booking_url": "https://www.auverscafe.com.au/reservations"
     },
     "bar-morris": {
-      "booking_provider": "First Table",
-      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
       "instagram_handle": "barmorrissydney",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/barmorris/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "barmorris",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/barmorris/reservations/create/search"
     },
     "balcon-by-tapavino": {
-      "booking_provider": "EatClub",
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
       "instagram_handle": "balconbytapavino",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=58640&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "58640",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=58640&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "58640"
     },
     "sydney-common": {
-      "booking_provider": "EatClub",
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
       "instagram_handle": "sydneycommonrestaurant",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
@@ -4162,37 +4355,51 @@
           "caption": "Restaurants on repeat 2026 #food #sydney #sydneyfood #sydneyeats #restaurant"
         }
       ],
-      "hot_30d": true
+      "hot_30d": true,
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/sydneycommon/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "sydneycommon",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/sydneycommon/reservations/create/search"
     },
     "tiva-sydney": {
-      "booking_provider": "EatClub",
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
       "instagram_handle": "tivasydney",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "external",
+      "booking_provider": "Tiva Sydney",
+      "booking_url": "https://tiva.sydney/"
     },
     "bellucci-cucina": {
-      "booking_provider": "EatClub",
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
       "instagram_handle": "belluccicucinasydney",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "external",
+      "booking_provider": "EatClub / Phone",
+      "booking_url": "https://eatclub.com.au/venue/bellucci-cucina",
+      "booking_note": "Direct phone reservations: (02) 9252 5325 · EatClub deals available."
     },
     "old-town-hk-barangaroo": {
-      "booking_provider": "EatClub",
-      "booking_url": "https://eatclub.com.au/sydney/barangaroo",
       "instagram_handle": "oldtownhkcuisine",
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=119705&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "119705",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=119705&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "119705"
     },
     "neptunes-grotto": {
       "tiktok_videos": [
@@ -4211,8 +4418,6 @@
       "featured_reviews": [],
       "youtube_videos": [],
       "instagram_handle": "neptunes.grotto",
-      "booking_url": "https://neptunesgrotto.com/",
-      "booking_provider": "Neptune's Grotto",
       "hours_summary": "Sun-Thu 12:00 PM - 11:00 PM · Fri-Sat 12:00 PM - 12:00 AM",
       "hours_schedule": {
         "0": [
@@ -4258,7 +4463,10 @@
           ]
         ]
       },
-      "hours_verified": true
+      "hours_verified": true,
+      "booking_mode": "external",
+      "booking_provider": "Neptune's Grotto",
+      "booking_url": "https://neptunesgrotto.com/"
     },
     "the-plaza-hotel": {
       "tiktok_videos": [
@@ -4827,8 +5035,6 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://bookings.nowbookit.com/?accountid=porkfat",
-      "booking_provider": "Now Book It",
       "hours_summary": "Mon-Tue Closed · Wed-Fri 5:00 PM - 10:00 PM · Sat-Sun 12:00 PM - 3:00 PM & 5:00 PM - 10:00 PM",
       "hours_schedule": {
         "0": [
@@ -4872,7 +5078,10 @@
           ]
         ]
       },
-      "hours_verified": true
+      "hours_verified": true,
+      "booking_mode": "external",
+      "booking_provider": "Porkfat",
+      "booking_url": "https://www.porkfat.com.au/"
     },
     "ragazzi-wine-pasta": {
       "instagram_handle": "ragazziwinepasta",
@@ -5008,8 +5217,6 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/theglenmore",
-      "booking_provider": "SevenRooms",
       "hours_summary": "Sun-Thu 11:00 AM - 12:00 AM · Fri-Sat 11:00 AM - 1:00 AM",
       "hours_schedule": {
         "0": [
@@ -5058,7 +5265,13 @@
       "hours_verified": true,
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/glenmorehotel/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "glenmorehotel",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/glenmorehotel/reservations/create/search"
     },
     "the-clock-hotel": {
       "instagram_handle": "clockhotel",
@@ -5068,11 +5281,15 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/theclockhotel",
-      "booking_provider": "SevenRooms",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/theclocknsw/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "theclocknsw",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/theclocknsw/reservations/create/search"
     },
     "the-old-fitz": {
       "instagram_handle": "oldfitzroyhotel",
@@ -5082,8 +5299,6 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/theoldfitzroyhotel",
-      "booking_provider": "SevenRooms",
       "hours_summary": "Mon-Tue 12:00 PM - 11:00 PM · Wed-Sat 12:00 PM - 12:00 AM · Sun 12:00 PM - 10:00 PM",
       "hours_schedule": {
         "0": [
@@ -5132,7 +5347,13 @@
       "hours_verified": true,
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/theoldfitzroyhotel/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "theoldfitzroyhotel",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/theoldfitzroyhotel/reservations/create/search"
     },
     "the-lord-nelson": {
       "instagram_handle": "lordnelsonbrewery",
@@ -5154,8 +5375,6 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://static.nowbookit.com/api/v1/discovery/venue/the-duke-of-clarence",
-      "booking_provider": "Now Book It",
       "hours_summary": "Mon-Wed 11:30 AM - 12:00 AM · Thu 11:30 AM - 1:00 AM · Fri-Sat 11:30 AM - 2:00 AM · Sun 11:30 AM - 11:00 PM",
       "hours_schedule": {
         "0": [
@@ -5204,7 +5423,12 @@
       "hours_verified": true,
       "dietary_tags": [
         "walk_in"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=41fb4e19-218e-47dd-a306-442ab2dc5408&venueid=1393&theme=light",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=41fb4e19-218e-47dd-a306-442ab2dc5408&venueid=1393&theme=light"
     },
     "bar-conte": {
       "instagram_handle": "barconte",
@@ -5289,12 +5513,13 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://operabar.com.au/contact/",
-      "booking_provider": "Opera Bar",
       "dietary_tags": [
         "walk_in",
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "external",
+      "booking_provider": "Opera Bar",
+      "booking_url": "https://operabar.com.au/"
     },
     "fabbrica-pasta-shop": {
       "instagram_handle": "fabbricapastashop",
@@ -5304,11 +5529,15 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/fabbricapastashop",
-      "booking_provider": "SevenRooms",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/fabbricapastashop/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "fabbricapastashop",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/fabbricapastashop/reservations/create/search"
     },
     "good-ways-deli": {
       "instagram_handle": "goodwaysdeli",
@@ -5590,11 +5819,15 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/bessiesalmas",
-      "booking_provider": "SevenRooms",
       "dietary_tags": [
         "groups_6_plus"
-      ]
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/bessiesalmas/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "bessiesalmas",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bessiesalmas/reservations/create/search"
     },
     "grandfathers-cbd": {
       "instagram_handle": "grandfathersrestaurant",
@@ -5604,8 +5837,6 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.grandfathers.com/",
-      "booking_provider": "Grandfathers",
       "hours_summary": "Sun-Thu 12:00 PM - 3:00 PM & 5:00 PM - 11:00 PM · Fri-Sat 12:00 PM - 3:00 PM & 5:00 PM - 1:00 AM",
       "hours_schedule": {
         "0": [
@@ -5682,7 +5913,10 @@
       "hours_verified": true,
       "dietary_tags": [
         "walk_in"
-      ]
+      ],
+      "booking_mode": "external",
+      "booking_provider": "Grandfathers",
+      "booking_url": "https://www.grandfathers.com/"
     },
     "mishys-surry-hills": {
       "instagram_handle": "mishys_sydney",
@@ -6044,8 +6278,12 @@
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [],
-      "booking_url": "https://www.sevenrooms.com/reservations/vincenzos",
-      "booking_provider": "SevenRooms"
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/vincenzos/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "vincenzos",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/vincenzos/reservations/create/search"
     },
     "wine-bar-at-the-international": {
       "instagram_handle": "theinternationalsydney",

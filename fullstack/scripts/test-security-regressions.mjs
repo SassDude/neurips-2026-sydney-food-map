@@ -70,6 +70,7 @@ import {
   recommendVenues
 } from "../src/lib/taste.ts";
 import {
+  BOOKING_MEAL_DURATION_MS,
   CHECKIN_FOLLOWUP_MIN_MS,
   dismissPrompt,
   EMPTY_VISIT_PROMPT_STORE,
@@ -79,6 +80,7 @@ import {
   GPS_DWELL_MIN_MS,
   INTENT_FOLLOWUP_MAX_MS,
   INTENT_FOLLOWUP_MIN_MS,
+  parseBookingDateTimeLocalMs,
   reconcileVisitPrompts,
   snoozePrompt,
   SNOOZE_DURATION_MS
@@ -151,6 +153,14 @@ import {
 } from "../src/lib/itinerary.ts";
 import { isRelevantVenueVideoTitle } from "../src/lib/media-relevance.ts";
 import {
+  buildBookingIcsContent,
+  isSafeBookingEmbedUrl,
+  normalizeBookingDateTime,
+  parseSevenRoomsTimeTo24h,
+  resolveVenueBooking,
+  selectNearestBookingSlots
+} from "../src/lib/bookings.ts";
+import {
   buildCanonicalVenueMedia,
   CLAIMABLE_VENUE_IDS,
   cleanInstagramHandle,
@@ -174,6 +184,7 @@ import {
   MAX_REVIEW_PHOTO_BYTES,
   NEURIPS_RESEARCH_TRACKS,
   normalizeOtpCode,
+  parseCityLocalDateTimeMs,
   resolveResendFromAddress,
   sanitizeClientExportKey,
   sanitizeCommunitySourceUrl,
@@ -182,8 +193,10 @@ import {
   sanitizePasswordFlowParams,
   sanitizeProfileSocials,
   sanitizeSpotVoteNote,
+  selectDueBookingReminderWindow,
   shouldIncrementCityVoteLiveDelta,
   STATIC_MEETUP_CAPACITIES,
+  validateBookingGuests,
   validateCustomPlaces,
   validateCompanions,
   validateDishes,
@@ -192,6 +205,7 @@ import {
   validateListAttachedVideos,
   validateListCity,
   validateListExportFormat,
+  validateOptionalHttpsBookingUrl,
   validatePushSubscription,
   validateResearchTrack,
   validateReviewPhotoMetadata,
@@ -1274,9 +1288,9 @@ test("run-4 confirmed security remediations hold across schema, Convex RPC, and 
     appSrc,
     /onSignOut=\{async \(\) => \{\s*clearSessionStorageAndState\(\);\s*const revoked/
   );
-  assert.match(appSrc, /<DealsView\s+key=\{sessionResetKey\}/);
-  assert.match(appSrc, /<AuthModal\s+key=\{sessionResetKey\}/);
-  assert.match(appSrc, /<CalendarSyncModal\s+key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<DealsView\s+key=\{`deals-\$\{sessionResetKey\}`\}/);
+  assert.match(appSrc, /<AuthModal\s+key=\{`auth-\$\{sessionResetKey\}`\}/);
+  assert.match(appSrc, /<CalendarSyncModal\s+key=\{`calendar-\$\{sessionResetKey\}`\}/);
   assert.match(modalsSrc, /if \(open\) return;\s*setEmail\(""\);\s*setPassword\(""\)/);
 });
 
@@ -4886,6 +4900,14 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
     path.join(fullstackDir, "src", "components", "Modals.tsx"),
     "utf8"
   );
+  const modalShellSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ModalShell.tsx"),
+    "utf8"
+  );
+  const modalLockSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "modal-lock.ts"),
+    "utf8"
+  );
   const bridgeSrc = fs.readFileSync(
     path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
     "utf8"
@@ -4919,10 +4941,15 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
     assert.doesNotMatch(inputTag, /\btext-xs\b/);
   }
 
+  assert.match(modalsSrc, /<ModalShell\b/);
+  assert.match(modalsSrc, /layer="auth"/);
+  assert.match(modalsSrc, /layer="modal"/);
   assert.match(modalsSrc, /\boverflow-y-auto\b/);
   assert.match(modalsSrc, /\boverscroll-contain\b/);
-  assert.match(modalsSrc, /\bvisualViewport\b/);
-  assert.match(modalsSrc, /\bcreatePortal\b/);
+  assert.match(modalLockSrc, /\bvisualViewport\b/);
+  assert.match(modalShellSrc, /\bcreatePortal\b/);
+  assert.match(modalShellSrc, /\bonPointerDown=/);
+  assert.match(modalShellSrc, /\buseSafeModalViewport\b/);
   assert.match(modalsSrc, /\banim-modal-fade\b/);
   assert.match(authModalSrc, /autoCapitalize="none"/);
   assert.match(authModalSrc, /\bnoValidate\b/);
@@ -4930,7 +4957,6 @@ test("AuthModal enforces mobile-safe inputs, scrollable viewport, and safe backd
   assert.match(authModalSrc, /switchMode\(\s*"verify-email"/);
   assert.doesNotMatch(modalsSrc, /\banim-arc-in\b/);
 
-  assert.match(modalsSrc, /\bonPointerDown=/);
   assert.doesNotMatch(modalsSrc, /onClick=\{onClose\}[\s\S]{0,80}role="dialog"/);
 
   assert.match(modalsSrc, /function withAuthTimeout</);
@@ -5028,11 +5054,11 @@ test("/share, ShareImportBlocks, and SubmitSpotModal isolate wg_storage_owner an
   assert.match(shareClientSrc, /setTitleInput\(""\)/);
   assert.match(shareClientSrc, /setSubmitSpotPrefill\(null\)/);
   assert.match(shareClientSrc, /clearShareSessionAndStorage\(\)/);
-  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{sessionResetKey\}/);
-  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(shareClientSrc, /<AuthModal[\s\S]*key=\{`share-auth-\$\{sessionResetKey\}`\}/);
+  assert.match(shareClientSrc, /<SubmitSpotModal[\s\S]*key=\{`share-submit-spot-\$\{sessionResetKey\}`\}/);
 
   // SydneyTableApp keys SubmitSpotModal and SubmitSpotModal clears internal state when closed
-  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{sessionResetKey\}/);
+  assert.match(appSrc, /<SubmitSpotModal[\s\S]*key=\{`submit-spot-\$\{sessionResetKey\}`\}/);
   assert.match(submitModalSrc, /if\s*\(!open\)\s*\{[\s\S]*?setName\(""\)/);
 });
 
@@ -6611,4 +6637,460 @@ test("Stage 2 collab voting validators, Melbourne itinerary parity, media releva
     const rootBytes = fs.readFileSync(path.join(repoRoot, "data", rel), "utf8");
     assert.equal(fsBytes, rootBytes, `${rel} must be identical in root data/ and fullstack/data/`);
   }
+});
+
+test("booking embed allowlist, resolver, SevenRooms slot parser, CSP & booking-slots API guards", () => {
+  // 1. Strict booking embed allowlist vs media-only isSafeEmbedUrl
+  assert.equal(
+    isSafeBookingEmbedUrl(
+      "https://www.sevenrooms.com/explore/bistecca/reservations/create/search?date=12-08-2026&start_time=19%3A00&party_size=2"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl(
+      "https://bookings.nowbookit.com/?accountid=dd9d57a5-562b-4147-bf76-5c50ac309d37&venueid=10180&theme=light"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl(
+      "https://www.opentable.com.au/widget/reservation/canvas?rid=60911&lang=en-AU"
+    ),
+    true
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://evil.example/explore/bistecca/reservations/create/search"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("http://www.sevenrooms.com/explore/bistecca/reservations/create/search"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://www.sevenrooms.com:8443/explore/bistecca/reservations/create/search"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://www.sevenrooms.com/explore/bistecca/reservations/create/search#frag"),
+    false
+  );
+  assert.equal(
+    isSafeBookingEmbedUrl("https://bookings.nowbookit.com/?accountid=not-uuid&venueid=abc"),
+    false
+  );
+  // Social-media isSafeEmbedUrl must remain restricted (never allow booking hosts)
+  assert.equal(
+    isSafeEmbedUrl("https://www.sevenrooms.com/explore/bistecca/reservations/create/search"),
+    false
+  );
+
+  // 2. Date normalization & resolver modes (embedded, external, walk_in, closed)
+  assert.equal(normalizeBookingDateTime("2026-02-31T19:00").iso, "2026-12-08T19:00");
+  assert.equal(normalizeBookingDateTime("2026-12-09T20:15").srDate, "12-09-2026");
+
+  const srResolved = resolveVenueBooking(
+    {
+      business_status: "OPERATIONAL",
+      booking_mode: "embedded",
+      booking_provider: "SevenRooms",
+      booking_embed_type: "sevenrooms",
+      booking_embed_id: "bistecca"
+    },
+    { dateTimeLocal: "2026-12-09T19:30", guests: 4 }
+  );
+  assert.equal(srResolved.mode, "embedded");
+  assert.equal(isSafeBookingEmbedUrl(srResolved.embedUrl), true);
+
+  const walkInResolved = resolveVenueBooking({
+    business_status: "OPERATIONAL",
+    booking_mode: "walk_in",
+    booking_url: "https://www.google.com/maps/search/?api=1&query=Bornga"
+  });
+  assert.equal(walkInResolved.mode, "walk_in");
+  assert.equal(walkInResolved.embedUrl, null);
+  assert.equal(walkInResolved.externalUrl, null);
+
+  const closedResolved = resolveVenueBooking({
+    business_status: "CLOSED_PERMANENTLY",
+    booking_mode: "embedded",
+    booking_embed_type: "sevenrooms",
+    booking_embed_id: "bistecca"
+  });
+  assert.equal(closedResolved.isClosed, true);
+  assert.equal(closedResolved.mode, "walk_in");
+
+  // 3. SevenRooms time slot parser handles both 24h ("15:00") and 12h ("3:00 PM") formats
+  assert.deepEqual(parseSevenRoomsTimeTo24h("19:30"), {
+    time24: "19:30",
+    label: "7:30 PM",
+    minutes: 1170
+  });
+  assert.deepEqual(parseSevenRoomsTimeTo24h("3:00 PM"), {
+    time24: "15:00",
+    label: "3:00 PM",
+    minutes: 900
+  });
+  const slots = selectNearestBookingSlots(
+    [
+      {
+        title: "Dinner",
+        times: [
+          { time: "17:00", type: "book" },
+          { time: "6:45 PM", type: "book" },
+          { time: "19:00", type: "waitlist" },
+          { time: "7:15 PM", type: "book" }
+        ]
+      }
+    ],
+    "19:00",
+    8
+  );
+  assert.deepEqual(
+    slots.map((s) => s.time24),
+    ["17:00", "18:45", "19:15"]
+  );
+
+  // 4. ICS generation & escaping
+  const ics = buildBookingIcsContent(
+    {
+      id: "bistecca",
+      name: "Bistecca",
+      address: "3 Dalley St, Sydney NSW",
+      neighborhood: "CBD",
+      tips: "Florentine steak"
+    },
+    "2026-12-08T19:00",
+    2
+  );
+  assert.match(ics, /BEGIN:VCALENDAR/);
+  assert.match(ics, /SUMMARY:Table at Bistecca \(2p\)/);
+
+  // 5. Next.config.ts CSP, /api/booking-slots route guards, referrals & storage-ownership key
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const nextCfg = fs.readFileSync(path.join(fullstackDir, "next.config.ts"), "utf8");
+  assert.match(nextCfg, /https:\/\/www\.sevenrooms\.com/);
+  assert.match(nextCfg, /https:\/\/bookings\.nowbookit\.com/);
+  assert.match(nextCfg, /https:\/\/www\.opentable\.com\.au/);
+
+  const slotsRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "booking-slots", "route.ts"),
+    "utf8"
+  );
+  const availLibSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
+  assert.match(slotsRoute, /export const runtime = "nodejs"/);
+  assert.match(slotsRoute, /checkRateLimitDistributed\(/);
+  assert.match(slotsRoute, /loadMultiCityAtlasData\(/);
+  assert.match(slotsRoute, /fetchVenueBookingSlots\(/);
+  assert.match(availLibSrc, /readStreamTextBounded\(/);
+  assert.match(availLibSrc, /redirect:\s*"error"/);
+  assert.match(availLibSrc, /"num_days",\s*"1"/);
+
+  const referralsSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "referrals.ts"),
+    "utf8"
+  );
+  assert.match(referralsSrc, /eatclub\.com\.au\/venues\/sydney/);
+  assert.match(referralsSrc, /eatclub\.com\.au\/venues\/melbourne/);
+
+  const appSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "SydneyTableApp.tsx"),
+    "utf8"
+  );
+  assert.match(appSrc, /"wg_bookings"/);
+});
+
+test("iOS Safari modal hit-testing, scroll lock, and safe z-index layering invariants hold", () => {
+  const fullstackDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const modalLockSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "modal-lock.ts"),
+    "utf8"
+  );
+  const modalShellSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ModalShell.tsx"),
+    "utf8"
+  );
+  const componentsDir = path.join(fullstackDir, "src", "components");
+  const componentFiles = fs
+    .readdirSync(componentsDir)
+    .filter((f) => f.endsWith(".tsx"))
+    .sort();
+
+  // modal-lock.ts never mutates documentElement overflow, uses ref-counted lock & iOS touchmove scoping
+  assert.doesNotMatch(modalLockSrc, /documentElement\.style\.overflow/);
+  assert.match(modalLockSrc, /export function isIosTouchDevice\(/);
+  assert.match(modalLockSrc, /export function acquireModalScrollLock\(/);
+  assert.match(modalLockSrc, /export function useSafeModalViewport\(/);
+  assert.match(modalLockSrc, /rawDiff > 110/);
+  assert.doesNotMatch(
+    modalLockSrc,
+    /addEventListener\(\s*["'](?:touchstart|touchend|pointerdown)["']/
+  );
+
+  // ModalShell.tsx enforces canonical z-layers, portal, isolate/overflow-hidden, safe viewport & sibling <button> backdrop
+  assert.match(modalShellSrc, /export const MODAL_LAYERS\s*=/);
+  for (const token of ['"z-50"', '"z-[60]"', '"z-[70]"', '"z-[75]"', '"z-[80]"']) {
+    assert.ok(modalShellSrc.includes(token), `ModalShell must define layer ${token}`);
+  }
+  assert.match(modalShellSrc, /\bcreatePortal\(/);
+  assert.match(modalShellSrc, /\buseSafeModalViewport\(/);
+  assert.match(modalShellSrc, /fixed inset-0[\s\S]{0,120}\bisolate\b[\s\S]{0,120}\boverflow-hidden\b/);
+  assert.match(
+    modalShellSrc,
+    /<button[\s\S]{0,300}cursor-pointer[\s\S]{0,300}touch-none[\s\S]{0,300}onPointerDown[\s\S]{0,300}onPointerCancel[\s\S]{0,300}onClick/
+  );
+  assert.doesNotMatch(modalShellSrc, /\banim-arc-in\b/);
+
+  // Repo-wide scan across all src/components/*.tsx (excluding ModalShell.tsx)
+  // Allows CommandFilterBar's inline `absolute` non-modal popover (no `aria-modal`, no `fixed inset-0`).
+  const nonShellComponents = componentFiles.filter((f) => f !== "ModalShell.tsx");
+  assert.ok(nonShellComponents.length >= 10, "Expected full components scan");
+
+  for (const name of nonShellComponents) {
+    const src = fs.readFileSync(path.join(componentsDir, name), "utf8");
+    assert.doesNotMatch(
+      src,
+      /\baria-modal\b/,
+      `${name} must delegate aria-modal portals to <ModalShell>`
+    );
+    assert.doesNotMatch(
+      src,
+      /fixed[^"\n`]*inset-0[\s\S]{0,260}role="dialog"/,
+      `${name} must use <ModalShell> instead of ad-hoc fixed inset-0 role="dialog"`
+    );
+    assert.doesNotMatch(
+      src,
+      /role="dialog"[\s\S]{0,260}fixed[^"\n`]*inset-0/,
+      `${name} must use <ModalShell> instead of ad-hoc role="dialog" fixed inset-0`
+    );
+    assert.doesNotMatch(
+      src,
+      /document\.documentElement\.style\.overflow\s*=\s*["']hidden["']/,
+      `${name} must not mutate html overflow`
+    );
+    assert.doesNotMatch(
+      src,
+      /document\.body\.style\.overflow\s*=\s*["']hidden["']/,
+      `${name} must delegate body overflow lock to modal-lock.ts`
+    );
+    assert.doesNotMatch(
+      src,
+      /top:\s*vpBounds\.top/,
+      `${name} must not shift fixed overlay top via vpBounds.top`
+    );
+    assert.doesNotMatch(
+      src,
+      /fixed[^"\n`]*inset-0[^"\n`]*overflow-y-auto/,
+      `${name} must keep fixed inset-0 overlay overflow-hidden with internal scroll container`
+    );
+    for (const [, cls] of src.matchAll(/backdropClassName="([^"]*)"/g)) {
+      assert.doesNotMatch(
+        cls,
+        /(?:^|\s)backdrop-blur(?:-|\s|\[|$)/,
+        `${name} backdropClassName must responsive-prefix backdrop-blur`
+      );
+    }
+    if (src.includes("<ModalShell")) {
+      assert.doesNotMatch(
+        src,
+        /(?<![a-zA-Z0-9_-])(?:max-h|h)-\[\d+vh\]/,
+        `${name} must use dvh rather than vh inside <ModalShell>`
+      );
+    }
+    assert.doesNotMatch(
+      src,
+      /key=\{\s*sessionResetKey\s*\}/,
+      `${name} must namespace key={\`<name>-\${sessionResetKey}\`} uniquely instead of bare key={sessionResetKey}`
+    );
+    const seenResetKeys = new Set();
+    for (const [, resetKeyExpr] of src.matchAll(
+      /key=\{(`[^`]*\$\{sessionResetKey\}[^`]*`)\}/g
+    )) {
+      assert.ok(
+        !seenResetKeys.has(resetKeyExpr),
+        `${name} must not reuse duplicate reset key ${resetKeyExpr}`
+      );
+      seenResetKeys.add(resetKeyExpr);
+    }
+  }
+
+  const readComp = (file) => fs.readFileSync(path.join(componentsDir, file), "utf8");
+
+  for (const modalFile of [
+    "Modals.tsx",
+    "BookingModal.tsx",
+    "SubmitSpotModal.tsx",
+    "CityAndTrends.tsx",
+    "CommandFilterBar.tsx",
+    "ListCollabModal.tsx",
+    "ListExportModal.tsx",
+    "WatchListModal.tsx"
+  ]) {
+    assert.doesNotMatch(
+      readComp(modalFile),
+      /\banim-arc-in\b/,
+      `${modalFile} must use anim-modal-fade rather than transform-animated anim-arc-in`
+    );
+  }
+  const calendarSyncSlice = readComp("BenchAndListsViews.tsx").match(
+    /export function CalendarSyncModal\([\s\S]*$/
+  );
+  assert.ok(calendarSyncSlice, "CalendarSyncModal must exist in BenchAndListsViews.tsx");
+  assert.doesNotMatch(
+    calendarSyncSlice[0],
+    /\banim-arc-in\b/,
+    "CalendarSyncModal must use anim-modal-fade rather than transform-animated anim-arc-in"
+  );
+  for (const name of nonShellComponents) {
+    const src = readComp(name);
+    if (!src.includes("<ModalShell")) continue;
+    assert.doesNotMatch(
+      src,
+      /<ModalShell[\s\S]{0,500}anim-arc-in/,
+      `${name} <ModalShell> card must use anim-modal-fade rather than anim-arc-in`
+    );
+  }
+
+  // Layer order: auth (z-[80]) > priority (z-[75]) > modal (z-[70]) > lightbox (z-[60]) > sheet (z-50)
+  assert.match(readComp("Modals.tsx"), /layer="auth"/);
+  assert.match(readComp("Modals.tsx"), /layer="modal"/);
+  assert.match(readComp("SubmitSpotModal.tsx"), /layer="priority"/);
+  for (const modalFile of [
+    "BenchAndListsViews.tsx",
+    "BookingModal.tsx",
+    "CityAndTrends.tsx",
+    "CommandFilterBar.tsx",
+    "ListCollabModal.tsx",
+    "ListExportModal.tsx",
+    "WatchListModal.tsx",
+    "SydneyTableApp.tsx"
+  ]) {
+    assert.match(
+      readComp(modalFile),
+      /layer="modal"/,
+      `${modalFile} must render on <ModalShell layer="modal">`
+    );
+  }
+  const venueSheetSrc = readComp("VenueSheet.tsx");
+  assert.match(venueSheetSrc, /layer="sheet"/);
+  assert.match(venueSheetSrc, /layer="lightbox"/);
+});
+
+test("Booking v2 security: Convex userBookings validation, auth-gating, post_booking prompts, tonight availability & SKILL parity", () => {
+  // 1. Booking time parsing & validation
+  const sydMs = parseCityLocalDateTimeMs("2026-12-08T19:00", "sydney");
+  assert.equal(new Date(sydMs).toISOString(), "2026-12-08T08:00:00.000Z");
+  assert.throws(() => parseCityLocalDateTimeMs("2026-02-30T19:00", "sydney"));
+  assert.throws(() => parseCityLocalDateTimeMs("2020-01-01T12:00", "sydney"));
+
+  assert.equal(validateBookingGuests(4), 4);
+  assert.throws(() => validateBookingGuests(0));
+  assert.throws(() => validateBookingGuests(21));
+  assert.throws(() => validateBookingGuests(2.5));
+
+  assert.equal(
+    validateOptionalHttpsBookingUrl("https://www.sevenrooms.com/reservations/xopp"),
+    "https://www.sevenrooms.com/reservations/xopp"
+  );
+  assert.throws(() => validateOptionalHttpsBookingUrl("http://sevenrooms.com/reservations/xopp"));
+  assert.throws(() => validateOptionalHttpsBookingUrl("javascript:alert(1)"));
+  assert.throws(() => validateOptionalHttpsBookingUrl("https://u:p@sevenrooms.com/x"));
+
+  // 2. Push reminder window selection & idempotency
+  const bookingStart = sydMs;
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 110 * 60_000),
+    "2h"
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 110 * 60_000, Date.now()),
+    null
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 25 * 60_000),
+    "30m"
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 25 * 60_000, Date.now(), Date.now()),
+    null
+  );
+  assert.equal(
+    selectDueBookingReminderWindow(bookingStart, bookingStart - 4 * 3_600_000),
+    null
+  );
+
+  // 3. Post-booking review prompt trigger fires after 90m meal ends and skips reviewed or future bookings
+  const baseStart = parseBookingDateTimeLocalMs("2026-12-08T19:00", "sydney");
+  assert.ok(baseStart !== null);
+  const venues = [
+    {
+      id: "xopp-darling-square",
+      name: "XOPP",
+      lat: -33.878,
+      lng: 151.202
+    }
+  ];
+  const tooEarly = reconcileVisitPrompts(EMPTY_VISIT_PROMPT_STORE, {
+    venues,
+    triedMap: {},
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + 30 * 60_000
+  });
+  assert.equal(tooEarly.prompts.length, 0);
+
+  const afterMeal = reconcileVisitPrompts(EMPTY_VISIT_PROMPT_STORE, {
+    venues,
+    triedMap: {},
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + BOOKING_MEAL_DURATION_MS + 10 * 60_000
+  });
+  assert.equal(afterMeal.prompts.length, 1);
+  assert.equal(afterMeal.prompts[0].trigger, "post_booking");
+  assert.equal(afterMeal.prompts[0].venueId, "xopp-darling-square");
+
+  const alreadyReviewed = reconcileVisitPrompts(afterMeal, {
+    venues,
+    triedMap: { "xopp-darling-square": { venueId: "xopp-darling-square", rating: 5, note: "Amazing", triedAtLabel: "Now" } },
+    intents: [],
+    bookings: [{ venueId: "xopp-darling-square", dateTimeLocal: "2026-12-08T19:00", city: "sydney" }],
+    nowMs: baseStart + BOOKING_MEAL_DURATION_MS + 15 * 60_000
+  });
+  assert.equal(alreadyReviewed.prompts.length, 0);
+
+  // 4. ConvexBridge booking query skip gating + availability SSRF/rate-limit guards + SKILL parity
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repoRoot = path.resolve(fullstackDir, "..");
+  const bridgeSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "components", "ConvexBridge.tsx"),
+    "utf8"
+  );
+  assert.match(bridgeSrc, /useQuery\(\s*api\.saved\.listMyBookings,\s*authenticated\s*\?\s*\{\}\s*:\s*"skip"\s*\)/);
+  assert.match(bridgeSrc, /liveBookings:\s*effectiveAuthenticated\s*\?\s*\(liveBookings\s*\?\?\s*\[\]\)\s*:\s*\[\]/);
+
+  const availRoute = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "booking-availability", "route.ts"),
+    "utf8"
+  );
+  assert.match(availRoute, /export const runtime = "nodejs"/);
+  assert.match(availRoute, /checkRateLimitDistributed\(/);
+
+  const availLib = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "booking-availability.ts"),
+    "utf8"
+  );
+  assert.match(availLib, /redirect:\s*"error"/);
+  assert.match(availLib, /readStreamTextBounded\(/);
+  assert.match(availLib, /MAX_BOOKING_SLOTS_RESPONSE_BYTES\s*=\s*786_432/);
+
+  const rootSkill = fs.readFileSync(path.join(repoRoot, "cli", "SKILL.md"), "utf8");
+  const publicSkill = fs.readFileSync(path.join(fullstackDir, "public", "skill.md"), "utf8");
+  assert.equal(rootSkill, publicSkill, "cli/SKILL.md and fullstack/public/skill.md must stay identical");
 });

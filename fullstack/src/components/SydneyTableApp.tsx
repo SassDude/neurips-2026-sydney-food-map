@@ -9,6 +9,7 @@ import {
   type CitySlug
 } from "@/lib/cities";
 import type {
+  BookingTimeSlot,
   FilterState,
   ListAttachedVideo,
   ListCustomPlace,
@@ -17,6 +18,7 @@ import type {
   ListExportStat,
   LiveWaitSummary,
   MeetupItem,
+  SavedBookingItem,
   SnapshotItem,
   SocialLinks,
   SpotVoteChoice,
@@ -80,7 +82,8 @@ import {
   type VisitPromptStore
 } from "@/lib/visit-prompts";
 import { prepareReviewPhoto } from "@/lib/image-upload";
-import type { CalendarBusyEvent } from "@/lib/ics";
+import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
+import { downloadBookingIcs, resolveVenueBooking } from "@/lib/bookings";
 import { extractSharePayload, type ShareIntentPayload } from "@/lib/share-intent";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
 import {
@@ -88,6 +91,7 @@ import {
   writeAccountScopedStorage
 } from "@/lib/storage-ownership";
 import { BrandLogo } from "./BrandLogo";
+import { BookingModal } from "./BookingModal";
 import { CommandFilterBar } from "./CommandFilterBar";
 import { VectorClusterMap } from "./VectorClusterMap";
 import { VenueCard } from "./VenueCard";
@@ -106,6 +110,7 @@ import {
 } from "./BenchAndListsViews";
 import { AuthModal, SocialImportModal } from "./Modals";
 import { ListCollabModal } from "./ListCollabModal";
+import { ModalShell } from "./ModalShell";
 import { SubmitSpotModal, type SubmitSpotPrefill } from "./SubmitSpotModal";
 import {
   appendLocalImportedMedia,
@@ -137,6 +142,7 @@ const WG_STORAGE_KEYS = [
   "wg_list_exports",
   "wg_export_history",
   "wg_calendar",
+  "wg_bookings",
   "wg_refs",
   "wg_rsvps",
   "wg_matches_v1",
@@ -841,6 +847,26 @@ export function SydneyTableApp({
   const [selectedCustomVenue, setSelectedCustomVenue] = useState<Venue | null>(
     null
   );
+  const [savedBookings, setSavedBookings] = useState<SavedBookingItem[]>([]);
+  const [tonightAvailabilityByCity, setTonightAvailabilityByCity] = useState<
+    Partial<
+      Record<
+        CitySlug,
+        {
+          availableIds: Set<string>;
+          slotsByVenueId: Record<string, BookingTimeSlot[]>;
+          availableCount: number;
+          fetchedAtMs: number;
+        }
+      >
+    >
+  >({});
+  const [tonightLoading, setTonightLoading] = useState(false);
+  const [bookingTarget, setBookingTarget] = useState<{
+    venue: Venue;
+    dateTimeLocal?: string;
+    guests?: number;
+  } | null>(null);
   const [hostTargetVenue, setHostTargetVenue] = useState<Venue | null>(null);
   const [hostTablePreset, setHostTablePreset] =
     useState<HostTablePreset | null>(null);
@@ -916,6 +942,7 @@ export function SydneyTableApp({
     minRecs: 0,
     hot30dOnly: false,
     dealsOnly: false,
+    tablesTonightOnly: false,
     openOnly: true,
     openNowOnly: false,
     savedOnly: false,
@@ -931,6 +958,20 @@ export function SydneyTableApp({
   }, []);
 
   const user = convex?.isLive ? convex.user : localUser;
+  const syncedBookingsOwnerRef = useRef<string | null>(null);
+  const effectiveBookings = useMemo<SavedBookingItem[]>(() => {
+    if (!convex?.isLive || !convex.user) return savedBookings;
+    const byId = new Map<string, SavedBookingItem>();
+    for (const item of convex.liveBookings ?? []) {
+      if (item?.id) byId.set(item.id, item);
+    }
+    for (const item of savedBookings) {
+      if (item?.id && !byId.has(item.id)) byId.set(item.id, item);
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      a.dateTimeLocal.localeCompare(b.dateTimeLocal)
+    );
+  }, [convex?.isLive, convex?.user, convex?.liveBookings, savedBookings]);
   const effectiveSocials = useMemo(
     () => user?.socials || localSocials,
     [user, localSocials]
@@ -1366,6 +1407,21 @@ export function SydneyTableApp({
         }
         const rawCal = safeReadStorageJson<CalendarBusyEvent[]>("wg_calendar");
         if (Array.isArray(rawCal)) setCalendarEvents(rawCal);
+        const rawBookings = safeReadStorageJson<SavedBookingItem[]>("wg_bookings");
+        if (Array.isArray(rawBookings)) {
+          setSavedBookings(
+            rawBookings
+              .filter(
+                (b) =>
+                  b &&
+                  typeof b.id === "string" &&
+                  typeof b.venueId === "string" &&
+                  typeof b.venueName === "string" &&
+                  typeof b.dateTimeLocal === "string"
+              )
+              .slice(0, 40)
+          );
+        }
         const rawRefs = safeReadStorageJson<{ ft: string; ec: string }>("wg_refs");
         if (rawRefs && typeof rawRefs === "object") setReferralOverrides(rawRefs);
         const rawRsvp = safeReadStorageJson<Record<string, "going" | "interested">>(
@@ -1551,6 +1607,8 @@ export function SydneyTableApp({
     setLocalListExportStats({});
     setLocalExportHistory([]);
     setCalendarEvents([]);
+    setSavedBookings([]);
+    setBookingTarget(null);
     setReferralOverrides({ ft: "", ec: "" });
     setLocalRsvpState({});
     setVerifications({});
@@ -1733,6 +1791,112 @@ export function SydneyTableApp({
     setLocalSavedIds(next);
     persistUserStorage("wg_saved", Array.from(next));
   };
+
+  const handleSaveBooking = useCallback(
+    (item: SavedBookingItem) => {
+      setSavedBookings((prev) => {
+        const next = [item, ...prev.filter((b) => b.id !== item.id)].slice(0, 40);
+        persistUserStorage("wg_bookings", next);
+        return next;
+      });
+      if (convex?.isLive && convex.user) {
+        void convex.onSaveBooking(item).catch(() => {});
+      }
+      pushToast(`Saved booking at ${item.venueName} (${item.guests}p)`);
+    },
+    [convex, persistUserStorage, pushToast]
+  );
+
+  const handleRemoveBooking = useCallback(
+    (bookingId: string) => {
+      setSavedBookings((prev) => {
+        const next = prev.filter((b) => b.id !== bookingId);
+        persistUserStorage("wg_bookings", next);
+        return next;
+      });
+      if (convex?.isLive && convex.user) {
+        void convex.onRemoveBooking(bookingId).catch(() => {});
+      }
+    },
+    [convex, persistUserStorage]
+  );
+
+  useEffect(() => {
+    if (!convex?.isLive || !convex.user) {
+      syncedBookingsOwnerRef.current = null;
+      return;
+    }
+    if (!convex.bookingsLoaded) return;
+    if (syncedBookingsOwnerRef.current === convex.user.id) return;
+    syncedBookingsOwnerRef.current = convex.user.id;
+    const existingIds = new Set((convex.liveBookings ?? []).map((b) => b.id));
+    const missing = savedBookings.filter((b) => b?.id && !existingIds.has(b.id));
+    for (const bk of missing) {
+      void convex.onSaveBooking(bk).catch(() => {});
+    }
+  }, [convex, savedBookings]);
+
+  useEffect(() => {
+    if (!filters.tablesTonightOnly) return;
+    const cached = tonightAvailabilityByCity[activeCity];
+    if (cached && Date.now() - cached.fetchedAtMs < 10 * 60_000) {
+      return;
+    }
+    const controller = new AbortController();
+    setTonightLoading(true);
+    fetch(`/api/booking-availability?city=${encodeURIComponent(activeCity)}`, {
+      signal: controller.signal
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then(
+        (data: {
+          availableVenueIds?: string[];
+          slotsByVenueId?: Record<string, BookingTimeSlot[]>;
+          availableCount?: number;
+        }) => {
+          if (controller.signal.aborted) return;
+          const availableIds = new Set(
+            Array.isArray(data?.availableVenueIds) ? data.availableVenueIds : []
+          );
+          const slotsByVenueId =
+            data?.slotsByVenueId && typeof data.slotsByVenueId === "object"
+              ? data.slotsByVenueId
+              : {};
+          setTonightAvailabilityByCity((prev) => ({
+            ...prev,
+            [activeCity]: {
+              availableIds,
+              slotsByVenueId,
+              availableCount: availableIds.size,
+              fetchedAtMs: Date.now()
+            }
+          }));
+        }
+      )
+      .catch(() => {
+        // Non-fatal network error; fallback filter remains operational
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setTonightLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [filters.tablesTonightOnly, activeCity, tonightAvailabilityByCity]);
+
+  const handleShareBookingAsGroupTable = useCallback(
+    (preset: HostTablePreset) => {
+      setBookingTarget(null);
+      setSelectedVenueId(null);
+      setSelectedCustomVenue(null);
+      setHostTargetVenue(preset.venue);
+      setHostTablePreset(preset);
+      setSocialSub("meetups");
+      setTab("social");
+      pushToast(`Pre-filled group table for ${preset.venue.name}`);
+    },
+    [pushToast]
+  );
 
   const handleTrackListExport = useCallback(
     async (
@@ -2717,11 +2881,7 @@ export function SydneyTableApp({
         if (filters.source === "deal") {
           if (!v.deal) return false;
         } else if (filters.source === "bookable") {
-          if (
-            !v.booking_url &&
-            !v.opentable_rid &&
-            !v.sources.includes("opentable")
-          ) {
+          if (resolveVenueBooking(v).mode === "walk_in") {
             return false;
           }
         } else if (!v.sources.includes(filters.source)) {
@@ -2755,6 +2915,18 @@ export function SydneyTableApp({
       if (filters.dealsOnly && !v.deal) {
         return false;
       }
+      if (filters.tablesTonightOnly) {
+        const live = tonightAvailabilityByCity[activeCity];
+        if (live) {
+          if (!live.availableIds.has(v.id)) return false;
+        } else if (
+          v.business_status === "CLOSED_PERMANENTLY" ||
+          v.booking_mode !== "embedded" ||
+          v.booking_embed_type !== "sevenrooms"
+        ) {
+          return false;
+        }
+      }
       if (filters.savedOnly && !savedIds.has(v.id)) {
         return false;
       }
@@ -2785,7 +2957,9 @@ export function SydneyTableApp({
     activeListCustomVenues,
     tab,
     distanceOrigin,
-    reviewStatsByVenue
+    reviewStatsByVenue,
+    tonightAvailabilityByCity,
+    activeCity
   ]);
 
   const selectedVenue = useMemo(
@@ -2998,6 +3172,7 @@ export function SydneyTableApp({
         venues: nonHqVenues,
         triedMap,
         intents: allIntents,
+        bookings: effectiveBookings,
         radarCoords,
         radarMatch: nearbyRadarMatch,
         nowMs: Date.now()
@@ -3015,6 +3190,7 @@ export function SydneyTableApp({
     nonHqVenues,
     triedMap,
     allIntents,
+    effectiveBookings,
     radarCoords,
     nearbyRadarMatch,
     promptTick,
@@ -3214,7 +3390,9 @@ export function SydneyTableApp({
           ? `Looks like you just left ${venue.name}. Tap to rate it & share whether you'd go again.`
           : nextUnnotified.trigger === "post_checkin"
             ? `Finished at ${venue.name}? Add a quick star rating, photo & dining note.`
-            : `Did you end up visiting ${venue.name}? Rate it to sharpen your Taste Profile.`;
+            : nextUnnotified.trigger === "post_booking"
+              ? `Your reservation at ${venue.name} should be wrapping up — tap to rate your meal.`
+              : `Did you end up visiting ${venue.name}? Rate it to sharpen your Taste Profile.`;
       const options = {
         body,
         icon: "/icon-192.png",
@@ -3391,7 +3569,8 @@ export function SydneyTableApp({
       filters.cuisine !== "All" ||
       filters.savedOnly ||
       filters.triedOnly ||
-      filters.dealsOnly
+      filters.dealsOnly ||
+      filters.tablesTonightOnly
   );
 
   const timelineBuckets = useMemo(() => {
@@ -3552,6 +3731,16 @@ export function SydneyTableApp({
         kind: "RUN" as const,
         run: () => {
           setFilters((f) => ({ ...f, openNowOnly: !f.openNowOnly }));
+          setTab("timeline");
+        }
+      },
+      {
+        id: "act-tonight",
+        title: `Filter: Tables Available Tonight in ${cfg.name}`,
+        sub: "Check live SevenRooms evening openings across venues",
+        kind: "RUN" as const,
+        run: () => {
+          setFilters((f) => ({ ...f, tablesTonightOnly: !f.tablesTonightOnly }));
           setTab("timeline");
         }
       },
@@ -4288,15 +4477,19 @@ export function SydneyTableApp({
               ? `Looks like you just left ${pVenue.name}`
               : topPrompt.trigger === "post_checkin"
                 ? `How was ${pVenue.name}?`
-                : topPrompt.trigger === "manual_test"
-                  ? `Review reminder preview for ${pVenue.name}`
-                  : `Did you end up visiting ${pVenue.name}?`;
+                : topPrompt.trigger === "post_booking"
+                  ? `How was your table at ${pVenue.name}?`
+                  : topPrompt.trigger === "manual_test"
+                    ? `Review reminder preview for ${pVenue.name}`
+                    : `Did you end up visiting ${pVenue.name}?`;
           const subline =
             topPrompt.trigger === "gps_departed"
               ? "Tap a star to rate your visit — your review updates RestaurantBench and sharpens your Taste Profile."
               : topPrompt.trigger === "post_checkin"
                 ? "Add a star rating, photo, and whether you'd go again."
-                : "If you went, tap a star below to log it and tune future recommendations.";
+                : topPrompt.trigger === "post_booking"
+                  ? "Your saved reservation window wrapped up — add a quick star rating, dish note, or photo."
+                  : "If you went, tap a star below to log it and tune future recommendations.";
           return (
             <div className="anim-arc-in rounded-2xl border border-honey-border bg-[#FFFDF6] px-4 py-3.5 shadow-card flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1 min-w-0 flex-1">
@@ -4445,6 +4638,10 @@ export function SydneyTableApp({
               setCmdOpen(true);
             }}
             compact={tab === "map"}
+            tablesTonightLoading={tonightLoading}
+            tablesTonightCount={
+              tonightAvailabilityByCity[activeCity]?.availableCount ?? null
+            }
           />
         )}
 
@@ -4988,6 +5185,11 @@ export function SydneyTableApp({
                         tried={Boolean(triedMap[rec.venue.id])}
                         reviewStats={reviewStatsByVenue[rec.venue.id]}
                         liveWaitBadge={liveWaitByVenue[rec.venue.id]}
+                        tonightSlots={
+                          tonightAvailabilityByCity[activeCity]?.slotsByVenueId[
+                            rec.venue.id
+                          ]
+                        }
                         matchPercent={
                           tasteProfile.signalCount > 0 ? rec.matchPercent : undefined
                         }
@@ -5063,6 +5265,9 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[v.id])}
                           reviewStats={reviewStatsByVenue[v.id]}
                           liveWaitBadge={liveWaitByVenue[v.id]}
+                          tonightSlots={
+                            tonightAvailabilityByCity[activeCity]?.slotsByVenueId[v.id]
+                          }
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onHostTable={handleInstaHost}
@@ -5087,6 +5292,9 @@ export function SydneyTableApp({
                       tried={Boolean(triedMap[v.id])}
                       reviewStats={reviewStatsByVenue[v.id]}
                       liveWaitBadge={liveWaitByVenue[v.id]}
+                      tonightSlots={
+                        tonightAvailabilityByCity[activeCity]?.slotsByVenueId[v.id]
+                      }
                       onToggleSave={toggleSave}
                       onToggleTried={quickToggleTried}
                       onHostTable={handleInstaHost}
@@ -5126,6 +5334,11 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[rec.venue.id])}
                           reviewStats={reviewStatsByVenue[rec.venue.id]}
                           liveWaitBadge={liveWaitByVenue[rec.venue.id]}
+                          tonightSlots={
+                            tonightAvailabilityByCity[activeCity]?.slotsByVenueId[
+                              rec.venue.id
+                            ]
+                          }
                           matchPercent={rec.matchPercent}
                           matchReason={rec.reasons.join(" · ")}
                           onToggleSave={toggleSave}
@@ -5162,6 +5375,9 @@ export function SydneyTableApp({
                           tried={Boolean(triedMap[v.id])}
                           reviewStats={reviewStatsByVenue[v.id]}
                           liveWaitBadge={liveWaitByVenue[v.id]}
+                          tonightSlots={
+                            tonightAvailabilityByCity[activeCity]?.slotsByVenueId[v.id]
+                          }
                           onToggleSave={toggleSave}
                           onToggleTried={quickToggleTried}
                           onHostTable={handleInstaHost}
@@ -5206,6 +5422,7 @@ export function SydneyTableApp({
             onOpenVenue={(v) => setSelectedVenueId(v.id)}
             onToggleTried={quickToggleTried}
             onHostTable={handleInstaHost}
+            onOpenBookingModal={(v) => setBookingTarget({ venue: v })}
           />
         )}
 
@@ -5437,7 +5654,168 @@ export function SydneyTableApp({
             </div>
 
             {socialSub === "meetups" && (
-              <MeetupsView
+              <>
+                {effectiveBookings.length > 0 && (
+                  <div className="mb-4 rounded-2xl border-[1.5px] border-matcha bg-surface p-4 shadow-card space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-matcha-ink">
+                          Saved Reservations ({effectiveBookings.length})
+                        </span>
+                        <h3 className="font-display text-base font-bold text-ink">
+                          My Upcoming Bookings
+                        </h3>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {convex?.isLive && convex.user ? (
+                          convex.pushEnabled ? (
+                            <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 text-[10.5px] font-semibold text-matcha-ink">
+                              Cloud synced · Push reminders on
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setAuthOpen(true)}
+                              className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[10.5px] font-semibold text-ink hover:border-ink"
+                            >
+                              Cloud synced · Enable push alerts
+                            </button>
+                          )
+                        ) : (
+                          <span className="rounded-full bg-subtle border border-line px-2.5 py-0.5 text-[10.5px] font-semibold text-muted">
+                            Saved on this device{convex?.isLive ? " · Sign in for cloud sync & push alerts" : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {effectiveBookings.map((bk) => {
+                        const matchedVenue =
+                          venues.find((v) => v.id === bk.venueId) ||
+                          allMultiCityVenues.find((v) => v.id === bk.venueId);
+                        const slotMs = Date.parse(`${bk.dateTimeLocal}:00+11:00`);
+                        const calCheck = Number.isFinite(slotMs)
+                          ? checkCalendarConflict(calendarEvents, slotMs, 90)
+                          : { free: true };
+                        return (
+                          <div
+                            key={bk.id}
+                            className="rounded-xl border border-line bg-subtle p-3 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (matchedVenue) {
+                                      if (matchedVenue.city !== activeCity) {
+                                        handleSwitchCity(matchedVenue.city);
+                                      }
+                                      setSelectedVenueId(matchedVenue.id);
+                                    }
+                                  }}
+                                  className="font-display text-sm font-bold text-ink hover:text-accent truncate text-left"
+                                >
+                                  {bk.venueName}
+                                </button>
+                                <div className="text-[11px] text-muted">
+                                  {bk.dateTimeLocal.replace("T", " · ")} ·{" "}
+                                  {bk.guests}p · {bk.provider || "Direct"}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBooking(bk.id)}
+                                aria-label={`Remove booking at ${bk.venueName}`}
+                                className="rounded-lg border border-line bg-surface px-2 py-0.5 text-xs font-bold text-muted hover:text-ink"
+                              >
+                                ×
+                              </button>
+                            </div>
+                            {calendarEvents.length > 0 && (
+                              <div>
+                                <span
+                                  className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    calCheck.free
+                                      ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                                      : "bg-rush-soft border-rush-border text-rush-ink"
+                                  }`}
+                                >
+                                  {calCheck.free
+                                    ? "Calendar Free"
+                                    : `Conflict: ${calCheck.conflictTitle}`}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-1.5">
+                              {matchedVenue && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (matchedVenue.city !== activeCity) {
+                                      handleSwitchCity(matchedVenue.city);
+                                    }
+                                    const bookingMode: HostTablePreset["bookingMode"] =
+                                      matchedVenue.deal?.platforms.includes(
+                                        "first_table"
+                                      )
+                                        ? "host_first_table"
+                                        : matchedVenue.deal?.platforms.includes(
+                                              "eatclub"
+                                            )
+                                          ? "host_eatclub"
+                                          : "standard";
+                                    const seats = Math.max(
+                                      2,
+                                      Math.min(10, bk.guests >= 2 ? bk.guests : 4)
+                                    );
+                                    handleShareBookingAsGroupTable({
+                                      venue: matchedVenue,
+                                      title: `Table at ${matchedVenue.name} (${seats} seats)`,
+                                      seats,
+                                      bookingMode,
+                                      dateTime: bk.dateTimeLocal,
+                                      description: `Reserved ${seats} seats at ${matchedVenue.name} (${matchedVenue.neighborhood}) via ${bk.provider || "Direct"}. Join our table!`
+                                    });
+                                  }}
+                                  className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[11px] font-bold text-matcha-ink hover:bg-matcha hover:text-white"
+                                >
+                                  Share as Group Table
+                                </button>
+                              )}
+                              {matchedVenue && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadBookingIcs(
+                                      matchedVenue,
+                                      bk.dateTimeLocal,
+                                      bk.guests
+                                    )
+                                  }
+                                  className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                                >
+                                  + .ics
+                                </button>
+                              )}
+                              {bk.bookingUrl && isSafeHttpUrl(bk.bookingUrl) && (
+                                <a
+                                  href={bk.bookingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                                >
+                                  Open ↗
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <MeetupsView
                 city={activeCity}
                 meetups={meetups}
                 venues={venues}
@@ -5585,11 +5963,12 @@ export function SydneyTableApp({
                 defaultPreset={hostTablePreset}
                 userDisplayName={user?.displayName || "Community Host"}
               />
+              </>
             )}
 
             {socialSub === "match" && (
               <TableMatchView
-                key={sessionResetKey}
+                key={`table-match-${sessionResetKey}`}
                 city={activeCity}
                 matches={matches}
                 venues={venues}
@@ -5743,7 +6122,7 @@ export function SydneyTableApp({
 
         {tab === "deals" && (
           <DealsView
-            key={sessionResetKey}
+            key={`deals-${sessionResetKey}`}
             city={activeCity}
             venues={venues}
             referralOverrides={referralOverrides}
@@ -5985,19 +6364,22 @@ export function SydneyTableApp({
       </nav>
 
       {/* Instant Command Palette (0ms Open) */}
-      {cmdOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-ink/45 p-4 pt-16 sm:pt-20 backdrop-blur-[3px]"
-          onClick={() => setCmdOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Command Palette"
-        >
+      <ModalShell
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        ariaLabel="Command Palette"
+        layer="modal"
+        placement="top"
+        closeOnEscape={false}
+      >
+        {({ maxCardHeight, handleClose }) => (
           <div
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-float"
-            onClick={(e) => e.stopPropagation()}
+            style={
+              maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+            }
+            className="anim-modal-fade relative z-10 w-full max-w-xl max-h-[calc(100dvh-5rem)] flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-float"
           >
-            <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
+            <div className="shrink-0 flex items-center gap-2 border-b border-line px-3.5 py-2.5">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -6010,6 +6392,7 @@ export function SydneyTableApp({
                 <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
               </svg>
               <input
+                id="cmdInput"
                 type="search"
                 autoFocus
                 value={cmdQuery}
@@ -6027,18 +6410,26 @@ export function SydneyTableApp({
                   } else if (e.key === "Enter") {
                     e.preventDefault();
                     const picked = cmdOptions[cmdIndex];
-                    setCmdOpen(false);
+                    handleClose();
                     picked?.run();
                   }
                 }}
                 placeholder={`Jump to any ${cfg.name} spot, cuisine, or quick action...`}
-                className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
+                className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-ink outline-none placeholder:text-muted"
               />
-              <span className="font-mono text-[10px] font-semibold text-muted bg-subtle border border-line rounded px-1.5 py-0.5">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close Command Palette"
+                className="cursor-pointer touch-manipulation font-mono text-[10px] font-semibold text-muted bg-subtle border border-line rounded px-2 py-1 hover:text-ink"
+              >
                 ESC
-              </span>
+              </button>
             </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-subtle">
+            <div
+              data-modal-scroll="true"
+              className="flex-1 max-h-80 overflow-y-auto overscroll-contain touch-pan-y divide-y divide-subtle [-webkit-overflow-scrolling:touch]"
+            >
               {cmdOptions.length === 0 ? (
                 <div className="p-5 text-center text-xs text-muted">
                   No matching spots or commands.
@@ -6049,7 +6440,7 @@ export function SydneyTableApp({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setCmdOpen(false);
+                      handleClose();
                       item.run();
                     }}
                     className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 text-xs ${
@@ -6070,8 +6461,8 @@ export function SydneyTableApp({
               )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* Sonner-Style Toast Stack */}
       {toasts.length > 0 && (
@@ -6203,10 +6594,42 @@ export function SydneyTableApp({
           setSocialSub("meetups");
           setTab("social");
         }}
+        savedBookings={effectiveBookings}
+        onOpenBookingModal={(v, opts) =>
+          setBookingTarget({
+            venue: v,
+            dateTimeLocal: opts?.dateTimeLocal,
+            guests: opts?.guests
+          })
+        }
+        onSaveBooking={handleSaveBooking}
+      />
+
+      <BookingModal
+        venue={bookingTarget?.venue ?? null}
+        initialDateTime={bookingTarget?.dateTimeLocal}
+        initialGuests={bookingTarget?.guests}
+        calendarEvents={calendarEvents}
+        savedBookings={effectiveBookings}
+        onClose={() => setBookingTarget(null)}
+        onSaveBooking={handleSaveBooking}
+        onShareAsGroupTable={handleShareBookingAsGroupTable}
+        onOpenCalendarSync={() => setCalendarOpen(true)}
+        onTrackBooking={(provider, venueTarget) => {
+          try {
+            track("integration_click", {
+              provider,
+              venueId: venueTarget.id,
+              venueName: venueTarget.name
+            });
+          } catch {
+            // Ignore analytics errors
+          }
+        }}
       />
 
       <AuthModal
-        key={sessionResetKey}
+        key={`auth-${sessionResetKey}`}
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         user={user}
@@ -6308,7 +6731,7 @@ export function SydneyTableApp({
       />
 
       <CalendarSyncModal
-        key={sessionResetKey}
+        key={`calendar-${sessionResetKey}`}
         open={calendarOpen}
         onClose={() => setCalendarOpen(false)}
         events={calendarEvents}
@@ -6324,7 +6747,7 @@ export function SydneyTableApp({
       />
 
       <SubmitSpotModal
-        key={sessionResetKey}
+        key={`submit-spot-${sessionResetKey}`}
         open={submitSpotOpen}
         activeCity={submitSpotPrefill?.city || activeCity}
         onClose={() => {

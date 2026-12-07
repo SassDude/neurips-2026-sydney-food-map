@@ -734,10 +734,14 @@
       "watch_out": "Very loud acoustics, tightly spaced tables, high prices, and tough-to-score prime bookings",
       "recent_review_summary": "Reviewers describe Hubert as one of Sydney's most atmospheric dinner experiences, pairing live jazz and candlelit drama with decadent French classics.",
       "price": "$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/restauranthubert",
       "city": "sydney",
-      "google_place_id": "ChIJF5-RdGquEmsR5rN_H74uSqQ"
+      "google_place_id": "ChIJF5-RdGquEmsR5rN_H74uSqQ",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "restauranthubert",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/restauranthubert/reservations/create/search"
     },
     {
       "id": "skittle-lane",
@@ -924,10 +928,14 @@
       "watch_out": "Tightly packed dining room, authentically spicy dishes, and 45-60 min walk-in queues without a booking",
       "recent_review_summary": "Reviewers highlight punchy Malaysian comfort classics like king prawn char koay teow and thick laksa in a lively night-market buzz, urging visitors to reserve ahead.",
       "price": "$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.hojiak.com.au/haymarket/",
       "city": "sydney",
-      "google_place_id": "ChIJKWuQkCSuEmsRHNk3-wIWksY"
+      "google_place_id": "ChIJKWuQkCSuEmsRHNk3-wIWksY",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "hojiakhaymarket",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/hojiakhaymarket/reservations/create/search"
     },
     {
       "id": "paramount-coffee-project",
@@ -1122,10 +1130,14 @@
       "watch_out": "Major splurge pricing, loud lively room, and peak dinner bookings fill quickly",
       "recent_review_summary": "Diners celebrate the high-energy atmosphere and consistently polished Cantonese crowd-pleasers like Peking duck and dim sum, even at premium Merivale prices.",
       "price": "$$$",
-      "booking_provider": "Merivale / SevenRooms",
-      "booking_url": "https://merivale.com/venues/mrwong/",
       "city": "sydney",
-      "google_place_id": "ChIJT2CGg0GuEmsRYLRNCFoOvv4"
+      "google_place_id": "ChIJT2CGg0GuEmsRYLRNCFoOvv4",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/mrwong/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "mrwong",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/mrwong/reservations/create/search"
     },
     {
       "id": "diggy-doos",
@@ -1445,10 +1457,11 @@
       "watch_out": "Can get smoky at peak dinner hours and enforces strict seating time limits when busy",
       "recent_review_summary": "Groups consistently rave about the tender marinated beef brisket, generous fresh wrap platters, and lively Korean BBQ service.",
       "price": "$$$",
-      "booking_provider": "Bornga Sydney",
-      "booking_url": "https://www.google.com/maps/search/?api=1&query=Bornga%2C%20Lvl%201%2C%2078%20Harbour%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJdRbCpRmvEmsRpnBSWgy3ELA",
       "city": "sydney",
-      "google_place_id": "ChIJdRbCpRmvEmsRpnBSWgy3ELA"
+      "google_place_id": "ChIJdRbCpRmvEmsRpnBSWgy3ELA",
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_url": null
     },
     {
       "id": "yo-chi",
@@ -1602,10 +1615,14 @@
       "watch_out": "Premium pricing, buzzer-only basement entry, and strict no-phone dining room rule; burger seasoning skews rich and salty for some",
       "recent_review_summary": "Reviewers rave about the plush subterranean vibe, tender prime rib eye, rich potato gratin, and cult cheeseburger, calling it a standout splurge dinner in the CBD.",
       "price": "$$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/thegidley",
       "city": "sydney",
-      "google_place_id": "ChIJNeCwWzavEmsROq7GBXq1CHA"
+      "google_place_id": "ChIJNeCwWzavEmsROq7GBXq1CHA",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "thegidley",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/thegidley/reservations/create/search"
     },
     {
       "id": "bourke-street-bakery",
@@ -1759,10 +1776,14 @@
       "watch_out": "Steep fine-dining set-menu cost plus pricey dry-aged steak supplements; heavy smoke flavors do not suit every palate",
       "recent_review_summary": "Guests love sitting near the live fire for the smoky culinary craft and aged beef, though a noticeable minority question the value-for-money and supplemental upsells on the tasting menu.",
       "price": "$$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.firedoor.com.au/reservations/",
       "city": "sydney",
-      "google_place_id": "ChIJxbaPgCKuEmsRvVMgpCiKpso"
+      "google_place_id": "ChIJxbaPgCKuEmsRvVMgpCiKpso",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "firedoorsydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/firedoorsydney/reservations/create/search"
     },
     {
       "id": "jibbi",
@@ -1921,10 +1942,14 @@
       "watch_out": "Notoriously hard to book in December and serves strictly one steak cut, so not suited to varied dietary menus",
       "recent_review_summary": "Diners overwhelmingly praise the smoky Fiorentina T-bone, theatrical tallow candle, and immersive no-phone rule that keeps tables genuinely engaged.",
       "price": "$$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.sevenrooms.com/reservations/bistecca",
       "city": "sydney",
-      "google_place_id": "ChIJ7w7CsmKvEmsR19M0RHhqZL8"
+      "google_place_id": "ChIJ7w7CsmKvEmsR19M0RHhqZL8",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "bistecca",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bistecca/reservations/create/search"
     },
     {
       "id": "gelato-messina",
@@ -2324,7 +2349,10 @@
       "recent_review_summary": "Reviewers love the rock-and-roll basement vibe, playful staff, and unexpectedly sharp cocktail craft without any CBD pretension.",
       "price": "$$",
       "city": "sydney",
-      "google_place_id": "ChIJlSzNGz6uEmsRGQSke1hExlg"
+      "google_place_id": "ChIJlSzNGz6uEmsRGQSke1hExlg",
+      "booking_mode": "external",
+      "booking_provider": "Ramblin' Rascal",
+      "booking_url": "https://www.ramblinrascal.com/bookings"
     },
     {
       "id": "an-an-vietnamese-eatery",
@@ -2599,7 +2627,11 @@
       "recent_review_summary": "Guests praise the soulful pasta dishes, addictive truffle-butter focaccia, and buzzy neighborhood charm, noting reservations disappear almost instantly.",
       "price": "$$$",
       "city": "sydney",
-      "google_place_id": "ChIJhVuHEsKvEmsR9X3hP8rlqaw"
+      "google_place_id": "ChIJhVuHEsKvEmsR9X3hP8rlqaw",
+      "booking_mode": "external",
+      "booking_provider": "Pellegrino 2000",
+      "booking_url": "https://www.pellegrino2000.com/book",
+      "booking_note": "Reservations open 30 days ahead; phone (02) 8593 0114."
     },
     {
       "id": "bar-totti-s-cbd",
@@ -2677,6 +2709,9 @@
       ],
       "city": "sydney",
       "google_place_id": "ChIJJ_iexRyvEmsRDszlhtBpDUQ",
+      "booking_mode": "external",
+      "booking_provider": "Merivale",
+      "booking_url": "https://merivale.com/venues/bartottis/",
       "hot_30d": true
     },
     {
@@ -2826,10 +2861,14 @@
       "watch_out": "High corporate-splurge pricing and some longtime locals note slight consistency shifts under newer ownership",
       "recent_review_summary": "Diners continue to admire the grand Art Deco room, deeply flavored dry-aged beef, and formal service, making it a dependable high-end backup to Bistecca.",
       "price": "$$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://rockpoolbarandgrill.com.au/sydney/",
       "city": "sydney",
-      "google_place_id": "ChIJV8rt1UGuEmsRf1fObMkd93M"
+      "google_place_id": "ChIJV8rt1UGuEmsRf1fObMkd93M",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "rockpoolbargrillsydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/rockpoolbargrillsydney/reservations/create/search"
     },
     {
       "id": "bar-copains",
@@ -2899,7 +2938,13 @@
       "recent_review_summary": "Locals love the relaxed yet electric atmosphere, genuinely friendly service, sharp wine list, and inventive savory snacks on Albion Street.",
       "price": "$$$",
       "city": "sydney",
-      "google_place_id": "ChIJL2ohyCSvEmsRStNk2nbS34Q"
+      "google_place_id": "ChIJL2ohyCSvEmsRStNk2nbS34Q",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "barcopains",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/barcopains/reservations/create/search"
     },
     {
       "id": "beta-coffee",
@@ -3210,7 +3255,10 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Neptune%27s%20Grotto%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJbex_RACvEmsRICXpLi04P2Q"
+      "google_place_id": "ChIJbex_RACvEmsRICXpLi04P2Q",
+      "booking_mode": "external",
+      "booking_provider": "Neptune's Grotto",
+      "booking_url": "https://neptunesgrotto.com/"
     },
     {
       "id": "overflow-room",
@@ -3547,7 +3595,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Fratelli%20Fresh%20Darling%20Harbour%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI"
+      "google_place_id": "ChIJpXvV2tWvEmsRJ34mLMp4ZQI",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "fratellifreshdarlingharbour",
+      "booking_url": "https://www.sevenrooms.com/reservations/fratellifreshdarlingharbour",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/fratellifreshdarlingharbour"
     },
     {
       "id": "guzman-y-gomez",
@@ -3872,10 +3926,11 @@
         ],
         "badge": "First Table · 50% Off Food",
         "detail": "Verified First Table Haymarket partner (50% off food bill on early sittings for 2-4 diners).",
-        "url": "https://www.firsttable.com.au/sydney/haymarket"
+        "url": "https://www.firsttable.com.au/sydney/city-centre/haymarket/auvers-cafe",
+        "platform_urls": {
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/haymarket/auvers-cafe"
+        }
       },
-      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
-      "booking_provider": "First Table",
       "rank": null,
       "tier": "single",
       "citations": 1,
@@ -3908,7 +3963,10 @@
         "Auvers Restaurant (Darling Sq)"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJC675jBavEmsR9he9C_O_1Ak"
+      "google_place_id": "ChIJC675jBavEmsR9he9C_O_1Ak",
+      "booking_mode": "external",
+      "booking_provider": "Auvers Dining",
+      "booking_url": "https://www.auverscafe.com.au/reservations"
     },
     {
       "id": "batch-brewing-darling-square",
@@ -4341,7 +4399,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=XOPP%20by%20Golden%20Century%20Darling%20Square%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8"
+      "google_place_id": "ChIJK25qdWnFwWoRgbtSoQH_ZC8",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "xopp",
+      "booking_url": "https://www.sevenrooms.com/reservations/xopp",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/xopp"
     },
     {
       "id": "chinta-ria-buddha-love",
@@ -4488,7 +4552,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Baia%20the%20Italian%20Cockle%20Bay%20Wharf%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ"
+      "google_place_id": "ChIJ7Y5LVTeuEmsRAOPWeKR-suQ",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "baiatheitalian",
+      "booking_url": "https://www.sevenrooms.com/reservations/baiatheitalian",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/baiatheitalian"
     },
     {
       "id": "dopa-darling-square",
@@ -5184,7 +5254,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Porkfat%20Haymarket%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJExIofZ6vEmsRlWxsfo7bgcs"
+      "google_place_id": "ChIJExIofZ6vEmsRlWxsfo7bgcs",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_id": "7122755d-172d-4148-9275-86f60ac6b902:7331",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17"
     },
     {
       "id": "don-don",
@@ -5467,7 +5543,12 @@
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Duke%20of%20Clarence%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJ7WLsPD-uEmsRG2REWSjWUl0"
+      "google_place_id": "ChIJ7WLsPD-uEmsRG2REWSjWUl0",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=41fb4e19-218e-47dd-a306-442ab2dc5408&venueid=1393&theme=light",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=41fb4e19-218e-47dd-a306-442ab2dc5408&venueid=1393&theme=light"
     },
     {
       "id": "the-plaza-hotel",
@@ -5650,12 +5731,16 @@
         ],
         "badge": "EatClub · Haymarket",
         "detail": "Featured on EatClub Haymarket for live off-peak percentage-off offers at the original Campbell St dining room.",
-        "url": "https://eatclub.com.au/sydney/haymarket"
+        "url": "https://eatclub.com.au/venues/sydney",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venues/sydney"
+        }
       },
-      "booking_provider": "Chat Thai",
-      "booking_url": "https://www.chatthai.com.au/",
       "city": "sydney",
-      "google_place_id": "ChIJ0U0SOyOuEmsRQjfpMlxhxG8"
+      "google_place_id": "ChIJ0U0SOyOuEmsRQjfpMlxhxG8",
+      "booking_mode": "walk_in",
+      "booking_provider": null,
+      "booking_url": null
     },
     {
       "id": "ni-hao-bar",
@@ -6668,7 +6753,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Fabbrica%20Pasta%20Shop%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJa5DuJfCvEmsRi7MKUEY4azg"
+      "google_place_id": "ChIJa5DuJfCvEmsRi7MKUEY4azg",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/fabbricapastashop/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "fabbricapastashop",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/fabbricapastashop/reservations/create/search"
     },
     {
       "id": "grandfathers-cbd",
@@ -6714,7 +6805,10 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Grandfathers%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJX3qKHQCvEmsR_oA2jhDMEG0"
+      "google_place_id": "ChIJX3qKHQCvEmsR_oA2jhDMEG0",
+      "booking_mode": "external",
+      "booking_provider": "Grandfathers",
+      "booking_url": "https://www.grandfathers.com/"
     },
     {
       "id": "gumption",
@@ -6812,7 +6906,10 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJOeMBaD-uEmsRz9dESqL-dtk"
+      "google_place_id": "ChIJOeMBaD-uEmsRz9dESqL-dtk",
+      "booking_mode": "external",
+      "booking_provider": "Merivale",
+      "booking_url": "https://merivale.com/venues/hotelcbd/"
     },
     {
       "id": "hustlers-sydney",
@@ -7091,10 +7188,11 @@
         ],
         "badge": "EatClub Partner",
         "detail": "Featured on EatClub Barangaroo for live off-peak dining discounts.",
-        "url": "https://eatclub.com.au/sydney/barangaroo"
+        "url": "https://eatclub.com.au/venues/sydney",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venues/sydney"
+        }
       },
-      "booking_url": "https://eatclub.com.au/sydney/barangaroo",
-      "booking_provider": "EatClub",
       "rank": null,
       "tier": "single",
       "citations": 1,
@@ -7127,7 +7225,14 @@
         "Old Town Hong Kong Cuisine"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJ3fk_BkeuEmsRxs7dAhtGMT0"
+      "google_place_id": "ChIJ3fk_BkeuEmsRxs7dAhtGMT0",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=119705&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "119705",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=119705&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "119705"
     },
     {
       "id": "sakura-house",
@@ -7280,7 +7385,13 @@
       "recent_review_summary": "Diners rave about the buzzy trattoria energy, bold handmade pastas, Negronis, and desserts, calling the snug noisy room part of its charm.",
       "price": "$$$",
       "city": "sydney",
-      "google_place_id": "ChIJU_xO9hOvEmsRERZv-itx524"
+      "google_place_id": "ChIJU_xO9hOvEmsRERZv-itx524",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/albertoslounge/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "albertoslounge",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/albertoslounge/reservations/create/search"
     },
     {
       "id": "anita-gelato",
@@ -7518,7 +7629,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Osteria%20Luna%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo"
+      "google_place_id": "ChIJhdffbKuvEmsRmQaMqyC6qvo",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "osterialuna",
+      "booking_url": "https://www.sevenrooms.com/reservations/osterialuna",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/osterialuna"
     },
     {
       "id": "jimmys-falafel",
@@ -7683,7 +7800,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Bessie%27s%20%26%20Alma%27s%20Surry%20Hills%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJf-dG2yyvEmsRb-MN009iwys"
+      "google_place_id": "ChIJf-dG2yyvEmsRb-MN009iwys",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/bessiesalmas/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "bessiesalmas",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bessiesalmas/reservations/create/search"
     },
     {
       "id": "mamuki-bake-bar",
@@ -7827,7 +7950,10 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJpetxqEeuEmsRDWh3_H6lMSQ"
+      "google_place_id": "ChIJpetxqEeuEmsRDWh3_H6lMSQ",
+      "booking_mode": "external",
+      "booking_provider": "Zushi Online",
+      "booking_url": "https://zushi.com.au/book-online/"
     },
     {
       "id": "bar-conte",
@@ -8019,7 +8145,10 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJr0rkWECuEmsRGzYKJFE662o"
+      "google_place_id": "ChIJr0rkWECuEmsRGzYKJFE662o",
+      "booking_mode": "external",
+      "booking_provider": "Merivale",
+      "booking_url": "https://merivale.com/venues/jimmys-rooftop/"
     },
     {
       "id": "tobys-estate-chippendale",
@@ -8261,7 +8390,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Glenmore%20Hotel%20The%20Rocks%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJz66NJ0OuEmsRRA_Dvawy8kI"
+      "google_place_id": "ChIJz66NJ0OuEmsRRA_Dvawy8kI",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/reservations/glenmorehotel",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "glenmorehotel",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/glenmorehotel"
     },
     {
       "id": "the-meat-wine-co",
@@ -8310,7 +8445,13 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJpzp690auEmsRFbBffxTpVhI"
+      "google_place_id": "ChIJpzp690auEmsRFbBffxTpVhI",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/themeatandwinecobarangaroo/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "themeatandwinecobarangaroo",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/themeatandwinecobarangaroo/reservations/create/search"
     },
     {
       "id": "loulou-boulangerie",
@@ -8427,7 +8568,13 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJZ-VZ30GuEmsRwLVCmEo-B2I"
+      "google_place_id": "ChIJZ-VZ30GuEmsRwLVCmEo-B2I",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/chophousesydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "chophousesydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/chophousesydney/reservations/create/search"
     },
     {
       "id": "dean-and-nancy-on-22",
@@ -8477,7 +8624,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Dean%20%26%20Nancy%20on%2022%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc"
+      "google_place_id": "ChIJqapTsbqvEmsRl4BUeX2I7lc",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "deanandnancyon22",
+      "booking_url": "https://www.sevenrooms.com/reservations/deanandnancyon22",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/deanandnancyon22"
     },
     {
       "id": "flour-stone",
@@ -8607,7 +8760,13 @@
       "recent_review_summary": "While critics welcome the return of signature XO pipis and live seafood in a luxe harbourfront room, many Google reviewers report sticker shock over steep Crown pricing and uneven value.",
       "price": "$$$$",
       "city": "sydney",
-      "google_place_id": "ChIJ7dSCtwCvEmsRMqlxZuauG-A"
+      "google_place_id": "ChIJ7dSCtwCvEmsRMqlxZuauG-A",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/goldencentury/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "goldencentury",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/goldencentury/reservations/create/search"
     },
     {
       "id": "mecca-coffee",
@@ -8703,7 +8862,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=The%20Clock%20Hotel%20Surry%20Hills%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJvzcxwx6uEmsRzzKP6eUV41I"
+      "google_place_id": "ChIJvzcxwx6uEmsRzzKP6eUV41I",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/theclocknsw/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "theclocknsw",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/theclocknsw/reservations/create/search"
     },
     {
       "id": "theeca",
@@ -8795,7 +8960,10 @@
         ],
         "badge": "EatClub Partner",
         "detail": "Featured on EatClub Sydney CBD for live off-peak percentage-off table deals.",
-        "url": "https://eatclub.com.au/sydney"
+        "url": "https://eatclub.com.au/venue/alfies",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venue/alfies"
+        }
       },
       "sources": [
         "x",
@@ -8821,10 +8989,14 @@
       "watch_out": "Occasional host strictness around walk-ins and dining-app promos during peak hours",
       "recent_review_summary": "Patrons praise Alfie's as an approachable, buzzing Liquid & Larder steakhouse delivering sharp cuts, rich sides, and fast service without Bistecca's booking wall.",
       "price": "$$$",
-      "booking_provider": "SevenRooms",
-      "booking_url": "https://www.alfiessydney.com.au/",
       "city": "sydney",
-      "google_place_id": "ChIJO9jlcNKvEmsRq_cEp4WQaDs"
+      "google_place_id": "ChIJO9jlcNKvEmsRq_cEp4WQaDs",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/alfies/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "alfies",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/alfies/reservations/create/search"
     },
     {
       "id": "axil-coffee-surry-hills",
@@ -8918,7 +9090,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Old%20Fitzroy%20Hotel%20Woolloomooloo%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJlbQ0lBKuEmsRdaTilXX7vyM"
+      "google_place_id": "ChIJlbQ0lBKuEmsRdaTilXX7vyM",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/theoldfitzroyhotel/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "theoldfitzroyhotel",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/theoldfitzroyhotel/reservations/create/search"
     },
     {
       "id": "sample-coffee",
@@ -9059,7 +9237,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Vin-Cenzo%27s%20Darlinghurst%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJEdHHFcyvEmsRsa3Z2VaQQ5M"
+      "google_place_id": "ChIJEdHHFcyvEmsRsa3Z2VaQQ5M",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/vincenzos/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "vincenzos",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/vincenzos/reservations/create/search"
     },
     {
       "id": "banksia-bakehouse",
@@ -9354,7 +9538,13 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJAdgvpTSvEmsRG2zKBNpxNTo"
+      "google_place_id": "ChIJAdgvpTSvEmsRG2zKBNpxNTo",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/bouillonlentrecte/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "bouillonlentrecte",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/bouillonlentrecte/reservations/create/search"
     },
     {
       "id": "cafe-sydney",
@@ -9402,7 +9592,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Cafe%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY"
+      "google_place_id": "ChIJOahrAxKuEmsRiJOniUNkOZY",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "cafesydneytf",
+      "booking_url": "https://www.sevenrooms.com/reservations/cafesydneytf",
+      "booking_embed_url": "https://www.sevenrooms.com/reservations/cafesydneytf"
     },
     {
       "id": "dumpling-and-noodle-house",
@@ -9543,7 +9739,13 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJJ3NhZ62vEmsRq2YKFaDmB-c"
+      "google_place_id": "ChIJJ3NhZ62vEmsRq2YKFaDmB-c",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/armorica/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "armorica",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/armorica/reservations/create/search"
     },
     {
       "id": "city-extra",
@@ -9637,7 +9839,10 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Opera%20Bar%20Circular%20Quay%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJB5NuYGauEmsROhQEpJXe5qo"
+      "google_place_id": "ChIJB5NuYGauEmsROhQEpJXe5qo",
+      "booking_mode": "external",
+      "booking_provider": "Opera Bar",
+      "booking_url": "https://operabar.com.au/"
     },
     {
       "id": "yulli-s",
@@ -9686,7 +9891,14 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJdeHT3R6uEmsRiF9PXeyVs24"
+      "google_place_id": "ChIJdeHT3R6uEmsRiF9PXeyVs24",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=56369&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "56369",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=56369&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "56369"
     },
     {
       "id": "fouratefive",
@@ -9784,7 +9996,13 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJ26W0I0OuEmsR6UC9y6mi4Wk"
+      "google_place_id": "ChIJ26W0I0OuEmsR6UC9y6mi4Wk",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/theaustralianhotel/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "theaustralianhotel",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/theaustralianhotel/reservations/create/search"
     },
     {
       "id": "paradiso-potts-point",
@@ -10014,7 +10232,13 @@
       "recent_review_summary": "Meat lovers celebrate the theatrical wood-fire grill, tender dry-aged cuts, and deeply flavored sides paired with a strong South American wine list.",
       "price": "$$$$",
       "city": "sydney",
-      "google_place_id": "ChIJ44HS0SGuEmsRInL2CuZrSjc"
+      "google_place_id": "ChIJ44HS0SGuEmsRInL2CuZrSjc",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "porteno",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/porteno/reservations/create/search"
     },
     {
       "id": "6head",
@@ -10076,7 +10300,13 @@
       "recent_review_summary": "Diners rave about the sweeping harbour views, generous shareable steaks like the tomahawk, and attentive celebration-worthy service.",
       "price": "$$$$",
       "city": "sydney",
-      "google_place_id": "ChIJB7lkaV2uEmsRoPnko9dUzYw"
+      "google_place_id": "ChIJB7lkaV2uEmsRoPnko9dUzYw",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/6headtherocks/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "6headtherocks",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/6headtherocks/reservations/create/search"
     },
     {
       "id": "harrys-cafe-de-wheels",
@@ -10318,7 +10548,14 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJl4B5MI-vEmsRUWybVAcIj08"
+      "google_place_id": "ChIJl4B5MI-vEmsRUWybVAcIj08",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=301373&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "301373",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=301373&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "301373"
     },
     {
       "id": "kaska-darlinghurst",
@@ -10415,7 +10652,14 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJK30OsXOuEmsRUFqrA4_uz5M"
+      "google_place_id": "ChIJK30OsXOuEmsRUFqrA4_uz5M",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=25799&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "25799",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=25799&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "25799"
     },
     {
       "id": "the-apollo",
@@ -10464,7 +10708,14 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJRdF6BXOuEmsRoh8iEUNUc8g"
+      "google_place_id": "ChIJRdF6BXOuEmsRoh8iEUNUc8g",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=44477&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "44477",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=44477&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "44477"
     },
     {
       "id": "funkis-koket",
@@ -10776,7 +11027,14 @@
       "recent_review_summary": "Diners widely celebrate Josh Niland's flagship as one of Australia's most original fine-dining rooms, praising its flawless seafood aging and deeply knowledgeable staff.",
       "price": "$$$$",
       "city": "sydney",
-      "google_place_id": "ChIJ9-UbWgauEmsRa9hUtKIjdN4"
+      "google_place_id": "ChIJ9-UbWgauEmsRa9hUtKIjdN4",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=60911&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "60911",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=60911&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "60911"
     },
     {
       "id": "soulmate-coffee",
@@ -10988,7 +11246,13 @@
         "tiktok_search": "https://www.tiktok.com/search?q=Baba%27s%20Place%20Marrickville%20Sydney"
       },
       "city": "sydney",
-      "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE"
+      "google_place_id": "ChIJRWOVfL6xEmsRCvQsfA4UpYE",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_id": "4077ded4-baa2-4fbc-98a7-761464354110:5866",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=4077ded4-baa2-4fbc-98a7-761464354110&venueid=5866&theme=light&accent=hex,141b17",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=4077ded4-baa2-4fbc-98a7-761464354110&venueid=5866&theme=light&accent=hex,141b17"
     },
     {
       "id": "the-grounds-of-alexandria",
@@ -11037,7 +11301,14 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJKZTLtraxEmsRLrWpRGJJ8sw"
+      "google_place_id": "ChIJKZTLtraxEmsRLrWpRGJJ8sw",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=44429&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "44429",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=44429&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "44429"
     },
     {
       "id": "superfreak",
@@ -11473,7 +11744,10 @@
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJG0jQ_ZitEmsRd8WUXZOwdZo"
+      "google_place_id": "ChIJG0jQ_ZitEmsRd8WUXZOwdZo",
+      "booking_mode": "external",
+      "booking_provider": "The Shop & Wine Bar",
+      "booking_url": "https://theshopandwinebar.com/"
     },
     {
       "id": "my-flower-man",
@@ -11582,7 +11856,14 @@
       "recent_review_summary": "Reviewers unanimously call the Bondi Beach balcony view world-class for sunset beers, treating the casual club bistro meals as a solid bonus to the million-dollar outlook.",
       "price": "$$",
       "city": "sydney",
-      "google_place_id": "ChIJLxrILwqtEmsRJATamQhhzFM"
+      "google_place_id": "ChIJLxrILwqtEmsRJATamQhhzFM",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=133316&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "133316",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=133316&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "133316"
     },
     {
       "id": "little-l-s",
@@ -11824,10 +12105,11 @@
         ],
         "badge": "First Table · 50% Off Food",
         "detail": "Verified First Table Haymarket partner for early-evening Italian plates.",
-        "url": "https://www.firsttable.com.au/sydney/haymarket"
+        "url": "https://www.firsttable.com.au/sydney/city-centre/haymarket/bar-morris",
+        "platform_urls": {
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/haymarket/bar-morris"
+        }
       },
-      "booking_url": "https://www.firsttable.com.au/sydney/haymarket",
-      "booking_provider": "First Table",
       "rank": null,
       "tier": "single",
       "citations": 0,
@@ -11849,7 +12131,13 @@
         "Bar Morris"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJpXLfxnuvEmsRNJqA_Uh-QU0"
+      "google_place_id": "ChIJpXLfxnuvEmsRNJqA_Uh-QU0",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/barmorris/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "barmorris",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/barmorris/reservations/create/search"
     },
     {
       "id": "bellucci-cucina",
@@ -11884,10 +12172,11 @@
         ],
         "badge": "EatClub Partner",
         "detail": "Active EatClub Sydney CBD Italian partner with percentage-off table windows.",
-        "url": "https://eatclub.com.au/sydney/cbd"
+        "url": "https://eatclub.com.au/venue/bellucci-cucina",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venue/bellucci-cucina"
+        }
       },
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
-      "booking_provider": "EatClub",
       "rank": null,
       "tier": "single",
       "citations": 0,
@@ -11909,7 +12198,11 @@
         "Bellucci Cucina"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJ4XKL1fqvEmsRl7vvvtrvEko"
+      "google_place_id": "ChIJ4XKL1fqvEmsRl7vvvtrvEko",
+      "booking_mode": "external",
+      "booking_provider": "EatClub / Phone",
+      "booking_url": "https://eatclub.com.au/venue/bellucci-cucina",
+      "booking_note": "Direct phone reservations: (02) 9252 5325 · EatClub deals available."
     },
     {
       "id": "tiva-sydney",
@@ -11944,10 +12237,12 @@
         ],
         "badge": "EatClub Partner",
         "detail": "Featured on EatClub Sydney CBD for dynamic off-peak dining offers.",
-        "url": "https://eatclub.com.au/sydney/cbd"
+        "url": "https://eatclub.com.au/venue/tiva",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venue/tiva",
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/tiva"
+        }
       },
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
-      "booking_provider": "EatClub",
       "rank": null,
       "tier": "single",
       "citations": 0,
@@ -11969,7 +12264,10 @@
         "Tiva"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJP7rHeLCvEmsR8lGwkIutm94"
+      "google_place_id": "ChIJP7rHeLCvEmsR8lGwkIutm94",
+      "booking_mode": "external",
+      "booking_provider": "Tiva Sydney",
+      "booking_url": "https://tiva.sydney/"
     },
     {
       "id": "sydney-common",
@@ -12004,10 +12302,11 @@
         ],
         "badge": "EatClub Partner",
         "detail": "Featured on EatClub Sydney CBD for off-peak wood-fired dining discounts.",
-        "url": "https://eatclub.com.au/sydney/cbd"
+        "url": "https://eatclub.com.au/venue/sydney-common",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venue/sydney-common"
+        }
       },
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
-      "booking_provider": "EatClub",
       "rank": null,
       "tier": "single",
       "citations": 0,
@@ -12029,7 +12328,13 @@
         "Sydney Common"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJc0mMtOavEmsRDppT8X7Muus"
+      "google_place_id": "ChIJc0mMtOavEmsRDppT8X7Muus",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/sydneycommon/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "sydneycommon",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/sydneycommon/reservations/create/search"
     },
     {
       "id": "nel-restaurant",
@@ -12084,12 +12389,18 @@
         ],
         "badge": "First Table · 50% Off Food",
         "detail": "Verified on First Table Sydney for early-bird degustation tables.",
-        "url": "https://www.firsttable.com.au/sydney"
+        "url": "https://www.firsttable.com.au/sydney/city-centre/surry-hills/nel-restaurant",
+        "platform_urls": {
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/surry-hills/nel-restaurant"
+        }
       },
-      "booking_provider": "NEL Reservations",
-      "booking_url": "https://nelrestaurant.com.au/",
       "city": "sydney",
-      "google_place_id": "ChIJHeRDsiKuEmsR5U0gev95ogM"
+      "google_place_id": "ChIJHeRDsiKuEmsR5U0gev95ogM",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=d0518987-125b-469a-8c07-7d848ff75753&venueid=1215&theme=light",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=d0518987-125b-469a-8c07-7d848ff75753&venueid=1215&theme=light"
     },
     {
       "id": "bottega-coco",
@@ -12150,12 +12461,18 @@
         ],
         "badge": "First Table · 50% Off Food",
         "detail": "Verified on First Table Sydney (50% off food bill on early/late sittings).",
-        "url": "https://www.firsttable.com.au/sydney"
+        "url": "https://www.firsttable.com.au/sydney/city-centre/barangaroo/bottega-coco",
+        "platform_urls": {
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/barangaroo/bottega-coco"
+        }
       },
-      "booking_provider": "Bottega Coco",
-      "booking_url": "https://www.bottegacoco.com.au/",
       "city": "sydney",
-      "google_place_id": "ChIJp88FJO6vEmsRX-VRYCqW_Hc"
+      "google_place_id": "ChIJp88FJO6vEmsRX-VRYCqW_Hc",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=dd9d57a5-562b-4147-bf76-5c50ac309d37&venueid=10180&theme=light",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=dd9d57a5-562b-4147-bf76-5c50ac309d37&venueid=10180&theme=light"
     },
     {
       "id": "balcon-by-tapavino",
@@ -12190,10 +12507,11 @@
         ],
         "badge": "EatClub · Up to 40% Off",
         "detail": "Active EatClub Sydney CBD partner with dynamic off-peak percentage-off offers.",
-        "url": "https://eatclub.com.au/sydney/cbd"
+        "url": "https://eatclub.com.au/venue/balcon-by-tapavino",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venue/balcon-by-tapavino"
+        }
       },
-      "booking_url": "https://eatclub.com.au/sydney/cbd",
-      "booking_provider": "EatClub",
       "rank": null,
       "tier": "single",
       "citations": 0,
@@ -12215,7 +12533,14 @@
         "Balcon by Tapavino"
       ],
       "city": "sydney",
-      "google_place_id": "ChIJTxj0dGquEmsR-6tLuaGJl_M"
+      "google_place_id": "ChIJTxj0dGquEmsR-6tLuaGJl_M",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=58640&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "58640",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=58640&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "58640"
     },
     {
       "id": "lotus-barangaroo",
@@ -12277,12 +12602,20 @@
         ],
         "badge": "First Table 50% + EatClub",
         "detail": "Verified on First Table Sydney (50% off food bill on early-bird sittings for 2-4 diners).",
-        "url": "https://www.firsttable.com.au/sydney/barangaroo"
+        "url": "https://www.firsttable.com.au/sydney/city-centre/barangaroo/lotus-barangaroo",
+        "platform_urls": {
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/barangaroo/lotus-barangaroo",
+          "eatclub": "https://eatclub.com.au/venue/lotus-barangaroo"
+        }
       },
-      "booking_provider": "Lotus / First Table",
-      "booking_url": "https://www.lotusdininggroup.com/restaurant/lotus-barangaroo/",
       "city": "sydney",
-      "google_place_id": "ChIJO4UQB0euEmsR7L0csGtJH_E"
+      "google_place_id": "ChIJO4UQB0euEmsR7L0csGtJH_E",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/lotusbarangaroo/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "lotusbarangaroo",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/lotusbarangaroo/reservations/create/search"
     },
     {
       "id": "brasserie-1930",
@@ -12344,12 +12677,20 @@
         ],
         "badge": "First Table + EatClub",
         "detail": "Verified on First Table Sydney (50% off early sittings) and EatClub CBD.",
-        "url": "https://www.firsttable.com.au/sydney"
+        "url": "https://www.firsttable.com.au/sydney/city-centre/sydney-city-centre/brasserie-1930",
+        "platform_urls": {
+          "first_table": "https://www.firsttable.com.au/sydney/city-centre/sydney-city-centre/brasserie-1930",
+          "eatclub": "https://eatclub.com.au/venue/brasserie-1930"
+        }
       },
-      "booking_provider": "Capella / SevenRooms",
-      "booking_url": "https://capellahotels.com/en/capella-sydney/dining/brasserie-1930",
       "city": "sydney",
-      "google_place_id": "ChIJNRzIbxOvEmsRdH9TPRyAt5w"
+      "google_place_id": "ChIJNRzIbxOvEmsRdH9TPRyAt5w",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "brasserie1930",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/brasserie1930/reservations/create/search"
     },
     {
       "id": "bills-surry-hills",
@@ -12410,12 +12751,20 @@
         ],
         "badge": "EatClub Partner",
         "detail": "Listed on EatClub Sydney Surry Hills for dynamic off-peak percentage-off offers.",
-        "url": "https://eatclub.com.au/sydney"
+        "url": "https://eatclub.com.au/venue/bills-surry-hills",
+        "platform_urls": {
+          "eatclub": "https://eatclub.com.au/venue/bills-surry-hills"
+        }
       },
-      "booking_provider": "bills Reservations",
-      "booking_url": "https://www.bills.com.au/sydney/surry-hills",
       "city": "sydney",
-      "google_place_id": "ChIJfVRIFhmuEmsRPIxaZiroMMg"
+      "google_place_id": "ChIJfVRIFhmuEmsRPIxaZiroMMg",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/billssurryhills/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "billssurryhills",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/billssurryhills/reservations/create/search",
+      "booking_note": "Dinner reservations from 5:00 PM; breakfast & lunch are walk-in."
     },
     {
       "id": "lode-pies-pastries",

@@ -1,4 +1,5 @@
 import type {
+  SavedBookingItem,
   TriedEntry,
   Venue,
   VenueIntentItem,
@@ -11,12 +12,14 @@ export const GPS_STALE_RETURN_MS = 15 * 60 * 1000;
 export const INTENT_FOLLOWUP_MIN_MS = 45 * 60 * 1000;
 export const INTENT_FOLLOWUP_MAX_MS = 48 * 60 * 60 * 1000;
 export const CHECKIN_FOLLOWUP_MIN_MS = 15 * 60 * 1000;
+export const BOOKING_MEAL_DURATION_MS = 90 * 60 * 1000;
 export const SNOOZE_DURATION_MS = 60 * 60 * 1000;
 
 export type VisitPromptTrigger =
   | "gps_departed"
   | "post_checkin"
   | "post_intent"
+  | "post_booking"
   | "manual_test";
 
 export interface ActiveDwellSession {
@@ -30,6 +33,7 @@ export interface PendingReviewPrompt {
   venueId: string;
   trigger: VisitPromptTrigger;
   intentType?: VenueIntentType;
+  bookingDateTimeLocal?: string;
   detectedAt: number;
   dwellDurationMs?: number;
   notifiedAt?: number;
@@ -79,12 +83,72 @@ export function isVenueReviewed(entry?: TriedEntry): boolean {
   );
 }
 
+export function parseBookingDateTimeLocalMs(
+  dateTimeLocal: string,
+  city: string = "sydney"
+): number | null {
+  const cleaned = String(dateTimeLocal || "").trim();
+  const match = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const probe = new Date(utcGuess);
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
+  }
+
+  const timeZone =
+    city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date(utcGuess));
+    const getNum = (t: string) =>
+      Number(parts.find((p) => p.type === t)?.value ?? NaN);
+    const tzWallUtc = Date.UTC(
+      getNum("year"),
+      getNum("month") - 1,
+      getNum("day"),
+      getNum("hour"),
+      getNum("minute"),
+      getNum("second")
+    );
+    if (Number.isFinite(tzWallUtc)) {
+      const offsetMs = tzWallUtc - utcGuess;
+      return utcGuess - offsetMs;
+    }
+  } catch {
+    // Fallback to AEDT (+11:00)
+  }
+  return utcGuess - 11 * 3_600_000;
+}
+
 export function reconcileVisitPrompts(
   store: VisitPromptStore,
   input: {
     venues: Venue[];
     triedMap: Record<string, TriedEntry>;
     intents: VenueIntentItem[];
+    bookings?: Array<Pick<SavedBookingItem, "venueId" | "dateTimeLocal" | "city">>;
     radarCoords?: { lat: number; lng: number; accuracy: number | null } | null;
     radarMatch?: {
       venue: Venue;
@@ -216,6 +280,29 @@ export function reconcileVisitPrompts(
         venueId: intent.venueId,
         trigger: "post_intent",
         intentType: intent.intentType,
+        detectedAt: nowMs
+      });
+    }
+  }
+
+  // 5. Post-booking follow-up (after 90m reservation window ends, up to 48h later)
+  for (const booking of input.bookings ?? []) {
+    if (!booking?.venueId || !booking?.dateTimeLocal) continue;
+    if (isVenueReviewed(input.triedMap[booking.venueId])) continue;
+    const startMs = parseBookingDateTimeLocalMs(
+      booking.dateTimeLocal,
+      booking.city
+    );
+    if (startMs === null) continue;
+    const elapsedSinceMealEnd = nowMs - (startMs + BOOKING_MEAL_DURATION_MS);
+    if (
+      elapsedSinceMealEnd >= 0 &&
+      elapsedSinceMealEnd <= INTENT_FOLLOWUP_MAX_MS
+    ) {
+      maybeEnqueue({
+        venueId: booking.venueId,
+        trigger: "post_booking",
+        bookingDateTimeLocal: booking.dateTimeLocal,
         detectedAt: nowMs
       });
     }

@@ -2,7 +2,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
+  BookingTimeSlot,
   LiveWaitSummary,
+  SavedBookingItem,
   TriedEntry,
   UserListItem,
   UserVenueReview,
@@ -21,6 +23,11 @@ import type {
 } from "@/lib/types";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
+import {
+  downloadBookingIcs,
+  normalizeBookingDateTime,
+  resolveVenueBooking
+} from "@/lib/bookings";
 import { computeBench } from "@/lib/bench";
 import {
   buildSharedMealUrl,
@@ -31,6 +38,7 @@ import {
   sanitizeDishesClient
 } from "@/lib/visits";
 import { checkCalendarConflict, type CalendarBusyEvent } from "@/lib/ics";
+import { blurActiveElement } from "@/lib/modal-lock";
 import {
   formatHourFloat,
   getCityClock,
@@ -58,6 +66,7 @@ import {
   StarIcon
 } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
+import { ModalShell } from "./ModalShell";
 
 const BUSY_HOURS_LABELS = [
   "6a", "7a", "8a", "9a", "10a", "11a", "12p", "1p", "2p",
@@ -134,6 +143,12 @@ interface VenueSheetProps {
   ) => void;
   onTrackIntegrationClick?: (provider: string, venue: Venue) => void;
   onHostMeetupAtVenue: (venue: Venue) => void;
+  savedBookings?: SavedBookingItem[];
+  onOpenBookingModal?: (
+    venue: Venue,
+    opts?: { dateTimeLocal?: string; guests?: number }
+  ) => void;
+  onSaveBooking?: (item: SavedBookingItem) => void;
 }
 
 export function VenueSheet({
@@ -167,7 +182,10 @@ export function VenueSheet({
   onFilterByCreator,
   onAttachMedia,
   onTrackIntegrationClick,
-  onHostMeetupAtVenue
+  onHostMeetupAtVenue,
+  savedBookings = [],
+  onOpenBookingModal,
+  onSaveBooking
 }: VenueSheetProps) {
   const [socialUrl, setSocialUrl] = useState("");
   const [embedding, setEmbedding] = useState(false);
@@ -181,6 +199,8 @@ export function VenueSheet({
   const [embedMessage, setEmbedMessage] = useState<string | null>(null);
   const [bookDateTime, setBookDateTime] = useState("2026-12-08T19:00");
   const [bookGuests, setBookGuests] = useState(2);
+  const [srSlots, setSrSlots] = useState<BookingTimeSlot[]>([]);
+  const [srSlotsLoading, setSrSlotsLoading] = useState(false);
   const [triedRating, setTriedRating] = useState(triedEntry?.rating ?? 5);
   const [triedNote, setTriedNote] = useState(triedEntry?.note ?? "");
   const [wouldReturn, setWouldReturn] = useState<WouldReturnChoice | undefined>(
@@ -309,6 +329,7 @@ export function VenueSheet({
         if (lightboxPhoto) {
           setLightboxPhoto(null);
         } else {
+          blurActiveElement();
           onClose();
         }
       }
@@ -409,6 +430,48 @@ export function VenueSheet({
       cancelled = true;
     };
   }, [venue?.id, venue?.tier, bookDateTime, bookGuests]);
+
+  useEffect(() => {
+    if (
+      !venue ||
+      venue.tier === "hq" ||
+      venue.tier === "precinct" ||
+      venue.business_status === "CLOSED_PERMANENTLY" ||
+      venue.booking_mode !== "embedded" ||
+      venue.booking_embed_type !== "sevenrooms"
+    ) {
+      setSrSlots([]);
+      setSrSlotsLoading(false);
+      return;
+    }
+    const { date, time } = normalizeBookingDateTime(bookDateTime);
+    const ctrl = new AbortController();
+    setSrSlots([]);
+    setSrSlotsLoading(true);
+    fetch(
+      `/api/booking-slots?venueId=${encodeURIComponent(venue.id)}&date=${encodeURIComponent(date)}&time=${encodeURIComponent(time)}&guests=${bookGuests}`,
+      { signal: ctrl.signal }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { venueId?: string; slots?: BookingTimeSlot[] } | null) => {
+        if (!ctrl.signal.aborted && d && d.venueId === venue.id) {
+          setSrSlots(Array.isArray(d.slots) ? d.slots : []);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!ctrl.signal.aborted) setSrSlotsLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [
+    venue?.id,
+    venue?.tier,
+    venue?.business_status,
+    venue?.booking_mode,
+    venue?.booking_embed_type,
+    bookDateTime,
+    bookGuests
+  ]);
 
   if (!venue) return null;
 
@@ -781,15 +844,21 @@ export function VenueSheet({
     dateTimeLocal: bookDateTime,
     covers: bookGuests
   });
+  const resolvedBooking = resolveVenueBooking(venue, {
+    dateTimeLocal: bookDateTime,
+    guests: bookGuests
+  });
+  const normalizedDt = normalizeBookingDateTime(bookDateTime);
+  const currentBookingId = `${venue.id}::${normalizedDt.iso}::${bookGuests}`;
+  const isCurrentBookingSaved = savedBookings.some(
+    (b) => b.id === currentBookingId
+  );
   const hasDedicatedBooking = Boolean(
-    isSafeHttpUrl(venue.booking_url) && venue.booking_url
+    isSafeHttpUrl(resolvedBooking.externalUrl) && resolvedBooking.externalUrl
   );
   const directBookUrl =
     sevenRoomsBookingUrl ||
-    (hasDedicatedBooking ? venue.booking_url! : openTableBookingUrl);
-  const directBookLabel = venue.booking_provider
-    ? `Reserve on ${venue.booking_provider}`
-    : "Reserve on OpenTable AU";
+    (hasDedicatedBooking ? resolvedBooking.externalUrl! : openTableBookingUrl);
 
   const yelpInfo = liveIntegrations?.yelp || venue.integrations?.yelp;
   const zomatoInfo = liveIntegrations?.zomato || venue.integrations?.zomato;
@@ -967,84 +1036,91 @@ export function VenueSheet({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-ink/45 backdrop-blur-[3px]"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={venue.name}
-    >
-      <div
-        ref={sheetRef}
-        className="relative w-full max-h-[92%] sm:max-h-full sm:h-full sm:max-w-xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-mist shadow-float border-t sm:border-t-0 sm:border-l border-line flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+    <>
+      <ModalShell
+        open
+        onClose={onClose}
+        ariaLabel={venue.name}
+        layer="sheet"
+        placement="drawer-right"
+        backdropClassName="bg-ink/45 sm:backdrop-blur-[3px]"
+        closeOnEscape={false}
       >
-        {/* Mobile rubber-band drag handle */}
-        <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          className="sm:hidden pt-2.5 pb-1 flex justify-center bg-mist/95 touch-none cursor-grab"
-        >
-          <div className="h-1 w-10 rounded-full bg-line-strong" />
-        </div>
+        {({ maxCardHeight, handleClose }) => (
+          <div
+            ref={sheetRef}
+            data-modal-scroll="true"
+            style={
+              maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
+            }
+            className="relative z-10 w-full max-h-[92dvh] sm:max-h-full sm:h-full sm:max-w-xl overflow-y-auto overscroll-contain touch-pan-y rounded-t-3xl sm:rounded-none bg-mist shadow-float border-t sm:border-t-0 sm:border-l border-line flex flex-col [-webkit-overflow-scrolling:touch]"
+          >
+            {/* Mobile rubber-band drag handle */}
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              className="sm:hidden pt-2.5 pb-1 flex justify-center bg-mist/95 touch-none cursor-grab"
+            >
+              <div className="h-1 w-10 rounded-full bg-line-strong" />
+            </div>
 
-        {/* Sticky Top Header */}
-        <div
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-mist/92 backdrop-blur-md px-4 sm:px-5 py-3"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <CuisineIcon
-              cuisine={venue.cuisine}
-              className="w-4 h-4 text-accent shrink-0"
-            />
-            <span className="truncate text-xs font-semibold text-muted">
-              {venue.cuisine} · {venue.neighborhood}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={xShareUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Share on X"
-              className="btn-press inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+            {/* Sticky Top Header */}
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-mist/92 backdrop-blur-md px-4 sm:px-5 py-3"
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-3.5 h-3.5"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-              </svg>
-              <span className="hidden sm:inline">Post</span>
-            </a>
-            <button
-              type="button"
-              onClick={() => onToggleSave(venue.id)}
-              className={`btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
-                saved
-                  ? "bg-accent text-white border-accent"
-                  : "bg-surface text-ink border-line hover:border-ink"
-              }`}
-            >
-              <HeartIcon filled={saved} className="w-3.5 h-3.5" />
-              {saved ? "Saved" : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink"
-              aria-label="Close venue details"
-            >
-              ×
-            </button>
-          </div>
-        </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <CuisineIcon
+                  cuisine={venue.cuisine}
+                  className="w-4 h-4 text-accent shrink-0"
+                />
+                <span className="truncate text-xs font-semibold text-muted">
+                  {venue.cuisine} · {venue.neighborhood}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={xShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Share on X"
+                  className="btn-press inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-3.5 h-3.5"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                  <span className="hidden sm:inline">Post</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onToggleSave(venue.id)}
+                  className={`btn-press hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+                    saved
+                      ? "bg-accent text-white border-accent"
+                      : "bg-surface text-ink border-line hover:border-ink"
+                  }`}
+                >
+                  <HeartIcon filled={saved} className="w-3.5 h-3.5" />
+                  {saved ? "Saved" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="inline-flex h-10 w-10 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink"
+                  aria-label="Close venue details"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
 
         <div className="p-4 sm:p-5 pb-24 sm:pb-8 space-y-3.5 flex-1">
           {/* Open / Closed Verification Banner */}
@@ -1351,54 +1427,222 @@ export function VenueSheet({
                 </button>
               )}
 
-              <a
-                href={directBookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  onRecordIntent?.(venue.id, "booking");
-                  onTrackIntegrationClick?.("booking", venue);
-                }}
-                className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover"
-              >
-                {directBookLabel} ({bookGuests})
-              </a>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-line text-[11px]">
-              <span className="font-mono text-[10px] font-bold uppercase text-muted mr-1">
-                Book via:
-              </span>
-              <a
-                href={openTableBookingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onTrackIntegrationClick?.("opentable", venue)}
-                className="btn-press rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 font-semibold text-accent-ink hover:border-accent"
-              >
-                OpenTable ({bookGuests}p)
-              </a>
-              <a
-                href={resyBookingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onTrackIntegrationClick?.("resy", venue)}
-                className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
-              >
-                Resy
-              </a>
-              {hasDedicatedBooking && (
-                <a
-                  href={sevenRoomsBookingUrl || venue.booking_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onTrackIntegrationClick?.("direct_booking", venue)}
-                  className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
-                >
-                  {venue.booking_provider || "Direct Booking"}
-                </a>
+              {resolvedBooking.isClosed ? (
+                <span className="rounded-full border border-closed-border bg-closed-soft px-3 py-1 text-[11px] font-bold text-closed-ink">
+                  {resolvedBooking.note || "Permanently Closed"}
+                </span>
+              ) : resolvedBooking.mode === "embedded" &&
+                resolvedBooking.embedUrl ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRecordIntent?.(venue.id, "booking");
+                      onTrackIntegrationClick?.("booking_in_app", venue);
+                      onOpenBookingModal?.(venue, {
+                        dateTimeLocal: normalizedDt.iso,
+                        guests: bookGuests
+                      });
+                    }}
+                    className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover"
+                  >
+                    Book on wheresgood.food ({bookGuests})
+                  </button>
+                  {resolvedBooking.externalUrl && (
+                    <a
+                      href={resolvedBooking.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        onRecordIntent?.(venue.id, "booking");
+                        onTrackIntegrationClick?.("booking", venue);
+                      }}
+                      className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                    >
+                      Open {resolvedBooking.provider || "Booking"} ↗
+                    </a>
+                  )}
+                  {onSaveBooking && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSaveBooking({
+                          id: currentBookingId,
+                          venueId: venue.id,
+                          venueName: venue.name,
+                          city: venueCity,
+                          neighborhood: venue.neighborhood,
+                          dateTimeLocal: normalizedDt.iso,
+                          guests: bookGuests,
+                          provider: resolvedBooking.provider || "SevenRooms",
+                          bookingUrl:
+                            resolvedBooking.externalUrl || venue.urls.google_maps_exact,
+                          createdAt: Date.now()
+                        })
+                      }
+                      className={`btn-press rounded-xl border px-3 py-2 text-xs font-semibold ${
+                        isCurrentBookingSaved
+                          ? "bg-matcha text-white border-matcha"
+                          : "bg-matcha-soft text-matcha-ink border-matcha-border hover:bg-matcha hover:text-white"
+                      }`}
+                    >
+                      {isCurrentBookingSaved ? "✓ Saved" : "Save Booking"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadBookingIcs(venue, normalizedDt.iso, bookGuests)
+                    }
+                    className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    + .ics
+                  </button>
+                </div>
+              ) : resolvedBooking.mode === "external" &&
+                resolvedBooking.externalUrl ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <a
+                    href={resolvedBooking.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      onRecordIntent?.(venue.id, "booking");
+                      onTrackIntegrationClick?.("booking", venue);
+                    }}
+                    className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent-hover"
+                  >
+                    Reserve on {resolvedBooking.provider || "Venue Site"} (
+                    {bookGuests}) ↗
+                  </a>
+                  {onSaveBooking && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSaveBooking({
+                          id: currentBookingId,
+                          venueId: venue.id,
+                          venueName: venue.name,
+                          city: venueCity,
+                          neighborhood: venue.neighborhood,
+                          dateTimeLocal: normalizedDt.iso,
+                          guests: bookGuests,
+                          provider: resolvedBooking.provider || "Direct",
+                          bookingUrl: resolvedBooking.externalUrl!,
+                          createdAt: Date.now()
+                        })
+                      }
+                      className={`btn-press rounded-xl border px-3 py-2 text-xs font-semibold ${
+                        isCurrentBookingSaved
+                          ? "bg-matcha text-white border-matcha"
+                          : "bg-matcha-soft text-matcha-ink border-matcha-border hover:bg-matcha hover:text-white"
+                      }`}
+                    >
+                      {isCurrentBookingSaved ? "✓ Saved" : "Save Booking"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadBookingIcs(venue, normalizedDt.iso, bookGuests)
+                    }
+                    className="btn-press rounded-xl border border-line bg-subtle px-2.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    + .ics
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full border border-matcha-border bg-matcha-soft px-3 py-1 text-[11px] font-semibold text-matcha-ink">
+                    Walk-In Friendly
+                    {hoursMeta.quiet_window ? ` · ${hoursMeta.quiet_window}` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadBookingIcs(venue, normalizedDt.iso, bookGuests)
+                    }
+                    className="btn-press rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                  >
+                    Add Visit to Calendar (.ics)
+                  </button>
+                </div>
               )}
             </div>
+
+            {resolvedBooking.note && !resolvedBooking.isClosed && (
+              <div className="text-[11px] text-muted">{resolvedBooking.note}</div>
+            )}
+
+            {resolvedBooking.embedType === "sevenrooms" &&
+              (srSlotsLoading || srSlots.length > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-line text-[11px]">
+                  <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                    {srSlotsLoading
+                      ? "Checking SevenRooms slots..."
+                      : `Live SevenRooms slots (${bookGuests}p):`}
+                  </span>
+                  {srSlots.map((slot) => (
+                    <button
+                      key={slot.time24}
+                      type="button"
+                      onClick={() => {
+                        const slotIso = `${normalizedDt.date}T${slot.time24}`;
+                        setBookDateTime(slotIso);
+                        onRecordIntent?.(venue.id, "booking");
+                        onTrackIntegrationClick?.("sevenrooms_slot", venue);
+                        onOpenBookingModal?.(venue, {
+                          dateTimeLocal: slotIso,
+                          guests: bookGuests
+                        });
+                      }}
+                      title={slot.shift ? `${slot.shift} — book in-app` : "Book in-app"}
+                      className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 font-mono text-[10.5px] font-bold text-matcha-ink hover:bg-matcha hover:text-white"
+                    >
+                      {slot.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+            {resolvedBooking.mode !== "walk_in" && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-line text-[11px]">
+                <span className="font-mono text-[10px] font-bold uppercase text-muted mr-1">
+                  Also check:
+                </span>
+                <a
+                  href={openTableBookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("opentable", venue)}
+                  className="btn-press rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 font-semibold text-accent-ink hover:border-accent"
+                >
+                  OpenTable ({bookGuests}p)
+                </a>
+                <a
+                  href={resyBookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onTrackIntegrationClick?.("resy", venue)}
+                  className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
+                >
+                  Resy
+                </a>
+                {hasDedicatedBooking && resolvedBooking.externalUrl && (
+                  <a
+                    href={directBookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      onTrackIntegrationClick?.("direct_booking", venue)
+                    }
+                    className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 font-semibold text-ink hover:border-ink"
+                  >
+                    {resolvedBooking.provider || "Direct Booking"}
+                  </a>
+                )}
+              </div>
+            )}
 
             {otInfo?.availableSlots && otInfo.availableSlots.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
@@ -2759,7 +3003,7 @@ export function VenueSheet({
                   const res = getDealReferralUrl(
                     platform,
                     venue.name,
-                    venue.deal?.url,
+                    venue.deal?.platform_urls?.[platform] || venue.deal?.url,
                     platform === "first_table"
                       ? referralOverrides.ft
                       : referralOverrides.ec,
@@ -3294,43 +3538,45 @@ export function VenueSheet({
             {saved ? "Saved" : "Save Spot"}
           </button>
         </div>
-      </div>
-
-      {lightboxPhoto && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/85 p-4 backdrop-blur-sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            setLightboxPhoto(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Enlarged venue photo"
-        >
-          <div
-            className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-surface border border-line shadow-float"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxPhoto(null)}
-              aria-label="Close photo preview"
-              className="absolute right-3 top-3 z-10 h-9 w-9 rounded-full bg-ink/80 text-white font-bold flex items-center justify-center hover:bg-ink"
-            >
-              ×
-            </button>
-            <img
-              src={lightboxPhoto.url}
-              alt={lightboxPhoto.caption}
-              referrerPolicy="no-referrer"
-              className="max-h-[75vh] w-full object-contain bg-ink"
-            />
-            <div className="px-4 py-2.5 text-xs text-ink bg-surface border-t border-line">
-              {lightboxPhoto.caption}
-            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </ModalShell>
+
+      <ModalShell
+        open={Boolean(lightboxPhoto)}
+        onClose={() => setLightboxPhoto(null)}
+        ariaLabel="Enlarged venue photo"
+        backdropAriaLabel="Close photo preview"
+        layer="lightbox"
+        placement="center"
+        backdropClassName="bg-ink/85 sm:backdrop-blur-sm"
+        closeOnEscape={false}
+        adjustForKeyboard={false}
+      >
+        {({ handleClose }) =>
+          lightboxPhoto ? (
+            <div className="anim-modal-fade relative z-10 max-w-2xl w-full rounded-2xl overflow-hidden bg-surface border border-line shadow-float">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close photo preview"
+                className="absolute right-3 top-3 z-10 h-10 w-10 cursor-pointer touch-manipulation rounded-full bg-ink/80 text-white font-bold flex items-center justify-center hover:bg-ink"
+              >
+                ×
+              </button>
+              <img
+                src={lightboxPhoto.url}
+                alt={lightboxPhoto.caption}
+                referrerPolicy="no-referrer"
+                className="max-h-[75dvh] w-full object-contain bg-ink"
+              />
+              <div className="px-4 py-2.5 text-xs text-ink bg-surface border-t border-line">
+                {lightboxPhoto.caption}
+              </div>
+            </div>
+          ) : null
+        }
+      </ModalShell>
+    </>
   );
 }

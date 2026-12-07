@@ -427,3 +427,112 @@ test("cli: Stage 2 lists, list detail & itinerary commands forward flags and str
   assert.equal(itinUrl.searchParams.get("maxStops"), "4");
   assert.equal(JSON.parse(itinIo.getOut()).meta.daysCount, 1);
 });
+
+test("cli: booking metadata flags (--bookable, --in-app-bookable) and slots subcommand", async () => {
+  const requested = [];
+  const mockFetch = async (url) => {
+    requested.push(url);
+    const u = new URL(url);
+    if (u.pathname === "/api/v1/booking-slots" && u.searchParams.has("venueId")) {
+      return jsonResponse({
+        venue: {
+          id: "bistecca",
+          name: "Bistecca",
+          url: "https://wheresgood.food/?venue=bistecca"
+        },
+        booking: {
+          venueId: "bistecca",
+          venueName: "Bistecca",
+          bookingMode: "embedded",
+          bookingProvider: "SevenRooms",
+          bookingUrl: "https://www.sevenrooms.com/explore/bistecca/reservations/create/search",
+          liveSlotsSupported: true,
+          date: "2026-12-08",
+          time: "19:00",
+          guests: 4,
+          slots: [
+            { time24: "18:30", label: "6:30 PM" },
+            { time24: "19:30", label: "7:30 PM" }
+          ]
+        }
+      });
+    }
+    if (u.pathname === "/api/v1/booking-slots") {
+      return jsonResponse({
+        meta: {
+          city: "melbourne",
+          date: "2026-12-08",
+          time: "19:00",
+          guests: 2,
+          checkedCount: 15,
+          availableCount: 1
+        },
+        venues: [
+          {
+            id: "embla",
+            name: "Embla",
+            cuisine: "Australian Modern",
+            neighborhood: "Melbourne CBD",
+            url: "https://wheresgood.food/?venue=embla",
+            slots: [{ time24: "19:00", label: "7:00 PM" }]
+          }
+        ]
+      });
+    }
+    return jsonResponse({
+      meta: { sydneyTime: "7:00 PM Sydney", origin: { label: "ICC Sydney" }, returned: 1, total: 1 },
+      venues: [
+        {
+          id: "xopp-darling-square",
+          name: "XOPP",
+          cuisine: "Chinese & Cantonese",
+          neighborhood: "Darling Square",
+          benchScore: 86,
+          benchGrade: "S",
+          walkMin: 5,
+          distanceKm: 0.4,
+          openLabel: "Open",
+          tips: "Pipis in XO sauce",
+          url: "https://wheresgood.food/?venue=xopp-darling-square"
+        }
+      ]
+    });
+  };
+
+  const searchIo = makeIo(mockFetch, { isTTY: false });
+  assert.equal(
+    await runCli(
+      ["search", "--bookable", "--in-app-bookable", "--json"],
+      searchIo
+    ),
+    0
+  );
+  const searchUrl = new URL(requested[0]);
+  assert.equal(searchUrl.searchParams.get("bookable"), "true");
+  assert.equal(searchUrl.searchParams.get("inAppBookable"), "true");
+
+  const slotsSingleIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(
+    await runCli(
+      ["slots", "bistecca", "--date", "2026-12-08", "--time", "19:00", "--guests", "4"],
+      slotsSingleIo
+    ),
+    0
+  );
+  const singleUrl = new URL(requested[1]);
+  assert.equal(singleUrl.pathname, "/api/v1/booking-slots");
+  assert.equal(singleUrl.searchParams.get("venueId"), "bistecca");
+  assert.equal(singleUrl.searchParams.get("guests"), "4");
+  assert.match(slotsSingleIo.getOut(), /Available slots: 6:30 PM, 7:30 PM/);
+
+  const slotsBatchIo = makeIo(mockFetch, { isTTY: true });
+  assert.equal(
+    await runCli(["slots", "--tonight", "--city", "melbourne"], slotsBatchIo),
+    0
+  );
+  const batchUrl = new URL(requested[2]);
+  assert.equal(batchUrl.searchParams.get("tonight"), "true");
+  assert.equal(batchUrl.searchParams.get("city"), "melbourne");
+  assert.match(slotsBatchIo.getOut(), /MELBOURNE Tables/);
+  assert.match(slotsBatchIo.getOut(), /Embla \(embla\)/);
+});

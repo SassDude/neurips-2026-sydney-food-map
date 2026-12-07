@@ -71,7 +71,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     defaultAddress: "Sydney NSW",
     defaultNeighborhood: "Sydney",
     firstTableBase: "https://www.firsttable.com.au/sydney",
-    eatClubBase: "https://eatclub.com.au/sydney",
+    eatClubBase: "https://eatclub.com.au/venues/sydney",
     tiktokCitySuffix: "sydney",
     igFallbackTag: "sydneyfood",
     areas: [
@@ -190,7 +190,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     defaultAddress: "Melbourne VIC",
     defaultNeighborhood: "Melbourne CBD",
     firstTableBase: "https://www.firsttable.com.au/melbourne",
-    eatClubBase: "https://eatclub.com.au/melbourne",
+    eatClubBase: "https://eatclub.com.au/venues/melbourne",
     tiktokCitySuffix: "melbourne",
     igFallbackTag: "melbournefood",
     areas: [

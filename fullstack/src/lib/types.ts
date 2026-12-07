@@ -17,6 +17,31 @@ export interface VenueDeal {
   badge: string;
   detail: string;
   url: string;
+  platform_urls?: Partial<Record<"eatclub" | "first_table", string>>;
+}
+
+export type BookingMode = "embedded" | "external" | "walk_in";
+
+export type BookingEmbedType = "sevenrooms" | "nowbookit" | "opentable";
+
+export interface BookingTimeSlot {
+  time24: string;
+  label: string;
+  shift?: string;
+}
+
+export interface SavedBookingItem {
+  id: string;
+  venueId: string;
+  venueName: string;
+  city: CitySlug;
+  neighborhood: string;
+  dateTimeLocal: string;
+  guests: number;
+  provider?: string;
+  bookingUrl?: string;
+  notes?: string;
+  createdAt: number;
 }
 
 export interface VenueTikTokVideo {
@@ -205,6 +230,11 @@ export interface Venue {
   dietary_tags: string[];
   booking_url?: string;
   booking_provider?: string;
+  booking_mode?: BookingMode;
+  booking_embed_type?: BookingEmbedType;
+  booking_embed_id?: string;
+  booking_embed_url?: string;
+  booking_note?: string;
   yelp_alias?: string;
   opentable_rid?: string;
   opentable_slug?: string;
@@ -696,6 +726,7 @@ export interface FilterState {
   minRecs: number;
   hot30dOnly: boolean;
   dealsOnly: boolean;
+  tablesTonightOnly: boolean;
   openOnly: boolean;
   openNowOnly: boolean;
   savedOnly: boolean;

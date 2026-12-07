@@ -696,6 +696,29 @@ export default defineSchema({
     .index("by_bucketKey", ["bucketKey"])
     .index("by_updatedAt", ["updatedAt"]),
 
+  // Saved reservations synced per signed-in user for cross-device access & push reminders
+  userBookings: defineTable({
+    userId: v.id("users"),
+    bookingKey: v.string(),
+    venueId: v.string(),
+    venueName: v.string(),
+    city: v.union(v.literal("sydney"), v.literal("melbourne")),
+    neighborhood: v.string(),
+    dateTimeLocal: v.string(),
+    startsAtMs: v.number(),
+    guests: v.number(),
+    provider: v.optional(v.string()),
+    bookingUrl: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    reminder2hSentAt: v.optional(v.number()),
+    reminder30mSentAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  })
+    .index("by_userId", ["userId"])
+    .index("by_user_key", ["userId", "bookingKey"])
+    .index("by_startsAtMs", ["startsAtMs"]),
+
   // Opt-in PWA Web Push subscriptions for lock-screen table reminders & chat alerts
   pushSubscriptions: defineTable({
     userId: v.id("users"),

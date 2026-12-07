@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import type { LiveWaitSummary, Venue, VenueReviewStats } from "@/lib/types";
+import type {
+  BookingTimeSlot,
+  LiveWaitSummary,
+  Venue,
+  VenueReviewStats
+} from "@/lib/types";
 import { getCityOpenStatus } from "@/lib/hours";
 import { computeBench } from "@/lib/bench";
 import { CameraIcon, CuisineIcon, HeartIcon, StarIcon } from "./CuisineIcon";
@@ -13,6 +18,7 @@ interface VenueCardProps {
   tried?: boolean;
   reviewStats?: VenueReviewStats;
   liveWaitBadge?: LiveWaitSummary;
+  tonightSlots?: BookingTimeSlot[];
   index?: number;
   matchPercent?: number;
   matchReason?: string;
@@ -30,6 +36,7 @@ export function VenueCard({
   tried = false,
   reviewStats,
   liveWaitBadge,
+  tonightSlots,
   index = 0,
   matchPercent,
   matchReason,
@@ -226,6 +233,11 @@ export function VenueCard({
               {videoCount} video{videoCount > 1 ? "s" : ""}
             </span>
           )}
+          {!isClosedPerm && venue.booking_mode === "embedded" && (
+            <span className="rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-semibold text-matcha-ink">
+              Book in-app
+            </span>
+          )}
           {venue.google_rating && (
             <span className="inline-flex items-center gap-1 rounded-md bg-honey-soft border border-honey-border px-1.5 py-0.5 font-bold text-honey-ink tabular">
               <StarIcon className="w-3 h-3 text-honey" />
@@ -307,6 +319,27 @@ export function VenueCard({
             </button>
           )}
         </div>
+
+        {!isClosedPerm && tonightSlots && tonightSlots.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px]">
+            <span className="font-mono font-bold uppercase text-matcha-ink">
+              Tonight:
+            </span>
+            {tonightSlots.slice(0, 3).map((slot) => (
+              <span
+                key={slot.time24}
+                className="rounded-md bg-matcha-soft border border-matcha-border px-1.5 py-0.5 font-mono font-semibold text-matcha-ink tabular"
+              >
+                {slot.label}
+              </span>
+            ))}
+            {tonightSlots.length > 3 && (
+              <span className="font-mono text-[10px] font-semibold text-muted">
+                +{tonightSlots.length - 3}
+              </span>
+            )}
+          </div>
+        )}
 
         {matchReason && (
           <p className="mt-1.5 truncate text-[11px] font-semibold text-matcha-ink">

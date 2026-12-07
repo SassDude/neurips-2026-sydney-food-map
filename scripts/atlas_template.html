@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com https://www.instagram.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.tiktok.com https://www.instagram.com https://www.sevenrooms.com https://bookings.nowbookit.com https://www.opentable.com.au; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#EFF3F0" />
   <title>wheresgood.food | Sydney · NeurIPS 2026 Live Food Atlas</title>
@@ -1391,6 +1391,8 @@
           </div>
         </form>
 
+        <div id="myBookingsCard" class="stack hidden"></div>
+
         <div id="meetupsList" class="stack"></div>
       </div>
 
@@ -1572,7 +1574,7 @@
         </form>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <a id="ftDealBtn" href="https://www.firsttable.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-matcha btn-rect">First Table Sydney</a>
-          <a id="ecDealBtn" href="https://eatclub.com.au/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-deal btn-rect">EatClub Sydney</a>
+          <a id="ecDealBtn" href="https://eatclub.com.au/venues/sydney" target="_blank" rel="noopener noreferrer" class="btn btn-deal btn-rect">EatClub Sydney</a>
         </div>
       </div>
       <div id="dealsGrid" class="grid-3"></div>
@@ -1863,6 +1865,51 @@
     </div>
   </div>
 
+  <!-- In-App Table Booking Modal -->
+  <div class="modal-wrap" id="bookingModal" role="dialog" aria-modal="true" aria-label="Book a table in app">
+    <div class="modal-box" style="max-width:740px;width:96vw;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:92vh;">
+      <div style="padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span id="bmProviderBadge" class="badge badge-matcha-soft">SevenRooms</span>
+            <span class="mono" style="font-size:10px;color:var(--muted);">IN-APP RESERVATION</span>
+          </div>
+          <h3 id="bmTitle" class="display" style="margin:3px 0 0;font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Book Table</h3>
+        </div>
+        <button type="button" id="closeBookingModal" class="btn" aria-label="Close booking modal">×</button>
+      </div>
+      <div style="padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface-subtle);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input id="bmDateTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" style="min-height:34px;font-size:12px;width:auto;" />
+          <select id="bmGuests" class="pop-select" style="min-height:34px;font-size:12px;width:auto;" aria-label="Party size">
+            <option value="1">1 guest</option>
+            <option value="2" selected>2 guests</option>
+            <option value="4">4 guests</option>
+            <option value="6">6 guests</option>
+            <option value="8">8 guests</option>
+          </select>
+        </div>
+        <div id="bmCalStatus" style="font-size:11px;color:var(--muted);"></div>
+      </div>
+      <div id="bmNoteBanner" class="hidden" style="padding:7px 16px;background:var(--honey-soft);border-bottom:1px solid var(--honey-border);font-size:11.5px;color:var(--honey-ink);"></div>
+      <div style="position:relative;flex:1 1 auto;min-height:460px;background:#fff;overflow:hidden;">
+        <div id="bmLoader" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--surface-subtle);font-size:12px;color:var(--muted);z-index:1;">
+          <strong>Loading live reservation calendar...</strong>
+          <span>If the venue widget does not appear below, use Open in new tab ↗.</span>
+        </div>
+        <iframe id="bmFrame" title="In-app booking widget" style="position:relative;z-index:2;width:100%;height:500px;border:0;display:block;background:transparent;" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+      <div style="padding:10px 16px;border-top:1px solid var(--line);background:var(--surface);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" id="bmSaveBtn" class="btn btn-matcha btn-rect" style="min-height:34px;font-size:12px;">+ Save to My Bookings</button>
+          <button type="button" id="bmShareGroupBtn" class="btn btn-rect" style="min-height:34px;font-size:12px;">Share as Group Table</button>
+          <button type="button" id="bmIcsBtn" class="btn btn-rect" style="min-height:34px;font-size:12px;">+ .ics</button>
+        </div>
+        <a id="bmExtLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-rect" style="min-height:34px;font-size:12px;">Open in new tab ↗</a>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
   <script>
   (() => {
@@ -1893,7 +1940,7 @@
         tz: 'Australia/Sydney',
         tzShort: 'AEDT',
         ftBase: 'https://www.firsttable.com.au/sydney',
-        ecBase: 'https://eatclub.com.au/sydney',
+        ecBase: 'https://eatclub.com.au/venues/sydney',
         exports: {
           fullKml: 'neurips_2026_sydney_food_google_mymaps.kml',
           top10Kml: 'neurips_2026_sydney_food_top10.kml',
@@ -1936,7 +1983,7 @@
         tz: 'Australia/Melbourne',
         tzShort: 'AEDT',
         ftBase: 'https://www.firsttable.com.au/melbourne',
-        ecBase: 'https://eatclub.com.au/melbourne',
+        ecBase: 'https://eatclub.com.au/venues/melbourne',
         exports: {
           fullKml: 'melbourne_food_atlas_google_mymaps.kml',
           top10Kml: 'melbourne_food_atlas_top10.kml',
@@ -2071,6 +2118,7 @@
       verifications: safeStore.getJson('wg_verifications_v1', {}),
       uxPulse: safeStore.getJson('wg_ux_pulse_v1', { rating: 0, note: '' }),
       refs: safeStore.getJson('st_refs_v5', { ft: 'https://www.firsttable.com.au/sign-up/promo?code=patricks223&city=426', ec: 'https://links.eatclub.com.au/385HlFmjq3b' }),
+      bookings: safeStore.getJson('st_bookings_v1', []),
       profile: safeStore.getJson('wg_profile_v6', { name: '', socials: {} })
     };
 
@@ -2808,6 +2856,208 @@
       } catch {}
       return null;
     }
+    function safeBookingEmbedUrl(raw) {
+      try {
+        const u = new URL(String(raw ?? '').trim());
+        if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hash) return null;
+        const host = u.hostname.toLowerCase();
+        if (host === 'www.sevenrooms.com' && /^\/explore\/[a-z0-9_-]{2,64}\/reservations\/create\/search$/i.test(u.pathname)) return u.toString();
+        if (host === 'bookings.nowbookit.com' && /^[0-9a-f-]{20,64}$/i.test(u.searchParams.get('accountid') || '') && /^\d{1,12}$/.test(u.searchParams.get('venueid') || '')) return u.toString();
+        if (host === 'www.opentable.com.au' && u.pathname === '/widget/reservation/canvas' && /^\d{1,12}$/.test(u.searchParams.get('rid') || '')) return u.toString();
+      } catch {}
+      return null;
+    }
+    function normalizeBookingDt(dtLocal) {
+      const m = String(dtLocal || '').trim().match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+      const date = m ? m[1] : '2026-12-08';
+      const time = m ? m[2] : '19:00';
+      const p = date.split('-');
+      return { date, time, srDate: `${p[1]}-${p[2]}-${p[0]}`, iso: `${date}T${time}` };
+    }
+    function resolveBooking(v, dtLocal = '2026-12-08T19:00', guests = 2) {
+      if (!v) return { mode: 'walk_in', provider: null, externalUrl: null, embedType: null, embedUrl: null, note: null, isClosed: false };
+      if (v.business_status === 'CLOSED_PERMANENTLY') {
+        return { mode: 'walk_in', provider: null, externalUrl: null, embedType: null, embedUrl: null, note: v.booking_note || 'Permanently closed.', isClosed: true };
+      }
+      const { date, time, srDate } = normalizeBookingDt(dtLocal);
+      const pax = Math.max(1, Math.min(20, Number(guests) || 2));
+      const embedType = v.booking_embed_type || null;
+      const mode = v.booking_mode || (embedType ? 'embedded' : (safeHttpUrl(v.booking_url) && !String(v.booking_url || '').includes('google.com/maps') ? 'external' : 'walk_in'));
+      if (mode === 'walk_in') {
+        return { mode: 'walk_in', provider: null, externalUrl: null, embedType: null, embedUrl: null, note: v.booking_note || null, isClosed: false };
+      }
+      if (mode === 'embedded' && embedType === 'sevenrooms' && v.booking_embed_id) {
+        const slug = String(v.booking_embed_id).trim();
+        const u = new URL(`https://www.sevenrooms.com/explore/${encodeURIComponent(slug)}/reservations/create/search`);
+        u.searchParams.set('date', srDate);
+        u.searchParams.set('start_time', time);
+        u.searchParams.set('party_size', String(pax));
+        const embedUrl = safeBookingEmbedUrl(u.toString());
+        return { mode: embedUrl ? 'embedded' : 'external', provider: v.booking_provider || 'SevenRooms', externalUrl: safeHttpUrl(u.toString()), embedType: 'sevenrooms', embedUrl, note: v.booking_note || null, isClosed: false };
+      }
+      if (mode === 'embedded' && embedType === 'nowbookit' && v.booking_embed_url) {
+        try {
+          const u = new URL(v.booking_embed_url);
+          u.searchParams.set('date', date);
+          u.searchParams.set('time', time);
+          u.searchParams.set('pax', String(pax));
+          const embedUrl = safeBookingEmbedUrl(u.toString());
+          return { mode: embedUrl ? 'embedded' : 'external', provider: v.booking_provider || 'NowBookIt', externalUrl: safeHttpUrl(v.booking_url || u.toString()), embedType: 'nowbookit', embedUrl, note: v.booking_note || null, isClosed: false };
+        } catch {}
+      }
+      if (mode === 'embedded' && embedType === 'opentable' && (v.booking_embed_id || v.opentable_rid)) {
+        const rid = String(v.booking_embed_id || v.opentable_rid).replace(/[^0-9]/g, '');
+        const eu = new URL('https://www.opentable.com.au/widget/reservation/canvas');
+        eu.searchParams.set('rid', rid);
+        eu.searchParams.set('type', 'standard');
+        eu.searchParams.set('theme', 'standard');
+        eu.searchParams.set('lang', 'en-AU');
+        eu.searchParams.set('datetime', `${date}T${time}`);
+        eu.searchParams.set('covers', String(pax));
+        eu.searchParams.set('iframe', 'true');
+        const embedUrl = safeBookingEmbedUrl(eu.toString());
+        const ext = `https://www.opentable.com.au/restref/client/?rid=${encodeURIComponent(rid)}&lang=en-AU&covers=${pax}&dateTime=${encodeURIComponent(date + 'T' + time + ':00')}`;
+        return { mode: embedUrl ? 'embedded' : 'external', provider: v.booking_provider || 'OpenTable', externalUrl: safeHttpUrl(ext), embedType: 'opentable', embedUrl, note: v.booking_note || null, isClosed: false };
+      }
+      const extUrl = safeHttpUrl(v.booking_url);
+      if (extUrl && !extUrl.includes('google.com/maps')) {
+        return { mode: 'external', provider: v.booking_provider || 'Venue Booking', externalUrl: extUrl, embedType: null, embedUrl: null, note: v.booking_note || null, isClosed: false };
+      }
+      return { mode: 'walk_in', provider: null, externalUrl: null, embedType: null, embedUrl: null, note: v.booking_note || null, isClosed: false };
+    }
+    function buildBookingIcs(v, dtLocal, guests) {
+      const { date, time } = normalizeBookingDt(dtLocal);
+      const startMs = Date.parse(`${date}T${time}:00+11:00`) || Date.parse('2026-12-08T19:00:00+11:00');
+      const fmt = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z/, 'Z');
+      const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+      const pax = Math.max(1, Math.min(20, Number(guests) || 2));
+      return [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//wheresgood.food//Booking//EN',
+        'BEGIN:VEVENT',
+        `UID:${v.id}-${date}-${time.replace(':', '')}@wheresgood.food`,
+        `DTSTAMP:${fmt(Date.now())}`,
+        `DTSTART:${fmt(startMs)}`,
+        `DTEND:${fmt(startMs + 90 * 60 * 1000)}`,
+        `SUMMARY:${escIcs(`Table at ${v.name} (${pax}p)`)}`,
+        `LOCATION:${escIcs(v.address || v.neighborhood || '')}`,
+        `DESCRIPTION:${escIcs(`Booked via wheresgood.food · ${v.tips || ''}`)}`,
+        'END:VEVENT', 'END:VCALENDAR'
+      ].join('\r\n');
+    }
+    function downloadBookingIcs(v, dtLocal, guests) {
+      if (!v) return;
+      const content = buildBookingIcs(v, dtLocal, guests);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
+      a.download = `${v.id || 'booking'}.ics`;
+      a.click();
+      showToast(`Downloaded calendar invite for ${v.name}`);
+    }
+    function saveBookingEntry(v, dtLocal, guests) {
+      if (!v) return;
+      const { iso } = normalizeBookingDt(dtLocal);
+      const pax = Math.max(1, Math.min(20, Number(guests) || 2));
+      const res = resolveBooking(v, iso, pax);
+      const id = `${v.id}::${iso}::${pax}`;
+      const entry = {
+        id,
+        venueId: v.id,
+        venueName: v.name,
+        city: state.city,
+        neighborhood: v.neighborhood,
+        dateTimeLocal: iso,
+        guests: pax,
+        provider: res.provider || 'Walk-In / Calendar',
+        bookingUrl: res.externalUrl || v.urls?.google_maps || '',
+        createdAt: Date.now()
+      };
+      state.bookings = [entry, ...(state.bookings || []).filter(b => b.id !== id)].slice(0, 40);
+      safeStore.setJson('st_bookings_v1', state.bookings);
+      renderAll();
+      showToast(`Saved ${v.name} (${pax}p) to My Bookings`);
+    }
+    function removeBookingEntry(id) {
+      state.bookings = (state.bookings || []).filter(b => b.id !== id);
+      safeStore.setJson('st_bookings_v1', state.bookings);
+      renderAll();
+    }
+    function prefillMeetupFromBooking(v, dtLocal, guests) {
+      if (!v) return;
+      const { iso } = normalizeBookingDt(dtLocal);
+      const pax = Math.max(2, Math.min(12, Number(guests) || 4));
+      closeBookingModal();
+      closeVenueSheet();
+      state.socialSub = 'meetups';
+      setTab('social');
+      const mVenue = document.getElementById('mVenue');
+      const mTitle = document.getElementById('mTitle');
+      const mDate = document.getElementById('mDate');
+      const mMode = document.getElementById('mMode');
+      const mNote = document.getElementById('mNote');
+      const comp = document.getElementById('meetupComposer');
+      if (mVenue && byId.has(v.id)) mVenue.value = v.id;
+      if (mTitle) mTitle.value = `NeurIPS Table at ${v.name} (${pax} seats)`;
+      if (mDate) mDate.value = iso;
+      if (mMode) mMode.value = v.deal?.platforms?.includes('first_table') ? 'host_first_table' : v.deal?.platforms?.includes('eatclub') ? 'host_eatclub' : 'standard';
+      if (mNote) mNote.value = `Reserved ${pax} seats at ${v.name} (${v.neighborhood}). Drop a comment to join!`;
+      if (comp) { comp.classList.remove('hidden'); comp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
+    let activeBookingCtx = null;
+    function syncBookingModalFrame() {
+      if (!activeBookingCtx) return;
+      const { venue } = activeBookingCtx;
+      const dtLocal = document.getElementById('bmDateTime')?.value || activeBookingCtx.dtLocal;
+      const guests = Number(document.getElementById('bmGuests')?.value || activeBookingCtx.guests || 2);
+      activeBookingCtx.dtLocal = dtLocal;
+      activeBookingCtx.guests = guests;
+      const res = resolveBooking(venue, dtLocal, guests);
+      const frame = document.getElementById('bmFrame');
+      const extLink = document.getElementById('bmExtLink');
+      const badge = document.getElementById('bmProviderBadge');
+      const noteEl = document.getElementById('bmNoteBanner');
+      const calEl = document.getElementById('bmCalStatus');
+      if (badge) badge.textContent = res.provider || 'Direct Booking';
+      if (extLink) extLink.href = safeHttpUrl(res.externalUrl) || '#';
+      if (noteEl) {
+        if (res.note) { noteEl.textContent = res.note; noteEl.classList.remove('hidden'); }
+        else { noteEl.textContent = ''; noteEl.classList.add('hidden'); }
+      }
+      if (calEl) {
+        if (!state.calEvents.length) calEl.textContent = 'Calendar not synced';
+        else {
+          const ms = Date.parse(normalizeBookingDt(dtLocal).iso + ':00+11:00');
+          const chk = checkCalFree(ms, 90);
+          calEl.innerHTML = chk.free ? '<span class="badge badge-matcha-soft">Calendar Free</span>' : `<span class="badge badge-rush">Busy: ${esc(chk.title)}</span>`;
+        }
+      }
+      if (frame && res.embedUrl && safeBookingEmbedUrl(res.embedUrl)) {
+        frame.src = res.embedUrl;
+      }
+    }
+    function closeBookingModal() {
+      const m = document.getElementById('bookingModal');
+      const f = document.getElementById('bmFrame');
+      if (m) m.classList.remove('open');
+      if (f) f.removeAttribute('src');
+      activeBookingCtx = null;
+    }
+    function openBookingModal(v, dtLocal = '2026-12-08T19:00', guests = 2) {
+      const { iso } = normalizeBookingDt(dtLocal);
+      const pax = Math.max(1, Math.min(20, Number(guests) || 2));
+      const res = resolveBooking(v, iso, pax);
+      recordIntent(v.id, 'booking');
+      if (res.mode !== 'embedded' || !res.embedUrl) {
+        if (res.externalUrl) window.open(res.externalUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      activeBookingCtx = { venue: v, dtLocal: iso, guests: pax };
+      document.getElementById('bmTitle').textContent = `Book ${v.name}`;
+      document.getElementById('bmDateTime').value = iso;
+      const gSel = document.getElementById('bmGuests');
+      if (gSel) gSel.value = ['1','2','4','6','8'].includes(String(pax)) ? String(pax) : '2';
+      syncBookingModalFrame();
+      document.getElementById('bookingModal').classList.add('open');
+    }
     function safePhotoSrc(raw) {
       const s = String(raw ?? '').trim();
       return s.length <= 350000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
@@ -3177,14 +3427,16 @@
       const safe = safeHttpUrl(u);
       if (!safe) return false;
       return !safe.endsWith('firsttable.com.au/sydney') && !safe.endsWith('eatclub.com.au/sydney') &&
-        !safe.endsWith('firsttable.com.au/melbourne') && !safe.endsWith('eatclub.com.au/melbourne');
+        !safe.endsWith('eatclub.com.au/venues/sydney') &&
+        !safe.endsWith('firsttable.com.au/melbourne') && !safe.endsWith('eatclub.com.au/melbourne') &&
+        !safe.endsWith('eatclub.com.au/venues/melbourne');
     }
     function dealUrl(platform, hubUrl) {
       const m = CITY_META[state.city];
       const fallbackDefault = platform === 'first_table' ? (state.city === 'melbourne' ? m.ftBase : DEFAULT_FT_REF) : (state.city === 'melbourne' ? m.ecBase : DEFAULT_EC_REF);
       const custom = platform === 'first_table' ? (state.refs.ft || fallbackDefault) : (state.refs.ec || fallbackDefault);
       if (isCustomRef(custom)) return { url: safeHttpUrl(custom) || fallbackDefault, isRef: true };
-      return { url: safeHttpUrl(hubUrl) || fallbackDefault, isRef: true };
+      return { url: safeHttpUrl(hubUrl) || fallbackDefault, isRef: false };
     }
 
     function getFiltered() {
@@ -3200,7 +3452,7 @@
         if (state.benchTier !== 'all' && computeBench(v).tier !== state.benchTier) return false;
         if (state.source !== 'all') {
           if (state.source === 'deal') { if (!v.deal) return false; }
-          else if (state.source === 'bookable') { if (!v.booking_url && !v.opentable_rid && !(v.sources || []).includes('opentable')) return false; }
+          else if (state.source === 'bookable') { if (resolveBooking(v).mode === 'walk_in') return false; }
           else if (!(v.sources || []).includes(state.source)) return false;
         }
         if (state.creator !== 'all' && !(v.handles || []).some(h => h.handle === state.creator)) return false;
@@ -3267,6 +3519,7 @@
               ${!isClosed && (bench.tier === 'Must Visit' || bench.tier === 'Need to Try') ? `<span class="badge ${bench.tier === 'Must Visit' ? 'badge-honey' : 'badge-accent'}">${bench.score} · ${bench.grade}</span>` : ''}
               ${v.citations > 0 ? `<span class="badge badge-neutral">${v.citations}x rec${v.citations > 1 ? 's' : ''}</span>` : ''}
               ${videoCount > 0 ? `<span class="badge badge-accent">${videoCount} video${videoCount > 1 ? 's' : ''}</span>` : ''}
+              ${!isClosed && resolveBooking(v).mode === 'embedded' ? '<span class="badge badge-matcha-soft">Book in-app</span>' : ''}
               ${v.google_rating ? `<span class="badge badge-honey"><span style="color:var(--honey);display:inline-flex;">${starSvg}</span> ${Number(v.google_rating).toFixed(1)}</span>` : ''}
               ${!isClosed && bench.reviewCount > 0 ? `<span class="badge badge-matcha-soft"><span style="color:var(--matcha);display:inline-flex;">${starSvg}</span> ${bench.avgUserRating}.0 (1)${bench.photoCount > 0 ? ` <span style="display:inline-flex;">${camSvg}</span>` : ''}</span>` : ''}
               ${(() => { const w = !isClosed ? aggregateLiveWaits()[v.id] : null; return w ? `<span class="badge ${w.dominantTier === 'no_wait' ? 'badge-matcha-soft' : w.dominantTier === 'wait_15' ? 'badge-honey' : 'badge-rush'}">⏱ ${esc(w.label)}</span>` : ''; })()}
@@ -3720,21 +3973,26 @@
                 ${(bench.userDelta !== 0 || bench.reviewCount > 0) ? `<span class="badge ${bench.userDelta < 0 ? 'badge-rush' : 'badge-matcha-soft'}">${bench.userDelta !== 0 ? `${bench.userDelta > 0 ? '+' : ''}${bench.userDelta} from your review` : 'Reviewed by you'}</span>` : ''}
               </div>
             </div>
-            <div class="action-2">
-              <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
-              <select id="sheetBookGuests" class="search-input" aria-label="Number of guests">
-                <option value="1">1 guest (Solo)</option>
-                <option value="2" selected>2 guests</option>
-                <option value="4">4 guests</option>
-                <option value="6">6 guests (Group)</option>
-              </select>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-              <a id="sheetPrimaryBookLink" href="${esc(safeHttpUrl(v.booking_url || v.urls.opentable_search || v.urls.google_maps) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-accent btn-rect" style="flex:1 1 180px;">${v.booking_provider ? 'Reserve on ' + esc(v.booking_provider) : 'Reserve on OpenTable AU'}</a>
-              <a id="sheetOpenTableLink" href="${esc(safeHttpUrl(v.urls.opentable_search) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-rect">OpenTable</a>
-              <a id="sheetResyLink" href="${esc(safeHttpUrl(v.urls.resy_search) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-rect">Resy</a>
-            </div>
-            <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
+            ${isClosed ? `<div class="badge badge-closed" style="width:fit-content;padding:5px 10px;">${esc(v.booking_note || 'Permanently closed.')}</div>` : `
+              <div class="action-2">
+                <input id="sheetBookTime" type="datetime-local" value="2026-12-08T19:00" class="search-input" />
+                <select id="sheetBookGuests" class="search-input" aria-label="Number of guests">
+                  <option value="1">1 guest (Solo)</option>
+                  <option value="2" selected>2 guests</option>
+                  <option value="4">4 guests</option>
+                  <option value="6">6 guests (Group)</option>
+                </select>
+              </div>
+              <div id="sheetBookingActions" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
+              <div id="sheetCalBadge" style="font-size:11px;color:var(--muted);"></div>
+              ${v.deal ? `
+                <div style="margin-top:4px;padding:9px 10px;border-radius:10px;border:1.5px solid var(--matcha);background:var(--matcha-soft);display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-size:11.5px;font-weight:700;color:var(--matcha-ink);">${esc(v.deal.badge)} — ${esc(v.deal.detail)}</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.platform_urls?.[p] || v.deal.url); return `<a href="${esc(safeHttpUrl(d.url) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="deal" data-intent-vid="${esc(v.id)}" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect" style="min-height:32px;font-size:11.5px;">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table ↗') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub ↗')}</a>`; }).join('')}
+                  </div>
+                </div>` : ''}
+            `}
           </div>
 
           <!-- Visit Check-In, Review, Would Go Again & Companions -->
@@ -4090,6 +4348,7 @@
         const guestsVal = Math.max(1, Math.min(20, Number(document.getElementById('sheetBookGuests')?.value || 2)));
         const dtParam = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dtVal) ? `${dtVal}:00` : '2026-12-08T19:00:00';
         const datePart = dtParam.slice(0, 10);
+        const res = resolveBooking(v, dtVal, guestsVal);
 
         if (v.urls?.opentable_search) {
           try {
@@ -4097,35 +4356,81 @@
             otU.searchParams.set('covers', String(guestsVal));
             otU.searchParams.set('dateTime', dtParam);
             const otHref = safeHttpUrl(otU.toString()) || '#';
-            const otLink = document.getElementById('sheetOpenTableLink');
             const otTile = document.getElementById('sheetOpenTableTile');
-            if (otLink) otLink.href = otHref;
             if (otTile) otTile.href = otHref;
-            if (!v.booking_url) {
-              const pri = document.getElementById('sheetPrimaryBookLink');
-              if (pri) pri.href = otHref;
-            }
-          } catch {}
-        }
-        if (v.urls?.resy_search) {
-          try {
-            const resyU = new URL(v.urls.resy_search);
-            resyU.searchParams.set('date', datePart);
-            resyU.searchParams.set('seats', String(guestsVal));
-            const resyLink = document.getElementById('sheetResyLink');
-            if (resyLink) resyLink.href = safeHttpUrl(resyU.toString()) || '#';
           } catch {}
         }
 
+        const actWrap = document.getElementById('sheetBookingActions');
+        if (actWrap && !isClosed) {
+          let otDynamicHref = safeHttpUrl(v.urls?.opentable_search) || '#';
+          let resyDynamicHref = safeHttpUrl(v.urls?.resy_search) || '#';
+          if (v.urls?.opentable_search) {
+            try {
+              const otU = new URL(v.urls.opentable_search);
+              otU.searchParams.set('covers', String(guestsVal));
+              otU.searchParams.set('dateTime', dtParam);
+              otDynamicHref = safeHttpUrl(otU.toString()) || otDynamicHref;
+              const otTile = document.getElementById('sheetOpenTableTile');
+              if (otTile) otTile.href = otDynamicHref;
+            } catch {}
+          }
+          if (v.urls?.resy_search) {
+            try {
+              const rU = new URL(v.urls.resy_search);
+              rU.searchParams.set('date', datePart);
+              rU.searchParams.set('seats', String(guestsVal));
+              resyDynamicHref = safeHttpUrl(rU.toString()) || resyDynamicHref;
+            } catch {}
+          }
+          const secondaryRow = `<div style="width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px;border-top:1px solid var(--line);font-size:11px;">
+            <span class="mono" style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);">Also check:</span>
+            <a id="sheetOpenTableLink" href="${esc(otDynamicHref)}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn" style="min-height:26px;padding:2px 9px;font-size:11px;">OpenTable</a>
+            <a id="sheetResyLink" href="${esc(resyDynamicHref)}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn" style="min-height:26px;padding:2px 9px;font-size:11px;">Resy</a>
+          </div>`;
+
+          if (res.mode === 'embedded' && res.embedUrl) {
+            actWrap.innerHTML = `
+              <button type="button" id="sheetInAppBookBtn" class="btn btn-accent btn-rect" style="flex:1 1 190px;">Book on wheresgood.food (${guestsVal}p)</button>
+              ${res.externalUrl ? `<a id="sheetPrimaryBookLink" href="${esc(res.externalUrl)}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-rect">Open ${esc(res.provider || 'Booking')} ↗</a>` : ''}
+              <button type="button" id="sheetSaveBookingBtn" class="btn btn-matcha-soft btn-rect" style="min-height:34px;font-size:11.5px;">Save Booking</button>
+              <button type="button" id="sheetBookingIcsBtn" class="btn btn-rect" style="min-height:34px;font-size:11.5px;">+ .ics</button>
+              ${res.note ? `<div style="width:100%;font-size:11px;color:var(--muted);">${esc(res.note)}</div>` : ''}
+              ${secondaryRow}
+            `;
+            document.getElementById('sheetInAppBookBtn').onclick = () => openBookingModal(v, dtVal, guestsVal);
+            document.getElementById('sheetSaveBookingBtn').onclick = () => saveBookingEntry(v, dtVal, guestsVal);
+            document.getElementById('sheetBookingIcsBtn').onclick = () => downloadBookingIcs(v, dtVal, guestsVal);
+          } else if (res.mode === 'external' && res.externalUrl) {
+            actWrap.innerHTML = `
+              <a id="sheetPrimaryBookLink" href="${esc(res.externalUrl)}" target="_blank" rel="noopener noreferrer" data-record-intent="booking" data-intent-vid="${esc(v.id)}" class="btn btn-accent btn-rect" style="flex:1 1 190px;">Reserve on ${esc(res.provider || 'Venue Site')} (${guestsVal}p) ↗</a>
+              <button type="button" id="sheetSaveBookingBtn" class="btn btn-matcha-soft btn-rect" style="min-height:34px;font-size:11.5px;">Save Booking</button>
+              <button type="button" id="sheetBookingIcsBtn" class="btn btn-rect" style="min-height:34px;font-size:11.5px;">+ .ics</button>
+              ${res.note ? `<div style="width:100%;font-size:11px;color:var(--muted);">${esc(res.note)}</div>` : ''}
+              ${secondaryRow}
+            `;
+            document.getElementById('sheetSaveBookingBtn').onclick = () => saveBookingEntry(v, dtVal, guestsVal);
+            document.getElementById('sheetBookingIcsBtn').onclick = () => downloadBookingIcs(v, dtVal, guestsVal);
+          } else {
+            actWrap.innerHTML = `
+              <span class="badge badge-matcha-soft" style="padding:5px 10px;font-size:11px;">Walk-In Friendly${hm.quiet_window ? ' · Best: ' + esc(hm.quiet_window) : ''}</span>
+              <button type="button" id="sheetBookingIcsBtn" class="btn btn-rect" style="min-height:34px;font-size:11.5px;">Add Visit to Calendar (.ics)</button>
+              ${res.note ? `<div style="width:100%;font-size:11px;color:var(--muted);">${esc(res.note)}</div>` : ''}
+            `;
+            document.getElementById('sheetBookingIcsBtn').onclick = () => downloadBookingIcs(v, dtVal, guestsVal);
+          }
+        }
+
         const el = document.getElementById('sheetCalBadge');
-        if (!el) return;
+        if (!el || isClosed) return;
         if (!state.calEvents.length) { el.innerHTML = '<button type="button" id="sheetSyncCalLink" style="border:0;background:none;color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer;padding:0;font-size:11px;">Sync .ics calendar to check if you are free</button>'; document.getElementById('sheetSyncCalLink').onclick = () => document.getElementById('calModal').classList.add('open'); return; }
         const ms = Date.parse(dtVal + ':00+11:00');
         const chk = checkCalFree(ms, 90);
         el.innerHTML = chk.free ? '<span class="badge badge-matcha-soft">Calendar Free at this time</span>' : `<span class="badge badge-rush">Busy: ${esc(chk.title)}</span>`;
       };
       updateBookCal();
-      document.getElementById('sheetBookTime').onchange = updateBookCal;
+      const sheetBookTimeEl = document.getElementById('sheetBookTime');
+      if (sheetBookTimeEl) sheetBookTimeEl.onchange = updateBookCal;
       const guestsSel = document.getElementById('sheetBookGuests');
       if (guestsSel) guestsSel.onchange = updateBookCal;
       document.getElementById('sheetCloseBtn').onclick = closeVenueSheet;
@@ -5008,7 +5313,7 @@
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" data-tried-venue="${esc(v.id)}" class="btn pop-trigger ${state.tried[v.id] ? 'btn-matcha' : ''}" style="padding:4px 10px;min-height:32px;">${state.tried[v.id] ? '✓ Tried' : 'Mark Tried'}</button>
-              ${safeHttpUrl(v.booking_url) ? `<a href="${esc(safeHttpUrl(v.booking_url))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="btn btn-dark" style="padding:4px 10px;min-height:32px;">Book</a>` : ''}
+              ${(() => { const r = resolveBooking(v); return r.mode === 'embedded' ? `<button type="button" data-open-booking="${esc(v.id)}" class="btn btn-accent" style="padding:4px 10px;min-height:32px;">Book In-App</button>` : r.mode === 'external' && r.externalUrl ? `<a href="${esc(r.externalUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="btn btn-dark" style="padding:4px 10px;min-height:32px;">Book ↗</a>` : `<span class="badge badge-neutral" style="align-self:center;">Walk-in</span>`; })()}
             </div>
           </div>
         </article>`).join('');
@@ -5315,6 +5620,38 @@
       // Social Sub-Views
       document.querySelectorAll('#socialSubBar .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.socialSub));
       ['meetups', 'match', 'curators', 'snapshots'].forEach(s => document.getElementById('sub-' + s).classList.toggle('hidden', state.socialSub !== s));
+
+      const myBookingsEl = document.getElementById('myBookingsCard');
+      if (myBookingsEl) {
+        const bList = state.bookings || [];
+        myBookingsEl.classList.toggle('hidden', bList.length === 0);
+        myBookingsEl.innerHTML = bList.length ? `
+          <div class="panel" style="border:1.5px solid var(--matcha);display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--matcha);">Saved Reservations (${bList.length})</div>
+                <strong style="font-size:15px;">My Upcoming Bookings</strong>
+              </div>
+              <span style="font-size:11.5px;color:var(--muted);">Share any table as a Group Table or download .ics invite</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+              ${bList.map(bk => `
+                <div style="border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle);padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
+                  <div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
+                    <div>
+                      <strong style="font-size:13.5px;cursor:pointer;" data-open-venue="${esc(bk.venueId)}">${esc(bk.venueName)}</strong>
+                      <div style="font-size:11px;color:var(--muted);">${esc(bk.dateTimeLocal.replace('T', ' · '))} · ${bk.guests}p · ${esc(bk.provider || '')}</div>
+                    </div>
+                    <button type="button" data-remove-booking="${esc(bk.id)}" class="btn" style="min-height:24px;padding:2px 8px;font-size:10.5px;">×</button>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                    <button type="button" data-share-booking="${esc(bk.id)}" class="btn btn-matcha-soft btn-rect" style="min-height:28px;padding:3px 9px;font-size:11px;">Share as Group Table</button>
+                    <button type="button" data-ics-booking="${esc(bk.id)}" class="btn btn-rect" style="min-height:28px;padding:3px 9px;font-size:11px;">+ .ics</button>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>` : '';
+      }
 
       document.getElementById('meetupsList').innerHTML = allMeetups.map(m => {
         const my = state.rsvps[m.id];
@@ -5753,7 +6090,7 @@
       document.getElementById('sandboxModeBadge').classList.toggle('hidden', !state.sandbox.active);
       document.getElementById('matchedTablesList').innerHTML = matchRun.tables.map(t => {
         const v = t.selectedVenue?.venue;
-        const canBookUrl = (t.isRevealed && v) ? (t.ftApplied ? dealUrl('first_table', v.deal?.url).url : (v.booking_url || v.urls.google_maps)) : dealUrl('first_table').url;
+        const canBookUrl = (t.isRevealed && v) ? (t.ftApplied ? dealUrl('first_table', v.deal?.platform_urls?.first_table || v.deal?.url).url : (resolveBooking(v).externalUrl || v.urls.google_maps)) : dealUrl('first_table').url;
         const step2Done = t.confCount >= 2 || t.allConf;
         const step3Done = t.isRevealed;
         const step4Done = t.bookingStatus === 'booked';
@@ -5865,7 +6202,7 @@
             <p style="margin:8px 0 0;font-size:12px;color:var(--ink);line-height:1.5;">${esc(v.deal.detail)}</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.url); return `<a href="${esc(safeHttpUrl(d.url) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="deal" data-intent-vid="${esc(v.id)}" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
+            ${(v.deal.platforms || []).map(p => { const d = dealUrl(p, v.deal.platform_urls?.[p] || v.deal.url); return `<a href="${esc(safeHttpUrl(d.url) || '#')}" target="_blank" rel="noopener noreferrer" data-record-intent="deal" data-intent-vid="${esc(v.id)}" class="btn ${p === 'first_table' ? 'btn-matcha' : 'btn-deal'} btn-rect">${p === 'first_table' ? (d.isRef ? 'First Table (Referral)' : 'Book First Table') : (d.isRef ? 'EatClub (Referral)' : 'Open EatClub')}</a>`; }).join('')}
           </div>
         </div>`).join('');
 
@@ -6434,6 +6771,35 @@
         showToast(state.rsvps[id] ? `Marked ${state.rsvps[id]}` : 'RSVP removed');
         return;
       }
+      const openBookingBtn = e.target.closest('[data-open-booking]');
+      if (openBookingBtn) {
+        e.stopPropagation();
+        const bv = byId.get(openBookingBtn.dataset.openBooking);
+        if (bv) openBookingModal(bv);
+        return;
+      }
+      const removeBookingBtn = e.target.closest('[data-remove-booking]');
+      if (removeBookingBtn) {
+        e.stopPropagation();
+        removeBookingEntry(removeBookingBtn.dataset.removeBooking);
+        return;
+      }
+      const icsBookingBtn = e.target.closest('[data-ics-booking]');
+      if (icsBookingBtn) {
+        e.stopPropagation();
+        const bk = (state.bookings || []).find(b => b.id === icsBookingBtn.dataset.icsBooking);
+        const bv = bk ? byId.get(bk.venueId) : null;
+        if (bv && bk) downloadBookingIcs(bv, bk.dateTimeLocal, bk.guests);
+        return;
+      }
+      const shareBookingBtn = e.target.closest('[data-share-booking]');
+      if (shareBookingBtn) {
+        e.stopPropagation();
+        const bk = (state.bookings || []).find(b => b.id === shareBookingBtn.dataset.shareBooking);
+        const bv = bk ? byId.get(bk.venueId) : null;
+        if (bv && bk) prefillMeetupFromBooking(bv, bk.dateTimeLocal, bk.guests);
+        return;
+      }
       const openCard = e.target.closest('[data-open-venue]');
       if (openCard && byId.has(openCard.dataset.openVenue)) { openVenueSheet(byId.get(openCard.dataset.openVenue)); }
     });
@@ -6450,6 +6816,11 @@
         return;
       }
       if (e.key === 'Escape') {
+        const bm = document.getElementById('bookingModal');
+        if (bm && bm.classList.contains('open')) {
+          closeBookingModal();
+          return;
+        }
         const lb = document.getElementById('photoLightbox');
         if (lb && lb.classList.contains('open')) {
           lb.classList.remove('open');
@@ -6467,6 +6838,22 @@
         if (v) openVenueSheet(v);
       }
     });
+
+    document.getElementById('closeBookingModal').onclick = closeBookingModal;
+    document.getElementById('bookingModal').addEventListener('click', (e) => {
+      if (e.target.id === 'bookingModal') closeBookingModal();
+    });
+    document.getElementById('bmDateTime').onchange = syncBookingModalFrame;
+    document.getElementById('bmGuests').onchange = syncBookingModalFrame;
+    document.getElementById('bmSaveBtn').onclick = () => {
+      if (activeBookingCtx) saveBookingEntry(activeBookingCtx.venue, activeBookingCtx.dtLocal, activeBookingCtx.guests);
+    };
+    document.getElementById('bmIcsBtn').onclick = () => {
+      if (activeBookingCtx) downloadBookingIcs(activeBookingCtx.venue, activeBookingCtx.dtLocal, activeBookingCtx.guests);
+    };
+    document.getElementById('bmShareGroupBtn').onclick = () => {
+      if (activeBookingCtx) prefillMeetupFromBooking(activeBookingCtx.venue, activeBookingCtx.dtLocal, activeBookingCtx.guests);
+    };
 
     // Command Palette bindings
     document.getElementById('openCmdBtn').onclick = openCommandPalette;
