@@ -191,7 +191,7 @@ describe("FoodDeciderCarousel", () => {
     expect(
       screen.getByRole("heading", { name: /When do you want it\?/i })
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Tonight/i }));
+    await user.click(screen.getByRole("button", { name: /^Tonight\b/i }));
 
     // Next -> Slide 2 ("How far would you travel?")
     await user.click(screen.getByRole("button", { name: /Next: Distance/i }));
