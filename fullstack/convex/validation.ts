@@ -240,7 +240,8 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "tobys-estate-chippendale",
   "vin-cenzos",
   "wine-bar-at-the-international",
-  "yok-yor-thai-food-factory"
+  "yok-yor-thai-food-factory",
+  "woodcut"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [

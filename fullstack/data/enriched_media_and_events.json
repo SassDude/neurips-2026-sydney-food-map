@@ -3911,7 +3911,15 @@
       "still_open_note": "Open · Verified Dec 2026",
       "tiktok_videos": [],
       "instagram_reels": [],
-      "featured_reviews": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary pick: follow up a Sunday splurge dinner at Woodcut with a traditional Australian frozen yogurt dessert at Yo-Chi.",
+          "dateLabel": "Dec 2026"
+        }
+      ],
       "youtube_videos": [
         {
           "videoId": "fhqSptU9FW4",
@@ -6766,6 +6774,56 @@
           "caption": "Stitch Coffee, sydney cbd. Thanks OMG!"
         }
       ]
+    },
+    "woodcut": {
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "youtube_videos": [
+        {
+          "videoId": "WDDqhZI0MQM",
+          "title": "Going to Woodcut At Crown For TJ’s Birthday Lunch #restaurantvlog #food",
+          "author": "An Zong",
+          "url": "https://www.youtube.com/watch?v=WDDqhZI0MQM",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/WDDqhZI0MQM",
+          "thumbnailUrl": "https://i.ytimg.com/vi/WDDqhZI0MQM/hqdefault.jpg"
+        }
+      ],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Sunday dinner splurge at Crown Sydney: Miche boule with cultured butter & red gum smoked salt, Moreton Bay bug roll with miso dressing, and the 600g Galiciana 5-year-old Rib Eye 3+ from Robbins Island to share.",
+          "dateLabel": "Dec 2026"
+        }
+      ],
+      "hours_summary": "Tue-Sun 12:00 PM - 2:30 PM · Mon-Thu 5:30 PM - 9:00 PM · Fri-Sat 5:30 PM - 9:30 PM · Sun 5:30 PM - 8:45 PM",
+      "hours_schedule": {
+        "0": [[12, 14.5], [17.5, 20.75]],
+        "1": [[17.5, 21]],
+        "2": [[12, 14.5], [17.5, 21]],
+        "3": [[12, 14.5], [17.5, 21]],
+        "4": [[12, 14.5], [17.5, 21]],
+        "5": [[12, 14.5], [17.5, 21.5]],
+        "6": [[12, 14.5], [17.5, 21.5]]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:30 PM - 8:30 PM (Harbourfront terrace & weekend dinners book out ahead)",
+      "quiet_window": "Tue-Fri 12:00 PM lunch or 5:30 PM early dinner sitting",
+      "dietary_tags": [
+        "gluten_free",
+        "groups_6_plus"
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/woodcutcrownsydney/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "woodcutcrownsydney",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/woodcutcrownsydney/reservations/create/search"
     }
   },
   "real_neurips_events": [

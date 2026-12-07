@@ -492,6 +492,59 @@ class TestSyncFromX(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_indexed_x_creator_extraction_and_batched_queries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = pathlib.Path(tmp)
+            sample = _sample_master()
+            sample["venues"][1]["handles"].extend(
+                [
+                    {"handle": "@justiinqin", "url": "https://x.com/justiinqin/status/2125000000000000000"},
+                    {"handle": "@brianluidog", "url": "https://x.com/brianluidog"},
+                    {"handle": "@bad handle!", "url": "https://x.com/bad"},
+                    {"handle": "@tiktok_person", "url": "https://www.tiktok.com/@tiktok_person/video/123"},
+                ]
+            )
+            sample["venues"][1]["creators"].append(
+                {"handle": "@non_x_empty", "platform": "x", "url": ""}
+            )
+            (data_dir / "venues_master.json").write_text(json.dumps(sample), encoding="utf-8")
+
+            creators = sync_from_x.extract_indexed_x_handles(data_dir)
+            usernames = [c["username"] for c in creators]
+            self.assertEqual(usernames, ["brianluidog", "justiinqin"])
+            by_u = {c["username"]: c for c in creators}
+            self.assertEqual(by_u["justiinqin"]["venue_count"], 1)
+            self.assertEqual(by_u["justiinqin"]["latest_status_id"], "2125000000000000000")
+            self.assertIsNone(by_u["brianluidog"]["latest_status_id"])
+
+        synthetic = [f"user_{i}" for i in range(45)] + [
+            "alice OR from:bob",
+            "bad space",
+            "a" * 16,
+            "@user_0",
+        ]
+        batches = sync_from_x.build_indexed_creator_queries(synthetic, max_query_len=480)
+        self.assertGreaterEqual(len(batches), 3)
+        joined = "\n".join(batches)
+        for q in batches:
+            self.assertLessEqual(len(q), 480)
+            self.assertTrue(q.startswith("(from:"))
+            self.assertTrue(q.endswith("-is:retweet"))
+        for i in range(45):
+            self.assertIn(f"from:user_{i}", joined)
+        self.assertNotIn("from:bob", joined)
+        self.assertNotIn("bad space", joined)
+        self.assertNotIn("a" * 16, joined)
+
+        plan = sync_from_x.emit_creator_check_plan(lookback_days=2, data_dir=ROOT_DIR / "data")
+        self.assertGreaterEqual(plan["indexed_creator_count"], 40)
+        self.assertIn("@brianluidog", {c["handle"] for c in plan["creators"]})
+        self.assertGreaterEqual(plan["batch_count"], 1)
+        for search in plan["creator_searches"]:
+            self.assertTrue(search["url"].startswith("https://x.com/search?"))
+            self.assertIn("f=live", search["url"])
+            self.assertIn("since%3A" + plan["since_date"], search["url"])
+
 
 if __name__ == "__main__":
     unittest.main()
