@@ -97,6 +97,155 @@ function clampInt(
   return Math.max(min, Math.min(max, n));
 }
 
+const ESRI_TILE_ORIGIN = "https://server.arcgisonline.com";
+const MAX_OG_TILE_BYTES = 512 * 1024;
+const OG_TILE_SIZE = 256;
+
+interface BasemapTileOverlay {
+  key: string;
+  left: number;
+  top: number;
+  baseDataUri: string;
+  refDataUri: string | null;
+}
+
+interface CreatorBasemapResult {
+  tiles: BasemapTileOverlay[];
+  project: (lat: number, lng: number) => { x: number; y: number };
+}
+
+function latLngToWorldPx(lat: number, lng: number, zoom: number): { wx: number; wy: number } {
+  const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+  const worldSize = OG_TILE_SIZE * Math.pow(2, zoom);
+  const wx = ((lng + 180) / 360) * worldSize;
+  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+  const wy =
+    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldSize;
+  return { wx, wy };
+}
+
+async function fetchEsriTileDataUri(
+  layer: "Canvas/World_Light_Gray_Base" | "Canvas/World_Light_Gray_Reference",
+  z: number,
+  x: number,
+  y: number,
+  timeoutMs = 2200
+): Promise<string | null> {
+  if (!Number.isInteger(z) || z < 11 || z > 15) return null;
+  const limit = 1 << z;
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= limit || y < 0 || y >= limit) {
+    return null;
+  }
+  const url = `${ESRI_TILE_ORIGIN}/ArcGIS/rest/services/${layer}/MapServer/tile/${z}/${y}/${x}`;
+  try {
+    const parsed = new URL(url);
+    if (parsed.origin !== ESRI_TILE_ORIGIN) return null;
+    const res = await fetch(parsed.toString(), {
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
+      headers: {
+        "User-Agent": "wheresgood-food-og/1.0 (+https://wheresgood.food)"
+      }
+    });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > MAX_OG_TILE_BYTES) return null;
+    const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    const isPng =
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47;
+    if (!isJpeg && !isPng) return null;
+    const mime = isPng ? "image/png" : "image/jpeg";
+    return `data:${mime};base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCreatorBasemapTiles(
+  points: Array<{ lat: number; lng: number }>,
+  frameW: number,
+  frameH: number
+): Promise<CreatorBasemapResult | null> {
+  if (points.length === 0) return null;
+
+  const usableW = frameW * 0.68;
+  const usableH = frameH * 0.64;
+  let chosenZoom = 11;
+  let centerWx = 0;
+  let centerWy = 0;
+
+  for (let z = 15; z >= 11; z--) {
+    const projected = points.map((p) => latLngToWorldPx(p.lat, p.lng, z));
+    const minWx = Math.min(...projected.map((p) => p.wx));
+    const maxWx = Math.max(...projected.map((p) => p.wx));
+    const minWy = Math.min(...projected.map((p) => p.wy));
+    const maxWy = Math.max(...projected.map((p) => p.wy));
+    centerWx = (minWx + maxWx) / 2;
+    centerWy = (minWy + maxWy) / 2;
+    chosenZoom = z;
+    if (maxWx - minWx <= usableW && maxWy - minWy <= usableH) {
+      break;
+    }
+  }
+
+  const tlWx = centerWx - frameW / 2;
+  const tlWy = centerWy - frameH / 2;
+  const txMin = Math.floor(tlWx / OG_TILE_SIZE);
+  const txMax = Math.floor((tlWx + frameW - 1) / OG_TILE_SIZE);
+  const tyMin = Math.floor(tlWy / OG_TILE_SIZE);
+  const tyMax = Math.floor((tlWy + frameH - 1) / OG_TILE_SIZE);
+  const nTiles = 1 << chosenZoom;
+
+  const coords: Array<{ tx: number; ty: number; wrappedX: number }> = [];
+  for (let tx = txMin; tx <= txMax; tx++) {
+    const wrappedX = ((tx % nTiles) + nTiles) % nTiles;
+    for (let ty = tyMin; ty <= tyMax; ty++) {
+      if (ty >= 0 && ty < nTiles) {
+        coords.push({ tx, ty, wrappedX });
+      }
+    }
+  }
+  if (coords.length === 0 || coords.length > 12) return null;
+
+  const fetched = await Promise.all(
+    coords.map(async ({ tx, ty, wrappedX }) => {
+      const [baseDataUri, refDataUri] = await Promise.all([
+        fetchEsriTileDataUri("Canvas/World_Light_Gray_Base", chosenZoom, wrappedX, ty),
+        fetchEsriTileDataUri("Canvas/World_Light_Gray_Reference", chosenZoom, wrappedX, ty)
+      ]);
+      return { tx, ty, baseDataUri, refDataUri };
+    })
+  );
+
+  const okTiles = fetched.filter(
+    (t): t is { tx: number; ty: number; baseDataUri: string; refDataUri: string | null } =>
+      Boolean(t.baseDataUri)
+  );
+  if (okTiles.length === 0 || okTiles.length * 2 < coords.length) {
+    return null;
+  }
+
+  return {
+    tiles: okTiles.map((t) => ({
+      key: `${chosenZoom}-${t.tx}-${t.ty}`,
+      left: Math.round(t.tx * OG_TILE_SIZE - tlWx),
+      top: Math.round(t.ty * OG_TILE_SIZE - tlWy),
+      baseDataUri: t.baseDataUri,
+      refDataUri: t.refDataUri
+    })),
+    project: (lat: number, lng: number) => {
+      const { wx, wy } = latLngToWorldPx(lat, lng, chosenZoom);
+      return {
+        x: Math.max(20, Math.min(frameW - 20, wx - tlWx)),
+        y: Math.max(34, Math.min(frameH - 28, wy - tlWy))
+      };
+    }
+  };
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const city = parseCitySlug(searchParams.get("city"));
@@ -511,6 +660,7 @@ export async function GET(req: NextRequest) {
   const hasCityIp =
     !matchedVenue &&
     !matchedList &&
+    !creatorParam &&
     !hasExplicitGps &&
     !areaParam &&
     ipLat.isCustom &&
@@ -602,9 +752,25 @@ export async function GET(req: NextRequest) {
           (c) => c.handle.replace(/^@+/, "").toLowerCase() === targetHandle
         )
     );
-    if (filtered.length > 0) pool = filtered;
+    if (filtered.length > 0) {
+      if (!matchedVenue && !matchedList && !hasExplicitGps && !areaParam) {
+        anchorLat =
+          filtered.reduce((acc, e) => acc + e.venue.lat, 0) / filtered.length;
+        anchorLng =
+          filtered.reduce((acc, e) => acc + e.venue.lng, 0) / filtered.length;
+        pool = filtered.map((e) => ({
+          ...e,
+          distKm: haversineKm(anchorLat, anchorLng, e.venue.lat, e.venue.lng)
+        }));
+      } else {
+        pool = filtered;
+      }
+    }
   }
 
+  const isCreatorMode = Boolean(
+    creatorParam && !matchedVenue && !matchedList && !matchedCuisine
+  );
   const openCountNow = pool.filter((e) => e.open.isOpenNow).length;
 
   // Rank candidates: open right now first, then combine proximity + RestaurantBench score
@@ -631,17 +797,31 @@ export async function GET(req: NextRequest) {
   });
 
   const topThree = ranked.slice(0, 3);
-  const mapDots = ranked.slice(0, 12);
+  const mapDots = isCreatorMode ? ranked : ranked.slice(0, 12);
 
-  // Project real lat/lng onto the 470x215 radar map canvas
-  const mapW = 470;
-  const mapH = 215;
+  // For creator mode, try fetching Esri Light Gray basemap covering ALL creator picks
+  const tileFrameW = 494;
+  const tileFrameH = 248;
+  const creatorTiles = isCreatorMode
+    ? await fetchCreatorBasemapTiles(
+        pool.map((e) => ({ lat: e.venue.lat, lng: e.venue.lng })),
+        tileFrameW,
+        tileFrameH
+      )
+    : null;
+
+  // Project real lat/lng onto the 470x215 radar map canvas (or 494x248 basemap canvas when creator tiles loaded)
+  const mapW = creatorTiles ? tileFrameW : 470;
+  const mapH = creatorTiles ? tileFrameH : 215;
   const maxDist = Math.max(
     1.1,
-    ...topThree.map((t) => t.distKm * 1.35)
+    ...(isCreatorMode ? pool : topThree).map((t) => t.distKm * (isCreatorMode ? 1.25 : 1.35))
   );
   const kmPerLng = 111.32 * Math.cos((anchorLat * Math.PI) / 180);
   const projectPoint = (lat: number, lng: number) => {
+    if (creatorTiles) {
+      return creatorTiles.project(lat, lng);
+    }
     const dyKm = (lat - anchorLat) * 111.32;
     const dxKm = (lng - anchorLng) * kmPerLng;
     const scaleX = (mapW * 0.4) / maxDist;
@@ -719,14 +899,29 @@ export async function GET(req: NextRequest) {
       ? `BARS · ${resolvedArea.toUpperCase()}`
       : `BARS · ${cfg.name.toUpperCase()} CBD`;
   } else if (creatorParam) {
-    headline = `${truncate(creatorParam, 22)}'s ${cfg.name} picks.`;
-    subline = `Curated creator radar · ${openCountNow} open right now · ${clockLabel}`;
-    radarLabel = "CREATOR MAP";
+    const uniqueSuburbs = Math.max(
+      1,
+      new Set(pool.map((e) => e.venue.neighborhood).filter(Boolean)).size
+    );
+    const suburbWord = uniqueSuburbs === 1 ? "suburb" : "suburbs";
+    headline = `${truncate(creatorParam, 22)}'s ${cfg.name} map.`;
+    subline = `${pool.length} verified picks across ${uniqueSuburbs} ${suburbWord} · ${openCountNow} open now`;
+    radarLabel = `${pool.length} PICKS MAPPED`;
   } else if (cuisineParam && cuisineParam.toLowerCase() !== "all") {
     headline = `Best ${truncate(cuisineParam, 22)} open now.`;
     subline = `Sorted by live distance & RestaurantBench · ${clockLabel}`;
     radarLabel = cuisineParam.toUpperCase();
   }
+
+  const radarFooterRight = isCreatorMode
+    ? creatorTiles
+      ? pool.length > 3
+        ? `ALL ${pool.length} PINS · © Esri`
+        : `${pool.length} PICKS · © Esri`
+      : pool.length > 3
+        ? `ALL ${pool.length} PINS PLOTTED`
+        : `${pool.length} VERIFIED PICKS`
+    : "TOP 3 CLOSEST OPEN";
 
   const coordsText = `${Math.abs(anchorLat).toFixed(3)}° S  ${anchorLng.toFixed(3)}° E`;
   const dealCount = dining.filter((v: Venue) => Boolean(v.deal)).length;
@@ -989,7 +1184,7 @@ export async function GET(req: NextRequest) {
               color: "#FAF7F2"
             }}
           >
-            {/* Top Radar Mini-Map Graphic */}
+            {/* Top Radar / Basemap Graphic */}
             <div
               style={{
                 width: "100%",
@@ -997,14 +1192,60 @@ export async function GET(req: NextRequest) {
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
-                backgroundColor: "#1D1B1A",
+                backgroundColor: creatorTiles ? "#EAE7E1" : "#1D1B1A",
                 borderRadius: "20px",
-                border: "1px solid #2D2A28",
+                border: creatorTiles ? "1px solid #D9CFC3" : "1px solid #2D2A28",
                 padding: "14px 16px",
                 position: "relative",
                 overflow: "hidden"
               }}
             >
+              {/* Basemap Esri Light Gray tiles when creator basemap is loaded */}
+              {creatorTiles ? (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "0px",
+                    left: "0px",
+                    width: `${tileFrameW}px`,
+                    height: `${tileFrameH}px`,
+                    display: "flex",
+                    overflow: "hidden"
+                  }}
+                >
+                  {creatorTiles.tiles.map((t) => (
+                    <img
+                      key={`base-${t.key}`}
+                      src={t.baseDataUri}
+                      alt=""
+                      width={256}
+                      height={256}
+                      style={{
+                        position: "absolute",
+                        left: `${t.left}px`,
+                        top: `${t.top}px`
+                      }}
+                    />
+                  ))}
+                  {creatorTiles.tiles.map((t) =>
+                    t.refDataUri ? (
+                      <img
+                        key={`ref-${t.key}`}
+                        src={t.refDataUri}
+                        alt=""
+                        width={256}
+                        height={256}
+                        style={{
+                          position: "absolute",
+                          left: `${t.left}px`,
+                          top: `${t.top}px`
+                        }}
+                      />
+                    ) : null
+                  )}
+                </div>
+              ) : null}
+
               {/* Crisp SVG Radar Grid + Concentric Distance Rings + Real Projected Pins */}
               <svg
                 width={mapW}
@@ -1012,61 +1253,65 @@ export async function GET(req: NextRequest) {
                 viewBox={`0 0 ${mapW} ${mapH}`}
                 style={{
                   position: "absolute",
-                  top: "16px",
-                  left: "12px"
+                  top: creatorTiles ? "0px" : "16px",
+                  left: creatorTiles ? "0px" : "12px"
                 }}
               >
-                {/* Architectural grid lines */}
-                {[94, 188, 282, 376].map((x) => (
-                  <line
-                    key={`vx-${x}`}
-                    x1={x}
-                    y1={0}
-                    x2={x}
-                    y2={mapH}
-                    stroke="#292624"
-                    strokeWidth="1"
-                  />
-                ))}
-                {[54, 108, 162].map((y) => (
-                  <line
-                    key={`hy-${y}`}
-                    x1={0}
-                    y1={y}
-                    x2={mapW}
-                    y2={y}
-                    stroke="#292624"
-                    strokeWidth="1"
-                  />
-                ))}
+                {!creatorTiles ? (
+                  <g>
+                    {/* Architectural grid lines */}
+                    {[94, 188, 282, 376].map((x) => (
+                      <line
+                        key={`vx-${x}`}
+                        x1={x}
+                        y1={0}
+                        x2={x}
+                        y2={mapH}
+                        stroke="#292624"
+                        strokeWidth="1"
+                      />
+                    ))}
+                    {[54, 108, 162].map((y) => (
+                      <line
+                        key={`hy-${y}`}
+                        x1={0}
+                        y1={y}
+                        x2={mapW}
+                        y2={y}
+                        stroke="#292624"
+                        strokeWidth="1"
+                      />
+                    ))}
 
-                {/* Concentric proximity radar rings */}
-                <circle
-                  cx={mapW / 2}
-                  cy={mapH / 2}
-                  r={46}
-                  fill="none"
-                  stroke="#36322F"
-                  strokeDasharray="4 4"
-                  strokeWidth="1.2"
-                />
-                <circle
-                  cx={mapW / 2}
-                  cy={mapH / 2}
-                  r={92}
-                  fill="none"
-                  stroke="#2E2A27"
-                  strokeDasharray="4 6"
-                  strokeWidth="1.2"
-                />
-                <circle
-                  cx={mapW / 2}
-                  cy={mapH / 2}
-                  r={142}
-                  fill="none"
-                  stroke="#252220"
-                  strokeWidth="1"
-                />
+                    {/* Concentric proximity radar rings */}
+                    <circle
+                      cx={mapW / 2}
+                      cy={mapH / 2}
+                      r={46}
+                      fill="none"
+                      stroke="#36322F"
+                      strokeDasharray="4 4"
+                      strokeWidth="1.2"
+                    />
+                    <circle
+                      cx={mapW / 2}
+                      cy={mapH / 2}
+                      r={92}
+                      fill="none"
+                      stroke="#2E2A27"
+                      strokeDasharray="4 6"
+                      strokeWidth="1.2"
+                    />
+                    <circle
+                      cx={mapW / 2}
+                      cy={mapH / 2}
+                      r={142}
+                      fill="none"
+                      stroke="#252220"
+                      strokeWidth="1"
+                    />
+                  </g>
+                ) : null}
 
                 {/* Surrounding background venue dots */}
                 {mapDots.slice(3).map((item) => {
@@ -1076,44 +1321,58 @@ export async function GET(req: NextRequest) {
                       key={item.venue.id}
                       cx={pt.x}
                       cy={pt.y}
-                      r={4}
-                      fill={item.open.isOpenNow ? "#78716C" : "#44403C"}
+                      r={isCreatorMode ? 5 : 4}
+                      fill={
+                        isCreatorMode
+                          ? "#C8286B"
+                          : item.open.isOpenNow
+                            ? "#78716C"
+                            : "#44403C"
+                      }
+                      stroke={isCreatorMode ? "#FFFDF9" : "none"}
+                      strokeWidth={isCreatorMode ? "1.5" : "0"}
                     />
                   );
                 })}
 
-                {/* Anchor / User GPS beacon at center */}
-                <circle
-                  cx={mapW / 2}
-                  cy={mapH / 2}
-                  r={15}
-                  fill="#38BDF8"
-                  fillOpacity="0.18"
-                />
-                <circle
-                  cx={mapW / 2}
-                  cy={mapH / 2}
-                  r={6.5}
-                  fill="#38BDF8"
-                  stroke="#FAF7F2"
-                  strokeWidth="2.2"
-                />
+                {/* Anchor / User GPS beacon at center (or city hub if visible on creator map) */}
+                {!creatorTiles ? (
+                  <g>
+                    <circle
+                      cx={mapW / 2}
+                      cy={mapH / 2}
+                      r={15}
+                      fill="#38BDF8"
+                      fillOpacity="0.18"
+                    />
+                    <circle
+                      cx={mapW / 2}
+                      cy={mapH / 2}
+                      r={6.5}
+                      fill="#38BDF8"
+                      stroke="#FAF7F2"
+                      strokeWidth="2.2"
+                    />
+                  </g>
+                ) : null}
 
                 {/* Top 3 dashed radar vectors + subtle halos */}
                 {topThree.map((item, idx) => {
                   const pt = topThreePts[idx];
                   return (
                     <g key={item.venue.id}>
-                      <line
-                        x1={mapW / 2}
-                        y1={mapH / 2}
-                        x2={pt.x}
-                        y2={pt.y}
-                        stroke="#E14B68"
-                        strokeOpacity="0.4"
-                        strokeWidth="1.5"
-                        strokeDasharray="3 3"
-                      />
+                      {!creatorTiles ? (
+                        <line
+                          x1={mapW / 2}
+                          y1={mapH / 2}
+                          x2={pt.x}
+                          y2={pt.y}
+                          stroke="#E14B68"
+                          strokeOpacity="0.4"
+                          strokeWidth="1.5"
+                          strokeDasharray="3 3"
+                        />
+                      ) : null}
                       <circle
                         cx={pt.x}
                         cy={pt.y}
@@ -1135,8 +1394,8 @@ export async function GET(req: NextRequest) {
                     key={`pin-${item.venue.id}`}
                     style={{
                       position: "absolute",
-                      left: `${Math.round(12 + pt.x - 13)}px`,
-                      top: `${Math.round(16 + pt.y - 13)}px`,
+                      left: `${Math.round((creatorTiles ? 0 : 12) + pt.x - 13)}px`,
+                      top: `${Math.round((creatorTiles ? 0 : 16) + pt.y - 13)}px`,
                       width: "26px",
                       height: "26px",
                       borderRadius: "999px",
@@ -1168,7 +1427,7 @@ export async function GET(req: NextRequest) {
                     fontSize: "11px",
                     fontWeight: 700,
                     color: "#D6D3D1",
-                    backgroundColor: "rgba(21,20,19,0.82)",
+                    backgroundColor: "rgba(21,20,19,0.86)",
                     padding: "4px 10px",
                     borderRadius: "999px",
                     border: "1px solid #35312E",
@@ -1186,7 +1445,7 @@ export async function GET(req: NextRequest) {
                     fontSize: "11px",
                     fontWeight: 700,
                     color: "#38BDF8",
-                    backgroundColor: "rgba(21,20,19,0.82)",
+                    backgroundColor: "rgba(21,20,19,0.86)",
                     padding: "4px 10px",
                     borderRadius: "999px",
                     border: "1px solid #2C3E4A",
@@ -1202,7 +1461,7 @@ export async function GET(req: NextRequest) {
                       display: "flex"
                     }}
                   />
-                  <span>{hasCustomGps ? "YOU" : "ANCHOR"}</span>
+                  <span>{hasCustomGps ? "YOU" : isCreatorMode ? "CENTROID" : "ANCHOR"}</span>
                 </div>
               </div>
 
@@ -1218,21 +1477,27 @@ export async function GET(req: NextRequest) {
                 <span
                   style={{
                     fontSize: "11px",
-                    color: "#A8A29E",
+                    color: "#D6D3D1",
+                    backgroundColor: creatorTiles ? "rgba(21,20,19,0.82)" : "transparent",
+                    padding: creatorTiles ? "3px 8px" : "0px",
+                    borderRadius: "999px",
                     fontFamily: "monospace"
                   }}
                 >
-                  RADIUS · {maxDist.toFixed(1)} KM
+                  {isCreatorMode ? `${pool.length} SPOTS` : `RADIUS · ${maxDist.toFixed(1)} KM`}
                 </span>
                 <span
                   style={{
                     fontSize: "11px",
                     color: "#F4A4B4",
+                    backgroundColor: creatorTiles ? "rgba(21,20,19,0.82)" : "transparent",
+                    padding: creatorTiles ? "3px 8px" : "0px",
+                    borderRadius: "999px",
                     fontWeight: 700,
                     fontFamily: "monospace"
                   }}
                 >
-                  TOP 3 CLOSEST OPEN
+                  {radarFooterRight}
                 </span>
               </div>
             </div>

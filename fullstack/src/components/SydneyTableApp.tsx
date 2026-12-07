@@ -53,6 +53,7 @@ import { computeBench, summarizeTriedEntries } from "@/lib/bench";
 import { buildAllVenuePlatformUrls } from "@/lib/integrations";
 import { formMatchedTables } from "@/lib/matching";
 import { normalizeSocialLinks } from "@/lib/socials";
+import { resolveCatalogCreator } from "@/lib/catalog-filters";
 import {
   aggregateLiveWaitReports,
   detectNearbyVenue,
@@ -1167,7 +1168,14 @@ export function SydneyTableApp({
       const params = new URLSearchParams(window.location.search);
       const sharedCreator = params.get("creator");
       if (sharedCreator) {
-        setFilters((f) => ({ ...f, creator: sharedCreator }));
+        const trimmedCreator = sharedCreator.trim();
+        const resolvedCreator = resolveCatalogCreator(venues, trimmedCreator);
+        const normalizedCreator =
+          resolvedCreator ||
+          (trimmedCreator.startsWith("@")
+            ? trimmedCreator
+            : `@${trimmedCreator}`);
+        setFilters((f) => ({ ...f, creator: normalizedCreator }));
         setExploreView("az");
         setTab("timeline");
       }
@@ -2788,11 +2796,23 @@ export function SydneyTableApp({
           return false;
         }
       }
-      if (
-        filters.creator !== "all" &&
-        !v.handles.some((h) => h.handle === filters.creator)
-      ) {
-        return false;
+      if (filters.creator !== "all") {
+        const targetCreator = filters.creator
+          .replace(/^@+/, "")
+          .trim()
+          .toLowerCase();
+        const hasCreatorMatch =
+          v.handles.some(
+            (h) =>
+              h.handle.replace(/^@+/, "").trim().toLowerCase() === targetCreator
+          ) ||
+          v.creators.some(
+            (c) =>
+              c.handle.replace(/^@+/, "").trim().toLowerCase() === targetCreator
+          );
+        if (!hasCreatorMatch) {
+          return false;
+        }
       }
       if (
         filters.minRating > 0 &&

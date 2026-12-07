@@ -1,0 +1,851 @@
+{
+  "version": 1,
+  "updated_utc": "2026-12-07T00:20:53Z",
+  "creators": {
+    "melbourne:@broadsheet_melb": {
+      "city": "melbourne",
+      "handle": "@broadsheet_melb",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "embla-melbourne"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@coffeemapmelb": {
+      "city": "melbourne",
+      "handle": "@coffeemapmelb",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "seven-seeds-carlton"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@dinewithcarmen": {
+      "city": "melbourne",
+      "handle": "@dinewithcarmen",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "doc-pizza-carlton",
+        "hanoi-hannah-prahran",
+        "luckys-chapel-st",
+        "poodle-bar-bistro",
+        "regulars-cbd",
+        "yugen-dining"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@eatswithmarie": {
+      "city": "melbourne",
+      "handle": "@eatswithmarie",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "hungs-bakery-richmond",
+        "maison-bake-cbd",
+        "warkop-cbd"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@feedmeelaine": {
+      "city": "melbourne",
+      "handle": "@feedmeelaine",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "hareruya-pantry",
+        "kudo-bakery-cbd"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@foodie_or_fatty": {
+      "city": "melbourne",
+      "handle": "@foodie_or_fatty",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "agathe-patisserie",
+        "kariton-sorbetes",
+        "pacific-seafood-bbq-richmond",
+        "patricia-coffee",
+        "pidapipo-degraves",
+        "seven-seeds-carlton",
+        "shanghai-street-cbd",
+        "soi-38",
+        "ssam-kbbq-cbd",
+        "tipo-00",
+        "warkop-cbd"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@gimletmelbourne": {
+      "city": "melbourne",
+      "handle": "@gimletmelbourne",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "gimlet-cavendish-house"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@melbcheapfeeds": {
+      "city": "melbourne",
+      "handle": "@melbcheapfeeds",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "hungs-bakery-richmond",
+        "pacific-seafood-bbq-richmond",
+        "shanghai-street-cbd",
+        "ssam-kbbq-cbd"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@melbfoodieee": {
+      "city": "melbourne",
+      "handle": "@melbfoodieee",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "bakemono-bakers",
+        "brooki-bakehouse-melb",
+        "dua-bakehouse",
+        "good-measure",
+        "hareruya-pantry",
+        "hectors-deli",
+        "higher-ground",
+        "kudo-bakery-cbd",
+        "lune-fitzroy",
+        "maison-bake-cbd",
+        "operator-25",
+        "regulars-cbd",
+        "supernormal-melbourne",
+        "umee-cafe"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@melbsupperclub": {
+      "city": "melbourne",
+      "handle": "@melbsupperclub",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "doc-pizza-carlton",
+        "hanoi-hannah-prahran",
+        "poodle-bar-bistro",
+        "yugen-dining"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@nightcapmelb": {
+      "city": "melbourne",
+      "handle": "@nightcapmelb",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "luckys-chapel-st"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@proudmarycoffee": {
+      "city": "melbourne",
+      "handle": "@proudmarycoffee",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "proud-mary"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "melbourne:@sweettoothmelb": {
+      "city": "melbourne",
+      "handle": "@sweettoothmelb",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "brooki-bakehouse-melb"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@ananyaaiml": {
+      "city": "sydney",
+      "handle": "@ananyaaiml",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "gyokuu-fish-market",
+        "sydney-fish-market"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@anthonydever": {
+      "city": "sydney",
+      "handle": "@anthonydever",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "artificer",
+        "ona-coffee-marrickville",
+        "primary-coffee",
+        "reuben-hills",
+        "skittle-lane"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@blackbirdvc": {
+      "city": "sydney",
+      "handle": "@blackbirdvc",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "ace-hotel-sydney-good-chemistry-coffee",
+        "adelaides-kitchen",
+        "ap-place-cbd",
+        "artificer",
+        "axil-coffee-surry-hills",
+        "babas-place",
+        "bar-conte",
+        "bar-copains",
+        "batch-brewing-darling-square",
+        "belles-hot-chicken-barangaroo",
+        "bessies-and-almas",
+        "cairo-takeaway",
+        "cantina-ok",
+        "chat-thai-haymarket",
+        "city-oltra",
+        "clam-bar",
+        "diggy-doos",
+        "dumpling-and-noodle-house",
+        "emperors-garden-bakery",
+        "erciyes-surry-hills",
+        "fabbrica-pasta-shop",
+        "gogyo-surry-hills",
+        "good-ways-deli",
+        "grandfathers-cbd",
+        "gumshara-ramen",
+        "ho-jiak-haymarket",
+        "lmassif-cave",
+        "lord-wolseley-hotel",
+        "lune-croissanterie",
+        "mamak-haymarket",
+        "mapo",
+        "medan-ciak",
+        "mishys-surry-hills",
+        "mr-wong",
+        "nakano-darling",
+        "neptunes-grotto",
+        "nichi-getsu-do",
+        "opera-bar",
+        "overflow-room",
+        "pablo-and-rustys",
+        "paradiso-potts-point",
+        "parami-cbd",
+        "paramount-coffee-project",
+        "pellegrino-2000",
+        "pieno-surry-hills",
+        "porkfat-haymarket",
+        "ragazzi-wine-pasta",
+        "restaurant-hubert",
+        "reuben-hills",
+        "sakura-house",
+        "september-cafe",
+        "single-o",
+        "skittle-lane",
+        "south-dowling-sandwiches",
+        "sydney-fish-market",
+        "the-caterpillar-club",
+        "the-clock-hotel",
+        "the-cricketers-arms",
+        "the-dolphin-hotel",
+        "the-duke-of-clarence",
+        "the-glenmore",
+        "the-hero-of-waterloo",
+        "the-lord-nelson",
+        "the-old-fitz",
+        "tios-cerveceria",
+        "vin-cenzos",
+        "wine-bar-at-the-international",
+        "yo-chi",
+        "yok-yor-thai-food-factory"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@brianluidog": {
+      "city": "sydney",
+      "handle": "@brianluidog",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "an-an-vietnamese-eatery",
+        "guzman-y-gomez",
+        "pho-gia-hoi"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@cminehan": {
+      "city": "sydney",
+      "handle": "@cminehan",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "alfie-s",
+        "bistecca",
+        "firedoor",
+        "mr-wong",
+        "pool-club-at-ivy",
+        "rockpool-bar-grill",
+        "sydney-fish-market",
+        "the-australian-the-rocks"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@cra": {
+      "city": "sydney",
+      "handle": "@cra",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "bourke-street-bakery"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@dysontom": {
+      "city": "sydney",
+      "handle": "@dysontom",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "the-shop-wine-bar"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@hughphan_": {
+      "city": "sydney",
+      "handle": "@hughphan_",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "homm-dessert-homme",
+        "malibu-sydney"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@jakemcgaw": {
+      "city": "sydney",
+      "handle": "@jakemcgaw",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "ramblin-rascal-tavern"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@joannaayou": {
+      "city": "sydney",
+      "handle": "@Joannaayou",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "1915-lanzhou-beef-noodles",
+        "bar-totti-s-cbd",
+        "cafe-sydney",
+        "city-extra",
+        "dean-and-nancy-on-22",
+        "hansang-haymarket",
+        "harrys-cafe-de-wheels",
+        "hustlers-sydney",
+        "king-clarence",
+        "mr-wong",
+        "neptunes-grotto",
+        "ni-hao-bar",
+        "osteria-luna",
+        "pancakes-on-the-rocks",
+        "restaurant-hubert",
+        "taste-of-shanghai-world-square",
+        "yo-chi"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@justiinqin": {
+      "city": "sydney",
+      "handle": "@justiinqin",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "an-an-vietnamese-eatery",
+        "armorica",
+        "bouillon-l-entrecôte",
+        "don-don",
+        "el-jannah",
+        "fouratefive",
+        "frangos",
+        "haven",
+        "ho-jiak-haymarket",
+        "iki-dining",
+        "kajiken",
+        "mr-wong",
+        "restaurant-hubert",
+        "reuben-hills",
+        "single-o",
+        "taste-of-changbai",
+        "the-gidley"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@kevin_jy_lu": {
+      "city": "sydney",
+      "handle": "@kevin_jy_lu",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "beta-coffee",
+        "diggy-doos",
+        "jibbi",
+        "leible-coffee",
+        "only-coffee-project",
+        "reuben-hills",
+        "single-o"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@ladybumblebee37": {
+      "city": "sydney",
+      "handle": "@Ladybumblebee37",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "alberto-s-lounge",
+        "bar-copains",
+        "cho-cho-san",
+        "pellegrino-2000",
+        "the-apollo"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@lillian_ma_": {
+      "city": "sydney",
+      "handle": "@lillian_ma_",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "auvers-haymarket",
+        "baia-the-italian",
+        "bettys-burgers-darling-quarter",
+        "blackbird-cafe",
+        "cafe-alma",
+        "champagne-bar-sofitel",
+        "chinta-ria-buddha-love",
+        "dae-jang-kum",
+        "dopa-darling-square",
+        "edition-roasters",
+        "fratelli-fresh-darling-harbour",
+        "gelato-messina",
+        "haven",
+        "iiko-mazesoba",
+        "jimmys-falafel",
+        "lal-qila-darling-harbour",
+        "lilong-darling-square",
+        "manjits-wharf",
+        "marrickville-pork-roll-darling-sq",
+        "mecca-bah",
+        "mumian-dining",
+        "nakano-darling",
+        "nicks-seafood",
+        "nok-nok-thai",
+        "noodle-face",
+        "old-town-hk-barangaroo",
+        "planar-darling-quarter",
+        "restaurant-hubert",
+        "shortstop-coffee-donuts",
+        "sydney-fish-market",
+        "tan-viet-haymarket",
+        "xopp-darling-square"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@matthewcanham": {
+      "city": "sydney",
+      "handle": "@matthewcanham",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "diggy-doos",
+        "edition-roasters",
+        "gumption",
+        "leible-coffee",
+        "skittle-lane"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@musevisits": {
+      "city": "sydney",
+      "handle": "@musevisits",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "fiore-bread"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@nscully": {
+      "city": "sydney",
+      "handle": "@nscully",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "paramount-coffee-project"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@odyzhou": {
+      "city": "sydney",
+      "handle": "@odyzhou",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "6head",
+        "bistecca",
+        "chophouse",
+        "edition-roasters",
+        "firedoor",
+        "golden-century-crown-sydney",
+        "ho-jiak-haymarket",
+        "porteño",
+        "restaurant-hubert",
+        "rockpool-bar-grill",
+        "single-o",
+        "spice-alley",
+        "the-gidley"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@p0stmanpat_": {
+      "city": "sydney",
+      "handle": "@p0stmanpat_",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "banh-mi-district",
+        "belles-hot-chicken-barangaroo",
+        "fortress-sydney",
+        "homm-dessert-homme",
+        "keg-and-brew-hotel",
+        "ooshman-waterloo",
+        "pho-gia-hoi",
+        "the-plaza-hotel"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@pennepastaa": {
+      "city": "sydney",
+      "handle": "@pennepastaa",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "banksia-bakehouse",
+        "hearthe",
+        "loulou-boulangerie",
+        "lune-croissanterie",
+        "shadow-baking"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@poetential": {
+      "city": "sydney",
+      "handle": "@poetential",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "ace-hotel-sydney-good-chemistry-coffee",
+        "algorithm",
+        "black-star-pastry",
+        "bourke-street-bakery",
+        "gelato-messina",
+        "jinius",
+        "mapo",
+        "marrickville-pork-roll-darling-sq",
+        "paramount-coffee-project",
+        "reuben-hills",
+        "single-o",
+        "sydney-fish-market",
+        "the-gidley"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@princeofcross": {
+      "city": "sydney",
+      "handle": "@PrinceofCross",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "edition-roasters",
+        "hotel-cbd",
+        "humble-bakery",
+        "mr-lam",
+        "single-o",
+        "thanon-khaosan"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@ptuls": {
+      "city": "sydney",
+      "handle": "@ptuls",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "artificer",
+        "jibbi"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@raealisa": {
+      "city": "sydney",
+      "handle": "@raealisa",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "bar-totti-s-cbd",
+        "bornga",
+        "butter-boy",
+        "cafe-crop",
+        "common-supply",
+        "fishbowl",
+        "sushi-hub",
+        "the-grounds-of-alexandria",
+        "the-meat-wine-co",
+        "theeca",
+        "yo-chi",
+        "zushi"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@rene3zhang": {
+      "city": "sydney",
+      "handle": "@rene3zhang",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "algorithm",
+        "artificer",
+        "beta-coffee",
+        "bourke-street-bakery",
+        "deluca-coffee",
+        "diggy-doos",
+        "double-tap-coffee",
+        "funkis-koket",
+        "humble-bakery",
+        "jibbi",
+        "kaska-darlinghurst",
+        "kiddo-coffee",
+        "mecca-coffee",
+        "my-flower-man",
+        "one-another-newtown",
+        "outta-coffee",
+        "overflow-room",
+        "pina-potts-point",
+        "primary-coffee",
+        "reuben-hills",
+        "sample-coffee",
+        "september-cafe",
+        "single-o",
+        "sit-marrickville",
+        "skittle-lane",
+        "sonoma-bakery",
+        "soulmate-coffee",
+        "stitch-coffee",
+        "superfreak",
+        "tokyo-lamington"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@richysaltpacket": {
+      "city": "sydney",
+      "handle": "@richysaltpacket",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "edition-roasters"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@senpieeth": {
+      "city": "sydney",
+      "handle": "@SenpieEth",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "anita-gelato",
+        "dolce-bakehouse-gelato",
+        "flour-stone",
+        "gelato-messina",
+        "ice-kirin-bar",
+        "mamuki-bake-bar",
+        "skittle-lane",
+        "tokyo-lamington"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@sgoni": {
+      "city": "sydney",
+      "handle": "@sgoni",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "bistecca",
+        "firedoor"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@tfburns": {
+      "city": "sydney",
+      "handle": "@tfburns",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "little-l-s",
+        "marrickville-pork-roll-darling-sq",
+        "north-bondi-rsl",
+        "single-o"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@theibaa": {
+      "city": "sydney",
+      "handle": "@theIBAA",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "bornga"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@theperryecom": {
+      "city": "sydney",
+      "handle": "@theperryecom",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "paramount-coffee-project"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@tomau1704": {
+      "city": "sydney",
+      "handle": "@tomau1704",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "pj-obriens"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@tomross": {
+      "city": "sydney",
+      "handle": "@tomross",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "single-o"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@vanveluwen": {
+      "city": "sydney",
+      "handle": "@vanveluwen",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "ramblin-rascal-tavern"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@xingsthatmatter": {
+      "city": "sydney",
+      "handle": "@xingsthatmatter",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "ho-jiak-haymarket",
+        "letao",
+        "saint-peter",
+        "sydney-fish-market"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@yawnxyz": {
+      "city": "sydney",
+      "handle": "@yawnxyz",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "yulli-s"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    },
+    "sydney:@zijian200021": {
+      "city": "sydney",
+      "handle": "@Zijian200021",
+      "status": "baseline",
+      "announced_venue_ids": [
+        "bornga",
+        "sydney-fish-market",
+        "tobys-estate-chippendale"
+      ],
+      "last_announced_utc": null,
+      "last_tweet_id": null,
+      "last_reply_tweet_id": null
+    }
+  },
+  "post_history": []
+}
