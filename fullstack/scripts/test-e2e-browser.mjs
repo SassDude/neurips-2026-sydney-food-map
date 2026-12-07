@@ -298,7 +298,7 @@ async function run() {
     await client.navigate(baseUrl);
 
     // 1 & 2. Review + Photo + Standout Dish + Wait Tier updates RestaurantBench & Go-Again triggers Save-to-List
-    console.log("[1/6] Testing Review + Photo + Dish + Wait Tier -> Bench & Go-Again Save-to-List...");
+    console.log("[1/8] Testing Review + Photo + Dish + Wait Tier -> Bench & Go-Again Save-to-List...");
     const openedVenue = await client.evalJs(`(() => {
       const card = document.querySelector('article[role="button"]');
       if (!card) throw new Error('No venue card rendered');
@@ -378,7 +378,7 @@ async function run() {
       "Diner review, dish tag, photo & Save-to-List prompt"
     );
 
-    console.log("[2/6] Verifying Save-to-List flow from Would Go Again prompt...");
+    console.log("[2/8] Verifying Save-to-List flow from Would Go Again prompt...");
     await client.evalJs(`(() => {
       const dlg = document.querySelector('[role="dialog"][aria-modal="true"]');
       const newListBtn = [...dlg.querySelectorAll('button')].find(b => b.textContent.includes('+ Create') && b.textContent.includes('Would Go Again'));
@@ -393,7 +393,7 @@ async function run() {
     console.log(`   PASS (${openedVenue})`);
 
     // 3. Post-Visit Review Prompt -> tap 5★ -> opens VenueSheet on review form
-    console.log("[3/6] Testing Post-Visit Review Prompt -> 5-star quick rating...");
+    console.log("[3/8] Testing Post-Visit Review Prompt -> 5-star quick rating...");
     await client.evalJs(`(() => {
       const beenBtn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim().startsWith('Been ('));
       beenBtn?.click();
@@ -425,7 +425,7 @@ async function run() {
     console.log("   PASS");
 
     // 4. "For You" tab + "Not for me" (thumbs down) + Budget Lock filter
-    console.log("[4/6] Testing For You tab + 'Not for me' + Budget Lock...");
+    console.log("[4/8] Testing For You tab + 'Not for me' + Budget Lock...");
     await client.evalJs(`(() => {
       const exploreBtn = [...document.querySelectorAll('nav button')].find(b => (b.textContent || '').includes('Explore'));
       exploreBtn?.click();
@@ -468,7 +468,7 @@ async function run() {
     console.log(`   PASS (hid ${hiddenName})`);
 
     // 5. Food Wrapped / Passport PNG (/api/og?mode=passport) & Service Worker (/sw.js)
-    console.log("[5/6] Testing Shareable Food Wrapped card + /sw.js...");
+    console.log("[5/8] Testing Shareable Food Wrapped card + /sw.js...");
     await client.evalJs(`(() => {
       const beenBtn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim().startsWith('Been ('));
       beenBtn?.click();
@@ -500,7 +500,7 @@ async function run() {
     console.log("   PASS");
 
     // 6. Shared Meal Invite (?shared_meal=single-o&host=Ada&dishes=Flat+White)
-    console.log("[6/6] Testing Shared Meal Invite deep-link confirmation...");
+    console.log("[6/8] Testing Shared Meal Invite deep-link confirmation...");
     await client.navigate(`${baseUrl}/?shared_meal=single-o&host=Ada&dishes=Flat%20White`);
     await client.waitFor(
       `() => document.body.textContent.includes('@Ada tagged a meal with you at Single O')`,
@@ -521,8 +521,8 @@ async function run() {
     );
     console.log("   PASS");
 
-    // 7. Scrolled Mobile Viewport Modal Hit-Testing & Dismissal (iOS Safari regression)
-    console.log("[7/7] Testing scrolled 390x844 mobile viewport CalendarSyncModal dismissal...");
+    // 7. Scrolled Mobile Viewport Modal Hit-Testing & Dismissal (iOS Safari regression) + Mobile Carousel check
+    console.log("[7/8] Testing scrolled 390x844 mobile viewport Carousel & CalendarSyncModal dismissal...");
     await client.send("Emulation.setDeviceMetricsOverride", {
       width: 390,
       height: 844,
@@ -536,6 +536,13 @@ async function run() {
         10000,
         "Mobile header ready with no stale modal open"
       );
+      const mobileCarouselHeight = await client.evalJs(`(() => {
+        const el = document.querySelector('[aria-label="Food Decider Carousel"]');
+        return el ? el.getBoundingClientRect().height : 0;
+      })()`);
+      if (!(mobileCarouselHeight > 100)) {
+        throw new Error(`Expected Food Decider Carousel visible immediately on mobile, got height=${mobileCarouselHeight}`);
+      }
       await client.evalJs(`window.scrollTo(0, 600)`);
       await client.waitFor(
         `() => window.scrollY > 0`,
@@ -682,7 +689,114 @@ async function run() {
       await client.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
     }
 
-    console.log("ALL 7 REAL BROWSER E2E FLOWS PASSED!");
+    // 8. Food Decider Carousel: Roulette spin, 4-step navigation, Bench/Cost filters -> Apply to Map & List
+    console.log("[8/8] Testing Food Decider Carousel (Roulette, When, Distance, Bench & Cost -> Apply)...");
+    await client.navigate(`${baseUrl}`);
+    await client.waitFor(
+      `() => {
+        const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+        const txt = sec?.textContent || '';
+        return Boolean(sec && txt.includes('What do you feel like?') && txt.includes('Roulette · Surprise Me'));
+      }`,
+      10000,
+      "Food Decider Carousel slide 1 ready"
+    );
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const btn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('Roulette · Surprise Me'));
+      if (!btn) throw new Error('Roulette · Surprise Me button missing');
+      btn.click();
+    })()`);
+    await client.waitFor(
+      `() => (document.querySelector('[aria-label="Food Decider Carousel"]')?.textContent || '').includes('🎲 Roulette Pick')`,
+      8000,
+      "Roulette Pick result rendered"
+    );
+
+    // Slide 2: When do you want it? -> Tonight
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const nextBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('Next: When'));
+      if (!nextBtn) throw new Error('Next: When button missing');
+      nextBtn.click();
+    })()`);
+    await client.waitFor(
+      `() => (document.querySelector('[aria-label="Food Decider Carousel"]')?.textContent || '').includes('When do you want it?')`,
+      5000,
+      "Slide 2 When do you want it?"
+    );
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const btn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('5:30–9:30 PM'));
+      if (!btn) throw new Error('Tonight option missing');
+      btn.click();
+    })()`);
+
+    // Slide 3: How far would you travel? -> Easy walk
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const nextBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('Next: Distance'));
+      if (!nextBtn) throw new Error('Next: Distance button missing');
+      nextBtn.click();
+    })()`);
+    await client.waitFor(
+      `() => (document.querySelector('[aria-label="Food Decider Carousel"]')?.textContent || '').includes('How far would you travel?')`,
+      5000,
+      "Slide 3 How far would you travel?"
+    );
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const btn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('Easy walk'));
+      if (!btn) throw new Error('Easy walk option missing');
+      btn.click();
+    })()`);
+
+    // Slide 4: Benchmark score & cost -> 70+ Top Tier, $$ Casual, Top Bench -> Apply to Map & List
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const nextBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('Next: Score & Cost'));
+      if (!nextBtn) throw new Error('Next: Score & Cost button missing');
+      nextBtn.click();
+    })()`);
+    await client.waitFor(
+      `() => (document.querySelector('[aria-label="Food Decider Carousel"]')?.textContent || '').includes('Benchmark score & cost')`,
+      5000,
+      "Slide 4 Benchmark score & cost"
+    );
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const benchBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('70+ Top Tier'));
+      const costBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('$$ Casual'));
+      const prioBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').includes('Top Bench'));
+      if (!benchBtn || !costBtn || !prioBtn) throw new Error('Score/Cost/Priority buttons missing');
+      benchBtn.click();
+      costBtn.click();
+      prioBtn.click();
+    })()`);
+    await client.evalJs(`(() => {
+      const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
+      const applyBtn = [...sec.querySelectorAll('button')].find(b => (b.textContent || '').trim().startsWith('Apply to Map & List ('));
+      if (!applyBtn) throw new Error('Apply to Map & List button missing');
+      applyBtn.click();
+    })()`);
+    await client.waitFor(
+      `() => {
+        const filters = document.querySelector('section[aria-label="Atlas filters"]');
+        const txt = filters?.textContent || '';
+        return Boolean(
+          filters &&
+            txt.includes('When: Tonight') &&
+            txt.includes('Bench 70+') &&
+            txt.includes('Cost: $$ Casual') &&
+            txt.includes('<=1.5km')
+        );
+      }`,
+      8000,
+      "CommandFilterBar active chips synced from Food Decider Carousel"
+    );
+    console.log("   PASS");
+
+    console.log("ALL 8 REAL BROWSER E2E FLOWS PASSED!");
   } finally {
     if (browserSession) browserSession.cleanup();
     killProcessTree(serverProc);

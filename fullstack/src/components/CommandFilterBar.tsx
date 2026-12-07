@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import type { FilterState } from "@/lib/types";
+import { FOOD_BENCH_OPTIONS, FOOD_COST_OPTIONS } from "@/lib/food-finder";
+import type { FilterState, PriceFilterId } from "@/lib/types";
 import { blurActiveElement } from "@/lib/modal-lock";
 import { CuisineIcon } from "./CuisineIcon";
 import { CreatorAvatar } from "./CreatorAvatar";
@@ -44,6 +45,30 @@ const DIET_LABELS: Record<string, string> = {
   groups_6_plus: "Groups 6+"
 };
 
+const CRAVING_LABELS: Record<string, string> = {
+  coffee: "Coffee & Pastry",
+  lunch: "Quick Lunch",
+  dinner: "Dinner & Feast",
+  bars: "Drinks & Bars",
+  dessert: "Gelato & Sweets"
+};
+
+const WHEN_LABELS: Record<string, string> = {
+  now: "Right now",
+  morning: "Morning",
+  lunch: "Lunch",
+  tonight: "Tonight",
+  late: "Late night"
+};
+
+const COST_CHIP_LABELS: Record<PriceFilterId, string> = {
+  all: "Any cost",
+  $: "$ Budget",
+  $$: "$$ Casual",
+  $$$: "$$$ Mid–Up",
+  treat: "Splurge"
+};
+
 export function CommandFilterBar({
   cityName = "Sydney",
   filters,
@@ -67,8 +92,16 @@ export function CommandFilterBar({
   const [popoverOpen, setPopoverOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement | null>(null);
 
-  const update = (patch: Partial<FilterState>) =>
-    onChange({ ...filters, ...patch });
+  const update = (patch: Partial<FilterState>) => {
+    const next: FilterState = { ...filters, ...patch };
+    if (patch.cuisine !== undefined && patch.cuisine !== "All") {
+      next.craving = "all";
+    }
+    if (patch.openNowOnly === false && filters.whenWindow === "now") {
+      next.whenWindow = "anytime";
+    }
+    onChange(next);
+  };
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -100,6 +133,10 @@ export function CommandFilterBar({
     (filters.creator !== "all" ? 1 : 0) +
     (filters.dietary !== "all" ? 1 : 0) +
     (filters.benchTier !== "all" ? 1 : 0) +
+    (filters.minBenchScore > 0 ? 1 : 0) +
+    (filters.maxPrice !== "all" ? 1 : 0) +
+    (filters.whenWindow !== "anytime" ? 1 : 0) +
+    (filters.craving !== "all" ? 1 : 0) +
     (!filters.openOnly ? 1 : 0) +
     (filters.savedOnly ? 1 : 0) +
     (filters.triedOnly ? 1 : 0);
@@ -108,10 +145,14 @@ export function CommandFilterBar({
     onChange({
       search: "",
       cuisine: "All",
+      craving: "all",
+      whenWindow: "anytime",
       source: "all",
       creator: "all",
       dietary: "all",
       benchTier: "all",
+      minBenchScore: 0,
+      maxPrice: "all",
       maxDistanceKm: null,
       minRating: 0,
       minSentiment: 0,
@@ -149,6 +190,37 @@ export function CommandFilterBar({
       key: "cuisine",
       label: filters.cuisine,
       clear: () => update({ cuisine: "All" })
+    });
+  }
+  if (filters.craving !== "all") {
+    activeChips.push({
+      key: "craving",
+      label: CRAVING_LABELS[filters.craving] || filters.craving,
+      clear: () => update({ craving: "all" })
+    });
+  }
+  if (
+    filters.whenWindow !== "anytime" &&
+    !(filters.whenWindow === "now" && filters.openNowOnly)
+  ) {
+    activeChips.push({
+      key: "whenWindow",
+      label: `When: ${WHEN_LABELS[filters.whenWindow] || filters.whenWindow}`,
+      clear: () => update({ whenWindow: "anytime" })
+    });
+  }
+  if (filters.minBenchScore > 0) {
+    activeChips.push({
+      key: "minBenchScore",
+      label: `Bench ${filters.minBenchScore}+`,
+      clear: () => update({ minBenchScore: 0 })
+    });
+  }
+  if (filters.maxPrice !== "all") {
+    activeChips.push({
+      key: "maxPrice",
+      label: `Cost: ${COST_CHIP_LABELS[filters.maxPrice] || filters.maxPrice}`,
+      clear: () => update({ maxPrice: "all" })
     });
   }
   if (filters.minRating > 0) {
@@ -581,6 +653,40 @@ export function CommandFilterBar({
                   </label>
 
                   <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Min Bench Score</span>
+                    <select
+                      value={filters.minBenchScore}
+                      onChange={(e) =>
+                        update({ minBenchScore: Number(e.target.value) })
+                      }
+                      className={selectCls(filters.minBenchScore > 0)}
+                    >
+                      {FOOD_BENCH_OPTIONS.map((opt) => (
+                        <option key={opt.score} value={opt.score}>
+                          {opt.score === 0 ? opt.label : `${opt.label} (${opt.badge})`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
+                    <span>Budget / Cost</span>
+                    <select
+                      value={filters.maxPrice}
+                      onChange={(e) =>
+                        update({ maxPrice: e.target.value as PriceFilterId })
+                      }
+                      className={selectCls(filters.maxPrice !== "all")}
+                    >
+                      {FOOD_COST_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1 text-[11px] font-bold text-muted">
                     <span>Max Distance</span>
                     <select
                       value={filters.maxDistanceKm ?? ""}
@@ -914,6 +1020,40 @@ export function CommandFilterBar({
                   <option value={2}>2+ recs</option>
                   <option value={3}>3+ recs</option>
                   <option value={5}>5+ recs</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-muted">Min Bench Score</span>
+                <select
+                  value={filters.minBenchScore}
+                  onChange={(e) =>
+                    update({ minBenchScore: Number(e.target.value) })
+                  }
+                  className={selectCls(filters.minBenchScore > 0)}
+                >
+                  {FOOD_BENCH_OPTIONS.map((opt) => (
+                    <option key={opt.score} value={opt.score}>
+                      {opt.score === 0 ? opt.label : `${opt.label} (${opt.badge})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-semibold text-muted">Budget / Cost</span>
+                <select
+                  value={filters.maxPrice}
+                  onChange={(e) =>
+                    update({ maxPrice: e.target.value as PriceFilterId })
+                  }
+                  className={selectCls(filters.maxPrice !== "all")}
+                >
+                  {FOOD_COST_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </label>
 
