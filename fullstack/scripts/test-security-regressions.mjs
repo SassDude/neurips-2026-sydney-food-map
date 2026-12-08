@@ -88,6 +88,7 @@ import {
   buildSharedMealUrl,
   computeConversionSummary,
   detectNearbyVenue,
+  filterAndSortVisitedEntries,
   findNearestVenues,
   formatWaitTierLabel,
   haversineMeters,
@@ -157,6 +158,7 @@ import {
   sanitizeTikTokPlaceUrl
 } from "../src/lib/external-links.ts";
 import {
+  MAX_GOOGLE_SYNC_FILES,
   MAX_IMPORT_ITEMS,
   extractAtlasMentionsFromText,
   extractCoordsFromGoogleMapsUrl,
@@ -169,10 +171,12 @@ import {
   parseInstagramHtmlImport,
   parseJsonImport,
   parseKmlImport,
+  parseMultiFileGoogleImport,
   parseTikTokBatchText,
   parseTikTokImportUrl,
   parseYouTubeBatchText,
   parseYouTubeImportUrl,
+  stripPersonalGoogleInfo,
   extractListVideoFromUrl
 } from "../src/lib/list-import.ts";
 import { SEED_PUBLIC_LISTS, getSeedPublicList } from "../src/lib/seed-lists.ts";
@@ -9308,3 +9312,344 @@ test("X bot app-feedback PR pipeline enforces sanitization, bounds, simulate iso
   assert.equal(simSrc.includes("createFeedbackGitHubPr"), false);
   assert.equal(simSrc.includes("createFeedbackPr"), false);
 });
+
+test("Google Saved Places, Timeline, Reviews sync & searchable visited personalization", () => {
+  // 1. Personal info stripping helper
+  assert.equal(
+    stripPersonalGoogleInfo(
+      "<b>Note</b> via alice@example.com from https://www.google.com/maps/contrib/1234567890 — great broth!"
+    ),
+    "Note via [redacted-email] from — great broth!"
+  );
+
+  // 2. Google Takeout Reviews.json parsing
+  const reviewsJson = JSON.stringify({
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [151.2015, -33.8761] },
+        properties: {
+          "Five-star rating": 5,
+          "Location": {
+            "Business Name": "Gumshara Ramen",
+            "Address": "Haymarket NSW 2000"
+          },
+          "Review text": "Tonkotsu broth — contact user@test.org",
+          "Published": "2026-10-02T11:30:00Z"
+        }
+      },
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [151.2134, -33.8812] },
+        properties: {
+          "Five-star rating": 2,
+          "Location": {
+            "Business Name": "Porteno",
+            "Address": "Surry Hills NSW 2010"
+          },
+          "Review text": "Too smoky for late night",
+          "Published": "2026-09-10T09:00:00Z"
+        }
+      }
+    ]
+  });
+  const reviewsBundle = parseJsonImport(reviewsJson);
+  assert.equal(reviewsBundle.detectedFormat, "google_takeout_reviews_json");
+  assert.equal(reviewsBundle.items.length, 2);
+  assert.equal(reviewsBundle.items[0].recordKind, "visited");
+  assert.equal(reviewsBundle.items[0].rating, 5);
+  assert.equal(reviewsBundle.items[0].wouldReturn, "yes");
+  assert.equal(reviewsBundle.items[0].note?.includes("[redacted-email]"), true);
+  assert.equal(reviewsBundle.items[0].note?.includes("user@test.org"), false);
+  assert.equal(reviewsBundle.items[1].rating, 2);
+  assert.equal(reviewsBundle.items[1].wouldReturn, "no");
+
+  // 3. Google Timeline parsing: timelineObjects[].placeVisit & on-device semanticSegments[]
+  const legacyTimelineJson = JSON.stringify({
+    timelineObjects: [
+      {
+        placeVisit: {
+          location: {
+            latitudeE7: Math.round(-33.8761 * 1e7),
+            longitudeE7: Math.round(151.2015 * 1e7),
+            name: "Gumshara Ramen",
+            address: "211 Thomas St, Haymarket NSW 2000"
+          },
+          duration: {
+            startTimestamp: "2026-11-01T12:15:00Z",
+            endTimestamp: "2026-11-01T13:05:00Z"
+          }
+        }
+      }
+    ]
+  });
+  const legacyTimelineBundle = parseJsonImport(legacyTimelineJson);
+  assert.equal(legacyTimelineBundle.detectedFormat, "google_timeline_json");
+  assert.equal(legacyTimelineBundle.items.length, 1);
+  assert.equal(legacyTimelineBundle.items[0].recordKind, "visited");
+  assert.equal(legacyTimelineBundle.items[0].visitedAtIso, "2026-11-01T12:15:00Z");
+
+  // SemanticSegments with unnamed coordinates ~35m from Gumshara (-33.8761, 151.2015) and another repeat
+  const semanticTimelineJson = JSON.stringify({
+    semanticSegments: [
+      {
+        startTime: "2026-11-12T18:30:00+11:00",
+        endTime: "2026-11-12T19:45:00+11:00",
+        visit: {
+          topCandidate: {
+            semanticType: "INFERRED_WORK",
+            placeLocation: {
+              latLng: "-33.87635°, 151.20165°"
+            }
+          }
+        }
+      },
+      {
+        startTime: "2026-11-19T19:00:00+11:00",
+        endTime: "2026-11-19T20:10:00+11:00",
+        visit: {
+          topCandidate: {
+            placeLocation: {
+              latLng: "-33.8763°, 151.2016°"
+            }
+          }
+        }
+      }
+    ]
+  });
+  const semanticBundle = parseJsonImport(semanticTimelineJson);
+  assert.equal(semanticBundle.detectedFormat, "google_timeline_json");
+  assert.equal(semanticBundle.items.length, 1);
+  assert.equal(semanticBundle.items[0].visitCount, 2);
+  assert.equal(semanticBundle.items[0].visitedAtIso, "2026-11-19T19:00:00+11:00");
+  assert.equal(semanticBundle.items[0].recordKind, "visited");
+
+  // 4. Multi-file Google Takeout merge (Saved CSV + Reviews + both Timeline formats)
+  const testVenues = [
+    {
+      id: "gumshara",
+      name: "Gumshara",
+      canonical_name: "Gumshara Ramen",
+      neighborhood: "Haymarket",
+      cuisine: "Ramen",
+      tier: "icon",
+      lat: -33.8761,
+      lng: 151.2015
+    },
+    {
+      id: "porteno",
+      name: "Porteno",
+      canonical_name: "Porteno",
+      neighborhood: "Surry Hills",
+      cuisine: "Argentinian Grill",
+      tier: "icon",
+      lat: -33.8812,
+      lng: 151.2134
+    },
+    {
+      id: "ap-bakery",
+      name: "A.P Bakery",
+      canonical_name: "A.P Bakery Surry Hills",
+      neighborhood: "Surry Hills",
+      cuisine: "Bakery",
+      tier: "rising",
+      lat: -33.884,
+      lng: 151.2102
+    }
+  ];
+
+  const savedCsv = [
+    "Title,Note,URL,Tags,Comment",
+    "A.P Bakery,Cardamom bun stop,https://www.google.com/maps/place/AP+Bakery/@-33.8840,151.2102,17z,,Must try",
+    "Unknown Outside Place,Unmatched note,https://www.google.com/maps/place/Unknown/@-33.9000,151.3000,17z,,"
+  ].join("\n");
+
+  const multiBundle = parseMultiFileGoogleImport(
+    [
+      { name: "Want to go.csv", text: savedCsv },
+      { name: "Reviews.json", text: reviewsJson },
+      { name: "2026_NOVEMBER.json", text: legacyTimelineJson },
+      { name: "Timeline.json", text: semanticTimelineJson }
+    ],
+    testVenues
+  );
+
+  assert.equal(multiBundle.savedMatches.length, 1);
+  assert.equal(multiBundle.savedMatches[0].venueId, "ap-bakery");
+  assert.equal(multiBundle.visitedMatches.length, 2);
+  const gumVisit = multiBundle.visitedMatches.find((m) => m.venueId === "gumshara");
+  assert.ok(gumVisit, "expected Gumshara visited match across reviews + timeline");
+  assert.equal(gumVisit.rating, 5);
+  assert.equal(gumVisit.wouldReturn, "yes");
+  assert.equal(gumVisit.visitCount, 4, "1 review + 1 timelineObject + 2 <=75m semanticSegments");
+  assert.equal(multiBundle.unmatchedCount, 1);
+
+  // Enforce MAX_GOOGLE_SYNC_FILES cap (20 files)
+  assert.equal(MAX_GOOGLE_SYNC_FILES, 20);
+  const overflowFiles = Array.from({ length: MAX_GOOGLE_SYNC_FILES + 3 }, (_, idx) => ({
+    name: `Saved_${idx}.csv`,
+    text: `Title,Note\nGumshara,Note ${idx}`
+  }));
+  const overflowBundle = parseMultiFileGoogleImport(overflowFiles, testVenues);
+  assert.equal(
+    overflowBundle.warnings.some((w) => w.includes(`first ${MAX_GOOGLE_SYNC_FILES}`)),
+    true
+  );
+
+  // 5. filterAndSortVisitedEntries: search, filter modes & all 5 sort modes
+  const venueMap = new Map(testVenues.map((v) => [v.id, v]));
+  const triedEntries = [
+    {
+      venueId: "porteno",
+      rating: 2,
+      note: "Too smoky for late dinner",
+      dishes: ["Brisket"],
+      companions: ["Alex"],
+      wouldReturn: "no",
+      triedAt: 1700001000000,
+      visitCount: 1,
+      visitSource: "google_import"
+    },
+    {
+      venueId: "gumshara",
+      rating: 5,
+      note: "Rich tonkotsu broth",
+      dishes: ["Tonkotsu Ramen"],
+      companions: ["Sam"],
+      wouldReturn: "yes",
+      triedAt: 1700003000000,
+      visitCount: 4,
+      visitSource: "google_import"
+    },
+    {
+      venueId: "ap-bakery",
+      rating: 4,
+      note: "Morning coffee walk",
+      dishes: ["Cardamom Bun"],
+      companions: [],
+      wouldReturn: "yes",
+      triedAt: 1700002000000,
+      visitCount: 2,
+      visitSource: "manual"
+    }
+  ];
+
+  // Multi-token search + google keyword
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "google haymarket tonkotsu",
+      visitFilter: "all",
+      crewFilter: null,
+      sortBy: "recent",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["gumshara"]
+  );
+
+  // Google filter pill
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "",
+      visitFilter: "google",
+      crewFilter: null,
+      sortBy: "highest_rated",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["gumshara", "porteno"]
+  );
+
+  // All 5 sort modes
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "",
+      visitFilter: "all",
+      crewFilter: null,
+      sortBy: "recent",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["gumshara", "ap-bakery", "porteno"]
+  );
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "",
+      visitFilter: "all",
+      crewFilter: null,
+      sortBy: "highest_rated",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["gumshara", "ap-bakery", "porteno"]
+  );
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "",
+      visitFilter: "all",
+      crewFilter: null,
+      sortBy: "lowest_rated",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["porteno", "ap-bakery", "gumshara"]
+  );
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "",
+      visitFilter: "all",
+      crewFilter: null,
+      sortBy: "most_visited",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["gumshara", "ap-bakery", "porteno"]
+  );
+  assert.deepEqual(
+    filterAndSortVisitedEntries(triedEntries, venueMap, {
+      query: "",
+      visitFilter: "all",
+      crewFilter: null,
+      sortBy: "name_az",
+      convertedVenueIds: []
+    }).map((e) => e.venueId),
+    ["ap-bakery", "gumshara", "porteno"]
+  );
+
+  // 6. Static schema & UI preview-first confirmation invariants
+  const fullstackRoot = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const typesSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "lib", "types.ts"),
+    "utf8"
+  );
+  const convexSchemaSrc = fs.readFileSync(
+    path.join(fullstackRoot, "convex", "schema.ts"),
+    "utf8"
+  );
+  const convexSocialSrc = fs.readFileSync(
+    path.join(fullstackRoot, "convex", "social.ts"),
+    "utf8"
+  );
+  const benchListsSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "components", "BenchAndListsViews.tsx"),
+    "utf8"
+  );
+  assert.equal(typesSrc.includes('"google_import"'), true);
+  assert.equal(convexSchemaSrc.includes('v.literal("google_import")'), true);
+  assert.equal(convexSocialSrc.includes('v.literal("google_import")'), true);
+  assert.equal(benchListsSrc.includes("Search visited restaurants"), true);
+  assert.equal(benchListsSrc.includes("Sort visited restaurants"), true);
+  assert.equal(benchListsSrc.includes("Sync from Google Maps"), true);
+  assert.equal(benchListsSrc.includes("onBulkSyncSavedVenues"), true);
+  assert.equal(benchListsSrc.includes("onBulkSyncVisitedVenues"), true);
+  // Ensure google file upload and URL fetch handlers do not auto-commit without preview confirmation
+  const uploadHandlerIdx = benchListsSrc.indexOf("handleGoogleFilesSelected");
+  assert.ok(uploadHandlerIdx > -1);
+  const uploadHandlerSlice = benchListsSrc.slice(uploadHandlerIdx, uploadHandlerIdx + 1800);
+  assert.equal(uploadHandlerSlice.includes("onBulkSyncSavedVenues("), false);
+  assert.equal(uploadHandlerSlice.includes("onBulkSyncVisitedVenues("), false);
+  const urlHandlerIdx = benchListsSrc.indexOf("handleGoogleUrlFetch");
+  assert.ok(urlHandlerIdx > -1);
+  const urlHandlerSlice = benchListsSrc.slice(urlHandlerIdx, urlHandlerIdx + 2400);
+  assert.equal(urlHandlerSlice.includes("onBulkSyncSavedVenues("), false);
+  assert.equal(urlHandlerSlice.includes("onBulkSyncVisitedVenues("), false);
+});
+

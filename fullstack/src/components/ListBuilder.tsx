@@ -12,9 +12,11 @@ import type {
 } from "@/lib/types";
 import {
   LIST_CUISINE_OPTIONS,
+  MAX_GOOGLE_SYNC_FILES,
   MAX_IMPORT_FILE_BYTES,
   MAX_IMPORT_ITEMS,
   SAMPLE_IMPORT_CSV_BY_CITY,
+  type ParsedImportPlace,
   type ResolvedImportCandidate,
   extractListVideoFromUrl,
   matchPlaceToAtlas,
@@ -77,6 +79,7 @@ export function ListBuilder({
   initialList = null,
   isAuthenticated = true,
   onCreateList,
+  onBulkSyncSavedVenues,
   onClose
 }: {
   city?: CitySlug;
@@ -96,6 +99,7 @@ export function ListBuilder({
     isPublic: boolean;
     collaborative: boolean;
   }) => Promise<boolean | void> | boolean | void;
+  onBulkSyncSavedVenues?: (venueIds: string[]) => Promise<void> | void;
   onClose: () => void;
 }) {
   const effectiveCity: CitySlug = initialList?.city ?? city;
@@ -192,6 +196,7 @@ export function ListBuilder({
   const [stagedImport, setStagedImport] = useState<StagedImportState | null>(
     null
   );
+  const [syncMatchedToSaved, setSyncMatchedToSaved] = useState(false);
 
   const [publishing, setPublishing] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
@@ -708,6 +713,69 @@ export function ListBuilder({
     }
   };
 
+  const handleMultiFileUpload = async (
+    fileList: FileList,
+    hintTab?: "google_maps" | "tiktok" | "instagram" | "csv"
+  ) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+    if (files.length === 1) {
+      await handleFileUpload(files[0], hintTab);
+      return;
+    }
+    setImportBusy(true);
+    setImportFeedback(null);
+    try {
+      const mergedItems: ParsedImportPlace[] = [];
+      const mergedCollections = new Set<string>();
+      const warnings: string[] = [];
+      let detectedFormat = "multi_file_import";
+      if (files.length > MAX_GOOGLE_SYNC_FILES) {
+        warnings.push(
+          `Processed the first ${MAX_GOOGLE_SYNC_FILES} files (${files.length - MAX_GOOGLE_SYNC_FILES} extra files skipped).`
+        );
+      }
+      for (const file of files.slice(0, MAX_GOOGLE_SYNC_FILES)) {
+        if (file.size > MAX_IMPORT_FILE_BYTES) {
+          warnings.push(`Skipped "${file.name}" (exceeds 5 MB size limit).`);
+          continue;
+        }
+        const text = await file.text();
+        const bundle = parseImportedFileContent(file.name, text);
+        if (bundle.detectedFormat) detectedFormat = bundle.detectedFormat;
+        for (const w of bundle.warnings) {
+          if (!warnings.includes(w)) warnings.push(w);
+        }
+        const fileCol =
+          bundle.suggestedTitle ||
+          file.name
+            .replace(/\.[^.]+$/, "")
+            .replace(/[_-]+/g, " ")
+            .trim();
+        for (const c of bundle.collections ?? []) mergedCollections.add(c);
+        if (fileCol && !/^(saved places|saved|timeline|reviews)$/i.test(fileCol)) {
+          mergedCollections.add(fileCol);
+        }
+        for (const item of bundle.items) {
+          mergedItems.push({
+            ...item,
+            collectionName: item.collectionName || fileCol
+          });
+        }
+      }
+      const resolved = resolvePlacesAgainstAtlas(mergedItems, diningVenues);
+      openPreviewStage(resolved, {
+        collections: Array.from(mergedCollections),
+        warnings,
+        detectedFormat: `multi_file_${detectedFormat}`
+      });
+    } catch {
+      setImportFeedback("Could not read one or more selected files.");
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
   const handleCsvTextParse = () => {
     const trimmed = csvPasteInput.trim();
     if (!trimmed) {
@@ -914,6 +982,14 @@ export function ListBuilder({
     setPickedIds(Array.from(nextPicked));
     setCustomPlaces(nextCustom);
     setAttachedVideos(nextVideos);
+    if (syncMatchedToSaved && onBulkSyncSavedVenues) {
+      const matchedIds = selected
+        .map((item) => item.matchedVenueId)
+        .filter((id): id is string => Boolean(id && venueMap.has(id)));
+      if (matchedIds.length > 0) {
+        void onBulkSyncSavedVenues(matchedIds);
+      }
+    }
     setStagedImport(null);
     setImportFeedback(
       `Added ${atlasAdded} Atlas match${atlasAdded === 1 ? "" : "es"} and ${customAdded} custom place${customAdded === 1 ? "" : "s"}${
@@ -1314,10 +1390,11 @@ export function ListBuilder({
               Upload Takeout CSV / JSON / KML
               <input
                 type="file"
+                multiple
                 accept=".csv,.json,.geojson,.kml,.txt"
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void handleFileUpload(f, "google_maps");
+                  const fl = e.target.files;
+                  if (fl && fl.length > 0) void handleMultiFileUpload(fl, "google_maps");
                   e.target.value = "";
                 }}
                 className="hidden"
@@ -1769,7 +1846,20 @@ export function ListBuilder({
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {onBulkSyncSavedVenues ? (
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={syncMatchedToSaved}
+                  onChange={(e) => setSyncMatchedToSaved(e.target.checked)}
+                  className="rounded border-line text-accent focus:ring-accent"
+                />
+                <span>Also sync matched spots to My Saved Places</span>
+              </label>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               disabled={stagedImport.selectedIds.size === 0}
