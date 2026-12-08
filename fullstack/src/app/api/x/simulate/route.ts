@@ -155,6 +155,8 @@ export async function POST(request: Request) {
       ok: true,
       dryRun: true,
       intent: result.intent,
+      shouldReply: result.shouldReply,
+      ...(result.ignoredReason ? { ignoredReason: result.ignoredReason } : {}),
       location: result.location,
       replyText: result.replyText,
       replyWeightedLength: measureWeightedTweetLength(result.replyText),

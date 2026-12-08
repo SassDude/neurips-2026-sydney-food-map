@@ -168,6 +168,12 @@ export type ParsedMentionIntent =
       commandMode: "cli";
       error: string;
       command?: string;
+    }
+  | {
+      type: "ignore";
+      isWriteAction: false;
+      commandMode: "nl";
+      reason: "passive_mention";
     };
 
 const CLI_VERBS = new Set([
@@ -761,14 +767,92 @@ function isAppFeedbackNaturalLanguage(cleanText: string): boolean {
   return APP_TARGET_RE.test(cleanText) && APP_CHANGE_VERB_RE.test(cleanText);
 }
 
+const PASSIVE_QUESTION_FOOD_RE =
+  /\b(?:food|dining|eat|eating|recommend(?:ation)?s?|recs?|where|ramen|coffee|espresso|cafe|dinner|lunch|breakfast|brunch|drinks|bars?|spot|spots|place|places|open|book|table|hungry)\b/i;
+
+export function isPassiveBotMention(
+  rawText: string,
+  botHandle = "wheresgoodfood",
+  hasParentOrQuote = false
+): boolean {
+  const cleanHandle = botHandle.trim().replace(/^@+/, "") || "wheresgoodfood";
+  const escapedHandle = escapeRegExp(cleanHandle);
+  const normalized = decodeTweetEntities(String(rawText ?? ""))
+    .replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized) return false;
+  if (!new RegExp(`@${escapedHandle}\\b`, "i").test(normalized)) {
+    return false;
+  }
+
+  const leadingDirectRe = new RegExp(
+    `^(?:(?:hey|hi|yo|pls|please)\\s+)?(?:@[A-Za-z0-9_]{1,15}\\s+)*@${escapedHandle}\\b`,
+    "i"
+  );
+  if (leadingDirectRe.test(normalized)) {
+    return false;
+  }
+
+  if (
+    hasParentOrQuote &&
+    /\b(?:add|include|put|missing|list)\s+(?:this|that|it|them|place|spot)\b/i.test(
+      normalized
+    )
+  ) {
+    return false;
+  }
+
+  const passiveVerbBeforeRe = new RegExp(
+    `\\b(?:follow|following|go\\s+follow|check\\s+out|checkout|shoutout(?:\\s+to)?|shout\\s+out(?:\\s+to)?|h\\/t|hat\\s+tip|via|powered\\s+by|built\\s+by|made\\s+by|created\\s+by|launched|launching|introducing|announcing|bookmark|subscribe(?:\\s+to)?)\\s+@${escapedHandle}\\b`,
+    "i"
+  );
+  const passiveInstructionRe = new RegExp(
+    `\\b(?:follow|tag|mention)\\s+@${escapedHandle}\\s+(?:for|to|on|if|when)\\b`,
+    "i"
+  );
+  const passivePredicateAfterRe = new RegExp(
+    `@${escapedHandle}\\s+(?:is\\s+(?:live|awesome|great|amazing|cool|so\\s+good|the\\s+best|super\\s+helpful)|for\\s+(?:drops|recs|food\\s+recs))\\b`,
+    "i"
+  );
+
+  const looksPassive =
+    passiveVerbBeforeRe.test(normalized) ||
+    passiveInstructionRe.test(normalized) ||
+    passivePredicateAfterRe.test(normalized);
+  if (!looksPassive) {
+    return false;
+  }
+
+  if (/\?/.test(normalized) && PASSIVE_QUESTION_FOOD_RE.test(normalized)) {
+    return false;
+  }
+
+  return true;
+}
+
 export function parseTwitterMention(
   mention: XMentionInput,
   opts?: { botHandle?: string }
 ): ParsedMentionIntent {
-  const cleanText = stripBotMentionText(
-    mention.text,
-    opts?.botHandle ?? "wheresgoodfood"
-  );
+  const botHandle = opts?.botHandle ?? "wheresgoodfood";
+  if (
+    isPassiveBotMention(
+      mention.text,
+      botHandle,
+      Boolean(mention.parentTweet || mention.quotedTweet)
+    )
+  ) {
+    return {
+      type: "ignore",
+      isWriteAction: false,
+      commandMode: "nl",
+      reason: "passive_mention"
+    };
+  }
+
+  const cleanText = stripBotMentionText(mention.text, botHandle);
   if (!cleanText || /^(?:help|commands|usage|\?)$/i.test(cleanText)) {
     return { type: "help", isWriteAction: false, commandMode: "cli" };
   }

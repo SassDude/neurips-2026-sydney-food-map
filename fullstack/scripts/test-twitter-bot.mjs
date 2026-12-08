@@ -1412,4 +1412,90 @@ test("OAuth 2.0 PKCE helpers, credential predicates, and 401 XApiHttpError propa
   );
 });
 
+test("Passive promotional mentions are ignored without consuming quota, and dual-city asks return Sydney + Melbourne picks", async () => {
+  const quotaDb = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => DINNER_NOW.getTime()
+  });
+
+  // 1. Exact Dec 6 announcement post
+  const promoText = [
+    "Live here (Sydney + Melbourne): https://t.co/M5sf1M7Amj",
+    "",
+    "Follow @wheresgoodfood for drops all week or tag it on any rec thread to add a spot.",
+    "",
+    "For Claude Code / Codex / Cursor:",
+    "npx skills add SassDude/neurips-2026-sydney-food-map --skill wheresgood-food"
+  ].join("\n");
+
+  const promoRes = await runMention(
+    makeMention({
+      id: "2129715666529972662",
+      authorId: "555555555555555555",
+      authorHandle: "@P0stmanPat_",
+      text: promoText
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(promoRes.intent, "ignore");
+  assert.equal(promoRes.shouldReply, false);
+  assert.equal(promoRes.ignoredReason, "passive_mention");
+  assert.equal(quotaDb.mentions.size, 0, "Passive mention must not consume user quota");
+
+  // 2. Other passive shoutouts
+  for (const shoutout of [
+    "Check out @wheresgoodfood for Sydney spots",
+    "Shoutout to @wheresgoodfood — best food map"
+  ]) {
+    const res = await runMention(
+      makeMention({
+        authorId: "555555555555555555",
+        authorHandle: "@P0stmanPat_",
+        text: shoutout
+      }),
+      { persistence: quotaDb }
+    );
+    assert.equal(res.shouldReply, false, `Should ignore: ${shoutout}`);
+    assert.equal(res.ignoredReason, "passive_mention");
+  }
+  assert.equal(quotaDb.mentions.size, 0);
+
+  // 3. Direct mentions still trigger replies normally
+  const direct1 = await runMention(
+    makeMention({ text: "@wheresgoodfood ramen near ICC" })
+  );
+  assert.equal(direct1.shouldReply, true);
+  assert.equal(direct1.intent, "recommend");
+
+  const direct2 = await runMention(
+    makeMention({ text: "Hey @wheresgoodfood best coffee in Surry Hills?" })
+  );
+  assert.equal(direct2.shouldReply, true);
+  assert.equal(direct2.intent, "recommend");
+
+  // 4. Dual-city asks return both Sydney and Melbourne picks <= 280 weighted chars
+  const dualGeneric = await runMention(
+    makeMention({ text: "@wheresgoodfood best spots in Sydney and Melbourne" })
+  );
+  assert.equal(dualGeneric.shouldReply, true);
+  assert.equal(dualGeneric.intent, "recommend");
+  assert.deepEqual(dualGeneric.location.cities, ["sydney", "melbourne"]);
+  assert.match(dualGeneric.replyText, /\bSYD:/);
+  assert.match(dualGeneric.replyText, /\bMEL:/);
+  assert.match(dualGeneric.replyText, /https:\/\/wheresgood\.food\/\?venue=/);
+  assert.match(
+    dualGeneric.replyText,
+    /https:\/\/wheresgood\.food\/melbourne\?venue=/
+  );
+
+  const dualSuburbs = await runMention(
+    makeMention({ text: "@wheresgoodfood ramen in Surry Hills and Fitzroy" })
+  );
+  assert.equal(dualSuburbs.shouldReply, true);
+  assert.equal(dualSuburbs.intent, "recommend");
+  assert.deepEqual(dualSuburbs.location.cities, ["sydney", "melbourne"]);
+  assert.match(dualSuburbs.replyText, /\bSYD:/);
+  assert.match(dualSuburbs.replyText, /\bMEL:/);
+});
+
+
 
