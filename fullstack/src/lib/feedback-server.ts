@@ -19,6 +19,8 @@ const MAX_GITHUB_RESPONSE_BYTES = 256_000;
 const ALLOWED_APP_ORIGINS = new Set<string>([
   "https://wheresgood.food",
   "https://www.wheresgood.food",
+  "https://whereisgood.food",
+  "https://www.whereisgood.food",
   "https://wheresgood.bar",
   "https://www.wheresgood.bar",
   "http://localhost:3000",

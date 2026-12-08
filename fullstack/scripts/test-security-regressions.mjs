@@ -339,7 +339,7 @@ import {
   isValidFeedbackPrUrl,
   sanitizeForPublicPr
 } from "../src/lib/feedback.ts";
-import { signWebhookPayload } from "../src/lib/feedback-server.ts";
+import { isAllowedAppOrigin, signWebhookPayload } from "../src/lib/feedback-server.ts";
 import {
   classifyExitOutcome,
   classifyReturnGapBucket,
@@ -7772,6 +7772,8 @@ test("retention telemetry classifier, visit cohort gaps, referrer sanitizer, and
   assert.equal(normalizeReferrerHost(""), "direct");
   assert.equal(normalizeReferrerHost("https://wheresgood.food/melbourne?tab=map"), "direct");
   assert.equal(normalizeReferrerHost("https://www.wheresgood.bar/"), "direct");
+  assert.equal(normalizeReferrerHost("https://whereisgood.food/"), "direct");
+  assert.equal(normalizeReferrerHost("https://www.whereisgood.food/melbourne?tab=map"), "direct");
   assert.equal(normalizeReferrerHost("https://t.co/abc123?foo=bar"), "t.co");
   assert.equal(normalizeReferrerHost("https://www.google.com/search?q=sydney"), "google.com");
 
@@ -9651,5 +9653,43 @@ test("Google Saved Places, Timeline, Reviews sync & searchable visited personali
   const urlHandlerSlice = benchListsSrc.slice(urlHandlerIdx, urlHandlerIdx + 2400);
   assert.equal(urlHandlerSlice.includes("onBulkSyncSavedVenues("), false);
   assert.equal(urlHandlerSlice.includes("onBulkSyncVisitedVenues("), false);
+});
+
+test("whereisgood.food alias redirects permanently and is accepted as an app origin", () => {
+  assert.equal(
+    isAllowedAppOrigin(
+      new Request("https://wheresgood.food/api/telemetry", {
+        headers: { origin: "https://whereisgood.food" }
+      })
+    ),
+    true
+  );
+  assert.equal(
+    isAllowedAppOrigin(
+      new Request("https://wheresgood.food/api/telemetry", {
+        headers: { origin: "https://www.whereisgood.food" }
+      })
+    ),
+    true
+  );
+  assert.equal(
+    isAllowedAppOrigin(
+      new Request("https://wheresgood.food/api/telemetry", {
+        headers: { origin: "https://evil.example" }
+      })
+    ),
+    false
+  );
+
+  const fullstackDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const nextCfg = fs.readFileSync(path.join(fullstackDir, "next.config.ts"), "utf8");
+  assert.match(
+    nextCfg,
+    /has:\s*\[\{\s*type:\s*"host",\s*value:\s*"whereisgood\.food"\s*\}\],\s*destination:\s*"https:\/\/wheresgood\.food\/:path\*",\s*permanent:\s*true/
+  );
+  assert.match(
+    nextCfg,
+    /has:\s*\[\{\s*type:\s*"host",\s*value:\s*"www\.whereisgood\.food"\s*\}\],\s*destination:\s*"https:\/\/wheresgood\.food\/:path\*",\s*permanent:\s*true/
+  );
 });
 

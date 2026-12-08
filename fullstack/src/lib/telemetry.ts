@@ -127,6 +127,7 @@ export function normalizeReferrerHost(rawReferrer: string): string {
     if (
       !host ||
       host === "wheresgood.food" ||
+      host === "whereisgood.food" ||
       host === "wheresgood.bar" ||
       host === "localhost" ||
       host === "127.0.0.1"

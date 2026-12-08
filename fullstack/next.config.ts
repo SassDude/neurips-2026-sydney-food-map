@@ -82,6 +82,18 @@ const nextConfig: NextConfig = {
         permanent: true
       },
       {
+        source: "/:path*",
+        has: [{ type: "host", value: "whereisgood.food" }],
+        destination: "https://wheresgood.food/:path*",
+        permanent: true
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.whereisgood.food" }],
+        destination: "https://wheresgood.food/:path*",
+        permanent: true
+      },
+      {
         source: "/",
         has: [{ type: "host", value: "wheresgood.bar" }],
         destination: "https://wheresgood.food/?cuisine=Pubs%20%26%20Wine%20Bars",
