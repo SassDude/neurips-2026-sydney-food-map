@@ -1723,6 +1723,8 @@ test("url-safety.ts supports Reels, TikTok photo/short, YouTube, and Maps links 
   assert.equal(isAllowedInstagramRedirectHost("instagr.am"), true);
   assert.equal(isAllowedInstagramRedirectHost("instagram.com.evil.com"), false);
   assert.equal(isAllowedGoogleMapsRedirectHost("maps.app.goo.gl"), true);
+  assert.equal(isAllowedGoogleMapsRedirectHost("share.google"), true);
+  assert.equal(isAllowedGoogleMapsRedirectHost("share.google.evil.com"), false);
   assert.equal(isAllowedGoogleMapsRedirectHost("google.com.evil.com"), false);
 });
 
@@ -8044,6 +8046,15 @@ test("seed-top-videos.mjs, ssrf.ts allowedHostCheck, and parseGoogleMapsUrl enfo
   assert.equal(parseGoogleMapsUrl("https://maps.google.com/search?q=test"), null);
   assert.ok(parseGoogleMapsUrl("https://maps.google.com/?q=bistecca"));
   assert.ok(parseGoogleMapsUrl("https://maps.google.com/maps/place/Bistecca"));
+  assert.ok(parseGoogleMapsUrl("https://share.google/gsTjxVtUVXMEazDQU"));
+
+  const placeLinkSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "lib", "twitter-place-link.ts"),
+    "utf8"
+  );
+  assert.match(placeLinkSrc, /safeFetchPublicText\(/);
+  assert.match(placeLinkSrc, /isAllowedGoogleMapsRedirectHost/);
+  assert.equal(/\bfetch\s*\(/.test(placeLinkSrc), false);
 });
 
 test("schema.ts, meetups.ts, social.ts, and pushActions.ts enforce caps, email/push throttling, export privacy, and opaque collaborator IDs", () => {

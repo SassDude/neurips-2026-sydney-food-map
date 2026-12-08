@@ -150,6 +150,7 @@ const GOOGLE_MAPS_HOSTS = new Set([
   "google.com.au",
   "www.google.com.au",
   "maps.google.com.au",
+  "share.google",
   "maps.app.goo.gl",
   "goo.gl"
 ]);
@@ -370,6 +371,11 @@ export function parseGoogleMapsUrl(raw: string): ParsedGoogleMapsUrl | null {
   }
   const host = parsed.hostname.toLowerCase();
   if (!GOOGLE_MAPS_HOSTS.has(host)) return null;
+
+  if (host === "share.google") {
+    if (!/^\/[A-Za-z0-9_-]{3,40}\/?$/.test(parsed.pathname)) return null;
+    return { kind: "short_link", normalizedUrl: parsed.toString() };
+  }
 
   if (host === "maps.app.goo.gl") {
     if (!/^\/[A-Za-z0-9_-]{3,40}\/?$/.test(parsed.pathname)) return null;

@@ -40,6 +40,10 @@ import {
   parseTwitterMention,
   type ParsedMentionIntent
 } from "./twitter-parser";
+import {
+  resolveGooglePlaceFromUrls,
+  type GooglePlaceTextFetcher
+} from "./twitter-place-link";
 import { matchVenuesFromShare } from "./venue-match";
 import {
   fitReplyToTweetLimit,
@@ -939,6 +943,7 @@ export async function processXMention(
     botHandle?: string;
     botUserId?: string;
     fetchImpl?: typeof fetch;
+    fetchGooglePlaceText?: GooglePlaceTextFetcher;
     bypassBookingCache?: boolean;
     createFeedbackPr?: (
       input: FeedbackArtifactInput
@@ -2062,8 +2067,35 @@ export async function processXMention(
     }
 
     if (parsed.type === "add_place") {
-      const candidateName = parsed.name
-        ? stripUnsafeMentions(parsed.name).slice(0, 90)
+      const resolvedLink =
+        parsed.referenceUrls.length > 0
+          ? await resolveGooglePlaceFromUrls(
+              parsed.referenceUrls,
+              deps.fetchGooglePlaceText
+                ? { fetchText: deps.fetchGooglePlaceText }
+                : undefined
+            )
+          : null;
+
+      let rawCandidateName: string | undefined;
+      if (parsed.hasExplicitName && parsed.name) {
+        rawCandidateName = parsed.name;
+      } else if (resolvedLink?.name) {
+        if (
+          resolvedLink.sourceKind === "query_param" &&
+          parsed.name &&
+          resolvedLink.name.toLowerCase().includes(parsed.name.toLowerCase())
+        ) {
+          rawCandidateName = parsed.name;
+        } else {
+          rawCandidateName = resolvedLink.name;
+        }
+      } else {
+        rawCandidateName = parsed.name;
+      }
+
+      const candidateName = rawCandidateName
+        ? stripUnsafeMentions(rawCandidateName).slice(0, 90)
         : undefined;
 
       if (!candidateName || candidateName.length < 2) {
@@ -2098,18 +2130,40 @@ export async function processXMention(
         };
       }
 
-      const fuzzyExisting = matchVenuesFromShare({
+      const matchLat =
+        resolvedLink?.lat ?? (typeof loc.lat === "number" ? loc.lat : undefined);
+      const matchLng =
+        resolvedLink?.lng ?? (typeof loc.lng === "number" ? loc.lng : undefined);
+
+      const fuzzyText = `${candidateName} ${parsed.area ?? resolvedLink?.neighborhood ?? ""}`;
+      const fuzzyUrl = resolvedLink?.resolvedUrl ?? parsed.referenceUrls[0];
+      const fuzzyWithCoords =
+        matchLat !== undefined && matchLng !== undefined
+          ? matchVenuesFromShare({
+              venues: allVenues,
+              text: fuzzyText,
+              url: fuzzyUrl,
+              lat: matchLat,
+              lng: matchLng
+            })
+          : null;
+      const fuzzyTextOnly = matchVenuesFromShare({
         venues: allVenues,
-        text: `${candidateName} ${parsed.area ?? ""}`,
-        url: parsed.referenceUrls[0]
+        text: fuzzyText,
+        url: fuzzyUrl
       });
-      if (
-        fuzzyExisting.matchedVenue &&
-        fuzzyExisting.matchedVenue.score >= 85
-      ) {
+      const matchedExistingId =
+        fuzzyWithCoords?.matchedVenue &&
+        fuzzyWithCoords.matchedVenue.score >= 135
+          ? fuzzyWithCoords.matchedVenue.id
+          : fuzzyTextOnly.matchedVenue &&
+              fuzzyTextOnly.matchedVenue.score >= 85
+            ? fuzzyTextOnly.matchedVenue.id
+            : undefined;
+      if (matchedExistingId) {
         const existingDetail = getVenueDetail(
           allVenues,
-          fuzzyExisting.matchedVenue.id,
+          matchedExistingId,
           now
         );
         if (existingDetail.found) {
@@ -2134,15 +2188,24 @@ export async function processXMention(
           parsed.city
         )
           ? parsed.city
-          : !loc.supported && loc.expansionCitySlug
-            ? loc.expansionCitySlug
-            : loc.city;
+          : resolvedLink?.city
+            ? resolvedLink.city
+            : !loc.supported && loc.expansionCitySlug
+              ? loc.expansionCitySlug
+              : loc.city;
 
       const neighborhood = parsed.area
         ? stripUnsafeMentions(parsed.area).slice(0, 60)
-        : loc.customOrigin
-          ? loc.origin.label
-          : undefined;
+        : resolvedLink?.neighborhood
+          ? stripUnsafeMentions(resolvedLink.neighborhood).slice(0, 60)
+          : loc.customOrigin
+            ? loc.origin.label
+            : undefined;
+      const resolvedAddress = parsed.address ?? resolvedLink?.address;
+      const payloadLat =
+        resolvedLink?.lat ?? (typeof loc.lat === "number" ? loc.lat : undefined);
+      const payloadLng =
+        resolvedLink?.lng ?? (typeof loc.lng === "number" ? loc.lng : undefined);
       const sourceTweetUrl = `https://x.com/${cleanAuthorHandle.slice(1)}/status/${mention.id}`;
 
       const payload: CreatePlaceRequestFromXArgs = {
@@ -2152,11 +2215,11 @@ export async function processXMention(
         ...(parsed.cuisine
           ? { cuisine: stripUnsafeMentions(parsed.cuisine).slice(0, 50) }
           : {}),
-        ...(parsed.address
-          ? { address: stripUnsafeMentions(parsed.address).slice(0, 140) }
+        ...(resolvedAddress
+          ? { address: stripUnsafeMentions(resolvedAddress).slice(0, 140) }
           : {}),
-        ...(typeof loc.lat === "number" && typeof loc.lng === "number"
-          ? { lat: loc.lat, lng: loc.lng }
+        ...(payloadLat !== undefined && payloadLng !== undefined
+          ? { lat: payloadLat, lng: payloadLng }
           : {}),
         ...(parsed.price ? { price: parsed.price } : {}),
         ...(parsed.note
