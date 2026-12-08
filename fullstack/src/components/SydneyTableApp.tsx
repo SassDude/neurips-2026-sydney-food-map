@@ -472,6 +472,7 @@ export function SydneyTableApp({
 
   const [tab, setTab] = useState<TabId>("timeline");
   const [socialSub, setSocialSub] = useState<SocialSubId>("meetups");
+  const [listsSubView, setListsSubView] = useState<"lists" | "graph">("lists");
   const [exploreView, setExploreView] = useState<ExploreViewId>("time");
   const [azLetter, setAzLetter] = useState<string>("All");
 
@@ -5491,6 +5492,16 @@ export function SydneyTableApp({
         run: () => setTab("bench")
       },
       {
+        id: "act-graph",
+        title: "Open Dining Knowledge Graph",
+        sub: "Explore people, creators, lists, visited web & place types",
+        kind: "RUN" as const,
+        run: () => {
+          setListsSubView("graph");
+          setTab("lists");
+        }
+      },
+      {
         id: "act-cal",
         title: "Sync .ics Calendar",
         sub: "Check Free / Conflict against NeurIPS sessions",
@@ -7661,6 +7672,12 @@ export function SydneyTableApp({
             nearbyDetected={nearbyRadarMatch}
             nearestCandidates={nearestRadarCandidates}
             tasteProfile={tasteProfile}
+            communityVisits={convex?.liveCommunityVisits ?? []}
+            viewerName={user?.displayName || "You"}
+            viewerHandle={user?.handle || "@you"}
+            forYouRecommendations={forYouRecommendations}
+            subView={listsSubView}
+            onSubViewChange={setListsSubView}
             reviewAlertsEnabled={reviewAlertsEnabled}
             notificationPermission={notifPermission}
             duePromptsCount={duePrompts.length}

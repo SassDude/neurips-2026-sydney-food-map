@@ -11,7 +11,7 @@ import {
   type TableDropSummary
 } from "./agent-query";
 import { SEED_PUBLIC_LISTS } from "./seed-lists";
-import type { MeetupItem, Venue } from "./types";
+import type { CommunityGraphVisit, MeetupItem, Venue } from "./types";
 import { normalizeConvexUrl } from "./url-safety";
 import { loadAtlasData } from "./venues-data";
 
@@ -28,6 +28,7 @@ export interface LiveAtlasSnapshot {
   melbourneVenues: Venue[];
   meetups: MeetupItem[];
   publicLists: PublicListInput[];
+  communityVisits: CommunityGraphVisit[];
   tableDrops: TableDropSummary[];
   placeRequests: PlaceRequestSummary[];
   lastSyncedLabel: string;
@@ -87,6 +88,7 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
       melbourneVenues: melbBase.venues,
       meetups: base.realEvents,
       publicLists: fallbackLists,
+      communityVisits: [],
       tableDrops: [],
       placeRequests: [],
       lastSyncedLabel: base.lastSyncedLabel,
@@ -104,7 +106,8 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
         client.query(api.social.listPublicLists, { limit: 80 }),
         client.query(api.venues.listCommunityVenues, { city: "melbourne" }),
         client.query(api.social.listTableDrops, {}),
-        client.query(api.xBot.listPlaceRequestsPublic, {})
+        client.query(api.xBot.listPlaceRequestsPublic, {}),
+        client.query(api.social.listCommunityGraphVisits, {})
       ]),
       CONVEX_QUERY_TIMEOUT_MS
     );
@@ -116,6 +119,7 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
     const melbCommunityRes = results[4];
     const tableDropsRes = results[5];
     const placeRequestsRes = results[6];
+    const communityVisitsRes = results[7];
 
     const anySucceeded =
       statusesRes.status === "fulfilled" ||
@@ -123,7 +127,8 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
       meetupsRes.status === "fulfilled" ||
       publicListsRes.status === "fulfilled" ||
       tableDropsRes.status === "fulfilled" ||
-      placeRequestsRes.status === "fulfilled";
+      placeRequestsRes.status === "fulfilled" ||
+      communityVisitsRes.status === "fulfilled";
 
     if (!anySucceeded) {
       return {
@@ -131,6 +136,7 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
         melbourneVenues: melbBase.venues,
         meetups: base.realEvents,
         publicLists: fallbackLists,
+        communityVisits: [],
         tableDrops: [],
         placeRequests: [],
         lastSyncedLabel: base.lastSyncedLabel,
@@ -197,6 +203,12 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
         ? (placeRequestsRes.value as PlaceRequestSummary[])
         : [];
 
+    const communityVisits: CommunityGraphVisit[] =
+      communityVisitsRes.status === "fulfilled" &&
+      Array.isArray(communityVisitsRes.value)
+        ? (communityVisitsRes.value as CommunityGraphVisit[])
+        : [];
+
     return {
       venues: merged.venues,
       melbourneVenues: melbMerged.venues,
@@ -206,6 +218,7 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
           ? (publicListsRes.value as PublicListInput[])
           : undefined
       ),
+      communityVisits,
       tableDrops,
       placeRequests,
       lastSyncedLabel: base.lastSyncedLabel,
@@ -217,6 +230,7 @@ async function fetchLiveSnapshot(): Promise<LiveAtlasSnapshot> {
       melbourneVenues: melbBase.venues,
       meetups: base.realEvents,
       publicLists: fallbackLists,
+      communityVisits: [],
       tableDrops: [],
       placeRequests: [],
       lastSyncedLabel: base.lastSyncedLabel,

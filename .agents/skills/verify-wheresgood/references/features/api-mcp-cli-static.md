@@ -9,9 +9,10 @@ Covers agent-facing read-only endpoints, the `wheresgood` CLI, and the Python st
   - `GET /api/v1/venues` & `GET /api/v1/venues/[id]`
   - `GET /api/v1/pick` (mood/group/budget recommendations)
   - `GET /api/v1/lists` & `GET /api/v1/lists/[id]`
+  - `GET /api/v1/graph` (people, creators, public lists, visited spots, place types & neighborhoods subgraph)
   - `GET /api/v1/itinerary` (day-by-day proximity itinerary)
   - `GET /api/v1/meetups`
-- **`AMC-02` Remote MCP (`fullstack/src/app/api/mcp/route.ts`, `mcp-server.ts`):** JSON-RPC Streamable HTTP exposing `search_venues`, `get_venue`, `pick_spot`, `check_booking_slots`, `list_meetups`, `get_atlas_meta`, `list_public_lists`, `get_public_list`, `plan_itinerary` and `wheresgood://sydney/*` + `wheresgood://melbourne/*` resources.
+- **`AMC-02` Remote MCP (`fullstack/src/app/api/mcp/route.ts`, `mcp-server.ts`):** JSON-RPC Streamable HTTP exposing `search_venues`, `get_venue`, `pick_spot`, `check_booking_slots`, `query_knowledge_graph`, `list_meetups`, `get_atlas_meta`, `list_public_lists`, `get_public_list`, `plan_itinerary` and `wheresgood://sydney/*` + `wheresgood://melbourne/*` resources.
 - **`AMC-03` `wheresgood` CLI (`cli/bin/wheresgood.mjs`, `cli/src/cli.mjs`):** Commands `open`, `search`, `pick`, `venue`, `lists`, `list`, `itinerary`, `meetups`, `drops`, `requests`, `tweet`, `meta`, `skill`. Auto-outputs JSON on non-TTY.
 - **`AMC-04` Static Atlas & X Autopost/Bot (`scripts/build_site.py`, `scripts/sync_from_x.py`, `scripts/sync_from_social.py`, `scripts/autopost_x.py`, `/api/x/*`):** Builds root `index.html`, `.kml`, `.csv`, `.geojson` from `data/venues_master.json`, `data/thumbnails.json`, and `scripts/atlas_template.html`, plus creator food-map autoposting and `@wheresgoodfood` mention bot endpoints (`/api/x/mentions/poll`, `/api/x/webhook`, `/api/x/simulate`).
 - **`AMC-05` Security & CI Workflows (`.github/workflows/*.yml`):** `security-ci.yml`, `qa-e2e.yml`, `prod-synthetic-qa.yml`, `sync-x.yml`, `sync-social.yml`, `autopost-creators.yml`, `booking-link-audit.yml`, `seed-youtube-shorts.yml`, `publish-cli.yml`.

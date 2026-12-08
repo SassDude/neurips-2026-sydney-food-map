@@ -56,6 +56,7 @@ register(
 
 const agentQuery = await import("../src/lib/agent-query.ts");
 const bookingAvailability = await import("../src/lib/booking-availability.ts");
+const knowledgeGraph = await import("../src/lib/knowledge-graph.ts");
 const mcpServer = await import("../src/lib/mcp-server.ts");
 
 function makeVenue(overrides = {}) {
@@ -724,7 +725,7 @@ test("mcp-server: initialize, notifications, ping, tools, resources, batch, and 
     getSnapshot,
     { now }
   );
-  assert.equal(listRes.body.result.tools.length, 9);
+  assert.equal(listRes.body.result.tools.length, 10);
   for (const t of listRes.body.result.tools) {
     assert.equal(t.annotations.readOnlyHint, true);
     assert.equal(t.annotations.destructiveHint, false);
@@ -1634,3 +1635,78 @@ test("agent-query: editorial source filters, editorial_refs search matching, edi
     "https://sitchu.com.au/?s=Burger%20Test%20Spot"
   );
 });
+
+test("MCP query_knowledge_graph & /api/v1/graph route stay public and structured", async () => {
+  const { venues } = makeFixtureBundle();
+  const provider = async () => ({
+    venues,
+    melbourneVenues: [],
+    meetups: [],
+    publicLists: [
+      {
+        id: "public-ramen-trail",
+        city: "sydney",
+        title: "Public Ramen Run",
+        description: "Haymarket staples",
+        authorName: "Alice",
+        authorHandle: "@alice",
+        venueIds: ["gumshara-ramen", "bistecca"],
+        isPublic: true,
+        upvotes: 9
+      }
+    ],
+    communityVisits: [
+      {
+        venueId: "gumshara-ramen",
+        authorName: "Alice",
+        authorHandle: "@alice",
+        rating: 5,
+        wouldReturn: "yes",
+        triedAt: 1700001000000,
+        isMine: false
+      }
+    ],
+    lastSyncedLabel: "Dec 8, 2026",
+    liveOverlay: false
+  });
+
+  // 1. tools/list advertises query_knowledge_graph
+  const listRes = await mcpServer.handleMcpPayload(
+    { jsonrpc: "2.0", id: 101, method: "tools/list", params: {} },
+    provider
+  );
+  const tools = listRes.body.result.tools;
+  assert.ok(tools.some((t) => t.name === "query_knowledge_graph"));
+
+  // 2. tools/call query_knowledge_graph returns public nodes, edges, placeTypes & peopleSummaries
+  const callRes = await mcpServer.handleMcpPayload(
+    {
+      jsonrpc: "2.0",
+      id: 102,
+      method: "tools/call",
+      params: {
+        name: "query_knowledge_graph",
+        arguments: { city: "sydney", q: "gumshara", limit: 30 }
+      }
+    },
+    provider
+  );
+  const payload = JSON.parse(callRes.body.result.content[0].text);
+  assert.equal(payload.meta.city, "sydney");
+  assert.ok(payload.placeTypes.length >= 1);
+  assert.ok(payload.nodes.some((n) => n.id === "venue:gumshara-ramen"));
+  assert.equal(payload.nodes.some((n) => n.id === "person:you"), false);
+  assert.equal(payload.peopleSummaries.some((p) => p.nodeId === "person:alice"), true);
+
+  // 3. /api/v1/graph source omits private viewer state and uses rate limit + Zod
+  const graphRouteSrc = fs.readFileSync(
+    path.join(fullstackDir, "src", "app", "api", "v1", "graph", "route.ts"),
+    "utf8"
+  );
+  assert.equal(graphRouteSrc.includes("checkRateLimit"), true);
+  assert.equal(graphRouteSrc.includes("buildDiningKnowledgeGraph"), true);
+  assert.equal(graphRouteSrc.includes("triedMap"), false);
+  assert.equal(graphRouteSrc.includes("savedIds"), false);
+  assert.equal(typeof knowledgeGraph.buildDiningKnowledgeGraph, "function");
+});
+

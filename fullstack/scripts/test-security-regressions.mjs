@@ -162,6 +162,7 @@ import {
   MAX_IMPORT_ITEMS,
   extractAtlasMentionsFromText,
   extractCoordsFromGoogleMapsUrl,
+  fixMetaMojibake,
   matchPlaceToAtlas,
   parseCsvImport,
   parseCsvRows,
@@ -180,6 +181,12 @@ import {
   extractListVideoFromUrl
 } from "../src/lib/list-import.ts";
 import { SEED_PUBLIC_LISTS, getSeedPublicList } from "../src/lib/seed-lists.ts";
+import {
+  buildDiningKnowledgeGraph,
+  computeGraphLayout,
+  normalizePlaceType,
+  queryKnowledgeGraph
+} from "../src/lib/knowledge-graph.ts";
 import {
   buildGoogleMapsLinksText,
   buildGoogleMapsRouteUrl,
@@ -9652,4 +9659,216 @@ test("Google Saved Places, Timeline, Reviews sync & searchable visited personali
   assert.equal(urlHandlerSlice.includes("onBulkSyncSavedVenues("), false);
   assert.equal(urlHandlerSlice.includes("onBulkSyncVisitedVenues("), false);
 });
+
+test("Dining knowledge graph, community graph privacy invariants & 2026 Instagram label_values export", () => {
+  // 1. Canonical place type normalization
+  assert.equal(normalizePlaceType("Tonkotsu Ramen & Noodles"), "Ramen & Noodles");
+  assert.equal(normalizePlaceType("Bakery & Croissants"), "Bakery & Pastry");
+  assert.equal(normalizePlaceType("Natural Wine Bar"), "Wine Bar & Bistro");
+  assert.equal(normalizePlaceType("Izakaya & Yakitori"), "Japanese & Izakaya");
+
+  // 2. Build & query Dining Knowledge Graph across people, creators, lists, places & place types
+  const graphVenues = [
+    {
+      id: "gumshara",
+      city: "sydney",
+      name: "Gumshara",
+      canonical_name: "Gumshara",
+      tier: "icon",
+      cuisine: "Ramen",
+      neighborhood: "Haymarket",
+      price: "$$",
+      citations: 5,
+      hot_30d: true,
+      dietary_tags: ["walk_in"],
+      creators: [{ handle: "@sydneyfoodboy", platform: "tiktok", url: "https://www.tiktok.com/@sydneyfoodboy" }],
+      editorial_refs: []
+    },
+    {
+      id: "chaco-ramen",
+      city: "sydney",
+      name: "Chaco Ramen",
+      canonical_name: "Chaco Ramen",
+      tier: "rising",
+      cuisine: "Ramen",
+      neighborhood: "Darlinghurst",
+      price: "$$",
+      citations: 3,
+      hot_30d: false,
+      dietary_tags: [],
+      creators: [{ handle: "@sydneyfoodboy", platform: "tiktok", url: "https://www.tiktok.com/@sydneyfoodboy" }],
+      editorial_refs: []
+    },
+    {
+      id: "ap-bakery",
+      city: "sydney",
+      name: "A.P Bakery",
+      canonical_name: "A.P Bakery",
+      tier: "icon",
+      cuisine: "Bakery & Pastry",
+      neighborhood: "Surry Hills",
+      price: "$",
+      citations: 4,
+      hot_30d: true,
+      dietary_tags: [],
+      creators: [],
+      editorial_refs: [
+        { outlet: "Broadsheet", slug: "broadsheet", kind: "review", badge: "Broadsheet Pick", title: "A.P Bakery", url: "https://www.broadsheet.com.au/sydney" }
+      ]
+    },
+    {
+      id: "icc-sydney-hq",
+      city: "sydney",
+      name: "ICC Sydney HQ",
+      canonical_name: "ICC Sydney",
+      tier: "hq",
+      cuisine: "Conference",
+      neighborhood: "Darling Harbour",
+      citations: 0,
+      hot_30d: false,
+      dietary_tags: [],
+      creators: []
+    }
+  ];
+
+  const graph = buildDiningKnowledgeGraph({
+    city: "sydney",
+    venues: graphVenues,
+    lists: [
+      {
+        id: "list-ramen-trail",
+        city: "sydney",
+        title: "Late Night Bowls",
+        authorName: "Alice",
+        authorHandle: "@alice",
+        venueIds: ["gumshara", "chaco-ramen"],
+        isPublic: true,
+        upvotes: 12
+      }
+    ],
+    communityVisits: [
+      {
+        venueId: "gumshara",
+        authorName: "Alice",
+        authorHandle: "@alice",
+        rating: 5,
+        wouldReturn: "yes",
+        triedAt: 1700001000000,
+        isMine: false
+      },
+      {
+        venueId: "chaco-ramen",
+        authorName: "Alice",
+        authorHandle: "@alice",
+        rating: 5,
+        wouldReturn: "yes",
+        triedAt: 1700002000000,
+        isMine: false
+      }
+    ],
+    viewer: {
+      name: "Pat",
+      handle: "@pat",
+      triedMap: {
+        gumshara: {
+          venueId: "gumshara",
+          rating: 5,
+          note: "Thick tonkotsu",
+          wouldReturn: "yes",
+          companions: ["Sam"],
+          triedAtLabel: "Dec 1"
+        }
+      },
+      savedIds: new Set(["ap-bakery"])
+    }
+  });
+
+  // Excludes HQ venue
+  assert.equal(Boolean(graph.nodeById["venue:icc-sydney-hq"]), false);
+  assert.ok(graph.nodeById["person:you"]);
+  assert.ok(graph.nodeById["person:crew-sam"]);
+  assert.ok(graph.nodeById["person:alice"]);
+  assert.ok(graph.nodeById["creator:sydneyfoodboy"]);
+  assert.ok(graph.nodeById["creator:editorial-broadsheet"]);
+  assert.ok(graph.nodeById["list:saved-places"]);
+  assert.ok(graph.nodeById["list:list-ramen-trail"]);
+  assert.ok(graph.placeTypes.some((pt) => pt.placeType === "Ramen & Noodles" && pt.venueCount === 2));
+
+  // Taste Twins & explainable recommendations
+  assert.ok(graph.tasteTwins.length >= 2);
+  assert.equal(graph.graphRecommendations[0].venueId, "chaco-ramen");
+  assert.equal(graph.graphRecommendations[0].pathLabel.includes("Chaco Ramen"), true);
+
+  // Querying & deterministic layout
+  const filtered = queryKnowledgeGraph(graph, {
+    preset: "place_types",
+    q: "ramen",
+    maxNodes: 40
+  });
+  assert.ok(filtered.nodes.some((n) => n.id === "venue:gumshara"));
+  const layout1 = computeGraphLayout(filtered.nodes, filtered.edges, 880, 520, "person:you");
+  const layout2 = computeGraphLayout(filtered.nodes, filtered.edges, 880, 520, "person:you");
+  assert.deepEqual(layout1, layout2);
+
+  // 3. Static Convex privacy invariants on listCommunityGraphVisits & UI separation
+  const fullstackRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const socialTs = fs.readFileSync(path.join(fullstackRoot, "convex", "social.ts"), "utf8");
+  const cgMatch = socialTs.match(/export const listCommunityGraphVisits = query\(\{([\s\S]*?)\n\}\);/);
+  assert.ok(cgMatch, "listCommunityGraphVisits query must exist in convex/social.ts");
+  for (const forbidden of [
+    "userId:",
+    "companions:",
+    "gpsVerified",
+    "visitHistory",
+    "visitSource",
+    "distanceMeters",
+    "convertedFromIntent",
+    "switchedFromVenueId"
+  ]) {
+    assert.equal(cgMatch[1].includes(forbidden), false, `listCommunityGraphVisits must omit ${forbidden}`);
+  }
+  const kgViewSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "components", "KnowledgeGraphView.tsx"),
+    "utf8"
+  );
+  assert.equal(kgViewSrc.includes("ModalShell"), false, "KnowledgeGraphView must render inline without new modals");
+  const benchViewsSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "components", "BenchAndListsViews.tsx"),
+    "utf8"
+  );
+  assert.equal(benchViewsSrc.includes("Knowledge Graph"), true);
+
+  // 4. Meta 2026 Instagram label_values JSON + mojibake normalization
+  const garbled = "Entrec\u00c3\u00b4te Melbourne \u00f0\u009f\u00a5\u0090";
+  assert.equal(fixMetaMojibake(garbled), "Entrecôte Melbourne 🥐");
+
+  const igCollectionsJson = JSON.stringify([
+    {
+      timestamp: 1796578153,
+      media: [],
+      label_values: [
+        { label: "Name", value: "Melb" },
+        { label: "Type", value: "Default" },
+        {
+          dict: [
+            {
+              dict: [
+                { label: "URL", value: "https://www.instagram.com/reel/DZbXlHrTTdM/", href: "https://www.instagram.com/reel/DZbXlHrTTdM/" },
+                { label: "Caption", value: "French steakhouse @entrecote_melbourne — Entrec\u00c3\u00b4te Prahran" },
+                { label: "Title", value: "" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]);
+  const igBundle = parseJsonImport(igCollectionsJson);
+  assert.equal(igBundle.detectedFormat, "instagram_export_json");
+  assert.equal(igBundle.items.length, 1);
+  assert.equal(igBundle.items[0].collectionName, "Melb");
+  assert.equal(igBundle.items[0].instagramHandle, "entrecote_melbourne");
+  assert.equal(igBundle.items[0].note?.includes("Entrecôte"), true);
+});
+
 

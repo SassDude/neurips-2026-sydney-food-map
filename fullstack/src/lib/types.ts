@@ -959,3 +959,14 @@ export interface FilterState {
   savedOnly: boolean;
   triedOnly: boolean;
 }
+
+export interface CommunityGraphVisit {
+  venueId: string;
+  authorName: string;
+  authorHandle: string;
+  rating: number;
+  wouldReturn?: WouldReturnChoice;
+  dishes?: string[];
+  triedAt: number;
+  isMine: boolean;
+}
