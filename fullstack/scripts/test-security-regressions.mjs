@@ -9889,5 +9889,81 @@ test("Feedback route enforces 5/day per-IP and 150/day global daily quotas", () 
   assert.equal(feedbackRouteSrc.includes("feedback:global-day"), true);
 });
 
+test("X OAuth 2.0 PKCE start/callback routes and Convex refresh lock enforce security invariants", () => {
+  const fullstackRoot = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+
+  const startRouteSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "app", "api", "x", "oauth", "start", "route.ts"),
+    "utf8"
+  );
+  for (const needle of [
+    "X_BOT_CRON_SECRET",
+    "timingSafeEqual",
+    'cacheControl: "no-store"',
+    "DEFAULT_PINNED_SITE_ORIGIN"
+  ]) {
+    assert.ok(startRouteSrc.includes(needle), `oauth/start/route.ts missing ${needle}`);
+  }
+
+  const callbackRouteSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "app", "api", "x", "oauth", "callback", "route.ts"),
+    "utf8"
+  );
+  for (const needle of [
+    '"default-src \'none\'; style-src \'unsafe-inline\'"',
+    '"Referrer-Policy": "no-referrer"',
+    '"Cache-Control": "no-store"',
+    "escapeHtml(",
+    "OAUTH_STATE_RE",
+    "OAUTH_CODE_RE"
+  ]) {
+    assert.ok(callbackRouteSrc.includes(needle), `oauth/callback/route.ts missing ${needle}`);
+  }
+
+  const xBotSrc = fs.readFileSync(
+    path.join(fullstackRoot, "convex", "xBot.ts"),
+    "utf8"
+  );
+  for (const needle of [
+    "consumeOAuthPending = internalMutation(",
+    "constantTimeStringEqual(parsed.state, incomingState)",
+    "getOAuthTokensInternal = internalQuery(",
+    "acquireOAuthRefreshLock = internalMutation(",
+    "releaseOAuthRefreshLock = internalMutation("
+  ]) {
+    assert.ok(xBotSrc.includes(needle), `convex/xBot.ts missing ${needle}`);
+  }
+  assert.equal(
+    /getOAuthTokensInternal\s*=\s*query\(/.test(xBotSrc),
+    false,
+    "getOAuthTokensInternal must never be exposed as a public Convex query"
+  );
+  const consumeStart = xBotSrc.indexOf("export const consumeOAuthPending");
+  const consumeEnd = xBotSrc.indexOf("export const getOAuthTokensInternal");
+  const consumeBody = xBotSrc.slice(consumeStart, consumeEnd);
+  assert.match(
+    consumeBody,
+    /if\s*\(!constantTimeStringEqual\(parsed\.state,\s*incomingState\)\)\s*\{\s*return\s*\{\s*ok:\s*false\s+as\s+const,\s*reason:\s*"state_mismatch"\s+as\s+const\s*\};\s*\}/
+  );
+
+  const xBotActionsSrc = fs.readFileSync(
+    path.join(fullstackRoot, "convex", "xBotActions.ts"),
+    "utf8"
+  );
+  for (const needle of [
+    "X_USERS_ME_URL",
+    'meUsername.toLowerCase() !== consumed.expectedBotHandle.toLowerCase()',
+    'redirect: "error"',
+    "acquireOAuthRefreshLock",
+    "releaseOAuthRefreshLock"
+  ]) {
+    assert.ok(xBotActionsSrc.includes(needle), `convex/xBotActions.ts missing ${needle}`);
+  }
+});
+
+
 
 

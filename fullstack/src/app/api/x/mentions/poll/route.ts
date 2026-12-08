@@ -15,7 +15,12 @@ import {
   postReplyTweet,
   resolveBotUserId
 } from "@/lib/x-api";
-import { createConvexXBotBridge } from "@/lib/x-convex-bridge";
+import {
+  createConvexXBotBridge,
+  hydrateXOAuth2AccessToken,
+  runWithXOAuth2Retry,
+  type OAuthTokenSource
+} from "@/lib/x-convex-bridge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -99,6 +104,23 @@ export async function POST(request: Request) {
 
   const { dryRun = false, maxMentions, sinceId: overrideSinceId } = parsedInput.data;
   const config = getXBotConfigFromEnv();
+  const bridge = createConvexXBotBridge();
+
+  let tokenSource: OAuthTokenSource = "none";
+  try {
+    tokenSource = await hydrateXOAuth2AccessToken(config, bridge);
+  } catch (err) {
+    return jsonApiResponse(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to load X OAuth access token."
+      },
+      { status: 500, cacheControl: "no-store" }
+    );
+  }
+
   if (!hasXReadCredentials(config)) {
     return jsonApiResponse(
       {
@@ -110,7 +132,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const bridge = createConvexXBotBridge();
   if (!dryRun && !bridge) {
     return jsonApiResponse(
       {
@@ -128,18 +149,26 @@ export async function POST(request: Request) {
     const botUserId =
       config.botUserId ??
       state.botUserId ??
-      (await resolveBotUserId(config));
+      (await runWithXOAuth2Retry(config, tokenSource, bridge, () =>
+        resolveBotUserId(config)
+      ));
 
     if (bridge && !state.botUserId && botUserId) {
       await bridge.setState({ botUserId });
     }
 
     const activeSinceId = overrideSinceId ?? state.sinceId;
-    const mentions = await fetchMentions(config, {
-      userId: botUserId,
-      sinceId: activeSinceId,
-      maxResults: Math.max(5, Math.min(25, maxMentions))
-    });
+    const mentions = await runWithXOAuth2Retry(
+      config,
+      tokenSource,
+      bridge,
+      () =>
+        fetchMentions(config, {
+          userId: botUserId,
+          sinceId: activeSinceId,
+          maxResults: Math.max(5, Math.min(25, maxMentions))
+        })
+    );
 
     const batch = mentions.slice(0, maxMentions);
     const snapshot = await getLiveAtlasSnapshot();
@@ -219,10 +248,16 @@ export async function POST(request: Request) {
       }
 
       try {
-        const posted = await postReplyTweet(config, {
-          inReplyToTweetId: mention.id,
-          text: processed.replyText
-        });
+        const posted = await runWithXOAuth2Retry(
+          config,
+          tokenSource,
+          bridge,
+          () =>
+            postReplyTweet(config, {
+              inReplyToTweetId: mention.id,
+              text: processed.replyText
+            })
+        );
         repliedCount += 1;
         if (processed.mentionRecordId && bridge) {
           await bridge.completeMention({

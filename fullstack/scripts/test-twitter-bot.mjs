@@ -1323,3 +1323,93 @@ test("X bot enforces 5/day per-user cap and 500/day 100-user global budget", asy
   assert.equal(xBotTs.includes("GLOBAL_WRITES_PER_DAY = 200"), true);
 });
 
+test("OAuth 2.0 PKCE helpers, credential predicates, and 401 XApiHttpError propagation", async () => {
+  // 1. Canonical RFC 7636 Appendix B S256 vector
+  assert.equal(
+    xApi.computePkceCodeChallenge(
+      "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+    ),
+    "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+  );
+
+  // 2. OAuth 2.0 authorize URL format and scope encoding
+  const authUrl = xApi.buildXOAuth2AuthorizeUrl({
+    clientId: "client_123",
+    redirectUri: "https://wheresgood.food/api/x/oauth/callback",
+    state: "deadbeef".repeat(4),
+    codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+  });
+  const parsedAuth = new URL(authUrl);
+  assert.equal(parsedAuth.origin, "https://x.com");
+  assert.equal(parsedAuth.pathname, "/i/oauth2/authorize");
+  assert.equal(parsedAuth.searchParams.get("response_type"), "code");
+  assert.equal(parsedAuth.searchParams.get("code_challenge_method"), "S256");
+  const scopes = (parsedAuth.searchParams.get("scope") || "").split(" ");
+  assert.equal(scopes.includes("offline.access"), true);
+  assert.equal(scopes.includes("tweet.write"), true);
+
+  assert.throws(() =>
+    xApi.buildXOAuth2AuthorizeUrl({
+      clientId: "client_123",
+      redirectUri: "http://wheresgood.food/api/x/oauth/callback",
+      state: "deadbeef".repeat(4),
+      codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+    })
+  );
+
+  // 3. Consumer-only partial config does NOT count as OAuth 1.0a credentials
+  assert.equal(
+    xApi.hasXOAuth1Credentials({
+      botHandle: "wheresgoodfood",
+      apiKey: "ck",
+      apiSecret: "cs",
+      apiBase: "https://api.x.com/2"
+    }),
+    false
+  );
+  assert.equal(
+    xApi.hasXOAuth1Credentials({
+      botHandle: "wheresgoodfood",
+      apiKey: "ck",
+      apiSecret: "cs",
+      accessToken: "at",
+      accessTokenSecret: "ats",
+      apiBase: "https://api.x.com/2"
+    }),
+    true
+  );
+
+  // 4. 401 HTTP responses surface XApiHttpError with status === 401 for OAuth refresh retry
+  const mock401Fetch = async () =>
+    new Response(JSON.stringify({ title: "Unauthorized", status: 401 }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" }
+    });
+  const cfg = {
+    botHandle: "wheresgoodfood",
+    userAccessToken: "expired-token",
+    apiBase: "https://api.x.com/2"
+  };
+
+  await assert.rejects(
+    () =>
+      xApi.fetchMentions(
+        cfg,
+        { userId: "123456789" },
+        mock401Fetch
+      ),
+    (err) => err instanceof xApi.XApiHttpError && err.status === 401
+  );
+
+  await assert.rejects(
+    () =>
+      xApi.postReplyTweet(
+        cfg,
+        { inReplyToTweetId: "1234567890", text: "Hello Sydney!" },
+        mock401Fetch
+      ),
+    (err) => err instanceof xApi.XApiHttpError && err.status === 401
+  );
+});
+
+

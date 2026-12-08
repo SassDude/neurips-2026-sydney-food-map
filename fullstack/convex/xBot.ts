@@ -1,9 +1,15 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, query } from "./_generated/server";
+import {
+  type MutationCtx,
+  internalMutation,
+  internalQuery,
+  query
+} from "./_generated/server";
 import {
   cleanBoundedText,
   cleanFeedbackDetails,
+  constantTimeStringEqual,
   sanitizeProfileSocials,
   validateFeedbackBranchName,
   validateFeedbackCategory,
@@ -153,10 +159,113 @@ function normalizePlaceName(raw: string): string {
     .trim();
 }
 
+const OAUTH_PENDING_KEY = "oauth2_pending";
+const OAUTH_TOKENS_KEY = "oauth2_tokens";
+const OAUTH_REFRESH_LOCK_KEY = "oauth2_refresh_lock";
+const OAUTH_STATE_RE = /^[0-9a-f]{32,128}$/;
+const OAUTH_VERIFIER_RE = /^[A-Za-z0-9._~-]{43,128}$/;
+
+interface StoredOAuthPending {
+  state: string;
+  codeVerifier: string;
+  redirectUri: string;
+  expectedBotHandle: string;
+  scopes: string;
+  expiresAt: number;
+}
+
+export interface StoredOAuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  scope: string;
+  botUserId: string;
+  botHandle: string;
+  updatedAt: number;
+}
+
+interface StoredOAuthRefreshLock {
+  holderId: string;
+  expiresAt: number;
+}
+
+function parseJsonObject<T>(raw: string | undefined | null): T | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed as T;
+  } catch {
+    return null;
+  }
+}
+
+function validateOAuthRedirectUri(raw: string): string {
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Invalid OAuth redirectUri.");
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    isDisallowedHost(parsed.hostname) ||
+    parsed.pathname !== "/api/x/oauth/callback" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error("Disallowed OAuth redirectUri.");
+  }
+  return parsed.toString();
+}
+
+function validateCleanSecretToken(raw: string, label: string): string {
+  if (typeof raw !== "string") {
+    throw new Error(`${label} is required.`);
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 4096 || /[\r\n\x00-\x1F\x7F]/.test(trimmed)) {
+    throw new Error(`${label} is invalid.`);
+  }
+  return trimmed;
+}
+
+async function upsertBotStateKey(
+  ctx: MutationCtx,
+  key: string,
+  value: string,
+  now: number
+): Promise<void> {
+  const existing = await ctx.db
+    .query("xBotState")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .unique();
+  if (existing) {
+    await ctx.db.patch(existing._id, { value, updatedAt: now });
+  } else {
+    await ctx.db.insert("xBotState", { key, value, updatedAt: now });
+  }
+}
+
+async function deleteBotStateKey(ctx: MutationCtx, key: string): Promise<void> {
+  const existing = await ctx.db
+    .query("xBotState")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .unique();
+  if (existing) {
+    await ctx.db.delete(existing._id);
+  }
+}
+
 export const getBotState = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const [sinceRow, userRow] = await Promise.all([
+    const [sinceRow, userRow, oauthRow] = await Promise.all([
       ctx.db
         .query("xBotState")
         .withIndex("by_key", (q) => q.eq("key", "mentions_since_id"))
@@ -164,11 +273,42 @@ export const getBotState = internalQuery({
       ctx.db
         .query("xBotState")
         .withIndex("by_key", (q) => q.eq("key", "bot_user_id"))
+        .unique(),
+      ctx.db
+        .query("xBotState")
+        .withIndex("by_key", (q) => q.eq("key", OAUTH_TOKENS_KEY))
         .unique()
     ]);
+
+    const oauthParsed = parseJsonObject<Partial<StoredOAuthTokens>>(oauthRow?.value);
+    const oauthConnected = Boolean(
+      oauthParsed &&
+        typeof oauthParsed.accessToken === "string" &&
+        oauthParsed.accessToken.length > 0
+    );
+    const oauthHasRefreshToken = Boolean(
+      oauthParsed &&
+        typeof oauthParsed.refreshToken === "string" &&
+        oauthParsed.refreshToken.length > 0
+    );
+    const oauthExpiresAt =
+      oauthConnected &&
+      typeof oauthParsed?.expiresAt === "number" &&
+      Number.isFinite(oauthParsed.expiresAt)
+        ? oauthParsed.expiresAt
+        : null;
+    const oauthBotHandle =
+      oauthConnected && typeof oauthParsed?.botHandle === "string"
+        ? oauthParsed.botHandle
+        : null;
+
     return {
       sinceId: sinceRow?.value ?? null,
-      botUserId: userRow?.value ?? null
+      botUserId: userRow?.value ?? null,
+      oauthConnected,
+      oauthHasRefreshToken,
+      oauthExpiresAt,
+      oauthBotHandle
     };
   }
 });
@@ -205,22 +345,264 @@ export const setBotState = internalMutation({
 
     if (args.botUserId !== undefined) {
       const cleanBotId = validateNumericXId(args.botUserId, "botUserId");
-      const existing = await ctx.db
-        .query("xBotState")
-        .withIndex("by_key", (q) => q.eq("key", "bot_user_id"))
-        .unique();
-      if (existing) {
-        await ctx.db.patch(existing._id, { value: cleanBotId, updatedAt: now });
-      } else {
-        await ctx.db.insert("xBotState", {
-          key: "bot_user_id",
-          value: cleanBotId,
-          updatedAt: now
-        });
-      }
+      await upsertBotStateKey(ctx, "bot_user_id", cleanBotId, now);
     }
 
     return { ok: true };
+  }
+});
+
+export const setOAuthPending = internalMutation({
+  args: {
+    state: v.string(),
+    codeVerifier: v.string(),
+    redirectUri: v.string(),
+    expectedBotHandle: v.string(),
+    scopes: v.string(),
+    expiresAt: v.number()
+  },
+  handler: async (ctx, args): Promise<{ ok: true }> => {
+    const now = Date.now();
+    const state = args.state.trim();
+    if (!OAUTH_STATE_RE.test(state)) {
+      throw new Error("Invalid OAuth state format.");
+    }
+    const codeVerifier = args.codeVerifier.trim();
+    if (!OAUTH_VERIFIER_RE.test(codeVerifier)) {
+      throw new Error("Invalid PKCE code_verifier format.");
+    }
+    const redirectUri = validateOAuthRedirectUri(args.redirectUri);
+    const cleanHandle = args.expectedBotHandle.trim().replace(/^@+/, "");
+    if (!X_USERNAME_RE.test(cleanHandle)) {
+      throw new Error("Invalid expected X bot handle.");
+    }
+    const scopes = cleanBoundedText(args.scopes, 300, "OAuth scopes", 1);
+    if (!Number.isFinite(args.expiresAt) || args.expiresAt <= now || args.expiresAt > now + 15 * 60_000) {
+      throw new Error("Invalid OAuth pending expiry.");
+    }
+
+    const payload: StoredOAuthPending = {
+      state,
+      codeVerifier,
+      redirectUri,
+      expectedBotHandle: cleanHandle,
+      scopes,
+      expiresAt: Math.floor(args.expiresAt)
+    };
+    await upsertBotStateKey(ctx, OAUTH_PENDING_KEY, JSON.stringify(payload), now);
+    return { ok: true as const };
+  }
+});
+
+export const consumeOAuthPending = internalMutation({
+  args: {
+    state: v.string()
+  },
+  handler: async (
+    ctx,
+    args
+  ): Promise<
+    | {
+        ok: true;
+        codeVerifier: string;
+        redirectUri: string;
+        expectedBotHandle: string;
+        scopes: string;
+      }
+    | {
+        ok: false;
+        reason: "no_pending_flow" | "expired" | "state_mismatch";
+      }
+  > => {
+    const existing = await ctx.db
+      .query("xBotState")
+      .withIndex("by_key", (q) => q.eq("key", OAUTH_PENDING_KEY))
+      .unique();
+    if (!existing) {
+      return { ok: false as const, reason: "no_pending_flow" as const };
+    }
+
+    const parsed = parseJsonObject<Partial<StoredOAuthPending>>(existing.value);
+    if (
+      !parsed ||
+      typeof parsed.state !== "string" ||
+      typeof parsed.codeVerifier !== "string" ||
+      typeof parsed.redirectUri !== "string" ||
+      typeof parsed.expectedBotHandle !== "string" ||
+      typeof parsed.scopes !== "string" ||
+      typeof parsed.expiresAt !== "number" ||
+      !Number.isFinite(parsed.expiresAt) ||
+      Date.now() > parsed.expiresAt
+    ) {
+      await ctx.db.delete(existing._id);
+      return { ok: false as const, reason: "expired" as const };
+    }
+
+    const incomingState = args.state.trim();
+    if (!constantTimeStringEqual(parsed.state, incomingState)) {
+      return { ok: false as const, reason: "state_mismatch" as const };
+    }
+
+    await ctx.db.delete(existing._id);
+    return {
+      ok: true as const,
+      codeVerifier: parsed.codeVerifier,
+      redirectUri: parsed.redirectUri,
+      expectedBotHandle: parsed.expectedBotHandle,
+      scopes: parsed.scopes
+    };
+  }
+});
+
+export const getOAuthTokensInternal = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<StoredOAuthTokens | null> => {
+    const row = await ctx.db
+      .query("xBotState")
+      .withIndex("by_key", (q) => q.eq("key", OAUTH_TOKENS_KEY))
+      .unique();
+    const parsed = parseJsonObject<Partial<StoredOAuthTokens>>(row?.value);
+    if (
+      !parsed ||
+      typeof parsed.accessToken !== "string" ||
+      !parsed.accessToken ||
+      typeof parsed.refreshToken !== "string" ||
+      !parsed.refreshToken ||
+      typeof parsed.expiresAt !== "number" ||
+      !Number.isFinite(parsed.expiresAt) ||
+      typeof parsed.botUserId !== "string" ||
+      typeof parsed.botHandle !== "string"
+    ) {
+      return null;
+    }
+    return {
+      accessToken: parsed.accessToken,
+      refreshToken: parsed.refreshToken,
+      expiresAt: parsed.expiresAt,
+      scope: typeof parsed.scope === "string" ? parsed.scope : "",
+      botUserId: parsed.botUserId,
+      botHandle: parsed.botHandle,
+      updatedAt:
+        typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt)
+          ? parsed.updatedAt
+          : row?.updatedAt ?? 0
+    };
+  }
+});
+
+export const saveOAuthTokens = internalMutation({
+  args: {
+    accessToken: v.string(),
+    refreshToken: v.string(),
+    expiresAt: v.number(),
+    scope: v.string(),
+    botUserId: v.string(),
+    botHandle: v.string(),
+    lockHolderId: v.optional(v.string())
+  },
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ ok: true; updatedAt: number }> => {
+    const now = Date.now();
+    const accessToken = validateCleanSecretToken(args.accessToken, "accessToken");
+    const refreshToken = validateCleanSecretToken(args.refreshToken, "refreshToken");
+    if (!Number.isFinite(args.expiresAt) || args.expiresAt <= 0) {
+      throw new Error("Invalid OAuth token expiresAt.");
+    }
+    const botUserId = validateNumericXId(args.botUserId, "botUserId");
+    const botHandle = normalizeXHandle(args.botHandle);
+    const rawScope =
+      args.scope.trim() || "tweet.read tweet.write users.read offline.access";
+    const scope = cleanBoundedText(rawScope, 400, "OAuth scope", 1);
+
+    const payload: StoredOAuthTokens = {
+      accessToken,
+      refreshToken,
+      expiresAt: Math.floor(args.expiresAt),
+      scope,
+      botUserId,
+      botHandle,
+      updatedAt: now
+    };
+    await upsertBotStateKey(ctx, OAUTH_TOKENS_KEY, JSON.stringify(payload), now);
+    await upsertBotStateKey(ctx, "bot_user_id", botUserId, now);
+
+    if (args.lockHolderId === undefined) {
+      await deleteBotStateKey(ctx, OAUTH_REFRESH_LOCK_KEY);
+    } else {
+      const lockRow = await ctx.db
+        .query("xBotState")
+        .withIndex("by_key", (q) => q.eq("key", OAUTH_REFRESH_LOCK_KEY))
+        .unique();
+      if (lockRow) {
+        const parsedLock = parseJsonObject<Partial<StoredOAuthRefreshLock>>(lockRow.value);
+        if (!parsedLock || parsedLock.holderId === args.lockHolderId.trim()) {
+          await ctx.db.delete(lockRow._id);
+        }
+      }
+    }
+
+    return { ok: true as const, updatedAt: now };
+  }
+});
+
+export const acquireOAuthRefreshLock = internalMutation({
+  args: {
+    holderId: v.string(),
+    ttlMs: v.number()
+  },
+  handler: async (ctx, args): Promise<{ acquired: boolean }> => {
+    const now = Date.now();
+    const holderId = cleanBoundedText(args.holderId, 128, "Lock holderId", 4);
+    const rawTtl = Number.isFinite(args.ttlMs) ? Math.floor(args.ttlMs) : 30_000;
+    const ttl = Math.min(60_000, Math.max(5_000, rawTtl));
+
+    const existing = await ctx.db
+      .query("xBotState")
+      .withIndex("by_key", (q) => q.eq("key", OAUTH_REFRESH_LOCK_KEY))
+      .unique();
+    if (existing) {
+      const parsed = parseJsonObject<Partial<StoredOAuthRefreshLock>>(existing.value);
+      if (
+        parsed &&
+        typeof parsed.expiresAt === "number" &&
+        Number.isFinite(parsed.expiresAt) &&
+        parsed.expiresAt > now &&
+        typeof parsed.holderId === "string" &&
+        parsed.holderId !== holderId
+      ) {
+        return { acquired: false };
+      }
+    }
+
+    const nextLock: StoredOAuthRefreshLock = {
+      holderId,
+      expiresAt: now + ttl
+    };
+    await upsertBotStateKey(ctx, OAUTH_REFRESH_LOCK_KEY, JSON.stringify(nextLock), now);
+    return { acquired: true };
+  }
+});
+
+export const releaseOAuthRefreshLock = internalMutation({
+  args: {
+    holderId: v.string()
+  },
+  handler: async (ctx, args): Promise<{ ok: true }> => {
+    const holderId = args.holderId.trim();
+    if (!holderId) return { ok: true as const };
+    const existing = await ctx.db
+      .query("xBotState")
+      .withIndex("by_key", (q) => q.eq("key", OAUTH_REFRESH_LOCK_KEY))
+      .unique();
+    if (existing) {
+      const parsed = parseJsonObject<Partial<StoredOAuthRefreshLock>>(existing.value);
+      if (parsed?.holderId === holderId) {
+        await ctx.db.delete(existing._id);
+      }
+    }
+    return { ok: true as const };
   }
 });
 

@@ -302,6 +302,42 @@ http.route({
           );
           return jsonHttpResponse({ ok: true, data }, 200);
         }
+        case "startOAuth": {
+          const data = await ctx.runAction(
+            internal.xBotActions.startOAuth2Flow,
+            {
+              redirectUri: String(rawArgs.redirectUri ?? ""),
+              expectedBotHandle:
+                typeof rawArgs.expectedBotHandle === "string"
+                  ? rawArgs.expectedBotHandle
+                  : undefined,
+              includeMediaWrite:
+                typeof rawArgs.includeMediaWrite === "boolean"
+                  ? rawArgs.includeMediaWrite
+                  : undefined
+            }
+          );
+          return jsonHttpResponse({ ok: true, data }, 200);
+        }
+        case "completeOAuth": {
+          const data = await ctx.runAction(
+            internal.xBotActions.completeOAuth2Callback,
+            {
+              state: String(rawArgs.state ?? ""),
+              code: String(rawArgs.code ?? "")
+            }
+          );
+          return jsonHttpResponse({ ok: true, data }, 200);
+        }
+        case "getAccessToken": {
+          const data = await ctx.runAction(
+            internal.xBotActions.getValidXUserAccessToken,
+            {
+              forceRefresh: Boolean(rawArgs.forceRefresh)
+            }
+          );
+          return jsonHttpResponse({ ok: true, data }, 200);
+        }
         default:
           return jsonHttpResponse({ error: "Unsupported op" }, 400);
       }
