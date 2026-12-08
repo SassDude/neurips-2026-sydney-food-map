@@ -1497,5 +1497,115 @@ test("Passive promotional mentions are ignored without consuming quota, and dual
   assert.match(dualSuburbs.replyText, /\bMEL:/);
 });
 
+test("Quote-tweet announcements with quoted command examples are ignored and bot quotes do not leak into add_place", async () => {
+  const quotaDb = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => DINNER_NOW.getTime()
+  });
+
+  const qtAnnouncement = [
+    "You can now just tag @wheresgoodfood on X for live Sydney + Melbourne food picks.",
+    "",
+    'Drop a suburb, craving, or "open now" and it replies with walk times, ratings, and links, or reply "add this place" on any rec thread to queue a new spot.',
+    "",
+    "Try it below 👇"
+  ].join("\n");
+
+  const botQuoteObj = {
+    id: "2130168291670818912",
+    authorId: "900000000000000999",
+    authorHandle: "@wheresgoodfood",
+    text: "Picks near Sydney CBD:\n1. The Gidley (CBD, 1m, S 84 · 4.6★, Open) https://wheresgood.food/?venue=the-gidley\n2. Bistecca (CBD, 7m, S 84 · 4.7★, Open) https://wheresgood.food/?venue=bistecca",
+    urls: ["https://wheresgood.food/?venue=the-gidley"]
+  };
+
+  // 1. Exact Dec 8 screenshot Quote Tweet quoting @wheresgoodfood
+  const qtBotRes = await runMention(
+    makeMention({
+      id: "2130175000000000001",
+      authorId: "555555555555555555",
+      authorHandle: "@P0stmanPat_",
+      text: qtAnnouncement,
+      quotedTweet: botQuoteObj
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(qtBotRes.intent, "ignore");
+  assert.equal(qtBotRes.shouldReply, false);
+  assert.equal(qtBotRes.ignoredReason, "passive_mention");
+  assert.equal(quotaDb.mentions.size, 0);
+
+  // 2. Same announcement quoting a non-bot user tweet is still ignored
+  const qtNonBotRes = await runMention(
+    makeMention({
+      id: "2130175000000000002",
+      authorId: "555555555555555555",
+      authorHandle: "@P0stmanPat_",
+      text: qtAnnouncement,
+      quotedTweet: {
+        id: "2130175000000000009",
+        authorId: "666666666666666666",
+        authorHandle: "@otheruser",
+        text: "Where should we eat tonight in Sydney?",
+        urls: []
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(qtNonBotRes.intent, "ignore");
+  assert.equal(qtNonBotRes.shouldReply, false);
+  assert.equal(qtNonBotRes.ignoredReason, "passive_mention");
+  assert.equal(quotaDb.mentions.size, 0);
+
+  // 3. Quoting @wheresgoodfood with "add this place" does NOT extract venues from the bot's own quote
+  const quoteBotAddRes = await runMention(
+    makeMention({
+      id: "2130175000000000003",
+      authorHandle: "@tester",
+      text: "@wheresgoodfood add this place",
+      quotedTweet: botQuoteObj
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(quoteBotAddRes.shouldReply, true);
+  assert.equal(
+    quoteBotAddRes.replyText.includes("The Gidley is already"),
+    false,
+    "Should never pull The Gidley from @wheresgoodfood's own quoted reply"
+  );
+
+  // 4. Genuine direct follow-up quoting @wheresgoodfood still gets recommendations
+  const followUpRes = await runMention(
+    makeMention({
+      id: "2130175000000000004",
+      authorHandle: "@tester",
+      text: "@wheresgoodfood what about Surry Hills instead?",
+      quotedTweet: botQuoteObj
+    })
+  );
+  assert.equal(followUpRes.intent, "recommend");
+  assert.equal(followUpRes.shouldReply, true);
+  assert.match(followUpRes.replyText, /Surry Hills/);
+
+  // 5. Real non-bot thread reply "add this place" still extracts and queues cleanly
+  const realNonBotAdd = await runMention(
+    makeMention({
+      id: "2130175000000000005",
+      authorId: "500000000000000003",
+      authorHandle: "@spotter3",
+      text: "@wheresgoodfood add this place",
+      parentTweet: {
+        id: "888000000000000001",
+        authorHandle: "@localfoodie",
+        text: "Just tried Velvet Croissant Bakehouse in Fitzroy! Flaky layers.",
+        urls: ["https://maps.google.com/?q=Velvet+Croissant+Bakehouse+Fitzroy"]
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(realNonBotAdd.intent, "add_place");
+  assert.equal(realNonBotAdd.shouldReply, true);
+  assert.match(realNonBotAdd.replyText, /Queued Velvet Croissant Bakehouse/);
+});
+
 
 
