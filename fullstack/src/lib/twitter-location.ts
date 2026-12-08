@@ -18,11 +18,16 @@ export type { XMentionGeo, XMentionInput };
 export interface ResolvedMentionLocation {
   supported: boolean;
   city: CitySlug;
+  cities?: CitySlug[];
   origin: OriginPoint;
   near?: string;
   lat?: number;
   lng?: number;
   customOrigin: boolean;
+  multiCityOrigins?: {
+    sydney: { origin: OriginPoint; near: string; customOrigin: boolean };
+    melbourne: { origin: OriginPoint; near: string; customOrigin: boolean };
+  };
   source:
     | "explicit_flag"
     | "text_coords"
@@ -184,6 +189,68 @@ function findLandmarkInText(
   }
 
   return null;
+}
+
+const SPECIFIC_CITY_LANDMARKS = ALL_LANDMARK_ENTRIES.filter(
+  (e) =>
+    e.slug !== "sydney" &&
+    e.slug !== "syd" &&
+    e.slug !== "melbourne" &&
+    e.slug !== "melb" &&
+    e.slug !== "cbd" &&
+    e.slug !== "chinatown" &&
+    e.slug !== "chinatown-melbourne"
+);
+
+function findCityLandmarkOnly(
+  clean: string,
+  targetCity: CitySlug
+): LandmarkEntry | null {
+  for (const entry of SPECIFIC_CITY_LANDMARKS) {
+    if (entry.city !== targetCity) continue;
+    const re = new RegExp(`(?<![a-z0-9])${escapeRe(entry.phrase)}(?![a-z0-9])`, "i");
+    if (re.test(clean)) return entry;
+  }
+
+  const genericSlugs =
+    targetCity === "melbourne"
+      ? (["melbourne", "melb"] as const)
+      : (["sydney", "syd"] as const);
+
+  for (const slug of genericSlugs) {
+    const re =
+      slug === "sydney"
+        ? /(?<![a-z0-9])sydney(?!\s+(?:rd|road|st|street)\b)(?![a-z0-9])/i
+        : new RegExp(`(?<![a-z0-9])${slug}(?![a-z0-9])`, "i");
+    if (re.test(clean)) {
+      return {
+        slug,
+        phrase: slug,
+        city: targetCity,
+        origin:
+          targetCity === "melbourne" ? MELBOURNE_ORIGIN : SYDNEY_LANDMARKS[slug],
+        isDefault: targetCity === "melbourne" || slug === "syd"
+      };
+    }
+  }
+  return null;
+}
+
+function findBothCityLandmarksInText(
+  rawText: string
+): { sydney: LandmarkEntry; melbourne: LandmarkEntry } | null {
+  const clean = rawText
+    .toLowerCase()
+    .replace(/['’`]/g, "")
+    .replace(/[_/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return null;
+  const sydney = findCityLandmarkOnly(clean, "sydney");
+  if (!sydney) return null;
+  const melbourne = findCityLandmarkOnly(clean, "melbourne");
+  if (!melbourne) return null;
+  return { sydney, melbourne };
 }
 
 function findNearestLandmarkLabel(
@@ -458,7 +525,34 @@ export function resolveMentionLocation(input: {
     };
   }
 
-  // 4. Landmark or suburb in tweet text
+  // 4. Dual-city or single-city landmark / suburb in tweet text
+  const bothCities = findBothCityLandmarksInText(cleanText);
+  if (bothCities) {
+    return {
+      supported: true,
+      city: "sydney",
+      cities: ["sydney", "melbourne"],
+      origin: bothCities.sydney.origin,
+      near: bothCities.sydney.slug,
+      customOrigin: !bothCities.sydney.isDefault,
+      multiCityOrigins: {
+        sydney: {
+          origin: bothCities.sydney.origin,
+          near: bothCities.sydney.slug,
+          customOrigin: !bothCities.sydney.isDefault
+        },
+        melbourne: {
+          origin: bothCities.melbourne.origin,
+          near: bothCities.melbourne.slug,
+          customOrigin: !bothCities.melbourne.isDefault
+        }
+      },
+      source: "text_landmark",
+      usedDefaultOrigin: false,
+      askedNearMe
+    };
+  }
+
   const textLandmark = findLandmarkInText(cleanText);
   if (textLandmark) {
     return {

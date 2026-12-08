@@ -43,6 +43,7 @@ import {
 import { matchVenuesFromShare } from "./venue-match";
 import {
   fitReplyToTweetLimit,
+  measureWeightedTweetLength,
   stripUnsafeMentions,
   type XMentionInput
 } from "./x-api";
@@ -786,6 +787,53 @@ function formatVenueListReply(
   ]);
 }
 
+function formatCityPickLine(
+  tag: "SYD" | "MEL",
+  v: CompactVenue | PickedVenueItem,
+  includeArea: boolean
+): string {
+  const name = stripUnsafeMentions(v.name);
+  const area = includeArea ? `${stripUnsafeMentions(v.neighborhood)}, ` : "";
+  return `${tag}: ${name} (${area}${v.benchGrade}) ${v.url}`;
+}
+
+function formatDualCityVenueListReply(
+  header: string,
+  sydneyItems: Array<CompactVenue | PickedVenueItem>,
+  melbourneItems: Array<CompactVenue | PickedVenueItem>
+): string {
+  if (sydneyItems.length === 0 && melbourneItems.length === 0) {
+    return fitReplyToTweetLimit([
+      header,
+      SITE_BASE_URL,
+      `${SITE_BASE_URL}/melbourne`
+    ]);
+  }
+  for (const perCity of [2, 1] as const) {
+    for (const includeArea of [true, false] as const) {
+      const sydSlice = sydneyItems.slice(0, perCity);
+      const melSlice = melbourneItems.slice(0, perCity);
+      const lines = [
+        header,
+        ...sydSlice.map((v) => formatCityPickLine("SYD", v, includeArea)),
+        ...melSlice.map((v) => formatCityPickLine("MEL", v, includeArea))
+      ];
+      const candidate = lines.join("\n");
+      if (measureWeightedTweetLength(candidate) <= 278) {
+        return candidate;
+      }
+    }
+  }
+  const fallback = [
+    header,
+    ...(sydneyItems[0] ? [formatCityPickLine("SYD", sydneyItems[0], false)] : []),
+    ...(melbourneItems[0]
+      ? [formatCityPickLine("MEL", melbourneItems[0], false)]
+      : [])
+  ];
+  return fitReplyToTweetLimit(fallback, 278);
+}
+
 function unsupportedLocationReply(loc: ResolvedMentionLocation): string {
   const label = stripUnsafeMentions(loc.detectedLabel || "that area");
   const lines = [
@@ -924,6 +972,16 @@ export async function processXMention(
   }
 
   const parsed = parseTwitterMention(mention, { botHandle });
+  if (parsed.type === "ignore") {
+    return {
+      tweetId: mention.id,
+      intent: "ignore",
+      shouldReply: false,
+      ignoredReason: parsed.reason,
+      replyText: ""
+    };
+  }
+
   const dryRun = Boolean(deps.dryRun);
   const persistence =
     dryRun || !deps.persistence
@@ -1214,47 +1272,112 @@ export async function processXMention(
     }
 
     if (parsed.type === "recommend") {
-      const pickInput: Record<string, unknown> = {
-        city: loc.city,
-        count: 3,
-        ...(parsed.q ? { q: parsed.q } : {}),
-        ...(parsed.cuisine ? { cuisine: parsed.cuisine } : {}),
-        ...(parsed.mood ? { mood: parsed.mood } : {}),
-        ...(parsed.dietary ? { dietary: parsed.dietary } : {}),
-        ...(parsed.price ? { price: parsed.price } : {}),
-        ...(parsed.maxPrice ? { maxPrice: parsed.maxPrice } : {}),
-        ...(parsed.deals ? { deals: true } : {}),
-        ...(parsed.bookable ? { bookable: true } : {}),
-        ...(parsed.openNow ? { openNow: true } : {}),
-        ...(parsed.groupSize ? { groupSize: parsed.groupSize } : {}),
-        ...(parsed.maxWalkMin ? { maxWalkMin: parsed.maxWalkMin } : {}),
-        ...(loc.customOrigin ? { sort: "distance" } : {}),
-        ...(typeof loc.lat === "number" && typeof loc.lng === "number"
-          ? { lat: loc.lat, lng: loc.lng }
-          : loc.near
-            ? { near: loc.near }
-            : {})
-      };
-      // If user only tweeted `@wheresgoodfood` or `@wheresgoodfood where to eat near me`, default openNow + distance sort
-      if (!parsed.cuisine && !parsed.mood && !parsed.deals && parsed.openNow === undefined) {
-        pickInput.openNow = true;
-      }
-
-      let res = pickVenues(cityVenues, pickInput, now);
-      let usedClosedFallback = false;
-      if (res.ok && res.data.picks.length === 0 && pickInput.openNow) {
-        const retry = pickVenues(
-          cityVenues,
-          { ...pickInput, openNow: false },
-          now
-        );
-        if (retry.ok && retry.data.picks.length > 0) {
-          res = retry;
-          usedClosedFallback = true;
+      const runCityPick = (
+        venues: Venue[],
+        citySlug: CitySlug,
+        count: number,
+        customOrigin: boolean,
+        originCoords?: { lat?: number; lng?: number; near?: string }
+      ): { picks: PickedVenueItem[]; usedClosedFallback: boolean } => {
+        const pickInput: Record<string, unknown> = {
+          city: citySlug,
+          count,
+          ...(parsed.q ? { q: parsed.q } : {}),
+          ...(parsed.cuisine ? { cuisine: parsed.cuisine } : {}),
+          ...(parsed.mood ? { mood: parsed.mood } : {}),
+          ...(parsed.dietary ? { dietary: parsed.dietary } : {}),
+          ...(parsed.price ? { price: parsed.price } : {}),
+          ...(parsed.maxPrice ? { maxPrice: parsed.maxPrice } : {}),
+          ...(parsed.deals ? { deals: true } : {}),
+          ...(parsed.bookable ? { bookable: true } : {}),
+          ...(parsed.openNow ? { openNow: true } : {}),
+          ...(parsed.groupSize ? { groupSize: parsed.groupSize } : {}),
+          ...(parsed.maxWalkMin ? { maxWalkMin: parsed.maxWalkMin } : {}),
+          ...(customOrigin ? { sort: "distance" } : {}),
+          ...(typeof originCoords?.lat === "number" &&
+          typeof originCoords?.lng === "number"
+            ? { lat: originCoords.lat, lng: originCoords.lng }
+            : originCoords?.near
+              ? { near: originCoords.near }
+              : {})
+        };
+        // If user only tweeted `@wheresgoodfood` or `@wheresgoodfood where to eat near me`, default openNow + distance sort
+        if (!parsed.cuisine && !parsed.mood && !parsed.deals && parsed.openNow === undefined) {
+          pickInput.openNow = true;
         }
+        let res = pickVenues(venues, pickInput, now);
+        let usedClosedFallback = false;
+        if (res.ok && res.data.picks.length === 0 && pickInput.openNow) {
+          const retry = pickVenues(venues, { ...pickInput, openNow: false }, now);
+          if (retry.ok && retry.data.picks.length > 0) {
+            res = retry;
+            usedClosedFallback = true;
+          }
+        }
+        return {
+          picks: res.ok ? res.data.picks : [],
+          usedClosedFallback
+        };
+      };
+
+      if (loc.cities && loc.cities.length > 1 && loc.multiCityOrigins) {
+        const sydRes = runCityPick(
+          deps.snapshot.venues,
+          "sydney",
+          2,
+          loc.multiCityOrigins.sydney.customOrigin,
+          {
+            lat: loc.multiCityOrigins.sydney.origin.lat,
+            lng: loc.multiCityOrigins.sydney.origin.lng,
+            near: loc.multiCityOrigins.sydney.near
+          }
+        );
+        const melRes = runCityPick(
+          deps.snapshot.melbourneVenues ?? [],
+          "melbourne",
+          2,
+          loc.multiCityOrigins.melbourne.customOrigin,
+          {
+            lat: loc.multiCityOrigins.melbourne.origin.lat,
+            lng: loc.multiCityOrigins.melbourne.origin.lng,
+            near: loc.multiCityOrigins.melbourne.near
+          }
+        );
+
+        const sydCustom = loc.multiCityOrigins.sydney.customOrigin;
+        const melCustom = loc.multiCityOrigins.melbourne.customOrigin;
+        const header =
+          sydCustom || melCustom
+            ? `Picks (${stripUnsafeMentions(loc.multiCityOrigins.sydney.origin.label)} + ${stripUnsafeMentions(loc.multiCityOrigins.melbourne.origin.label)}):`
+            : "Sydney + Melbourne picks:";
+
+        return {
+          tweetId: mention.id,
+          intent: parsed.type,
+          location: loc,
+          shouldReply: true,
+          replyText: formatDualCityVenueListReply(
+            header,
+            sydRes.picks,
+            melRes.picks
+          ),
+          mentionRecordId
+        };
       }
 
-      if (!res.ok || res.data.picks.length === 0) {
+      const { picks, usedClosedFallback } = runCityPick(
+        cityVenues,
+        loc.city,
+        3,
+        loc.customOrigin,
+        {
+          lat: loc.lat,
+          lng: loc.lng,
+          near: loc.near
+        }
+      );
+
+      if (picks.length === 0) {
         return {
           tweetId: mention.id,
           intent: parsed.type,
@@ -1281,7 +1404,7 @@ export async function processXMention(
         intent: parsed.type,
         location: loc,
         shouldReply: true,
-        replyText: formatVenueListReply(`${prefix}:`, res.data.picks),
+        replyText: formatVenueListReply(`${prefix}:`, picks),
         mentionRecordId
       };
     }
