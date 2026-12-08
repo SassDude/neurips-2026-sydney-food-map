@@ -971,7 +971,10 @@ export async function processXMention(
     };
   }
 
-  const parsed = parseTwitterMention(mention, { botHandle });
+  const parsed = parseTwitterMention(mention, {
+    botHandle,
+    botUserId: deps.botUserId
+  });
   if (parsed.type === "ignore") {
     return {
       tweetId: mention.id,

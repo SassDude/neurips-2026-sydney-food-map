@@ -1,6 +1,6 @@
 import { CUISINE_ALIASES, normalizeDietaryTag, VALID_PRICE_TIERS } from "./agent-query";
 import type { CitySlug } from "./cities";
-import type { XMentionInput } from "./x-api";
+import type { XMentionInput, XMentionParentTweet } from "./x-api";
 
 export type ParsedMentionIntent =
   | { type: "help"; isWriteAction: false; commandMode: "cli" | "nl" }
@@ -770,10 +770,40 @@ function isAppFeedbackNaturalLanguage(cleanText: string): boolean {
 const PASSIVE_QUESTION_FOOD_RE =
   /\b(?:food|dining|eat|eating|recommend(?:ation)?s?|recs?|where|ramen|coffee|espresso|cafe|dinner|lunch|breakfast|brunch|drinks|bars?|spot|spots|place|places|open|book|table|hungry)\b/i;
 
+export function stripQuotedCommandExamples(text: string): string {
+  return String(text ?? "")
+    .replace(
+      /(?:\b(?:reply|comment|tweet|say|type|try|send|post|use|write|ask|drop|like|or|example|e\.g\.?)\s+)["“'‘][^"”'’]{1,60}["”'’]/gi,
+      " "
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isNonBotReferencedTweet(
+  ref: XMentionParentTweet | undefined,
+  botHandle: string,
+  botUserId?: string
+): ref is XMentionParentTweet {
+  if (!ref) return false;
+  const cleanBotHandle = botHandle.trim().replace(/^@+/, "").toLowerCase();
+  const refHandle = (ref.authorHandle ?? "")
+    .trim()
+    .replace(/^@+/, "")
+    .toLowerCase();
+  if (refHandle && cleanBotHandle && refHandle === cleanBotHandle) {
+    return false;
+  }
+  if (botUserId && ref.authorId && ref.authorId.trim() === botUserId.trim()) {
+    return false;
+  }
+  return true;
+}
+
 export function isPassiveBotMention(
   rawText: string,
   botHandle = "wheresgoodfood",
-  hasParentOrQuote = false
+  _hasExternalParentOrQuote = false
 ): boolean {
   const cleanHandle = botHandle.trim().replace(/^@+/, "") || "wheresgoodfood";
   const escapedHandle = escapeRegExp(cleanHandle);
@@ -795,37 +825,36 @@ export function isPassiveBotMention(
     return false;
   }
 
-  if (
-    hasParentOrQuote &&
-    /\b(?:add|include|put|missing|list)\s+(?:this|that|it|them|place|spot)\b/i.test(
-      normalized
-    )
-  ) {
-    return false;
-  }
+  const nonExampleText = stripQuotedCommandExamples(normalized);
 
   const passiveVerbBeforeRe = new RegExp(
-    `\\b(?:follow|following|go\\s+follow|check\\s+out|checkout|shoutout(?:\\s+to)?|shout\\s+out(?:\\s+to)?|h\\/t|hat\\s+tip|via|powered\\s+by|built\\s+by|made\\s+by|created\\s+by|launched|launching|introducing|announcing|bookmark|subscribe(?:\\s+to)?)\\s+@${escapedHandle}\\b`,
+    `\\b(?:follow|following|go\\s+follow|check\\s+out|checkout|shoutout(?:\\s+to)?|shout\\s+out(?:\\s+to)?|h\\/t|hat\\s+tip|via|powered\\s+by|built(?:\\s+by)?|made(?:\\s+by)?|created(?:\\s+by)?|launched|launching|introducing|announcing|bookmark|subscribe(?:\\s+to)?|love|loving|using|(?:you\\s+can(?:\\s+now)?(?:\\s+just)?|can\\s+now(?:\\s+just)?|now\\s+just|just|try|go)\\s+(?:tag|mention|ask|ping|follow|use))\\s+@${escapedHandle}\\b`,
     "i"
   );
   const passiveInstructionRe = new RegExp(
-    `\\b(?:follow|tag|mention)\\s+@${escapedHandle}\\s+(?:for|to|on|if|when)\\b`,
+    `\\b(?:follow|tag|mention|ask|ping)\\s+@${escapedHandle}\\s+(?:for|to|on|if|when|with|in|about)\\b`,
     "i"
   );
   const passivePredicateAfterRe = new RegExp(
-    `@${escapedHandle}\\s+(?:is\\s+(?:live|awesome|great|amazing|cool|so\\s+good|the\\s+best|super\\s+helpful)|for\\s+(?:drops|recs|food\\s+recs))\\b`,
+    `@${escapedHandle}\\s+(?:is\\s+(?:live|awesome|great|amazing|cool|so\\s+good|the\\s+best|super\\s+helpful)|for\\s+(?:drops|recs|food\\s+recs|live))\\b`,
     "i"
   );
+  const thirdPersonDemoRe =
+    /(?:\b(?:it|this\s+bot|the\s+bot)\s+(?:replies|responds|finds|gives|recommends|picks|queues)\b|\btry\s+it\s+(?:below|here|out)\b)/i;
 
   const looksPassive =
     passiveVerbBeforeRe.test(normalized) ||
+    passiveVerbBeforeRe.test(nonExampleText) ||
     passiveInstructionRe.test(normalized) ||
-    passivePredicateAfterRe.test(normalized);
+    passiveInstructionRe.test(nonExampleText) ||
+    passivePredicateAfterRe.test(normalized) ||
+    passivePredicateAfterRe.test(nonExampleText) ||
+    thirdPersonDemoRe.test(nonExampleText);
   if (!looksPassive) {
     return false;
   }
 
-  if (/\?/.test(normalized) && PASSIVE_QUESTION_FOOD_RE.test(normalized)) {
+  if (/\?/.test(nonExampleText) && PASSIVE_QUESTION_FOOD_RE.test(nonExampleText)) {
     return false;
   }
 
@@ -834,16 +863,20 @@ export function isPassiveBotMention(
 
 export function parseTwitterMention(
   mention: XMentionInput,
-  opts?: { botHandle?: string }
+  opts?: { botHandle?: string; botUserId?: string }
 ): ParsedMentionIntent {
   const botHandle = opts?.botHandle ?? "wheresgoodfood";
-  if (
-    isPassiveBotMention(
-      mention.text,
-      botHandle,
-      Boolean(mention.parentTweet || mention.quotedTweet)
-    )
-  ) {
+  const externalRef = isNonBotReferencedTweet(
+    mention.parentTweet,
+    botHandle,
+    opts?.botUserId
+  )
+    ? mention.parentTweet
+    : isNonBotReferencedTweet(mention.quotedTweet, botHandle, opts?.botUserId)
+      ? mention.quotedTweet
+      : undefined;
+
+  if (isPassiveBotMention(mention.text, botHandle, Boolean(externalRef))) {
     return {
       type: "ignore",
       isWriteAction: false,
@@ -1205,7 +1238,7 @@ export function parseTwitterMention(
         price: flags["--price"],
         note: flags["--note"],
         referenceUrls: Array.from(new Set(urls)).slice(0, 3),
-        referencedReplyMode: !nameArg && Boolean(mention.parentTweet || mention.quotedTweet)
+        referencedReplyMode: !nameArg && Boolean(externalRef)
       };
     }
     if (
@@ -1289,30 +1322,29 @@ export function parseTwitterMention(
   }
 
   // 1. Place addition requests ("add Pina in Potts Point", "suggest ...", "add this place")
+  const cleanForNlAdd = stripQuotedCommandExamples(cleanText).toLowerCase();
   const isAddReply =
-    Boolean(mention.parentTweet || mention.quotedTweet) &&
+    Boolean(externalRef) &&
     /\b(?:add|include|put|missing|list)\s+(?:this|that|it|them|place|spot)\b/i.test(
-      low
+      cleanForNlAdd
     );
   const isAddNl =
     isAddReply ||
     /^(?:please\s+|pls\s+|can you\s+|could you\s+)?(?:add|request|suggest|nominate|submit)\b/i.test(
-      low
+      cleanForNlAdd
     ) ||
     /\b(?:add|put)\s+.{2,60}\s+(?:to|on)\s+(?:the\s+)?(?:map|atlas|list|wheresgood)\b/i.test(
-      low
+      cleanForNlAdd
     ) ||
     /\brequest\s+(?:a\s+)?(?:new\s+)?(?:place|spot|restaurant|cafe|bar)\b/i.test(
-      low
+      cleanForNlAdd
     );
 
   if (isAddNl) {
     const extracted = extractPlaceCandidateFromTweet(cleanText);
     const parentExtracted =
-      !extracted.name && (mention.parentTweet || mention.quotedTweet)
-        ? extractPlaceCandidateFromTweet(
-            mention.parentTweet?.text || mention.quotedTweet?.text || ""
-          )
+      !extracted.name && externalRef
+        ? extractPlaceCandidateFromTweet(externalRef.text)
         : {};
     const priceInfo = extractPriceFromText(cleanText);
     return {
