@@ -1508,6 +1508,47 @@ export const listVenueReviewStats = query({
   }
 });
 
+export const listCommunityGraphVisits = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      venueId: v.string(),
+      authorName: v.string(),
+      authorHandle: v.string(),
+      rating: v.number(),
+      wouldReturn: v.optional(wouldReturnValidator),
+      dishes: v.optional(v.array(v.string())),
+      triedAt: v.number(),
+      isMine: v.boolean()
+    })
+  ),
+  handler: async (ctx) => {
+    const currentUserId = await getActiveAuthUserId(ctx);
+    const rows = await ctx.db.query("triedPlaces").order("desc").take(250);
+    return await Promise.all(
+      rows.map(async (row) => {
+        let authorName = row.authorName || "";
+        let authorHandle = row.authorHandle || "";
+        if (!authorName || !authorHandle) {
+          const fallbackIdentity = await getServerAuthorIdentity(ctx, row.userId);
+          authorName = authorName || fallbackIdentity.displayName;
+          authorHandle = authorHandle || fallbackIdentity.handle;
+        }
+        return {
+          venueId: row.venueId,
+          authorName,
+          authorHandle,
+          rating: Math.max(1, Math.min(5, Math.round(row.rating))),
+          ...(row.wouldReturn ? { wouldReturn: row.wouldReturn } : {}),
+          ...(row.dishes && row.dishes.length > 0 ? { dishes: row.dishes } : {}),
+          triedAt: row.triedAt,
+          isMine: Boolean(currentUserId && row.userId === currentUserId)
+        };
+      })
+    );
+  }
+});
+
 export const backfillVenueReviewStats = internalMutation({
   args: {},
   handler: async (ctx) => {

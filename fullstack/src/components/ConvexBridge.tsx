@@ -18,6 +18,7 @@ import {
 } from "@/lib/venues-data";
 import type {
   BusinessStatus,
+  CommunityGraphVisit,
   ListAttachedVideo,
   ListCustomPlace,
   ListExportFormat,
@@ -167,6 +168,7 @@ export interface ConvexRuntimeBridge {
     lastExportedAt?: number;
   }>;
   liveVenueMedia: ConvexVenueMediaRecord[];
+  liveCommunityVisits: CommunityGraphVisit[];
   liveReviewStats: Record<string, VenueReviewStats>;
   liveVenueReviews: { venueId: string | null; items: UserVenueReview[] };
   liveIntents: VenueIntentItem[];
@@ -703,6 +705,20 @@ function VenueReviewStatsProbe({
   return null;
 }
 
+function CommunityGraphVisitsProbe({
+  onChange
+}: {
+  onChange: (visits: CommunityGraphVisit[]) => void;
+}) {
+  const data = useQuery(api.social.listCommunityGraphVisits);
+  useEffect(() => {
+    if (data !== undefined) {
+      onChange(data as CommunityGraphVisit[]);
+    }
+  }, [data, onChange]);
+  return null;
+}
+
 function VenueReviewsProbe({
   venueId,
   onChange
@@ -1015,6 +1031,9 @@ function ConvexConnectedShell(props: ShellProps) {
   const [liveVenueMedia, setLiveVenueMedia] = useState<ConvexVenueMediaRecord[]>(
     []
   );
+  const [liveCommunityVisits, setLiveCommunityVisits] = useState<
+    CommunityGraphVisit[]
+  >([]);
   const [activeVenueId, setActiveVenueId] = useState<string | null>(null);
   const [liveReviewStats, setLiveReviewStats] = useState<
     Record<string, VenueReviewStats>
@@ -1073,6 +1092,9 @@ function ConvexConnectedShell(props: ShellProps) {
   }, []);
   const resetLiveVenueMedia = useCallback(() => {
     setLiveVenueMedia([]);
+  }, []);
+  const resetCommunityGraphVisits = useCallback(() => {
+    setLiveCommunityVisits([]);
   }, []);
   const resetPushConfig = useCallback(() => {
     setVapidPublicKey(null);
@@ -1296,6 +1318,7 @@ function ConvexConnectedShell(props: ShellProps) {
       }
     },
     liveVenueMedia,
+    liveCommunityVisits,
     liveReviewStats,
     liveVenueReviews,
     liveIntents: effectiveAuthenticated ? liveIntents : [],
@@ -2046,6 +2069,12 @@ function ConvexConnectedShell(props: ShellProps) {
         onErrorReset={resetLiveVenueMedia}
       >
         <VenueMediaProbe onChange={setLiveVenueMedia} />
+      </QueryErrorBoundary>
+      <QueryErrorBoundary
+        label="social:listCommunityGraphVisits"
+        onErrorReset={resetCommunityGraphVisits}
+      >
+        <CommunityGraphVisitsProbe onChange={setLiveCommunityVisits} />
       </QueryErrorBoundary>
       <QueryErrorBoundary label="push:config" onErrorReset={resetPushConfig}>
         <PushConfigProbe

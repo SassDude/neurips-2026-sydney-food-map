@@ -241,6 +241,34 @@ export function inferWouldReturnFromRating(
   return undefined;
 }
 
+export function fixMetaMojibake(raw: string): string {
+  if (!raw || !/[\u00c2-\u00f4]/.test(raw)) return raw;
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let out = "";
+  let bytes: number[] = [];
+  const flush = () => {
+    if (bytes.length === 0) return;
+    const arr = new Uint8Array(bytes);
+    bytes = [];
+    try {
+      out += decoder.decode(arr);
+    } catch {
+      for (const b of arr) out += String.fromCharCode(b);
+    }
+  };
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code <= 0xff) {
+      bytes.push(code);
+    } else {
+      flush();
+      out += raw[i];
+    }
+  }
+  flush();
+  return out;
+}
+
 export function stripPersonalGoogleInfo(
   raw: string | undefined,
   maxLen = 280
@@ -1657,7 +1685,129 @@ export function parseJsonImport(
     }
   }
 
-  // 5. Generic JSON array or { places/venues/items: [...] }
+  // 5. Meta 2026 Instagram top-level list export (`label_values` schema)
+  if (
+    Array.isArray(data) &&
+    data.some(
+      (entry) =>
+        entry &&
+        typeof entry === "object" &&
+        Array.isArray((entry as Record<string, unknown>).label_values)
+    )
+  ) {
+    const igItems: ParsedImportPlace[] = [];
+    const collectionSet = new Set<string>();
+
+    const extractLabelMap = (fields: unknown[]): {
+      url?: string;
+      caption?: string;
+      title?: string;
+      name?: string;
+      nestedDicts: unknown[];
+    } => {
+      let url: string | undefined;
+      let caption: string | undefined;
+      let title: string | undefined;
+      let name: string | undefined;
+      const nestedDicts: unknown[] = [];
+      for (const f of fields) {
+        if (!f || typeof f !== "object") continue;
+        const field = f as Record<string, unknown>;
+        const lbl = field.label;
+        const rawVal =
+          typeof field.href === "string"
+            ? field.href
+            : typeof field.value === "string"
+              ? field.value
+              : undefined;
+        if (lbl === "URL" && rawVal && !url) url = rawVal.trim();
+        else if (lbl === "Caption" && rawVal && !caption) caption = fixMetaMojibake(rawVal);
+        else if (lbl === "Title" && rawVal && !title) title = fixMetaMojibake(rawVal);
+        else if (lbl === "Name" && rawVal && !name) name = fixMetaMojibake(rawVal).trim();
+        if (Array.isArray(field.dict)) nestedDicts.push(field.dict);
+      }
+      return { url, caption, title, name, nestedDicts };
+    };
+
+    const pushIgEntry = (
+      idx: number,
+      url: string | undefined,
+      title: string | undefined,
+      caption: string | undefined,
+      collectionName: string | undefined
+    ) => {
+      if (!url) return;
+      const parsedLink = parseInstagramExportLink(url);
+      if (!parsedLink.sourceUrl) return;
+      const cleanCap = cleanText(caption, 240);
+      const cleanTitle = cleanText(title, 100);
+      const mentionMatch = `${cleanTitle || ""} ${cleanCap || ""}`.match(
+        /@([A-Za-z0-9._]{2,30})/
+      );
+      const handle = parsedLink.handle || mentionMatch?.[1];
+      const firstLine = cleanCap
+        ?.split(/[\r\n]+/)[0]
+        ?.replace(/^[-•📍🍽️☕🌮🥐🍕🍔🍜✨⭐\s]+/u, "")
+        .slice(0, 90)
+        .trim();
+      const name =
+        cleanTitle ||
+        (firstLine && firstLine.length >= 2 ? firstLine : undefined) ||
+        (handle ? `@${handle}` : undefined) ||
+        (parsedLink.shortcode ? `Instagram Post ${parsedLink.shortcode}` : "Instagram Save");
+      igItems.push({
+        tempId: makeTempId("ig26", idx, name),
+        name,
+        ...(handle ? { instagramHandle: handle } : {}),
+        sourceUrl: parsedLink.sourceUrl,
+        ...(cleanCap ? { note: cleanCap } : {}),
+        ...(collectionName ? { collectionName } : {}),
+        sourcePlatform: "instagram"
+      });
+    };
+
+    data.forEach((entry, idx) => {
+      if (!entry || typeof entry !== "object") return;
+      const lvs = (entry as Record<string, unknown>).label_values;
+      if (!Array.isArray(lvs)) return;
+      const top = extractLabelMap(lvs);
+      if (top.url) {
+        pushIgEntry(idx, top.url, top.title, top.caption, top.name);
+        return;
+      }
+      if (top.nestedDicts.length > 0) {
+        const colName = top.name ? cleanText(top.name, 80) : undefined;
+        if (colName) collectionSet.add(colName);
+        let subIdx = 0;
+        for (const dictContainer of top.nestedDicts) {
+          if (!Array.isArray(dictContainer)) continue;
+          for (const nestedEntry of dictContainer) {
+            if (!nestedEntry || typeof nestedEntry !== "object") continue;
+            const sub = (nestedEntry as Record<string, unknown>).dict;
+            if (!Array.isArray(sub)) continue;
+            const inner = extractLabelMap(sub);
+            pushIgEntry(
+              idx * 1000 + subIdx,
+              inner.url,
+              inner.title,
+              inner.caption,
+              colName
+            );
+            subIdx += 1;
+          }
+        }
+      }
+    });
+
+    const collections = Array.from(collectionSet);
+    return finalizeBundle(igItems, "instagram_export_json", {
+      collections,
+      suggestedTitle: collections.length === 1 ? collections[0] : undefined,
+      maxItems: opts?.maxItems
+    });
+  }
+
+  // 6. Generic JSON array or { places/venues/items: [...] }
   const rawArr = Array.isArray(data)
     ? data
     : data && typeof data === "object"

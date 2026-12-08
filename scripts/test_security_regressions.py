@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 import sys
 
@@ -12,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_site
+import sync_from_social
 import sync_from_x
 
 
@@ -1690,6 +1692,90 @@ class SecurityRegressionTests(unittest.TestCase):
             [{"handle": "@justiinqin", "platform": "x", "url": "https://x.com/justiinqin/status/123"}],
         )
         self.assertIn("x", single_o["sources"])
+
+    def test_instagram_2026_label_values_zip_mojibake_and_privacy_isolation(self):
+        # 1. Meta UTF-8-as-Latin-1 mojibake decoder (full & mixed fallback)
+        self.assertEqual(
+            sync_from_social._fix_meta_mojibake("Entrec\u00c3\u00b4te"),
+            "Entrecôte",
+        )
+        self.assertEqual(
+            sync_from_social._fix_meta_mojibake("I\u00e2\u0080\u0099ll queue \U0001faf6"),
+            "I’ll queue \U0001faf6",
+        )
+
+        # 2. Collection-filtered .zip parsing does not inject collection names into note
+        collections_payload = [
+            {
+                "timestamp": 1796500000,
+                "label_values": [
+                    {"label": "Name", "value": "Melb"},
+                    {
+                        "dict": [
+                            {
+                                "dict": [
+                                    {
+                                        "label": "URL",
+                                        "href": "https://www.instagram.com/reel/DZbXlHrTTdM/",
+                                    },
+                                    {
+                                        "label": "Caption",
+                                        "value": "Dinner at @entrecote_melbourne Entrec\u00c3\u00b4te",
+                                    },
+                                ]
+                            }
+                        ]
+                    },
+                ],
+            },
+            {
+                "timestamp": 1796500001,
+                "label_values": [
+                    {"label": "Name", "value": "PrivateNonFood"},
+                    {
+                        "dict": [
+                            {
+                                "dict": [
+                                    {"label": "URL", "href": "https://www.instagram.com/p/PRIVATE123/"},
+                                    {"label": "Caption", "value": "Private meme"},
+                                ]
+                            }
+                        ]
+                    },
+                ],
+            },
+        ]
+        saved_posts_payload = [
+            {
+                "timestamp": 1796500002,
+                "label_values": [
+                    {"label": "URL", "href": "https://www.instagram.com/p/POST123/"},
+                    {"label": "Caption", "value": "General saved post"},
+                ],
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            zip_path = pathlib.Path(tmpdir) / "instagram-export.zip"
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                zf.writestr(
+                    "your_instagram_activity/saved/saved_collections.json",
+                    json.dumps(collections_payload),
+                )
+                zf.writestr(
+                    "your_instagram_activity/saved/saved_posts.json",
+                    json.dumps(saved_posts_payload),
+                )
+
+            filtered = sync_from_social.parse_ingest_file(zip_path, collections=["Melb"])
+            self.assertEqual(len(filtered), 1)
+            self.assertEqual(filtered[0]["city"], "melbourne")
+            self.assertEqual(filtered[0]["strict_city"], "1")
+            self.assertEqual(filtered[0]["collection"], "Melb")
+            self.assertIn("Entrecôte", filtered[0]["note"])
+            self.assertNotIn("PrivateNonFood", json.dumps(filtered))
+            # Public caption/note stays clean of private collection folder names
+            self.assertFalse(filtered[0]["note"].endswith("Melb"))
 
 
 if __name__ == "__main__":

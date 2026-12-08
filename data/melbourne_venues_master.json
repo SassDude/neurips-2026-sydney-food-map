@@ -7398,8 +7398,8 @@
       ],
       "sources": [
         "instagram",
-        "tiktok",
-        "reddit"
+        "reddit",
+        "tiktok"
       ],
       "match_terms": [
         "Supernormal",
@@ -8885,9 +8885,9 @@
         }
       ],
       "sources": [
-        "tiktok",
         "instagram",
-        "reddit"
+        "reddit",
+        "tiktok"
       ],
       "match_terms": [
         "Higher Ground",

@@ -26,7 +26,11 @@ import {
   fetchVenueBookingSlots
 } from "./booking-availability";
 import { SEED_PUBLIC_LISTS } from "./seed-lists";
-import type { MeetupItem, Venue } from "./types";
+import {
+  buildDiningKnowledgeGraph,
+  queryKnowledgeGraph
+} from "./knowledge-graph";
+import type { CommunityGraphVisit, MeetupItem, Venue } from "./types";
 
 export const SUPPORTED_MCP_VERSIONS = [
   "2025-06-18",
@@ -46,6 +50,7 @@ export interface McpSnapshotData {
   melbourneVenues?: Venue[];
   meetups: MeetupItem[];
   publicLists?: PublicListInput[];
+  communityVisits?: CommunityGraphVisit[];
   lastSyncedLabel: string;
   liveOverlay: boolean;
 }
@@ -96,6 +101,19 @@ const CheckBookingSlotsArgsSchema = z.object({
     .optional(),
   guests: z.number().int().min(1).max(12).default(2),
   limit: z.number().int().min(1).max(30).default(15)
+});
+
+const QueryKnowledgeGraphArgsSchema = z.object({
+  city: z.enum(["sydney", "melbourne"]).default("sydney"),
+  preset: z
+    .enum(["full", "my_web", "people_lists", "place_types", "taste_twins"])
+    .default("full"),
+  q: z.string().trim().max(120).optional(),
+  placeType: z.string().trim().max(80).optional(),
+  personId: z.string().trim().max(100).optional(),
+  focusNodeId: z.string().trim().max(140).optional(),
+  hops: z.number().int().min(1).max(2).default(1),
+  limit: z.number().int().min(5).max(160).default(75)
 });
 
 const MetaArgsSchema = z.object({
@@ -484,6 +502,51 @@ export const MCP_TOOLS = [
       }
     },
     annotations: READ_ONLY_ANNOTATIONS
+  },
+  {
+    name: "query_knowledge_graph",
+    description:
+      "Query the public dining knowledge graph connecting people, food creators & editorial guides, public lists, visited venues, place types, and neighborhoods across Sydney or Melbourne.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        city: {
+          type: "string",
+          enum: ["sydney", "melbourne"],
+          description: "Target city graph (default 'sydney')."
+        },
+        preset: {
+          type: "string",
+          enum: ["full", "people_lists", "place_types"],
+          description: "Optional graph view lens."
+        },
+        q: {
+          type: "string",
+          description: "Search term across people, creators, lists, venues, and place types."
+        },
+        placeType: {
+          type: "string",
+          description: "Canonical place type label (e.g. 'Ramen & Noodles', 'Bakery & Pastry')."
+        },
+        personId: {
+          type: "string",
+          description: "Person or creator node ID (e.g. 'creator:sydneyfoodboy' or 'person:alex')."
+        },
+        focusNodeId: {
+          type: "string",
+          description: "Node ID to expand 1-hop or 2-hop neighborhood around."
+        },
+        hops: {
+          type: "integer",
+          description: "Neighborhood depth around focusNodeId or personId (1 or 2)."
+        },
+        limit: {
+          type: "integer",
+          description: "Maximum nodes to return (5-160, default 75)."
+        }
+      }
+    },
+    annotations: READ_ONLY_ANNOTATIONS
   }
 ] as const;
 
@@ -533,6 +596,7 @@ function buildGuideMarkdown(): string {
     `- **Dietary tags**: ${VALID_DIETARY_TAGS.join(", ")}`,
     `- **Mood presets**: ${VALID_MOODS.join(", ")}`,
     "- **Public Lists & Itineraries**: Call `list_public_lists`, `get_public_list`, or `plan_itinerary` (read `wheresgood://sydney/lists` for curated trails).",
+    "- **Knowledge Graph**: Call `query_knowledge_graph` (or `/api/v1/graph`) to traverse people, creators, lists, visited places, and canonical place types.",
     "- **Bookings & Live Tables**: Filter with `bookable=true` or `inAppBookable=true`, and call `check_booking_slots` for live SevenRooms times or city-wide tables tonight.",
     "- **Always share links**: Include `url` (`https://wheresgood.food/?venue=<id>` or `?list=<id>`) plus `bookingUrl` or `googleMapsUrl`."
   ].join("\n");
@@ -1153,6 +1217,67 @@ async function handleSingleRpcItem(
                 liveOverlay: snapshot.liveOverlay
               },
               venues: sliced
+            },
+            headerVersion
+          )
+        )
+      };
+    }
+
+    if (toolName === "query_knowledge_graph") {
+      const parsed = QueryKnowledgeGraphArgsSchema.safeParse(rawArgs);
+      if (!parsed.success) {
+        return {
+          response: makeRpcError(
+            id,
+            -32602,
+            `Invalid arguments for query_knowledge_graph: ${parsed.error.issues.map((i) => i.message).join("; ")}`
+          )
+        };
+      }
+      const snapshot = await getSnapshot();
+      const city = parsed.data.city;
+      const cityVenues =
+        city === "melbourne"
+          ? (snapshot.melbourneVenues ?? [])
+          : snapshot.venues;
+      const graph = buildDiningKnowledgeGraph({
+        city,
+        venues: cityVenues,
+        lists: snapshot.publicLists ?? SEED_PUBLIC_LISTS,
+        communityVisits: snapshot.communityVisits ?? []
+      });
+      const result = queryKnowledgeGraph(graph, {
+        preset: parsed.data.preset,
+        q: parsed.data.q,
+        placeType: parsed.data.placeType,
+        personId: parsed.data.personId,
+        focusNodeId: parsed.data.focusNodeId,
+        hops: parsed.data.hops === 2 ? 2 : 1,
+        maxNodes: parsed.data.limit,
+        maxEdges: Math.min(500, parsed.data.limit * 3)
+      });
+
+      return {
+        response: makeRpcSuccess(
+          id,
+          makeToolResult(
+            {
+              meta: {
+                city,
+                preset: parsed.data.preset,
+                totalMatchingNodes: result.totalMatchingNodes,
+                returnedNodes: result.nodes.length,
+                returnedEdges: result.edges.length,
+                truncated: result.truncated,
+                lastSyncedLabel: snapshot.lastSyncedLabel,
+                liveOverlay: snapshot.liveOverlay
+              },
+              stats: graph.stats,
+              placeTypes: graph.placeTypes,
+              peopleSummaries: graph.peopleSummaries.slice(0, 30),
+              nodes: result.nodes,
+              edges: result.edges
             },
             headerVersion
           )

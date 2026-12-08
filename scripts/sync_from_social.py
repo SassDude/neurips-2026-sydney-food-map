@@ -34,6 +34,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -201,15 +202,79 @@ def fetch_public_tiktok_collection(url: str) -> list[dict[str, str]]:
         return []
 
 
+_GENERIC_VENUE_TERMS = {
+    "haven",
+    "regulars",
+    "the australian",
+    "freshwater",
+    "the clock",
+    "clock",
+    "hotel",
+    "kitchen",
+    "corner",
+    "house",
+    "pantry",
+    "bar",
+    "cafe",
+    "bakery",
+}
+
+_FOOD_CAPTION_SIGNAL_RE = re.compile(
+    r"\b(?:food|foodie|eat|eats|eating|restaurant|cafe|cafes|coffee|matcha|bakery|"
+    r"croissant|brunch|lunch|dinner|supper|ramen|pasta|taco|tacos|pizza|burger|"
+    r"dumpling|dumplings|bistro|wine|cocktail|gelato|dessert|tiramisu|omakase|"
+    r"sando|chef|menu|dish|booking|book)\b",
+    re.I,
+)
+
+
+def _fix_meta_mojibake(text: Any) -> str:
+    """Repair UTF-8-as-Latin-1 mojibake found in Meta 2026 Instagram JSON exports."""
+    s = str(text or "")
+    if not s:
+        return ""
+    try:
+        return s.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        pass
+    out: list[str] = []
+    buf = bytearray()
+    for ch in s:
+        code = ord(ch)
+        if code <= 0xFF:
+            buf.append(code)
+        else:
+            if buf:
+                try:
+                    out.append(buf.decode("utf-8"))
+                except UnicodeDecodeError:
+                    out.append(buf.decode("latin-1"))
+                buf.clear()
+            out.append(ch)
+    if buf:
+        try:
+            out.append(buf.decode("utf-8"))
+        except UnicodeDecodeError:
+            out.append(buf.decode("latin-1"))
+    return "".join(out)
+
+
 def match_venue_in_datasets(
     text: str,
     datasets: dict[str, dict[str, Any]],
     preferred_city: str | None = None,
+    strict_city: bool = False,
+    require_food_signal: bool = False,
 ) -> tuple[str, dict[str, Any]] | None:
     low = _norm_text(text)
-    cities = list(datasets.keys())
-    if preferred_city in datasets:
-        cities = [preferred_city] + [c for c in cities if c != preferred_city]
+    if require_food_signal and not _FOOD_CAPTION_SIGNAL_RE.search(low) and "@" not in text:
+        return None
+    if strict_city and preferred_city in datasets:
+        cities = [preferred_city]
+    else:
+        cities = list(datasets.keys())
+        if preferred_city in datasets:
+            cities = [preferred_city] + [c for c in cities if c != preferred_city]
 
     for city in cities:
         for v in datasets[city]["master"].get("venues", []):
@@ -219,13 +284,108 @@ def match_venue_in_datasets(
             if ig and len(ig) >= 4 and re.search(r"(?<![a-z0-9_])" + re.escape(ig) + r"(?![a-z0-9_])", low):
                 return city, v
             terms = v.get("match_terms") or [v.get("canonical_name", ""), v.get("name", "")]
+            suburb = _norm_text(v.get("neighborhood") or "")
+            canonical = _norm_text((v.get("canonical_name") or v.get("name") or "").split("(")[0])
             for term in terms:
                 clean = _norm_text(term.split("(")[0])
                 if len(clean) < 4:
                     continue
+                if clean in _GENERIC_VENUE_TERMS or (require_food_signal and " " not in clean and len(clean) <= 6):
+                    # Guard against generic English words matching unrelated captions
+                    if clean != canonical or (suburb and suburb not in low):
+                        continue
                 if re.search(r"(?<![a-z0-9])" + re.escape(clean) + r"(?![a-z0-9])", low):
+                    if require_food_signal and suburb and (" " not in clean) and suburb not in low and not ig:
+                        # Single-word name in a social caption must either mention suburb or @handle or full canonical phrase with context
+                        if not _FOOD_CAPTION_SIGNAL_RE.search(low):
+                            continue
                     return city, v
     return None
+
+
+def _extract_instagram_2026_list(
+    items: list[Any],
+    allowed_collections: set[str] | None = None,
+) -> list[dict[str, str]]:
+    """Parse Meta's 2026 top-level list Instagram JSON (`label_values` schema)."""
+    out: list[dict[str, str]] = []
+    for raw in items:
+        if not isinstance(raw, dict):
+            continue
+        lvs = raw.get("label_values")
+        if not isinstance(lvs, list):
+            continue
+
+        direct_url = ""
+        direct_caption = ""
+        direct_title = ""
+        col_name = ""
+        dict_containers: list[list[Any]] = []
+        for lv in lvs:
+            if not isinstance(lv, dict):
+                continue
+            lbl = lv.get("label")
+            if lbl == "URL" and not direct_url:
+                direct_url = str(lv.get("href") or lv.get("value") or "").strip()
+            elif lbl == "Caption" and not direct_caption:
+                direct_caption = _fix_meta_mojibake(lv.get("value"))
+            elif lbl == "Title" and not direct_title:
+                direct_title = _fix_meta_mojibake(lv.get("value"))
+            elif lbl == "Name" and not col_name:
+                col_name = _fix_meta_mojibake(lv.get("value")).strip()
+            if isinstance(lv.get("dict"), list):
+                dict_containers.append(lv["dict"])
+
+        # Direct saved_posts.json / liked_posts.json record
+        if direct_url:
+            if allowed_collections:
+                continue
+            note_bits = [x for x in (direct_title, direct_caption) if x]
+            out.append({
+                "url": direct_url,
+                "note": " · ".join(dict.fromkeys(note_bits))[:450],
+            })
+            continue
+
+        # Collection record (saved_collections.json)
+        if dict_containers:
+            col_clean = col_name.strip()
+            if allowed_collections and col_clean.lower() not in allowed_collections:
+                continue
+            col_low = col_clean.lower()
+            city_hint = "melbourne" if "melb" in col_low else ("sydney" if "syd" in col_low else "")
+            for container in dict_containers:
+                for entry in container:
+                    sub = entry.get("dict") if isinstance(entry, dict) else None
+                    if not isinstance(sub, list):
+                        continue
+                    e_url = ""
+                    e_caption = ""
+                    e_title = ""
+                    for field in sub:
+                        if not isinstance(field, dict):
+                            continue
+                        flbl = field.get("label")
+                        if flbl == "URL" and not e_url:
+                            e_url = str(field.get("href") or field.get("value") or "").strip()
+                        elif flbl == "Caption" and not e_caption:
+                            e_caption = _fix_meta_mojibake(field.get("value"))
+                        elif flbl == "Title" and not e_title:
+                            e_title = _fix_meta_mojibake(field.get("value"))
+                    if not e_url:
+                        continue
+                    note_bits = [x for x in (e_title, e_caption) if x]
+                    rec: dict[str, str] = {
+                        "url": e_url,
+                        "note": " · ".join(dict.fromkeys(note_bits))[:450],
+                    }
+                    if col_clean:
+                        rec["collection"] = col_clean
+                    if city_hint:
+                        rec["city"] = city_hint
+                        rec["strict_city"] = "1"
+                    out.append(rec)
+    return out
 
 
 def _extract_instagram_export_entries(data: dict[str, Any]) -> list[dict[str, str]]:
@@ -333,12 +493,47 @@ def _extract_tiktok_export_entries(data: dict[str, Any]) -> list[dict[str, str]]
     return out
 
 
-def parse_ingest_file(path: pathlib.Path) -> list[dict[str, str]]:
+def parse_ingest_file(
+    path: pathlib.Path,
+    collections: list[str] | None = None,
+) -> list[dict[str, str]]:
+    allowed_cols = (
+        {c.strip().lower() for c in collections if c.strip()}
+        if collections
+        else None
+    )
+
+    if path.suffix.lower() == ".zip":
+        items: list[dict[str, str]] = []
+        with zipfile.ZipFile(path, "r") as zf:
+            names = zf.namelist()
+            target_names: list[str] = []
+            for suffix in ("saved_collections.json",):
+                for n in names:
+                    if n.lower().endswith(suffix):
+                        target_names.append(n)
+            if not allowed_cols:
+                for n in names:
+                    if n.lower().endswith("saved_posts.json"):
+                        target_names.append(n)
+            for member in dict.fromkeys(target_names):
+                raw_zip = zf.read(member).decode("utf-8", "replace").strip()
+                if not raw_zip:
+                    continue
+                data = json.loads(raw_zip)
+                if isinstance(data, dict) and any(
+                    k in data for k in ("saved_saved_media", "saved_saved_collections", "likes_media_likes")
+                ):
+                    items.extend(_extract_instagram_export_entries(data))
+                elif isinstance(data, list) and any(isinstance(x, dict) and "label_values" in x for x in data[:10]):
+                    items.extend(_extract_instagram_2026_list(data, allowed_collections=allowed_cols))
+        return items
+
     raw = path.read_text(encoding="utf-8").strip()
     if not raw:
         return []
     if path.suffix.lower() != ".json" and not raw.startswith("{") and not raw.startswith("["):
-        items: list[dict[str, str]] = []
+        items = []
         for line in raw.splitlines():
             line = line.strip()
             if not line or line.startswith("#"):
@@ -358,6 +553,8 @@ def parse_ingest_file(path: pathlib.Path) -> list[dict[str, str]]:
             return _extract_tiktok_export_entries(data)
 
     if isinstance(data, list):
+        if any(isinstance(x, dict) and "label_values" in x for x in data[:10]):
+            return _extract_instagram_2026_list(data, allowed_collections=allowed_cols)
         out = []
         for item in data:
             if isinstance(item, str):
@@ -373,13 +570,18 @@ def parse_ingest_file(path: pathlib.Path) -> list[dict[str, str]]:
     return []
 
 
-def ingest_items(items: list[dict[str, str]], dry_run: bool = False) -> dict[str, Any]:
+def ingest_items(
+    items: list[dict[str, str]],
+    dry_run: bool = False,
+    no_pending: bool = False,
+) -> dict[str, Any]:
     datasets = load_city_datasets()
     pending_path = DATA_DIR / "pending_social_review.json"
     pending = json.loads(pending_path.read_text(encoding="utf-8")) if pending_path.exists() else []
     pending_urls = {p.get("url") for p in pending}
 
     matched_count = 0
+    matched_details: list[dict[str, str]] = []
     embedded_tiktok = 0
     embedded_ig = 0
     queued_count = 0
@@ -457,10 +659,25 @@ def ingest_items(items: list[dict[str, str]], dry_run: bool = False) -> dict[str
         elif platform == "instagram":
             ig_shortcode = extract_instagram_shortcode(url)
 
-        hit = match_venue_in_datasets(f"{caption} {canonical_url}", datasets, preferred_city=preferred_city)
+        strict_city = bool(item.get("strict_city"))
+        hit = match_venue_in_datasets(
+            f"{caption} {canonical_url}",
+            datasets,
+            preferred_city=preferred_city,
+            strict_city=strict_city,
+            require_food_signal=platform == "instagram",
+        )
         if hit:
             city, venue = hit
             matched_count += 1
+            if len(matched_details) < 50:
+                matched_details.append({
+                    "city": city,
+                    "venue_id": str(venue.get("id") or ""),
+                    "venue_name": str(venue.get("name") or ""),
+                    "collection": str(item.get("collection") or ""),
+                    "url": canonical_url,
+                })
             extra = datasets[city]["enriched"].setdefault("venues", {}).setdefault(venue["id"], {})
             extra["hot_30d"] = True
             extra["recent_30d_mentions"] = int(extra.get("recent_30d_mentions") or venue.get("citations") or 1) + 1
@@ -499,7 +716,7 @@ def ingest_items(items: list[dict[str, str]], dry_run: bool = False) -> dict[str
                         "caption": caption or f"{venue['name']} on Instagram",
                     })
                     embedded_ig += 1
-        else:
+        elif not no_pending:
             if canonical_url not in pending_urls:
                 cand_city = preferred_city or ("melbourne" if any(w in f"{caption}".lower() for w in ("melbourne", "fitzroy", "carlton", "collingwood", "richmond", "south yarra", "prahran")) else "sydney")
                 geo_hit = None
@@ -525,7 +742,7 @@ def ingest_items(items: list[dict[str, str]], dry_run: bool = False) -> dict[str
         for city, bundle in datasets.items():
             bundle["master_path"].write_text(json.dumps(bundle["master"], indent=2, ensure_ascii=False), encoding="utf-8")
             bundle["enriched_path"].write_text(json.dumps(bundle["enriched"], indent=2, ensure_ascii=False), encoding="utf-8")
-        if queued_count > 0 or pending_path.exists():
+        if not no_pending and (queued_count > 0 or pending_path.exists()):
             pending_path.write_text(json.dumps(pending[-150:], indent=2, ensure_ascii=False), encoding="utf-8")
         import build_site
         build_site.build()
@@ -534,6 +751,7 @@ def ingest_items(items: list[dict[str, str]], dry_run: bool = False) -> dict[str
         "input_items": len(items),
         "processed_items": len(work_queue),
         "matched_venues": matched_count,
+        "matched_details": matched_details,
         "embedded_tiktok": embedded_tiktok,
         "embedded_instagram": embedded_ig,
         "collections_expanded": collections_expanded,
@@ -772,7 +990,9 @@ def sync_apify_dataset(dry_run: bool = False) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sanctioned TikTok & Instagram food recommendation ingestion")
-    parser.add_argument("--ingest", type=pathlib.Path, help="JSON, TXT URLs, Instagram saved_posts.json, or TikTok export JSON")
+    parser.add_argument("--ingest", type=pathlib.Path, help="ZIP export, JSON, TXT URLs, Instagram saved_posts.json, or TikTok export JSON")
+    parser.add_argument("--collections", default="", help="Comma-separated Instagram collection names to filter (e.g. melb,sydney,food,date ideas)")
+    parser.add_argument("--no-pending", action="store_true", help="Do not write unmatched items to data/pending_social_review.json")
     parser.add_argument("--collection", default="", help="Ingest a public TikTok collection URL (e.g. vt.tiktok.com or /@user/collection/...)")
     parser.add_argument("--discover", action="store_true", help="Scan public AU food & TikTok/IG RSS feeds")
     parser.add_argument("--youtube-channel", default="", help="Sync matched food reviews from a YouTube channel_id RSS feed")
@@ -783,11 +1003,12 @@ def main() -> int:
 
     if args.collection:
         city_hint = "" if args.city == "all" else args.city
-        print(json.dumps(ingest_items([{"url": args.collection, "city": city_hint}], dry_run=args.dry_run), indent=2))
+        print(json.dumps(ingest_items([{"url": args.collection, "city": city_hint}], dry_run=args.dry_run, no_pending=args.no_pending), indent=2))
         return 0
     if args.ingest:
-        items = parse_ingest_file(args.ingest)
-        print(json.dumps(ingest_items(items, dry_run=args.dry_run), indent=2))
+        col_list = [c.strip() for c in args.collections.split(",") if c.strip()] if args.collections else None
+        items = parse_ingest_file(args.ingest, collections=col_list)
+        print(json.dumps(ingest_items(items, dry_run=args.dry_run, no_pending=args.no_pending), indent=2))
         return 0
     if args.discover:
         print(json.dumps(discover_public_social_news(city=args.city, dry_run=args.dry_run), indent=2))

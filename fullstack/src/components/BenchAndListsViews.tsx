@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { CitySlug } from "@/lib/cities";
 import type {
+  CommunityGraphVisit,
   ListAttachedVideo,
   ListCustomPlace,
   ListExportFormat,
@@ -16,7 +17,8 @@ import type {
   VenueYouTubeVideo,
   WouldReturnChoice
 } from "@/lib/types";
-import type { TasteProfile } from "@/lib/taste";
+import type { TasteProfile, TasteRecommendation } from "@/lib/taste";
+import { KnowledgeGraphView } from "./KnowledgeGraphView";
 import { computeBench } from "@/lib/bench";
 import {
   computeConversionSummary,
@@ -415,7 +417,13 @@ export function ListsView({
   onAcceptJoinInvite,
   onDismissJoinInvite,
   externalEditList,
-  onConsumeExternalEdit
+  onConsumeExternalEdit,
+  communityVisits = [],
+  viewerName,
+  viewerHandle,
+  forYouRecommendations = [],
+  subView,
+  onSubViewChange
 }: {
   city?: CitySlug;
   cityName?: string;
@@ -532,7 +540,19 @@ export function ListsView({
   onDismissJoinInvite?: () => void;
   externalEditList?: UserListItem | null;
   onConsumeExternalEdit?: () => void;
+  communityVisits?: CommunityGraphVisit[];
+  viewerName?: string;
+  viewerHandle?: string;
+  forYouRecommendations?: TasteRecommendation[];
+  subView?: "lists" | "graph";
+  onSubViewChange?: (next: "lists" | "graph") => void;
 }) {
+  const [internalSubView, setInternalSubView] = useState<"lists" | "graph">("lists");
+  const activeSubView = subView ?? internalSubView;
+  const setActiveSubView = (next: "lists" | "graph") => {
+    if (onSubViewChange) onSubViewChange(next);
+    else setInternalSubView(next);
+  };
   const [builderSession, setBuilderSession] = useState<{
     mode: "create" | "edit" | "fork";
     list?: UserListItem;
@@ -1006,6 +1026,66 @@ export function ListsView({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3.5 py-2.5 shadow-sm">
+        <div
+          className="inline-flex rounded-xl border border-line bg-surface p-0.5 text-xs font-semibold"
+          role="tablist"
+          aria-label="Lists and Knowledge Graph views"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSubView === "lists"}
+            onClick={() => setActiveSubView("lists")}
+            className={`rounded-lg px-3 py-1.5 transition ${
+              activeSubView === "lists"
+                ? "bg-ink text-white shadow-2xs"
+                : "text-muted hover:text-ink"
+            }`}
+          >
+            📋 Lists &amp; Passport
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSubView === "graph"}
+            onClick={() => setActiveSubView("graph")}
+            className={`rounded-lg px-3 py-1.5 transition ${
+              activeSubView === "graph"
+                ? "bg-accent text-white shadow-2xs"
+                : "text-muted hover:text-ink"
+            }`}
+          >
+            🕸 Knowledge Graph
+          </button>
+        </div>
+        <span className="text-[11px] text-muted">
+          {activeSubView === "graph"
+            ? "Explore people, creators, lists, visited spots, recs & place types"
+            : "Manage saved lists, Google sync, and visited history"}
+        </span>
+      </div>
+
+      {activeSubView === "graph" ? (
+        <KnowledgeGraphView
+          city={city}
+          venues={venues}
+          lists={lists}
+          triedMap={triedMap}
+          savedIds={savedIds}
+          communityVisits={communityVisits}
+          viewerName={viewerName || userDisplayName || "You"}
+          viewerHandle={viewerHandle || "@you"}
+          tasteProfile={tasteProfile}
+          forYouRecommendations={forYouRecommendations}
+          onSelectVenue={(venueId) => {
+            const targetVenue = venueMap.get(venueId);
+            if (targetVenue) onOpenVenue(targetVenue);
+          }}
+          onJumpToLists={() => setActiveSubView("lists")}
+        />
+      ) : (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-2">
           <div>
@@ -2847,7 +2927,9 @@ export function ListsView({
             );
           })}
         </div>
-      </div>
+        </div>
+        </>
+      )}
 
       <ListExportModal
         list={exportTarget}
