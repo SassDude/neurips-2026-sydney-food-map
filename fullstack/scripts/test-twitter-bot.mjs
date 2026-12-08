@@ -170,6 +170,7 @@ async function runMention(mention, opts = {}) {
     botHandle: "wheresgoodfood",
     botUserId: "900000000000000999",
     fetchImpl: opts.fetchImpl,
+    fetchGooglePlaceText: opts.fetchGooglePlaceText,
     bypassBookingCache: opts.bypassBookingCache ?? true
   });
   if (result.shouldReply) {
@@ -1741,7 +1742,7 @@ test("Inherited thread replies to third-party tweets are ignored while explicit 
         authorId: "1469476225",
         authorHandle: "@jarrelscy",
         text: "@P0stmanPat_ @wheresgoodfood Just tried Joke Lang All Day Congee in Sydney!",
-        urls: ["https://share.google/gsTjxVtUVXMEazDQU"]
+        urls: ["https://example.com/joke-lang-congee"]
       }
     }),
     { persistence: quotaDb }
@@ -1813,6 +1814,216 @@ test("Inherited thread replies to third-party tweets are ignored while explicit 
   assert.equal(directBotReply.intent, "recommend");
   assert.equal(directBotReply.shouldReply, true);
   assert.match(directBotReply.replyText, /Surry Hills/);
+});
+
+test("add_place resolves share.google, maps.app.goo.gl, and Google Maps /maps/place URLs cleanly and SSRF-safely", async () => {
+  const adapter = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => DINNER_NOW.getTime()
+  });
+
+  // 1. Exact @jarrelscy share.google flow -> Joke Lang - All day congee
+  let fetchedShareUrl = "";
+  const shareGoogleRes = await runMention(
+    makeMention({
+      id: "213023000000000001",
+      authorId: "1411197283132051456",
+      authorHandle: "@P0stmanPat_",
+      inReplyToUserId: "1469476225",
+      text: "@jarrelscy @wheresgoodfood add this place",
+      parentTweet: {
+        id: "2130221252912820395",
+        authorId: "1469476225",
+        authorHandle: "@jarrelscy",
+        text: "@P0stmanPat_ @wheresgoodfood If you like congee. https://t.co/tnfM56Av1d",
+        urls: ["https://share.google/gsTjxVtUVXMEazDQU"]
+      }
+    }),
+    {
+      persistence: adapter,
+      async fetchGooglePlaceText(url) {
+        fetchedShareUrl = url;
+        return {
+          status: 200,
+          finalUrl: "https://www.google.com/share.google?q=gsTjxVtUVXMEazDQU",
+          text: '<!DOCTYPE html><html><head><title>Google Search</title></head><body><div id="yvlrue">If you\'re having trouble accessing Google Search, please <a href="/search?q=Joke+Lang+-+All+day+congee&amp;sca_esv=1">click here</a></div></body></html>'
+        };
+      }
+    }
+  );
+  assert.equal(fetchedShareUrl, "https://share.google/gsTjxVtUVXMEazDQU");
+  assert.equal(shareGoogleRes.intent, "add_place");
+  assert.equal(shareGoogleRes.shouldReply, true);
+  assert.match(shareGoogleRes.replyText, /Queued Joke Lang - All day congee/);
+  assert.equal(
+    shareGoogleRes.replyText.includes("If you like congee"),
+    false,
+    "Should prefer resolved share.google place name over generic parent text"
+  );
+  const req1 = adapter.placeRequests.find(
+    (r) => r.name === "Joke Lang - All day congee"
+  );
+  assert.ok(req1, "Place request for Joke Lang - All day congee should be stored");
+  assert.deepEqual(req1.referenceUrls, [
+    "https://share.google/gsTjxVtUVXMEazDQU"
+  ]);
+
+  // 2. maps.app.goo.gl short link resolving to /maps/place + og:title address -> extracts name, coords & neighborhood
+  const shortLinkRes = await runMention(
+    makeMention({
+      id: "213023000000000002",
+      authorId: "555000000000000102",
+      authorHandle: "@tester2",
+      text: "@wheresgoodfood add this spot",
+      parentTweet: {
+        id: "213022900000000002",
+        authorId: "555000000000000202",
+        authorHandle: "@foodie2",
+        text: "Obsessed with this bakery!",
+        urls: ["https://maps.app.goo.gl/AbCdEf123456"]
+      }
+    }),
+    {
+      persistence: adapter,
+      async fetchGooglePlaceText(url) {
+        assert.equal(url, "https://maps.app.goo.gl/AbCdEf123456");
+        return {
+          status: 200,
+          finalUrl:
+            "https://www.google.com/maps/place/Luna+Bakehouse/@-33.8705,151.2248,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d-33.8705!4d151.2248",
+          text: '<html><head><meta property="og:title" content="Luna Bakehouse · 4/29 Orwell St, Potts Point NSW 2011" /></head><body></body></html>'
+        };
+      }
+    }
+  );
+  assert.equal(shortLinkRes.intent, "add_place");
+  assert.equal(shortLinkRes.shouldReply, true);
+  assert.match(shortLinkRes.replyText, /Queued Luna Bakehouse/);
+  const req2 = adapter.placeRequests.find((r) => r.name === "Luna Bakehouse");
+  assert.ok(req2);
+  assert.equal(req2.city, "sydney");
+  assert.equal(req2.neighborhood, "Potts Point");
+  assert.equal(req2.address, "4/29 Orwell St, Potts Point NSW 2011");
+  assert.equal(req2.lat, -33.8705);
+  assert.equal(req2.lng, 151.2248);
+
+  // 3. maps.app.goo.gl resolving to existing Sydney catalog spot -> reports already on wheresgood.food
+  const existingCoordsRes = await runMention(
+    makeMention({
+      id: "213023000000000003",
+      authorId: "555000000000000103",
+      authorHandle: "@tester3",
+      text: "@wheresgoodfood add this place",
+      parentTweet: {
+        id: "213022900000000003",
+        authorId: "555000000000000203",
+        authorHandle: "@foodie3",
+        text: "Best coffee counter",
+        urls: ["https://maps.app.goo.gl/SingleOShort"]
+      }
+    }),
+    {
+      persistence: adapter,
+      async fetchGooglePlaceText() {
+        return {
+          status: 200,
+          finalUrl:
+            "https://www.google.com/maps/place/Single+O+Surry+Hills/@-33.88118,151.209681,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x1!8m2!3d-33.88118!4d151.209681",
+          text: '<html><head><meta property="og:title" content="Single O · 60-64 Reservoir St, Surry Hills NSW 2010" /></head><body></body></html>'
+        };
+      }
+    }
+  );
+  assert.equal(existingCoordsRes.intent, "add_place");
+  assert.equal(existingCoordsRes.shouldReply, true);
+  assert.match(
+    existingCoordsRes.replyText,
+    /Single O is already on wheresgood\.food!/
+  );
+
+  // 4. Direct `add <google-maps-place-url>` (no parent tweet, zero network fetch) -> detects Tipo 00 in Melbourne
+  let fetchCalledForFullUrl = false;
+  const directMapsUrlRes = await runMention(
+    makeMention({
+      id: "213023000000000004",
+      authorId: "555000000000000104",
+      authorHandle: "@melbtester",
+      text: "@wheresgoodfood add https://www.google.com/maps/place/Tipo+00/@-37.81349,144.96191,17z",
+      urls: [
+        "https://www.google.com/maps/place/Tipo+00/@-37.81349,144.96191,17z"
+      ]
+    }),
+    {
+      persistence: adapter,
+      async fetchGooglePlaceText() {
+        fetchCalledForFullUrl = true;
+        return { status: 500, finalUrl: "", text: "" };
+      }
+    }
+  );
+  assert.equal(fetchCalledForFullUrl, false);
+  assert.equal(directMapsUrlRes.intent, "add_place");
+  assert.equal(directMapsUrlRes.shouldReply, true);
+  assert.match(
+    directMapsUrlRes.replyText,
+    /Tipo 00 is already on wheresgood\.food!/
+  );
+
+  // 5. Non-Google URLs must never invoke fetchGooglePlaceText
+  let evilFetched = false;
+  const nonGoogleRes = await runMention(
+    makeMention({
+      id: "213023000000000005",
+      authorId: "555000000000000105",
+      authorHandle: "@tester5",
+      text: "@wheresgoodfood add this place",
+      parentTweet: {
+        id: "213022900000000005",
+        authorId: "555000000000000205",
+        authorHandle: "@foodie5",
+        text: "Check out Saffron Dumplings in Newtown",
+        urls: ["https://evil.example/maps/place/Fake"]
+      }
+    }),
+    {
+      persistence: adapter,
+      async fetchGooglePlaceText() {
+        evilFetched = true;
+        return { status: 200, finalUrl: "https://evil.example", text: "" };
+      }
+    }
+  );
+  assert.equal(evilFetched, false);
+  assert.equal(nonGoogleRes.shouldReply, true);
+  assert.match(nonGoogleRes.replyText, /Queued Saffron Dumplings/);
+
+  // 6. Explicit place name overrides resolved link title while keeping referenceUrl
+  const explicitOverrideRes = await runMention(
+    makeMention({
+      id: "213023000000000006",
+      authorId: "555000000000000106",
+      authorHandle: "@tester6",
+      text: '@wheresgoodfood add "Joke Lang" --area "Sydney CBD"',
+      urls: ["https://share.google/gsTjxVtUVXMEazDQU"]
+    }),
+    {
+      persistence: adapter,
+      async fetchGooglePlaceText() {
+        return {
+          status: 200,
+          finalUrl: "https://www.google.com/share.google?q=gsTjxVtUVXMEazDQU",
+          text: '<a href="/search?q=Joke+Lang+-+All+day+congee">click</a>'
+        };
+      }
+    }
+  );
+  assert.equal(explicitOverrideRes.intent, "add_place");
+  assert.equal(explicitOverrideRes.shouldReply, true);
+  assert.match(explicitOverrideRes.replyText, /Queued Joke Lang \(sydney · Sydney CBD\)/);
+  const req6 = adapter.placeRequests.find((r) => r.name === "Joke Lang");
+  assert.ok(req6);
+  assert.deepEqual(req6.referenceUrls, [
+    "https://share.google/gsTjxVtUVXMEazDQU"
+  ]);
 });
 
 

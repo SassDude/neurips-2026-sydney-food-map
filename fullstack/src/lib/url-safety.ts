@@ -268,6 +268,7 @@ export function isAllowedInstagramRedirectHost(hostname: string): boolean {
 }
 
 const GOOGLE_MAPS_REDIRECT_HOSTS = new Set([
+  "share.google",
   "maps.app.goo.gl",
   "goo.gl",
   "google.com",

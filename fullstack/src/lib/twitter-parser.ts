@@ -122,6 +122,7 @@ export type ParsedMentionIntent =
       isWriteAction: true;
       commandMode: "cli" | "nl";
       name?: string;
+      hasExplicitName?: boolean;
       area?: string;
       city?: string;
       cuisine?: string;
@@ -1343,8 +1344,19 @@ export function parseTwitterMention(
       firstLower === "request" ||
       firstLower === "suggest"
     ) {
-      const nameArg = flags["--name"] || positionals.join(" ").trim() || undefined;
       const urls = collectReferenceUrls(mention);
+      const nonUrlPositionals: string[] = [];
+      for (const tok of positionals) {
+        if (/^https?:\/\//i.test(tok)) {
+          if (/^https:\/\//i.test(tok) && !/^https:\/\/t\.co\//i.test(tok)) {
+            urls.unshift(tok);
+          }
+        } else {
+          nonUrlPositionals.push(tok);
+        }
+      }
+      const nameArg =
+        flags["--name"] || nonUrlPositionals.join(" ").trim() || undefined;
       if (flags["--url"] && /^https:\/\//i.test(flags["--url"])) {
         urls.unshift(flags["--url"]);
       }
@@ -1353,6 +1365,7 @@ export function parseTwitterMention(
         isWriteAction: true,
         commandMode: "cli",
         ...(nameArg ? { name: nameArg } : {}),
+        hasExplicitName: Boolean(nameArg),
         area: flags["--area"] || flags["--near"],
         city: flags["--city"]?.toLowerCase(),
         cuisine: flags["--cuisine"],
@@ -1476,6 +1489,7 @@ export function parseTwitterMention(
       ...(extracted.name || parentExtracted.name
         ? { name: extracted.name ?? parentExtracted.name }
         : {}),
+      hasExplicitName: Boolean(extracted.name),
       ...(extracted.area || parentExtracted.area
         ? { area: extracted.area ?? parentExtracted.area }
         : {}),
