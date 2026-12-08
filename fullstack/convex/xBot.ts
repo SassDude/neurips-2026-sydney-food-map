@@ -27,10 +27,13 @@ const ALLOWED_REQUEST_CITIES = new Set([
   "other"
 ]);
 
-const AUTHOR_MENTIONS_PER_HOUR = 12;
+const AUTHOR_MENTIONS_PER_HOUR = 5;
+const AUTHOR_MENTIONS_PER_DAY = 5;
 const AUTHOR_WRITES_PER_HOUR = 3;
-const AUTHOR_WRITES_PER_DAY = 10;
-const GLOBAL_WRITES_PER_HOUR = 50;
+const AUTHOR_WRITES_PER_DAY = 5;
+const GLOBAL_MENTIONS_PER_DAY = 500; // 100 active users * 5 requests/day
+const GLOBAL_WRITES_PER_HOUR = 30;
+const GLOBAL_WRITES_PER_DAY = 200;
 const MAX_X_HOSTED_MEETUPS = 5;
 const MAX_X_DROPS_PER_AUTHOR = 4;
 
@@ -268,27 +271,49 @@ export const claimMention = internalMutation({
       .withIndex("by_author_created", (q) =>
         q.eq("authorId", authorId).gt("createdAt", dayAgo)
       )
-      .take(40);
+      .take(60);
 
-    const authorMentionsLastHour = recentByAuthor.filter(
+    const authorAcceptedLastDay = recentByAuthor.filter(
+      (r) => r.status !== "rate_limited"
+    );
+    const authorAcceptedLastHour = authorAcceptedLastDay.filter(
       (r) => r.createdAt > hourAgo
     );
-    const authorWritesLastHour = authorMentionsLastHour.filter(
-      (r) => r.isWriteAction && r.status !== "rate_limited"
+    const authorWritesLastHour = authorAcceptedLastHour.filter(
+      (r) => r.isWriteAction
     );
-    const authorWritesLastDay = recentByAuthor.filter(
-      (r) => r.isWriteAction && r.status !== "rate_limited"
+    const authorWritesLastDay = authorAcceptedLastDay.filter(
+      (r) => r.isWriteAction
     );
 
-    let rateLimitExceeded =
-      authorMentionsLastHour.length >= AUTHOR_MENTIONS_PER_HOUR;
+    let rateLimitExceeded = false;
     let retryAfterSec = 300;
 
+    if (authorAcceptedLastDay.length >= AUTHOR_MENTIONS_PER_DAY) {
+      rateLimitExceeded = true;
+      retryAfterSec = 3600;
+    } else if (authorAcceptedLastHour.length >= AUTHOR_MENTIONS_PER_HOUR) {
+      rateLimitExceeded = true;
+      retryAfterSec = 300;
+    } else {
+      const globalMentionsDay = await ctx.db
+        .query("xBotMentions")
+        .withIndex("by_createdAt", (q) => q.gt("createdAt", dayAgo))
+        .take(GLOBAL_MENTIONS_PER_DAY + 100);
+      const acceptedGlobalDay = globalMentionsDay.filter(
+        (r) => r.status !== "rate_limited"
+      );
+      if (acceptedGlobalDay.length >= GLOBAL_MENTIONS_PER_DAY) {
+        rateLimitExceeded = true;
+        retryAfterSec = 1800;
+      }
+    }
+
     if (!rateLimitExceeded && args.isWriteAction) {
-      if (
-        authorWritesLastHour.length >= AUTHOR_WRITES_PER_HOUR ||
-        authorWritesLastDay.length >= AUTHOR_WRITES_PER_DAY
-      ) {
+      if (authorWritesLastDay.length >= AUTHOR_WRITES_PER_DAY) {
+        rateLimitExceeded = true;
+        retryAfterSec = 3600;
+      } else if (authorWritesLastHour.length >= AUTHOR_WRITES_PER_HOUR) {
         rateLimitExceeded = true;
         retryAfterSec = 900;
       } else {
@@ -301,6 +326,17 @@ export const claimMention = internalMutation({
         if (globalWritesHour.length >= GLOBAL_WRITES_PER_HOUR) {
           rateLimitExceeded = true;
           retryAfterSec = 600;
+        } else {
+          const globalWritesDay = await ctx.db
+            .query("xBotMentions")
+            .withIndex("by_write_created", (q) =>
+              q.eq("isWriteAction", true).gt("createdAt", dayAgo)
+            )
+            .take(GLOBAL_WRITES_PER_DAY + 1);
+          if (globalWritesDay.length >= GLOBAL_WRITES_PER_DAY) {
+            rateLimitExceeded = true;
+            retryAfterSec = 1800;
+          }
         }
       }
     }

@@ -22,8 +22,12 @@ export const runtime = "nodejs";
 const MAX_BODY_BYTES = 16_384;
 const IP_LIMIT_MAX = 3;
 const IP_LIMIT_WINDOW_MS = 15 * 60_000;
+const IP_DAILY_LIMIT_MAX = 5;
+const IP_DAILY_WINDOW_MS = 24 * 60 * 60_000;
 const GLOBAL_LIMIT_MAX = 20;
 const GLOBAL_LIMIT_WINDOW_MS = 60 * 60_000;
+const GLOBAL_DAILY_LIMIT_MAX = 150;
+const GLOBAL_DAILY_WINDOW_MS = 24 * 60 * 60_000;
 
 const FeedbackBodySchema = z.object({
   category: z.enum(FEEDBACK_CATEGORIES),
@@ -128,6 +132,27 @@ export async function POST(request: Request) {
     );
   }
 
+  const ipDailyLimit = await checkRateLimitDistributed(
+    `feedback:ip-day:${clientIp}`,
+    IP_DAILY_LIMIT_MAX,
+    IP_DAILY_WINDOW_MS
+  );
+  if (!ipDailyLimit.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Daily limit reached (max ${IP_DAILY_LIMIT_MAX} requests per day). Please try again tomorrow.`
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(ipDailyLimit.retryAfterSec),
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+  }
+
   const globalLimit = await checkRateLimitDistributed(
     "feedback:global",
     GLOBAL_LIMIT_MAX,
@@ -143,6 +168,27 @@ export async function POST(request: Request) {
         status: 429,
         headers: {
           "Retry-After": String(globalLimit.retryAfterSec),
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+  }
+
+  const globalDailyLimit = await checkRateLimitDistributed(
+    "feedback:global-day",
+    GLOBAL_DAILY_LIMIT_MAX,
+    GLOBAL_DAILY_WINDOW_MS
+  );
+  if (!globalDailyLimit.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "Daily community request capacity reached. Please try again tomorrow."
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(globalDailyLimit.retryAfterSec),
           "Cache-Control": "no-store"
         }
       }

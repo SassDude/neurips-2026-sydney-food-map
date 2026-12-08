@@ -1232,3 +1232,94 @@ test("X bot: app feedback / change request parsing, PR creation, sanitization & 
   assert.equal(fourth.shouldReply, false);
   assert.equal(fourth.rateLimited, true);
 });
+
+test("X bot enforces 5/day per-user cap and 500/day 100-user global budget", async () => {
+  assert.equal(twitterBot.X_BOT_AUTHOR_MENTIONS_PER_DAY, 5);
+  assert.equal(twitterBot.X_BOT_GLOBAL_MENTIONS_PER_DAY, 500);
+
+  let currentTimeMs = DINNER_NOW.getTime();
+  const quotaDb = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => currentTimeMs
+  });
+
+  // 1. One user makes 5 requests spaced >1h apart across a day (mix of read + write) -> all 5 succeed
+  const heavyUser = "700000000000000001";
+  for (let i = 0; i < 5; i += 1) {
+    currentTimeMs = DINNER_NOW.getTime() + i * 2 * 3_600_000;
+    const res = await runMention(
+      makeMention({
+        id: `8800000000000000${i}`,
+        authorId: heavyUser,
+        authorHandle: "@dailycapuser",
+        text: `@wheresgoodfood ramen near ICC Sydney #${i}`
+      }),
+      { persistence: quotaDb }
+    );
+    assert.equal(res.shouldReply, true, `Request ${i + 1}/5 should succeed`);
+  }
+
+  // 6th request in the same 24h window is blocked with rate_limited
+  currentTimeMs += 60_000;
+  const sixth = await runMention(
+    makeMention({
+      id: "880000000000000099",
+      authorId: heavyUser,
+      authorHandle: "@dailycapuser",
+      text: "@wheresgoodfood one more spot please"
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(sixth.shouldReply, false);
+  assert.equal(sixth.rateLimited, true);
+  assert.equal(sixth.ignoredReason, "rate_limited");
+
+  // 2. Different users still have their own 5/day allowance until the 500/day global budget hits
+  const freshAuthor = "700000000000000002";
+  const otherUserRes = await runMention(
+    makeMention({
+      id: "880000000000000100",
+      authorId: freshAuthor,
+      authorHandle: "@otherdiner",
+      text: "@wheresgoodfood best espresso in Surry Hills"
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(otherUserRes.shouldReply, true);
+
+  // Fill up to 500 accepted requests in 24h across distinct users, verify 501st is capped globally
+  const resetDb = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => DINNER_NOW.getTime()
+  });
+  for (let i = 0; i < 500; i += 1) {
+    const claim = await resetDb.claimMention({
+      tweetId: `9900000000000${String(i).padStart(4, "0")}`,
+      authorId: `8000000000000${String(i).padStart(4, "0")}`,
+      authorHandle: `@user${i}`,
+      text: "@wheresgoodfood ramen",
+      intent: "recommend",
+      isWriteAction: false
+    });
+    assert.equal(claim.claimed, true);
+  }
+  const overGlobalCap = await resetDb.claimMention({
+    tweetId: "99000000000009999",
+    authorId: "80000000000009999",
+    authorHandle: "@user501",
+    text: "@wheresgoodfood ramen",
+    intent: "recommend",
+    isWriteAction: false
+  });
+  assert.equal(overGlobalCap.claimed, false);
+  assert.equal(overGlobalCap.reason, "rate_limited");
+
+  // 3. Static parity on Convex xBot.ts constants & global daily budget guard
+  const xBotTs = fs.readFileSync(
+    path.join(fullstackDir, "convex", "xBot.ts"),
+    "utf8"
+  );
+  assert.equal(xBotTs.includes("AUTHOR_MENTIONS_PER_DAY = 5"), true);
+  assert.equal(xBotTs.includes("AUTHOR_WRITES_PER_DAY = 5"), true);
+  assert.equal(xBotTs.includes("GLOBAL_MENTIONS_PER_DAY = 500"), true);
+  assert.equal(xBotTs.includes("GLOBAL_WRITES_PER_DAY = 200"), true);
+});
+

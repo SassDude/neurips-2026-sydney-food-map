@@ -47,6 +47,14 @@ import {
   type XMentionInput
 } from "./x-api";
 
+export const X_BOT_AUTHOR_MENTIONS_PER_HOUR = 5;
+export const X_BOT_AUTHOR_MENTIONS_PER_DAY = 5;
+export const X_BOT_AUTHOR_WRITES_PER_HOUR = 3;
+export const X_BOT_AUTHOR_WRITES_PER_DAY = 5;
+export const X_BOT_GLOBAL_MENTIONS_PER_DAY = 500;
+export const X_BOT_GLOBAL_WRITES_PER_HOUR = 30;
+export const X_BOT_GLOBAL_WRITES_PER_DAY = 200;
+
 export interface ClaimMentionResult {
   claimed: boolean;
   reason?: "duplicate" | "rate_limited";
@@ -290,21 +298,50 @@ export function createInMemoryPersistenceAdapter(opts?: {
       }
       const now = nowFn();
       const hourAgo = now - 3_600_000;
-      const authorWrites = Array.from(mentions.values()).filter(
-        (m) =>
-          m.authorId === args.authorId &&
-          m.isWriteAction === true &&
-          m.status !== "rate_limited" &&
-          Number(m.createdAt) > hourAgo
+      const dayAgo = now - 86_400_000;
+      const acceptedDay = Array.from(mentions.values()).filter(
+        (m) => m.status !== "rate_limited" && Number(m.createdAt) > dayAgo
       );
-      if (args.isWriteAction && authorWrites.length >= 3) {
+      const authorDay = acceptedDay.filter((m) => m.authorId === args.authorId);
+      const authorHour = authorDay.filter((m) => Number(m.createdAt) > hourAgo);
+      const authorWritesHour = authorHour.filter((m) => m.isWriteAction === true);
+      const authorWritesDay = authorDay.filter((m) => m.isWriteAction === true);
+      const globalWritesHour = acceptedDay.filter(
+        (m) => m.isWriteAction === true && Number(m.createdAt) > hourAgo
+      );
+      const globalWritesDay = acceptedDay.filter((m) => m.isWriteAction === true);
+
+      let limitRetrySec: number | null = null;
+      if (authorDay.length >= X_BOT_AUTHOR_MENTIONS_PER_DAY) {
+        limitRetrySec = 3600;
+      } else if (authorHour.length >= X_BOT_AUTHOR_MENTIONS_PER_HOUR) {
+        limitRetrySec = 300;
+      } else if (acceptedDay.length >= X_BOT_GLOBAL_MENTIONS_PER_DAY) {
+        limitRetrySec = 1800;
+      } else if (args.isWriteAction) {
+        if (authorWritesDay.length >= X_BOT_AUTHOR_WRITES_PER_DAY) {
+          limitRetrySec = 3600;
+        } else if (authorWritesHour.length >= X_BOT_AUTHOR_WRITES_PER_HOUR) {
+          limitRetrySec = 900;
+        } else if (globalWritesHour.length >= X_BOT_GLOBAL_WRITES_PER_HOUR) {
+          limitRetrySec = 600;
+        } else if (globalWritesDay.length >= X_BOT_GLOBAL_WRITES_PER_DAY) {
+          limitRetrySec = 1800;
+        }
+      }
+
+      if (limitRetrySec !== null) {
         mentions.set(args.tweetId, {
           ...args,
           isWriteAction: false,
           status: "rate_limited",
           createdAt: now
         });
-        return { claimed: false, reason: "rate_limited", retryAfterSec: 900 };
+        return {
+          claimed: false,
+          reason: "rate_limited",
+          retryAfterSec: limitRetrySec
+        };
       }
       const id = `m_${seq++}`;
       mentions.set(args.tweetId, {

@@ -9871,4 +9871,23 @@ test("Dining knowledge graph, community graph privacy invariants & 2026 Instagra
   assert.equal(igBundle.items[0].note?.includes("Entrecôte"), true);
 });
 
+test("Feedback route enforces 5/day per-IP and 150/day global daily quotas", () => {
+  const fullstackRoot = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    ".."
+  );
+  const feedbackRouteSrc = fs.readFileSync(
+    path.join(fullstackRoot, "src", "app", "api", "feedback", "route.ts"),
+    "utf8"
+  );
+  assert.equal(feedbackRouteSrc.includes("IP_DAILY_LIMIT_MAX = 5"), true);
+  assert.equal(
+    feedbackRouteSrc.includes("GLOBAL_DAILY_LIMIT_MAX = 150"),
+    true
+  );
+  assert.equal(feedbackRouteSrc.includes("feedback:ip-day:"), true);
+  assert.equal(feedbackRouteSrc.includes("feedback:global-day"), true);
+});
+
+
 
