@@ -725,7 +725,8 @@ export type VisitSource =
   | "manual"
   | "gps_checkin"
   | "gps_radar"
-  | "converted_intent";
+  | "converted_intent"
+  | "google_import";
 
 export type VenueIntentType =
   | "saved"

@@ -469,3 +469,121 @@ export function parseSharedMealParams(search: string): {
     return null;
   }
 }
+
+export type VisitedFilterMode =
+  | "all"
+  | "yes"
+  | "maybe"
+  | "no"
+  | "google"
+  | "gps"
+  | "converted";
+
+export type VisitedSortBy =
+  | "recent"
+  | "highest_rated"
+  | "lowest_rated"
+  | "most_visited"
+  | "name_az";
+
+export function filterAndSortVisitedEntries(
+  entries: TriedEntry[],
+  venueMap: Map<string, Venue>,
+  opts: {
+    query: string;
+    visitFilter: VisitedFilterMode;
+    crewFilter: string | null;
+    sortBy: VisitedSortBy;
+    convertedVenueIds: string[];
+  }
+): TriedEntry[] {
+  const convertedSet = new Set(opts.convertedVenueIds);
+  const queryTokens = opts.query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const filtered = entries.filter((entry) => {
+    const venue = venueMap.get(entry.venueId);
+    if (!venue) return false;
+
+    if (opts.visitFilter === "yes" && entry.wouldReturn !== "yes") return false;
+    if (opts.visitFilter === "maybe" && entry.wouldReturn !== "maybe") {
+      return false;
+    }
+    if (opts.visitFilter === "no" && entry.wouldReturn !== "no") return false;
+    if (
+      opts.visitFilter === "google" &&
+      entry.visitSource !== "google_import"
+    ) {
+      return false;
+    }
+    if (opts.visitFilter === "gps" && !entry.gpsVerified) return false;
+    if (opts.visitFilter === "converted" && !convertedSet.has(entry.venueId)) {
+      return false;
+    }
+
+    if (opts.crewFilter === "__solo__") {
+      if (sanitizeCompanionsClient(entry.companions ?? []).length > 0) {
+        return false;
+      }
+    } else if (opts.crewFilter) {
+      const clean = sanitizeCompanionsClient(entry.companions ?? []).map((c) =>
+        c.toLowerCase()
+      );
+      if (!clean.includes(opts.crewFilter)) return false;
+    }
+
+    if (queryTokens.length > 0) {
+      const haystack = [
+        venue.name,
+        venue.canonical_name ?? "",
+        venue.neighborhood,
+        venue.cuisine,
+        entry.note,
+        ...(entry.dishes ?? []),
+        ...(entry.companions ?? []),
+        entry.visitSource === "google_import" ? "google maps timeline reviews" : ""
+      ]
+        .join(" ")
+        .toLowerCase();
+      for (const tok of queryTokens) {
+        if (!haystack.includes(tok)) return false;
+      }
+    }
+
+    return true;
+  });
+
+  const sorted = [...filtered];
+  sorted.sort((a, b) => {
+    if (opts.sortBy === "highest_rated") {
+      return (
+        b.rating - a.rating ||
+        (b.triedAt || 0) - (a.triedAt || 0)
+      );
+    }
+    if (opts.sortBy === "lowest_rated") {
+      return (
+        a.rating - b.rating ||
+        (b.triedAt || 0) - (a.triedAt || 0)
+      );
+    }
+    if (opts.sortBy === "most_visited") {
+      return (
+        (b.visitCount ?? 1) - (a.visitCount ?? 1) ||
+        b.rating - a.rating ||
+        (b.triedAt || 0) - (a.triedAt || 0)
+      );
+    }
+    if (opts.sortBy === "name_az") {
+      const nameA = venueMap.get(a.venueId)?.name ?? a.venueId;
+      const nameB = venueMap.get(b.venueId)?.name ?? b.venueId;
+      return nameA.localeCompare(nameB);
+    }
+    return (b.triedAt || 0) - (a.triedAt || 0);
+  });
+
+  return sorted;
+}

@@ -1,4 +1,5 @@
 export const MAX_IMPORT_ITEMS = 150;
+export const MAX_GOOGLE_SYNC_FILES = 20;
 export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 
 export const LIST_CUISINE_OPTIONS = [
@@ -72,6 +73,11 @@ export interface ParsedImportPlace {
   thumbnailUrl?: string;
   videoId?: string;
   reelShortcode?: string;
+  rating?: number;
+  visitedAtIso?: string;
+  visitCount?: number;
+  wouldReturn?: "yes" | "maybe" | "no";
+  recordKind?: "saved" | "visited";
   sourcePlatform: ImportSourcePlatform;
 }
 
@@ -204,6 +210,58 @@ function parseFiniteCoord(raw: unknown): number | undefined {
     return Number.isFinite(n) ? n : undefined;
   }
   return undefined;
+}
+
+export function parseGoogleLatLngString(
+  raw: unknown
+): { lat: number; lng: number } | null {
+  if (typeof raw !== "string") return null;
+  const normalized = raw
+    .trim()
+    .replace(/^geo:/i, "")
+    .replace(/[−–—]/g, "-")
+    .replace(/°/g, "");
+  const m = normalized.match(
+    /(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/
+  );
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return isValidLatLng(lat, lng) ? { lat, lng } : null;
+}
+
+export function inferWouldReturnFromRating(
+  rating: number | undefined
+): "yes" | "maybe" | "no" | undefined {
+  if (typeof rating !== "number" || !Number.isFinite(rating)) return undefined;
+  const rounded = Math.round(rating);
+  if (rounded >= 4) return "yes";
+  if (rounded === 3) return "maybe";
+  if (rounded >= 1 && rounded <= 2) return "no";
+  return undefined;
+}
+
+export function stripPersonalGoogleInfo(
+  raw: string | undefined,
+  maxLen = 280
+): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(
+      /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+      "[redacted-email]"
+    )
+    .replace(
+      /https?:\/\/(?:accounts\.google\.com|myaccount\.google\.com|(?:www\.)?google\.com\/maps\/contrib)\S*/gi,
+      ""
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return undefined;
+  return cleaned.slice(0, maxLen);
 }
 
 export function sanitizeImportUrl(raw: string | undefined | null): string | undefined {
@@ -681,22 +739,28 @@ function finalizeBundle(
     collections?: string[];
     suggestedTitle?: string;
     warnings?: string[];
+    maxItems?: number;
   }
 ): ParsedImportBundle {
+  const limit = Math.max(1, opts?.maxItems ?? MAX_IMPORT_ITEMS);
   const seen = new Set<string>();
   const deduped: ParsedImportPlace[] = [];
   for (const item of candidates) {
-    const key = `${item.name.toLowerCase()}::${(item.sourceUrl || "").toLowerCase()}`;
+    const coordKey =
+      typeof item.lat === "number" && typeof item.lng === "number"
+        ? `${item.lat.toFixed(4)},${item.lng.toFixed(4)}`
+        : "";
+    const key = `${item.name.toLowerCase()}::${(item.sourceUrl || coordKey).toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
     deduped.push(item);
   }
-  const truncatedCount = Math.max(0, deduped.length - MAX_IMPORT_ITEMS);
-  const items = deduped.slice(0, MAX_IMPORT_ITEMS);
+  const truncatedCount = Math.max(0, deduped.length - limit);
+  const items = deduped.slice(0, limit);
   const warnings = [...(opts?.warnings ?? [])];
   if (truncatedCount > 0) {
     warnings.push(
-      `Imported the first ${MAX_IMPORT_ITEMS} places (${truncatedCount} extra rows skipped due to per-list limit).`
+      `Imported the first ${limit} places (${truncatedCount} extra rows skipped due to per-list limit).`
     );
   }
   return {
@@ -783,7 +847,10 @@ function parseLineAsLoosePlace(
   };
 }
 
-export function parseCsvImport(rawText: string): ParsedImportBundle {
+export function parseCsvImport(
+  rawText: string,
+  opts?: { maxItems?: number }
+): ParsedImportBundle {
   const rows = parseCsvRows(rawText);
   if (rows.length === 0) {
     return {
@@ -856,7 +923,7 @@ export function parseCsvImport(rawText: string): ParsedImportBundle {
         sourcePlatform: sourceUrl && parseGoogleMapsUrl(sourceUrl) ? "google_maps" : "csv"
       });
     }
-    return finalizeBundle(items, "text_lines");
+    return finalizeBundle(items, "text_lines", { maxItems: opts?.maxItems });
   }
 
   const normalizedHeaders = new Set(headerRow.map(normalizeHeaderCell));
@@ -929,7 +996,8 @@ export function parseCsvImport(rawText: string): ParsedImportBundle {
 
   return finalizeBundle(
     items,
-    isTakeoutCsv ? "google_takeout_csv" : "csv"
+    isTakeoutCsv ? "google_takeout_csv" : "csv",
+    { maxItems: opts?.maxItems }
   );
 }
 
@@ -961,7 +1029,10 @@ function extractXmlTag(block: string, tagName: string): string | undefined {
   return cleaned || undefined;
 }
 
-export function parseKmlImport(rawText: string): ParsedImportBundle {
+export function parseKmlImport(
+  rawText: string,
+  opts?: { maxItems?: number }
+): ParsedImportBundle {
   const warnings: string[] = [];
   let suggestedTitle: string | undefined;
 
@@ -1043,7 +1114,11 @@ export function parseKmlImport(rawText: string): ParsedImportBundle {
   if (items.length === 0) {
     warnings.push("No <Placemark> entries were found in that KML file.");
   }
-  return finalizeBundle(items, "kml", { suggestedTitle, warnings });
+  return finalizeBundle(items, "kml", {
+    suggestedTitle,
+    warnings,
+    maxItems: opts?.maxItems
+  });
 }
 
 function parseInstagramExportLink(rawHref: string): {
@@ -1156,7 +1231,10 @@ function parseInstagramRecord(
   };
 }
 
-export function parseJsonImport(rawText: string): ParsedImportBundle {
+export function parseJsonImport(
+  rawText: string,
+  opts?: { maxItems?: number }
+): ParsedImportBundle {
   let data: unknown;
   try {
     data = JSON.parse(rawText);
@@ -1172,10 +1250,11 @@ export function parseJsonImport(rawText: string): ParsedImportBundle {
   if (data && typeof data === "object" && !Array.isArray(data)) {
     const obj = data as Record<string, unknown>;
 
-    // 1. GeoJSON FeatureCollection / Google Takeout Saved Places.json
+    // 1. GeoJSON FeatureCollection / Google Takeout Saved Places.json & Reviews.json
     if (obj.type === "FeatureCollection" && Array.isArray(obj.features)) {
       const items: ParsedImportPlace[] = [];
       let isTakeout = false;
+      let isReviews = false;
       obj.features.forEach((feat, idx) => {
         if (!feat || typeof feat !== "object") return;
         const f = feat as Record<string, unknown>;
@@ -1189,6 +1268,15 @@ export function parseJsonImport(rawText: string): ParsedImportBundle {
             : {}) as Record<string, unknown>;
 
         if (props["Google Maps URL"] || props.google_maps_url || props.Location) {
+          isTakeout = true;
+        }
+        if (
+          props["Five-star rating"] !== undefined ||
+          props.five_star_rating_published !== undefined ||
+          props["Review text"] !== undefined ||
+          props.review_text !== undefined
+        ) {
+          isReviews = true;
           isTakeout = true;
         }
 
@@ -1221,13 +1309,40 @@ export function parseJsonImport(rawText: string): ParsedImportBundle {
         const cuisine =
           cleanText(props.cuisine, 50) ||
           cleanText(props.category, 50);
-        const note =
-          cleanText(props.note, 280) ||
-          cleanText(props.Note, 280) ||
-          cleanText(props.Comment, 280) ||
-          cleanText(props.comment, 280) ||
-          cleanText(props.tips, 280) ||
-          cleanText(props.description, 280);
+        const rawNote =
+          (typeof props["Review text"] === "string" && props["Review text"]) ||
+          (typeof props.review_text === "string" && props.review_text) ||
+          (typeof props.note === "string" && props.note) ||
+          (typeof props.Note === "string" && props.Note) ||
+          (typeof props.Comment === "string" && props.Comment) ||
+          (typeof props.comment === "string" && props.comment) ||
+          (typeof props.tips === "string" && props.tips) ||
+          (typeof props.description === "string" && props.description) ||
+          undefined;
+        const note = stripPersonalGoogleInfo(rawNote, 280);
+
+        const rawRating =
+          props["Five-star rating"] ??
+          props.five_star_rating_published ??
+          props.rating;
+        const parsedRatingNum =
+          typeof rawRating === "number"
+            ? rawRating
+            : typeof rawRating === "string" && rawRating.trim()
+              ? Number(rawRating.trim())
+              : NaN;
+        const rating =
+          Number.isFinite(parsedRatingNum) &&
+          parsedRatingNum >= 1 &&
+          parsedRatingNum <= 5
+            ? Math.round(parsedRatingNum)
+            : undefined;
+        const wouldReturn = inferWouldReturnFromRating(rating);
+        const visitedAtIso =
+          cleanText(props.Published, 40) ||
+          cleanText(props.published, 40) ||
+          cleanText(props.Updated, 40) ||
+          cleanText(props.date, 40);
 
         let lat: number | undefined;
         let lng: number | undefined;
@@ -1241,9 +1356,15 @@ export function parseJsonImport(rawText: string): ParsedImportBundle {
           }
         }
         if (lat === undefined || lng === undefined) {
-          const geoObj = loc["Geo Coordinates"] as Record<string, unknown> | undefined;
-          const lLat = parseFiniteCoord(geoObj?.Latitude ?? props.lat ?? props.latitude);
-          const lLng = parseFiniteCoord(geoObj?.Longitude ?? props.lng ?? props.longitude);
+          const geoObj =
+            (loc["Geo Coordinates"] as Record<string, unknown> | undefined) ??
+            (loc.geo_coordinates as Record<string, unknown> | undefined);
+          const lLat = parseFiniteCoord(
+            geoObj?.Latitude ?? geoObj?.latitude ?? props.lat ?? props.latitude
+          );
+          const lLng = parseFiniteCoord(
+            geoObj?.Longitude ?? geoObj?.longitude ?? props.lng ?? props.longitude
+          );
           if (lLat !== undefined && lLng !== undefined && isValidLatLng(lLat, lLng)) {
             lat = lLat;
             lng = lLng;
@@ -1268,13 +1389,22 @@ export function parseJsonImport(rawText: string): ParsedImportBundle {
           ...(address ? { address } : {}),
           ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}),
           ...(note ? { note } : {}),
+          ...(rating !== undefined ? { rating } : {}),
+          ...(wouldReturn ? { wouldReturn } : {}),
+          ...(visitedAtIso ? { visitedAtIso } : {}),
+          ...(isReviews ? { visitCount: 1, recordKind: "visited" as const } : { recordKind: "saved" as const }),
           ...(sourceUrl ? { sourceUrl } : {}),
           sourcePlatform: platform
         });
       });
       return finalizeBundle(
         items,
-        isTakeout ? "google_takeout_json" : "geojson"
+        isReviews
+          ? "google_takeout_reviews_json"
+          : isTakeout
+            ? "google_takeout_json"
+            : "geojson",
+        { maxItems: opts?.maxItems }
       );
     }
 
@@ -1400,8 +1530,130 @@ export function parseJsonImport(rawText: string): ParsedImportBundle {
       const colList = Array.from(collections);
       return finalizeBundle(items, "tiktok_export_json", {
         collections: colList,
-        suggestedTitle: colList.length === 1 ? colList[0] : undefined
+        suggestedTitle: colList.length === 1 ? colList[0] : undefined,
+        maxItems: opts?.maxItems
       });
+    }
+
+    // 4b. Google Takeout Semantic Location History (`timelineObjects[].placeVisit`)
+    if (Array.isArray(obj.timelineObjects)) {
+      const aggregated = new Map<string, ParsedImportPlace>();
+      obj.timelineObjects.forEach((entry, idx) => {
+        if (!entry || typeof entry !== "object") return;
+        const pv = (entry as Record<string, unknown>).placeVisit;
+        if (!pv || typeof pv !== "object") return;
+        const pvObj = pv as Record<string, unknown>;
+        const loc = (pvObj.location && typeof pvObj.location === "object"
+          ? pvObj.location
+          : {}) as Record<string, unknown>;
+        const latE7 = parseFiniteCoord(loc.latitudeE7);
+        const lngE7 = parseFiniteCoord(loc.longitudeE7);
+        const lat = latE7 !== undefined ? latE7 / 1e7 : parseFiniteCoord(loc.lat ?? loc.latitude);
+        const lng = lngE7 !== undefined ? lngE7 / 1e7 : parseFiniteCoord(loc.lng ?? loc.longitude);
+        if (lat === undefined || lng === undefined || !isValidLatLng(lat, lng)) {
+          return;
+        }
+
+        const name = cleanText(loc.name, 100) || "Google Timeline Visit";
+        const address = stripPersonalGoogleInfo(
+          typeof loc.address === "string" ? loc.address : undefined,
+          160
+        );
+        const dur = (pvObj.duration && typeof pvObj.duration === "object"
+          ? pvObj.duration
+          : {}) as Record<string, unknown>;
+        const visitedAtIso = cleanText(
+          dur.startTimestamp ?? dur.startTimestampMs ?? pvObj.timestamp,
+          40
+        );
+        const bucketKey =
+          name !== "Google Timeline Visit"
+            ? normalizePlaceText(name) || `${lat.toFixed(3)},${lng.toFixed(3)}`
+            : `${lat.toFixed(3)},${lng.toFixed(3)}`;
+        const existing = aggregated.get(bucketKey);
+        if (existing) {
+          existing.visitCount = (existing.visitCount ?? 1) + 1;
+          if (visitedAtIso && (!existing.visitedAtIso || visitedAtIso > existing.visitedAtIso)) {
+            existing.visitedAtIso = visitedAtIso;
+          }
+          return;
+        }
+        aggregated.set(bucketKey, {
+          tempId: makeTempId("gtl", idx, name),
+          name,
+          ...(address ? { address } : {}),
+          lat,
+          lng,
+          ...(visitedAtIso ? { visitedAtIso } : {}),
+          visitCount: 1,
+          recordKind: "visited",
+          sourcePlatform: "google_maps"
+        });
+      });
+      return finalizeBundle(
+        Array.from(aggregated.values()),
+        "google_timeline_json",
+        { maxItems: opts?.maxItems }
+      );
+    }
+
+    // 4c. Android / iOS On-Device Google Timeline (`semanticSegments[].visit`)
+    if (Array.isArray(obj.semanticSegments)) {
+      const aggregated = new Map<string, ParsedImportPlace>();
+      obj.semanticSegments.forEach((seg, idx) => {
+        if (!seg || typeof seg !== "object") return;
+        const sObj = seg as Record<string, unknown>;
+        const visit = (sObj.visit && typeof sObj.visit === "object"
+          ? sObj.visit
+          : null) as Record<string, unknown> | null;
+        if (!visit) return;
+        const topCandidate = (visit.topCandidate &&
+        typeof visit.topCandidate === "object"
+          ? visit.topCandidate
+          : {}) as Record<string, unknown>;
+        const placeLocation = topCandidate.placeLocation;
+        const latLngRaw =
+          typeof placeLocation === "string"
+            ? placeLocation
+            : placeLocation && typeof placeLocation === "object"
+              ? (placeLocation as Record<string, unknown>).latLng
+              : undefined;
+        const coords = parseGoogleLatLngString(latLngRaw);
+        if (!coords) return;
+
+        const name =
+          cleanText(topCandidate.placeName ?? visit.placeName, 100) ||
+          "Google Timeline Visit";
+        const visitedAtIso = cleanText(sObj.startTime ?? sObj.endTime, 40);
+        const bucketKey =
+          name !== "Google Timeline Visit"
+            ? normalizePlaceText(name) ||
+              `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`
+            : `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`;
+        const existing = aggregated.get(bucketKey);
+        if (existing) {
+          existing.visitCount = (existing.visitCount ?? 1) + 1;
+          if (visitedAtIso && (!existing.visitedAtIso || visitedAtIso > existing.visitedAtIso)) {
+            existing.visitedAtIso = visitedAtIso;
+          }
+          return;
+        }
+        aggregated.set(bucketKey, {
+          tempId: makeTempId("gtls", idx, name),
+          name,
+          lat: coords.lat,
+          lng: coords.lng,
+          ...(visitedAtIso ? { visitedAtIso } : {}),
+          visitCount: 1,
+          recordKind: "visited",
+          sourcePlatform: "google_maps"
+        });
+      });
+      return finalizeBundle(
+        Array.from(aggregated.values()),
+        "google_timeline_json",
+        { maxItems: opts?.maxItems }
+      );
     }
   }
 
@@ -1650,13 +1902,14 @@ export function parseInstagramBatchText(rawText: string): ParsedImportBundle {
 
 export function parseImportedFileContent(
   filename: string,
-  rawText: string
+  rawText: string,
+  opts?: { maxItems?: number }
 ): ParsedImportBundle {
   const lower = filename.toLowerCase();
   const trimmed = rawText.trim();
 
   if (lower.endsWith(".kml") || /<kml\b|<Placemark\b/i.test(trimmed.slice(0, 2000))) {
-    return parseKmlImport(rawText);
+    return parseKmlImport(rawText, opts);
   }
   if (
     lower.endsWith(".json") ||
@@ -1664,7 +1917,7 @@ export function parseImportedFileContent(
     trimmed.startsWith("{") ||
     trimmed.startsWith("[")
   ) {
-    return parseJsonImport(rawText);
+    return parseJsonImport(rawText, opts);
   }
   if (lower.endsWith(".html") || lower.endsWith(".htm") || /<html\b|<a\b[^>]*instagram\.com/i.test(trimmed.slice(0, 2000))) {
     return parseInstagramHtmlImport(rawText);
@@ -1686,14 +1939,17 @@ export function parseImportedFileContent(
           sourcePlatform: "tiktok"
         };
       });
-      return finalizeBundle(items, "tiktok_export_txt", { warnings: ttBatch.warnings });
+      return finalizeBundle(items, "tiktok_export_txt", {
+        warnings: ttBatch.warnings,
+        maxItems: opts?.maxItems
+      });
     }
     if (/instagram\.com|instagr\.am/i.test(rawText)) {
       return parseInstagramBatchText(rawText);
     }
   }
 
-  return parseCsvImport(rawText);
+  return parseCsvImport(rawText, opts);
 }
 
 export function normalizePlaceText(raw: string): string {
@@ -1737,7 +1993,8 @@ function escapeRegExp(s: string): string {
 
 export function matchPlaceToAtlas(
   place: Pick<ParsedImportPlace, "name" | "lat" | "lng" | "instagramHandle" | "sourceUrl">,
-  venues: AtlasMatchableVenue[]
+  venues: AtlasMatchableVenue[],
+  opts?: { coordinateMatchRadiusKm?: number }
 ): { venue: AtlasMatchableVenue; reason: string } | null {
   const dining = venues.filter((v) => v.tier !== "hq" && v.tier !== "precinct");
   const pNorm = normalizePlaceText(place.name);
@@ -1773,13 +2030,15 @@ export function matchPlaceToAtlas(
     typeof place.lng === "number" &&
     isValidLatLng(place.lat, place.lng)
   ) {
+    const unnamedRadius = opts?.coordinateMatchRadiusKm ?? 0.025;
+    const namedRadius = Math.max(0.045, unnamedRadius);
     let bestGps: { venue: AtlasMatchableVenue; dist: number; tokenHit: boolean } | null = null;
     for (const v of dining) {
       const dist = haversineDistanceKm(place.lat, place.lng, v.lat, v.lng);
-      if (dist > 0.045) continue;
+      if (dist > namedRadius) continue;
       const vTokens = new Set(meaningfulTokens(normalizePlaceText(v.name)));
       const tokenHit = pTokens.some((t) => t.length >= 3 && vTokens.has(t));
-      if (dist <= 0.025 || tokenHit) {
+      if (dist <= unnamedRadius || tokenHit) {
         if (!bestGps || dist < bestGps.dist) {
           bestGps = { venue: v, dist, tokenHit };
         }
@@ -1902,6 +2161,159 @@ export function resolvePlacesAgainstAtlas(
       neighborhood: place.neighborhood || match.venue.neighborhood
     };
   });
+}
+
+export interface GoogleSavedSyncMatch {
+  venueId: string;
+  venueName: string;
+  neighborhood: string;
+  collections: string[];
+  note?: string;
+  matchReason: string;
+}
+
+export interface GoogleVisitedSyncMatch {
+  venueId: string;
+  venueName: string;
+  neighborhood: string;
+  rating?: number;
+  wouldReturn?: "yes" | "maybe" | "no";
+  visitCount: number;
+  visitedAtIso?: string;
+  note?: string;
+  matchReason: string;
+  sourceFormat: string;
+}
+
+export interface MultiFileGoogleSyncBundle {
+  savedMatches: GoogleSavedSyncMatch[];
+  visitedMatches: GoogleVisitedSyncMatch[];
+  totalParsedItems: number;
+  unmatchedCount: number;
+  detectedFormats: string[];
+  warnings: string[];
+}
+
+function inferGoogleCollectionFromFilename(rawName: string): string | undefined {
+  const base = rawName
+    .split(/[\\/]/)
+    .pop()
+    ?.replace(/\.[^.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!base) return undefined;
+  if (
+    /^(?:saved places|saved|timeline|semantic location history|location history|reviews|takeout|my places)$/i.test(
+      base
+    )
+  ) {
+    return undefined;
+  }
+  return base.slice(0, 60);
+}
+
+export function parseMultiFileGoogleImport(
+  files: Array<{ name: string; text: string }>,
+  venues: AtlasMatchableVenue[]
+): MultiFileGoogleSyncBundle {
+  const warnings: string[] = [];
+  const formatSet = new Set<string>();
+  const savedById = new Map<string, GoogleSavedSyncMatch>();
+  const visitedById = new Map<string, GoogleVisitedSyncMatch>();
+  let totalParsedItems = 0;
+  let unmatchedCount = 0;
+
+  if (files.length > MAX_GOOGLE_SYNC_FILES) {
+    warnings.push(
+      `Processed the first ${MAX_GOOGLE_SYNC_FILES} files (${files.length - MAX_GOOGLE_SYNC_FILES} extra files skipped).`
+    );
+  }
+
+  for (const file of files.slice(0, MAX_GOOGLE_SYNC_FILES)) {
+    const bundle = parseImportedFileContent(file.name, file.text, {
+      maxItems: 2500
+    });
+    if (bundle.detectedFormat) formatSet.add(bundle.detectedFormat);
+    for (const w of bundle.warnings) {
+      if (!warnings.includes(w)) warnings.push(w);
+    }
+
+    const fileCollection =
+      bundle.suggestedTitle || inferGoogleCollectionFromFilename(file.name);
+    const isTimelineFormat = bundle.detectedFormat === "google_timeline_json";
+    const isReviewsFormat =
+      bundle.detectedFormat === "google_takeout_reviews_json";
+
+    for (const item of bundle.items) {
+      totalParsedItems += 1;
+      const match = matchPlaceToAtlas(
+        item,
+        venues,
+        isTimelineFormat ? { coordinateMatchRadiusKm: 0.075 } : undefined
+      );
+      if (!match) {
+        unmatchedCount += 1;
+        continue;
+      }
+
+      const isVisited =
+        item.recordKind === "visited" || isTimelineFormat || isReviewsFormat;
+
+      if (isVisited) {
+        const existing = visitedById.get(match.venue.id);
+        const addCount = Math.max(1, item.visitCount ?? 1);
+        const nextRating =
+          item.rating !== undefined &&
+          (existing?.rating === undefined || item.rating > existing.rating)
+            ? item.rating
+            : existing?.rating;
+        const nextWouldReturn =
+          existing?.wouldReturn ??
+          item.wouldReturn ??
+          inferWouldReturnFromRating(nextRating);
+        const nextVisitedAt =
+          item.visitedAtIso &&
+          (!existing?.visitedAtIso || item.visitedAtIso > existing.visitedAtIso)
+            ? item.visitedAtIso
+            : existing?.visitedAtIso;
+        visitedById.set(match.venue.id, {
+          venueId: match.venue.id,
+          venueName: match.venue.name,
+          neighborhood: match.venue.neighborhood,
+          ...(nextRating !== undefined ? { rating: nextRating } : {}),
+          ...(nextWouldReturn ? { wouldReturn: nextWouldReturn } : {}),
+          visitCount: (existing?.visitCount ?? 0) + addCount,
+          ...(nextVisitedAt ? { visitedAtIso: nextVisitedAt } : {}),
+          note: existing?.note || item.note,
+          matchReason: existing?.matchReason || match.reason,
+          sourceFormat: bundle.detectedFormat
+        });
+      } else {
+        const existing = savedById.get(match.venue.id);
+        const cols = new Set(existing?.collections ?? []);
+        if (item.collectionName) cols.add(item.collectionName);
+        if (fileCollection) cols.add(fileCollection);
+        savedById.set(match.venue.id, {
+          venueId: match.venue.id,
+          venueName: match.venue.name,
+          neighborhood: match.venue.neighborhood,
+          collections: Array.from(cols),
+          note: existing?.note || item.note,
+          matchReason: existing?.matchReason || match.reason
+        });
+      }
+    }
+  }
+
+  return {
+    savedMatches: Array.from(savedById.values()),
+    visitedMatches: Array.from(visitedById.values()),
+    totalParsedItems,
+    unmatchedCount,
+    detectedFormats: Array.from(formatSet),
+    warnings
+  };
 }
 
 const YOUTUBE_VIDEO_HOSTS = new Set([

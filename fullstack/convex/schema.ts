@@ -550,7 +550,8 @@ export default defineSchema({
         v.literal("manual"),
         v.literal("gps_checkin"),
         v.literal("gps_radar"),
-        v.literal("converted_intent")
+        v.literal("converted_intent"),
+        v.literal("google_import")
       )
     ),
     gpsVerified: v.optional(v.boolean()),

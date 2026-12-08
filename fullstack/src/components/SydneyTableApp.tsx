@@ -3201,14 +3201,25 @@ export function SydneyTableApp({
 
   const quickUpdateTried = async (args: {
     venueId: string;
+    rating?: number;
     wouldReturn?: WouldReturnChoice;
     companions?: string[];
+    remove?: boolean;
   }) => {
     const existing = triedMap[args.venueId];
     if (!existing) return;
+    if (args.remove) {
+      await saveTried({
+        venueId: args.venueId,
+        rating: existing.rating,
+        note: existing.note,
+        remove: true
+      }).catch(() => {});
+      return;
+    }
     await saveTried({
       venueId: args.venueId,
-      rating: existing.rating,
+      rating: args.rating ?? existing.rating,
       note: existing.note,
       wouldReturn: args.wouldReturn ?? existing.wouldReturn,
       companions: args.companions ?? existing.companions,
@@ -3216,6 +3227,180 @@ export function SydneyTableApp({
       gpsVerified: existing.gpsVerified,
       distanceMeters: existing.distanceMeters
     }).catch(() => {});
+  };
+
+  const handleBulkSyncSavedVenues = async (venueIds: string[]) => {
+    const toSave = Array.from(new Set(venueIds)).filter(
+      (id) => !savedIds.has(id)
+    );
+    if (toSave.length === 0) {
+      pushToast("All matched spots are already in Your Saved Places");
+      return;
+    }
+    if (convex?.isLive && !convex.authResolved) {
+      pushToast("Still checking your sign-in status — please try again in a moment.");
+      return;
+    }
+    if (convex?.isLive && convex.user) {
+      let syncedCount = 0;
+      for (const vid of toSave) {
+        try {
+          await convex.onToggleSave(vid, { folder: "Google Maps" });
+          syncedCount += 1;
+        } catch {
+          // Continue syncing remaining matches
+        }
+      }
+      if (syncedCount === 0) {
+        pushToast("Could not sync saved spots to cloud — please try again.");
+        return;
+      }
+      emitInteraction("save_toggle", "google_saved_sync", String(syncedCount));
+      pushToast(
+        `Synced ${syncedCount} spot${syncedCount === 1 ? "" : "s"} from Google Maps to Your Saved Places`
+      );
+      return;
+    }
+    emitInteraction("save_toggle", "google_saved_sync", String(toSave.length));
+    const next = new Set(localSavedIds);
+    for (const vid of toSave) {
+      next.add(vid);
+    }
+    persistSaved(next);
+    pushToast(
+      `Synced ${toSave.length} spot${toSave.length === 1 ? "" : "s"} from Google Maps to Your Saved Places`
+    );
+  };
+
+  const handleBulkSyncVisitedFromGoogle = async (
+    visits: Array<{
+      venueId: string;
+      rating?: number;
+      note?: string;
+      wouldReturn?: WouldReturnChoice;
+      visitCount?: number;
+      visitedAtIso?: string;
+    }>
+  ) => {
+    const deduped = new Map<
+      string,
+      {
+        venueId: string;
+        rating?: number;
+        note?: string;
+        wouldReturn?: WouldReturnChoice;
+        visitCount?: number;
+        visitedAtIso?: string;
+      }
+    >();
+    for (const v of visits) {
+      if (!v?.venueId) continue;
+      if (!deduped.has(v.venueId)) deduped.set(v.venueId, v);
+    }
+    const items = Array.from(deduped.values());
+    if (items.length === 0) return;
+
+    if (convex?.isLive && convex.user) {
+      let syncedCount = 0;
+      for (const item of items) {
+        const existing = triedMap[item.venueId];
+        try {
+          await convex.onUpsertTried({
+            venueId: item.venueId,
+            rating: existing?.rating ?? item.rating ?? 4,
+            note: (existing?.note || item.note || "").slice(0, 500),
+            wouldReturn: existing?.wouldReturn ?? item.wouldReturn ?? "yes",
+            companions: existing?.companions,
+            dishes: existing?.dishes,
+            visitSource: existing?.visitSource ?? "google_import",
+            gpsVerified: existing?.gpsVerified,
+            distanceMeters: existing?.distanceMeters
+          });
+          syncedCount += 1;
+        } catch {
+          // Continue syncing remaining visited spots
+        }
+      }
+      if (syncedCount === 0) {
+        pushToast("Could not track visited spots to cloud — please try again.");
+        return;
+      }
+      pushToast(
+        `Tracked ${syncedCount} visited spot${syncedCount === 1 ? "" : "s"} from Google — For You taste updated!`
+      );
+      return;
+    }
+
+    if (convex?.isLive && !convex.authResolved) {
+      pushToast("Still checking your sign-in status — please try again in a moment.");
+      return;
+    }
+
+    const next = { ...localTried };
+    const now = Date.now();
+    for (const item of items) {
+      const prev = next[item.venueId];
+      const rating = prev?.rating ?? item.rating ?? 4;
+      const note = (prev?.note || item.note || "").slice(0, 500);
+      const wouldReturn = prev?.wouldReturn ?? item.wouldReturn ?? "yes";
+      const parsedMs = item.visitedAtIso ? Date.parse(item.visitedAtIso) : NaN;
+      const visitTs =
+        Number.isFinite(parsedMs) && parsedMs > 0 && parsedMs <= now + 86_400_000
+          ? parsedMs
+          : now;
+      const visitDateLabel = new Date(visitTs).toLocaleDateString("en-AU", {
+        month: "short",
+        day: "numeric"
+      });
+      const addCount = Math.max(1, Math.min(50, Math.round(item.visitCount ?? 1)));
+      const visitEntry = {
+        visitedAt: visitTs,
+        visitedAtLabel: visitDateLabel,
+        rating,
+        ...(note ? { note } : {})
+      };
+      next[item.venueId] = {
+        venueId: item.venueId,
+        rating,
+        note,
+        ...(prev?.photoUrl ? { photoUrl: prev.photoUrl } : {}),
+        wouldReturn,
+        ...(prev?.companions?.length ? { companions: prev.companions } : {}),
+        ...(prev?.dishes?.length ? { dishes: prev.dishes } : {}),
+        visitCount: prev?.visitCount ?? addCount,
+        visitHistory: prev?.visitHistory ?? [visitEntry],
+        ...(prev?.lastWaitTier ? { lastWaitTier: prev.lastWaitTier } : {}),
+        visitSource: prev?.visitSource ?? "google_import",
+        ...(prev?.gpsVerified ? { gpsVerified: true } : {}),
+        ...(prev?.distanceMeters !== undefined
+          ? { distanceMeters: prev.distanceMeters }
+          : {}),
+        triedAt: prev?.triedAt ?? visitTs,
+        triedAtLabel: prev?.triedAtLabel ?? visitDateLabel
+      };
+    }
+
+    try {
+      writeAccountScopedStorage({
+        storage: localStorage,
+        keys: WG_STORAGE_KEYS,
+        key: "wg_tried",
+        value: next,
+        isLive: Boolean(convex?.isLive),
+        authResolved: Boolean(convex?.authResolved),
+        userId: convex?.user?.id ?? null
+      });
+    } catch {
+      pushToast(
+        "Device storage is full — sign in to sync visited places to cloud."
+      );
+      return;
+    }
+
+    setLocalTried(next);
+    pushToast(
+      `Tracked ${items.length} visited spot${items.length === 1 ? "" : "s"} from Google — For You taste updated!`
+    );
   };
 
   const quickCheckIn = async (
@@ -7488,6 +7673,8 @@ export function SydneyTableApp({
             }}
             onQuickCheckIn={quickCheckIn}
             onUpdateTriedQuick={quickUpdateTried}
+            onBulkSyncSavedVenues={handleBulkSyncSavedVenues}
+            onBulkSyncVisitedVenues={handleBulkSyncVisitedFromGoogle}
             onToggleVenueInList={handleToggleVenueInList}
             onCreateList={handleCreateCustomList}
             onUpdateList={async (

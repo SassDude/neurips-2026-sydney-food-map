@@ -20,10 +20,20 @@ import type { TasteProfile } from "@/lib/taste";
 import { computeBench } from "@/lib/bench";
 import {
   computeConversionSummary,
+  filterAndSortVisitedEntries,
   formatWaitTierLabel,
   sanitizeCompanionsClient,
-  sanitizeDishesClient
+  sanitizeDishesClient,
+  type VisitedFilterMode,
+  type VisitedSortBy
 } from "@/lib/visits";
+import {
+  MAX_GOOGLE_SYNC_FILES,
+  MAX_IMPORT_FILE_BYTES,
+  parseMultiFileGoogleImport,
+  type MultiFileGoogleSyncBundle,
+  type ResolvedImportCandidate
+} from "@/lib/list-import";
 import { parseIcsText, type CalendarBusyEvent } from "@/lib/ics";
 import { resolveVenueBooking } from "@/lib/bookings";
 import { isSafeHttpUrl, isSafeReviewPhotoUrl } from "@/lib/url-safety";
@@ -376,6 +386,8 @@ export function ListsView({
   onExploreForYou,
   onQuickCheckIn,
   onUpdateTriedQuick,
+  onBulkSyncSavedVenues,
+  onBulkSyncVisitedVenues,
   onToggleVenueInList,
   onCreateList,
   onUpdateList,
@@ -439,9 +451,22 @@ export function ListsView({
   ) => Promise<void> | void;
   onUpdateTriedQuick?: (args: {
     venueId: string;
+    rating?: number;
     wouldReturn?: WouldReturnChoice;
     companions?: string[];
+    remove?: boolean;
   }) => Promise<void> | void;
+  onBulkSyncSavedVenues?: (venueIds: string[]) => Promise<void> | void;
+  onBulkSyncVisitedVenues?: (
+    visits: Array<{
+      venueId: string;
+      rating?: number;
+      note?: string;
+      wouldReturn?: WouldReturnChoice;
+      visitCount?: number;
+      visitedAtIso?: string;
+    }>
+  ) => Promise<void> | void;
   onToggleVenueInList?: (
     listId: string,
     venueId: string
@@ -538,10 +563,20 @@ export function ListsView({
     setExportModalTab(initialTab);
     setExportTargetId(listId);
   };
-  const [visitFilter, setVisitFilter] = useState<
-    "all" | "yes" | "maybe" | "no" | "gps" | "converted"
-  >("all");
+  const [visitFilter, setVisitFilter] = useState<VisitedFilterMode>("all");
+  const [visitedSearchQuery, setVisitedSearchQuery] = useState("");
+  const [visitedSortBy, setVisitedSortBy] = useState<VisitedSortBy>("recent");
   const [crewFilter, setCrewFilter] = useState<string | null>(null);
+  const [googleSyncOpen, setGoogleSyncOpen] = useState(false);
+  const [googleSyncBusy, setGoogleSyncBusy] = useState(false);
+  const [googleSyncUrlInput, setGoogleSyncUrlInput] = useState("");
+  const [googleSyncError, setGoogleSyncError] = useState<string | null>(null);
+  const [googleSyncConfirmMsg, setGoogleSyncConfirmMsg] = useState<string | null>(null);
+  const [googleSyncPreview, setGoogleSyncPreview] = useState<{
+    bundle: MultiFileGoogleSyncBundle;
+    selectedSavedIds: Set<string>;
+    selectedVisitedIds: Set<string>;
+  } | null>(null);
   const [listPickerVenueId, setListPickerVenueId] = useState<string | null>(
     null
   );
@@ -554,15 +589,22 @@ export function ListsView({
     () => new Map(venues.map((v) => [v.id, v])),
     [venues]
   );
-  const physicalCount = venues.filter(
-    (v) => v.tier !== "hq" && v.tier !== "precinct"
-  ).length;
+  const diningVenues = useMemo(
+    () => venues.filter((v) => v.tier !== "hq" && v.tier !== "precinct"),
+    [venues]
+  );
+  const physicalCount = diningVenues.length;
   const triedEntries = useMemo(
     () =>
       Object.values(triedMap).sort(
         (a, b) => (b.triedAt || 0) - (a.triedAt || 0)
       ),
     [triedMap]
+  );
+  const googleTrackedCount = useMemo(
+    () =>
+      triedEntries.filter((e) => e.visitSource === "google_import").length,
+    [triedEntries]
   );
   const conversion = useMemo(
     () => computeConversionSummary(triedEntries, intents, savedIds),
@@ -643,32 +685,210 @@ export function ListsView({
     }
   };
 
-  const filteredTriedEntries = useMemo(() => {
-    return triedEntries.filter((entry) => {
-      if (visitFilter === "yes" && entry.wouldReturn !== "yes") return false;
-      if (visitFilter === "maybe" && entry.wouldReturn !== "maybe") return false;
-      if (visitFilter === "no" && entry.wouldReturn !== "no") return false;
-      if (visitFilter === "gps" && !entry.gpsVerified) return false;
-      if (
-        visitFilter === "converted" &&
-        !conversion.convertedVenueIds.includes(entry.venueId)
-      ) {
-        return false;
-      }
-
-      if (crewFilter === "__solo__") {
-        if (sanitizeCompanionsClient(entry.companions ?? []).length > 0) {
-          return false;
+  const handleGoogleFilesSelected = async (fileList: FileList) => {
+    const rawFiles = Array.from(fileList);
+    if (rawFiles.length === 0) return;
+    setGoogleSyncBusy(true);
+    setGoogleSyncError(null);
+    setGoogleSyncConfirmMsg(null);
+    try {
+      const loaded: Array<{ name: string; text: string }> = [];
+      const sizeWarnings: string[] = [];
+      for (const f of rawFiles.slice(0, MAX_GOOGLE_SYNC_FILES)) {
+        if (f.size > MAX_IMPORT_FILE_BYTES) {
+          sizeWarnings.push(`Skipped "${f.name}" (exceeds 5 MB limit).`);
+          continue;
         }
-      } else if (crewFilter) {
-        const clean = sanitizeCompanionsClient(entry.companions ?? []).map(
-          (c) => c.toLowerCase()
-        );
-        if (!clean.includes(crewFilter)) return false;
+        loaded.push({ name: f.name, text: await f.text() });
       }
-      return true;
-    });
-  }, [triedEntries, visitFilter, crewFilter, conversion.convertedVenueIds]);
+      if (loaded.length === 0) {
+        setGoogleSyncError(
+          sizeWarnings[0] || "No readable Google Takeout files were selected."
+        );
+        return;
+      }
+      const bundle = parseMultiFileGoogleImport(loaded, diningVenues);
+      for (const w of sizeWarnings) {
+        if (!bundle.warnings.includes(w)) bundle.warnings.push(w);
+      }
+      if (bundle.savedMatches.length === 0 && bundle.visitedMatches.length === 0) {
+        setGoogleSyncPreview({
+          bundle,
+          selectedSavedIds: new Set(),
+          selectedVisitedIds: new Set()
+        });
+        setGoogleSyncError(
+          `Parsed ${bundle.totalParsedItems} Google entry/entries, but none matched ${cityName} Atlas restaurants yet.`
+        );
+        return;
+      }
+      setGoogleSyncPreview({
+        bundle,
+        selectedSavedIds: new Set(
+          bundle.savedMatches
+            .filter((m) => !savedIds.has(m.venueId))
+            .map((m) => m.venueId)
+        ),
+        selectedVisitedIds: new Set(
+          bundle.visitedMatches
+            .filter((m) => !triedMap[m.venueId])
+            .map((m) => m.venueId)
+        )
+      });
+    } catch {
+      setGoogleSyncError("Could not parse one or more Google Takeout files.");
+    } finally {
+      setGoogleSyncBusy(false);
+    }
+  };
+
+  const handleGoogleUrlFetch = async () => {
+    const urls = googleSyncUrlInput
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("http"))
+      .slice(0, 25);
+    if (urls.length === 0) {
+      setGoogleSyncError("Paste at least one https:// Google Maps List, My Maps, or place URL.");
+      return;
+    }
+    setGoogleSyncBusy(true);
+    setGoogleSyncError(null);
+    setGoogleSyncConfirmMsg(null);
+    try {
+      const resp = await fetch("/api/import-list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "google_maps", city, urls })
+      });
+      const data = (await resp.json()) as {
+        error?: string;
+        items?: ResolvedImportCandidate[];
+        warnings?: string[];
+      };
+      if (!resp.ok) {
+        setGoogleSyncError(data.error || "Could not fetch shared Google Maps link.");
+        return;
+      }
+      const items = data.items ?? [];
+      const savedById = new Map<
+        string,
+        MultiFileGoogleSyncBundle["savedMatches"][number]
+      >();
+      let unmatched = 0;
+      for (const item of items) {
+        if (!item.matchedVenueId || !venueMap.has(item.matchedVenueId)) {
+          unmatched += 1;
+          continue;
+        }
+        const v = venueMap.get(item.matchedVenueId)!;
+        if (!savedById.has(v.id)) {
+          savedById.set(v.id, {
+            venueId: v.id,
+            venueName: v.name,
+            neighborhood: v.neighborhood,
+            collections: item.collectionName ? [item.collectionName] : [],
+            ...(item.note ? { note: item.note } : {}),
+            matchReason: item.matchReason || "Google Maps link match"
+          });
+        }
+      }
+      const savedMatches = Array.from(savedById.values());
+      const bundle: MultiFileGoogleSyncBundle = {
+        savedMatches,
+        visitedMatches: [],
+        totalParsedItems: items.length,
+        unmatchedCount: unmatched,
+        detectedFormats: ["google_maps_links"],
+        warnings: data.warnings ?? []
+      };
+      setGoogleSyncPreview({
+        bundle,
+        selectedSavedIds: new Set(
+          savedMatches
+            .filter((m) => !savedIds.has(m.venueId))
+            .map((m) => m.venueId)
+        ),
+        selectedVisitedIds: new Set()
+      });
+      if (savedMatches.length === 0) {
+        setGoogleSyncError(
+          `No ${cityName} Atlas restaurants matched from those Google Maps URLs.`
+        );
+      }
+    } catch {
+      setGoogleSyncError("Network error fetching Google Maps link.");
+    } finally {
+      setGoogleSyncBusy(false);
+    }
+  };
+
+  const handleConfirmSyncSaved = async () => {
+    if (!googleSyncPreview || !onBulkSyncSavedVenues) return;
+    const chosen = Array.from(googleSyncPreview.selectedSavedIds);
+    if (chosen.length === 0) return;
+    setGoogleSyncBusy(true);
+    try {
+      await onBulkSyncSavedVenues(chosen);
+      setGoogleSyncConfirmMsg(
+        `Synced ${chosen.length} spot${chosen.length === 1 ? "" : "s"} into Your Saved Places.`
+      );
+      setGoogleSyncPreview((prev) =>
+        prev ? { ...prev, selectedSavedIds: new Set() } : null
+      );
+    } finally {
+      setGoogleSyncBusy(false);
+    }
+  };
+
+  const handleConfirmTrackVisited = async () => {
+    if (!googleSyncPreview || !onBulkSyncVisitedVenues) return;
+    const chosen = googleSyncPreview.bundle.visitedMatches.filter((m) =>
+      googleSyncPreview.selectedVisitedIds.has(m.venueId)
+    );
+    if (chosen.length === 0) return;
+    setGoogleSyncBusy(true);
+    try {
+      await onBulkSyncVisitedVenues(
+        chosen.map((m) => ({
+          venueId: m.venueId,
+          ...(m.rating !== undefined ? { rating: m.rating } : {}),
+          ...(m.note ? { note: m.note } : {}),
+          ...(m.wouldReturn ? { wouldReturn: m.wouldReturn } : {}),
+          visitCount: m.visitCount,
+          ...(m.visitedAtIso ? { visitedAtIso: m.visitedAtIso } : {})
+        }))
+      );
+      setGoogleSyncConfirmMsg(
+        `Tracked ${chosen.length} visited spot${chosen.length === 1 ? "" : "s"} from Google and updated your For You taste profile.`
+      );
+      setGoogleSyncPreview((prev) =>
+        prev ? { ...prev, selectedVisitedIds: new Set() } : null
+      );
+    } finally {
+      setGoogleSyncBusy(false);
+    }
+  };
+
+  const filteredTriedEntries = useMemo(
+    () =>
+      filterAndSortVisitedEntries(triedEntries, venueMap, {
+        query: visitedSearchQuery,
+        visitFilter,
+        crewFilter,
+        sortBy: visitedSortBy,
+        convertedVenueIds: conversion.convertedVenueIds
+      }),
+    [
+      triedEntries,
+      venueMap,
+      visitedSearchQuery,
+      visitFilter,
+      crewFilter,
+      visitedSortBy,
+      conversion.convertedVenueIds
+    ]
+  );
 
   const savedAdHocList = useMemo<UserListItem | null>(() => {
     if (savedIds.size === 0) return null;
@@ -987,15 +1207,24 @@ export function ListsView({
                 )}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() =>
-                setBuilderSession((prev) => (prev ? null : { mode: "create" }))
-              }
-              className="btn-press w-full rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
-            >
-              {builderSession ? "Close List Builder" : "+ Create New List"}
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setGoogleSyncOpen((prev) => !prev)}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+              >
+                {googleSyncOpen ? "Close Google Sync" : "Sync Google Maps"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setBuilderSession((prev) => (prev ? null : { mode: "create" }))
+                }
+                className="btn-press rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+              >
+                {builderSession ? "Close Builder" : "+ New List"}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1111,6 +1340,7 @@ export function ListsView({
           mode={builderSession.mode}
           initialList={builderSession.list ?? null}
           isAuthenticated={isAuthenticated}
+          onBulkSyncSavedVenues={onBulkSyncSavedVenues}
           onCreateList={async (payload) => {
             if (
               builderSession.mode === "edit" &&
@@ -1444,19 +1674,329 @@ export function ListsView({
         </div>
       )}
 
+      {googleSyncOpen && (
+        <section
+          aria-label="Sync from Google Maps"
+          className="rounded-2xl border border-line-strong bg-surface p-4 sm:p-5 shadow-card space-y-3"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <span className="font-mono text-[10px] font-bold uppercase text-accent">
+                Google Maps &amp; Takeout Sync
+              </span>
+              <h3 className="font-display text-sm sm:text-base font-bold text-ink mt-0.5">
+                Sync Saved Places &amp; Track Visited Restaurants from Google
+              </h3>
+              <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
+                Takeout files are parsed locally in your browser — personal exports never leave your device. Export at{" "}
+                <a
+                  href="https://takeout.google.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-accent underline"
+                >
+                  takeout.google.com
+                </a>{" "}
+                → <strong className="text-ink">Saved</strong> (CSV / <code className="font-mono">Saved Places.json</code>),{" "}
+                <strong className="text-ink">Maps (your places)</strong> (<code className="font-mono">Reviews.json</code>), or{" "}
+                <strong className="text-ink">Timeline</strong> (<code className="font-mono">Timeline.json</code>).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGoogleSyncOpen(false)}
+              className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-line bg-subtle/60 p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-ink">
+                Upload Google Takeout / Timeline / Reviews Files
+              </div>
+              <p className="text-[11px] text-muted">
+                Select up to {MAX_GOOGLE_SYNC_FILES} files at once (<code className="font-mono">.csv</code>, <code className="font-mono">.json</code>, <code className="font-mono">.geojson</code>, <code className="font-mono">.kml</code>). Saved lists sync to <strong>My Saved Places</strong>; Timeline &amp; Reviews populate <strong>Places You&apos;ve Gone</strong>.
+              </p>
+              <label className="btn-press inline-flex cursor-pointer items-center gap-2 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2">
+                <span>
+                  {googleSyncBusy ? "Parsing Files..." : "Choose Google Takeout Files"}
+                </span>
+                <input
+                  type="file"
+                  multiple
+                  accept=".csv,.json,.geojson,.kml,.txt"
+                  disabled={googleSyncBusy}
+                  onChange={(e) => {
+                    const fl = e.target.files;
+                    if (fl && fl.length > 0) {
+                      void handleGoogleFilesSelected(fl);
+                    }
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-line bg-subtle/60 p-3.5 space-y-2">
+              <label
+                htmlFor="google-sync-url-input"
+                className="block text-xs font-semibold text-ink"
+              >
+                Or paste shared Google Maps List / My Maps URLs
+              </label>
+              <textarea
+                id="google-sync-url-input"
+                rows={2}
+                value={googleSyncUrlInput}
+                onChange={(e) => setGoogleSyncUrlInput(e.target.value)}
+                placeholder="https://maps.app.goo.gl/... or https://www.google.com/maps/d/edit?mid=..."
+                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              />
+              <button
+                type="button"
+                disabled={googleSyncBusy || !googleSyncUrlInput.trim()}
+                onClick={() => void handleGoogleUrlFetch()}
+                className="btn-press rounded-xl border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50"
+              >
+                {googleSyncBusy ? "Fetching..." : "Fetch Shared Maps Link"}
+              </button>
+            </div>
+          </div>
+
+          {googleSyncError && (
+            <div className="rounded-xl border border-closed-border bg-closed-soft px-3 py-2 text-xs font-semibold text-closed-ink">
+              {googleSyncError}
+            </div>
+          )}
+
+          {googleSyncConfirmMsg && (
+            <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink">
+              ✓ {googleSyncConfirmMsg}
+            </div>
+          )}
+
+          {googleSyncPreview && (
+            <div className="rounded-xl border border-line-strong bg-subtle/40 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="font-semibold text-ink">
+                  Preview: {googleSyncPreview.bundle.savedMatches.length} saved match
+                  {googleSyncPreview.bundle.savedMatches.length === 1 ? "" : "es"} ·{" "}
+                  {googleSyncPreview.bundle.visitedMatches.length} visited match
+                  {googleSyncPreview.bundle.visitedMatches.length === 1 ? "" : "es"}
+                  {googleSyncPreview.bundle.unmatchedCount > 0 && (
+                    <span className="font-normal text-muted">
+                      {" "}
+                      ({googleSyncPreview.bundle.unmatchedCount} outside {cityName} Atlas skipped)
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGoogleSyncPreview(null)}
+                  className="text-[11px] font-semibold text-muted underline hover:text-ink"
+                >
+                  Discard Preview
+                </button>
+              </div>
+
+              {googleSyncPreview.bundle.warnings.length > 0 && (
+                <div className="text-[11px] text-honey-ink">
+                  {googleSyncPreview.bundle.warnings.join(" ")}
+                </div>
+              )}
+
+              {googleSyncPreview.bundle.savedMatches.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase text-ink">
+                      Matched Saved Places ({googleSyncPreview.selectedSavedIds.size} selected)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGoogleSyncPreview((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  selectedSavedIds: new Set(
+                                    prev.bundle.savedMatches.map((m) => m.venueId)
+                                  )
+                                }
+                              : null
+                          )
+                        }
+                        className="text-[11px] font-semibold text-ink underline"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          googleSyncBusy ||
+                          !onBulkSyncSavedVenues ||
+                          googleSyncPreview.selectedSavedIds.size === 0
+                        }
+                        onClick={() => void handleConfirmSyncSaved()}
+                        className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+                      >
+                        Sync {googleSyncPreview.selectedSavedIds.size} to My Saved Places
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                    {googleSyncPreview.bundle.savedMatches.map((item) => {
+                      const alreadySaved = savedIds.has(item.venueId);
+                      const checked = googleSyncPreview.selectedSavedIds.has(
+                        item.venueId
+                      );
+                      return (
+                        <label
+                          key={item.venueId}
+                          className="flex items-start gap-2 rounded-lg border border-line bg-surface p-2 text-xs cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const nextChecked = e.target.checked;
+                              setGoogleSyncPreview((prev) => {
+                                if (!prev) return null;
+                                const next = new Set(prev.selectedSavedIds);
+                                if (nextChecked) next.add(item.venueId);
+                                else next.delete(item.venueId);
+                                return { ...prev, selectedSavedIds: next };
+                              });
+                            }}
+                            className="mt-0.5 rounded border-line text-accent"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-ink truncate">
+                              {item.venueName}
+                            </div>
+                            <div className="text-[10.5px] text-muted truncate">
+                              {item.neighborhood} · {item.matchReason}
+                              {alreadySaved ? " · Already saved" : ""}
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {googleSyncPreview.bundle.visitedMatches.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-line">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold uppercase text-matcha-ink">
+                      Matched Visited Restaurants ({googleSyncPreview.selectedVisitedIds.size} selected)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGoogleSyncPreview((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  selectedVisitedIds: new Set(
+                                    prev.bundle.visitedMatches.map((m) => m.venueId)
+                                  )
+                                }
+                              : null
+                          )
+                        }
+                        className="text-[11px] font-semibold text-ink underline"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          googleSyncBusy ||
+                          !onBulkSyncVisitedVenues ||
+                          googleSyncPreview.selectedVisitedIds.size === 0
+                        }
+                        onClick={() => void handleConfirmTrackVisited()}
+                        className="btn-press rounded-lg bg-matcha px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        Track {googleSyncPreview.selectedVisitedIds.size} Visited &amp; Tune Taste
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                    {googleSyncPreview.bundle.visitedMatches.map((item) => {
+                      const alreadyTried = Boolean(triedMap[item.venueId]);
+                      const checked = googleSyncPreview.selectedVisitedIds.has(
+                        item.venueId
+                      );
+                      return (
+                        <label
+                          key={item.venueId}
+                          className="flex items-start gap-2 rounded-lg border border-matcha-border bg-surface p-2 text-xs cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const nextChecked = e.target.checked;
+                              setGoogleSyncPreview((prev) => {
+                                if (!prev) return null;
+                                const next = new Set(prev.selectedVisitedIds);
+                                if (nextChecked) next.add(item.venueId);
+                                else next.delete(item.venueId);
+                                return { ...prev, selectedVisitedIds: next };
+                              });
+                            }}
+                            className="mt-0.5 rounded border-line text-matcha"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-ink truncate">
+                              {item.venueName}
+                              {item.rating !== undefined ? ` · ${item.rating}★` : ""}
+                            </div>
+                            <div className="text-[10.5px] text-muted truncate">
+                              {item.neighborhood} · {item.visitCount}x · {item.matchReason}
+                              {alreadyTried ? " · Already tracked" : ""}
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {savedIds.size > 0 && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-ink">
               Your Saved Places ({savedIds.size})
             </h3>
-            <button
-              type="button"
-              onClick={() => onViewListOnMap(Array.from(savedIds))}
-              className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
-            >
-              Show Saved on Map
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setGoogleSyncOpen(true)}
+                className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+              >
+                + Sync from Google
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewListOnMap(Array.from(savedIds))}
+                className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+              >
+                Show Saved on Map
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {Array.from(savedIds).map((id) => {
@@ -1495,7 +2035,25 @@ export function ListsView({
         </div>
       )}
 
-      {triedEntries.length > 0 && (
+      {triedEntries.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-sm font-bold text-ink">
+              Places You&apos;ve Gone (0)
+            </h3>
+            <p className="text-xs text-muted mt-0.5">
+              Track restaurants you&apos;ve visited manually or import your Google Timeline &amp; Maps Reviews to tune For You picks.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGoogleSyncOpen(true)}
+            className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+          >
+            Sync Google Timeline / Reviews
+          </button>
+        </div>
+      ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold text-ink">
@@ -1505,15 +2063,24 @@ export function ListsView({
                 : ""}
               )
             </h3>
-            {wouldReturnYesIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => void handleCreateQuickList(wouldReturnYesIds)}
-                className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                onClick={() => setGoogleSyncOpen(true)}
+                className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
               >
-                + Save &ldquo;Would Go Again&rdquo; List ({wouldReturnYesIds.length})
+                Sync from Google
               </button>
-            )}
+              {wouldReturnYesIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleCreateQuickList(wouldReturnYesIds)}
+                  className="btn-press rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:border-matcha"
+                >
+                  + Save &ldquo;Would Go Again&rdquo; List ({wouldReturnYesIds.length})
+                </button>
+              )}
+            </div>
           </div>
 
           {crewBusyMsg && (
@@ -1521,6 +2088,42 @@ export function ListsView({
               {crewBusyMsg}
             </div>
           )}
+
+          {/* Visited Search & Personalization Sort Bar */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <input
+                type="search"
+                aria-label="Search visited restaurants"
+                value={visitedSearchQuery}
+                onChange={(e) => setVisitedSearchQuery(e.target.value)}
+                placeholder="Search visited spots by name, suburb, cuisine, dish, crew, or note..."
+                className="w-full rounded-xl border border-line bg-surface px-3.5 py-2 pr-8 text-xs text-ink focus:border-accent focus:outline-none"
+              />
+              {visitedSearchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear visited search"
+                  onClick={() => setVisitedSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted hover:text-ink"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <select
+              aria-label="Sort visited restaurants"
+              value={visitedSortBy}
+              onChange={(e) => setVisitedSortBy(e.target.value as VisitedSortBy)}
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink"
+            >
+              <option value="recent">Sort: Most recent</option>
+              <option value="highest_rated">Sort: Highest rated</option>
+              <option value="lowest_rated">Sort: Lowest rated</option>
+              <option value="most_visited">Sort: Most visited</option>
+              <option value="name_az">Sort: Name A–Z</option>
+            </select>
+          </div>
 
           {/* Visit filters + Dining Crew ("Who you went with") filters */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1530,6 +2133,7 @@ export function ListsView({
                 { id: "yes", label: `👍 Go Again (${conversion.wouldReturnYes})` },
                 { id: "maybe", label: `🤔 Maybe (${conversion.wouldReturnMaybe})` },
                 { id: "no", label: `👎 One-Time (${conversion.wouldReturnNo})` },
+                { id: "google", label: `🗺 Google Tracked (${googleTrackedCount})` },
                 { id: "gps", label: `📍 GPS Verified (${conversion.gpsVerifiedCount})` },
                 {
                   id: "converted",
@@ -1626,6 +2230,21 @@ export function ListsView({
                 : undefined;
               const pickerOpen = listPickerVenueId === entry.venueId;
               const cardBusy = quickBusyVenueId === entry.venueId;
+              const tasteImpact =
+                entry.rating >= 4 || entry.wouldReturn === "yes"
+                  ? {
+                      label: `↑ Boosts ${v.cuisine} · ${v.neighborhood}`,
+                      cls: "bg-matcha-soft border-matcha-border text-matcha-ink"
+                    }
+                  : entry.rating <= 2 || entry.wouldReturn === "no"
+                    ? {
+                        label: "↓ Downranks similar spots",
+                        cls: "bg-closed-soft border-closed-border text-closed-ink"
+                      }
+                    : {
+                        label: "• Neutral taste signal",
+                        cls: "bg-subtle border-line text-muted"
+                      };
 
               return (
                 <article
@@ -1661,6 +2280,16 @@ export function ListsView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-semibold ${tasteImpact.cls}`}
+                    >
+                      {tasteImpact.label}
+                    </span>
+                    {entry.visitSource === "google_import" && (
+                      <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
+                        🗺 Google
+                      </span>
+                    )}
                     {entry.lastWaitTier && (
                       <span className="rounded-full bg-subtle border border-line px-2 py-0.5 font-semibold text-ink">
                         {formatWaitTierLabel(entry.lastWaitTier)}
@@ -1712,11 +2341,70 @@ export function ListsView({
                     <p className="text-xs text-ink">&ldquo;{entry.note}&rdquo;</p>
                   )}
 
-                  {/* Quick Would Go Again + Save to List controls */}
+                  {/* Inline Personalization Rating, Would Go Again, Save to List & Remove */}
                   <div
                     className="pt-2 border-t border-line/70 space-y-2"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div
+                        className="inline-flex items-center gap-0.5"
+                        role="group"
+                        aria-label={`Rate ${v.name} for personalization`}
+                      >
+                        <span className="text-[10px] font-semibold text-muted mr-1">
+                          Taste:
+                        </span>
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            disabled={cardBusy || !onUpdateTriedQuick}
+                            aria-label={`Set ${v.name} rating to ${star} stars`}
+                            onClick={async () => {
+                              if (!onUpdateTriedQuick) return;
+                              setQuickBusyVenueId(entry.venueId);
+                              try {
+                                await onUpdateTriedQuick({
+                                  venueId: entry.venueId,
+                                  rating: star
+                                });
+                              } finally {
+                                setQuickBusyVenueId(null);
+                              }
+                            }}
+                            className={`rounded px-1 py-0.5 text-xs font-bold transition ${
+                              star <= entry.rating
+                                ? "text-honey"
+                                : "text-muted/45 hover:text-honey"
+                            }`}
+                          >
+                            ★
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={cardBusy || !onUpdateTriedQuick}
+                        title="Remove from visited & personalization"
+                        onClick={async () => {
+                          if (!onUpdateTriedQuick) return;
+                          setQuickBusyVenueId(entry.venueId);
+                          try {
+                            await onUpdateTriedQuick({
+                              venueId: entry.venueId,
+                              remove: true
+                            });
+                          } finally {
+                            setQuickBusyVenueId(null);
+                          }
+                        }}
+                        className="text-[10.5px] font-semibold text-muted hover:text-closed-ink"
+                      >
+                        Remove
+                      </button>
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div
                         className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-[10.5px] font-semibold"
@@ -1830,10 +2518,11 @@ export function ListsView({
 
           {filteredTriedEntries.length === 0 && (
             <div className="rounded-2xl border border-line bg-surface p-6 text-center text-xs text-muted">
-              No visited spots match the active filters.{" "}
+              No visited spots match the active search or filters.{" "}
               <button
                 type="button"
                 onClick={() => {
+                  setVisitedSearchQuery("");
                   setVisitFilter("all");
                   setCrewFilter(null);
                 }}
