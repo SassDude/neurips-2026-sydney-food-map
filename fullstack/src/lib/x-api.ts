@@ -35,12 +35,32 @@ export interface XMentionInput {
   conversationId?: string;
   inReplyToUserId?: string;
   text: string;
+  displayTextRange?: [number, number];
   createdAt?: string;
   urls: string[];
   geo?: XMentionGeo;
   isRetweet?: boolean;
   parentTweet?: XMentionParentTweet;
   quotedTweet?: XMentionParentTweet;
+}
+
+function extractValidDisplayTextRange(
+  raw: unknown
+): [number, number] | undefined {
+  if (!Array.isArray(raw) || raw.length !== 2) return undefined;
+  const start = raw[0];
+  const end = raw[1];
+  if (
+    typeof start === "number" &&
+    typeof end === "number" &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    start <= end
+  ) {
+    return [start, end];
+  }
+  return undefined;
 }
 
 export interface XBotEnvConfig {
@@ -542,6 +562,7 @@ export function parseV2MentionsPayload(payload: unknown): XMentionInput[] {
       conversation_id?: string;
       in_reply_to_user_id?: string;
       text?: string;
+      display_text_range?: unknown;
       created_at?: string;
       entities?: unknown;
       geo?: {
@@ -556,6 +577,7 @@ export function parseV2MentionsPayload(payload: unknown): XMentionInput[] {
     if (!X_USERNAME_RE.test(username)) continue;
 
     const rawText = typeof t.text === "string" ? t.text : "";
+    const displayTextRange = extractValidDisplayTextRange(t.display_text_range);
     const refs = Array.isArray(t.referenced_tweets) ? t.referenced_tweets : [];
     const isRetweet = refs.some((r) => r.type === "retweeted");
     const repliedRef = refs.find((r) => r.type === "replied_to");
@@ -596,6 +618,7 @@ export function parseV2MentionsPayload(payload: unknown): XMentionInput[] {
         ? t.in_reply_to_user_id
         : undefined,
       text: rawText,
+      ...(displayTextRange ? { displayTextRange } : {}),
       createdAt: t.created_at,
       urls: extractUrlsFromTweetEntities(rawText, t.entities),
       ...(geo ? { geo } : {}),
@@ -764,6 +787,7 @@ export function parseAccountActivityWebhookPayload(
       id?: string | number;
       full_text?: string;
       text?: string;
+      display_text_range?: unknown;
       created_at?: string;
       in_reply_to_status_id_str?: string;
       in_reply_to_user_id_str?: string;
@@ -797,6 +821,7 @@ export function parseAccountActivityWebhookPayload(
     }
 
     const text = String(ev.full_text ?? ev.text ?? "");
+    const displayTextRange = extractValidDisplayTextRange(ev.display_text_range);
     let coords: [number, number] | undefined;
     const geoJsonCoords = ev.coordinates?.coordinates;
     if (
@@ -872,6 +897,7 @@ export function parseAccountActivityWebhookPayload(
         ? ev.in_reply_to_user_id_str
         : undefined,
       text,
+      ...(displayTextRange ? { displayTextRange } : {}),
       createdAt: ev.created_at,
       urls: extractUrlsFromTweetEntities(text, ev.entities),
       ...(geo ? { geo } : {}),

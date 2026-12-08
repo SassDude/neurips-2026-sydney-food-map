@@ -1607,5 +1607,213 @@ test("Quote-tweet announcements with quoted command examples are ignored and bot
   assert.match(realNonBotAdd.replyText, /Queued Velvet Croissant Bakehouse/);
 });
 
+test("Inherited thread replies to third-party tweets are ignored while explicit re-tags, intentional tags, and direct bot replies still work", async () => {
+  const quotaDb = twitterBot.createInMemoryPersistenceAdapter({
+    nowFn: () => DINNER_NOW.getTime()
+  });
+
+  const hiltonParentTweet = {
+    id: "2130167938057748753",
+    authorId: "1411197283132051456",
+    authorHandle: "@P0stmanPat_",
+    text: "Yo @wheresgoodfood give me some food recommendations for tonight in Sydney CBD currently at the Hilton",
+    urls: []
+  };
+
+  // 1. Exact @jarrelscy production reply with auto-inherited leading @wheresgoodfood
+  const bystanderRes = await runMention(
+    makeMention({
+      id: "2130221252912820395",
+      authorId: "1469476225",
+      authorHandle: "@jarrelscy",
+      inReplyToUserId: "1411197283132051456",
+      text: "@P0stmanPat_ @wheresgoodfood If you like congee. https://t.co/tnfM56Av1d",
+      urls: ["https://share.google/gsTjxVtUVXMEazDQU"],
+      parentTweet: hiltonParentTweet
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(bystanderRes.intent, "ignore");
+  assert.equal(bystanderRes.shouldReply, false);
+  assert.equal(bystanderRes.ignoredReason, "inherited_thread_mention");
+  assert.equal(
+    quotaDb.mentions.size,
+    0,
+    "Ignored inherited thread reply must not consume user quota"
+  );
+
+  // 2. Deeper 3rd-level thread reply inheriting @wheresgoodfood
+  const deepBystanderRes = await runMention(
+    makeMention({
+      id: "2130221999999999901",
+      authorId: "555555555555555001",
+      authorHandle: "@thirdfriend",
+      inReplyToUserId: "1469476225",
+      text: "@jarrelscy @P0stmanPat_ @wheresgoodfood oh nice I love Joke Lang!",
+      parentTweet: {
+        id: "2130221252912820395",
+        authorId: "1469476225",
+        authorHandle: "@jarrelscy",
+        text: "@P0stmanPat_ @wheresgoodfood If you like congee. https://t.co/tnfM56Av1d",
+        urls: ["https://share.google/gsTjxVtUVXMEazDQU"]
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(deepBystanderRes.intent, "ignore");
+  assert.equal(deepBystanderRes.shouldReply, false);
+  assert.equal(deepBystanderRes.ignoredReason, "inherited_thread_mention");
+  assert.equal(quotaDb.mentions.size, 0);
+
+  // 3. Account Activity webhook payload with display_text_range (even with no parentTweet)
+  const webhookParsed = xApi.parseAccountActivityWebhookPayload({
+    tweet_create_events: [
+      {
+        id_str: "2130221252912820396",
+        full_text:
+          "@P0stmanPat_ @wheresgoodfood If you like congee. https://t.co/tnfM56Av1d",
+        display_text_range: [29, 71],
+        in_reply_to_user_id_str: "1411197283132051456",
+        user: {
+          id_str: "1469476225",
+          screen_name: "jarrelscy",
+          name: "Jarrel Seah"
+        },
+        entities: {
+          urls: [
+            {
+              url: "https://t.co/tnfM56Av1d",
+              expanded_url: "https://share.google/gsTjxVtUVXMEazDQU"
+            }
+          ]
+        }
+      }
+    ]
+  });
+  assert.equal(webhookParsed.length, 1);
+  assert.deepEqual(webhookParsed[0].displayTextRange, [29, 71]);
+  const webhookRes = await runMention(webhookParsed[0], {
+    persistence: quotaDb
+  });
+  assert.equal(webhookRes.intent, "ignore");
+  assert.equal(webhookRes.shouldReply, false);
+  assert.equal(webhookRes.ignoredReason, "inherited_thread_mention");
+  assert.equal(quotaDb.mentions.size, 0);
+
+  // 4. Explicit re-tags inside a thread that already mentions @wheresgoodfood
+  const explicitBodyRetag = await runMention(
+    makeMention({
+      id: "2130221999999999902",
+      authorId: "555555555555555002",
+      authorHandle: "@retagger",
+      inReplyToUserId: "1411197283132051456",
+      text: "@P0stmanPat_ @wheresgoodfood hey @wheresgoodfood what about ramen in Surry Hills?",
+      parentTweet: hiltonParentTweet
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(explicitBodyRetag.intent, "recommend");
+  assert.equal(explicitBodyRetag.shouldReply, true);
+
+  const doublePrefixRetag = await runMention(
+    makeMention({
+      id: "2130221999999999903",
+      authorId: "555555555555555003",
+      authorHandle: "@cliretagger",
+      inReplyToUserId: "1411197283132051456",
+      text: "@P0stmanPat_ @wheresgoodfood @wheresgoodfood open --near cbd",
+      parentTweet: hiltonParentTweet
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(doublePrefixRetag.intent, "open");
+  assert.equal(doublePrefixRetag.shouldReply, true);
+
+  const explicitAddPlaceInThread = await runMention(
+    makeMention({
+      id: "2130221999999999904",
+      authorId: "555555555555555004",
+      authorHandle: "@adder",
+      inReplyToUserId: "1469476225",
+      text: "@jarrelscy @wheresgoodfood add this place",
+      parentTweet: {
+        id: "2130221252912820395",
+        authorId: "1469476225",
+        authorHandle: "@jarrelscy",
+        text: "@P0stmanPat_ @wheresgoodfood Just tried Joke Lang All Day Congee in Sydney!",
+        urls: ["https://share.google/gsTjxVtUVXMEazDQU"]
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(explicitAddPlaceInThread.intent, "add_place");
+  assert.equal(explicitAddPlaceInThread.shouldReply, true);
+  assert.match(explicitAddPlaceInThread.replyText, /Queued Joke Lang All Day Congee/);
+
+  // 5. Intentional tag on a non-bot tweet whose parent did NOT mention @wheresgoodfood
+  const intentionalAddRestaurant = await runMention(
+    makeMention({
+      id: "2130221999999999905",
+      authorId: "555555555555555005",
+      authorHandle: "@tagger1",
+      inReplyToUserId: "666000000000000001",
+      text: "@dchudchudchu @aiDotEngineer @wheresgoodfood add this restaurant",
+      parentTweet: {
+        id: "2129715662264365337",
+        authorId: "666000000000000001",
+        authorHandle: "@dchudchudchu",
+        text: "Charcoal King Grill in Mt Druitt hits different after midnight",
+        urls: []
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(intentionalAddRestaurant.intent, "add_place");
+  assert.equal(intentionalAddRestaurant.shouldReply, true);
+  assert.match(intentionalAddRestaurant.replyText, /Queued Charcoal King Grill/);
+
+  const intentionalRecOnOtherThread = await runMention(
+    makeMention({
+      id: "2130221999999999906",
+      authorId: "555555555555555006",
+      authorHandle: "@tagger2",
+      inReplyToUserId: "666000000000000002",
+      text: "@alice @wheresgoodfood best coffee in Surry Hills?",
+      parentTweet: {
+        id: "2129715662264365338",
+        authorId: "666000000000000002",
+        authorHandle: "@alice",
+        text: "Landing at Sydney airport soon and craving espresso.",
+        urls: []
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(intentionalRecOnOtherThread.intent, "recommend");
+  assert.equal(intentionalRecOnOtherThread.shouldReply, true);
+
+  // 6. Direct reply to @wheresgoodfood's own tweet continues to be answered
+  const directBotReply = await runMention(
+    makeMention({
+      id: "2130221999999999907",
+      authorId: "555555555555555007",
+      authorHandle: "@followup",
+      inReplyToUserId: "900000000000000999",
+      text: "@wheresgoodfood what about Surry Hills instead?",
+      parentTweet: {
+        id: "2130168291670818912",
+        authorId: "900000000000000999",
+        authorHandle: "@wheresgoodfood",
+        text: "Picks near Sydney CBD:\n1. The Gidley (CBD, 1m, S 84 · 4.6★, Open) https://wheresgood.food/?venue=the-gidley",
+        urls: ["https://wheresgood.food/?venue=the-gidley"]
+      }
+    }),
+    { persistence: quotaDb }
+  );
+  assert.equal(directBotReply.intent, "recommend");
+  assert.equal(directBotReply.shouldReply, true);
+  assert.match(directBotReply.replyText, /Surry Hills/);
+});
+
 
 

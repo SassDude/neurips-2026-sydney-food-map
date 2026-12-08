@@ -173,7 +173,7 @@ export type ParsedMentionIntent =
       type: "ignore";
       isWriteAction: false;
       commandMode: "nl";
-      reason: "passive_mention";
+      reason: "passive_mention" | "inherited_thread_mention";
     };
 
 const CLI_VERBS = new Set([
@@ -861,6 +861,119 @@ export function isPassiveBotMention(
   return true;
 }
 
+function hasExplicitBotInvocationInBody(rawBody: string): boolean {
+  const cleaned = decodeTweetEntities(String(rawBody ?? ""))
+    .replace(/https?:\/\/t\.co\/[A-Za-z0-9]+/gi, " ")
+    .replace(/^(?:\s*@[A-Za-z0-9_]{1,15}\b)+/i, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return false;
+
+  if (/^(?:npx\s+)?wheresgood(?:\.food)?\b/i.test(cleaned)) {
+    return true;
+  }
+
+  const slashVerbMatch = cleaned.match(/^\/([a-z-]+)\b/i);
+  if (slashVerbMatch && CLI_VERBS.has(slashVerbMatch[1].toLowerCase())) {
+    return true;
+  }
+
+  const withoutQuotes = stripQuotedCommandExamples(cleaned);
+  if (
+    /^(?:please\s+|pls\s+|can you\s+|could you\s+)?(?:add|include|put|nominate|submit|request|suggest)\s+(?:this|that|it|them|place|spot|restaurant|cafe|bar|venue)\b/i.test(
+      withoutQuotes
+    ) ||
+    /\b(?:add|put)\s+.{2,60}\s+(?:to|on)\s+(?:the\s+)?(?:map|atlas|list|wheresgood(?:\.food)?)\b/i.test(
+      withoutQuotes
+    )
+  ) {
+    return true;
+  }
+
+  const bodyTokens = tokenizeCliArgs(cleaned);
+  if (
+    bodyTokens.length >= 2 &&
+    CLI_VERBS.has(bodyTokens[0].toLowerCase()) &&
+    bodyTokens.some((tok) => isFlagToken(tok))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export function isInheritedThreadBotMention(
+  mention: XMentionInput,
+  botHandle = "wheresgoodfood",
+  botUserId?: string
+): boolean {
+  const cleanHandle = botHandle.trim().replace(/^@+/, "") || "wheresgoodfood";
+  const escapedHandle = escapeRegExp(cleanHandle);
+  const cleanBotId = botUserId?.trim();
+  const inReplyToId = mention.inReplyToUserId?.trim();
+
+  const isReplyToBot =
+    Boolean(cleanBotId && inReplyToId && inReplyToId === cleanBotId) ||
+    (Boolean(mention.parentTweet) &&
+      !isNonBotReferencedTweet(mention.parentTweet, cleanHandle, cleanBotId));
+  if (isReplyToBot) {
+    return false;
+  }
+
+  const isReplyToOtherUser =
+    (Boolean(mention.parentTweet) &&
+      isNonBotReferencedTweet(mention.parentTweet, cleanHandle, cleanBotId)) ||
+    Boolean(inReplyToId && (!cleanBotId || inReplyToId !== cleanBotId));
+  if (!isReplyToOtherUser) {
+    return false;
+  }
+
+  const rawSourceText = String(mention.text ?? "");
+  const rawText = decodeTweetEntities(rawSourceText);
+  const botMentionRe = new RegExp(`@${escapedHandle}\\b`, "i");
+  const botMentionGlobalRe = new RegExp(`@${escapedHandle}\\b`, "gi");
+
+  const dtr = mention.displayTextRange;
+  if (
+    Array.isArray(dtr) &&
+    dtr.length === 2 &&
+    Number.isInteger(dtr[0]) &&
+    Number.isInteger(dtr[1]) &&
+    dtr[0] >= 0 &&
+    dtr[0] <= dtr[1] &&
+    dtr[1] <= rawSourceText.length
+  ) {
+    const visibleText = decodeTweetEntities(rawSourceText.slice(dtr[0], dtr[1]));
+    if (botMentionRe.test(visibleText)) {
+      return false;
+    }
+    return !hasExplicitBotInvocationInBody(visibleText);
+  }
+
+  const leadingMatch = rawText.match(/^((?:\s*@[A-Za-z0-9_]{1,15}\b)+)/i);
+  const leadingPrefix = leadingMatch?.[1] ?? "";
+  const bodyAfterPrefix = rawText.slice(leadingPrefix.length);
+
+  if (botMentionRe.test(bodyAfterPrefix)) {
+    return false;
+  }
+
+  const prefixMatches = leadingPrefix.match(botMentionGlobalRe) ?? [];
+  if (prefixMatches.length !== 1) {
+    return false;
+  }
+
+  const parentMentionsBot = Boolean(
+    mention.parentTweet &&
+      botMentionRe.test(decodeTweetEntities(mention.parentTweet.text))
+  );
+  if (!parentMentionsBot) {
+    return false;
+  }
+
+  return !hasExplicitBotInvocationInBody(bodyAfterPrefix);
+}
+
 export function parseTwitterMention(
   mention: XMentionInput,
   opts?: { botHandle?: string; botUserId?: string }
@@ -875,6 +988,15 @@ export function parseTwitterMention(
     : isNonBotReferencedTweet(mention.quotedTweet, botHandle, opts?.botUserId)
       ? mention.quotedTweet
       : undefined;
+
+  if (isInheritedThreadBotMention(mention, botHandle, opts?.botUserId)) {
+    return {
+      type: "ignore",
+      isWriteAction: false,
+      commandMode: "nl",
+      reason: "inherited_thread_mention"
+    };
+  }
 
   if (isPassiveBotMention(mention.text, botHandle, Boolean(externalRef))) {
     return {
@@ -1325,7 +1447,7 @@ export function parseTwitterMention(
   const cleanForNlAdd = stripQuotedCommandExamples(cleanText).toLowerCase();
   const isAddReply =
     Boolean(externalRef) &&
-    /\b(?:add|include|put|missing|list)\s+(?:this|that|it|them|place|spot)\b/i.test(
+    /\b(?:add|include|put|missing|list)\s+(?:this|that|it|them|place|spot|restaurant|cafe|bar|venue)\b/i.test(
       cleanForNlAdd
     );
   const isAddNl =
