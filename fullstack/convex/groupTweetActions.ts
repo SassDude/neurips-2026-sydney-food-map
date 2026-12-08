@@ -42,7 +42,20 @@ type PostTweetResult =
   | { configured: true; ok: true; tweetId: string; tweetUrl: string }
   | { configured: true; ok: false; status: number; error: string };
 
-async function postTweetViaXApi(tweetText: string): Promise<PostTweetResult> {
+function hasOAuth1Env(): boolean {
+  return Boolean(
+    (readCleanEnv("X_BOT_API_KEY") || readCleanEnv("X_API_KEY")) &&
+      (readCleanEnv("X_BOT_API_SECRET") || readCleanEnv("X_API_SECRET")) &&
+      (readCleanEnv("X_BOT_ACCESS_TOKEN") || readCleanEnv("X_ACCESS_TOKEN")) &&
+      (readCleanEnv("X_BOT_ACCESS_TOKEN_SECRET") ||
+        readCleanEnv("X_ACCESS_TOKEN_SECRET"))
+  );
+}
+
+async function postTweetViaXApi(
+  tweetText: string,
+  overrideOAuth2Token?: string
+): Promise<PostTweetResult> {
   const apiKey = readCleanEnv("X_BOT_API_KEY") || readCleanEnv("X_API_KEY");
   const apiSecret =
     readCleanEnv("X_BOT_API_SECRET") || readCleanEnv("X_API_SECRET");
@@ -51,7 +64,12 @@ async function postTweetViaXApi(tweetText: string): Promise<PostTweetResult> {
   const accessTokenSecret =
     readCleanEnv("X_BOT_ACCESS_TOKEN_SECRET") ||
     readCleanEnv("X_ACCESS_TOKEN_SECRET");
+  const cleanOverride =
+    typeof overrideOAuth2Token === "string" && !/[\r\n]/.test(overrideOAuth2Token)
+      ? overrideOAuth2Token.trim() || undefined
+      : undefined;
   const oauth2Token =
+    cleanOverride ||
     readCleanEnv("X_OAUTH2_ACCESS_TOKEN") ||
     readCleanEnv("X_USER_ACCESS_TOKEN");
 
@@ -265,7 +283,36 @@ export const processGroupTweet = internalAction({
 
     try {
       if (claim.globalPostedLast24h < dailyCap) {
-        const res = await postTweetViaXApi(claim.item.tweetText);
+        let res: PostTweetResult;
+        if (hasOAuth1Env()) {
+          res = await postTweetViaXApi(claim.item.tweetText);
+        } else {
+          const tokenRes = await ctx.runAction(
+            internal.xBotActions.getValidXUserAccessToken,
+            {}
+          );
+          res = await postTweetViaXApi(
+            claim.item.tweetText,
+            tokenRes.configured ? tokenRes.accessToken : undefined
+          );
+          if (
+            res.configured &&
+            !res.ok &&
+            res.status === 401 &&
+            tokenRes.source === "oauth2_store"
+          ) {
+            const refreshed = await ctx.runAction(
+              internal.xBotActions.getValidXUserAccessToken,
+              { forceRefresh: true }
+            );
+            if (refreshed.configured && refreshed.accessToken) {
+              res = await postTweetViaXApi(
+                claim.item.tweetText,
+                refreshed.accessToken
+              );
+            }
+          }
+        }
         if (res.configured && res.ok) {
           await ctx.runMutation(internal.groupTweets.markOutboxResult, {
             outboxId: args.outboxId,

@@ -9,8 +9,47 @@ import type {
   CreatePlaceRequestFromXArgs,
   CreateTableDropFromXArgs
 } from "./twitter-bot";
+import {
+  XApiHttpError,
+  hasXOAuth1Credentials,
+  type XBotEnvConfig
+} from "./x-api";
 
 const MAX_BRIDGE_RESPONSE_BYTES = 128 * 1024;
+const OAUTH_BRIDGE_TIMEOUT_MS = 15_000;
+
+export interface OAuthStartResult {
+  authorizeUrl: string;
+  expiresAt: number;
+  scopes: string;
+  expectedBotHandle: string;
+  redirectUri: string;
+}
+
+export type OAuthCallbackResult =
+  | {
+      ok: true;
+      botHandle: string;
+      botUserId: string;
+      expiresAt: number;
+      hasRefreshToken: true;
+      scope: string;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export type OAuthTokenSource = "oauth2_store" | "env" | "none";
+
+export interface OAuthAccessTokenResult {
+  configured: boolean;
+  accessToken?: string;
+  botUserId?: string;
+  expiresAt?: number;
+  source: OAuthTokenSource;
+  error?: string;
+}
 
 export function resolveConvexHttpSiteUrl(
   env: Record<string, string | undefined> = process.env
@@ -42,8 +81,27 @@ export function resolveConvexHttpSiteUrl(
 }
 
 export interface ConvexXBotBridge extends BotPersistenceAdapter {
-  getState(): Promise<{ sinceId: string | null; botUserId: string | null }>;
+  getState(): Promise<{
+    sinceId: string | null;
+    botUserId: string | null;
+    oauthConnected?: boolean;
+    oauthHasRefreshToken?: boolean;
+    oauthExpiresAt?: number | null;
+    oauthBotHandle?: string | null;
+  }>;
   setState(args: { sinceId?: string; botUserId?: string }): Promise<void>;
+  startOAuth(args: {
+    redirectUri: string;
+    expectedBotHandle?: string;
+    includeMediaWrite?: boolean;
+  }): Promise<OAuthStartResult>;
+  completeOAuth(args: {
+    state: string;
+    code: string;
+  }): Promise<OAuthCallbackResult>;
+  getAccessToken(args?: {
+    forceRefresh?: boolean;
+  }): Promise<OAuthAccessTokenResult>;
 }
 
 export function createConvexXBotBridge(opts?: {
@@ -78,7 +136,8 @@ export function createConvexXBotBridge(opts?: {
 
   async function callBridge<T>(
     op: string,
-    args: Record<string, unknown> = {}
+    args: Record<string, unknown> = {},
+    timeoutMs = 8000
   ): Promise<T> {
     const resp = await fetchImpl(parsedEndpoint.toString(), {
       method: "POST",
@@ -89,7 +148,7 @@ export function createConvexXBotBridge(opts?: {
       },
       body: JSON.stringify({ op, args }),
       redirect: "error",
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(timeoutMs)
     });
 
     const text = await readStreamTextBounded(resp, MAX_BRIDGE_RESPONSE_BYTES);
@@ -113,10 +172,35 @@ export function createConvexXBotBridge(opts?: {
       return await callBridge<{
         sinceId: string | null;
         botUserId: string | null;
+        oauthConnected?: boolean;
+        oauthHasRefreshToken?: boolean;
+        oauthExpiresAt?: number | null;
+        oauthBotHandle?: string | null;
       }>("getState");
     },
     async setState(args) {
       await callBridge("setState", args);
+    },
+    async startOAuth(args) {
+      return await callBridge<OAuthStartResult>(
+        "startOAuth",
+        args,
+        OAUTH_BRIDGE_TIMEOUT_MS
+      );
+    },
+    async completeOAuth(args) {
+      return await callBridge<OAuthCallbackResult>(
+        "completeOAuth",
+        args,
+        OAUTH_BRIDGE_TIMEOUT_MS
+      );
+    },
+    async getAccessToken(args) {
+      return await callBridge<OAuthAccessTokenResult>(
+        "getAccessToken",
+        { forceRefresh: Boolean(args?.forceRefresh) },
+        OAUTH_BRIDGE_TIMEOUT_MS
+      );
     },
     async claimMention(args) {
       return await callBridge<ClaimMentionResult>("claimMention", args);
@@ -159,4 +243,49 @@ export function createConvexXBotBridge(opts?: {
       await callBridge("attachAppFeedbackPr", { ...args });
     }
   };
+}
+
+export async function hydrateXOAuth2AccessToken(
+  config: XBotEnvConfig,
+  bridge: ConvexXBotBridge | null
+): Promise<OAuthTokenSource> {
+  if (hasXOAuth1Credentials(config) || !bridge) {
+    return "none";
+  }
+  const tokenRes = await bridge.getAccessToken();
+  if (tokenRes.configured && tokenRes.accessToken) {
+    config.userAccessToken = tokenRes.accessToken;
+    if (!config.botUserId && tokenRes.botUserId) {
+      config.botUserId = tokenRes.botUserId;
+    }
+  }
+  return tokenRes.source;
+}
+
+export async function runWithXOAuth2Retry<T>(
+  config: XBotEnvConfig,
+  tokenSource: OAuthTokenSource,
+  bridge: ConvexXBotBridge | null,
+  fn: () => Promise<T>
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (
+      err instanceof XApiHttpError &&
+      err.status === 401 &&
+      tokenSource === "oauth2_store" &&
+      bridge
+    ) {
+      const refreshed = await bridge.getAccessToken({ forceRefresh: true });
+      if (refreshed.configured && refreshed.accessToken) {
+        config.userAccessToken = refreshed.accessToken;
+        if (!config.botUserId && refreshed.botUserId) {
+          config.botUserId = refreshed.botUserId;
+        }
+        return await fn();
+      }
+    }
+    throw err;
+  }
 }

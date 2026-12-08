@@ -13,7 +13,12 @@ import {
   postReplyTweet,
   verifyWebhookSignature
 } from "@/lib/x-api";
-import { createConvexXBotBridge } from "@/lib/x-convex-bridge";
+import {
+  createConvexXBotBridge,
+  hydrateXOAuth2AccessToken,
+  runWithXOAuth2Retry,
+  type OAuthTokenSource
+} from "@/lib/x-convex-bridge";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,6 +102,21 @@ export async function POST(request: Request) {
     );
   }
 
+  let tokenSource: OAuthTokenSource = "none";
+  try {
+    tokenSource = await hydrateXOAuth2AccessToken(config, bridge);
+  } catch (err) {
+    return jsonApiResponse(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to load X OAuth access token."
+      },
+      { status: 502, cacheControl: "no-store" }
+    );
+  }
+
   const snapshot = await getLiveAtlasSnapshot();
   const state = await bridge.getState();
   const botUserId = config.botUserId ?? state.botUserId ?? undefined;
@@ -139,10 +159,16 @@ export async function POST(request: Request) {
     }
 
     try {
-      const posted = await postReplyTweet(config, {
-        inReplyToTweetId: mention.id,
-        text: processed.replyText
-      });
+      const posted = await runWithXOAuth2Retry(
+        config,
+        tokenSource,
+        bridge,
+        () =>
+          postReplyTweet(config, {
+            inReplyToTweetId: mention.id,
+            text: processed.replyText
+          })
+      );
       repliedCount += 1;
       if (processed.mentionRecordId) {
         await bridge.completeMention({

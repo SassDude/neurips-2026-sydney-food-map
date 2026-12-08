@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readStreamTextBounded } from "./ssrf";
 
 const X_USERNAME_RE = /^[A-Za-z0-9_]{1,15}$/;
@@ -213,24 +213,92 @@ export function getXBotConfigFromEnv(
   };
 }
 
+export class XApiHttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "XApiHttpError";
+    this.status = status;
+  }
+}
+
+export function computePkceCodeChallenge(verifier: string): string {
+  const clean = verifier.trim();
+  if (!clean) {
+    throw new Error("PKCE code_verifier is required.");
+  }
+  return createHash("sha256").update(clean, "utf8").digest("base64url");
+}
+
+export function buildXOAuth2AuthorizeUrl(params: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  codeChallenge: string;
+  scopes?: string | string[];
+}): string {
+  const clientId = params.clientId.trim();
+  const state = params.state.trim();
+  const codeChallenge = params.codeChallenge.trim();
+  if (!clientId || !state || !codeChallenge) {
+    throw new Error("Missing required OAuth 2.0 authorization parameters.");
+  }
+  const parsedRedirect = new URL(params.redirectUri.trim());
+  if (
+    parsedRedirect.protocol !== "https:" ||
+    parsedRedirect.username ||
+    parsedRedirect.password
+  ) {
+    throw new Error("OAuth 2.0 redirectUri must be HTTPS.");
+  }
+
+  const rawScopes = Array.isArray(params.scopes)
+    ? params.scopes.join(" ")
+    : params.scopes ??
+      "tweet.read tweet.write users.read media.write offline.access";
+  const scopeStr = rawScopes
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(" ");
+  if (!scopeStr) {
+    throw new Error("OAuth 2.0 scopes cannot be empty.");
+  }
+
+  const qs = new URLSearchParams({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: parsedRedirect.toString(),
+    scope: scopeStr,
+    state,
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256"
+  });
+  return `https://x.com/i/oauth2/authorize?${qs.toString()}`;
+}
+
+export function hasXOAuth1Credentials(config: XBotEnvConfig): boolean {
+  return Boolean(
+    config.apiKey &&
+      config.apiSecret &&
+      config.accessToken &&
+      config.accessTokenSecret
+  );
+}
+
 export function hasXReadCredentials(config: XBotEnvConfig): boolean {
   return Boolean(
     config.bearerToken ||
       config.userAccessToken ||
-      (config.apiKey &&
-        config.apiSecret &&
-        config.accessToken &&
-        config.accessTokenSecret)
+      hasXOAuth1Credentials(config)
   );
 }
 
 export function hasXWriteCredentials(config: XBotEnvConfig): boolean {
   return Boolean(
     config.userAccessToken ||
-      (config.apiKey &&
-        config.apiSecret &&
-        config.accessToken &&
-        config.accessTokenSecret)
+      hasXOAuth1Credentials(config)
   );
 }
 
@@ -312,7 +380,10 @@ export async function resolveBotUserId(
   });
   const text = await readStreamTextBounded(resp, MAX_X_RESPONSE_BYTES);
   if (!resp.ok) {
-    throw new Error(`Failed to resolve bot user ID (HTTP ${resp.status}).`);
+    throw new XApiHttpError(
+      `Failed to resolve bot user ID (HTTP ${resp.status}).`,
+      resp.status
+    );
   }
   const json = JSON.parse(text) as { data?: { id?: string } };
   const id = json.data?.id;
@@ -589,7 +660,10 @@ export async function fetchMentions(
 
   const text = await readStreamTextBounded(resp, MAX_X_RESPONSE_BYTES);
   if (!resp.ok) {
-    throw new Error(`X API mentions fetch failed (HTTP ${resp.status}).`);
+    throw new XApiHttpError(
+      `X API mentions fetch failed (HTTP ${resp.status}).`,
+      resp.status
+    );
   }
 
   const payload = JSON.parse(text) as unknown;
@@ -636,7 +710,10 @@ export async function postReplyTweet(
 
   const respText = await readStreamTextBounded(resp, MAX_X_RESPONSE_BYTES);
   if (!resp.ok) {
-    throw new Error(`X API reply post failed (HTTP ${resp.status}).`);
+    throw new XApiHttpError(
+      `X API reply post failed (HTTP ${resp.status}).`,
+      resp.status
+    );
   }
   const parsed = JSON.parse(respText) as { data?: { id?: string } };
   const replyId = parsed.data?.id;
