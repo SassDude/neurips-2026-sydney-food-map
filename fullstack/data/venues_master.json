@@ -3484,6 +3484,7 @@
       ],
       "cuisine": "Gelato & Desserts",
       "sources": [
+        "tiktok",
         "x"
       ],
       "creators": [
@@ -3496,10 +3497,16 @@
           "handle": "@rene3zhang",
           "platform": "x",
           "url": "https://x.com/rene3zhang/status/2129493187635110265"
+        },
+        {
+          "handle": "@biancainmelbourne",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@biancainmelbourne/video/7422594682300927239"
         }
       ],
       "city": "sydney",
-      "google_place_id": "ChIJe0GHFDivEmsRE5o4-QKvO5s"
+      "google_place_id": "ChIJe0GHFDivEmsRE5o4-QKvO5s",
+      "hot_30d": true
     },
     {
       "id": "algorithm",
@@ -11079,9 +11086,15 @@
           "handle": "@slugell",
           "platform": "x",
           "url": "https://x.com/slugell"
+        },
+        {
+          "handle": "@astridworonczak",
+          "platform": "tiktok",
+          "url": "https://www.tiktok.com/@astridworonczak/video/7651607771489586452"
         }
       ],
       "sources": [
+        "tiktok",
         "x"
       ],
       "match_terms": [
@@ -11101,7 +11114,8 @@
       "booking_mode": "walk_in",
       "booking_provider": null,
       "booking_note": "Free entry daily (7 AM – 8 PM summer).",
-      "google_place_id": "ChIJWaTdYGuuEmsRoOfx-Wh9AQ8"
+      "google_place_id": "ChIJWaTdYGuuEmsRoOfx-Wh9AQ8",
+      "hot_30d": true
     },
     {
       "id": "elizabeth-bay-to-rose-bay-walk",
@@ -12920,7 +12934,8 @@
       "booking_mode": "walk_in",
       "booking_provider": null,
       "booking_note": "Free public beach — swim between the red & yellow flags.",
-      "google_place_id": "ChIJx4FyRJytEmsReOktxgkYwyA"
+      "google_place_id": "ChIJx4FyRJytEmsReOktxgkYwyA",
+      "hot_30d": true
     },
     {
       "id": "bondi-to-coogee-walk",
@@ -13821,7 +13836,8 @@
       "booking_mode": "walk_in",
       "booking_provider": null,
       "booking_note": "Free public surf beach — 30 min scenic F1 ferry from Circular Quay.",
-      "google_place_id": "ChIJQyYU8QOrEmsRFno4dKGQTYo"
+      "google_place_id": "ChIJQyYU8QOrEmsRFno4dKGQTYo",
+      "hot_30d": true
     },
     {
       "id": "shelly-beach-manly",
@@ -14230,7 +14246,8 @@
       "booking_mode": "walk_in",
       "booking_provider": null,
       "booking_note": "Free beach & lighthouse headland track — full day trip (~1 hr drive or L90/199 bus).",
-      "google_place_id": "ChIJvXoL61RNDWsRSJDrKYXXs1Q"
+      "google_place_id": "ChIJvXoL61RNDWsRSJDrKYXXs1Q",
+      "hot_30d": true
     },
     {
       "id": "maitland-bay-bouddi",
