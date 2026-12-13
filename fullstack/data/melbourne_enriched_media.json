@@ -917,6 +917,17 @@
           "title": "Embla | Wine Bar | CBD",
           "url": "https://www.broadsheet.com.au/melbourne/city/restaurants/embla"
         }
+      ],
+      "youtube_videos": [
+        {
+          "videoId": "8JTie6L4OEI",
+          "title": "Embla, Melbourne",
+          "author": "Vagabond Heart",
+          "url": "https://www.youtube.com/shorts/8JTie6L4OEI",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/8JTie6L4OEI",
+          "thumbnailUrl": "https://i.ytimg.com/vi/8JTie6L4OEI/hqdefault.jpg",
+          "isShort": true
+        }
       ]
     },
     "higher-ground": {
@@ -2959,20 +2970,30 @@
       ],
       "youtube_videos": [
         {
+          "videoId": "dT-HE6ts51k",
+          "title": "Dua Bakehouse | Unique & Hidden",
+          "author": "Melbourne Eats Uncovered",
+          "url": "https://www.youtube.com/shorts/dT-HE6ts51k",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/dT-HE6ts51k",
+          "thumbnailUrl": "https://i.ytimg.com/vi/dT-HE6ts51k/hqdefault.jpg",
+          "isShort": true
+        },
+        {
+          "videoId": "h3pX3-4yWd8",
+          "title": "Melbourne's Collingwood Yards Welcomes Dua, a \"Scandinasian\" Bakery",
+          "author": "Broadsheet",
+          "url": "https://www.youtube.com/shorts/h3pX3-4yWd8",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/h3pX3-4yWd8",
+          "thumbnailUrl": "https://i.ytimg.com/vi/h3pX3-4yWd8/hqdefault.jpg",
+          "isShort": true
+        },
+        {
           "videoId": "ed-Xi-sLfi4",
           "title": "Explore MELB CBD | dua bakehouse & in.btwn cafe",
           "author": "JohnsonBungBu",
           "url": "https://www.youtube.com/watch?v=ed-Xi-sLfi4",
           "embedUrl": "https://www.youtube-nocookie.com/embed/ed-Xi-sLfi4",
           "thumbnailUrl": "https://i.ytimg.com/vi/ed-Xi-sLfi4/hqdefault.jpg"
-        },
-        {
-          "videoId": "Z1veua3XnR0",
-          "title": "Melbourne Bakery: DUA new scandinasian bake house 🍞💛",
-          "author": "Angie Muljawan",
-          "url": "https://www.youtube.com/watch?v=Z1veua3XnR0",
-          "embedUrl": "https://www.youtube-nocookie.com/embed/Z1veua3XnR0",
-          "thumbnailUrl": "https://i.ytimg.com/vi/Z1veua3XnR0/hqdefault.jpg"
         }
       ]
     },

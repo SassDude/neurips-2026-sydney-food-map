@@ -101,9 +101,10 @@
           "videoId": "blb0xieJQ8A",
           "title": "POPULAR COFFEE SPOT Single O at Surry Hills ☕️ Ice Long Black - Morning Coffee Start",
           "author": "Bobby’s Food Tour",
-          "url": "https://www.youtube.com/watch?v=blb0xieJQ8A",
+          "url": "https://www.youtube.com/shorts/blb0xieJQ8A",
           "embedUrl": "https://www.youtube-nocookie.com/embed/blb0xieJQ8A",
-          "thumbnailUrl": "https://i.ytimg.com/vi/blb0xieJQ8A/hqdefault.jpg"
+          "thumbnailUrl": "https://i.ytimg.com/vi/blb0xieJQ8A/hqdefault.jpg",
+          "isShort": true
         },
         {
           "videoId": "x0lrMYOz6TE",
@@ -2432,7 +2433,24 @@
         "gluten_free",
         "walk_in"
       ],
-      "youtube_videos": []
+      "youtube_videos": [
+        {
+          "videoId": "0ll95rqwvZg",
+          "title": "Gelato Messina - The Most Popular Gelato Shop In Sydney Australia",
+          "author": "DanielFoodDiary",
+          "url": "https://www.youtube.com/watch?v=0ll95rqwvZg",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/0ll95rqwvZg",
+          "thumbnailUrl": "https://i.ytimg.com/vi/0ll95rqwvZg/hqdefault.jpg"
+        },
+        {
+          "videoId": "fh5lqsMJsQw",
+          "title": "Around Town: Messina Gelato",
+          "author": "NYU Sydney",
+          "url": "https://www.youtube.com/watch?v=fh5lqsMJsQw",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/fh5lqsMJsQw",
+          "thumbnailUrl": "https://i.ytimg.com/vi/fh5lqsMJsQw/hqdefault.jpg"
+        }
+      ]
     },
     "pellegrino-2000": {
       "instagram_handle": "pellegrinos2000",
@@ -2617,7 +2635,24 @@
           "dateLabel": "Verified Dec 2026"
         }
       ],
-      "youtube_videos": [],
+      "youtube_videos": [
+        {
+          "videoId": "2CI2BdRZ4VI",
+          "title": "Lune - famous Sydney CBD best croissant @ Martin Place Meteo - fluffy, crispy and satisfying",
+          "author": "Think_Cruise",
+          "url": "https://www.youtube.com/watch?v=2CI2BdRZ4VI",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/2CI2BdRZ4VI",
+          "thumbnailUrl": "https://i.ytimg.com/vi/2CI2BdRZ4VI/hqdefault.jpg"
+        },
+        {
+          "videoId": "JklmH3mq4_c",
+          "title": "Lune Croissanterie New Sydney Store // Full Menu Review",
+          "author": "GOT STUUUFFED",
+          "url": "https://www.youtube.com/watch?v=JklmH3mq4_c",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/JklmH3mq4_c",
+          "thumbnailUrl": "https://i.ytimg.com/vi/JklmH3mq4_c/hqdefault.jpg"
+        }
+      ],
       "editorial_refs": [
         {
           "outlet": "Broadsheet",
@@ -4819,7 +4854,25 @@
       ],
       "booking_mode": "external",
       "booking_provider": "Auvers Dining",
-      "booking_url": "https://www.auverscafe.com.au/reservations"
+      "booking_url": "https://www.auverscafe.com.au/reservations",
+      "youtube_videos": [
+        {
+          "videoId": "kQQvrot0Z4o",
+          "title": "Auvers Dining Darling Square Lunch Sydney Fusion",
+          "author": "Vimmi",
+          "url": "https://www.youtube.com/watch?v=kQQvrot0Z4o",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/kQQvrot0Z4o",
+          "thumbnailUrl": "https://i.ytimg.com/vi/kQQvrot0Z4o/hqdefault.jpg"
+        },
+        {
+          "videoId": "Gzux3_viqYU",
+          "title": "Auvers Dining Cafe - Sydney",
+          "author": "Shirin Heidari",
+          "url": "https://www.youtube.com/watch?v=Gzux3_viqYU",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/Gzux3_viqYU",
+          "thumbnailUrl": "https://i.ytimg.com/vi/Gzux3_viqYU/hqdefault.jpg"
+        }
+      ]
     },
     "bar-morris": {
       "instagram_handle": "barmorrissydney",
@@ -5309,7 +5362,26 @@
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [],
-      "youtube_videos": [],
+      "youtube_videos": [
+        {
+          "videoId": "6lqU4Uhm7Y8",
+          "title": "Nakano Darling, Darling Square",
+          "author": "chocolatesuze",
+          "url": "https://www.youtube.com/shorts/6lqU4Uhm7Y8",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/6lqU4Uhm7Y8",
+          "thumbnailUrl": "https://i.ytimg.com/vi/6lqU4Uhm7Y8/hqdefault.jpg",
+          "isShort": true
+        },
+        {
+          "videoId": "eRvX0TRBYDU",
+          "title": "Nakano Darling Square Sydney",
+          "author": "Dion Woo",
+          "url": "https://www.youtube.com/shorts/eRvX0TRBYDU",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/eRvX0TRBYDU",
+          "thumbnailUrl": "https://i.ytimg.com/vi/eRvX0TRBYDU/hqdefault.jpg",
+          "isShort": true
+        }
+      ],
       "hours_summary": "Sun-Wed 5:00 PM - 12:00 AM · Thu-Sat 5:00 PM - 2:00 AM",
       "hours_schedule": {
         "0": [
