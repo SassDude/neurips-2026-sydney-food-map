@@ -1834,6 +1834,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.88682,
     "lng": 151.21398
   },
+  "gold-class-daruma": {
+    "city": "sydney",
+    "name": "Gold Class Daruma",
+    "neighborhood": "CBD",
+    "lat": -33.868861,
+    "lng": 151.205835
+  },
   "soi-38": {
     "city": "melbourne",
     "name": "Soi 38",

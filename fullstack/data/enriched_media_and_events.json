@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-07",
+  "last_updated": "2026-12-15",
   "venues": {
     "single-o": {
       "instagram_handle": "single_o",
@@ -150,7 +150,7 @@
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "hot_30d": true,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -167,6 +167,14 @@
           "rating": 5,
           "snippet": "Newly rebuilt waterfront market close to ICC Sydney. Go hungry before 10am to beat midday crowds and order fresh Sydney rock oysters.",
           "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Dec 8 lunch at Blackwattle Bay: Pacific oysters (GetFish), Tasmanian sea urchin (Musumeci Seafoods), sashimi combo (Peter's), Cow & the Moon gelato inside, plus Get Sashimi's $25 toasted-brioche buttered lobster roll.",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec8lunch.html"
         }
       ],
       "hours_summary": "Sun-Thu 7:00 AM - 10:00 PM · Fri-Sat 7:00 AM - 12:00 AM",
@@ -265,7 +273,7 @@
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "hot_30d": true,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -282,6 +290,14 @@
           "rating": 5,
           "snippet": "Short walk from ICC Sydney on Hay St; beloved Malaysian street food, reserve ahead for groups of 3 or more.",
           "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Dec 7 lunch pick: $26 lunch special with spicy wok-fried char koay teow and iced teh tarik, 8 minutes from ICC Sydney.",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec7lunch.html"
         }
       ],
       "hours_summary": "Mon-Wed 11:00 AM - 11:00 PM · Thu-Sat 11:00 AM - 11:30 PM · Sun 11:00 AM - 10:00 PM",
@@ -1536,7 +1552,7 @@
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "hot_30d": true,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -1553,6 +1569,14 @@
           "rating": 5,
           "snippet": "Right beside ICC Sydney on Darling Dr; opens 8am for specialty coffee, matcha, and brunch (note the 2-hour seating limit).",
           "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "Featured as the Dec 8 breakfast stop on @brianluidog's NeurIPS Sydney 7-day itinerary (60 Darling Drive, Haymarket).",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec8breakfast.html"
         }
       ],
       "hours_summary": "Sun-Wed 8:00 AM - 4:00 PM · Thu-Sat 8:00 AM - 10:00 PM",
@@ -9289,6 +9313,112 @@
           ]
         ]
       }
+    },
+    "gold-class-daruma": {
+      "instagram_handle": "goldclassdaruma",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "youtube_videos": [
+        {
+          "videoId": "Pa88uy2ZNss",
+          "title": "Best value Lobster Omakase in Sydney - Gold Class Daruma",
+          "author": "anniesbucketlist",
+          "url": "https://www.youtube.com/watch?v=Pa88uy2ZNss",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/Pa88uy2ZNss",
+          "thumbnailUrl": "https://i.ytimg.com/vi/Pa88uy2ZNss/hqdefault.jpg"
+        },
+        {
+          "videoId": "juR0xzV840o",
+          "title": "Gold Class Daruma is one of the best value omakase you can get in Sydney if you want fine dining",
+          "author": "anniesbucketlist",
+          "url": "https://www.youtube.com/watch?v=juR0xzV840o",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/juR0xzV840o",
+          "thumbnailUrl": "https://i.ytimg.com/vi/juR0xzV840o/hqdefault.jpg"
+        }
+      ],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Dec 7 dinner at the 500-year-old Japanese cedar sushi counter inside The Grace Hotel: Chef's sushi omakase course ($160 pp) with welcome sake, appetiser box, chawanmushi, 12 pieces of premium sushi, matcha ice cream, and Japanese melon.",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec7dinner.html"
+        }
+      ],
+      "hours_summary": "Mon-Fri 12:00 PM - 2:30 PM · Mon-Sat 5:30 PM - 9:00 PM · Sun Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "2": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "3": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "4": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "5": [
+          [
+            12,
+            14.5
+          ],
+          [
+            17.5,
+            21
+          ]
+        ],
+        "6": [
+          [
+            17.5,
+            21
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "6:00 PM - 8:30 PM (Omakase counter sittings book out ahead)",
+      "quiet_window": "Mon-Fri 12:00 PM lunch sitting",
+      "dietary_tags": [
+        "gluten_free"
+      ],
+      "booking_mode": "external",
+      "booking_provider": "TableCheck",
+      "booking_url": "https://www.tablecheck.com/en/shops/goldclassdaruma/reserve"
     }
   },
   "real_neurips_events": [

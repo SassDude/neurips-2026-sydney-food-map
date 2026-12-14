@@ -85,14 +85,14 @@
         "name": "Sydney Fish Market",
         "tier": "top10",
         "rank": 2,
-        "citations": 7,
+        "citations": 8,
         "category": "Casual & Seafood",
         "neighborhood": "Pyrmont / Blackwattle Bay",
         "address": "1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037",
         "dist_km_from_icc": 0.84,
         "walk_min_from_icc": 16,
         "transit_label": "10m L1 / 16m walk",
-        "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters. Also recommended by @lillian_ma_ & @Zijian200021 for scampi, Australian rock lobster, sea urchin (uni), and oysters.",
+        "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters. Also recommended by @lillian_ma_ & @Zijian200021 for scampi, Australian rock lobster, sea urchin (uni), and oysters. @brianluidog's itinerary adds Pacific oysters (GetFish), Tasmanian sea urchin (Musumeci), sashimi platter (Peter's), Cow & the Moon gelato inside the market, and Get Sashimi's $25 toasted-brioche lobster roll.",
         "cited_by": [
           "@cminehan",
           "@poetential",
@@ -100,7 +100,8 @@
           "@Zijian200021",
           "@ananyaaiml",
           "@lillian_ma_",
-          "@blackbirdvc"
+          "@blackbirdvc",
+          "@brianluidog"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Sydney%20Fish%20Market%2C%201%20Bridge%20Rd%2C%20Glebe%20%2F%20Blackwattle%20Bay%20NSW%202037&query_place_id=ChIJqy_-dTGuEmsRtBGe8eEFI8E",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sydney%20Fish%20Market%2C%201%20Bridge%20Rd%2C%20Glebe%20%2F%20Blackwattle%20Bay%20NSW%202037&destination_place_id=ChIJqy_-dTGuEmsRtBGe8eEFI8E&travelmode=walking",
@@ -158,7 +159,7 @@
         "name": "Edition Roasters",
         "tier": "top10",
         "rank": 4,
-        "citations": 5,
+        "citations": 6,
         "category": "Coffee & Cafes",
         "neighborhood": "Haymarket / Darling Square",
         "address": "60 Darling Dr, Haymarket NSW 2000",
@@ -171,7 +172,8 @@
           "@PrinceofCross",
           "@lillian_ma_",
           "@matthewcanham",
-          "@richysaltpacket"
+          "@richysaltpacket",
+          "@brianluidog"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Edition%20Roasters%2C%2060%20Darling%20Dr%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJeRjRtmvEmsRvku-OhXBVAI",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Edition%20Roasters%2C%2060%20Darling%20Dr%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJeRjRtmvEmsRvku-OhXBVAI&travelmode=walking",
@@ -263,19 +265,20 @@
         "name": "Ho Jiak Haymarket",
         "tier": "top10",
         "rank": 7,
-        "citations": 4,
+        "citations": 5,
         "category": "Asian & Chinatown",
         "neighborhood": "Haymarket",
         "address": "92 Hay St, Haymarket NSW 2000",
         "dist_km_from_icc": 0.59,
         "walk_min_from_icc": 12,
         "transit_label": "12m walk from ICC",
-        "tips": "92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+.",
+        "tips": "92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+. @brianluidog's 7-day itinerary pick for the $26 lunch special (char koay teow + iced teh tarik).",
         "cited_by": [
           "@justiinqin",
           "@odyzhou",
           "@xingsthatmatter",
-          "@blackbirdvc"
+          "@blackbirdvc",
+          "@brianluidog"
         ],
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Ho%20Jiak%20Haymarket%2C%2092%20Hay%20St%2C%20Haymarket%20NSW%202000&query_place_id=ChIJKWuQkCSuEmsRHNk3-wIWksY",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Ho%20Jiak%20Haymarket%2C%2092%20Hay%20St%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJKWuQkCSuEmsRHNk3-wIWksY&travelmode=walking",
@@ -3000,6 +3003,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Common%20Supply%2C%20Shop%20105%2C%20161%20Clarence%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJ8VpRcACvEmsRb0LTGlsKhlQ",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Common%20Supply%2C%20Shop%20105%2C%20161%20Clarence%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJ8VpRcACvEmsRb0LTGlsKhlQ&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.869620,151.205420&q=Common%20Supply"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.205835,
+          -33.868861
+        ]
+      },
+      "properties": {
+        "id": "gold-class-daruma",
+        "city": "sydney",
+        "name": "Gold Class Daruma",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Asian & Chinatown",
+        "neighborhood": "CBD",
+        "address": "Level 1, The Grace Hotel, 77 York St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.9,
+        "walk_min_from_icc": 13,
+        "transit_label": "13m walk",
+        "tips": "Traditional sushi omakase counter made from a single slab of 500-year-old Japanese cedar on Level 1 of The Grace Hotel (13m walk from ICC Sydney). Must-order (@brianluidog's 7-day itinerary): Chef's sushi omakase course ($160 pp) with complimentary welcome sake, layered appetiser box, chawanmushi, 12 pieces of seasonal sushi, matcha ice cream, and Japanese melon.",
+        "cited_by": [
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Gold%20Class%20Daruma%2C%20Level%201%2C%20The%20Grace%20Hotel%2C%2077%20York%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJNcAGQT-uEmsRDPaaukc2Pko",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Gold%20Class%20Daruma%2C%20Level%201%2C%20The%20Grace%20Hotel%2C%2077%20York%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJNcAGQT-uEmsRDPaaukc2Pko&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.868861,151.205835&q=Gold%20Class%20Daruma"
       }
     },
     {
