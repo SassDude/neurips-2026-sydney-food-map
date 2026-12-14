@@ -1,7 +1,7 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-07T21:18:30Z",
-  "last_synced_label": "Dec 8, 2026",
+  "last_synced_utc": "2026-12-14T23:43:36Z",
+  "last_synced_label": "Dec 15, 2026",
   "thread_count": 57,
   "seen_tweet_ids": [
     "2123216545069563973",
@@ -287,7 +287,7 @@
       "name": "Sydney Fish Market",
       "rank": 2,
       "tier": "top10",
-      "citations": 7,
+      "citations": 8,
       "category": "Casual & Seafood",
       "neighborhood": "Pyrmont / Blackwattle Bay",
       "address": "1 Bridge Rd, Glebe / Blackwattle Bay NSW 2037",
@@ -296,7 +296,7 @@
       "dist_km": 0.84,
       "walk_min": 16,
       "transit_label": "10m L1 / 16m walk",
-      "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters. Also recommended by @lillian_ma_ & @Zijian200021 for scampi, Australian rock lobster, sea urchin (uni), and oysters.",
+      "tips": "Newly rebuilt waterfront market at Blackwattle Bay (Pyrmont), close to ICC Sydney. Go hungry and order fresh Sydney rock oysters. Also recommended by @lillian_ma_ & @Zijian200021 for scampi, Australian rock lobster, sea urchin (uni), and oysters. @brianluidog's itinerary adds Pacific oysters (GetFish), Tasmanian sea urchin (Musumeci), sashimi platter (Peter's), Cow & the Moon gelato inside the market, and Get Sashimi's $25 toasted-brioche lobster roll.",
       "handles": [
         {
           "handle": "@cminehan",
@@ -325,6 +325,10 @@
         {
           "handle": "@blackbirdvc",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
+        },
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
         }
       ],
       "urls": {
@@ -392,6 +396,11 @@
           "handle": "@blackbirdvc",
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
+        },
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
         }
       ],
       "google_rating": 4.2,
@@ -531,7 +540,7 @@
       "name": "Edition Roasters",
       "rank": 4,
       "tier": "top10",
-      "citations": 5,
+      "citations": 6,
       "category": "Coffee & Cafes",
       "neighborhood": "Haymarket / Darling Square",
       "address": "60 Darling Dr, Haymarket NSW 2000",
@@ -561,6 +570,10 @@
         {
           "handle": "@richysaltpacket",
           "url": "https://x.com/richysaltpacket/status/2129401212340732241"
+        },
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
         }
       ],
       "urls": {
@@ -613,6 +626,11 @@
           "handle": "@richysaltpacket",
           "platform": "x",
           "url": "https://x.com/richysaltpacket/status/2129401212340732241"
+        },
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
         }
       ],
       "google_rating": 4.3,
@@ -835,7 +853,7 @@
       "name": "Ho Jiak Haymarket",
       "rank": 7,
       "tier": "top10",
-      "citations": 4,
+      "citations": 5,
       "category": "Asian & Chinatown",
       "neighborhood": "Haymarket",
       "address": "92 Hay St, Haymarket NSW 2000",
@@ -844,7 +862,7 @@
       "dist_km": 0.59,
       "walk_min": 12,
       "transit_label": "12m walk from ICC",
-      "tips": "92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+.",
+      "tips": "92 Hay Street, Haymarket: short walk from ICC Sydney. Beloved Malaysian/Penang street food; reserve ahead for groups of 3+. @brianluidog's 7-day itinerary pick for the $26 lunch special (char koay teow + iced teh tarik).",
       "handles": [
         {
           "handle": "@justiinqin",
@@ -861,6 +879,10 @@
         {
           "handle": "@blackbirdvc",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
+        },
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
         }
       ],
       "urls": {
@@ -914,6 +936,11 @@
           "handle": "@blackbirdvc",
           "platform": "x",
           "url": "https://x.com/blackbirdvc/status/2125857933292662878"
+        },
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
         }
       ],
       "google_rating": 4.5,
@@ -6143,6 +6170,78 @@
       ],
       "city": "sydney",
       "google_place_id": "ChIJ8VpRcACvEmsRb0LTGlsKhlQ"
+    },
+    {
+      "id": "gold-class-daruma",
+      "canonical_name": "Gold Class Daruma",
+      "name": "Gold Class Daruma",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "business_status": "OPERATIONAL",
+      "category": "Asian & Chinatown",
+      "cuisine": "Japanese",
+      "neighborhood": "CBD",
+      "address": "Level 1, The Grace Hotel, 77 York St, Sydney NSW 2000",
+      "lat": -33.868861,
+      "lng": 151.205835,
+      "dist_km": 0.9,
+      "walk_min": 13,
+      "transit_label": "13m walk",
+      "tips": "Traditional sushi omakase counter made from a single slab of 500-year-old Japanese cedar on Level 1 of The Grace Hotel (13m walk from ICC Sydney). Must-order (@brianluidog's 7-day itinerary): Chef's sushi omakase course ($160 pp) with complimentary welcome sake, layered appetiser box, chawanmushi, 12 pieces of seasonal sushi, matcha ice cream, and Japanese melon.",
+      "price": "$$$$",
+      "instagram_handle": "goldclassdaruma",
+      "handles": [
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Gold Class Daruma",
+        "Gold Class Daruma Sydney",
+        "Daruma Grace Hotel"
+      ],
+      "google_rating": null,
+      "google_reviews": 0,
+      "google_reviews_label": "",
+      "sentiment_score": 90,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "500-year-old Japanese cedar sushi omakase counter",
+        "seasonal 12-piece chef's sushi course with chawanmushi & welcome sake",
+        "13-minute walk from ICC Sydney inside The Grace Hotel"
+      ],
+      "watch_out": "Closed Sundays; 5% Saturday surcharge and 15% public holiday surcharge; book omakase counter seats ahead via TableCheck.",
+      "recent_review_summary": "Intimate CBD omakase and Japanese counter inside The Grace Hotel praised for seasonal sushi courses, chawanmushi, and value omakase sets.",
+      "dietary_tags": [
+        "gluten_free"
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Gold%20Class%20Daruma%2C%20Level%201%2C%20The%20Grace%20Hotel%2C%2077%20York%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJNcAGQT-uEmsRDPaaukc2Pko",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Gold%20Class%20Daruma%2C%20Level%201%2C%20The%20Grace%20Hotel%2C%2077%20York%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJNcAGQT-uEmsRDPaaukc2Pko",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Gold%20Class%20Daruma%2C%20Level%201%2C%20The%20Grace%20Hotel%2C%2077%20York%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJNcAGQT-uEmsRDPaaukc2Pko&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Gold%20Class%20Daruma%2C%20Level%201%2C%20The%20Grace%20Hotel%2C%2077%20York%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJNcAGQT-uEmsRDPaaukc2Pko&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.868861,151.205835&q=Gold%20Class%20Daruma",
+        "tiktok_search": "https://www.tiktok.com/search?q=Gold%20Class%20Daruma%20Sydney"
+      },
+      "city": "sydney",
+      "google_place_id": "ChIJNcAGQT-uEmsRDPaaukc2Pko",
+      "booking_mode": "external",
+      "booking_provider": "TableCheck",
+      "booking_url": "https://www.tablecheck.com/en/shops/goldclassdaruma/reserve"
     },
     {
       "id": "gyokuu-fish-market",
