@@ -2,7 +2,7 @@
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>NeurIPS 2026 Sydney Food Guide (57 X Threads)</name>
-    <description>All 261 physical Sydney food spots + 14 food precincts + ICC Sydney HQ sourced from 57 audited NeurIPS 2026 X threads (synced Dec 8, 2026).</description>
+    <description>All 262 physical Sydney food spots + 14 food precincts + ICC Sydney HQ sourced from 57 audited NeurIPS 2026 X threads (synced Dec 16, 2026).</description>
     <Style id="style_hq">
       <IconStyle>
         <color>ff1f1a17</color>
@@ -1633,6 +1633,14 @@
         <styleUrl>#style_pubs___wine_bars</styleUrl>
         <Point>
           <coordinates>151.205053,-33.870269,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Sora Rooftop Bar</name>
+        <description><![CDATA[<b>Pubs &amp; Wine Bars · CBD</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Level 9, 285 Clarence St, Sydney NSW 2000<br/><b>From ICC Sydney:</b> 9m walk (0.61 km)<br/><br/>Two-level rooftop cocktail terrace and Sky Lounge atop heritage-listed Nelson House on Clarence St (9m walk from ICC Sydney). Featured in @brianluidog&#x27;s NeurIPS 7-day itinerary (Dec 8 Dinner VC mixer) for wagyu tartare and dark-marble speakeasy vibes; serves signature cocktails, Sydney rock oysters, karaage chicken, and Saturday bottomless brunch.<br/><br/><b>Cited by:</b> @brianluidog<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&amp;destination_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&amp;query_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_pubs___wine_bars</styleUrl>
+        <Point>
+          <coordinates>151.205453,-33.872503,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>

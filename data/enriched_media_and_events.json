@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-07",
+  "last_updated": "2026-12-16",
   "venues": {
     "single-o": {
       "instagram_handle": "single_o",
@@ -9289,6 +9289,94 @@
           ]
         ]
       }
+    },
+    "sora-rooftop-bar": {
+      "instagram_handle": "sorasydney_",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "youtube_videos": [
+        {
+          "videoId": "2TOOJiV_scM",
+          "title": "The secret to the perfect night out in Sydney 🤫 #SoraSydney #SydneyNightlife #RooftopSydney",
+          "author": "Janine Jakob",
+          "url": "https://www.youtube.com/shorts/2TOOJiV_scM",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/2TOOJiV_scM",
+          "thumbnailUrl": "https://i.ytimg.com/vi/2TOOJiV_scM/hqdefault.jpg",
+          "isShort": true
+        },
+        {
+          "videoId": "MfOQ8nw9Hys",
+          "title": "Sora Rooftop & Skybar Sydney opening 💥 #sydneynightlife #rooftopdining",
+          "author": "Mikey Travels",
+          "url": "https://www.youtube.com/shorts/MfOQ8nw9Hys",
+          "embedUrl": "https://www.youtube-nocookie.com/embed/MfOQ8nw9Hys",
+          "thumbnailUrl": "https://i.ytimg.com/vi/MfOQ8nw9Hys/hqdefault.jpg",
+          "isShort": true
+        }
+      ],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Dec 8 dinner VC mixer stop on Level 9 of 285 Clarence St: dark marble panels, warm cocktail-lounge lighting, rooftop balcony, and wagyu tartare canapes.",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec8dinner.html"
+        }
+      ],
+      "hours_summary": "Tue-Thu 4:00 PM - 11:00 PM · Fri-Sat 12:00 PM - 2:00 AM · Sun-Mon Closed",
+      "hours_schedule": {
+        "0": [],
+        "1": [],
+        "2": [
+          [
+            16,
+            23
+          ]
+        ],
+        "3": [
+          [
+            16,
+            23
+          ]
+        ],
+        "4": [
+          [
+            16,
+            23
+          ]
+        ],
+        "5": [
+          [
+            12,
+            26
+          ]
+        ],
+        "6": [
+          [
+            12,
+            26
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "Fri-Sat 6:00 PM - 11:00 PM (Live DJ sets & sunset cocktails)",
+      "quiet_window": "Tue-Thu 4:00 PM - 5:30 PM opening window",
+      "dietary_tags": [
+        "gluten_free",
+        "vegetarian",
+        "groups_6_plus"
+      ],
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/soransw/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "soransw",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/soransw/reservations/create/search"
     }
   },
   "real_neurips_events": [

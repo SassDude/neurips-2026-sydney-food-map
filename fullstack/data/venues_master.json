@@ -1,7 +1,7 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-07T21:18:30Z",
-  "last_synced_label": "Dec 8, 2026",
+  "last_synced_utc": "2026-12-15T23:40:00Z",
+  "last_synced_label": "Dec 16, 2026",
   "thread_count": 57,
   "seen_tweet_ids": [
     "2123216545069563973",
@@ -5271,6 +5271,84 @@
       "booking_embed_type": "nowbookit",
       "booking_embed_id": "7122755d-172d-4148-9275-86f60ac6b902:7331",
       "booking_embed_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&venueid=7331&theme=light&accent=hex,141b17"
+    },
+    {
+      "id": "sora-rooftop-bar",
+      "canonical_name": "Sora Rooftop Bar",
+      "name": "Sora Rooftop Bar",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "business_status": "OPERATIONAL",
+      "category": "Pubs & Wine Bars",
+      "cuisine": "Pubs & Wine Bars",
+      "neighborhood": "CBD",
+      "address": "Level 9, 285 Clarence St, Sydney NSW 2000",
+      "lat": -33.872503,
+      "lng": 151.205453,
+      "dist_km": 0.61,
+      "walk_min": 9,
+      "transit_label": "9m walk",
+      "tips": "Two-level rooftop cocktail terrace and Sky Lounge atop heritage-listed Nelson House on Clarence St (9m walk from ICC Sydney). Featured in @brianluidog's NeurIPS 7-day itinerary (Dec 8 Dinner VC mixer) for wagyu tartare and dark-marble speakeasy vibes; serves signature cocktails, Sydney rock oysters, karaage chicken, and Saturday bottomless brunch.",
+      "price": "$$$",
+      "instagram_handle": "sorasydney_",
+      "handles": [
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Sora Rooftop Bar",
+        "SORA Rooftop & Sky Lounge",
+        "Sora Rooftop",
+        "Sora Sydney"
+      ],
+      "google_rating": 4.2,
+      "google_reviews": 42,
+      "google_reviews_label": "42",
+      "sentiment_score": 84,
+      "sentiment_label": "Well Liked",
+      "pros": [
+        "two-level rooftop cocktail terrace and upstairs Sky Lounge overlooking Sydney CBD",
+        "signature cocktails alongside oysters, beef tartare, and Japanese-accented share plates",
+        "9-minute walk from ICC Sydney with online SevenRooms reservations"
+      ],
+      "watch_out": "Closed Sundays and Mondays (private hire only); outdoor rooftop terrace is weather-dependent and can be breezy, so book ahead via SevenRooms.",
+      "recent_review_summary": "Stylish two-level CBD rooftop bar atop Nelson House praised for skyline views, attentive service, signature cocktails, and elevated share plates.",
+      "dietary_tags": [
+        "gluten_free",
+        "vegetarian",
+        "groups_6_plus"
+      ],
+      "city": "sydney",
+      "google_place_id": "ChIJIZl-CeivEmsR8QKYWFwFa0w",
+      "booking_mode": "embedded",
+      "booking_provider": "SevenRooms",
+      "booking_url": "https://www.sevenrooms.com/explore/soransw/reservations/create/search",
+      "booking_embed_type": "sevenrooms",
+      "booking_embed_id": "soransw",
+      "booking_embed_url": "https://www.sevenrooms.com/explore/soransw/reservations/create/search",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.872503,151.205453&q=Sora%20Rooftop%20Bar",
+        "tiktok_search": "https://www.tiktok.com/search?q=Sora%20Rooftop%20Bar%20Sydney"
+      }
     },
     {
       "id": "don-don",
