@@ -1834,6 +1834,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.88682,
     "lng": 151.21398
   },
+  "sora-rooftop-bar": {
+    "city": "sydney",
+    "name": "Sora Rooftop Bar",
+    "neighborhood": "CBD",
+    "lat": -33.872503,
+    "lng": 151.205453
+  },
   "soi-38": {
     "city": "melbourne",
     "name": "Soi 38",

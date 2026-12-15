@@ -2511,6 +2511,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.205453,
+          -33.872503
+        ]
+      },
+      "properties": {
+        "id": "sora-rooftop-bar",
+        "city": "sydney",
+        "name": "Sora Rooftop Bar",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Pubs & Wine Bars",
+        "neighborhood": "CBD",
+        "address": "Level 9, 285 Clarence St, Sydney NSW 2000",
+        "dist_km_from_icc": 0.61,
+        "walk_min_from_icc": 9,
+        "transit_label": "9m walk",
+        "tips": "Two-level rooftop cocktail terrace and Sky Lounge atop heritage-listed Nelson House on Clarence St (9m walk from ICC Sydney). Featured in @brianluidog's NeurIPS 7-day itinerary (Dec 8 Dinner VC mixer) for wagyu tartare and dark-marble speakeasy vibes; serves signature cocktails, Sydney rock oysters, karaage chicken, and Saturday bottomless brunch.",
+        "cited_by": [
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&query_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sora%20Rooftop%20Bar%2C%20Level%209%2C%20285%20Clarence%20St%2C%20Sydney%20NSW%202000&destination_place_id=ChIJIZl-CeivEmsR8QKYWFwFa0w&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.872503,151.205453&q=Sora%20Rooftop%20Bar"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.206293,
           -33.876667
         ]
