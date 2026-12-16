@@ -1834,6 +1834,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.88682,
     "lng": 151.21398
   },
+  "headlands-coffee": {
+    "city": "sydney",
+    "name": "Headlands Coffee",
+    "neighborhood": "Summer Hill",
+    "lat": -33.893857,
+    "lng": 151.142805
+  },
   "soi-38": {
     "city": "melbourne",
     "name": "Soi 38",

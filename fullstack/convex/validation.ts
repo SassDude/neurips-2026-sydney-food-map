@@ -283,7 +283,8 @@ export const CLAIMABLE_VENUE_IDS = new Set<string>([
   "tamarama-beach",
   "the-tea-cosy",
   "wattamolla-beach-rnp",
-  "wylies-baths"
+  "wylies-baths",
+  "headlands-coffee"
 ]);
 
 export const ALLOWED_EXPANSION_CITIES = [

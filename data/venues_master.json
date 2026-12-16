@@ -1,7 +1,7 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-07T21:18:30Z",
-  "last_synced_label": "Dec 8, 2026",
+  "last_synced_utc": "2026-12-16T23:42:00Z",
+  "last_synced_label": "Dec 17, 2026",
   "thread_count": 57,
   "seen_tweet_ids": [
     "2123216545069563973",
@@ -1218,6 +1218,103 @@
       "google_place_id": "ChIJN52xUOyvEmsRs3KAeEx_g9I"
     },
     {
+      "id": "marrickville-pork-roll-darling-sq",
+      "canonical_name": "Marrickville Pork Roll",
+      "name": "Marrickville Pork Roll (Darling Sq)",
+      "rank": null,
+      "tier": "multi",
+      "citations": 4,
+      "category": "Casual & Seafood",
+      "neighborhood": "Darling Square / Haymarket",
+      "address": "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+      "lat": -33.878352,
+      "lng": 151.201477,
+      "dist_km": 0.39,
+      "walk_min": 6,
+      "transit_label": "6m walk from ICC",
+      "tips": "Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch. @brianluidog's 7-day itinerary pick (Dec 9 Afternoon) for the $10 traditional pork roll with extra pate and fresh chilli.",
+      "handles": [
+        {
+          "handle": "@poetential",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@tfburns",
+          "url": "https://x.com/tfburns/status/2128988820423000262"
+        },
+        {
+          "handle": "@lillian_ma_",
+          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+        },
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ&travelmode=walking",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.878352,151.201477&q=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29",
+        "tiktok_search": "https://www.tiktok.com/search?q=Marrickville%20Pork%20Roll%20Darling%20Square%20Sydney",
+        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Marrickville%20Pork%20Roll%20%28Darling%20Sq%29%22%20Sydney",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ"
+      },
+      "match_terms": [
+        "Marrickville Pork Roll",
+        "Marrickville Pork Roll (Darling Sq)",
+        "Marrickville Pork Roll, Darling Square"
+      ],
+      "cuisine": "Vietnamese",
+      "tiktok_buzz": "Sydney's quintessential $11 crackling pork banh mi taste-test staple.",
+      "sources": [
+        "x",
+        "tiktok"
+      ],
+      "creators": [
+        {
+          "handle": "@poetential",
+          "platform": "x",
+          "url": "https://x.com/poetential/status/2126807290456191299"
+        },
+        {
+          "handle": "@tfburns",
+          "platform": "x",
+          "url": "https://x.com/tfburns/status/2128988820423000262"
+        },
+        {
+          "handle": "@sydneyfoodboy",
+          "platform": "tiktok",
+          "url": ""
+        },
+        {
+          "handle": "@lillian_ma_",
+          "platform": "x",
+          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
+        },
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "google_rating": 4.4,
+      "google_reviews": 730,
+      "google_reviews_label": "730+",
+      "sentiment_score": 89,
+      "sentiment_label": "Strongly Praised",
+      "pros": [
+        "ultra-crisp fresh tiger bread baguettes",
+        "generous crackling pork belly and house pate",
+        "unbeatable fast lunch value next to ICC"
+      ],
+      "watch_out": "Lunchtime lines form quickly and purists still favor the original Marrickville flagship, though queues move fast",
+      "recent_review_summary": "Patrons consistently praise the crusty bread, rich pate, generous crackling pork fillings, and rapid queue turnaround for an affordable CBD banh mi.",
+      "price": "$",
+      "city": "sydney",
+      "google_place_id": "ChIJJaaNZW2vEmsRkr5f5mOgNjQ"
+    },
+    {
       "id": "yo-chi",
       "canonical_name": "Yo-Chi",
       "name": "Yo-Chi",
@@ -1368,94 +1465,6 @@
       ],
       "city": "sydney",
       "google_place_id": "ChIJs4Lblh6uEmsRlGsK1tv6qY8"
-    },
-    {
-      "id": "marrickville-pork-roll-darling-sq",
-      "canonical_name": "Marrickville Pork Roll",
-      "name": "Marrickville Pork Roll (Darling Sq)",
-      "rank": null,
-      "tier": "multi",
-      "citations": 3,
-      "category": "Casual & Seafood",
-      "neighborhood": "Darling Square / Haymarket",
-      "address": "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
-      "lat": -33.878352,
-      "lng": 151.201477,
-      "dist_km": 0.39,
-      "walk_min": 6,
-      "transit_label": "6m walk from ICC",
-      "tips": "Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch.",
-      "handles": [
-        {
-          "handle": "@poetential",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        },
-        {
-          "handle": "@tfburns",
-          "url": "https://x.com/tfburns/status/2128988820423000262"
-        },
-        {
-          "handle": "@lillian_ma_",
-          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
-        }
-      ],
-      "urls": {
-        "google_maps": "https://www.google.com/maps/search/?api=1&query=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ",
-        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ&travelmode=walking",
-        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ&travelmode=walking",
-        "apple_maps": "https://maps.apple.com/?daddr=-33.878352,151.201477&q=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29",
-        "tiktok_search": "https://www.tiktok.com/search?q=Marrickville%20Pork%20Roll%20Darling%20Square%20Sydney",
-        "instagram_search": "https://www.google.com/search?q=site%3Ainstagram.com%20%22Marrickville%20Pork%20Roll%20%28Darling%20Sq%29%22%20Sydney",
-        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ"
-      },
-      "match_terms": [
-        "Marrickville Pork Roll",
-        "Marrickville Pork Roll (Darling Sq)",
-        "Marrickville Pork Roll, Darling Square"
-      ],
-      "cuisine": "Vietnamese",
-      "tiktok_buzz": "Sydney's quintessential $11 crackling pork banh mi taste-test staple.",
-      "sources": [
-        "x",
-        "tiktok"
-      ],
-      "creators": [
-        {
-          "handle": "@poetential",
-          "platform": "x",
-          "url": "https://x.com/poetential/status/2126807290456191299"
-        },
-        {
-          "handle": "@tfburns",
-          "platform": "x",
-          "url": "https://x.com/tfburns/status/2128988820423000262"
-        },
-        {
-          "handle": "@sydneyfoodboy",
-          "platform": "tiktok",
-          "url": ""
-        },
-        {
-          "handle": "@lillian_ma_",
-          "platform": "x",
-          "url": "https://x.com/lillian_ma_/status/2127493573486788797"
-        }
-      ],
-      "google_rating": 4.4,
-      "google_reviews": 730,
-      "google_reviews_label": "730+",
-      "sentiment_score": 89,
-      "sentiment_label": "Strongly Praised",
-      "pros": [
-        "ultra-crisp fresh tiger bread baguettes",
-        "generous crackling pork belly and house pate",
-        "unbeatable fast lunch value next to ICC"
-      ],
-      "watch_out": "Lunchtime lines form quickly and purists still favor the original Marrickville flagship, though queues move fast",
-      "recent_review_summary": "Patrons consistently praise the crusty bread, rich pate, generous crackling pork fillings, and rapid queue turnaround for an affordable CBD banh mi.",
-      "price": "$",
-      "city": "sydney",
-      "google_place_id": "ChIJJaaNZW2vEmsRkr5f5mOgNjQ"
     },
     {
       "id": "bornga",
@@ -12309,6 +12318,76 @@
       },
       "city": "sydney",
       "google_place_id": "ChIJQc6rwq6xEmsRiLraV-Zb3As"
+    },
+    {
+      "id": "headlands-coffee",
+      "canonical_name": "Headlands Coffee",
+      "name": "Headlands Coffee",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "business_status": "OPERATIONAL",
+      "category": "Coffee & Cafes",
+      "cuisine": "Coffee & Brunch",
+      "neighborhood": "Summer Hill",
+      "address": "G03/18 Flour Mill Way, Summer Hill NSW 2130",
+      "lat": -33.893857,
+      "lng": 151.142805,
+      "dist_km": 5.65,
+      "walk_min": 85,
+      "transit_label": "22m L1 light rail",
+      "tips": "Specialty coffee micro-roastery and cafe in the historic Flour Mill precinct right beside Lewisham West L1 light rail stop (8 stops from ICC Sydney). Featured in @brianluidog's NeurIPS 7-day itinerary (Dec 9 Coffee) for the $18 four-course Coffee Omakase (espresso, two seasonal milk coffees, and tea); also known for single-origin filter brews and morning croissants.",
+      "price": "$$",
+      "instagram_handle": "headlandscoffee",
+      "handles": [
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Headlands Coffee",
+        "Headlands Coffee Summer Hill",
+        "Headlands Flour Mill"
+      ],
+      "google_rating": 4.5,
+      "google_reviews": 192,
+      "google_reviews_label": "192",
+      "sentiment_score": 90,
+      "sentiment_label": "Highly Rated",
+      "pros": [
+        "on-site specialty micro-roastery founded by an Australian roasting champion",
+        "$18 four-course Coffee Omakase tasting flight alongside single-origin pour-overs",
+        "steps from Lewisham West L1 light rail stop in the historic Summer Hill Flour Mill precinct"
+      ],
+      "watch_out": "Closes at 2:00 PM daily and popular morning croissants sell out early; ~22 minutes via L1 light rail from ICC Sydney.",
+      "recent_review_summary": "Inner West specialty roastery at Summer Hill's Flour Mill praised for single-origin filter brews, the curated Coffee Omakase flight, friendly baristas, and sunny precinct seating.",
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ],
+      "city": "sydney",
+      "google_place_id": "ChIJ0e5-toSxEmsRkS066-AzEMM",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Headlands%20Coffee%2C%20G03%2F18%20Flour%20Mill%20Way%2C%20Summer%20Hill%20NSW%202130&query_place_id=ChIJ0e5-toSxEmsRkS066-AzEMM",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Headlands%20Coffee%2C%20G03%2F18%20Flour%20Mill%20Way%2C%20Summer%20Hill%20NSW%202130&query_place_id=ChIJ0e5-toSxEmsRkS066-AzEMM",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Headlands%20Coffee%2C%20G03%2F18%20Flour%20Mill%20Way%2C%20Summer%20Hill%20NSW%202130&destination_place_id=ChIJ0e5-toSxEmsRkS066-AzEMM&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Headlands%20Coffee%2C%20G03%2F18%20Flour%20Mill%20Way%2C%20Summer%20Hill%20NSW%202130&destination_place_id=ChIJ0e5-toSxEmsRkS066-AzEMM&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.893857,151.142805&q=Headlands%20Coffee",
+        "tiktok_search": "https://www.tiktok.com/search?q=Headlands%20Coffee%20Summer%20Hill%20Sydney"
+      }
     },
     {
       "id": "ona-coffee-marrickville",

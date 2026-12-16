@@ -389,6 +389,40 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.201477,
+          -33.878352
+        ]
+      },
+      "properties": {
+        "id": "marrickville-pork-roll-darling-sq",
+        "city": "sydney",
+        "name": "Marrickville Pork Roll (Darling Sq)",
+        "tier": "multi",
+        "rank": null,
+        "citations": 4,
+        "category": "Casual & Seafood",
+        "neighborhood": "Darling Square / Haymarket",
+        "address": "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
+        "dist_km_from_icc": 0.39,
+        "walk_min_from_icc": 6,
+        "transit_label": "6m walk from ICC",
+        "tips": "Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch. @brianluidog's 7-day itinerary pick (Dec 9 Afternoon) for the $10 traditional pork roll with extra pate and fresh chilli.",
+        "cited_by": [
+          "@poetential",
+          "@tfburns",
+          "@lillian_ma_",
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878352,151.201477&q=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.206585,
           -33.8754
         ]
@@ -450,39 +484,6 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Artificer%2C%20547%20Bourke%20St%2C%20Surry%20Hills%20NSW%202010&query_place_id=ChIJs4Lblh6uEmsRlGsK1tv6qY8",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Artificer%2C%20547%20Bourke%20St%2C%20Surry%20Hills%20NSW%202010&destination_place_id=ChIJs4Lblh6uEmsRlGsK1tv6qY8&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.887169,151.215205&q=Artificer"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          151.201477,
-          -33.878352
-        ]
-      },
-      "properties": {
-        "id": "marrickville-pork-roll-darling-sq",
-        "city": "sydney",
-        "name": "Marrickville Pork Roll (Darling Sq)",
-        "tier": "multi",
-        "rank": null,
-        "citations": 3,
-        "category": "Casual & Seafood",
-        "neighborhood": "Darling Square / Haymarket",
-        "address": "16 Steam Mill Ln, Darling Square, Haymarket NSW 2000",
-        "dist_km_from_icc": 0.39,
-        "walk_min_from_icc": 6,
-        "transit_label": "6m walk from ICC",
-        "tips": "Darling Square branch is right next to ICC Sydney: legendary pork banh mi for a fast conference lunch.",
-        "cited_by": [
-          "@poetential",
-          "@tfburns",
-          "@lillian_ma_"
-        ],
-        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&query_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ",
-        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Marrickville%20Pork%20Roll%2C%2016%20Steam%20Mill%20Ln%2C%20Darling%20Square%2C%20Haymarket%20NSW%202000&destination_place_id=ChIJJaaNZW2vEmsRkr5f5mOgNjQ&travelmode=walking",
-        "apple_maps_url": "https://maps.apple.com/?daddr=-33.878352,151.201477&q=Marrickville%20Pork%20Roll%20%28Darling%20Sq%29"
       }
     },
     {
@@ -6658,6 +6659,37 @@
         "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Sonoma%20Bakery%2C%2032%20Birmingham%20St%2C%20Alexandria%20NSW%202015&query_place_id=ChIJQc6rwq6xEmsRiLraV-Zb3As",
         "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Sonoma%20Bakery%2C%2032%20Birmingham%20St%2C%20Alexandria%20NSW%202015&destination_place_id=ChIJQc6rwq6xEmsRiLraV-Zb3As&travelmode=walking",
         "apple_maps_url": "https://maps.apple.com/?daddr=-33.920674,151.195899&q=Sonoma%20Bakery"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          151.142805,
+          -33.893857
+        ]
+      },
+      "properties": {
+        "id": "headlands-coffee",
+        "city": "sydney",
+        "name": "Headlands Coffee",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Coffee & Cafes",
+        "neighborhood": "Summer Hill",
+        "address": "G03/18 Flour Mill Way, Summer Hill NSW 2130",
+        "dist_km_from_icc": 5.65,
+        "walk_min_from_icc": 85,
+        "transit_label": "22m L1 light rail",
+        "tips": "Specialty coffee micro-roastery and cafe in the historic Flour Mill precinct right beside Lewisham West L1 light rail stop (8 stops from ICC Sydney). Featured in @brianluidog's NeurIPS 7-day itinerary (Dec 9 Coffee) for the $18 four-course Coffee Omakase (espresso, two seasonal milk coffees, and tea); also known for single-origin filter brews and morning croissants.",
+        "cited_by": [
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Headlands%20Coffee%2C%20G03%2F18%20Flour%20Mill%20Way%2C%20Summer%20Hill%20NSW%202130&query_place_id=ChIJ0e5-toSxEmsRkS066-AzEMM",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Headlands%20Coffee%2C%20G03%2F18%20Flour%20Mill%20Way%2C%20Summer%20Hill%20NSW%202130&destination_place_id=ChIJ0e5-toSxEmsRkS066-AzEMM&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.893857,151.142805&q=Headlands%20Coffee"
       }
     },
     {
