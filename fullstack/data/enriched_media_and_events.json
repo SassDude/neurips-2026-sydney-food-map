@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-07",
+  "last_updated": "2026-12-17",
   "venues": {
     "single-o": {
       "instagram_handle": "single_o",
@@ -1050,7 +1050,7 @@
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
       "hot_30d": true,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -1067,6 +1067,14 @@
           "rating": 5,
           "snippet": "Darling Square branch is 6 minutes from ICC Sydney for legendary crackling pork banh mi between conference sessions.",
           "dateLabel": "Verified Dec 2026"
+        },
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Dec 9 afternoon lunch pick at Darling Square: $10 traditional pork roll with extra pate and fresh chilli on a crunchy baguette.",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec9afternoon.html"
         }
       ],
       "hours_summary": "Daily 9:00 AM - 4:00 PM (Darling Square kiosk)",
@@ -9289,6 +9297,78 @@
           ]
         ]
       }
+    },
+    "headlands-coffee": {
+      "instagram_handle": "headlandscoffee",
+      "business_status": "OPERATIONAL",
+      "still_open_note": "Open · Verified Dec 2026",
+      "hot_30d": true,
+      "recent_30d_mentions": 1,
+      "tiktok_videos": [],
+      "instagram_reels": [],
+      "youtube_videos": [],
+      "featured_reviews": [
+        {
+          "source": "x",
+          "author": "@brianluidog",
+          "rating": 5,
+          "snippet": "NeurIPS Sydney 7-day itinerary Dec 9 coffee stop right by Lewisham West light rail: $18 four-course Coffee Omakase featuring seasonal single-origin espresso, two milk coffees, and tea.",
+          "dateLabel": "Dec 2026",
+          "url": "https://brianlui.dog/neuripsdec9coffee.html"
+        }
+      ],
+      "hours_summary": "Daily 7:00 AM - 2:00 PM",
+      "hours_schedule": {
+        "0": [
+          [
+            7,
+            14
+          ]
+        ],
+        "1": [
+          [
+            7,
+            14
+          ]
+        ],
+        "2": [
+          [
+            7,
+            14
+          ]
+        ],
+        "3": [
+          [
+            7,
+            14
+          ]
+        ],
+        "4": [
+          [
+            7,
+            14
+          ]
+        ],
+        "5": [
+          [
+            7,
+            14
+          ]
+        ],
+        "6": [
+          [
+            7,
+            14
+          ]
+        ]
+      },
+      "hours_verified": true,
+      "busy_peak": "Sat-Sun 8:30 AM - 11:30 AM (Flour Mill morning crowd & pastry rush)",
+      "quiet_window": "Mon-Fri 10:00 AM - 12:30 PM",
+      "dietary_tags": [
+        "vegetarian",
+        "walk_in"
+      ]
     }
   },
   "real_neurips_events": [
