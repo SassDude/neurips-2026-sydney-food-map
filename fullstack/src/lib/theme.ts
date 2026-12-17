@@ -54,7 +54,7 @@ export function applyThemeToDocument(
   root.dataset.themePref = pref;
   root.style.colorScheme = resolved;
 
-  const targetColor = resolved === "dark" ? "#0C110E" : "#EFF3F0";
+  const targetColor = resolved === "dark" ? "#1D1119" : "#FFDFB9";
   const metas = document.querySelectorAll('meta[name="theme-color"]');
   if (metas.length > 0) {
     metas.forEach((meta) => {

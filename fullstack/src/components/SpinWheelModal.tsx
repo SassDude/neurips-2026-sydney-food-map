@@ -341,7 +341,7 @@ export function SpinWheelModal({
         neighborhood: matchedVenue?.neighborhood,
         cuisine: matchedVenue?.cuisine,
         distKm,
-        color: "#C8286B",
+        color: "#63233D",
         textColor: "#FFFFFF"
       };
 
@@ -409,7 +409,7 @@ export function SpinWheelModal({
               v.lng
             ).toFixed(2)
           ),
-          color: "#C8286B",
+          color: "#63233D",
           textColor: "#FFFFFF"
         });
       }
@@ -421,7 +421,7 @@ export function SpinWheelModal({
         label: cleanWheelLabel(cp.name, 60),
         neighborhood: cp.neighborhood,
         addedBy: list.authorHandle,
-        color: "#C8286B",
+        color: "#63233D",
         textColor: "#FFFFFF"
       });
     }
@@ -645,7 +645,7 @@ export function SpinWheelModal({
                 }}
                 className={`btn-press rounded-full px-3 py-1 text-xs font-bold ${
                   mode === "nearby"
-                    ? "bg-ink text-white dark:text-[#0D1310]"
+                    ? "bg-ink text-white dark:text-[#28121E]"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -715,7 +715,7 @@ export function SpinWheelModal({
                 <svg width="28" height="32" viewBox="0 0 28 32" fill="none">
                   <path
                     d="M14 31L3 9C1.8 6.5 3.6 3.5 6.4 3.5H21.6C24.4 3.5 26.2 6.5 25 9L14 31Z"
-                    fill="#C8286B"
+                    fill="#63233D"
                     stroke="#FFFFFF"
                     strokeWidth="2.5"
                   />
@@ -748,8 +748,8 @@ export function SpinWheelModal({
                     cx="180"
                     cy="180"
                     r="168"
-                    fill="#141B17"
-                    stroke="#A3B5AA"
+                    fill="#391B2A"
+                    stroke="#C69F94"
                     strokeWidth="2"
                   />
 
@@ -812,7 +812,7 @@ export function SpinWheelModal({
                     cy="180"
                     r="34"
                     fill="#FFFFFF"
-                    stroke="#141B17"
+                    stroke="#391B2A"
                     strokeWidth="4"
                   />
                 </svg>
@@ -915,7 +915,7 @@ export function SpinWheelModal({
                           onClose();
                           onOpenVenue(winnerVenue);
                         }}
-                        className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white dark:text-[#0D1310]"
+                        className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white dark:text-[#28121E]"
                       >
                         Inspect Spot
                       </button>
@@ -948,7 +948,7 @@ export function SpinWheelModal({
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white dark:text-[#0D1310]"
+                      className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white dark:text-[#28121E]"
                     >
                       Search Google Maps ↗
                     </a>
@@ -1015,7 +1015,7 @@ export function SpinWheelModal({
                         }}
                         className={`btn-press rounded-full border px-3 py-1 text-xs font-bold ${
                           active
-                            ? "bg-ink text-white border-ink dark:text-[#0D1310]"
+                            ? "bg-ink text-white border-ink dark:text-[#28121E]"
                             : "bg-subtle text-ink border-line hover:border-ink"
                         }`}
                       >
@@ -1160,7 +1160,7 @@ export function SpinWheelModal({
                       <button
                         type="submit"
                         disabled={!choiceQuery.trim() || spinning}
-                        className="btn-press shrink-0 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-white dark:text-[#0D1310] disabled:opacity-45"
+                        className="btn-press shrink-0 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-white dark:text-[#28121E] disabled:opacity-45"
                       >
                         + Add
                       </button>

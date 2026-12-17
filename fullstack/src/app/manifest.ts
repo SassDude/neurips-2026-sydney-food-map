@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Verified Sydney & Melbourne restaurants, cafes & bars: RestaurantBench scores, live opening hours, TikTok & YouTube video reviews, Tried passport, lists, and First Table & EatClub deals.",
     start_url: "/",
     display: "standalone",
-    background_color: "#EFF3F0",
-    theme_color: "#EFF3F0",
+    background_color: "#FFDFB9",
+    theme_color: "#FFDFB9",
     orientation: "portrait-primary",
     icons: [
       {

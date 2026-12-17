@@ -134,14 +134,14 @@ interface BadgePalette {
 }
 
 const BADGE_PALETTES: BadgePalette[] = [
-  { bg: "#141B17", fg: "#FFFFFF" },
-  { bg: "#FFFFFF", fg: "#141B17", border: "#DDE2E7" },
-  { bg: "#C8286B", fg: "#FFFFFF" },
+  { bg: "#391B2A", fg: "#FFFFFF" },
+  { bg: "#FFFFFF", fg: "#391B2A", border: "#DDE2E7" },
+  { bg: "#63233D", fg: "#FFFFFF" },
   { bg: "#3B2418", fg: "#FFF8F1" },
   { bg: "#157347", fg: "#FFFFFF" },
   { bg: "#1E293B", fg: "#F8FAFC" },
   { bg: "#B45309", fg: "#FFFBEB" },
-  { bg: "#F4F6F8", fg: "#141B17", border: "#DFE4EA" }
+  { bg: "#F4F6F8", fg: "#391B2A", border: "#DFE4EA" }
 ];
 
 const CURATED_MONOGRAM_OVERRIDES: Record<string, { text: string; paletteIdx: number }> = {

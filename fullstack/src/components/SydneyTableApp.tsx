@@ -5991,7 +5991,7 @@ export function SydneyTableApp({
   return (
     <div className="min-h-screen bg-mist text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
       {/* Sticky Frosted Header */}
-      <header className="sticky top-0 z-30 border-b border-line bg-mist/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-peach/95 dark:bg-mist/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
           <button
             type="button"

@@ -296,8 +296,8 @@ export async function GET(req: NextRequest) {
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            backgroundColor: "#F8F3EC",
-            color: "#161413",
+            backgroundColor: "#FFF5EA",
+            color: "#391B2A",
             padding: "48px 56px",
             fontFamily:
               "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
@@ -339,7 +339,7 @@ export async function GET(req: NextRequest) {
                   fontSize: "16px",
                   fontWeight: 800,
                   letterSpacing: "0.06em",
-                  color: "#161413"
+                  color: "#391B2A"
                 }}
               >
                 SYDNEY FOOD WRAPPED · NEURIPS 2026
@@ -350,7 +350,7 @@ export async function GET(req: NextRequest) {
               style={{
                 display: "flex",
                 alignItems: "center",
-                backgroundColor: "#161413",
+                backgroundColor: "#391B2A",
                 color: "#FFFFFF",
                 borderRadius: "999px",
                 padding: "10px 20px",
@@ -383,7 +383,7 @@ export async function GET(req: NextRequest) {
                   fontSize: "48px",
                   fontWeight: 800,
                   letterSpacing: "-0.02em",
-                  color: "#161413"
+                  color: "#391B2A"
                 }}
               >
                 {dinerName}&apos;s Dining Passport
@@ -421,7 +421,7 @@ export async function GET(req: NextRequest) {
                 {
                   label: "PLAN -> VISIT",
                   value: `${convPct}%`,
-                  accent: "#161413"
+                  accent: "#391B2A"
                 },
                 {
                   label: "DINING CREW",
@@ -474,7 +474,7 @@ export async function GET(req: NextRequest) {
               flexDirection: "row",
               gap: "18px",
               width: "100%",
-              backgroundColor: "#161413",
+              backgroundColor: "#391B2A",
               color: "#FFFFFF",
               borderRadius: "24px",
               padding: "22px 28px",
@@ -1028,8 +1028,8 @@ export async function GET(req: NextRequest) {
           height: "630px",
           display: "flex",
           flexDirection: "row",
-          backgroundColor: "#F8F3EC",
-          color: "#161413",
+          backgroundColor: "#FFF5EA",
+          color: "#391B2A",
           fontFamily:
             "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
           position: "relative",
@@ -1097,7 +1097,7 @@ export async function GET(req: NextRequest) {
                 style={{
                   fontSize: "15px",
                   fontWeight: 700,
-                  color: "#161413",
+                  color: "#391B2A",
                   letterSpacing: "0.04em"
                 }}
               >
@@ -1145,7 +1145,7 @@ export async function GET(req: NextRequest) {
                 style={{
                   fontSize: "30px",
                   fontWeight: 800,
-                  color: "#C83E5B",
+                  color: "#63233D",
                   letterSpacing: "-0.03em"
                 }}
               >
@@ -1174,7 +1174,7 @@ export async function GET(req: NextRequest) {
                 fontWeight: 800,
                 lineHeight: 1.06,
                 letterSpacing: "-0.04em",
-                color: "#161413"
+                color: "#391B2A"
               }}
             >
               {headline}
@@ -1225,7 +1225,7 @@ export async function GET(req: NextRequest) {
                 style={{
                   fontSize: "14px",
                   fontWeight: 600,
-                  color: "#161413"
+                  color: "#391B2A"
                 }}
               >
                 {venues.length} Verified Pins · RestaurantBench
@@ -1236,8 +1236,8 @@ export async function GET(req: NextRequest) {
               style={{
                 display: "flex",
                 alignItems: "center",
-                backgroundColor: "#161413",
-                color: "#F8F3EC",
+                backgroundColor: "#391B2A",
+                color: "#FFF5EA",
                 borderRadius: "999px",
                 padding: "9px 18px",
                 fontSize: "14px",
@@ -1412,7 +1412,7 @@ export async function GET(req: NextRequest) {
                       r={isCreatorMode ? 5 : 4}
                       fill={
                         isCreatorMode
-                          ? "#C8286B"
+                          ? "#63233D"
                           : item.open.isOpenNow
                             ? "#78716C"
                             : "#44403C"

@@ -519,7 +519,7 @@ export function WatchListModal({
             <div
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
-              className="rounded-2xl border border-line bg-[#141B17] text-white overflow-hidden touch-pan-y"
+              className="rounded-2xl border border-line bg-[#391B2A] text-white overflow-hidden touch-pan-y"
             >
               <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/10 text-xs">
                 <div className="min-w-0 flex items-center gap-2">

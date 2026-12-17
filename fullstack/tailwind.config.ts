@@ -10,6 +10,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        peach: "rgb(var(--wg-peach) / <alpha-value>)",
         mist: "rgb(var(--wg-mist) / <alpha-value>)",
         surface: "rgb(var(--wg-surface) / <alpha-value>)",
         subtle: "rgb(var(--wg-subtle) / <alpha-value>)",

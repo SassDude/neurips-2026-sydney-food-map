@@ -1,24 +1,11 @@
-"""Generate brand logo, multi-platform favicons, web manifests, and 1200x630 OG preview.
-
-Brand identity:
-- Mark: Culinary Fork Pin (Espresso-Forest squircle #141B17 + Strawberry Berry pin #C8286B + crisp 3-prong fork)
-- Wordmark: Caveat 700 script ('wheresgood' in #141B17 + '.food' in #C8286B)
-- Outlined vector wordmark SVG built via fontTools (applying Caveat GSUB calt + GPOS kern)
-- Supersampled raster icons, multi-size favicon.ico, Apple Touch Icon, and 1200x630 OG card via headless Edge + Pillow
-"""
+"""Render wheresgood brand assets from the approved Lookout outlines."""
 import json
 import math
 import pathlib
-import re
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from PIL import Image, ImageDraw
-from fontTools.pens.boundsPen import BoundsPen
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.ttLib import TTFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
@@ -32,24 +19,10 @@ EDGE_CANDIDATES = [
     pathlib.Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
 ]
 
-# Culinary Fork Pin geometry in 64x64 viewBox
-PIN_PATH = (
-    "M32 55C30.9 55 29.9 54.3 28.8 52.8"
-    "C22.8 45.0 14.2 37.0 14.2 26.4"
-    "A17.8 17.8 0 1 1 49.8 26.4"
-    "C49.8 37.0 41.2 45.0 35.2 52.8"
-    "C34.1 54.3 33.1 55 32 55Z"
-)
-FORK_PATH = (
-    "M24.2 17.6A1.6 1.6 0 0 1 27.4 17.6V24.4"
-    "A1.5 1.5 0 0 0 30.4 24.4V17.6"
-    "A1.6 1.6 0 0 1 33.6 17.6V24.4"
-    "A1.5 1.5 0 0 0 36.6 24.4V17.6"
-    "A1.6 1.6 0 0 1 39.8 17.6V26.0"
-    "C39.8 29.9 37.3 32.3 34.1 32.8V43.1"
-    "A2.1 2.1 0 0 1 29.9 43.1V32.8"
-    "C26.7 32.3 24.2 29.9 24.2 26.0Z"
-)
+BRAND = ROOT / "design" / "wheresgood"
+WORDMARK = (BRAND / "lookout-wordmark.svg").read_text(encoding="utf-8").strip()
+FACE = (BRAND / "lookout-symbol.svg").read_text(encoding="utf-8").strip()
+PEACH = "#FFDFB9"
 
 
 def find_browser() -> str:
@@ -59,209 +32,15 @@ def find_browser() -> str:
     raise FileNotFoundError("Could not find Microsoft Edge or Chrome for rendering.")
 
 
-def render_mark_inner(
-    *,
-    full_bleed: bool = False,
-    small_size: bool = False,
-    grad_prefix: str = "wgFork",
-) -> tuple[str, str]:
-    """Return (<defs> content, mark shapes) for the 64x64 Culinary Fork Pin."""
-    bg_rx = "0" if full_bleed else "16"
-    rim_opacity = "0.28" if small_size else "0.18"
-    rim_width = "2.0" if small_size else "1.5"
-    inner_stroke = (
-        ""
-        if full_bleed
-        else f'<rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#FFFDF9" stroke-opacity="{rim_opacity}" stroke-width="{rim_width}"/>'
-    )
-    defs = f"""    <linearGradient id="{grad_prefix}Bg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#212B25"/>
-      <stop offset="55%" stop-color="#141B17"/>
-      <stop offset="100%" stop-color="#0C110E"/>
-    </linearGradient>
-    <linearGradient id="{grad_prefix}Pin" x1="16" y1="10" x2="48" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#EA4B8C"/>
-      <stop offset="52%" stop-color="#C8286B"/>
-      <stop offset="100%" stop-color="#A91E58"/>
-    </linearGradient>"""
-    body = f"""  <rect width="64" height="64" rx="{bg_rx}" fill="url(#{grad_prefix}Bg)"/>
-  {inner_stroke}
-  <path d="{PIN_PATH}" fill="url(#{grad_prefix}Pin)"/>
-  <path d="{FORK_PATH}" fill="#FFFDF9"/>"""
-    return defs, body
-
-
-def render_mark_svg(
-    *,
-    full_bleed: bool = False,
-    small_size: bool = False,
-    grad_prefix: str = "wgFork",
-) -> str:
-    """Return standalone 64x64 Culinary Fork Pin SVG."""
-    defs, body = render_mark_inner(
-        full_bleed=full_bleed, small_size=small_size, grad_prefix=grad_prefix
-    )
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="wheresgood.food mark">
-  <defs>
-{defs}
-  </defs>
-{body}
-</svg>
-"""
-
-
-def fetch_caveat_bold_font(dest_dir: pathlib.Path) -> pathlib.Path | None:
-    """Download official Caveat 700 TTF from Google Fonts CSS for vector path outlining."""
-    try:
-        css_url = "https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap"
-        css = urllib.request.urlopen(
-            urllib.request.Request(css_url, headers={"User-Agent": "Python-urllib/3.10"}),
-            timeout=15,
-        ).read().decode("utf-8")
-        ttf_urls = re.findall(r"url\((https://[^)]+\.ttf)\)", css)
-        if not ttf_urls:
-            return None
-        ttf_path = dest_dir / "Caveat-Bold.ttf"
-        ttf_path.write_bytes(urllib.request.urlopen(ttf_urls[-1], timeout=15).read())
-        return ttf_path
-    except Exception:
-        return None
-
-
-def shape_caveat_wordmark(font_path: pathlib.Path, font_size: float = 47.0, tracking_em: float = -0.01):
-    """Shape 'wheresgood' + '.food' with Caveat calt alternates + GPOS kern into SVG path data."""
-    font = TTFont(font_path)
-    upem = float(font["head"].unitsPerEm)
-    cmap = font.getBestCmap()
-    hmtx = font["hmtx"].metrics
-    gs = font.getGlyphSet()
-
-    text = "wheresgood.food"
-    split_idx = len("wheresgood")
-    glyphs = [cmap[ord(c)] for c in text]
-
-    # Apply GSUB calt contextual alternates (LookupType 6 Format 3)
-    if "GSUB" in font and font["GSUB"].table.FeatureList:
-        gsub = font["GSUB"].table
-        lkps = gsub.LookupList.Lookup
-        calt_lkps = []
-        for fr in gsub.FeatureList.FeatureRecord:
-            if fr.FeatureTag == "calt":
-                calt_lkps.extend(fr.Feature.LookupListIndex)
-        for li in calt_lkps:
-            lkp = lkps[li]
-            for i in range(len(glyphs)):
-                for st in lkp.SubTable:
-                    if lkp.LookupType == 6 and st.Format == 3:
-                        inp = st.InputCoverage
-                        bt = st.BacktrackCoverage
-                        la = st.LookAheadCoverage
-                        if i + len(inp) > len(glyphs) or i < len(bt) or i + len(inp) + len(la) > len(glyphs):
-                            continue
-                        if not all(glyphs[i - 1 - k] in bt[k].glyphs for k in range(len(bt))):
-                            continue
-                        if not all(glyphs[i + k] in inp[k].glyphs for k in range(len(inp))):
-                            continue
-                        if not all(glyphs[i + len(inp) + k] in la[k].glyphs for k in range(len(la))):
-                            continue
-                        for rec in st.SubstLookupRecord:
-                            target_lkp = lkps[rec.LookupListIndex]
-                            pos = i + rec.SequenceIndex
-                            for tst in target_lkp.SubTable:
-                                if glyphs[pos] in tst.mapping:
-                                    glyphs[pos] = tst.mapping[glyphs[pos]]
-                        break
-
-    # Optional GPOS PairPos kerning lookup
-    def kern_dx(a: str, b: str) -> float:
-        if "GPOS" not in font or not font["GPOS"].table.LookupList:
-            return 0.0
-        dx = 0.0
-        for lkp in font["GPOS"].table.LookupList.Lookup:
-            if lkp.LookupType != 2:
-                continue
-            for st in lkp.SubTable:
-                if st.Format == 1 and st.Coverage and a in st.Coverage.glyphs:
-                    idx = st.Coverage.glyphs.index(a)
-                    for pvr in st.PairSet[idx].PairValueRecord:
-                        if pvr.SecondGlyph == b and pvr.Value1:
-                            dx += pvr.Value1.XAdvance or 0
-                elif st.Format == 2 and st.Coverage and a in st.Coverage.glyphs:
-                    c1 = st.ClassDef1.classDefs.get(a, 0)
-                    c2 = st.ClassDef2.classDefs.get(b, 0)
-                    rec = st.Class1Record[c1].Class2Record[c2]
-                    if rec.Value1:
-                        dx += rec.Value1.XAdvance or 0
-        return dx
-
-    scale = font_size / upem
-    tracking_u = tracking_em * upem
-
-    # First pass at origin (0, 0) baseline to compute exact glyph bounds
-    pen_dark = SVGPathPen(gs)
-    pen_rose = SVGPathPen(gs)
-    bounds_pen = BoundsPen(gs)
-
-    x_u = 0.0
-    for idx, gname in enumerate(glyphs):
-        if idx > 0:
-            x_u += kern_dx(glyphs[idx - 1], gname) + tracking_u
-        xf = (scale, 0, 0, -scale, x_u * scale, 0.0)
-        target_pen = pen_dark if idx < split_idx else pen_rose
-        gs[gname].draw(TransformPen(target_pen, xf))
-        gs[gname].draw(TransformPen(bounds_pen, xf))
-        x_u += hmtx[gname][0]
-
-    xmin, ymin, xmax, ymax = bounds_pen.bounds
-    return {
-        "dark_d": pen_dark.getCommands(),
-        "rose_d": pen_rose.getCommands(),
-        "xmin": xmin,
-        "ymin": ymin,
-        "xmax": xmax,
-        "ymax": ymax,
-    }
-
-
-def render_logo_svg(font_path: pathlib.Path | None) -> str:
-    """Return horizontal vector lockup SVG (Culinary Fork Pin + outlined Caveat wordmark)."""
-    defs, body = render_mark_inner(full_bleed=False, small_size=False, grad_prefix="wgLogo")
-    mark_size = 50.0
-    mark_scale = mark_size / 64.0
-    mark_x = 4.0
-    mark_y = 7.0
-
-    if font_path and font_path.exists():
-        shaped = shape_caveat_wordmark(font_path, font_size=46.0, tracking_em=-0.01)
-        word_h = shaped["ymax"] - shaped["ymin"]
-        text_x = mark_x + mark_size + 12.0 - shaped["xmin"]
-        # Optically align wordmark vertical center with the mark center
-        mark_cy = mark_y + mark_size / 2.0
-        word_cy = (shaped["ymin"] + shaped["ymax"]) / 2.0
-        baseline_y = round(mark_cy - word_cy + 1.0, 2)
-        total_w = math.ceil(text_x + shaped["xmax"] + 6.0)
-        total_h = 64
-        wordmark_svg = f"""  <g transform="translate({text_x:.2f} {baseline_y:.2f})">
-    <path d="{shaped['dark_d']}" fill="#141B17"/>
-    <path d="{shaped['rose_d']}" fill="#C8286B"/>
-  </g>"""
-    else:
-        total_w = 296
-        total_h = 64
-        wordmark_svg = """  <text x="66" y="42" font-family="'Caveat', cursive, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.01em">
-    <tspan fill="#141B17">wheresgood</tspan><tspan fill="#C8286B">.food</tspan>
-  </text>"""
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{total_w}" height="{total_h}" viewBox="0 0 {total_w} {total_h}" fill="none" role="img" aria-label="wheresgood.food">
-  <defs>
-{defs}
-  </defs>
-  <g transform="translate({mark_x} {mark_y}) scale({mark_scale:.5f})">
-{body}
-  </g>
-{wordmark_svg}
-</svg>
-"""
+def render_mark_svg(*, full_bleed: bool, small_size: bool) -> str:
+    # Keep maskable icons inside the central safe area. Enlarge the face for tabs.
+    inset = 2 if small_size else 7
+    size = 64 - 2 * inset
+    radius = 0 if full_bleed else 16
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="wheresgood">
+  <rect width="64" height="64" rx="{radius}" fill="{PEACH}"/>
+  <g transform="translate({inset} {inset}) scale({size / 64})">{FACE}</g>
+</svg>"""
 
 
 def edge_screenshot(browser: str, html_body: str, width: int, height: int, scale: int = 2) -> Image.Image:
@@ -466,7 +245,7 @@ def build_sydney_map_svg(
         elif v.get("citations", 0) >= 2:
             bg_dots.append((x, y, "#C2410C", 3.5, 0.78))
         else:
-            bg_dots.append((x, y, "#C8286B", 2.9, 0.55))
+            bg_dots.append((x, y, "#63233D", 2.9, 0.55))
 
     roads_minor_svg = "\n".join(
         f'<path d="{line_d(r)}" stroke="#ECE7DD" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
@@ -481,7 +260,7 @@ def build_sydney_map_svg(
         for x, y, col, r, op in bg_dots
     )
     top10_dots_svg = "\n".join(
-        f'<circle cx="{x}" cy="{y}" r="4.6" fill="#C8286B" stroke="#FFFFFF" stroke-width="1.6"/>'
+        f'<circle cx="{x}" cy="{y}" r="4.6" fill="#63233D" stroke="#FFFFFF" stroke-width="1.6"/>'
         for x, y in top10_dots
     )
 
@@ -491,7 +270,7 @@ def build_sydney_map_svg(
         if hide_ho_jiak_label
         else f"""  <g transform="translate({hj_x - 71} {hj_y - 10})">
     <rect width="63" height="20" rx="10" fill="#FFFFFF" stroke="#E5DFD5" stroke-width="1"/>
-    <text x="31.5" y="13.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#141B17">Ho Jiak</text>
+    <text x="31.5" y="13.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#391B2A">Ho Jiak</text>
   </g>"""
     )
 
@@ -513,27 +292,27 @@ def build_sydney_map_svg(
   <text x="{lbl_dh[0]}" y="{lbl_dh[1]}" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="7.8" font-weight="700" letter-spacing="0.11em" fill="#688497">DARLING<tspan x="{lbl_dh[0]}" dy="10">HARBOUR</tspan></text>
   {bg_dots_svg}
   {top10_dots_svg}
-  <circle cx="{fm_x}" cy="{fm_y}" r="4.8" fill="#C8286B" stroke="#FFFFFF" stroke-width="1.6"/>
-  <circle cx="{bis_x}" cy="{bis_y}" r="5.2" fill="#C8286B" stroke="#FFFFFF" stroke-width="1.8"/>
+  <circle cx="{fm_x}" cy="{fm_y}" r="4.8" fill="#63233D" stroke="#FFFFFF" stroke-width="1.6"/>
+  <circle cx="{bis_x}" cy="{bis_y}" r="5.2" fill="#63233D" stroke="#FFFFFF" stroke-width="1.8"/>
   <g transform="translate({bis_x + 8} {bis_y - 10})">
     <rect width="70" height="20" rx="10" fill="#FFFFFF" stroke="#E5DFD5" stroke-width="1"/>
-    <text x="10" y="13.5" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#141B17">Bistecca</text>
+    <text x="10" y="13.5" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="700" fill="#391B2A">Bistecca</text>
   </g>
-  <circle cx="{hj_x}" cy="{hj_y}" r="5.2" fill="#C8286B" stroke="#FFFFFF" stroke-width="1.8"/>
+  <circle cx="{hj_x}" cy="{hj_y}" r="5.2" fill="#63233D" stroke="#FFFFFF" stroke-width="1.8"/>
 {ho_jiak_label_svg}
-  <circle cx="{icc_x}" cy="{icc_y}" r="11" fill="#141B17" fill-opacity="0.12"/>
-  <circle cx="{icc_x}" cy="{icc_y}" r="6.2" fill="#141B17" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="{icc_x}" cy="{icc_y}" r="11" fill="#391B2A" fill-opacity="0.12"/>
+  <circle cx="{icc_x}" cy="{icc_y}" r="6.2" fill="#391B2A" stroke="#FFFFFF" stroke-width="2"/>
   <g transform="translate({icc_x - 86} {icc_y - 11})">
-    <rect width="78" height="22" rx="11" fill="#141B17"/>
+    <rect width="78" height="22" rx="11" fill="#391B2A"/>
     <text x="39" y="14.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10" font-weight="700" fill="#FFFFFF">ICC Sydney</text>
   </g>
-  <circle cx="{so_x}" cy="{so_y}" r="20" fill="#C8286B" fill-opacity="0.16"/>
-  <circle cx="{so_x}" cy="{so_y}" r="11.5" fill="#C8286B" fill-opacity="0.28"/>
-  <path d="M{so_x} {so_y - 2} C{so_x - 1} {so_y - 2} {so_x - 9.5} {so_y - 12.5} {so_x - 9.5} {so_y - 18.5} A9.5 9.5 0 1 1 {so_x + 9.5} {so_y - 18.5} C{so_x + 9.5} {so_y - 12.5} {so_x + 1} {so_y - 2} {so_x} {so_y - 2}Z" fill="#C8286B" stroke="#FFFFFF" stroke-width="2.2"/>
+  <circle cx="{so_x}" cy="{so_y}" r="20" fill="#63233D" fill-opacity="0.16"/>
+  <circle cx="{so_x}" cy="{so_y}" r="11.5" fill="#63233D" fill-opacity="0.28"/>
+  <path d="M{so_x} {so_y - 2} C{so_x - 1} {so_y - 2} {so_x - 9.5} {so_y - 12.5} {so_x - 9.5} {so_y - 18.5} A9.5 9.5 0 1 1 {so_x + 9.5} {so_y - 18.5} C{so_x + 9.5} {so_y - 12.5} {so_x + 1} {so_y - 2} {so_x} {so_y - 2}Z" fill="#63233D" stroke="#FFFFFF" stroke-width="2.2"/>
   <circle cx="{so_x}" cy="{so_y - 18.5}" r="3.4" fill="#FFFFFF"/>
   <g transform="translate({so_x + 12} {so_y - 26})">
-    <rect width="74" height="22" rx="11" fill="#FFFFFF" stroke="#C8286B" stroke-width="1.3"/>
-    <text x="37" y="14.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="800" fill="#141B17">Single O</text>
+    <rect width="74" height="22" rx="11" fill="#FFFFFF" stroke="#63233D" stroke-width="1.3"/>
+    <text x="37" y="14.5" text-anchor="middle" font-family="'Plus Jakarta Sans',sans-serif" font-size="10.5" font-weight="800" fill="#391B2A">Single O</text>
   </g>
 </svg>"""
 
@@ -545,7 +324,6 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     map_count = sum(1 for v in venues if v.get("tier") != "hq")
     thread_count = master["thread_count"]
     deal_count = sum(1 for v in venues if v.get("deal"))
-    mark_svg = render_mark_svg(full_bleed=False, small_size=False, grad_prefix="ogMark")
     map_svg = build_sydney_map_svg(venues)
     single_o_photo = thumbs.get("single-o", "")
 
@@ -555,14 +333,14 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
 <meta charset="utf-8" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 <style>
   * {{ box-sizing: border-box; }}
   html, body {{
     margin: 0; padding: 0; width: 1200px; height: 630px; overflow: hidden;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background: #F9F7F3;
-    color: #141B17;
+    background: {PEACH};
+    color: #391B2A;
     -webkit-font-smoothing: antialiased;
   }}
   .split {{
@@ -572,7 +350,7 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     grid-template-columns: 46% 54%;
   }}
   .left {{
-    background-color: #F9F7F3;
+    background-color: {PEACH};
     background-image: radial-gradient(rgba(20, 27, 23, 0.045) 1px, transparent 1px);
     background-size: 18px 18px;
     padding: 44px 44px 38px 46px;
@@ -591,24 +369,9 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     align-items: center;
     gap: 11px;
   }}
-  .brand-icon {{
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-    filter: drop-shadow(0 5px 12px rgba(20, 27, 23, 0.16));
-  }}
-  .wordmark {{
-    font-family: 'Caveat', cursive;
-    font-size: 42px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 0.9;
-    color: #141B17;
-    transform: translateY(-2px);
-  }}
-  .wordmark .tld {{ color: #C8286B; }}
+  .brand-row svg {{ width: 230px; }}
   .conf-pill {{
-    background: #141B17;
+    background: #391B2A;
     color: #FFFDF9;
     border-radius: 999px;
     padding: 6px 13px;
@@ -629,9 +392,9 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     font-weight: 800;
     line-height: 1.01;
     letter-spacing: -0.042em;
-    color: #141B17;
+    color: #391B2A;
   }}
-  h1 .accent {{ color: #C8286B; }}
+  h1 .accent {{ color: #63233D; }}
   .spot-pills {{
     display: flex;
     flex-wrap: wrap;
@@ -647,7 +410,7 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     padding: 6px 13px;
     font-size: 13px;
     font-weight: 700;
-    color: #141B17;
+    color: #391B2A;
     box-shadow: 0 2px 6px rgba(20, 27, 23, 0.04);
   }}
   .spot-pill .dot {{
@@ -667,11 +430,11 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     font-weight: 600;
     color: #4E5E55;
   }}
-  .footer-bar strong {{ color: #141B17; font-weight: 700; }}
+  .footer-bar strong {{ color: #391B2A; font-weight: 700; }}
 
   /* Right Espresso-Forest Frame + Edge-Bleeding Map Browser */
   .right {{
-    background-color: #141B17;
+    background-color: #391B2A;
     background-image:
       radial-gradient(circle at 86% 12%, rgba(200, 40, 107, 0.30), transparent 52%),
       radial-gradient(circle at 12% 92%, rgba(21, 115, 71, 0.24), transparent 50%),
@@ -686,7 +449,7 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     top: 34px;
     right: -20px;
     bottom: -10px;
-    background: #F9F7F3;
+    background: {PEACH};
     border: 1.5px solid rgba(255, 253, 249, 0.22);
     border-radius: 20px 0 0 0;
     box-shadow: -10px 14px 46px rgba(0, 0, 0, 0.48);
@@ -712,10 +475,10 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px;
     font-weight: 600;
-    color: #141B17;
+    color: #391B2A;
   }}
   .nav-strip {{
-    background: #F9F7F3;
+    background: {PEACH};
     border-bottom: 1px solid #E8E3DA;
     padding: 8px 34px 8px 16px;
     display: flex;
@@ -740,7 +503,7 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     color: #4E5E55;
   }}
   .nb.on {{
-    background: #141B17;
+    background: #391B2A;
     color: #FFFDF9;
   }}
   .open-now {{
@@ -805,13 +568,13 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     gap: 7px;
     font-size: 14.5px;
     font-weight: 800;
-    color: #141B17;
+    color: #391B2A;
     line-height: 1.1;
   }}
   .vf-badge {{
     display: inline-flex;
     align-items: center;
-    background: #141B17;
+    background: #391B2A;
     color: #FFFFFF;
     border-radius: 6px;
     padding: 2px 6px;
@@ -832,8 +595,7 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
     <div class="left">
       <div class="top-row">
         <div class="brand-row">
-          <div class="brand-icon">{mark_svg}</div>
-          <div class="wordmark">wheresgood<span class="tld">.food</span></div>
+          {WORDMARK}
         </div>
         <div class="conf-pill">NeurIPS 2026</div>
       </div>
@@ -841,7 +603,7 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
       <div class="mid">
         <h1>Find where&rsquo;s<br/><span class="accent">actually good</span><br/>in Sydney.</h1>
         <div class="spot-pills">
-          <span class="spot-pill"><span class="dot" style="background:#C8286B;"></span>{pin_count} Pins</span>
+          <span class="spot-pill"><span class="dot" style="background:#63233D;"></span>{pin_count} Pins</span>
           <span class="spot-pill"><span class="dot" style="background:#C2410C;"></span>{thread_count} X Threads</span>
           <span class="spot-pill"><span class="dot" style="background:#157347;"></span>{deal_count} Deals</span>
         </div>
@@ -890,50 +652,6 @@ def build_og_preview_html(master: dict, thumbs: dict) -> str:
 </html>"""
 
 
-def build_x_avatar_html() -> str:
-    """400x400 circular-safe X avatar using full-bleed Espresso-Forest bg and centered Culinary Fork Pin."""
-    pin_defs = """    <linearGradient id="xAvPin" x1="16" y1="10" x2="48" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#EA4B8C"/>
-      <stop offset="52%" stop-color="#C8286B"/>
-      <stop offset="100%" stop-color="#A91E58"/>
-    </linearGradient>"""
-    pin_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="290" height="290" fill="none" role="img" aria-label="wheresgood.food X avatar">
-  <defs>
-{pin_defs}
-  </defs>
-  <path d="{PIN_PATH}" fill="url(#xAvPin)"/>
-  <path d="{FORK_PATH}" fill="#FFFDF9"/>
-</svg>"""
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<style>
-  * {{ box-sizing: border-box; }}
-  html, body {{
-    margin: 0; padding: 0; width: 400px; height: 400px; overflow: hidden;
-    background:
-      radial-gradient(circle at 50% 48%, rgba(200, 40, 107, 0.22) 0%, rgba(200, 40, 107, 0) 62%),
-      linear-gradient(155deg, #212B25 0%, #141B17 56%, #0C110E 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }}
-  .pin-wrap {{
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: translateY(-4px);
-    filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.42));
-  }}
-</style>
-</head>
-<body>
-  <div class="pin-wrap">{pin_svg}</div>
-</body>
-</html>"""
-
-
 def build_x_header_banner_html(
     master: dict, melb_master: dict | None, thumbs: dict
 ) -> str:
@@ -953,7 +671,6 @@ def build_x_header_banner_html(
     if melb_master:
         deal_count += sum(1 for v in melb_master.get("venues", []) if v.get("deal"))
 
-    mark_svg = render_mark_svg(full_bleed=False, small_size=False, grad_prefix="xBannerMark")
     map_svg = build_sydney_map_svg(
         venues, view_box="0 92 470 310", hide_ho_jiak_label=True
     )
@@ -965,14 +682,14 @@ def build_x_header_banner_html(
 <meta charset="utf-8" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 <style>
   * {{ box-sizing: border-box; }}
   html, body {{
     margin: 0; padding: 0; width: 1500px; height: 500px; overflow: hidden;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background: #F9F7F3;
-    color: #141B17;
+    background: {PEACH};
+    color: #391B2A;
     -webkit-font-smoothing: antialiased;
   }}
   .split {{
@@ -982,7 +699,7 @@ def build_x_header_banner_html(
     grid-template-columns: 55% 45%;
   }}
   .left {{
-    background-color: #F9F7F3;
+    background-color: {PEACH};
     background-image: radial-gradient(rgba(20, 27, 23, 0.045) 1px, transparent 1px);
     background-size: 18px 18px;
     padding: 44px 44px 36px 64px;
@@ -1001,24 +718,9 @@ def build_x_header_banner_html(
     align-items: center;
     gap: 11px;
   }}
-  .brand-icon {{
-    width: 42px;
-    height: 42px;
-    flex-shrink: 0;
-    filter: drop-shadow(0 5px 12px rgba(20, 27, 23, 0.16));
-  }}
-  .wordmark {{
-    font-family: 'Caveat', cursive;
-    font-size: 44px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 0.9;
-    color: #141B17;
-    transform: translateY(-2px);
-  }}
-  .wordmark .tld {{ color: #C8286B; }}
+  .brand-row svg {{ width: 230px; }}
   .conf-pill {{
-    background: #141B17;
+    background: #391B2A;
     color: #FFFDF9;
     border-radius: 999px;
     padding: 6px 14px;
@@ -1040,9 +742,9 @@ def build_x_header_banner_html(
     font-weight: 800;
     line-height: 1.03;
     letter-spacing: -0.04em;
-    color: #141B17;
+    color: #391B2A;
   }}
-  h1 .accent {{ color: #C8286B; }}
+  h1 .accent {{ color: #63233D; }}
   .spot-pills {{
     display: flex;
     flex-wrap: nowrap;
@@ -1059,7 +761,7 @@ def build_x_header_banner_html(
     padding: 6px 13px;
     font-size: 12.5px;
     font-weight: 700;
-    color: #141B17;
+    color: #391B2A;
     box-shadow: 0 2px 6px rgba(20, 27, 23, 0.04);
     white-space: nowrap;
   }}
@@ -1081,11 +783,11 @@ def build_x_header_banner_html(
     font-weight: 600;
     color: #4E5E55;
   }}
-  .footer-bar strong {{ color: #141B17; font-weight: 700; }}
+  .footer-bar strong {{ color: #391B2A; font-weight: 700; }}
 
   /* Right Espresso-Forest Frame + Edge-Bleeding Map Browser */
   .right {{
-    background-color: #141B17;
+    background-color: #391B2A;
     background-image:
       radial-gradient(circle at 86% 12%, rgba(200, 40, 107, 0.30), transparent 52%),
       radial-gradient(circle at 12% 92%, rgba(21, 115, 71, 0.24), transparent 50%),
@@ -1100,7 +802,7 @@ def build_x_header_banner_html(
     top: 24px;
     right: -22px;
     bottom: -14px;
-    background: #F9F7F3;
+    background: {PEACH};
     border: 1.5px solid rgba(255, 253, 249, 0.22);
     border-radius: 20px 0 0 0;
     box-shadow: -10px 14px 46px rgba(0, 0, 0, 0.48);
@@ -1126,10 +828,10 @@ def build_x_header_banner_html(
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px;
     font-weight: 600;
-    color: #141B17;
+    color: #391B2A;
   }}
   .nav-strip {{
-    background: #F9F7F3;
+    background: {PEACH};
     border-bottom: 1px solid #E8E3DA;
     padding: 7px 36px 7px 15px;
     display: flex;
@@ -1154,7 +856,7 @@ def build_x_header_banner_html(
     color: #4E5E55;
   }}
   .nb.on {{
-    background: #141B17;
+    background: #391B2A;
     color: #FFFDF9;
   }}
   .open-now {{
@@ -1219,13 +921,13 @@ def build_x_header_banner_html(
     gap: 6px;
     font-size: 13.5px;
     font-weight: 800;
-    color: #141B17;
+    color: #391B2A;
     line-height: 1.1;
   }}
   .vf-badge {{
     display: inline-flex;
     align-items: center;
-    background: #141B17;
+    background: #391B2A;
     color: #FFFFFF;
     border-radius: 6px;
     padding: 2px 6px;
@@ -1246,8 +948,7 @@ def build_x_header_banner_html(
     <div class="left">
       <div class="top-row">
         <div class="brand-row">
-          <div class="brand-icon">{mark_svg}</div>
-          <div class="wordmark">wheresgood<span class="tld">.food</span></div>
+          {WORDMARK}
         </div>
         <div class="conf-pill">Sydney &middot; Melbourne</div>
       </div>
@@ -1255,10 +956,10 @@ def build_x_header_banner_html(
       <div class="mid">
         <h1>Find where&rsquo;s <span class="accent">actually good</span><br/>right now.</h1>
         <div class="spot-pills">
-          <span class="spot-pill"><span class="dot" style="background:#C8286B;"></span>{total_spots} Verified Spots</span>
+          <span class="spot-pill"><span class="dot" style="background:#63233D;"></span>{total_spots} Verified Spots</span>
           <span class="spot-pill"><span class="dot" style="background:#C2410C;"></span>RestaurantBench</span>
           <span class="spot-pill"><span class="dot" style="background:#157347;"></span>Live Hours &amp; Deals</span>
-          <span class="spot-pill"><span class="dot" style="background:#141B17;"></span>MCP + API</span>
+          <span class="spot-pill"><span class="dot" style="background:#391B2A;"></span>MCP + API</span>
         </div>
       </div>
 
@@ -1306,69 +1007,10 @@ def build_x_header_banner_html(
 
 
 def build_logo_showcase_html() -> str:
-    """Clean 1200x320 raster render of Culinary Fork Pin + Caveat 700 script wordmark."""
-    mark_svg = render_mark_svg(full_bleed=False, small_size=False, grad_prefix="logoShow")
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Plus+Jakarta+Sans:wght@700&display=swap" rel="stylesheet" />
-<style>
-  * {{ box-sizing: border-box; }}
-  html, body {{
-    margin: 0; padding: 0; width: 1200px; height: 320px; overflow: hidden;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    background-color: #F9F7F3;
-    background-image: radial-gradient(rgba(20, 27, 23, 0.045) 1px, transparent 1px);
-    background-size: 18px 18px;
-    display: flex; align-items: center; justify-content: center;
-  }}
-  .lockup {{
-    display: inline-flex;
-    align-items: center;
-    gap: 28px;
-  }}
-  .mark {{
-    width: 108px;
-    height: 108px;
-    filter: drop-shadow(0 12px 26px rgba(20, 27, 23, 0.22));
-  }}
-  .text-col {{
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }}
-  .wordmark {{
-    font-family: 'Caveat', cursive;
-    font-size: 108px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 0.9;
-    color: #141B17;
-  }}
-  .wordmark .tld {{ color: #C8286B; }}
-  .tagline {{
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: #4E5E55;
-    padding-left: 4px;
-  }}
-</style>
-</head>
-<body>
-  <div class="lockup">
-    <div class="mark">{mark_svg}</div>
-    <div class="text-col">
-      <div class="wordmark">wheresgood<span class="tld">.food</span></div>
-      <div class="tagline">Sydney &middot; NeurIPS 2026 Live Food Atlas</div>
-    </div>
-  </div>
-</body>
-</html>"""
+    return f"""<!doctype html><style>
+    body {{margin:0;background:{PEACH};display:grid;place-items:center;height:320px}}
+    svg {{width:970px}}
+    </style>{WORDMARK}"""
 
 
 def render_icon_master(
@@ -1380,7 +1022,7 @@ def render_icon_master(
 ) -> Image.Image:
     """Render SVG mark at 1024px supersampled and return crisp RGBA or RGB image."""
     svg = render_mark_svg(
-        full_bleed=full_bleed, small_size=small_size, grad_prefix="iconRender"
+        full_bleed=full_bleed, small_size=small_size
     )
     html = f"""<!doctype html>
 <html>
@@ -1415,27 +1057,15 @@ def main():
     thumbs = json.loads((DATA_DIR / "thumbnails.json").read_text(encoding="utf-8"))
     browser = find_browser()
 
-    td_font = pathlib.Path(tempfile.mkdtemp(prefix="wg_font_"))
-    try:
-        caveat_ttf = fetch_caveat_bold_font(td_font)
+    favicon = render_mark_svg(full_bleed=False, small_size=True)
+    for target in (ROOT / "favicon.svg", FULLSTACK_APP / "icon.svg"):
+        target.write_text(favicon, encoding="utf-8")
+    for directory in (ASSETS_DIR, FULLSTACK_PUBLIC):
+        (directory / "logo-mark.svg").write_text(FACE, encoding="utf-8")
+        (directory / "logo.svg").write_text(WORDMARK, encoding="utf-8")
 
-        # 1. Vector SVGs
-        mark_svg = render_mark_svg(full_bleed=False, small_size=False, grad_prefix="wgMark")
-        logo_svg = render_logo_svg(caveat_ttf)
-        for p in (
-            ROOT / "favicon.svg",
-            ASSETS_DIR / "logo-mark.svg",
-            FULLSTACK_APP / "icon.svg",
-            FULLSTACK_PUBLIC / "logo-mark.svg",
-        ):
-            p.write_text(mark_svg, encoding="utf-8")
-        for p in (ASSETS_DIR / "logo.svg", FULLSTACK_PUBLIC / "logo.svg"):
-            p.write_text(logo_svg, encoding="utf-8")
-    finally:
-        shutil.rmtree(td_font, ignore_errors=True)
-
-    # 2. Squircle transparent PNG icons (512, 192, 48, 32, 16) + multi-size favicon.ico
-    icon_512 = render_icon_master(browser, full_bleed=False, target_px=512, small_size=False)
+    # Opaque artwork supports both standard and maskable app icons.
+    icon_512 = render_icon_master(browser, full_bleed=True)
     icon_512.save(ASSETS_DIR / "icon-512.png", format="PNG", optimize=True)
     icon_512.save(FULLSTACK_PUBLIC / "icon-512.png", format="PNG", optimize=True)
 
@@ -1443,7 +1073,7 @@ def main():
     icon_192.save(ASSETS_DIR / "icon-192.png", format="PNG", optimize=True)
     icon_192.save(FULLSTACK_PUBLIC / "icon-192.png", format="PNG", optimize=True)
 
-    icon_48 = icon_512.resize((48, 48), Image.Resampling.LANCZOS)
+    icon_48 = render_icon_master(browser, full_bleed=False, target_px=48)
     icon_small_master = render_icon_master(browser, full_bleed=False, target_px=512, small_size=True)
     icon_32 = icon_small_master.resize((32, 32), Image.Resampling.LANCZOS)
     icon_16 = icon_small_master.resize((16, 16), Image.Resampling.LANCZOS)
@@ -1459,26 +1089,15 @@ def main():
         )
 
     # 3. Apple Touch Icon (180x180 opaque RGB full-bleed background)
-    apple_512 = render_icon_master(browser, full_bleed=True, target_px=512, small_size=False)
-    apple_180 = apple_512.resize((180, 180), Image.Resampling.LANCZOS).convert("RGB")
+    apple_180 = icon_512.resize((180, 180), Image.Resampling.LANCZOS).convert("RGB")
     apple_180.save(ROOT / "apple-touch-icon.png", format="PNG", optimize=True)
     apple_180.save(FULLSTACK_APP / "apple-icon.png", format="PNG", optimize=True)
 
     # 4. Web App Manifest for static GitHub Pages site (fullstack uses dynamic src/app/manifest.ts)
-    manifest_root = {
-        "name": "wheresgood.food — Sydney Food Atlas",
-        "short_name": "wheresgood",
-        "description": "Sydney NeurIPS 2026 Live Food Atlas: RestaurantBench rankings, live open hours, and 50% dining deals.",
-        "start_url": "./",
-        "display": "standalone",
-        "background_color": "#EFF3F0",
-        "theme_color": "#EFF3F0",
-        "icons": [
-            {"src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png"},
-            {"src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png"},
-        ],
-    }
-    (ROOT / "site.webmanifest").write_text(json.dumps(manifest_root, indent=2) + "\n", encoding="utf-8")
+    manifest_path = ROOT / "site.webmanifest"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest.update(background_color=PEACH, theme_color=PEACH)
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     # 5. Raster Logo Showcase (1200x320) & OG Social Preview (1200x630)
     logo_raw = edge_screenshot(browser, build_logo_showcase_html(), 1200, 320, scale=2)
@@ -1491,8 +1110,7 @@ def main():
     og_final.save(FULLSTACK_PUBLIC / "og-preview.png", format="PNG", optimize=True)
 
     # 6. X (Twitter) Avatar (400x400) & Header Banner (1500x500) for @wheresgoodfood
-    x_avatar_raw = edge_screenshot(browser, build_x_avatar_html(), 400, 400, scale=2)
-    x_avatar_final = x_avatar_raw.resize((400, 400), Image.Resampling.LANCZOS).convert("RGB")
+    x_avatar_final = icon_512.resize((400, 400), Image.Resampling.LANCZOS)
     x_avatar_final.save(ASSETS_DIR / "x-avatar.png", format="PNG", optimize=True)
 
     x_banner_raw = edge_screenshot(

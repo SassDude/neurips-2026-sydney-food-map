@@ -14,6 +14,7 @@ const ROOT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   ".."
 );
+const WORDMARK = fs.readFileSync(path.join(ROOT_DIR, "assets/logo.svg"), "utf8");
 const OUT_DIR = path.join(ROOT_DIR, "viral-pack");
 const FONTS_DIR = path.join(ROOT_DIR, "fullstack", "src", "assets", "fonts");
 
@@ -211,52 +212,52 @@ function renderMotifSvg(motif) {
     case "coffee":
       return `
         <svg width="112" height="52" viewBox="0 0 112 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M48 12C48 9 51 8 51 5" stroke="#141B17" stroke-width="2" stroke-linecap="round"/>
-          <path d="M56 12C56 8.5 59 7 59 3.5" stroke="#141B17" stroke-width="2" stroke-linecap="round"/>
-          <path d="M64 12C64 9 67 8 67 5" stroke="#141B17" stroke-width="2" stroke-linecap="round"/>
-          <path d="M38 18H74V29C74 37.8 66.8 43 56 43C45.2 43 38 37.8 38 29V18Z" fill="#141B17"/>
-          <path d="M74 21H79C82.3 21 84.5 23.2 84.5 26.2C84.5 29.2 82.3 31.4 79 31.4H73" stroke="#141B17" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M31 46H81" stroke="#141B17" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M48 12C48 9 51 8 51 5" stroke="#391B2A" stroke-width="2" stroke-linecap="round"/>
+          <path d="M56 12C56 8.5 59 7 59 3.5" stroke="#391B2A" stroke-width="2" stroke-linecap="round"/>
+          <path d="M64 12C64 9 67 8 67 5" stroke="#391B2A" stroke-width="2" stroke-linecap="round"/>
+          <path d="M38 18H74V29C74 37.8 66.8 43 56 43C45.2 43 38 37.8 38 29V18Z" fill="#391B2A"/>
+          <path d="M74 21H79C82.3 21 84.5 23.2 84.5 26.2C84.5 29.2 82.3 31.4 79 31.4H73" stroke="#391B2A" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M31 46H81" stroke="#391B2A" stroke-width="2.6" stroke-linecap="round"/>
         </svg>
       `;
     case "deals":
       return `
         <svg width="124" height="52" viewBox="0 0 124 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="62" cy="11" r="3" fill="#141B17"/>
-          <path d="M35 39C35 24.1 47.1 13 62 13C76.9 13 89 24.1 89 39H35Z" fill="#141B17"/>
+          <circle cx="62" cy="11" r="3" fill="#391B2A"/>
+          <path d="M35 39C35 24.1 47.1 13 62 13C76.9 13 89 24.1 89 39H35Z" fill="#391B2A"/>
           <path d="M44 29C46 23 51 19 57 17.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
-          <path d="M26 44H98" stroke="#141B17" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M26 44H98" stroke="#391B2A" stroke-width="2.8" stroke-linecap="round"/>
         </svg>
       `;
     case "late-night":
       return `
         <svg width="124" height="52" viewBox="0 0 124 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M41 12H71C71 21.5 64.2 28.5 56 28.5C47.8 28.5 41 21.5 41 12Z" fill="#141B17"/>
-          <path d="M56 28.5V43" stroke="#141B17" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M45 45H67" stroke="#141B17" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M84 11C79.5 11.4 76 15.2 76 19.8C76 24.7 80 28.7 84.9 28.7C87.2 28.7 89.3 27.8 90.8 26.3C86.7 26 83.4 22.6 83.4 18.4C83.4 15.5 85 12.9 87.3 11.6C86.3 11.2 85.2 11 84 11Z" fill="#141B17"/>
+          <path d="M41 12H71C71 21.5 64.2 28.5 56 28.5C47.8 28.5 41 21.5 41 12Z" fill="#391B2A"/>
+          <path d="M56 28.5V43" stroke="#391B2A" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M45 45H67" stroke="#391B2A" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M84 11C79.5 11.4 76 15.2 76 19.8C76 24.7 80 28.7 84.9 28.7C87.2 28.7 89.3 27.8 90.8 26.3C86.7 26 83.4 22.6 83.4 18.4C83.4 15.5 85 12.9 87.3 11.6C86.3 11.2 85.2 11 84 11Z" fill="#391B2A"/>
         </svg>
       `;
     case "events":
       return `
         <svg width="152" height="52" viewBox="0 0 152 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M36 42C41 25 53 13 67 10C65 22 65 32 69 42H36Z" fill="#141B17"/>
-          <path d="M68 42C71 26 80 17 92 14C90 25 90 34 94 42H68Z" fill="#141B17" opacity="0.88"/>
-          <path d="M93 42C95 31 102 24 111 22C110 30 110 36 113 42H93Z" fill="#141B17" opacity="0.72"/>
-          <path d="M24 44.5H128" stroke="#141B17" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M36 42C41 25 53 13 67 10C65 22 65 32 69 42H36Z" fill="#391B2A"/>
+          <path d="M68 42C71 26 80 17 92 14C90 25 90 34 94 42H68Z" fill="#391B2A" opacity="0.88"/>
+          <path d="M93 42C95 31 102 24 111 22C110 30 110 36 113 42H93Z" fill="#391B2A" opacity="0.72"/>
+          <path d="M24 44.5H128" stroke="#391B2A" stroke-width="2.4" stroke-linecap="round"/>
         </svg>
       `;
     case "dining":
     default:
       return `
         <svg width="132" height="52" viewBox="0 0 132 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M55 9C55 6.8 57.5 6 57.5 3.5" stroke="#141B17" stroke-width="2" stroke-linecap="round"/>
-          <path d="M66 9C66 6.2 68.5 5.2 68.5 2.5" stroke="#141B17" stroke-width="2" stroke-linecap="round"/>
-          <path d="M77 9C77 6.8 79.5 6 79.5 3.5" stroke="#141B17" stroke-width="2" stroke-linecap="round"/>
-          <path d="M40 22H92C92 34.2 81.5 42 66 42C50.5 42 40 34.2 40 22Z" fill="#141B17"/>
-          <path d="M53 45H79" stroke="#141B17" stroke-width="2.6" stroke-linecap="round"/>
-          <path d="M44 17L88 12" stroke="#141B17" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M44 20.5L90 17" stroke="#141B17" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M55 9C55 6.8 57.5 6 57.5 3.5" stroke="#391B2A" stroke-width="2" stroke-linecap="round"/>
+          <path d="M66 9C66 6.2 68.5 5.2 68.5 2.5" stroke="#391B2A" stroke-width="2" stroke-linecap="round"/>
+          <path d="M77 9C77 6.8 79.5 6 79.5 3.5" stroke="#391B2A" stroke-width="2" stroke-linecap="round"/>
+          <path d="M40 22H92C92 34.2 81.5 42 66 42C50.5 42 40 34.2 40 22Z" fill="#391B2A"/>
+          <path d="M53 45H79" stroke="#391B2A" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M44 17L88 12" stroke="#391B2A" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M44 20.5L90 17" stroke="#391B2A" stroke-width="2.2" stroke-linecap="round"/>
         </svg>
       `;
   }
@@ -540,15 +541,16 @@ function buildCardHtml(spec, fonts) {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    background: #141B17;
+    background: #FFDFB9;
     color: #FFFFFF;
     border-radius: 999px;
-    padding: 9px 18px 9px 12px;
+    padding: 6px 14px;
     font-size: 16px;
     font-weight: 700;
     letter-spacing: -0.015em;
     box-shadow: 0 4px 12px rgba(20, 27, 23, 0.14);
   }
+  .brand-pill svg { width: 138px; }
   .brand-sheen {
     position: absolute;
     top: -40%;
@@ -582,11 +584,7 @@ function buildCardHtml(spec, fonts) {
       <div class="footer-cta">${escapeHtml(spec.footerCta)}</div>
       <div class="brand-pill">
         <div class="brand-sheen anim-sheen"></div>
-        <svg width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <path d="M32 55C30.9 55 29.9 54.3 28.8 52.8C22.8 45.0 14.2 37.0 14.2 26.4A17.8 17.8 0 1 1 49.8 26.4C49.8 37.0 41.2 45.0 35.2 52.8C34.1 54.3 33.1 55 32 55Z" fill="#EA4B8C"/>
-          <path d="M24.2 17.6A1.6 1.6 0 0 1 27.4 17.6V24.4A1.5 1.5 0 0 0 30.4 24.4V17.6A1.6 1.6 0 0 1 33.6 17.6V24.4A1.5 1.5 0 0 0 36.6 24.4V17.6A1.6 1.6 0 0 1 39.8 17.6V26.0C39.8 29.9 37.3 32.3 34.1 32.8V43.1A2.1 2.1 0 0 1 29.9 43.1V32.8C26.7 32.3 24.2 29.9 24.2 26.0Z" fill="#FFFDF9"/>
-        </svg>
-        <span>wheresgood.food</span>
+        ${WORDMARK}
       </div>
     </div>
   </div>

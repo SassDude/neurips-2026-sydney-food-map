@@ -35,7 +35,7 @@ function renderCallbackHtml(args: {
   const badgeColor = args.ok ? "#166534" : "#9F1239";
   const badgeText = args.ok ? "Connected" : "Authorization Failed";
   const detailBlock = args.detail
-    ? `<p style="margin:12px 0 0;padding:10px 12px;background:#F6F9F7;border:1px solid #D1DDD5;border-radius:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#141B17;">${escapeHtml(args.detail)}</p>`
+    ? `<p style="margin:12px 0 0;padding:10px 12px;background:#FFF9F3;border:1px solid #E8D4C9;border-radius:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#391B2A;">${escapeHtml(args.detail)}</p>`
     : "";
 
   return `<!doctype html>
@@ -45,17 +45,17 @@ function renderCallbackHtml(args: {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${safeTitle} | wheresgood.food</title>
 </head>
-<body style="margin:0;padding:24px;background:#EFF3F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#141B17;">
-  <div style="max-width:480px;margin:48px auto;background:#FFFFFF;border:1px solid #D1DDD5;border-radius:16px;padding:26px;">
+<body style="margin:0;padding:24px;background:#FFDFB9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#391B2A;">
+  <div style="max-width:480px;margin:48px auto;background:#FFFFFF;border:1px solid #E8D4C9;border-radius:16px;padding:26px;">
     <div style="font-size:15px;font-weight:700;margin-bottom:12px;">
-      wheresgood<span style="color:#C8286B;">.food</span>
+      <img src="/logo.svg" width="128" alt="wheresgood" style="vertical-align:middle;">
       <span style="margin-left:8px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${badgeBg};color:${badgeColor};">${badgeText}</span>
     </div>
-    <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:#141B17;">${safeTitle}</h1>
-    <p style="margin:0;font-size:13.5px;line-height:1.55;color:#4E5E55;">${safeBody}</p>
+    <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:#391B2A;">${safeTitle}</h1>
+    <p style="margin:0;font-size:13.5px;line-height:1.55;color:#755968;">${safeBody}</p>
     ${detailBlock}
     <div style="margin-top:18px;">
-      <a href="https://wheresgood.food" style="display:inline-block;background:#141B17;color:#FFFFFF;text-decoration:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;">Back to wheresgood.food</a>
+      <a href="https://wheresgood.food" style="display:inline-block;background:#391B2A;color:#FFFFFF;text-decoration:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;">Back to wheresgood.food</a>
     </div>
   </div>
 </body>

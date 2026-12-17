@@ -18,8 +18,8 @@ export default function AppError({ error, reset }: AppErrorProps) {
   }, [error]);
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#EFF3F0] text-[#141B17]">
-      <div className="w-full max-w-md rounded-2xl border border-[#D1DDD5] bg-white/95 p-6 shadow-sm">
+    <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#FFF5EA] text-[#391B2A]">
+      <div className="w-full max-w-md rounded-2xl border border-[#E8D4C9] bg-white/95 p-6 shadow-sm">
         <p className="font-mono text-xs uppercase tracking-wider text-stone-500">
           wheresgood.food · Sydney
         </p>
@@ -34,14 +34,14 @@ export default function AppError({ error, reset }: AppErrorProps) {
           <button
             type="button"
             onClick={() => reset()}
-            className="inline-flex items-center justify-center rounded-xl bg-[#141B17] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[#141B17]/30"
+            className="inline-flex items-center justify-center rounded-xl bg-[#391B2A] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[#391B2A]/30"
           >
             Try again
           </button>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center rounded-xl border border-[#D1DDD5] bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-stone-400/30"
+            className="inline-flex items-center justify-center rounded-xl border border-[#E8D4C9] bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-stone-400/30"
           >
             Reload page
           </button>

@@ -43,7 +43,7 @@ describe("theme helpers & DOM application", () => {
     expect(document.documentElement.style.colorScheme).toBe("dark");
     expect(
       document.head.querySelector('meta[name="theme-color"]')?.getAttribute("content")
-    ).toBe("#0C110E");
+    ).toBe("#1D1119");
 
     applyThemeToDocument("light", "light");
     expect(document.documentElement.classList.contains("dark")).toBe(false);
@@ -52,7 +52,7 @@ describe("theme helpers & DOM application", () => {
     expect(document.documentElement.style.colorScheme).toBe("light");
     expect(
       document.head.querySelector('meta[name="theme-color"]')?.getAttribute("content")
-    ).toBe("#EFF3F0");
+    ).toBe("#FFDFB9");
   });
 });
 

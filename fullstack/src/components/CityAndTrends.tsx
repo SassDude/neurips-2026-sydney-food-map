@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "./BrandLogo";
 import React, { useEffect, useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { EXPANSION_REGIONS, resolveAreaRequestTarget } from "@/lib/location";
@@ -313,9 +314,7 @@ export function CitySwitcherModal({
         >
           <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
             <div>
-              <span className="font-display text-lg font-bold text-ink">
-                wheresgood<span className="text-accent">.food</span>
-              </span>
+              <BrandLogo size="sm" />
               <h2 className="font-display text-lg font-bold text-ink">
                 City Editions &amp; Request Missing Areas
               </h2>

@@ -6,8 +6,8 @@
   "description": "Sydney NeurIPS 2026 Live Food Atlas: RestaurantBench rankings, live open hours, and 50% dining deals.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#EFF3F0",
-  "theme_color": "#EFF3F0",
+  "background_color": "#FFDFB9",
+  "theme_color": "#FFDFB9",
   "icons": [
     {
       "src": "./assets/icon-192.png",

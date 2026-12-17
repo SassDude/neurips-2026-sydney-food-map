@@ -40,9 +40,9 @@ export const WHEEL_SLICE_COLORS: ReadonlyArray<{
   bg: string;
   text: string;
 }> = [
-  { bg: "#C8286B", text: "#FFFFFF" },
+  { bg: "#63233D", text: "#FFFFFF" },
   { bg: "#157347", text: "#FFFFFF" },
-  { bg: "#24312A", text: "#FFFFFF" },
+  { bg: "#543547", text: "#FFFFFF" },
   { bg: "#D97706", text: "#FFFFFF" },
   { bg: "#0F766E", text: "#FFFFFF" },
   { bg: "#7C3AED", text: "#FFFFFF" },

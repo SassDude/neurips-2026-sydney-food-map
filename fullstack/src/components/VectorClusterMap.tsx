@@ -148,7 +148,7 @@ export function VectorClusterMap({
   const addDataLayers = (map: maplibregl.Map, styleId: MapStyleId) => {
     if (map.getSource("venues")) return;
     const isDarkMap = styleId === "dark";
-    const strokeCol = isDarkMap ? "#141C18" : "#FFFFFF";
+    const strokeCol = isDarkMap ? "#2C1924" : "#FFFFFF";
 
     map.addSource("venues", {
       type: "geojson",
@@ -173,7 +173,7 @@ export function VectorClusterMap({
       type: "fill",
       source: "gps-radius",
       paint: {
-        "fill-color": isDarkMap ? "#E84B8A" : "#C8286B",
+        "fill-color": isDarkMap ? "#FFBE91" : "#63233D",
         "fill-opacity": isDarkMap ? 0.12 : 0.08
       }
     });
@@ -182,7 +182,7 @@ export function VectorClusterMap({
       type: "line",
       source: "gps-radius",
       paint: {
-        "line-color": isDarkMap ? "#E84B8A" : "#C8286B",
+        "line-color": isDarkMap ? "#FFBE91" : "#63233D",
         "line-width": 1.6,
         "line-dasharray": [3, 3]
       }
@@ -199,8 +199,8 @@ export function VectorClusterMap({
           [">", ["get", "tonight_count"], 0],
           "#0F9D58",
           [">", ["get", "hot_count"], 0],
-          isDarkMap ? "#E84B8A" : "#141B17",
-          "#33433B"
+          isDarkMap ? "#954465" : "#391B2A",
+          "#704258"
         ],
         "circle-radius": [
           "step",
@@ -241,18 +241,18 @@ export function VectorClusterMap({
         "circle-color": [
           "case",
           ["==", ["get", "is_hq"], 1],
-          "#141B17",
+          "#391B2A",
           ["==", ["get", "is_closed"], 1],
           "#B91C1C",
           ["==", ["get", "has_tonight_table"], 1],
           "#0F9D58",
           ["==", ["get", "hot_30d"], 1],
-          "#C8286B",
+          "#63233D",
           ["==", ["get", "has_owner_offer"], 1],
           "#D97706",
           ["==", ["get", "has_deal"], 1],
           "#157347",
-          "#33433B"
+          "#704258"
         ],
         "circle-radius": [
           "case",
@@ -305,8 +305,8 @@ export function VectorClusterMap({
         "text-max-width": 12
       },
       paint: {
-        "text-color": isDarkMap ? "#ECF3EE" : "#141B17",
-        "text-halo-color": isDarkMap ? "#0C110E" : "#FFFFFF",
+        "text-color": isDarkMap ? "#FFF3E8" : "#391B2A",
+        "text-halo-color": isDarkMap ? "#1D1119" : "#FFFFFF",
         "text-halo-width": 1.8
       }
     });
@@ -516,7 +516,7 @@ export function VectorClusterMap({
             Offer
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#33433B] inline-block" />
+            <span className="w-2 h-2 rounded-full bg-[#704258] inline-block" />
             Curated
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -606,7 +606,7 @@ export function VectorClusterMap({
             onClick={() => setMapStyle(s)}
             className={`px-2.5 py-1 rounded-full transition ${
               mapStyle === s
-                ? "bg-ink text-white dark:text-[#0D1310]"
+                ? "bg-ink text-white dark:text-[#28121E]"
                 : "text-muted hover:text-ink"
             }`}
           >
