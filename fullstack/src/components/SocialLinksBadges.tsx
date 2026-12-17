@@ -46,9 +46,9 @@ export function SocialLinksBadges({
       {items.map((item) => {
         const pillStyle =
           item.key === "scholar"
-            ? "border-indigo-200 bg-indigo-50 text-indigo-900 hover:border-indigo-400"
+            ? "border-line-strong bg-subtle text-ink hover:border-ink"
             : item.key === "x"
-              ? "border-ink bg-ink text-white hover:bg-black"
+              ? "border-ink bg-ink text-white hover:bg-ink-2"
               : "border-line bg-paper text-ink hover:border-ink";
 
         return (

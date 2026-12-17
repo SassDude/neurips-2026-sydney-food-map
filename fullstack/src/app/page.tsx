@@ -27,5 +27,5 @@ export default async function HomePage({
   const resolved = await searchParams;
   const initialCity = parseCitySlug(pickSearchParam(resolved, "city"));
 
-  return <SydneyTableShell initialCity={initialCity} />;
+  return <SydneyTableShell initialCity={initialCity} initialNowMs={Date.now()} />;
 }

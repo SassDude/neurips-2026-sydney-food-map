@@ -328,6 +328,15 @@ export default defineSchema({
 
   // Restaurant owner claims & NeurIPS loyalty coupons
   restaurantClaims: defineTable({
+    correction: v.optional(v.object({
+      topic: v.string(), address: v.string(), role: v.string(), source: v.string(),
+      date: v.string(), submittedAt: v.number()
+    })),
+    correctionRevision: v.optional(v.number()),
+    reviewReason: v.optional(v.string()),
+    reviewedBy: v.optional(v.id("users")),
+    reviewedAt: v.optional(v.number()),
+    authorityConfirmed: v.optional(v.boolean()),
     venueId: v.string(),
     city: v.optional(v.union(v.literal("sydney"), v.literal("melbourne"))),
     ownerEmail: v.string(),
@@ -374,6 +383,8 @@ export default defineSchema({
   })
     .index("by_venueId", ["venueId"])
     .index("by_venue_status", ["venueId", "status"])
+    .index("by_status_correction", ["status", "correctionRevision"])
+    .index("by_status_city", ["status", "city"])
     .index("by_venue_email", ["venueId", "ownerEmail"])
     .index("by_venue_user", ["venueId", "submittedByUserId"])
     .index("by_userId", ["submittedByUserId"])

@@ -31,7 +31,11 @@ export default defineConfig({
       use: {
         ...devices["iPhone 14"]
       }
-    }
+    },
+    ...(process.env.WG_PIXEL_PROFILE === "1" ? [{
+      name: "pixel-chromium",
+      use: devices["Pixel 7"]
+    }] : [])
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined

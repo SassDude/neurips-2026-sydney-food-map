@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getCreatorAvatarUrl } from "@/lib/creator-avatars";
 
 const PALETTE = [
@@ -22,17 +22,27 @@ function hashColor(handle: string): string {
 export function CreatorAvatar({
   handle,
   platform = "x",
-  size = "md"
+  size = "md",
+  decorative = false
 }: {
   handle: string;
   platform?: "x" | "tiktok" | "instagram";
   size?: "xs" | "sm" | "md" | "lg";
+  decorative?: boolean;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const clean = handle.replace(/^@+/, "").trim();
   const initials = (clean.replace(/[^A-Za-z0-9]/g, "").slice(0, 2) || "WG").toUpperCase();
   const url = getCreatorAvatarUrl(clean, platform);
   const failed = Boolean(url) && failedUrl === url;
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (url && el && el.complete && el.naturalWidth === 0) {
+      setFailedUrl(url);
+    }
+  }, [url]);
 
   const dims =
     size === "xs"
@@ -56,8 +66,10 @@ export function CreatorAvatar({
 
   return (
     <img
+      ref={imgRef}
       src={url}
-      alt={`@${clean}`}
+      alt={decorative ? "" : `@${clean}`}
+      aria-hidden={decorative ? "true" : undefined}
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailedUrl(url)}

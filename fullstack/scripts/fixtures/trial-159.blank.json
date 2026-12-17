@@ -1,0 +1,12 @@
+{
+  "candidate": "0000000000000000000000000000000000000000",
+  "withdrawals": 0,
+  "excludedRepeats": 0,
+  "openCritical": 0,
+  "openMajor": 0,
+  "openMinor": 0,
+  "releaseEvidence": false,
+  "skipsReviewed": false,
+  "partnerFailuresReviewed": false,
+  "rows": []
+}

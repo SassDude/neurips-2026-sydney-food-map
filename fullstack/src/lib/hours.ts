@@ -1,4 +1,5 @@
 import type { CitySlug } from "./cities";
+import { foodHoursFor, recordedFoodHours } from "./hours181";
 import type { Venue } from "./types";
 
 export interface CityOpenStatus {
@@ -8,11 +9,24 @@ export interface CityOpenStatus {
   currentHour: number;
   dayName: string;
   isVerifiedHours: boolean;
+  sourceUrl?: string;
 }
 
 export type SydneyOpenStatus = CityOpenStatus;
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function listedDinnerDays(venue: Venue, at?: string): string[] | null {
+  return listedMealDays(venue, 18, 21, at);
+}
+
+export function listedMealDays(venue: Venue, from: number, to: number, at?: string): string[] | null {
+  const schedule = recordedFoodHours(venue) ? foodHoursFor(venue, at)?.schedule : venue.hours_schedule;
+  if (!schedule || !Object.values(schedule).some((ranges) => ranges.length)) return null;
+  return DAY_NAMES.filter((_, day) =>
+    schedule[day]?.some(([start, end]) => start < to && end > from)
+  );
+}
 
 // Cuisine fallback hours when a venue hasn't been individually synced via Google Places yet
 function fallbackScheduleForCuisine(cuisine: string): {
@@ -25,7 +39,7 @@ function fallbackScheduleForCuisine(cuisine: string): {
   const c = cuisine.toLowerCase();
   if (c.includes("beach") || c.includes("ocean pool") || c.includes("swim")) {
     return {
-      summary: "Open daily · Sunrise to sunset (best 6 AM - 6 PM)",
+      summary: "Open daily Ã‚Â· Sunrise to sunset (best 6 AM - 6 PM)",
       schedule: {
         "0": [[5.5, 20]], "1": [[5.5, 20]], "2": [[5.5, 20]], "3": [[5.5, 20]],
         "4": [[5.5, 20]], "5": [[5.5, 20]], "6": [[5.5, 20]]
@@ -37,7 +51,7 @@ function fallbackScheduleForCuisine(cuisine: string): {
   }
   if (c.includes("walk") || c.includes("sight") || c.includes("hike")) {
     return {
-      summary: "Daylight hours · 6:00 AM - 7:00 PM (verify venue hours on Maps)",
+      summary: "Daylight hours Ã‚Â· 6:00 AM - 7:00 PM (verify venue hours on Maps)",
       schedule: {
         "0": [[6, 19]], "1": [[6, 19]], "2": [[6, 19]], "3": [[6, 19]],
         "4": [[6, 19]], "5": [[6, 19]], "6": [[6, 19]]
@@ -109,13 +123,16 @@ function fallbackScheduleForCuisine(cuisine: string): {
 }
 
 export function formatHourFloat(h: number): string {
-  const norm = ((h % 24) + 24) % 24;
-  const hrs = Math.floor(norm);
-  const mins = Math.round((norm - hrs) * 60);
+  const totalMins = Math.round((((h % 24) + 24) % 24) * 60) % (24 * 60);
+  const hrs = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
   const ampm = hrs >= 12 ? "PM" : "AM";
   const h12 = hrs % 12 === 0 ? 12 : hrs % 12;
   return mins === 0 ? `${h12}:00 ${ampm}` : `${h12}:${String(mins).padStart(2, "0")} ${ampm}`;
 }
+
+// Explore checks many venues per render. Reuse the formatter, never the time.
+const clockFormatters = new Map<string, Intl.DateTimeFormat>();
 
 export function getCityClock(
   city: CitySlug = "sydney",
@@ -130,13 +147,18 @@ export function getCityClock(
   const timeZone = city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
   const cityLabel = city === "melbourne" ? "Melbourne" : "Sydney";
   try {
-    const parts = new Intl.DateTimeFormat("en-AU", {
-      timeZone,
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false
-    }).formatToParts(now);
+    let formatter = clockFormatters.get(timeZone);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat("en-AU", {
+        timeZone,
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
+      clockFormatters.set(timeZone, formatter);
+    }
+    const parts = formatter.formatToParts(now);
     const wd = parts.find((p) => p.type === "weekday")?.value || "Sun";
     const hr = Number(parts.find((p) => p.type === "hour")?.value || 12) % 24;
     const min = Number(parts.find((p) => p.type === "minute")?.value || 0);
@@ -165,7 +187,21 @@ export function getSydneyClock(now: Date = new Date()) {
   return getCityClock("sydney", now);
 }
 
-export function getVenueHoursMeta(venue: Venue) {
+export function getVenueHoursMeta(venue: Venue, at?: Date) {
+  const food = foodHoursFor(venue, at);
+  if (food) {
+    return {
+      summary: food.summary,
+      schedule: food.schedule,
+      verified: true,
+      busy_peak: venue.busy_peak || "Unknown",
+      quiet_window: venue.quiet_window || "",
+      busy_bars: venue.busy_bars || fallbackScheduleForCuisine(venue.cuisine).busy_bars
+    };
+  }
+  if (recordedFoodHours(venue)) {
+    return { ...fallbackScheduleForCuisine(venue.cuisine), verified: false, summary: "Check food service hours with the venue" };
+  }
   if (venue.hours_schedule && venue.hours_summary) {
     return {
       summary: venue.hours_summary,
@@ -173,89 +209,80 @@ export function getVenueHoursMeta(venue: Venue) {
       busy_peak: venue.busy_peak || "12:30 PM - 2:00 PM & 6:30 PM - 8:30 PM",
       quiet_window: venue.quiet_window || "Early opening or mid-afternoon",
       busy_bars: venue.busy_bars || fallbackScheduleForCuisine(venue.cuisine).busy_bars,
-      verified: Boolean(venue.hours_verified)
+      verified: venue.hours_verified === true && Object.values(venue.hours_schedule).some(ranges => ranges.length > 0)
     };
   }
   const fb = fallbackScheduleForCuisine(venue.cuisine);
   return { ...fb, verified: false };
 }
 
+const sydneyDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit"
+});
+
 export function getCityOpenStatus(
   venue: Venue,
   now: Date = new Date()
 ): CityOpenStatus {
   const clock = getCityClock(venue.city || "sydney", now);
-  if (venue.business_status === "CLOSED_PERMANENTLY") {
+  const base = { currentHour: clock.hourInt, dayName: clock.dayName, isOpenNow: false };
+  if (venue.business_status === "CLOSED_PERMANENTLY" || venue.business_status === "CLOSED_TEMPORARILY") {
     return {
-      isOpenNow: false,
-      label: "Permanently closed",
-      sublabel: venue.last_verified_label || "Closed",
-      currentHour: clock.hourInt,
-      dayName: clock.dayName,
-      isVerifiedHours: true
+      ...base,
+      label: venue.business_status === "CLOSED_PERMANENTLY" ? "Permanently closed" : "Temporarily closed",
+      sublabel: "Closed",
+      isVerifiedHours: false
     };
   }
 
-  const meta = getVenueHoursMeta(venue);
+  // Venue verification dates do not establish when the hours were checked.
+  const meta = getVenueHoursMeta(venue, now);
+  if (!meta.verified) {
+    const old = recordedFoodHours(venue);
+    if (old) return { ...base, label: "Check hours", sourceUrl: old.url,
+      sublabel: "Confirm food service · Last checked " + old.checked, isVerifiedHours: false };
+    return {
+      ...base,
+      label: "Check hours",
+      sublabel: "Hours unverified · Last check unknown",
+      isVerifiedHours: false
+    };
+  }
+  const food = foodHoursFor(venue, now);
+  const localDate = food?.closed.length ? sydneyDate.format(now).split("/").reverse().join("-") : "";
+  const estimated = {
+    ...base,
+    ...(food && { sourceUrl: food.url }),
+    sublabel: food ? `Food service · Checked ${food.checked}` : "Estimated hours · Last check unknown",
+    isVerifiedHours: true
+  };
+  // Suppress weekly time filters on published full-day closures.
+  if (localDate && food?.closed.includes(localDate)) {
+    return { ...estimated, label: "Closed today", isVerifiedHours: false };
+  }
   const todayRanges = meta.schedule[String(clock.dayIndex)] || [];
   const prevDayIndex = (clock.dayIndex + 6) % 7;
   const prevRanges = meta.schedule[String(prevDayIndex)] || [];
 
-  // Check spillover past midnight from previous day (e.g. Bistecca open until 2 AM)
-  for (const [start, end] of prevRanges) {
-    if (end > 24 && clock.hourFloat < end - 24) {
-      return {
-        isOpenNow: true,
-        label: `Open now · until ${formatHourFloat(end)}`,
-        sublabel: meta.verified ? "Verified hours" : "Typical hours",
-        currentHour: clock.hourInt,
-        dayName: clock.dayName,
-        isVerifiedHours: meta.verified
-      };
-    }
+  const spillover = prevRanges.find(([, end]) => clock.hourFloat < end - 24);
+  const current = spillover ?? todayRanges.find(([start, end]) => start <= clock.hourFloat && clock.hourFloat < end);
+  if (current) {
+    return { ...estimated, isOpenNow: true, label: `Likely open · until ${formatHourFloat(current[1])}` };
   }
 
-  for (const [start, end] of todayRanges) {
-    if (clock.hourFloat >= start && clock.hourFloat < end) {
-      return {
-        isOpenNow: true,
-        label: `Open now · until ${formatHourFloat(end)}`,
-        sublabel: meta.verified ? "Verified hours" : "Typical hours",
-        currentHour: clock.hourInt,
-        dayName: clock.dayName,
-        isVerifiedHours: meta.verified
-      };
-    }
-  }
-
-  // Find next opening window today
   const nextToday = todayRanges.find(([start]) => start > clock.hourFloat);
   if (nextToday) {
-    return {
-      isOpenNow: false,
-      label: `Closed · Opens ${formatHourFloat(nextToday[0])}`,
-      sublabel: meta.verified ? "Verified hours" : "Typical hours",
-      currentHour: clock.hourInt,
-      dayName: clock.dayName,
-      isVerifiedHours: meta.verified
-    };
+    return { ...estimated, label: `Likely closed · Opens ${formatHourFloat(nextToday[0])}` };
   }
-
-  // Otherwise check tomorrow
-  const nextDayIndex = (clock.dayIndex + 1) % 7;
-  const tomorrowRanges = meta.schedule[String(nextDayIndex)] || [];
-  const nextLbl = tomorrowRanges[0]
-    ? `Opens ${DAY_NAMES[nextDayIndex]} ${formatHourFloat(tomorrowRanges[0][0])}`
-    : "Closed today";
-
-  return {
-    isOpenNow: false,
-    label: `Closed · ${nextLbl}`,
-    sublabel: meta.verified ? "Verified hours" : "Typical hours",
-    currentHour: clock.hourInt,
-    dayName: clock.dayName,
-    isVerifiedHours: meta.verified
-  };
+  for (let offset = 1; offset <= 7; offset += 1) {
+    if (localDate && food?.closed.includes(new Date(Date.parse(localDate) + offset * 86400000).toISOString().slice(0, 10))) continue;
+    const day = (clock.dayIndex + offset) % 7;
+    const next = meta.schedule[String(day)]?.[0];
+    if (next) {
+      return { ...estimated, label: `Likely closed · Opens ${DAY_NAMES[day]} ${formatHourFloat(next[0])}` };
+    }
+  }
+  return { ...estimated, label: "Likely closed" };
 }
 
 export function getSydneyOpenStatus(

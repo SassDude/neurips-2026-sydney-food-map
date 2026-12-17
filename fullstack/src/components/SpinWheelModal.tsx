@@ -6,6 +6,7 @@ import type { CitySlug } from "@/lib/cities";
 import { computeBench } from "@/lib/bench";
 import { getCityOpenStatus } from "@/lib/hours";
 import { haversineKm } from "@/lib/location";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import {
   buildNearbyWheelEntries,
   cleanWheelLabel,
@@ -41,6 +42,7 @@ export interface SpinWheelModalProps {
     venueId?: string;
   }> | null;
   spinDurationMs?: number;
+  nowDate?: Date;
   onLocateMe: () => void;
   onRequestArea: (areaLabel?: string) => void;
   onOpenVenue: (venue: Venue) => void;
@@ -170,6 +172,7 @@ export function SpinWheelModal({
   initialRadiusKm = 5,
   initialSharedEntries = null,
   spinDurationMs,
+  nowDate,
   onLocateMe,
   onRequestArea,
   onOpenVenue,
@@ -195,7 +198,6 @@ export function SpinWheelModal({
 
   const [rotationDeg, setRotationDeg] = useState(0);
   const [spinning, setSpinning] = useState(false);
-  const [pointerTicking, setPointerTicking] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [winner, setWinner] = useState<{
     entry: SpinWheelEntry;
@@ -206,16 +208,82 @@ export function SpinWheelModal({
   >([]);
 
   const animFrameRef = useRef<number | null>(null);
+  const wheelGroupRef = useRef<SVGGElement | null>(null);
+  const pointerRef = useRef<HTMLDivElement | null>(null);
+  const pointerTickActiveRef = useRef(false);
+  const spinRunSeqRef = useRef(0);
+  const spinningRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const lastSliceSoundRef = useRef<number>(-1);
   const rotationRef = useRef(0);
+  const nearbyTabRef = useRef<HTMLButtonElement | null>(null);
+  const friendsTabRef = useRef<HTMLButtonElement | null>(null);
+  const venuesRef = useRef(venues);
+  const soundEnabledRef = useRef(soundEnabled);
+  const nowDateRef = useRef(nowDate);
+
+  const setPointerTickVisual = useCallback((active: boolean) => {
+    if (pointerTickActiveRef.current === active && pointerRef.current) return;
+    pointerTickActiveRef.current = active;
+    const el = pointerRef.current;
+    if (!el) return;
+    el.classList.toggle("-rotate-12", active);
+    el.classList.toggle("scale-105", active);
+    el.classList.toggle("rotate-0", !active);
+  }, []);
+
+  useEffect(() => {
+    venuesRef.current = venues;
+  }, [venues]);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    nowDateRef.current = nowDate;
+  }, [nowDate]);
+
+  const handleModeTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (spinning) return;
+    let nextMode: SpinWheelMode | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      nextMode = mode === "nearby" ? "friends" : "nearby";
+    } else if (e.key === "Home") {
+      nextMode = "nearby";
+    } else if (e.key === "End") {
+      nextMode = "friends";
+    }
+    if (!nextMode) return;
+    e.preventDefault();
+    setMode(nextMode);
+    setWinner(null);
+    if (nextMode === "nearby") {
+      nearbyTabRef.current?.focus();
+    } else {
+      friendsTabRef.current?.focus();
+    }
+  };
 
   useEffect(() => {
     rotationRef.current = rotationDeg;
   }, [rotationDeg]);
 
   useEffect(() => {
-    if (!open) return;
+    spinRunSeqRef.current += 1;
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    if (!open) {
+      spinningRef.current = false;
+      setSpinning(false);
+      setPointerTickVisual(false);
+      return;
+    }
+    spinningRef.current = false;
+    setSpinning(false);
+    setPointerTickVisual(false);
     setMode(initialMode);
     if (initialRadiusKm !== undefined) {
       setRadiusKm(initialRadiusKm);
@@ -227,10 +295,10 @@ export function SpinWheelModal({
         initialSharedEntries.slice(0, 16).map((item, idx) => {
           const pal = sliceColorAt(idx);
           const matchedV = item.venueId
-            ? venues.find((v) => v.id === item.venueId)
+            ? venuesRef.current.find((v) => v.id === item.venueId)
             : undefined;
           return {
-            id: `shared-${idx}-${Date.now()}`,
+            id: `shared-${idx}-${(nowDateRef.current ?? new Date()).getTime()}`,
             label: item.label,
             addedBy: item.addedBy,
             venueId: matchedV?.id || item.venueId,
@@ -242,16 +310,24 @@ export function SpinWheelModal({
         })
       );
     }
-  }, [open, initialMode, initialRadiusKm, initialSharedEntries, venues]);
-
-  useEffect(() => {
     return () => {
+      spinRunSeqRef.current += 1;
+      spinningRef.current = false;
       if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
         animFrameRef.current = null;
       }
     };
-  }, [open]);
+  }, [open, city, initialMode, initialRadiusKm, initialSharedEntries, setPointerTickVisual]);
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
 
   const venueById = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
@@ -271,7 +347,8 @@ export function SpinWheelModal({
         maxSlices: 8,
         excludeIds: excludedVenueIds,
         shuffleOffset,
-        benchScoreFn: (v) => computeBench(v, reviewStatsByVenue[v.id]).score
+        benchScoreFn: (v) => computeBench(v, reviewStatsByVenue[v.id]).score,
+        nowDate
       }),
     [
       venues,
@@ -283,7 +360,8 @@ export function SpinWheelModal({
       savedIds,
       excludedVenueIds,
       shuffleOffset,
-      reviewStatsByVenue
+      reviewStatsByVenue,
+      nowDate
     ]
   );
 
@@ -365,7 +443,8 @@ export function SpinWheelModal({
       mood,
       savedIds,
       maxSlices: 6,
-      benchScoreFn: (v) => computeBench(v, reviewStatsByVenue[v.id]).score
+      benchScoreFn: (v) => computeBench(v, reviewStatsByVenue[v.id]).score,
+      nowDate
     });
     if (entries.length === 0) {
       onToast(
@@ -454,34 +533,53 @@ export function SpinWheelModal({
   };
 
   const triggerSpin = () => {
-    if (spinning || activeEntries.length === 0) return;
+    if (spinningRef.current || spinning || activeEntries.length === 0) return;
 
-    const currentRot = rotationRef.current;
-    const { winnerIndex, nextRotationDeg } = computeSpinTarget({
-      currentRotationDeg: currentRot,
-      sliceCount: activeEntries.length
-    });
-    const chosen = activeEntries[winnerIndex] || activeEntries[0];
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    spinRunSeqRef.current += 1;
+    const runSeq = spinRunSeqRef.current;
 
     const prefersReduced =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const currentRot = rotationRef.current;
+    const { winnerIndex, nextRotationDeg } = computeSpinTarget({
+      currentRotationDeg: currentRot,
+      sliceCount: activeEntries.length,
+      extraTurns: prefersReduced ? 0 : undefined
+    });
+    const chosen = activeEntries[winnerIndex] || activeEntries[0];
+
     const duration =
       typeof spinDurationMs === "number"
         ? Math.max(0, spinDurationMs)
         : prefersReduced
-          ? 120
+          ? 0
           : 3600;
 
+    spinningRef.current = true;
     setSpinning(true);
     setWinner(null);
     lastSliceSoundRef.current = -1;
 
     const finishSpin = (finalDeg: number) => {
+      if (spinRunSeqRef.current !== runSeq) {
+        spinningRef.current = false;
+        return;
+      }
+      rotationRef.current = finalDeg;
+      if (wheelGroupRef.current) {
+        wheelGroupRef.current.style.transform = `rotate(${finalDeg.toFixed(2)}deg)`;
+      }
       setRotationDeg(finalDeg);
+      spinningRef.current = false;
       setSpinning(false);
-      setPointerTicking(false);
+      setPointerTickVisual(false);
       const resolvedIdx = getSliceIndexAtPointer(
         finalDeg,
         activeEntries.length
@@ -503,46 +601,60 @@ export function SpinWheelModal({
       if (finalEntry.venueId) {
         onRecordIntent?.(finalEntry.venueId, "roulette");
       }
-      if (soundEnabled && duration > 40) {
+      if (soundEnabledRef.current && duration > 40) {
         playWinChime(audioCtxRef);
       }
     };
 
-    if (duration <= 20 || typeof requestAnimationFrame !== "function") {
-      finishSpin(nextRotationDeg);
-      return;
-    }
-
-    const startTime =
-      typeof performance !== "undefined" ? performance.now() : Date.now();
-    const delta = nextRotationDeg - currentRot;
-
-    const step = (nowTs: number) => {
-      const elapsed = nowTs - startTime;
-      const t = Math.min(1, elapsed / duration);
-      // Quartic ease-out for crisp deceleration
-      const eased = 1 - Math.pow(1 - t, 4);
-      const cur = currentRot + delta * eased;
-      setRotationDeg(cur);
-
-      const curSlice = getSliceIndexAtPointer(cur, activeEntries.length);
-      if (curSlice !== lastSliceSoundRef.current) {
-        lastSliceSoundRef.current = curSlice;
-        setPointerTicking(true);
-        if (soundEnabled) playPegTick(audioCtxRef);
-      } else {
-        setPointerTicking(false);
-      }
-
-      if (t < 1) {
-        animFrameRef.current = requestAnimationFrame(step);
-      } else {
-        animFrameRef.current = null;
+    try {
+      if (duration <= 20 || typeof requestAnimationFrame !== "function") {
         finishSpin(nextRotationDeg);
+        return;
       }
-    };
 
-    animFrameRef.current = requestAnimationFrame(step);
+      const startTime = performance.now();
+      const delta = nextRotationDeg - currentRot;
+
+      const step = (nowTs: number) => {
+        if (spinRunSeqRef.current !== runSeq) {
+          animFrameRef.current = null;
+          spinningRef.current = false;
+          return;
+        }
+        const elapsed = nowTs - startTime;
+        const t = Math.max(0, Math.min(1, elapsed / duration));
+        // Quartic ease-out for crisp deceleration
+        const eased = 1 - Math.pow(1 - t, 4);
+        const cur = currentRot + delta * eased;
+        rotationRef.current = cur;
+        if (wheelGroupRef.current) {
+          wheelGroupRef.current.style.transform = `rotate(${cur.toFixed(2)}deg)`;
+        }
+
+        const curSlice = getSliceIndexAtPointer(cur, activeEntries.length);
+        if (curSlice !== lastSliceSoundRef.current) {
+          lastSliceSoundRef.current = curSlice;
+          setPointerTickVisual(true);
+          if (soundEnabledRef.current) playPegTick(audioCtxRef);
+        } else {
+          setPointerTickVisual(false);
+        }
+
+        if (t < 1) {
+          if (spinRunSeqRef.current === runSeq) {
+            animFrameRef.current = requestAnimationFrame(step);
+          }
+        } else {
+          animFrameRef.current = null;
+          finishSpin(nextRotationDeg);
+        }
+      };
+
+      animFrameRef.current = requestAnimationFrame(step);
+    } catch {
+      spinningRef.current = false;
+      setSpinning(false);
+    }
   };
 
   const handleShareWheel = async () => {
@@ -587,7 +699,7 @@ export function SpinWheelModal({
   const winnerVenue = winner?.entry.venueId
     ? venueById.get(winner.entry.venueId)
     : undefined;
-  const winnerOpen = winnerVenue ? getCityOpenStatus(winnerVenue) : null;
+  const winnerOpen = winnerVenue ? getCityOpenStatus(winnerVenue, nowDate) : null;
   const winnerBench = winnerVenue
     ? computeBench(winnerVenue, reviewStatsByVenue[winnerVenue.id])
     : null;
@@ -609,57 +721,80 @@ export function SpinWheelModal({
         >
           <div
             data-modal-scroll="true"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 [@media(max-height:500px)]:p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 [-webkit-overflow-scrolling:touch]"
           >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-accent-ink">
-                Interactive Wheel
-              </span>
-              {userLocation && (
-                <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10px] font-bold text-matcha-ink">
-                  📍 {liveAreaLabel || "Live GPS"}
+        <div className="space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-accent-ink">
+                  Interactive Wheel
                 </span>
-              )}
+                {userLocation && (
+                  <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10px] font-bold text-matcha-ink">
+                    📍 {liveAreaLabel || "Live GPS"}
+                  </span>
+                )}
+              </div>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-ink mt-1">
+                Spin the {cityName} Food Wheel
+              </h2>
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-ink mt-1">
-              Spin the {cityName} Food Wheel
-            </h2>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close food wheel"
+              className="btn-press min-h-[44px] min-w-[44px] [@media(pointer:fine)]:sm:min-h-[36px] [@media(pointer:fine)]:sm:min-w-[36px] shrink-0 inline-flex items-center justify-center rounded-full border border-line-strong bg-surface text-base font-bold text-ink hover:border-ink cursor-pointer touch-manipulation"
+            >
+              ×
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="tablist"
               aria-label="Wheel mode"
-              className="inline-flex rounded-full border border-line bg-surface p-0.5"
+              className="inline-flex rounded-full border border-line-strong bg-surface p-0.5"
             >
               <button
+                ref={nearbyTabRef}
+                id="wheel-tab-nearby"
                 type="button"
                 role="tab"
+                disabled={spinning}
                 aria-selected={mode === "nearby"}
+                aria-controls="wheel-tabpanel"
+                tabIndex={mode === "nearby" ? 0 : -1}
+                onKeyDown={handleModeTabKeyDown}
                 onClick={() => {
                   setMode("nearby");
                   setWinner(null);
                 }}
-                className={`btn-press rounded-full px-3 py-1 text-xs font-bold ${
+                className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-full px-3 py-1 text-xs font-bold disabled:opacity-45 ${
                   mode === "nearby"
-                    ? "bg-ink text-white dark:text-[#28121E]"
+                    ? "bg-ink text-ink-fg"
                     : "text-muted hover:text-ink"
                 }`}
               >
                 {radiusKm ? `Within ${radiusKm} km` : `All ${cityName}`}
               </button>
               <button
+                ref={friendsTabRef}
+                id="wheel-tab-friends"
                 type="button"
                 role="tab"
+                disabled={spinning}
                 aria-selected={mode === "friends"}
+                aria-controls="wheel-tabpanel"
+                tabIndex={mode === "friends" ? 0 : -1}
+                onKeyDown={handleModeTabKeyDown}
                 onClick={() => {
                   setMode("friends");
                   setWinner(null);
                 }}
-                className={`btn-press rounded-full px-3 py-1 text-xs font-bold ${
+                className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-full px-3 py-1 text-xs font-bold disabled:opacity-45 ${
                   mode === "friends"
                     ? "bg-accent text-white"
                     : "text-muted hover:text-ink"
@@ -672,9 +807,10 @@ export function SpinWheelModal({
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
-              aria-label={soundEnabled ? "Mute wheel sounds" : "Enable wheel sounds"}
+              aria-pressed={soundEnabled}
+              aria-label="Wheel sound effects"
               title={soundEnabled ? "Sound on" : "Sound muted"}
-              className="btn-press h-8 w-8 inline-flex items-center justify-center rounded-full border border-line bg-surface text-xs text-ink hover:border-ink"
+              className="btn-press min-h-[44px] min-w-[44px] [@media(pointer:fine)]:sm:min-h-[36px] [@media(pointer:fine)]:sm:min-w-[36px] inline-flex items-center justify-center rounded-full border border-line-strong bg-surface text-xs text-ink hover:border-ink"
             >
               {soundEnabled ? "🔊" : "🔇"}
             </button>
@@ -683,34 +819,24 @@ export function SpinWheelModal({
               <button
                 type="button"
                 onClick={handleShareWheel}
-                className="btn-press rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-full border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
               >
                 Share Wheel
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close food wheel"
-              className="btn-press h-9 w-9 inline-flex items-center justify-center rounded-full border border-line bg-surface text-base font-bold text-ink hover:border-ink cursor-pointer touch-manipulation"
-            >
-              ×
-            </button>
           </div>
         </div>
 
         {/* Main 2-column Stage */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: SVG Wheel + Primary Spin CTA */}
-          <div className="lg:col-span-6 flex flex-col items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 shadow-card">
-            <div className="relative w-[280px] h-[280px] sm:w-[330px] sm:h-[330px] flex items-center justify-center select-none">
+          <div className="lg:col-span-6 flex flex-col items-center gap-3.5 rounded-2xl border border-line bg-surface p-3 sm:p-4 shadow-card">
+            <div className="relative w-full max-w-[280px] aspect-square sm:max-w-[330px] flex items-center justify-center select-none">
               {/* Top Pointer */}
               <div
+                ref={pointerRef}
                 aria-hidden="true"
-                className={`absolute -top-2 left-1/2 -translate-x-1/2 z-20 transition-transform duration-75 ${
-                  pointerTicking ? "-rotate-12 scale-105" : "rotate-0"
-                }`}
+                className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 transition-transform duration-75 rotate-0"
               >
                 <svg width="28" height="32" viewBox="0 0 28 32" fill="none">
                   <path
@@ -724,7 +850,7 @@ export function SpinWheelModal({
               </div>
 
               {sliceCount === 0 ? (
-                <div className="w-[260px] h-[260px] sm:w-[300px] sm:h-[300px] rounded-full border-2 border-dashed border-line-strong bg-subtle flex flex-col items-center justify-center p-6 text-center gap-2">
+                <div className="w-full max-w-[260px] aspect-square sm:max-w-[300px] rounded-full border-2 border-dashed border-line-strong bg-subtle flex flex-col items-center justify-center p-6 text-center gap-2">
                   <span className="font-display text-sm font-bold text-ink">
                     {mode === "nearby"
                       ? `No verified spots within ${radiusKm ?? 5} km`
@@ -748,12 +874,18 @@ export function SpinWheelModal({
                     cx="180"
                     cy="180"
                     r="168"
-                    fill="#391B2A"
-                    stroke="#C69F94"
+                    fill="#1C1917"
+                    stroke="#A89F96"
                     strokeWidth="2"
                   />
 
-                  <g transform={`rotate(${rotationDeg.toFixed(2)} 180 180)`}>
+                  <g
+                    ref={wheelGroupRef}
+                    style={{
+                      transformOrigin: "180px 180px",
+                      transform: `rotate(${rotationDeg.toFixed(2)}deg)`
+                    }}
+                  >
                     {activeEntries.map((entry, idx) => {
                       const sliceAngle = 360 / sliceCount;
                       const startDeg = idx * sliceAngle;
@@ -811,8 +943,8 @@ export function SpinWheelModal({
                     cx="180"
                     cy="180"
                     r="34"
-                    fill="#FFFFFF"
-                    stroke="#391B2A"
+                    fill="rgb(var(--wg-surface))"
+                    stroke="rgb(var(--wg-line-strong))"
                     strokeWidth="4"
                   />
                 </svg>
@@ -836,7 +968,7 @@ export function SpinWheelModal({
                 type="button"
                 onClick={triggerSpin}
                 disabled={spinning || sliceCount === 0}
-                className="btn-press flex-1 min-w-[160px] rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white shadow-pill hover:bg-accent-hover disabled:opacity-45"
+                className="btn-press min-h-[44px] sm:min-h-[34px] flex-1 min-w-[160px] rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-white shadow-pill hover:bg-accent-hover disabled:opacity-45"
               >
                 {spinning ? "Spinning…" : "Spin the Wheel!"}
               </button>
@@ -849,7 +981,7 @@ export function SpinWheelModal({
                     setShuffleOffset((n) => n + 8);
                     setWinner(null);
                   }}
-                  className="btn-press rounded-full border border-line bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink disabled:opacity-45"
+                  className="btn-press min-h-[44px] sm:min-h-[34px] rounded-full border border-line-strong bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink disabled:opacity-45"
                 >
                   Shuffle ({nearbyResult.totalMatching})
                 </button>
@@ -857,6 +989,7 @@ export function SpinWheelModal({
             </div>
 
             {/* Winner Reveal Card */}
+            <div aria-live="polite" className="w-full">
             {winner && (
               <div className="anim-modal-fade w-full rounded-2xl border-2 border-accent bg-accent-soft/45 p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -915,28 +1048,30 @@ export function SpinWheelModal({
                           onClose();
                           onOpenVenue(winnerVenue);
                         }}
-                        className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white dark:text-[#28121E]"
+                        className="btn-press min-h-[44px] sm:min-h-[34px] inline-flex items-center rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-fg"
                       >
                         Inspect Spot
                       </button>
-                      <a
-                        href={winnerVenue.urls.directions_from_here}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() =>
-                          onRecordIntent?.(winnerVenue.id, "directions")
-                        }
-                        className="btn-press rounded-full border border-matcha-border bg-matcha-soft px-3 py-1.5 text-[11px] font-bold text-matcha-ink"
-                      >
-                        Directions
-                      </a>
+                      {isSafeHttpUrl(winnerVenue.urls.directions_from_here) && (
+                        <a
+                          href={winnerVenue.urls.directions_from_here}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() =>
+                            onRecordIntent?.(winnerVenue.id, "directions")
+                          }
+                          className="btn-press min-h-[44px] sm:min-h-[34px] inline-flex items-center rounded-full border border-matcha-border bg-matcha-soft px-3 py-1.5 text-[11px] font-bold text-matcha-ink"
+                        >
+                          Directions
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           onClose();
                           onHostTable(winnerVenue);
                         }}
-                        className="btn-press rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                        className="btn-press min-h-[44px] sm:min-h-[34px] inline-flex items-center rounded-full border border-line-strong bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
                       >
                         + Host Table
                       </button>
@@ -948,7 +1083,7 @@ export function SpinWheelModal({
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-white dark:text-[#28121E]"
+                      className="btn-press min-h-[44px] sm:min-h-[34px] inline-flex items-center rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold text-ink-fg"
                     >
                       Search Google Maps ↗
                     </a>
@@ -957,7 +1092,7 @@ export function SpinWheelModal({
                     <button
                       type="button"
                       onClick={() => handleRemoveEntry(winner.entry)}
-                      className="btn-press rounded-full border border-closed-border bg-closed-soft px-3 py-1.5 text-[11px] font-bold text-closed-ink"
+                      className="btn-press min-h-[44px] sm:min-h-[34px] inline-flex items-center rounded-full border border-closed-border bg-closed-soft px-3 py-1.5 text-[11px] font-bold text-closed-ink"
                     >
                       Eliminate Pick
                     </button>
@@ -965,10 +1100,16 @@ export function SpinWheelModal({
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Right: Controls, Radius, Friends' Choices Input & Active Slices */}
           <div className="lg:col-span-6 space-y-3.5">
+            <div
+              id="wheel-tabpanel"
+              role="tabpanel"
+              aria-labelledby={mode === "nearby" ? "wheel-tab-nearby" : "wheel-tab-friends"}
+            >
             {mode === "nearby" ? (
               <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-card space-y-3">
                 {/* Radius & Live Location Row */}
@@ -987,7 +1128,7 @@ export function SpinWheelModal({
                     type="button"
                     onClick={onLocateMe}
                     disabled={locating}
-                    className={`btn-press rounded-full border px-3 py-1 text-[11px] font-bold ${
+                    className={`btn-press min-h-[44px] sm:min-h-[34px] rounded-full border px-3 py-1 text-[11px] font-bold ${
                       userLocation
                         ? "bg-matcha-soft border-matcha-border text-matcha-ink"
                         : "bg-accent-soft border-accent/30 text-accent-ink"
@@ -1008,15 +1149,17 @@ export function SpinWheelModal({
                       <button
                         key={opt.label}
                         type="button"
+                        disabled={spinning}
+                        aria-pressed={active}
                         onClick={() => {
                           setRadiusKm(opt.value);
                           setShuffleOffset(0);
                           setWinner(null);
                         }}
-                        className={`btn-press rounded-full border px-3 py-1 text-xs font-bold ${
+                        className={`btn-press min-h-[44px] sm:min-h-[34px] rounded-full border px-3 py-1 text-xs font-bold disabled:opacity-45 ${
                           active
-                            ? "bg-ink text-white border-ink dark:text-[#28121E]"
-                            : "bg-subtle text-ink border-line hover:border-ink"
+                            ? "bg-ink text-ink-fg border-ink"
+                            : "bg-subtle text-ink border-line-strong hover:border-ink"
                         }`}
                       >
                         {opt.value === null ? `All ${cityName}` : opt.label}
@@ -1030,15 +1173,17 @@ export function SpinWheelModal({
                     <button
                       key={m.id}
                       type="button"
+                      disabled={spinning}
+                      aria-pressed={mood === m.id}
                       onClick={() => {
                         setMood(m.id);
                         setShuffleOffset(0);
                         setWinner(null);
                       }}
-                      className={`btn-press rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`btn-press min-h-[44px] sm:min-h-[34px] rounded-full border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-45 ${
                         mood === m.id
                           ? "bg-accent text-white border-accent"
-                          : "bg-subtle text-muted border-line hover:text-ink"
+                          : "bg-subtle text-muted border-line-strong hover:text-ink"
                       }`}
                     >
                       {m.label}
@@ -1046,22 +1191,26 @@ export function SpinWheelModal({
                   ))}
                   <button
                     type="button"
+                    disabled={spinning}
+                    aria-pressed={openNowOnly}
                     onClick={() => setOpenNowOnly((v) => !v)}
-                    className={`btn-press rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    className={`btn-press min-h-[44px] sm:min-h-[34px] rounded-full border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-45 ${
                       openNowOnly
                         ? "bg-matcha text-white border-matcha"
-                        : "bg-subtle text-muted border-line hover:text-ink"
+                        : "bg-subtle text-muted border-line-strong hover:text-ink"
                     }`}
                   >
                     Open Right Now
                   </button>
                   <button
                     type="button"
+                    disabled={spinning}
+                    aria-pressed={dealsOnly}
                     onClick={() => setDealsOnly((v) => !v)}
-                    className={`btn-press rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                    className={`btn-press min-h-[44px] sm:min-h-[34px] rounded-full border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-45 ${
                       dealsOnly
                         ? "bg-matcha-soft border-matcha text-matcha-ink"
-                        : "bg-subtle text-muted border-line hover:text-ink"
+                        : "bg-subtle text-muted border-line-strong hover:text-ink"
                     }`}
                   >
                     50% Deals
@@ -1081,14 +1230,14 @@ export function SpinWheelModal({
                           onClose();
                           onRequestArea(liveAreaLabel || undefined);
                         }}
-                        className="btn-press rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white"
+                        className="btn-press min-h-[44px] sm:min-h-[34px] rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white"
                       >
                         Request {liveAreaLabel || "This Area"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setMode("friends")}
-                        className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink"
+                        className="btn-press min-h-[44px] sm:min-h-[34px] rounded-full border border-line-strong bg-surface px-3 py-1 text-[11px] font-semibold text-ink"
                       >
                         Add Friends&apos; Choices Instead
                       </button>
@@ -1110,19 +1259,21 @@ export function SpinWheelModal({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      disabled={spinning}
                       onClick={handleFillNearbyIntoFriends}
-                      className="btn-press rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-bold text-matcha-ink"
+                      className="btn-press min-h-[44px] sm:min-h-[34px] rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-bold text-matcha-ink disabled:opacity-45"
                     >
                       + Fill Within {radiusKm ?? 5} km
                     </button>
                     {friendsEntries.length > 0 && (
                       <button
                         type="button"
+                        disabled={spinning}
                         onClick={() => {
                           setFriendsEntries([]);
                           setWinner(null);
                         }}
-                        className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-muted hover:text-ink"
+                        className="btn-press min-h-[44px] sm:min-h-[34px] rounded-full border border-line-strong bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-muted hover:text-ink disabled:opacity-45"
                       >
                         Clear
                       </button>
@@ -1145,7 +1296,7 @@ export function SpinWheelModal({
                       placeholder="Friend (e.g. Alex)"
                       aria-label="Friend's name"
                       maxLength={24}
-                      className="rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
+                      className="min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                     />
                     <div className="sm:col-span-2 flex gap-1.5">
                       <input
@@ -1155,12 +1306,12 @@ export function SpinWheelModal({
                         placeholder={`Type a spot, suburb, or dish...`}
                         aria-label="Add restaurant or custom choice"
                         maxLength={60}
-                        className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
+                        className="flex-1 min-w-0 min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                       />
                       <button
                         type="submit"
                         disabled={!choiceQuery.trim() || spinning}
-                        className="btn-press shrink-0 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-white dark:text-[#28121E] disabled:opacity-45"
+                        className="btn-press min-h-[44px] sm:min-h-[34px] shrink-0 rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-ink-fg disabled:opacity-45"
                       >
                         + Add
                       </button>
@@ -1181,7 +1332,7 @@ export function SpinWheelModal({
                             key={v.id}
                             type="button"
                             onClick={() => addCustomOrVenueChoice(v.name, v)}
-                            className="w-full px-3 py-2 text-left text-xs hover:bg-accent-soft flex items-center justify-between gap-2"
+                            className="min-h-[44px] sm:min-h-[34px] w-full px-3 py-2 text-left text-xs hover:bg-accent-soft flex items-center justify-between gap-2"
                           >
                             <span className="font-bold text-ink truncate">
                               {v.name}
@@ -1203,9 +1354,10 @@ export function SpinWheelModal({
                     </span>
                     <select
                       value={selectedListId}
+                      disabled={spinning}
                       onChange={(e) => handleLoadList(e.target.value)}
                       aria-label="Load list onto wheel"
-                      className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink"
+                      className="flex-1 min-w-0 min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs font-semibold text-ink disabled:opacity-45"
                     >
                       <option value="">Choose a saved/curated list…</option>
                       {lists.map((l) => (
@@ -1218,6 +1370,7 @@ export function SpinWheelModal({
                 )}
               </div>
             )}
+            </div>
 
             {/* Active Wheel Roster */}
             <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-card space-y-2.5">
@@ -1233,7 +1386,7 @@ export function SpinWheelModal({
                   <button
                     type="button"
                     onClick={() => setExcludedVenueIds(new Set())}
-                    className="text-[11px] font-bold text-accent underline"
+                    className="min-h-[44px] sm:min-h-[34px] inline-flex items-center text-[11px] font-bold text-accent underline"
                   >
                     Restore {excludedVenueIds.size} hidden
                   </button>
@@ -1245,7 +1398,7 @@ export function SpinWheelModal({
                   No slices on the wheel right now.
                 </p>
               ) : (
-                <div className="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
+                <div className="lg:max-h-52 lg:overflow-y-auto lg:overscroll-contain space-y-1.5 pr-0.5">
                   {activeEntries.map((entry) => (
                     <div
                       key={entry.id}
@@ -1277,7 +1430,7 @@ export function SpinWheelModal({
                         onClick={() => handleRemoveEntry(entry)}
                         disabled={spinning}
                         aria-label={`Remove ${entry.label}`}
-                        className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-xs font-bold text-muted hover:text-closed-ink"
+                        className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] shrink-0 inline-flex items-center justify-center rounded-full border border-line-strong bg-surface text-xs font-bold text-muted hover:text-closed-ink"
                       >
                         ×
                       </button>

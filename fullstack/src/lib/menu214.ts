@@ -1,0 +1,73 @@
+import type { MenuSnapshot } from "./venue-menus";
+
+export const menu214: Record<string, readonly MenuSnapshot[]> = {
+  "sydney:bar-totti-s-cbd": [{
+    label: "George Street, Sydney CBD · À la carte · groups of 8+ pay 10% service Mon–Sat, Sundays +10%, public holidays +15% · group menu required for 10+",
+    url: "https://merivale.com/venues/bar-tottis/menu/",
+    checked: "2026-12-13",
+    dishes: [
+      // Antipasti
+      { name: "Olives", priceAUD: 13 },
+      { name: "Tomatoes (half)", priceAUD: 9.5 },
+      { name: "Tomatoes (whole)", priceAUD: 17.5 },
+      { name: "Mushrooms", priceAUD: 12 },
+      { name: "Melon", priceAUD: 12 },
+      { name: "Marinated peppers", priceAUD: 17 },
+      { name: "Salted beetroot", priceAUD: 9.5 },
+      { name: "Zucchini with mint and lemon", priceAUD: 11 },
+      { name: "Cucumber with dill, stracciatella and chilli", priceAUD: 19.5 },
+      { name: "Artichokes", priceAUD: 15 },
+      { name: "Ricotta", priceAUD: 11 },
+      { name: "Mozzarella with bottarga", priceAUD: 18 },
+      { name: "Baked tomino", priceAUD: 17 },
+      { name: "Kingfish crudo", priceAUD: 18 },
+      { name: "Sardines", priceAUD: 17 },
+      { name: "Anchovies", priceAUD: 17 },
+      { name: "Tuna crudo with mascarpone and hazelnut", priceAUD: 30 },
+      { name: "Smoked ling dip", priceAUD: 16 },
+      { name: "Pickled octopus", priceAUD: 18 },
+      { name: "Mortadella", priceAUD: 18 },
+      { name: "Salami", priceAUD: 18 },
+      { name: "'Nduja", priceAUD: 19 },
+      { name: "Chicken liver parfait", priceAUD: 19 },
+      { name: "18-month prosciutto", priceAUD: 29 },
+      // Mains
+      { name: "King prawns with chilli and tomato", priceAUD: 72 },
+      { name: "Lamb backstrap with mustard butter and rocket", priceAUD: 50 },
+      { name: "Pork schnitzel (300g)", priceAUD: 38 },
+      { name: "Wagyu schnitzel (250g)", priceAUD: 50 },
+      { name: "Glazed beef short rib with pickled fennel", priceAUD: 90 },
+      { name: "Black Opal Wagyu rump (600g)", priceAUD: 110 },
+      { name: "Kidman bone-in sirloin (800g)", priceAUD: 150 },
+      { name: "Jack's Creek rib-eye (1kg)", priceAUD: 210 },
+      // Pasta
+      { name: "Bucatini with tomato, olive and capers", priceAUD: 35 },
+      { name: "Fettuccine with tomato sugo and stracciatella", priceAUD: 36 },
+      { name: "Spinach paccheri with kale and pistachio", priceAUD: 36 },
+      { name: "Ziti alla vodka with prawn, lobster and chilli", priceAUD: 79 },
+      { name: "Reginette with crab, tomato, chilli and pangrattato", priceAUD: 46 },
+      { name: "Bucatini vongole with shiitake, garlic and chilli", priceAUD: 44 },
+      { name: "Gnocchetti with prawn, garlic shoot and prosciutto", priceAUD: 43 },
+      { name: "Gramigna with milk-braised pork and chilli", priceAUD: 38 },
+      { name: "Rigatoni with genovese and pangrattato", priceAUD: 43 },
+      { name: "Pappardelle with lamb ragu", priceAUD: 45 },
+      // Sides
+      { name: "Mixed leaf with mustard, peas and horseradish", priceAUD: 16 },
+      { name: "Grilled asparagus with pea and mint pesto", priceAUD: 18 },
+      { name: "Roast eggplant with agro dolce and herbs", priceAUD: 16 },
+      { name: "Rocket and parmesan salad", priceAUD: 18 },
+      { name: "Grilled broccolini with roast broccoli puree", priceAUD: 18 },
+      { name: "Sauteed spinach with chilli", priceAUD: 17 },
+      { name: "Roast carrots with red pesto", priceAUD: 18 },
+      { name: "Grilled zucchini, farro and basil salad", priceAUD: 17 },
+      { name: "Fries with paprika and herb salt", priceAUD: 17.5 },
+      // Dessert
+      { name: "Almond tiramisu", priceAUD: 21 },
+      { name: "Chocolate torta", priceAUD: 20 },
+      { name: "Tart of the day", priceAUD: 19 },
+      { name: "Panna cotta with mandarine granita and finger lime", priceAUD: 17 },
+      { name: "Neapolitan ice cream sandwich", priceAUD: 10 },
+      { name: "Passionfruit, coconut and lime sorbet sandwich", priceAUD: 10 },
+    ]
+  }]
+};

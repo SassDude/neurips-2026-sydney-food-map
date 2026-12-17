@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FOOD_FINDER_QUERY,
   inferVenuePriceTier,
+  matchesOccasion,
   isVenueOpenForWhen,
   pickWeightedRouletteVenue,
   rankFoodFinderVenues,
@@ -11,6 +12,7 @@ import {
   type FoodFinderQuery
 } from "@/lib/food-finder";
 import type { Venue } from "@/lib/types";
+import { listedDinnerDays } from "@/lib/hours";
 
 function makeTestVenue(overrides: Partial<Venue> & { id: string; name: string }): Venue {
   return {
@@ -74,6 +76,44 @@ function makeTestVenue(overrides: Partial<Venue> & { id: string; name: string })
 }
 
 describe("food-finder engine", () => {
+  it("matches only listed private rooms in the correct city", () => {
+    const venue = makeTestVenue({ id: "the-gidley", name: "The Gidley" });
+    expect(matchesOccasion(venue, "private")).toBe(true);
+    expect(matchesOccasion({ ...venue, city: "melbourne" }, "private")).toBe(false);
+    expect(matchesOccasion({ ...venue, business_status: "CLOSED_TEMPORARILY" }, "private")).toBe(false);
+    expect(matchesOccasion({ ...venue, id: "unknown", price: "$$$$", booking_mode: "embedded" }, "private")).toBe(false);
+  });
+
+  it("lists only evenings supported by venue hours, without cuisine defaults", () => {
+    const venue = makeTestVenue({ id: "hours", name: "Test dining room" });
+    expect(listedDinnerDays(venue)).toBeNull();
+    expect(listedDinnerDays({
+      ...venue,
+      hours_schedule: { "0": [[10, 18]], "1": [[18, 25]], "2": [[21, 24]], "5": [[17, 19], [20, 22]] }
+    })).toEqual(["Mon", "Fri"]);
+  });
+
+  it("requires a dinner category, listed premium price and booking link for business dinners", () => {
+    const venue = makeTestVenue({ id: "dinner", name: "Bistro", price: "$$$", booking_url: "https://example.org/book" });
+    expect(matchesOccasion(venue, "business")).toBe(true);
+    expect(matchesOccasion({ ...venue, booking_url: undefined }, "business")).toBe(false);
+    expect(matchesOccasion({ ...venue, booking_mode: "walk_in" }, "business")).toBe(false);
+    expect(matchesOccasion({ ...venue, hours_schedule: { "1": [[8, 18]] } }, "business")).toBe(false);
+    expect(matchesOccasion({ ...venue, hours_schedule: { "1": [[8, 15], [19, 25]] } }, "business")).toBe(true);
+    expect(matchesOccasion({ ...venue, price: undefined }, "business")).toBe(false);
+    expect(matchesOccasion({ ...venue, cuisine: "Coffee", category: "Cafe" }, "business")).toBe(false);
+    expect(matchesOccasion({ ...venue, business_status: "CLOSED_TEMPORARILY" }, "business")).toBe(false);
+  });
+
+  it("matches dining occasions using explicit category, group and price evidence", () => {
+    const venue = makeTestVenue({ id: "lunch", name: "Bistro", cuisine: "Italian", price: "$$" });
+    expect(matchesOccasion(venue, "date")).toBe(true);
+    expect(matchesOccasion(venue, "lunch")).toBe(true);
+    expect(matchesOccasion({ ...venue, price: undefined }, "lunch")).toBe(false);
+    expect(matchesOccasion({ ...venue, dietary_tags: ["groups_6_plus"] }, "group")).toBe(true);
+    expect(matchesOccasion({ ...venue, category: "Wine bars" }, "drinks")).toBe(true);
+  });
+
   it("matches cravings using both cuisine and category for Dining fallback venues", () => {
     const diningBar = makeTestVenue({
       id: "cantina",
@@ -116,6 +156,7 @@ describe("food-finder engine", () => {
       name: "Early Roaster",
       cuisine: "Coffee & Brunch",
       category: "Coffee & Cafes",
+      hours_verified: true,
       hours_summary: "7am - 3pm",
       hours_schedule: {
         "0": [[7.5, 15]],
@@ -128,8 +169,16 @@ describe("food-finder engine", () => {
       }
     });
 
+    expect(isVenueOpenForWhen({ ...cafe, hours_verified: false }, "now", morningNow))
+      .toEqual({ open: false, label: "Check hours" });
+    expect(isVenueOpenForWhen({ ...cafe, hours_schedule: undefined }, "now", morningNow).open).toBe(false);
+    expect(isVenueOpenForWhen({ ...cafe, hours_schedule: {} }, "now", morningNow).open).toBe(false);
+    expect(isVenueOpenForWhen({ ...cafe, business_status: "CLOSED_TEMPORARILY" }, "now", morningNow).open).toBe(false);
     expect(isVenueOpenForWhen(cafe, "now", morningNow).open).toBe(true);
     expect(isVenueOpenForWhen(cafe, "morning", morningNow).open).toBe(true);
+    expect(isVenueOpenForWhen(cafe, "morning", morningNow).label).toBe("Likely open this morning");
+    expect(isVenueOpenForWhen({ ...cafe, hours_verified: false }, "morning", morningNow))
+      .toEqual({ open: false, label: "Check hours" });
     expect(isVenueOpenForWhen(cafe, "lunch", morningNow).open).toBe(true);
     expect(isVenueOpenForWhen(cafe, "tonight", morningNow).open).toBe(false);
     expect(isVenueOpenForWhen(cafe, "late", morningNow).open).toBe(false);
@@ -141,6 +190,7 @@ describe("food-finder engine", () => {
       name: "Bistecca Bar",
       cuisine: "Pubs & Wine Bars",
       category: "Pubs & Wine Bars",
+      hours_verified: true,
       hours_summary: "4pm - 1am",
       hours_schedule: {
         "0": [[16, 21]],

@@ -1,0 +1,31 @@
+import { test, expect } from "@playwright/test";
+
+test("Resume a saved Melbourne example without disclosing its name on Explore", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/melbourne");
+  await expect(page.locator("article[data-venue-card]").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Dining occasion" }).selectOption("business");
+  await page.getByText("Describe your dinner", { exact: true }).click();
+  await page.getByRole("button", { name: "Use example" }).click();
+  await expect(page.getByText(/Acoustics are unverified/)).toBeVisible();
+  await page.getByRole("button", { name: "Create brief from suggestions" }).click();
+  await expect(page.getByLabel("Brief type")).toBeFocused();
+  const summary = page.getByText("Save or resume a brief on this device", { exact: true });
+  await summary.click();
+  await page.getByLabel("Brief name", { exact: true }).fill("Example six");
+  await page.getByRole("button", { name: "Save brief", exact: true }).click();
+  await expect(page.getByText(/Brief saved on this device/)).toBeVisible();
+  await page.goto("/");
+  const shortcut = page.getByRole("button", { name: /Saved dinner briefs on this device/ });
+  await expect(page.locator("article[data-venue-card]").first()).toBeVisible();
+  await expect(shortcut).toHaveCount(0);
+  await page.goto("/melbourne");
+  await expect(shortcut).toBeVisible();
+  await expect(page.getByText("Example six", { exact: true })).toHaveCount(0);
+  await shortcut.click();
+  await expect(summary).toBeFocused();
+  await page.getByRole("combobox", { name: "Saved briefs", exact: true }).selectOption({ label: "Example six" });
+  await page.getByRole("button", { name: "Resume brief" }).click();
+  await expect(page.getByLabel("Dinner time (optional)")).toHaveValue("19:00");
+  await expect(page.getByLabel("Set menu guests")).toHaveValue("6");
+});

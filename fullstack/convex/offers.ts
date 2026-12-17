@@ -1,3 +1,4 @@
+import { contactTopic, containsContact, correctionSource, correctionTopics } from "../src/lib/claim-correction";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -39,6 +40,13 @@ const BROADCAST_OFFER_COOLDOWN_MS = 12 * 3600_000;
 const BROADCAST_VENUE_DAILY_WINDOW_MS = 24 * 3600_000;
 const MAX_ACTIVE_OFFERS_PER_CLAIM = 5;
 const MAX_TOTAL_OFFERS_PER_OWNER = 10;
+
+async function ownerAtOfferLimit(ctx: MutationCtx, userId: Id<"users">) {
+  const offers = await ctx.db.query("venueOffers")
+    .withIndex("by_ownerUserId", q => q.eq("ownerUserId", userId))
+    .take(MAX_TOTAL_OFFERS_PER_OWNER);
+  return offers.length >= MAX_TOTAL_OFFERS_PER_OWNER;
+}
 
 async function resolveVenueAuthority(
   ctx: Pick<QueryCtx | MutationCtx, "db">,
@@ -150,7 +158,7 @@ export const listActiveOffersAndUpdates = query({
     const city: "sydney" | "melbourne" = args.city ?? "sydney";
     const now = Date.now();
 
-    const [rawOffers, verifiedClaims] = await Promise.all([
+    const [rawOffers, verifiedClaims, legacyClaims] = await Promise.all([
       ctx.db
         .query("venueOffers")
         .withIndex("by_city_active", (q) =>
@@ -160,8 +168,12 @@ export const listActiveOffersAndUpdates = query({
         .take(200),
       ctx.db
         .query("restaurantClaims")
-        .withIndex("by_status", (q) => q.eq("status", "verified"))
-        .take(200)
+        .withIndex("by_status_city", (q) => q.eq("status", "verified").eq("city", city))
+        .collect(),
+      // Older claims infer the city from the branch record.
+      ctx.db.query("restaurantClaims")
+        .withIndex("by_status_city", (q) => q.eq("status", "verified").eq("city", undefined))
+        .collect()
     ]);
 
     const verifiedClaimIds = new Set<string>();
@@ -178,7 +190,7 @@ export const listActiveOffersAndUpdates = query({
       }
     > = {};
 
-    for (const claim of verifiedClaims) {
+    for (const claim of [...legacyClaims, ...verifiedClaims]) {
       verifiedClaimIds.add(String(claim._id));
       const claimCity =
         claim.city ?? getCanonicalVenueGeo(claim.venueId)?.city ?? "sydney";
@@ -286,6 +298,8 @@ export const myClaimsAndOffers = query({
           instagramOverride: c.instagramOverride,
           offerRadiusKm: c.offerRadiusKm ?? OFFER_RADIUS_DEFAULT_KM,
           status: c.status,
+          correctionRevision: c.correctionRevision,
+          reviewReason: c.reviewReason,
           verifiedAt: c.verifiedAt,
           createdAt: c.createdAt
         };
@@ -317,9 +331,13 @@ export const updateOwnerVenueDetails = mutation({
     if (!claim || claim.submittedByUserId !== userId) {
       throw new ConvexError("Only the claiming owner can edit these details.");
     }
+    if (claim.status === "pending" && claim.correction) {
+      throw new ConvexError("A correction is awaiting review.");
+    }
     if (claim.status === "rejected") {
       throw new ConvexError("This claim was rejected and cannot be updated.");
     }
+    await checkBranch(ctx, claim);
 
     const venueNotes =
       args.venueNotes && args.venueNotes.trim()
@@ -349,7 +367,7 @@ export const updateOwnerVenueDetails = mutation({
       hoursOverride,
       bookingUrlOverride,
       instagramOverride,
-      updatedAt: Date.now()
+      updatedAt: Math.max(Date.now(), (claim.updatedAt ?? claim.createdAt) + 1)
     });
     return { updated: true };
   }
@@ -515,18 +533,15 @@ export const upsertVenueOffer = mutation({
       return { offerId: String(existing._id) };
     }
 
-    const [ownerOffers, claimOffers] = await Promise.all([
-      ctx.db
-        .query("venueOffers")
-        .withIndex("by_ownerUserId", (q) => q.eq("ownerUserId", userId))
-        .take(MAX_TOTAL_OFFERS_PER_OWNER + 1),
+    const [atLimit, claimOffers] = await Promise.all([
+      ownerAtOfferLimit(ctx, userId),
       ctx.db
         .query("venueOffers")
         .withIndex("by_claimId", (q) => q.eq("claimId", claim._id))
         .take(20)
     ]);
 
-    if (ownerOffers.length >= MAX_TOTAL_OFFERS_PER_OWNER) {
+    if (atLimit) {
       throw new ConvexError(
         `Offer limit reached (${MAX_TOTAL_OFFERS_PER_OWNER} offers per owner account).`
       );
@@ -589,6 +604,10 @@ export const toggleVenueOfferActive = mutation({
       throw new ConvexError("Only the offer owner can update it.");
     }
     if (args.active && !offer.active) {
+      const claim = await ctx.db.get(offer.claimId);
+      if (!claim || claim.submittedByUserId !== userId || claim.status !== "verified") {
+        throw new ConvexError("A verified venue claim is required to activate an offer.");
+      }
       const claimOffers = await ctx.db
         .query("venueOffers")
         .withIndex("by_claimId", (q) => q.eq("claimId", offer.claimId))
@@ -1256,28 +1275,214 @@ export const upsertOfferSubscription = mutation({
   }
 });
 
+function isClaimReviewer(userId: string | null) {
+  return !!userId && (process.env.CLAIM_REVIEWER_USER_IDS ?? "")
+    .split(",").some(id => id.trim() === userId);
+}
+
+async function checkBranch(ctx: Pick<QueryCtx, "db">, claim: Doc<"restaurantClaims">) {
+  const geo = await resolveVenueAuthority(ctx, claim.venueId);
+  await checkClaimEligibility(ctx, claim, geo.city);
+}
+
+async function checkClaimEligibility(ctx: Pick<QueryCtx, "db">, claim: Doc<"restaurantClaims">, city: string) {
+  if (!claim.submittedByUserId || !(await ctx.db.get(claim.submittedByUserId))) {
+    throw new ConvexError("Claimant account unavailable.");
+  }
+  const verified = await ctx.db.query("restaurantClaims")
+    .withIndex("by_venue_status", q => q.eq("venueId", claim.venueId).eq("status", "verified"))
+    .first();
+  if ((claim.city && city !== claim.city) || (verified && verified._id !== claim._id)) {
+    throw new ConvexError("This branch is unavailable for verification.");
+  }
+}
+
+export const resubmitClaimCorrection = mutation({
+  args: {
+    claimId: v.id("restaurantClaims"), revision: v.number(),
+    contactName: v.optional(v.string()), ownerEmail: v.optional(v.string()),
+    topic: v.string(), address: v.string(), role: v.string(), source: v.string(), date: v.string()
+  },
+  handler: async (ctx, args) => {
+    const userId = await getActiveAuthUserId(ctx);
+    const claim = userId && await ctx.db.get(args.claimId);
+    if (!userId || !claim || claim.submittedByUserId !== userId ||
+        claim.status !== "rejected" || (claim.correctionRevision ?? 0) !== args.revision) {
+      throw new ConvexError("No matching rejected claim available.");
+    }
+    const { topic, role, date } = args;
+    const address = cleanBoundedText(args.address, 200, "address");
+    const source = args.source.trim();
+    const now = Date.now();
+    const parsed = Date.parse(date);
+    if (!correctionTopics.includes(topic) || !["Owner", "Manager", "Authorised representative"].includes(role)
+        || source.length > 500 || !correctionSource(source) || containsContact(source) || containsContact(address)
+        || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed)
+        || new Date(parsed).toISOString().slice(0, 10) !== date
+        || date > new Intl.DateTimeFormat("sv-SE", { timeZone: "Australia/Sydney" }).format(now)) {
+      throw new ConvexError("Check the branch evidence, role and publication date.");
+    }
+    const replacing = topic === contactTopic;
+    if (replacing !== (args.contactName !== undefined) || replacing !== (args.ownerEmail !== undefined)
+        || (args.contactName?.length ?? 0) > 80 || args.address.length > 200) {
+      throw new ConvexError("Check the replacement contact and branch address.");
+    }
+    const contactName = replacing ? cleanBoundedText(args.contactName, 80, "contactName") : claim.contactName;
+    const ownerEmail = replacing ? validateEmail(args.ownerEmail) : claim.ownerEmail;
+    if (replacing && (containsContact(contactName) ||
+        (contactName === claim.contactName && ownerEmail === claim.ownerEmail))) {
+      throw new ConvexError("Provide a corrected manager name or work email.");
+    }
+    const old = claim.correction;
+    if (!replacing && old && old.address === address && old.source === source && old.date === date && old.role === role) {
+      throw new ConvexError("Provide updated evidence before resubmitting.");
+    }
+    await checkBranch(ctx, claim);
+    const pending = await ctx.db.query("restaurantClaims")
+      .withIndex("by_venue_status", q => q.eq("venueId", claim.venueId).eq("status", "pending"))
+      .take(5);
+    if (pending.length >= 5 || pending.some(row => row.submittedByUserId === userId)) {
+      throw new ConvexError("Branch review queue full or claim already pending.");
+    }
+    await ctx.db.patch(claim._id, {
+      status: "pending", contactName, ownerEmail, verifiedAt: undefined, updatedAt: now,
+      correctionRevision: args.revision + 1,
+      correction: { topic, address, role, source, date, submittedAt: now }
+    });
+  }
+});
+
+async function reviewBranch(ctx: Pick<QueryCtx, "db">, claim: Doc<"restaurantClaims">) {
+  // Missing branches remain reviewable for rejection.
+  let branch;
+  let error: Error | undefined;
+  try {
+    branch = await resolveVenueAuthority(ctx, claim.venueId);
+    await checkClaimEligibility(ctx, claim, branch.city);
+  } catch (cause) {
+    if (!(cause instanceof ConvexError)) throw cause;
+    error = cause;
+  }
+  const branchSnapshot = JSON.stringify([
+    claim.venueId, branch?.name, branch?.neighborhood, branch?.city,
+    branch?.lat, branch?.lng, !!error
+  ]);
+  return { branch, branchSnapshot, error };
+}
+
+export const pendingClaimsForReview = query({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { cursor }) => {
+    const userId = await getActiveAuthUserId(ctx);
+    if (!isClaimReviewer(userId)) return null;
+    const result = await ctx.db.query("restaurantClaims")
+      .withIndex("by_status", q => q.eq("status", "pending"))
+      .filter(q => q.and(
+        q.neq(q.field("submittedByUserId"), undefined),
+        q.neq(q.field("submittedByUserId"), userId)
+      ))
+      .paginate({ cursor, numItems: 30 });
+    const page = await Promise.all(result.page.map(async row => {
+      const { branch, branchSnapshot, error } = await reviewBranch(ctx, row);
+      return {
+          venueName: branch?.name, neighborhood: branch?.neighborhood,
+          lat: branch?.lat, lng: branch?.lng, branchSnapshot,
+          branchUnavailable: !!error,
+          claimId: row._id, revision: row.correctionRevision ?? 0, evidence: row.correction,
+          updatedAt: row.updatedAt ?? row.createdAt,
+          venueId: row.venueId, city: row.city ?? branch?.city, contactName: row.contactName, ownerEmail: row.ownerEmail,
+          couponTitle: row.couponTitle, couponCode: row.couponCode, previousReason: row.reviewReason,
+          rewardType: row.rewardType, discountPercent: row.discountPercent,
+          discountAmountAud: row.discountAmountAud, freeItemName: row.freeItemName,
+          qualifierType: row.qualifierType, requiredMeals: row.requiredMeals,
+          requiredSpendAud: row.requiredSpendAud, spendMode: row.spendMode,
+          radiusKm: row.offerRadiusKm ?? OFFER_RADIUS_DEFAULT_KM,
+          venueNotes: row.venueNotes, hours: row.hoursOverride, booking: row.bookingUrlOverride,
+          instagram: row.instagramOverride
+      };
+    }));
+    return { page, nextCursor: result.isDone ? null : result.continueCursor };
+  }
+});
+
+export const reviewPendingClaim = mutation({
+  args: {
+    updatedAt: v.number(), branchSnapshot: v.string(),
+    authorityConfirmed: v.optional(v.boolean()),
+    claimId: v.id("restaurantClaims"), revision: v.number(),
+    status: v.union(v.literal("verified"), v.literal("rejected")),
+    reason: v.optional(v.string())
+  },
+  handler: async (ctx, args) => {
+    const reviewer = await getActiveAuthUserId(ctx);
+    if (!reviewer || !isClaimReviewer(reviewer)) throw new ConvexError("Reviewer access required.");
+    const claim = await ctx.db.get(args.claimId);
+    if (!claim?.submittedByUserId || claim.submittedByUserId === reviewer ||
+        claim.status !== "pending" || (claim.correctionRevision ?? 0) !== args.revision ||
+        (claim.updatedAt ?? claim.createdAt) !== args.updatedAt ||
+        (claim.correction ? args.revision <= 0 : args.revision !== 0)) {
+      throw new ConvexError("Claim changed, unavailable or already reviewed.");
+    }
+    if (args.status === "rejected" && !correctionTopics.includes(args.reason ?? "")) {
+      throw new ConvexError("Choose a reason for rejection.");
+    }
+    const { branchSnapshot, error } = await reviewBranch(ctx, claim);
+    if (args.status === "verified" && error) throw error;
+    if (args.branchSnapshot !== branchSnapshot) {
+      throw new ConvexError("Branch changed. Review the current evidence.");
+    }
+    if (args.status === "verified" && args.authorityConfirmed !== true) {
+      throw new ConvexError("Confirm the branch and the claimant's authority before approval.");
+    }
+    await ctx.db.patch(claim._id, {
+      reviewedBy: reviewer, reviewedAt: Date.now(),
+      authorityConfirmed: args.status === "verified" ? true : undefined,
+      reviewReason: args.status === "rejected" ? args.reason : undefined
+    });
+    return moderateClaim(ctx, args);
+  }
+});
+
 export const moderateRestaurantClaim = internalMutation({
   args: {
     claimId: v.id("restaurantClaims"),
     status: v.union(v.literal("verified"), v.literal("rejected")),
+    expectedUpdatedAt: v.optional(v.number()),
     broadcastOnVerify: v.optional(v.boolean())
   },
-  handler: async (
-    ctx,
-    args
+  handler: async (ctx, args) => {
+    const claim = await ctx.db.get(args.claimId);
+    if (args.status === "verified" && claim?.status === "rejected") {
+      throw new Error("Rejected claims require a correction before verification.");
+    }
+    if (claim?.correction && claim.status !== "verified") {
+      throw new Error("Use the correction review workflow.");
+    }
+    if (args.status === "verified" && claim?.status === "pending" &&
+        args.expectedUpdatedAt !== (claim.updatedAt ?? claim.createdAt)) {
+      throw new Error("Claim changed or expectedUpdatedAt missing. Review again.");
+    }
+    return moderateClaim(ctx, args);
+  }
+});
+
+async function moderateClaim(
+    ctx: MutationCtx,
+    args: { claimId: Id<"restaurantClaims">; status: "verified" | "rejected"; broadcastOnVerify?: boolean }
   ): Promise<{
     updated: boolean;
     status: "verified" | "rejected";
     offerId?: Id<"venueOffers">;
-  }> => {
+  }> {
     const claim = await ctx.db.get(args.claimId);
     if (!claim) {
       throw new Error("Restaurant claim not found.");
     }
+    if (args.status === "verified") await checkBranch(ctx, claim);
     const now = Date.now();
     await ctx.db.patch(claim._id, {
       status: args.status,
-      ...(args.status === "verified" ? { verifiedAt: now } : {}),
+      verifiedAt: args.status === "verified" ? now : undefined,
       updatedAt: now
     });
 
@@ -1300,7 +1505,10 @@ export const moderateRestaurantClaim = internalMutation({
       .take(10);
 
     let offerId = existingOffers[0]?._id;
-    if (!offerId && claim.submittedByUserId) {
+    if (!offerId && claim.submittedByUserId && claim.couponTitle && claim.couponCode) {
+      if (await ownerAtOfferLimit(ctx, claim.submittedByUserId)) {
+        return { updated: true, status: args.status };
+      }
       const geo = await resolveVenueAuthority(ctx, claim.venueId);
       const radiusKm =
         claim.offerRadiusKm !== undefined
@@ -1347,7 +1555,7 @@ export const moderateRestaurantClaim = internalMutation({
       });
     }
 
-    if (args.broadcastOnVerify && offerId && claim.submittedByUserId) {
+    if (args.broadcastOnVerify && offerId && claim.submittedByUserId && claim.couponTitle && claim.couponCode) {
       const offerDoc = await ctx.db.get(offerId);
       if (offerDoc && offerDoc.active) {
         const logId = await ctx.db.insert("offerBroadcastLogs", {
@@ -1379,8 +1587,7 @@ export const moderateRestaurantClaim = internalMutation({
     }
 
     return { updated: true, status: args.status, offerId };
-  }
-});
+}
 
 export const getOfferBroadcastTargets = internalQuery({
   args: { offerId: v.id("venueOffers") },

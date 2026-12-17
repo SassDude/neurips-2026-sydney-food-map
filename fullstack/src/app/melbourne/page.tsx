@@ -18,5 +18,5 @@ export async function generateMetadata({
 }
 
 export default function MelbournePage() {
-  return <SydneyTableShell initialCity="melbourne" />;
+  return <SydneyTableShell initialCity="melbourne" initialNowMs={Date.now()} />;
 }

@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
+import {
+  getUpcomingCityBookingIso,
+  parseZonedDateTimeToMs
+} from "@/lib/bookings";
 import type {
   BookingTimeSlot,
   MeetupAttendeeRow,
@@ -12,7 +16,8 @@ import type {
   MeetupItem,
   SocialLinks,
   UserListItem,
-  Venue
+  Venue,
+  VenueReviewStats
 } from "@/lib/types";
 import { computeBench } from "@/lib/bench";
 import { HOST_REFERRAL_LABEL, getDealReferralUrl } from "@/lib/referrals";
@@ -112,16 +117,28 @@ interface MeetupsViewProps {
   userDisplayName: string;
   userSocials?: SocialLinks;
   userXHandle?: string;
+  reviewStatsByVenue?: Record<string, VenueReviewStats>;
+  nowDate?: Date;
 }
 
 type VenuePoolMode = "all" | "saved" | "bench" | "deals" | "list";
 
-function toLocalDateTimeInput(iso: string): string {
+function toLocalDateTimeInput(iso: string, city?: CitySlug): string {
   const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return "2026-12-08T18:00";
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (!Number.isFinite(ms)) return getUpcomingCityBookingIso(new Date(), city);
+  const tz = CITY_CONFIGS[city ?? "sydney"].timezone;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(ms));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}`;
 }
 
 function downloadIcsFile(filename: string, content: string) {
@@ -133,7 +150,7 @@ function downloadIcsFile(filename: string, content: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 function HostAttendancePanel({
@@ -150,7 +167,16 @@ function HostAttendancePanel({
   const attendees = useQuery(api.meetups.listHostAttendees, {
     meetupId: meetupId as Id<"meetups">
   }) as MeetupAttendeeRow[] | undefined;
-  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [busyUserIds, setBusyUserIds] = useState<Set<string>>(() => new Set());
+  const busyUserIdsRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   if (attendees === undefined) {
     return (
@@ -180,7 +206,7 @@ function HostAttendancePanel({
       ) : (
         <div className="space-y-2">
           {guests.map((guest) => {
-            const busy = busyUserId === guest.userId;
+            const busy = busyUserIds.has(guest.userId);
             return (
               <div
                 key={guest.userId}
@@ -213,21 +239,38 @@ function HostAttendancePanel({
                       <button
                         key={code}
                         type="button"
+                        aria-pressed={active}
                         disabled={busy || !onMarkAttendance}
                         onClick={async () => {
-                          if (!onMarkAttendance) return;
-                          setBusyUserId(guest.userId);
+                          if (!onMarkAttendance || busyUserIdsRef.current.has(guest.userId)) return;
+                          busyUserIdsRef.current.add(guest.userId);
+                          if (mountedRef.current) {
+                            setBusyUserIds((prev) => {
+                              const next = new Set(prev);
+                              next.add(guest.userId);
+                              return next;
+                            });
+                          }
                           try {
                             await onMarkAttendance({
                               meetupId,
                               attendeeUserId: guest.userId,
                               attendance: code
                             });
+                          } catch {
+                            // Allow row to unlock cleanly in finally
                           } finally {
-                            setBusyUserId(null);
+                            busyUserIdsRef.current.delete(guest.userId);
+                            if (mountedRef.current) {
+                              setBusyUserIds((prev) => {
+                                const next = new Set(prev);
+                                next.delete(guest.userId);
+                                return next;
+                              });
+                            }
                           }
                         }}
-                        className={`btn-press rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                        className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
                           active
                             ? activeCls
                             : "bg-subtle border-line text-ink hover:border-ink"
@@ -249,10 +292,12 @@ function HostAttendancePanel({
 
 function TableChatPanel({
   meetupId,
+  city,
   guestNote,
   onPostTableMessage
 }: {
   meetupId: string;
+  city?: CitySlug;
   guestNote?: string;
   onPostTableMessage?: (
     meetupId: string,
@@ -264,16 +309,33 @@ function TableChatPanel({
   }) as { authorized: boolean; messages: MeetupChatMessage[] } | undefined;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim() || !onPostTableMessage) return;
+    if (!draft.trim() || !onPostTableMessage || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     try {
       await onPostTableMessage(meetupId, draft.trim());
-      setDraft("");
+      if (mountedRef.current) {
+        setDraft("");
+      }
+    } catch {
+      // Keep draft intact so guest or host can retry
     } finally {
-      setSending(false);
+      sendingRef.current = false;
+      if (mountedRef.current) {
+        setSending(false);
+      }
     }
   };
 
@@ -325,7 +387,8 @@ function TableChatPanel({
                     <span className="font-mono text-[10px] text-muted">
                       {new Date(msg.createdAt).toLocaleTimeString("en-AU", {
                         hour: "numeric",
-                        minute: "2-digit"
+                        minute: "2-digit",
+                        timeZone: CITY_CONFIGS[city ?? "sydney"].timezone
                       })}
                     </span>
                   </div>
@@ -339,16 +402,17 @@ function TableChatPanel({
             <form onSubmit={handleSend} className="flex gap-2">
               <input
                 type="text"
+                aria-label="Table chat message"
                 maxLength={280}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="e.g. Just arrived, table under Pat near the front window"
-                className="flex-1 min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+                className="flex-1 min-w-0 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
               />
               <button
                 type="submit"
                 disabled={sending || !draft.trim()}
-                className="btn-press rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
               >
                 {sending ? "..." : "Send"}
               </button>
@@ -387,9 +451,25 @@ export function MeetupsView({
   defaultPreset,
   userDisplayName,
   userSocials,
-  userXHandle
+  userXHandle,
+  reviewStatsByVenue,
+  nowDate
 }: MeetupsViewProps) {
   const cfg = CITY_CONFIGS[city];
+  const tzLabel = useMemo(() => {
+    try {
+      return (
+        new Intl.DateTimeFormat("en-AU", {
+          timeZone: cfg.timezone,
+          timeZoneName: "short"
+        })
+          .formatToParts(nowDate ?? new Date())
+          .find((p) => p.type === "timeZoneName")?.value || "AEST"
+      );
+    } catch {
+      return "AEST";
+    }
+  }, [cfg.timezone, nowDate]);
   const defaultPhysical = venues.find(
     (v) => v.tier !== "hq" && v.tier !== "precinct"
   );
@@ -409,7 +489,8 @@ export function MeetupsView({
     defaultPreset?.venue.id ||
       defaultVenue?.id ||
       defaultPhysical?.id ||
-      "ho-jiak-haymarket"
+      cfg.quickHostPresets[0]?.venueId ||
+      ""
   );
   const [venuePool, setVenuePool] = useState<VenuePoolMode>("all");
   const [selectedListId, setSelectedListId] = useState<string>(
@@ -417,7 +498,9 @@ export function MeetupsView({
   );
   const [cuisineFilter, setCuisineFilter] = useState<string>("All");
   const [dateTime, setDateTime] = useState(
-    defaultPreset?.dateTime || "2026-12-08T18:00"
+    () =>
+      defaultPreset?.dateTime ||
+      getUpcomingCityBookingIso(nowDate ?? new Date(), city)
   );
   const [seats, setSeats] = useState(defaultPreset?.seats || 4);
   const [bookingMode, setBookingMode] = useState<
@@ -433,11 +516,38 @@ export function MeetupsView({
   );
   const resolvedDefaultXHandle = userXHandle || userSocials?.xHandle || "";
   const [hostXHandle, setHostXHandle] = useState(resolvedDefaultXHandle);
+  const hasPrefilledHandleRef = useRef(Boolean(resolvedDefaultXHandle));
+  const copiedTimerRef = useRef<number | null>(null);
+  const copiedLumaTimerRef = useRef<number | null>(null);
+  const copiedPostTimerRef = useRef<number | null>(null);
+  const copiedBannerTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+      if (copiedLumaTimerRef.current !== null) {
+        window.clearTimeout(copiedLumaTimerRef.current);
+        copiedLumaTimerRef.current = null;
+      }
+      if (copiedPostTimerRef.current !== null) {
+        window.clearTimeout(copiedPostTimerRef.current);
+        copiedPostTimerRef.current = null;
+      }
+      if (copiedBannerTimerRef.current !== null) {
+        window.clearTimeout(copiedBannerTimerRef.current);
+        copiedBannerTimerRef.current = null;
+      }
+    };
+  }, []);
   const [tweetOptIn, setTweetOptIn] = useState<boolean>(() =>
     Boolean(normalizeGroupXHandle(resolvedDefaultXHandle))
   );
   const [tweetOptInTouched, setTweetOptInTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const conferenceOptions = useMemo(
     () => getConferenceOptionsForCity(city),
@@ -453,10 +563,11 @@ export function MeetupsView({
   }, [city]);
 
   useEffect(() => {
-    if (resolvedDefaultXHandle && !hostXHandle.trim()) {
+    if (resolvedDefaultXHandle && !hasPrefilledHandleRef.current) {
+      hasPrefilledHandleRef.current = true;
       setHostXHandle(resolvedDefaultXHandle);
     }
-  }, [resolvedDefaultXHandle, hostXHandle]);
+  }, [resolvedDefaultXHandle]);
 
   useEffect(() => {
     if (normalizedHostXHandle && !tweetOptInTouched) {
@@ -470,7 +581,9 @@ export function MeetupsView({
   const [expandedChatId, setExpandedChatId] = useState<string | null>(null);
   const [editingMeetupId, setEditingMeetupId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
-  const [editDateTime, setEditDateTime] = useState("2026-12-08T18:00");
+  const [editDateTime, setEditDateTime] = useState(() =>
+    getUpcomingCityBookingIso(nowDate ?? new Date(), city)
+  );
   const [editSeats, setEditSeats] = useState(4);
   const [editBookingMode, setEditBookingMode] = useState<
     "standard" | "host_first_table" | "host_eatclub"
@@ -479,9 +592,19 @@ export function MeetupsView({
   const [editGuestNote, setEditGuestNote] = useState("");
   const [editLumaUrl, setEditLumaUrl] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const savingEditRef = useRef(false);
 
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const cancellingIdsRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedLumaId, setCopiedLumaId] = useState<string | null>(null);
   const [publishedBanner, setPublishedBanner] = useState<{
@@ -531,7 +654,13 @@ export function MeetupsView({
     if (!highlightedMeetupId) return;
     const el = document.getElementById(`meetup-card-${highlightedMeetupId}`);
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "center"
+      });
     }
   }, [highlightedMeetupId, meetups.length]);
 
@@ -558,10 +687,14 @@ export function MeetupsView({
     if (venuePool === "bench") {
       return [...diningVenues]
         .filter((v) => {
-          const g = computeBench(v).grade;
+          const g = computeBench(v, reviewStatsByVenue?.[v.id]).grade;
           return g === "S" || g === "A";
         })
-        .sort((a, b) => computeBench(b).score - computeBench(a).score);
+        .sort(
+          (a, b) =>
+            computeBench(b, reviewStatsByVenue?.[b.id]).score -
+            computeBench(a, reviewStatsByVenue?.[a.id]).score
+        );
     }
     if (venuePool === "deals") {
       return diningVenues.filter((v) => Boolean(v.deal));
@@ -574,7 +707,7 @@ export function MeetupsView({
       return diningVenues.filter((v) => idSet.has(v.id));
     }
     return diningVenues;
-  }, [diningVenues, venuePool, savedIds, lists, selectedListId]);
+  }, [diningVenues, venuePool, savedIds, lists, selectedListId, reviewStatsByVenue]);
 
   const poolCuisines = useMemo(() => {
     const set = new Set<string>();
@@ -720,16 +853,33 @@ export function MeetupsView({
       } else {
         await navigator.clipboard.writeText(inviteUrl);
       }
+      if (!mountedRef.current) return;
       setCopiedId(m.id);
-      setTimeout(() => setCopiedId((cur) => (cur === m.id ? null : cur)), 2400);
-    } catch {
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null;
+        if (!mountedRef.current) return;
+        setCopiedId((cur) => (cur === m.id ? null : cur));
+      }, 2400);
+    } catch (err) {
+      if (
+        err &&
+        typeof err === "object" &&
+        "name" in err &&
+        (err as { name?: string }).name === "AbortError"
+      ) {
+        return;
+      }
       try {
         await navigator.clipboard.writeText(inviteUrl);
+        if (!mountedRef.current) return;
         setCopiedId(m.id);
-        setTimeout(
-          () => setCopiedId((cur) => (cur === m.id ? null : cur)),
-          2400
-        );
+        if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = window.setTimeout(() => {
+          copiedTimerRef.current = null;
+          if (!mountedRef.current) return;
+          setCopiedId((cur) => (cur === m.id ? null : cur));
+        }, 2400);
       } catch {
         // Ignore clipboard errors
       }
@@ -756,18 +906,21 @@ export function MeetupsView({
     } catch {
       // Ignore clipboard errors
     }
+    if (!mountedRef.current) return;
     setCopiedLumaId(m.id);
-    setTimeout(
-      () => setCopiedLumaId((cur) => (cur === m.id ? null : cur)),
-      3500
-    );
+    if (copiedLumaTimerRef.current !== null) window.clearTimeout(copiedLumaTimerRef.current);
+    copiedLumaTimerRef.current = window.setTimeout(() => {
+      copiedLumaTimerRef.current = null;
+      if (!mountedRef.current) return;
+      setCopiedLumaId((cur) => (cur === m.id ? null : cur));
+    }, 3500);
     window.open("https://lu.ma/create", "_blank", "noopener,noreferrer");
   };
 
   const startEditing = (m: MeetupItem) => {
     setEditingMeetupId(m.id);
     setEditTitle(m.title);
-    setEditDateTime(toLocalDateTimeInput(m.startsAtIso));
+    setEditDateTime(toLocalDateTimeInput(m.startsAtIso, m.city ?? city));
     setEditSeats(m.seatsTotal);
     setEditBookingMode(
       m.bookingMode === "official_side_event" ? "standard" : m.bookingMode
@@ -779,34 +932,46 @@ export function MeetupsView({
 
   const handleSaveEdit = async (e: React.FormEvent, meetupId: string) => {
     e.preventDefault();
-    if (!onUpdateMeetup) return;
-    const dt = new Date(editDateTime);
+    if (!onUpdateMeetup || savingEditRef.current) return;
+    const targetMeetup = meetups.find((item) => item.id === meetupId);
+    const targetTimeZone = CITY_CONFIGS[targetMeetup?.city ?? city].timezone;
+    const ms = parseZonedDateTimeToMs(editDateTime, targetTimeZone);
+    if (!Number.isFinite(ms)) return;
+    const dt = new Date(ms);
+    savingEditRef.current = true;
     setSavingEdit(true);
     try {
       const ok = await onUpdateMeetup({
         meetupId,
         title: editTitle.trim(),
         startsAtIso: dt.toISOString(),
-        dateGroup: dt.toLocaleDateString("en-AU", {
+        dateGroup: new Intl.DateTimeFormat("en-AU", {
           weekday: "short",
           month: "short",
-          day: "numeric"
-        }),
-        timeLabel: dt.toLocaleTimeString("en-AU", {
+          day: "numeric",
+          timeZone: targetTimeZone
+        }).format(dt),
+        timeLabel: new Intl.DateTimeFormat("en-AU", {
           hour: "numeric",
-          minute: "2-digit"
-        }),
+          minute: "2-digit",
+          timeZone: targetTimeZone
+        }).format(dt),
         seatsTotal: editSeats,
         bookingMode: editBookingMode,
         description: editDescription.trim(),
         guestNote: editGuestNote.trim() || undefined,
         lumaUrl: editLumaUrl.trim() || undefined
       });
-      if (ok !== false) {
+      if (ok !== false && mountedRef.current) {
         setEditingMeetupId(null);
       }
+    } catch {
+      // Keep editor open so host can retry
     } finally {
-      setSavingEdit(false);
+      savingEditRef.current = false;
+      if (mountedRef.current) {
+        setSavingEdit(false);
+      }
     }
   };
 
@@ -819,10 +984,17 @@ export function MeetupsView({
     const chosenVenue = venues.find((v) => v.id === venueId);
     const venueName = chosenVenue?.name || cfg.defaultNeighborhood;
     const neighborhood = chosenVenue?.neighborhood || cfg.name;
-    const dt = new Date(dateTime);
-    const validDt = Number.isFinite(dt.getTime())
-      ? dt
-      : new Date("2026-12-08T18:00:00+11:00");
+    const parsedMs = parseZonedDateTimeToMs(dateTime, cfg.timezone);
+    const fallbackMs = parseZonedDateTimeToMs(
+      getUpcomingCityBookingIso(nowDate ?? new Date(), city),
+      cfg.timezone
+    );
+    const validMs = Number.isFinite(parsedMs)
+      ? parsedMs
+      : Number.isFinite(fallbackMs)
+        ? fallbackMs
+        : (nowDate ?? new Date()).getTime();
+    const validDt = new Date(validMs);
     try {
       return formatGroupRequestTweet({
         sourceType: "meetup",
@@ -832,20 +1004,22 @@ export function MeetupsView({
         title: title.trim() || `Table at ${venueName}`,
         venueName,
         neighborhood,
-        dateGroup: validDt.toLocaleDateString("en-AU", {
+        dateGroup: new Intl.DateTimeFormat("en-AU", {
           weekday: "short",
           month: "short",
-          day: "numeric"
-        }),
-        timeLabel: validDt.toLocaleTimeString("en-AU", {
+          day: "numeric",
+          timeZone: cfg.timezone
+        }).format(validDt),
+        timeLabel: new Intl.DateTimeFormat("en-AU", {
           hour: "numeric",
-          minute: "2-digit"
-        }),
+          minute: "2-digit",
+          timeZone: cfg.timezone
+        }).format(validDt),
         seatsTotal: seats,
         bookingMode,
         description:
           description.trim() ||
-          "Open NeurIPS 2026 dinner table. RSVP so we can confirm final headcount."
+          `Open ${city === "melbourne" ? cfg.name : "NeurIPS 2026"} dinner table. RSVP so we can confirm final headcount.`
       });
     } catch {
       return null;
@@ -854,12 +1028,14 @@ export function MeetupsView({
     bookingMode,
     cfg.defaultNeighborhood,
     cfg.name,
+    cfg.timezone,
     city,
     conference,
     dateTime,
     description,
     effectiveMeetupTweetOptIn,
     normalizedHostXHandle,
+    nowDate,
     seats,
     title,
     venueId,
@@ -868,62 +1044,76 @@ export function MeetupsView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const chosenVenue = venues.find((v) => v.id === venueId);
-    const venueName = chosenVenue?.name || cfg.defaultNeighborhood;
-    const dt = new Date(dateTime);
-    const newItem: MeetupItem = {
-      id: `table-${Date.now()}`,
-      city,
-      conference,
-      hostXHandle: normalizedHostXHandle,
-      tweetOptIn: effectiveMeetupTweetOptIn,
-      title: title.trim() || `Table at ${venueName}`,
-      venueId: chosenVenue?.id,
-      venueName,
-      neighborhood: chosenVenue?.neighborhood || cfg.name,
-      startsAtIso: dt.toISOString(),
-      dateGroup: dt.toLocaleDateString("en-AU", {
-        weekday: "short",
-        month: "short",
-        day: "numeric"
-      }),
-      timeLabel: dt.toLocaleTimeString("en-AU", {
-        hour: "numeric",
-        minute: "2-digit"
-      }),
-      hostName: userDisplayName || "Community Host",
-      hostHandle: userSocials?.xHandle,
-      hostSocials: userSocials,
-      seatsTotal: seats,
-      rsvpCount: 1,
-      interestedCount: 0,
-      bookingMode,
-      dealNote:
-        bookingMode === "host_first_table"
-          ? "Host booked a First Table (50% off food for up to 4 guests; host attends the table)."
-          : bookingMode === "host_eatclub"
-            ? "Host unlocked an EatClub off-peak discount table; join via host booking."
-            : undefined,
-      lumaUrl: lumaUrl.trim() || undefined,
-      guestNote: guestNote.trim() || undefined,
-      sourceLabel:
-        bookingMode === "host_first_table"
-          ? "Host First Table · 50% Off"
-          : bookingMode === "host_eatclub"
-            ? "Host EatClub Table"
-            : "Community Table",
-      description:
-        description.trim() ||
-        "Open NeurIPS 2026 dinner table. RSVP so we can confirm final headcount.",
-      isOfficialSideEvent: false,
-      isHost: true,
-      attendeeHandles: []
-    };
-
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
+      const chosenVenue = venues.find((v) => v.id === venueId);
+      const venueName = chosenVenue?.name || cfg.defaultNeighborhood;
+      const parsedMs = parseZonedDateTimeToMs(dateTime, cfg.timezone);
+      const fallbackMs = parseZonedDateTimeToMs(
+        getUpcomingCityBookingIso(nowDate ?? new Date(), city),
+        cfg.timezone
+      );
+      const validMs = Number.isFinite(parsedMs)
+        ? parsedMs
+        : Number.isFinite(fallbackMs)
+          ? fallbackMs
+          : (nowDate ?? new Date()).getTime();
+      const dt = new Date(validMs);
+      const newItem: MeetupItem = {
+        id: `table-${Date.now()}`,
+        city,
+        conference,
+        hostXHandle: normalizedHostXHandle,
+        tweetOptIn: effectiveMeetupTweetOptIn,
+        title: title.trim() || `Table at ${venueName}`,
+        venueId: chosenVenue?.id,
+        venueName,
+        neighborhood: chosenVenue?.neighborhood || cfg.name,
+        startsAtIso: dt.toISOString(),
+        dateGroup: new Intl.DateTimeFormat("en-AU", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          timeZone: cfg.timezone
+        }).format(dt),
+        timeLabel: new Intl.DateTimeFormat("en-AU", {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: cfg.timezone
+        }).format(dt),
+        hostName: userDisplayName || "Community Host",
+        hostHandle: userSocials?.xHandle,
+        hostSocials: userSocials,
+        seatsTotal: seats,
+        rsvpCount: 1,
+        interestedCount: 0,
+        bookingMode,
+        dealNote:
+          bookingMode === "host_first_table"
+            ? "Host booked a First Table (50% off food for up to 4 guests; host attends the table)."
+            : bookingMode === "host_eatclub"
+              ? "Host unlocked an EatClub off-peak discount table; join via host booking."
+              : undefined,
+        lumaUrl: lumaUrl.trim() || undefined,
+        guestNote: guestNote.trim() || undefined,
+        sourceLabel:
+          bookingMode === "host_first_table"
+            ? "Host First Table · 50% Off"
+            : bookingMode === "host_eatclub"
+              ? "Host EatClub Table"
+              : "Community Table",
+        description:
+          description.trim() ||
+          `Open ${city === "melbourne" ? cfg.name : "NeurIPS 2026"} dinner table. RSVP so we can confirm final headcount.`,
+        isOfficialSideEvent: false,
+        isHost: true,
+        attendeeHandles: []
+      };
+
       const result = await onCreateMeetup(newItem);
-      if (result === false) {
+      if (result === false || !mountedRef.current) {
         return;
       }
       const createdId =
@@ -965,8 +1155,13 @@ export function MeetupsView({
       setDescription("");
       setGuestNote("");
       setLumaUrl("");
+    } catch {
+      // Keep composer open so host can retry
     } finally {
-      setSaving(false);
+      savingRef.current = false;
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   };
 
@@ -1001,7 +1196,7 @@ export function MeetupsView({
             <button
               type="button"
               onClick={onOpenGroupMatch}
-              className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent-ink hover:border-accent"
+              className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-xl border border-accent/75 bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent-ink hover:border-accent"
             >
               Group Taste Match →
             </button>
@@ -1009,11 +1204,12 @@ export function MeetupsView({
           {pushAvailable && onTogglePushAlerts && (
             <button
               type="button"
+              aria-pressed={pushEnabled}
               onClick={() => onTogglePushAlerts()}
-              className={`btn-press rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+              className={`btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-xl border px-3.5 py-2 text-xs font-semibold ${
                 pushEnabled
                   ? "bg-matcha-soft border-matcha-border text-matcha-ink"
-                  : "bg-subtle border-line text-ink hover:border-ink"
+                  : "bg-subtle border-line-strong text-ink hover:border-ink"
               }`}
             >
               {pushEnabled ? "Table Alerts On" : "Enable Table Alerts"}
@@ -1023,7 +1219,7 @@ export function MeetupsView({
             <button
               type="button"
               onClick={onOpenCalendarSync}
-              className={`btn-press rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+              className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border px-3.5 py-2 text-xs font-semibold ${
                 calendarEvents.length > 0
                   ? "bg-matcha-soft border-matcha-border text-matcha-ink"
                   : "bg-subtle border-line text-ink hover:border-ink"
@@ -1039,7 +1235,7 @@ export function MeetupsView({
               href={safeFtHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-press rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
+              className="btn-press inline-flex items-center min-h-[44px] sm:min-h-[36px] rounded-xl border-[1.5px] border-matcha bg-matcha-soft px-3.5 py-2 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white transition"
             >
               {ftRef.isReferralActive
                 ? `First Table · ${HOST_REFERRAL_LABEL}`
@@ -1048,8 +1244,9 @@ export function MeetupsView({
           )}
           <button
             type="button"
+            aria-expanded={showComposer}
             onClick={() => setShowComposer((v) => !v)}
-            className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+            className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
           >
             {showComposer ? "Close Composer" : "+ Host a Group Table"}
           </button>
@@ -1089,7 +1286,7 @@ export function MeetupsView({
                   setSeats(preset.seats);
                   setDescription(preset.notes);
                 }}
-                className="rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink transition"
+                className="min-h-[44px] sm:min-h-[36px] rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink transition"
               >
                 {preset.label}
               </button>
@@ -1115,8 +1312,9 @@ export function MeetupsView({
                   <button
                     key={mode}
                     type="button"
+                    aria-pressed={venuePool === mode}
                     onClick={() => setVenuePool(mode)}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                    className={`min-h-[44px] sm:min-h-[36px] rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
                       venuePool === mode
                         ? "bg-ink text-white border-ink"
                         : "bg-surface text-ink border-line hover:border-ink"
@@ -1131,7 +1329,7 @@ export function MeetupsView({
                 aria-label="Filter venues by cuisine"
                 value={cuisineFilter}
                 onChange={(e) => setCuisineFilter(e.target.value)}
-                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink"
+                className="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-medium text-ink"
               >
                 <option value="All">All Cuisines</option>
                 {poolCuisines.map((c) => (
@@ -1147,7 +1345,7 @@ export function MeetupsView({
                 aria-label="Choose a curated or personal list"
                 value={selectedListId || lists[0]?.id || ""}
                 onChange={(e) => setSelectedListId(e.target.value)}
-                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
               >
                 {lists.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -1171,7 +1369,7 @@ export function MeetupsView({
                 <select
                   value={venueId}
                   onChange={(e) => setVenueId(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                 >
                   {filteredPickerVenues.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -1192,8 +1390,8 @@ export function MeetupsView({
                 <span>{selectedVenueObj.neighborhood}</span>
                 <span>·</span>
                 <span className="font-mono font-semibold text-ink">
-                  Bench {computeBench(selectedVenueObj).score} (
-                  {computeBench(selectedVenueObj).grade})
+                  Bench {computeBench(selectedVenueObj, reviewStatsByVenue?.[selectedVenueObj.id]).score} (
+                  {computeBench(selectedVenueObj, reviewStatsByVenue?.[selectedVenueObj.id]).grade})
                 </span>
                 {selectedVenueObj.deal && (
                   <>
@@ -1220,20 +1418,20 @@ export function MeetupsView({
                     ? "e.g. Friday Dinner Table at Cumulus Inc."
                     : "e.g. RL & Agents Early First Table at Lotus Barangaroo"
                 }
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
             </label>
 
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">
-                Date &amp; Time (AEDT)
+                Date &amp; Time ({tzLabel})
               </span>
               <input
                 type="datetime-local"
                 required
                 value={dateTime}
                 onChange={(e) => setDateTime(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
             </label>
 
@@ -1245,7 +1443,7 @@ export function MeetupsView({
                 max={12}
                 value={seats}
                 onChange={(e) => setSeats(Number(e.target.value))}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
             </label>
 
@@ -1261,7 +1459,7 @@ export function MeetupsView({
                       | "host_eatclub"
                   )
                 }
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               >
                 <option value="host_first_table">
                   Host First Table (50% off)
@@ -1279,7 +1477,7 @@ export function MeetupsView({
                 onChange={(e) =>
                   setConference(validateConferenceId(e.target.value, city))
                 }
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               >
                 {conferenceOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -1313,7 +1511,7 @@ export function MeetupsView({
                         type="button"
                         onClick={() => setDateTime(targetDt)}
                         aria-pressed={selected}
-                        className={`btn-press rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold tabular transition ${
+                        className={`btn-press min-h-[44px] sm:min-h-[34px] rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold tabular transition ${
                           selected
                             ? "bg-matcha text-white border-matcha"
                             : "bg-surface text-matcha-ink border-matcha-border hover:bg-matcha hover:text-white"
@@ -1346,7 +1544,7 @@ export function MeetupsView({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Splitting Peking duck and dumplings before the evening poster session."
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
             />
           </label>
 
@@ -1362,7 +1560,7 @@ export function MeetupsView({
                 value={guestNote}
                 onChange={(e) => setGuestNote(e.target.value)}
                 placeholder="e.g. Booking under Pat, grey hoodie, or WhatsApp link"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
             </label>
 
@@ -1376,7 +1574,7 @@ export function MeetupsView({
                 value={lumaUrl}
                 onChange={(e) => setLumaUrl(e.target.value)}
                 placeholder="https://lu.ma/your-event"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
             </label>
           </div>
@@ -1405,7 +1603,7 @@ export function MeetupsView({
                 value={hostXHandle}
                 onChange={(e) => setHostXHandle(e.target.value)}
                 placeholder="@yourhandle (for @wheresgoodfood tag)"
-                className="w-full sm:w-64 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink"
+                className="w-full sm:w-64 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-base sm:text-xs text-ink"
               />
             </div>
 
@@ -1429,14 +1627,14 @@ export function MeetupsView({
             <button
               type="button"
               onClick={() => setShowComposer(false)}
-              className="rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted"
+              className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || filteredPickerVenues.length === 0}
-              className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
               {saving ? "Publishing..." : "Publish Live Table"}
             </button>
@@ -1465,7 +1663,7 @@ export function MeetupsView({
               type="button"
               onClick={() => setPublishedBanner(null)}
               aria-label="Dismiss X share prompt"
-              className="h-7 w-7 shrink-0 rounded-full border border-line text-muted hover:text-ink hover:border-ink"
+              className="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center shrink-0 rounded-full border border-line text-muted hover:text-ink hover:border-ink"
             >
               ×
             </button>
@@ -1483,7 +1681,7 @@ export function MeetupsView({
                 prev ? { ...prev, draftText: e.target.value } : null
               )
             }
-            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink leading-relaxed"
+            className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink leading-relaxed"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
@@ -1509,7 +1707,7 @@ export function MeetupsView({
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-press inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+              className="btn-press inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
               <XBrandIcon className="h-3.5 w-3.5" />
               <span>Post on X</span>
@@ -1521,7 +1719,7 @@ export function MeetupsView({
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-press inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-900 hover:border-sky-500"
+              className="btn-press inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-xl border border-line-strong bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
             >
               <span>Bluesky</span>
             </a>
@@ -1531,13 +1729,19 @@ export function MeetupsView({
                 const fullText = `${publishedBanner.draftText.trim()}\n${publishedBanner.inviteUrl}`;
                 try {
                   await navigator.clipboard.writeText(fullText);
+                  if (!mountedRef.current) return;
                   setCopiedPostText(true);
-                  setTimeout(() => setCopiedPostText(false), 2400);
+                  if (copiedPostTimerRef.current !== null) window.clearTimeout(copiedPostTimerRef.current);
+                  copiedPostTimerRef.current = window.setTimeout(() => {
+                    copiedPostTimerRef.current = null;
+                    if (!mountedRef.current) return;
+                    setCopiedPostText(false);
+                  }, 2400);
                 } catch {
                   // Ignore clipboard errors
                 }
               }}
-              className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press min-h-[44px] sm:min-h-[34px] rounded-xl border border-line bg-subtle px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
             >
               {copiedPostText ? "Copied Post!" : "Copy Post"}
             </button>
@@ -1548,13 +1752,19 @@ export function MeetupsView({
                   await navigator.clipboard.writeText(
                     publishedBanner.inviteUrl
                   );
+                  if (!mountedRef.current) return;
                   setCopiedBannerLink(true);
-                  setTimeout(() => setCopiedBannerLink(false), 2400);
+                  if (copiedBannerTimerRef.current !== null) window.clearTimeout(copiedBannerTimerRef.current);
+                  copiedBannerTimerRef.current = window.setTimeout(() => {
+                    copiedBannerTimerRef.current = null;
+                    if (!mountedRef.current) return;
+                    setCopiedBannerLink(false);
+                  }, 2400);
                 } catch {
                   // Ignore clipboard errors
                 }
               }}
-              className="btn-press rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press min-h-[44px] sm:min-h-[34px] rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink"
             >
               {copiedBannerLink ? "Invite Link Copied" : "Copy Invite Link"}
             </button>
@@ -1568,7 +1778,7 @@ export function MeetupsView({
             ["all", `All (${meetups.length})`],
             [
               "official",
-              `Verified NeurIPS Side-Events (${meetups.filter((m) => m.isOfficialSideEvent).length})`
+              `Verified ${city === "melbourne" ? cfg.name : "NeurIPS"} Side-Events (${meetups.filter((m) => m.isOfficialSideEvent).length})`
             ],
             [
               "tables",
@@ -1579,8 +1789,9 @@ export function MeetupsView({
           <button
             key={key}
             type="button"
+            aria-pressed={filterKind === key}
             onClick={() => setFilterKind(key)}
-            className={`btn-press rounded-full px-3.5 py-1.5 text-xs font-semibold border ${
+            className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold border ${
               filterKind === key
                 ? "bg-ink text-white border-ink"
                 : "bg-surface text-ink border-line hover:border-ink"
@@ -1740,7 +1951,7 @@ export function MeetupsView({
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Post ${m.title} on X`}
-                      className="btn-press inline-flex items-center gap-1.5 rounded-lg border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ink-2"
+                      className="btn-press inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] rounded-lg border border-ink bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ink-2"
                     >
                       <XBrandIcon className="h-3 w-3" />
                       <span>Post on X</span>
@@ -1750,14 +1961,14 @@ export function MeetupsView({
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Post ${m.title} on Bluesky`}
-                      className="btn-press inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-900 hover:border-sky-500"
+                      className="btn-press inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] rounded-lg border border-line-strong bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                     >
                       <span>Bluesky</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => handleShareInvite(m)}
-                      className="btn-press rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                     >
                       {copiedId === m.id ? "Invite Link Copied" : "Share Invite"}
                     </button>
@@ -1765,7 +1976,7 @@ export function MeetupsView({
                       href={googleCalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="btn-press inline-flex items-center min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                     >
                       + Google Cal
                     </a>
@@ -1777,7 +1988,7 @@ export function MeetupsView({
                           buildMeetupIcsFileContent(calEvent)
                         )
                       }
-                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                     >
                       .ics File
                     </button>
@@ -1785,7 +1996,7 @@ export function MeetupsView({
                       <button
                         type="button"
                         onClick={() => handleCopyForLuma(m)}
-                        className="btn-press rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink hover:border-accent"
+                        className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-accent/30 bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-ink hover:border-accent"
                       >
                         {copiedLumaId === m.id
                           ? "Copied! Paste in Luma"
@@ -1797,7 +2008,7 @@ export function MeetupsView({
                         href={safeLumaHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                        className="btn-press inline-flex items-center min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                       >
                         Luma Page
                       </a>
@@ -1809,9 +2020,10 @@ export function MeetupsView({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      aria-pressed={myStatus === "going"}
                       disabled={isFull && myStatus !== "going"}
                       onClick={() => onToggleRsvp(m.id, "going")}
-                      className={`btn-press rounded-xl px-3.5 py-2 text-xs font-semibold border disabled:opacity-50 ${
+                      className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl px-3.5 py-2 text-xs font-semibold border disabled:opacity-50 ${
                         myStatus === "going"
                           ? "bg-ink text-white border-ink"
                           : "bg-subtle text-ink border-line hover:border-ink"
@@ -1826,13 +2038,14 @@ export function MeetupsView({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={myStatus === "interested"}
                       onClick={() => onToggleRsvp(m.id, "interested")}
                       title={
                         isFull && !m.isOfficialSideEvent && myStatus !== "going"
                           ? "We'll email you if a seat opens"
                           : undefined
                       }
-                      className={`btn-press rounded-xl px-3 py-2 text-xs font-semibold border ${
+                      className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl px-3 py-2 text-xs font-semibold border ${
                         myStatus === "interested"
                           ? "bg-accent text-white border-accent"
                           : "bg-surface text-muted border-line hover:text-ink"
@@ -1850,10 +2063,11 @@ export function MeetupsView({
                   {canAccessChat && isConvexLive && (
                     <button
                       type="button"
+                      aria-expanded={isChatOpen}
                       onClick={() =>
                         setExpandedChatId((cur) => (cur === m.id ? null : m.id))
                       }
-                      className={`btn-press rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                      className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
                         isChatOpen
                           ? "bg-matcha text-white border-matcha"
                           : "bg-matcha-soft text-matcha-ink border-matcha-border hover:border-matcha"
@@ -1868,12 +2082,13 @@ export function MeetupsView({
                       {onUpdateMeetup && (
                         <button
                           type="button"
+                          aria-expanded={isEditing}
                           onClick={() =>
                             isEditing
                               ? setEditingMeetupId(null)
                               : startEditing(m)
                           }
-                          className={`btn-press rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                          className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
                             isEditing
                               ? "bg-ink text-white border-ink"
                               : "bg-surface text-ink border-line hover:border-ink"
@@ -1885,12 +2100,13 @@ export function MeetupsView({
                       {isConvexLive && (
                         <button
                           type="button"
+                          aria-expanded={isAttendanceOpen}
                           onClick={() =>
                             setExpandedAttendanceId((cur) =>
                               cur === m.id ? null : m.id
                             )
                           }
-                          className={`btn-press rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+                          className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
                             isAttendanceOpen
                               ? "bg-ink text-white border-ink"
                               : "bg-surface text-ink border-line hover:border-ink"
@@ -1906,9 +2122,12 @@ export function MeetupsView({
                               type="button"
                               disabled={cancellingId === m.id}
                               onClick={async () => {
+                                if (cancellingIdsRef.current.has(m.id)) return;
+                                cancellingIdsRef.current.add(m.id);
                                 setCancellingId(m.id);
                                 try {
                                   await onCancelMeetup(m.id);
+                                  if (!mountedRef.current) return;
                                   setConfirmCancelId(null);
                                   if (expandedAttendanceId === m.id) {
                                     setExpandedAttendanceId(null);
@@ -1916,11 +2135,18 @@ export function MeetupsView({
                                   if (expandedChatId === m.id) {
                                     setExpandedChatId(null);
                                   }
+                                } catch {
+                                  // Keep confirmation visible so host can retry
                                 } finally {
-                                  setCancellingId(null);
+                                  cancellingIdsRef.current.delete(m.id);
+                                  if (mountedRef.current) {
+                                    setCancellingId((curr) =>
+                                      curr === m.id ? null : curr
+                                    );
+                                  }
                                 }
                               }}
-                              className="btn-press rounded-xl bg-closed px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-closed px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
                             >
                               {cancellingId === m.id
                                 ? "Cancelling..."
@@ -1929,7 +2155,7 @@ export function MeetupsView({
                             <button
                               type="button"
                               onClick={() => setConfirmCancelId(null)}
-                              className="rounded-xl border border-line bg-surface px-2 py-1.5 text-[11px] font-semibold text-muted"
+                              className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-2 py-1.5 text-[11px] font-semibold text-muted"
                             >
                               Keep
                             </button>
@@ -1938,7 +2164,7 @@ export function MeetupsView({
                           <button
                             type="button"
                             onClick={() => setConfirmCancelId(m.id)}
-                            className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-closed hover:border-closed"
+                            className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-closed-ink hover:border-closed"
                           >
                             Cancel Table
                           </button>
@@ -1951,7 +2177,7 @@ export function MeetupsView({
                       href={m.externalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-center rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] text-center rounded-xl border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
                     >
                       Official Luma RSVP
                     </a>
@@ -1975,7 +2201,7 @@ export function MeetupsView({
                         required
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                       />
                     </label>
                     <label className="block space-y-1 text-xs">
@@ -1987,7 +2213,7 @@ export function MeetupsView({
                         required
                         value={editDateTime}
                         onChange={(e) => setEditDateTime(e.target.value)}
-                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                       />
                     </label>
                     <label className="block space-y-1 text-xs">
@@ -2000,7 +2226,7 @@ export function MeetupsView({
                         max={12}
                         value={editSeats}
                         onChange={(e) => setEditSeats(Number(e.target.value))}
-                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                       />
                     </label>
                     <label className="block space-y-1 text-xs">
@@ -2017,7 +2243,7 @@ export function MeetupsView({
                               | "host_eatclub"
                           )
                         }
-                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                       >
                         <option value="host_first_table">
                           Host First Table (50% off)
@@ -2035,7 +2261,7 @@ export function MeetupsView({
                       rows={2}
                       value={editDescription}
                       onChange={(e) => setEditDescription(e.target.value)}
-                      className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                     />
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2049,7 +2275,7 @@ export function MeetupsView({
                         value={editGuestNote}
                         onChange={(e) => setEditGuestNote(e.target.value)}
                         placeholder="Only shown to Going guests"
-                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                       />
                     </label>
                     <label className="block space-y-1 text-xs">
@@ -2061,7 +2287,7 @@ export function MeetupsView({
                         value={editLumaUrl}
                         onChange={(e) => setEditLumaUrl(e.target.value)}
                         placeholder="https://lu.ma/..."
-                        className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink"
+                        className="w-full rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-xs text-ink"
                       />
                     </label>
                   </div>
@@ -2069,14 +2295,14 @@ export function MeetupsView({
                     <button
                       type="button"
                       onClick={() => setEditingMeetupId(null)}
-                      className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted"
+                      className="min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={savingEdit}
-                      className="btn-press rounded-lg bg-ink px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                      className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg bg-ink px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     >
                       {savingEdit ? "Saving..." : "Save Changes"}
                     </button>
@@ -2087,6 +2313,7 @@ export function MeetupsView({
               {canAccessChat && isConvexLive && isChatOpen && (
                 <TableChatPanel
                   meetupId={m.id}
+                  city={m.city ?? city}
                   guestNote={m.guestNote}
                   onPostTableMessage={onPostTableMessage}
                 />

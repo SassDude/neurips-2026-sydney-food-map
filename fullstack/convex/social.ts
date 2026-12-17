@@ -980,8 +980,10 @@ export const submitClaim = mutation({
 
     const ownerEmail = validateEmail(args.ownerEmail);
     const contactName = cleanBoundedText(args.contactName, 80, "contactName");
-    const couponTitle = cleanBoundedText(args.couponTitle, 120, "couponTitle");
-    const couponCode = validateOfferCouponCode(args.couponCode);
+    // An empty pair represents a listing-only request in the existing schema.
+    const listingOnly = args.couponTitle === "" && args.couponCode === "";
+    const couponTitle = listingOnly ? "" : cleanBoundedText(args.couponTitle, 120, "couponTitle");
+    const couponCode = listingOnly ? "" : validateOfferCouponCode(args.couponCode);
     const couponConfig = validateOfferCouponConfig({
       rewardType: args.rewardType,
       discountPercent: args.discountPercent,
@@ -1023,6 +1025,7 @@ export const submitClaim = mutation({
     for (const row of existingEmailClaim) {
       if (row.submittedByUserId === userId) {
         if (row.status === "pending") {
+          if (row.correction) throw new Error("A correction is awaiting review.");
           await ctx.db.patch(row._id, {
             city: resolvedCity,
             contactName,
@@ -1041,7 +1044,8 @@ export const submitClaim = mutation({
             bookingUrlOverride,
             instagramOverride,
             offerRadiusKm,
-            updatedAt: now
+            // Review decisions use this timestamp as the pending claim version.
+            updatedAt: Math.max(now, (row.updatedAt ?? row.createdAt) + 1)
           });
           return row._id;
         }
@@ -1060,6 +1064,7 @@ export const submitClaim = mutation({
       .first();
     if (myVenueClaim) {
       if (myVenueClaim.status === "pending") {
+        if (myVenueClaim.correction) throw new Error("A correction is awaiting review.");
         await ctx.db.patch(myVenueClaim._id, {
           city: resolvedCity,
           ownerEmail,
@@ -1079,7 +1084,7 @@ export const submitClaim = mutation({
           bookingUrlOverride,
           instagramOverride,
           offerRadiusKm,
-          updatedAt: now
+          updatedAt: Math.max(now, (myVenueClaim.updatedAt ?? myVenueClaim.createdAt) + 1)
         });
         return myVenueClaim._id;
       }

@@ -214,7 +214,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         error:
-          "Live feedback sync is not configured in this environment. Please open an issue on GitHub instead."
+          "Feedback is unavailable here. Please try again later."
       },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );
@@ -250,6 +250,13 @@ export async function POST(request: Request) {
     }
   }
 
+  // The public report cannot carry private contact details. Never silently drop them.
+  if (!convexSaved && parsed.privateContact) {
+    return NextResponse.json(
+      { ok: false, error: "Could not confirm private contact storage. No public report was filed. Try again later." },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   if (!convexSaved && !githubToken) {
     return NextResponse.json(
       {

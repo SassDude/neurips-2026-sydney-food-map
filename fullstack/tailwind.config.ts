@@ -10,10 +10,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        peach: "rgb(var(--wg-peach) / <alpha-value>)",
+        peach: "#ffdfb9",
         mist: "rgb(var(--wg-mist) / <alpha-value>)",
+        paper: "rgb(var(--wg-paper) / <alpha-value>)",
         surface: "rgb(var(--wg-surface) / <alpha-value>)",
+        sheet: "rgb(var(--wg-sheet) / <alpha-value>)",
         subtle: "rgb(var(--wg-subtle) / <alpha-value>)",
+        track: "rgb(var(--wg-track) / <alpha-value>)",
+        "segment-active": "rgb(var(--wg-segment-active) / <alpha-value>)",
+        "ink-fg": "rgb(var(--wg-ink-fg) / <alpha-value>)",
         ink: {
           DEFAULT: "rgb(var(--wg-ink) / <alpha-value>)",
           2: "rgb(var(--wg-ink-2) / <alpha-value>)"

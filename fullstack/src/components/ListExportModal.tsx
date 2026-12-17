@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { CitySlug } from "@/lib/cities";
 import type { CalendarBusyEvent } from "@/lib/ics";
 import type {
@@ -19,10 +19,14 @@ import {
 } from "@/lib/list-export";
 import {
   DAY_PART_LABEL,
+  itineraryStarts,
+  itineraryDistanceLabel,
+  itineraryRouteParts,
   buildDayByDayItinerary,
   buildItineraryKml,
   buildItineraryMarkdown
 } from "@/lib/itinerary";
+import { useBottomSheetDrag } from "@/hooks/useBottomSheetDrag";
 import { ModalShell } from "./ModalShell";
 
 const FORMAT_LABELS: Record<ListExportFormat, string> = {
@@ -45,7 +49,7 @@ function triggerTextDownload(
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function ListExportModal({
@@ -74,9 +78,43 @@ export function ListExportModal({
   ) => Promise<void> | void;
 }) {
   const [activeTab, setActiveTab] = useState<"export" | "itinerary">(initialTab);
+  const [startArea, setStartArea] = useState("");
+  const hotelRef = useRef<HTMLInputElement>(null);
   const [maxDays, setMaxDays] = useState(3);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [copiedLinks, setCopiedLinks] = useState(false);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+  const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
+  const [grabberEl, setGrabberEl] = useState<HTMLDivElement | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  useBottomSheetDrag({
+    enabled: Boolean(list) && isMobileViewport,
+    sheetRef,
+    sheetEl,
+    scrollRef,
+    dragEls: [grabberEl],
+    onDismiss: onClose
+  });
 
   const venueMap = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
@@ -107,6 +145,7 @@ export function ListExportModal({
     setStatusMsg(null);
     setCopiedLinks(false);
     setActiveTab(initialTab);
+    setStartArea("");
     if (exportBundle.places.length > 0) {
       setMaxDays(
         Math.min(4, Math.max(1, Math.ceil(exportBundle.places.length / 4)))
@@ -122,9 +161,10 @@ export function ListExportModal({
       city: effectiveCity,
       maxDays,
       maxStopsPerDay: 5,
+      startArea,
       calendarEvents
     });
-  }, [exportBundle.places, venueMetaMap, effectiveCity, maxDays, calendarEvents]);
+  }, [exportBundle.places, venueMetaMap, effectiveCity, maxDays, calendarEvents, startArea]);
 
   const routeInfo = useMemo(
     () => buildGoogleMapsRouteUrl(exportBundle.places),
@@ -181,7 +221,13 @@ export function ListExportModal({
       setStatusMsg(
         `Copied ${places.length} Google Maps link${places.length === 1 ? "" : "s"} to clipboard.`
       );
-      setTimeout(() => setCopiedLinks(false), 2500);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedLinks(false);
+      }, 2500);
     } catch {
       setStatusMsg("Clipboard permission denied — try KML or CSV download.");
     }
@@ -234,12 +280,22 @@ export function ListExportModal({
     >
       {({ maxCardHeight, handleClose }) => (
         <div
+          ref={(el) => {
+            sheetRef.current = el;
+            setSheetEl(el);
+          }}
           style={
             maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
           }
           className="anim-modal-fade relative z-10 flex w-full sm:max-w-lg max-h-[90dvh] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-line bg-surface shadow-float"
         >
-          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+          <div
+            ref={setGrabberEl}
+            className="sm:hidden flex min-h-[44px] w-full shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+          >
+            <span className="h-1 w-10 rounded-full bg-line-strong/60" />
+          </div>
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-1 pb-3 sm:px-6 sm:pt-6">
             <div className="min-w-0">
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
                 {activeTab === "itinerary"
@@ -257,39 +313,42 @@ export function ListExportModal({
               type="button"
               onClick={handleClose}
               aria-label="Close"
-              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+              className="h-11 w-11 sm:h-10 sm:w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
             >
               ×
             </button>
           </div>
 
           <div
+            ref={scrollRef}
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
-        <div className="inline-flex rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
+        <div className="inline-flex flex-wrap gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
           <button
             type="button"
+            aria-pressed={activeTab === "export"}
             onClick={() => setActiveTab("export")}
-            className={`rounded-lg px-3 py-1.5 transition ${
+            className={`min-h-[44px] sm:min-h-[36px] rounded-lg px-2.5 sm:px-3 py-1.5 transition ${
               activeTab === "export"
                 ? "bg-ink text-white"
                 : "text-muted hover:text-ink"
             }`}
           >
-            Google Maps Export
+            Export Map
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === "itinerary"}
             onClick={() => setActiveTab("itinerary")}
-            className={`rounded-lg px-3 py-1.5 transition ${
+            className={`min-h-[44px] sm:min-h-[36px] rounded-lg px-2.5 sm:px-3 py-1.5 transition ${
               activeTab === "itinerary"
                 ? "bg-ink text-white"
                 : "text-muted hover:text-ink"
             }`}
           >
-            Day-by-Day Itinerary ({itineraryDays.length}d)
+            Itinerary ({itineraryDays.length}d)
           </button>
         </div>
 
@@ -317,14 +376,15 @@ export function ListExportModal({
         ) : activeTab === "itinerary" ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-subtle/60 px-3 py-2 text-xs">
-              <span className="font-semibold text-ink">Conference Days</span>
+              <span className="font-semibold text-ink">Trip days</span>
               <div className="flex items-center gap-1">
                 {[1, 2, 3, 4, 5].map((d) => (
                   <button
                     key={d}
                     type="button"
+                    aria-pressed={maxDays === d}
                     onClick={() => setMaxDays(d)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                       maxDays === d
                         ? "bg-accent text-white"
                         : "bg-surface border border-line text-ink hover:border-ink"
@@ -334,6 +394,42 @@ export function ListExportModal({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-line bg-subtle/60 p-3 text-xs">
+              <label className="block font-semibold text-ink">
+                Hotel or landmark area for each day
+                <select
+                  className="mt-1 block min-h-[44px] w-full rounded-lg border border-line bg-surface px-2 text-base"
+                  value={startArea}
+                  onChange={(event) => setStartArea(event.target.value)}
+                >
+                  <option value="">First stop</option>
+                  {itineraryStarts(effectiveCity).map(({ name }) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              {startArea && (
+                <>
+                  <label className="block font-semibold text-ink">
+                    Exact hotel or landmark (optional)
+                    <input
+                      key={list.id + startArea}
+                      ref={hotelRef}
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={180}
+                      aria-describedby="hotel-privacy"
+                      className="mt-1 block min-h-[44px] w-full rounded-lg border border-line bg-surface px-2 text-base"
+                    />
+                  </label>
+                  <p id="hotel-privacy" className="text-muted">
+                    Planning and exports use the area centre. We never save your exact start.
+                    Opening the first route sends it to Google Maps, which may keep a history.
+                  </p>
+                </>
+              )}
             </div>
 
             {calendarEvents.length > 0 ? (
@@ -348,7 +444,7 @@ export function ListExportModal({
                       onClose();
                       onOpenCalendarSync();
                     }}
-                    className="font-semibold underline hover:text-ink"
+                    className="inline-flex min-h-[44px] sm:min-h-[34px] items-center font-semibold underline hover:text-ink"
                   >
                     Update .ics
                   </button>
@@ -363,14 +459,17 @@ export function ListExportModal({
                     onClose();
                     onOpenCalendarSync();
                   }}
-                  className="font-semibold text-accent underline"
+                  className="inline-flex min-h-[44px] sm:min-h-[34px] items-center font-semibold text-accent-ink underline"
                 >
                   Sync .ics Calendar →
                 </button>
               </div>
             ) : null}
 
-            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+            <div
+              data-modal-scroll="true"
+              className="space-y-2.5 sm:max-h-72 sm:overflow-y-auto overscroll-contain touch-pan-y pr-0.5 [-webkit-overflow-scrolling:touch]"
+            >
               {itineraryDays.map((day) => (
                 <div
                   key={day.dayNumber}
@@ -387,26 +486,38 @@ export function ListExportModal({
                         ) : null}
                       </div>
                       <div className="text-[11px] text-muted">
-                        {day.stops.length} stop{day.stops.length === 1 ? "" : "s"} · ~{day.estimatedWalkKm.toFixed(1)} km walk
+                        {day.stops.length} stop{day.stops.length === 1 ? "" : "s"} · {itineraryDistanceLabel(day)}
                       </div>
                     </div>
-                    {day.googleMapsRouteUrl && (
-                      <a
-                        href={day.googleMapsRouteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() =>
-                          void onExportTracked(
-                            list,
-                            "google_maps_route",
-                            day.stops.length
-                          )
-                        }
-                        className="btn-press rounded-lg bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ink-2 shrink-0"
-                      >
-                        Open Day {day.dayNumber} Route ↗
-                      </a>
-                    )}
+                    {day.routeParts?.map((url, index, parts) => {
+                      const label = `Open Day ${day.dayNumber} Route${parts.length > 1 ? ` (${index + 1}/${parts.length})` : ""} ↗`;
+                      const className = "btn-press inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-lg bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ink-2 shrink-0";
+                      const track = () => void onExportTracked(list, "google_maps_route", day.stops.length);
+                      if (day.startArea && index === 0) {
+                        return (
+                          <button
+                            key={index}
+                            type="button"
+                            className={className}
+                            onClick={() => {
+                              const hotel = hotelRef.current?.value.trim();
+                              const target = hotel
+                                ? itineraryRouteParts(day.stops, effectiveCity, hotel)[0]
+                                : url;
+                              window.open(target, "_blank", "noopener,noreferrer");
+                              track();
+                            }}
+                          >
+                            {label}
+                          </button>
+                        );
+                      }
+                      return (
+                        <a key={index} href={url} target="_blank" rel="noopener noreferrer" onClick={track} className={className}>
+                          {label}
+                        </a>
+                      );
+                    })}
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -420,6 +531,11 @@ export function ListExportModal({
                         </span>
                         <span className="font-semibold">
                           {sIdx + 1}. {stop.place.name}
+                          {day.startArea && stop.walkFromPrevKm !== undefined && (
+                            <span className="ml-1 font-normal text-muted">
+                              {stop.walkFromPrevKm} km from {sIdx ? "previous stop" : "start"}
+                            </span>
+                          )}
                         </span>
                         {stop.calendarFit && (
                           <span
@@ -446,14 +562,14 @@ export function ListExportModal({
               <button
                 type="button"
                 onClick={handleDownloadItineraryKml}
-                className="btn-press rounded-xl bg-accent px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-accent px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
               >
                 Download Layered Day-by-Day .kml
               </button>
               <button
                 type="button"
                 onClick={handleCopyItineraryText}
-                className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
               >
                 Copy Text Itinerary
               </button>
@@ -474,7 +590,7 @@ export function ListExportModal({
                 <button
                   type="button"
                   onClick={handleDownloadKml}
-                  className="btn-press rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover shrink-0"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover shrink-0"
                 >
                   Download .kml
                 </button>
@@ -487,7 +603,7 @@ export function ListExportModal({
                   href="https://www.google.com/maps/d/u/0/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-ink underline shrink-0"
+                  className="inline-flex min-h-[44px] sm:min-h-[34px] items-center font-semibold text-ink underline shrink-0"
                 >
                   Open Google My Maps ↗
                 </a>
@@ -498,7 +614,7 @@ export function ListExportModal({
               <button
                 type="button"
                 onClick={handleDownloadCsv}
-                className="btn-press rounded-xl border border-line bg-surface p-3 text-left hover:border-ink transition"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface p-3 text-left hover:border-ink transition"
               >
                 <div className="text-xs font-bold text-ink">
                   2. Download .csv
@@ -520,7 +636,7 @@ export function ListExportModal({
                       routeInfo.includedCount
                     )
                   }
-                  className="btn-press rounded-xl border border-line bg-surface p-3 text-left hover:border-ink transition block"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface p-3 text-left hover:border-ink transition block"
                 >
                   <div className="text-xs font-bold text-ink">
                     3. Open Route in Google Maps ↗
@@ -537,10 +653,10 @@ export function ListExportModal({
             <button
               type="button"
               onClick={handleCopyLinks}
-              className="btn-press w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink flex items-center justify-between"
+              className="btn-press min-h-[44px] sm:min-h-[36px] w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink flex items-center justify-between"
             >
               <span>4. Copy All {places.length} Google Maps Links</span>
-              <span className="font-mono text-[10.5px] text-accent">
+              <span className="font-mono text-[10.5px] text-accent-ink">
                 {copiedLinks ? "COPIED" : "COPY TEXT"}
               </span>
             </button>
@@ -548,7 +664,11 @@ export function ListExportModal({
         )}
 
         {statusMsg && (
-          <div className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink"
+          >
             {statusMsg}
           </div>
         )}

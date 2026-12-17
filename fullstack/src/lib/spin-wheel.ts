@@ -42,8 +42,8 @@ export const WHEEL_SLICE_COLORS: ReadonlyArray<{
 }> = [
   { bg: "#63233D", text: "#FFFFFF" },
   { bg: "#157347", text: "#FFFFFF" },
-  { bg: "#543547", text: "#FFFFFF" },
-  { bg: "#D97706", text: "#FFFFFF" },
+  { bg: "#24312A", text: "#FFFFFF" },
+  { bg: "#B45309", text: "#FFFFFF" },
   { bg: "#0F766E", text: "#FFFFFF" },
   { bg: "#7C3AED", text: "#FFFFFF" },
   { bg: "#C2410C", text: "#FFFFFF" },
@@ -78,7 +78,8 @@ export function buildNearbyWheelEntries({
   maxSlices = 8,
   excludeIds,
   shuffleOffset = 0,
-  benchScoreFn
+  benchScoreFn,
+  nowDate
 }: {
   venues: Venue[];
   origin: { lat: number; lng: number };
@@ -91,6 +92,7 @@ export function buildNearbyWheelEntries({
   excludeIds?: Set<string>;
   shuffleOffset?: number;
   benchScoreFn?: (v: Venue) => number;
+  nowDate?: Date;
 }): { entries: SpinWheelEntry[]; totalMatching: number } {
   const pool = venues.filter((v) => {
     if (v.tier === "hq" || v.tier === "precinct") return false;
@@ -105,9 +107,9 @@ export function buildNearbyWheelEntries({
       return false;
     }
     if (excludeIds?.has(v.id)) return false;
-    if (openNowOnly && !getCityOpenStatus(v).isOpenNow) return false;
+    if (openNowOnly && !getCityOpenStatus(v, nowDate).isOpenNow) return false;
     if (dealsOnly && !v.deal) return false;
-    if (mood === "open_close" && !getCityOpenStatus(v).isOpenNow) return false;
+    if (mood === "open_close" && !getCityOpenStatus(v, nowDate).isOpenNow) return false;
     if (
       mood === "coffee" &&
       !["Coffee & Brunch", "Bakery & Croissants"].includes(v.cuisine)

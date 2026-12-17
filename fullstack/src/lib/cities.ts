@@ -58,7 +58,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     shortLabel: "Sydney",
     badgeLabel: "Sydney · NeurIPS 2026",
     heroKicker: "wheresgood.food · Sydney Bench · Real-Time Convex Sync",
-    heroTitle: "Find where's actually good in Sydney right now.",
+    heroTitle: "Where to eat in Sydney",
     heroDescription:
       "Multi-factor RestaurantBench scores, live Sydney opening & busy hours, auto-pulled on-platform food videos, direct table bookings with .ics calendar checks, Tried passport, upvotable custom lists, and First Table & EatClub deals.",
     timezone: "Australia/Sydney",
@@ -197,7 +197,7 @@ export const CITY_CONFIGS: Record<CitySlug, CityConfig> = {
     shortLabel: "Melbourne",
     badgeLabel: "Melbourne · Live Food Atlas",
     heroKicker: "wheresgood.food · Melbourne Bench · Live Laneway & Suburb Sync",
-    heroTitle: "Find where's actually good in Melbourne right now.",
+    heroTitle: "Where to eat in Melbourne",
     heroDescription:
       "Multi-factor RestaurantBench scores across CBD laneways, Fitzroy, Collingwood, Carlton, Richmond & Footscray: live Melbourne opening & busy hours, auto-pulled video reviews, Tried passport, upvotable lists, and First Table & EatClub deals.",
     timezone: "Australia/Melbourne",

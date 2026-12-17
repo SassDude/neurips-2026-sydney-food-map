@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
 import type {
   ListCustomPlace,
@@ -8,6 +8,7 @@ import type {
   TriedEntry,
   UserListItem,
   Venue,
+  VenueReviewStats,
   VenueYouTubeVideo
 } from "@/lib/types";
 import { computeBench } from "@/lib/bench";
@@ -16,8 +17,8 @@ import {
   buildTikTokDirectTagUrl,
   buildYouTubeShortsSearchUrl
 } from "@/lib/referrals";
-import { blurActiveElement } from "@/lib/modal-lock";
 import { isSafeEmbedUrl, isSafeHttpUrl } from "@/lib/url-safety";
+import { useBottomSheetDrag } from "@/hooks/useBottomSheetDrag";
 import { ModalShell } from "./ModalShell";
 
 interface WatchSlide {
@@ -56,6 +57,7 @@ export function WatchListModal({
   venues,
   savedIds,
   triedMap,
+  reviewStatsByVenue,
   onToggleSave,
   onToggleTried,
   onClose,
@@ -71,6 +73,7 @@ export function WatchListModal({
   venues: Venue[];
   savedIds?: Set<string>;
   triedMap?: Record<string, TriedEntry>;
+  reviewStatsByVenue?: Record<string, VenueReviewStats>;
   onToggleSave?: (venueId: string) => void;
   onToggleTried?: (venueId: string) => void;
   onClose: () => void;
@@ -92,10 +95,49 @@ export function WatchListModal({
   const [votingChoice, setVotingChoice] = useState<
     SpotVoteChoice | "clear" | null
   >(null);
+  const votingRef = useRef(false);
   const fetchedIdsRef = useRef<Set<string>>(new Set());
   const trackedOpenRef = useRef<string | null>(null);
   const trackedPlaysRef = useRef<Set<string>>(new Set());
   const touchStartRef = useRef<{ x: number; y: number; at: number } | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
+  const [grabberEl, setGrabberEl] = useState<HTMLDivElement | null>(null);
+  const handleSheetRef = useCallback((el: HTMLDivElement | null) => {
+    cardRef.current = el;
+    setSheetEl(el);
+  }, []);
+  const mountedRef = useRef(true);
+  const activeListIdRef = useRef<string | null>(list?.id ?? null);
+  useEffect(() => {
+    activeListIdRef.current = list?.id ?? null;
+  }, [list?.id]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useBottomSheetDrag({
+    enabled: Boolean(list) && isMobileViewport,
+    sheetRef: cardRef,
+    sheetEl,
+    scrollRef,
+    dragEls: [grabberEl],
+    onDismiss: onClose
+  });
 
   const venueMap = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
@@ -281,6 +323,15 @@ export function WatchListModal({
 
   useEffect(() => {
     setActiveIdx(0);
+    setExpanded(false);
+    setVotingChoice(null);
+  }, [list?.id]);
+
+  useEffect(() => {
+    setActiveIdx((prev) => Math.min(prev, Math.max(0, slides.length - 1)));
+  }, [slides.length]);
+
+  useEffect(() => {
     if (!list) return;
     if (trackedOpenRef.current !== list.id) {
       trackedOpenRef.current = list.id;
@@ -294,13 +345,23 @@ export function WatchListModal({
         // Ignore analytics errors
       }
     }
-  }, [list?.id, list, slides]);
+  }, [list, slides]);
+
+  const venueMapRef = useRef(venueMap);
+  const onAttachVenueYoutubeRef = useRef(onAttachVenueYoutube);
+  useEffect(() => {
+    venueMapRef.current = venueMap;
+    onAttachVenueYoutubeRef.current = onAttachVenueYoutube;
+  }, [venueMap, onAttachVenueYoutube]);
+
+  const listVenueIdsKey = list?.venueIds.join(",") ?? "";
+  const hasAttachHandler = Boolean(onAttachVenueYoutube);
 
   // Lazy-enrich up to 4 Atlas spots in this list that have no embedded videos yet
   useEffect(() => {
-    if (!list || !onAttachVenueYoutube) return;
+    if (!list || !onAttachVenueYoutubeRef.current) return;
     const missing = list.venueIds
-      .map((id) => venueMap.get(id))
+      .map((id) => venueMapRef.current.get(id))
       .filter(
         (v): v is Venue =>
           Boolean(v) &&
@@ -308,40 +369,56 @@ export function WatchListModal({
           v!.tiktok_videos.length === 0 &&
           v!.instagram_reels.length === 0 &&
           v!.youtube_videos.length === 0 &&
-          !fetchedIdsRef.current.has(v!.id)
+          !fetchedIdsRef.current.has(`${v!.city ?? "sydney"}:${v!.id}`)
       )
       .slice(0, 4);
 
     if (missing.length === 0) return;
-    let cancelled = false;
+    const controller = new AbortController();
 
     for (const v of missing) {
-      fetchedIdsRef.current.add(v.id);
+      const venueCity = v.city ?? "sydney";
       fetch(
-        `/api/venue-media?venueId=${encodeURIComponent(v.id)}&name=${encodeURIComponent(v.name)}&neighborhood=${encodeURIComponent(v.neighborhood)}`
+        `/api/venue-media?venueId=${encodeURIComponent(v.id)}&name=${encodeURIComponent(v.name)}&neighborhood=${encodeURIComponent(v.neighborhood)}&city=${encodeURIComponent(venueCity)}`,
+        { signal: controller.signal }
       )
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { videos?: VenueYouTubeVideo[] } | null) => {
-          if (!cancelled && d && Array.isArray(d.videos) && d.videos.length > 0) {
-            onAttachVenueYoutube(v.id, d.videos);
+        .then(async (r) => {
+          if (!r.ok) return;
+          const d = (await r.json()) as { videos?: VenueYouTubeVideo[] } | null;
+          if (controller.signal.aborted) return;
+          fetchedIdsRef.current.add(`${venueCity}:${v.id}`);
+          if (d && Array.isArray(d.videos) && d.videos.length > 0) {
+            onAttachVenueYoutubeRef.current?.(v.id, d.videos);
           }
         })
         .catch(() => {});
     }
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [list, venueMap, onAttachVenueYoutube]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list?.id, listVenueIdsKey, hasAttachHandler]);
 
   useEffect(() => {
     if (!list) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        blurActiveElement();
-        onClose();
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest("input, textarea, select")) {
+        return;
       }
-      else if (e.key === "ArrowRight" && slides.length > 1) {
+      const myDialog = cardRef.current?.closest<HTMLElement>(
+        '[data-modal-shell="true"]'
+      );
+      if (myDialog) {
+        if (
+          myDialog.hasAttribute("inert") ||
+          myDialog.getAttribute("aria-hidden") === "true"
+        ) {
+          return;
+        }
+      }
+      if (e.key === "ArrowRight" && slides.length > 1) {
         setActiveIdx((idx) => (idx + 1) % slides.length);
       } else if (e.key === "ArrowLeft" && slides.length > 1) {
         setActiveIdx((idx) => (idx - 1 + slides.length) % slides.length);
@@ -349,7 +426,7 @@ export function WatchListModal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [list, slides.length, onClose]);
+  }, [list, slides.length]);
 
   const safeIdx = slides.length > 0 ? Math.min(activeIdx, slides.length - 1) : 0;
   const activeSlide = slides[safeIdx] ?? null;
@@ -399,11 +476,13 @@ export function WatchListModal({
     const dt = Date.now() - start.at;
     if (dt > 750) return;
 
-    if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) {
-      stepSlide(dy < 0 ? 1 : -1);
-    } else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       stepSlide(dx < 0 ? 1 : -1);
     }
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
   };
 
   const activeVenueId = activeSlide?.venue?.id;
@@ -419,17 +498,31 @@ export function WatchListModal({
       (activeVote.mustGo > 0 || activeVote.maybe > 0 || activeVote.pass > 0)
   );
   const handleCastVote = async (choice: SpotVoteChoice) => {
-    if (!onVoteSpot || !activeSpotKey || votingChoice !== null) return;
+    if (
+      !onVoteSpot ||
+      !activeSpotKey ||
+      votingRef.current ||
+      votingChoice !== null
+    ) {
+      return;
+    }
+    votingRef.current = true;
+    const targetListId = list.id;
     const clearing = myVote === choice;
     setVotingChoice(clearing ? "clear" : choice);
     try {
       await onVoteSpot({
-        listId: list.id,
+        listId: targetListId,
         spotKey: activeSpotKey,
         vote: clearing ? null : choice
       });
+    } catch {
+      // Prevent unhandled rejection; reset voting indicator in finally
     } finally {
-      setVotingChoice(null);
+      votingRef.current = false;
+      if (mountedRef.current && activeListIdRef.current === targetListId) {
+        setVotingChoice(null);
+      }
     }
   };
   const isSavedActive = Boolean(activeVenueId && savedIds?.has(activeVenueId));
@@ -459,11 +552,12 @@ export function WatchListModal({
       ariaLabel={`Watch ${list.title}`}
       layer="modal"
       placement="bottom-sheet"
-      closeOnEscape={false}
+      closeOnEscape
       backdropClassName="bg-ink/55 dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div
+          ref={handleSheetRef}
           style={
             maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
           }
@@ -473,7 +567,13 @@ export function WatchListModal({
               : "max-h-[92dvh] sm:max-w-2xl"
           }`}
         >
-          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+          <div
+            ref={setGrabberEl}
+            className="sm:hidden flex min-h-[44px] w-full shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+          >
+            <span className="h-1 w-10 rounded-full bg-line-strong/60" />
+          </div>
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-1 pb-3 sm:px-6 sm:pt-6">
             <div className="min-w-0">
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
                 Watch List Tour · {playableCount} video{playableCount === 1 ? "" : "s"} / {slides.length} spots
@@ -482,14 +582,15 @@ export function WatchListModal({
                 {list.title}
               </h2>
               <p className="text-xs text-muted mt-0.5">
-                by {list.authorHandle} · Swipe ↑ / ↓, use ← / →, or click spots below
+                by {list.authorHandle} · Swipe ← / →, use ← / →, or click spots below
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                aria-pressed={expanded}
                 onClick={() => setExpanded((v) => !v)}
-                className="btn-press cursor-pointer touch-manipulation rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-subtle"
+                className="btn-press min-h-[44px] sm:min-h-[36px] cursor-pointer touch-manipulation rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-subtle"
               >
                 {expanded ? "Compact" : "Full-Screen"}
               </button>
@@ -497,7 +598,7 @@ export function WatchListModal({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close"
-                className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+                className="h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
               >
                 ×
               </button>
@@ -505,8 +606,9 @@ export function WatchListModal({
           </div>
 
           <div
+            ref={scrollRef}
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
         {!activeSlide ? (
@@ -519,20 +621,21 @@ export function WatchListModal({
             <div
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
-              className="rounded-2xl border border-line bg-[#391B2A] text-white overflow-hidden touch-pan-y"
+              onTouchCancel={handleTouchCancel}
+              className="rounded-2xl border border-line bg-surface text-ink overflow-hidden touch-pan-y"
             >
-              <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/10 text-xs">
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-line text-xs">
                 <div className="min-w-0 flex items-center gap-2">
                   <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[10px] font-bold text-white shrink-0">
                     {safeIdx + 1}/{slides.length}
                   </span>
                   <strong className="truncate">{activeSlide.placeName}</strong>
-                  <span className="text-white/65 hidden sm:inline">
+                  <span className="text-muted hidden sm:inline">
                     · {activeSlide.neighborhood}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px]">
+                  <span className="rounded-full border border-line bg-subtle px-2 py-0.5 font-mono text-[10px]">
                     {getSlidePlatformLabel(activeSlide)}
                   </span>
                   {slides.length > 1 && (
@@ -545,7 +648,7 @@ export function WatchListModal({
                           )
                         }
                         aria-label="Previous spot"
-                        className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20"
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-line bg-subtle px-2 py-1 text-[11px] font-bold hover:border-ink"
                       >
                         ←
                       </button>
@@ -555,7 +658,7 @@ export function WatchListModal({
                           setActiveIdx((idx) => (idx + 1) % slides.length)
                         }
                         aria-label="Next spot"
-                        className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-bold hover:bg-white/20"
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-line bg-subtle px-2 py-1 text-[11px] font-bold hover:border-ink"
                       >
                         →
                       </button>
@@ -567,7 +670,7 @@ export function WatchListModal({
               {activeSlide.platform !== "card" &&
               activeSlide.embedUrl &&
               isSafeEmbedUrl(activeSlide.embedUrl) ? (
-                <div className="p-3 bg-black/40 flex flex-col items-center">
+                <div className="p-3 bg-stone-950 flex flex-col items-center">
                   <div
                     className={
                       activeSlide.platform === "youtube" && !activeSlide.isShort
@@ -605,22 +708,22 @@ export function WatchListModal({
                       <img
                         src={activeSlide.thumbnailUrl}
                         alt={activeSlide.placeName}
-                        className="w-full sm:w-44 h-32 object-cover rounded-xl border border-white/15 shrink-0"
+                        className="w-full sm:w-44 h-32 object-cover rounded-xl border border-line shrink-0"
                       />
                     )}
                     <div className="space-y-2 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {activeSlide.venue && (
-                          <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-bold">
-                            Bench {computeBench(activeSlide.venue).grade} ·{" "}
-                            {computeBench(activeSlide.venue).score}/100
+                          <span className="rounded-full bg-subtle px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-ink">
+                            Bench {computeBench(activeSlide.venue, reviewStatsByVenue?.[activeSlide.venue.id]).grade} ·{" "}
+                            {computeBench(activeSlide.venue, reviewStatsByVenue?.[activeSlide.venue.id]).score}/100
                           </span>
                         )}
-                        <span className="text-[11px] text-white/70">
+                        <span className="text-[11px] text-muted">
                           {activeSlide.neighborhood}
                         </span>
                       </div>
-                      <p className="text-xs text-white/90 leading-relaxed">
+                      <p className="text-xs text-ink leading-relaxed">
                         {activeSlide.tips ||
                           "No embedded video clipped yet — jump straight to TikTok or Instagram clips for this spot."}
                       </p>
@@ -629,7 +732,7 @@ export function WatchListModal({
                           href={activeSlide.youtubeShortsFallbackUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn-press rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                          className="btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
                         >
                           YouTube Shorts ↗
                         </a>
@@ -637,7 +740,7 @@ export function WatchListModal({
                           href={activeSlide.tiktokFallbackUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn-press rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                          className="btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                         >
                           Watch on TikTok ↗
                         </a>
@@ -645,7 +748,7 @@ export function WatchListModal({
                           href={activeSlide.instagramFallbackUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn-press rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+                          className="btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[32px] rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                         >
                           Open Instagram ↗
                         </a>
@@ -664,16 +767,16 @@ export function WatchListModal({
                     <button
                       type="button"
                       onClick={() => stepSlide(-1)}
-                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                     >
-                      ↑ Prev
+                      ← Prev
                     </button>
                     <button
                       type="button"
                       onClick={() => stepSlide(1)}
-                      className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                     >
-                      ↓ Next
+                      → Next
                     </button>
                   </>
                 )}
@@ -682,8 +785,9 @@ export function WatchListModal({
                 {activeVenueId && onToggleSave && (
                   <button
                     type="button"
+                    aria-pressed={isSavedActive}
                     onClick={() => onToggleSave(activeVenueId)}
-                    className={`btn-press rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                       isSavedActive
                         ? "border-accent bg-accent text-white"
                         : "border-line bg-surface text-ink hover:border-ink"
@@ -695,8 +799,9 @@ export function WatchListModal({
                 {activeVenueId && onToggleTried && (
                   <button
                     type="button"
+                    aria-pressed={isTriedActive}
                     onClick={() => onToggleTried(activeVenueId)}
-                    className={`btn-press rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                       isTriedActive
                         ? "border-matcha bg-matcha text-white"
                         : "border-line bg-surface text-ink hover:border-ink"
@@ -710,7 +815,7 @@ export function WatchListModal({
                     href={activeDirectionsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                    className="btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                   >
                     ↗ Walk
                   </a>
@@ -726,7 +831,7 @@ export function WatchListModal({
                     Group Consensus
                   </span>
                   {hasVotes && activeVote ? (
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded-full border border-matcha-border bg-matcha-soft px-2 py-0.5 font-mono text-[10.5px] font-bold text-matcha-ink">
                       {activeVote.score >= 0
                         ? `+${activeVote.score}`
                         : activeVote.score}{" "}
@@ -740,9 +845,9 @@ export function WatchListModal({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(
                       [
-                        { id: "must_go", label: "Must-Go", activeClass: "border-emerald-600 bg-emerald-600 text-white" },
-                        { id: "maybe", label: "Maybe", activeClass: "border-amber-500 bg-amber-500 text-ink" },
-                        { id: "pass", label: "Pass", activeClass: "border-rose-600 bg-rose-600 text-white" }
+                        { id: "must_go", label: "Must-Go", activeClass: "border-matcha bg-matcha text-white" },
+                        { id: "maybe", label: "Maybe", activeClass: "border-honey-border bg-honey-soft text-honey-ink" },
+                        { id: "pass", label: "Pass", activeClass: "border-closed bg-closed text-white" }
                       ] as const
                     ).map((opt) => {
                       const isActive = myVote === opt.id;
@@ -753,7 +858,7 @@ export function WatchListModal({
                           aria-pressed={isActive}
                           disabled={votingChoice !== null}
                           onClick={() => handleCastVote(opt.id)}
-                          className={`btn-press rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                          className={`btn-press inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
                             isActive
                               ? opt.activeClass
                               : "border-line bg-surface text-ink hover:border-ink"
@@ -776,7 +881,7 @@ export function WatchListModal({
                     href={activeSlide.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-press rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    className="btn-press inline-flex items-center min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                   >
                     Open in {getSlidePlatformLabel(activeSlide)} ↗
                   </a>
@@ -795,7 +900,7 @@ export function WatchListModal({
                       );
                     }
                   }}
-                  className="btn-press rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                 >
                   Inspect Spot
                 </button>
@@ -807,7 +912,7 @@ export function WatchListModal({
                       onClose();
                       onHostTableFromList(list, chosenVenue);
                     }}
-                    className="btn-press rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                    className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-matcha-border bg-matcha-soft px-3 py-1.5 text-xs font-semibold text-matcha-ink hover:bg-matcha hover:text-white"
                   >
                     Host Here
                   </button>
@@ -819,7 +924,7 @@ export function WatchListModal({
                   <button
                     type="button"
                     onClick={() => onShareList?.(list)}
-                    className="btn-press rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                    className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"
                   >
                     Share List
                   </button>
@@ -830,7 +935,7 @@ export function WatchListModal({
                     onClose();
                     onExportList(list);
                   }}
-                  className="btn-press rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2"
                 >
                   Export to Google Maps
                 </button>
@@ -842,15 +947,19 @@ export function WatchListModal({
               <div className="font-mono text-[10px] font-bold uppercase text-muted">
                 Playlist ({slides.length} stops)
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              <div
+                data-no-sheet-drag="true"
+                className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 no-scrollbar"
+              >
                 {slides.map((s, idx) => {
                   const active = idx === safeIdx;
                   return (
                     <button
                       key={s.slideKey}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setActiveIdx(idx)}
-                      className={`btn-press shrink-0 rounded-xl border px-3 py-2 text-left transition min-w-[140px] max-w-[190px] ${
+                      className={`btn-press min-h-[44px] sm:min-h-[36px] shrink-0 rounded-xl border px-3 py-2 text-left transition min-w-[140px] max-w-[190px] ${
                         active
                           ? "border-accent bg-accent-soft text-accent-ink"
                           : "border-line bg-subtle text-ink hover:border-ink"

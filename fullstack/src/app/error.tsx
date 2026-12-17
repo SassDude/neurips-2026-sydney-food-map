@@ -18,30 +18,30 @@ export default function AppError({ error, reset }: AppErrorProps) {
   }, [error]);
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-[#FFF5EA] text-[#391B2A]">
-      <div className="w-full max-w-md rounded-2xl border border-[#E8D4C9] bg-white/95 p-6 shadow-sm">
-        <p className="font-mono text-xs uppercase tracking-wider text-stone-500">
-          wheresgood.food · Sydney
+    <main className="min-h-screen flex items-center justify-center px-4 py-12 bg-mist text-ink">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-card">
+        <p className="font-mono text-xs uppercase tracking-wider text-muted">
+          wheresgood.food
         </p>
-        <h1 className="mt-2 text-xl font-bold tracking-tight text-stone-900">
+        <h1 className="mt-2 text-xl font-bold tracking-tight text-ink">
           Something went wrong loading this view
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-stone-600">
-          A temporary error interrupted the Sydney food atlas. Your saved venues
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          A temporary error interrupted this food atlas. Your saved venues
           and filters are safe—try refreshing the view below.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => reset()}
-            className="inline-flex items-center justify-center rounded-xl bg-[#391B2A] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[#391B2A]/30"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-ink-fg transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Try again
           </button>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center rounded-xl border border-[#E8D4C9] bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-stone-400/30"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-line-strong bg-subtle px-4 py-2 text-sm font-medium text-ink transition hover:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Reload page
           </button>

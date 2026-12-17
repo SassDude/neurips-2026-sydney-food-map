@@ -13,7 +13,7 @@ export function BrandLogo({ size = "md" }: BrandLogoProps) {
       height={31}
       unoptimized
       className={`block h-auto shrink-0 rounded-[10px] bg-peach px-2 py-[3px] select-none ${
-        size === "sm" ? "w-32" : "w-32 sm:w-[170px]"
+        size === "sm" ? "w-[104px] min-[375px]:w-[118px] sm:w-[146px]" : "w-32 sm:w-[170px]"
       }`}
     />
   );

@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import type { CitySlug } from "@/lib/cities";
+import { useConvex } from "convex/react";
+import { ConvexError } from "convex/values";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { ClaimCorrectionQueue } from "./ClaimCorrectionQueue";
+import { pilotEnabled } from "@/lib/pilots";
+import { VenueCorrection } from "./VenueCorrection";
+import { contactTopic, containsContact, correctionSource, correctionText, correctionTopics } from "@/lib/claim-correction";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import {
   CITY_AREA_ANCHORS,
   OFFER_RADIUS_OPTIONS_KM,
@@ -238,7 +246,8 @@ export function OfferLoyaltyTracker({
           <span className="text-[10px] text-muted font-mono">
             {new Date(redeemPass.at).toLocaleTimeString("en-AU", {
               hour: "2-digit",
-              minute: "2-digit"
+              minute: "2-digit",
+              timeZone: CITY_CONFIGS[offer.city ?? "sydney"].timezone
             })}
           </span>
         </div>
@@ -251,7 +260,7 @@ export function OfferLoyaltyTracker({
               value={mealsDelta}
               onChange={(e) => setMealsDelta(Number(e.target.value))}
               aria-label="Meals to log"
-              className="rounded-lg border border-line bg-surface px-2 py-1.5 text-[11px] text-ink"
+              className="min-h-[44px] sm:min-h-[32px] rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-base sm:text-[11px] text-ink"
             >
               {[1, 2, 3, 4, 5].map((n) => (
                 <option key={n} value={n}>
@@ -268,7 +277,8 @@ export function OfferLoyaltyTracker({
               value={spendInput}
               onChange={(e) => setSpendInput(e.target.value)}
               placeholder="$ Spend (AUD)"
-              className="w-28 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] text-ink"
+              aria-label="Spend amount in AUD"
+              className="w-28 min-h-[44px] sm:min-h-[32px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-base sm:text-[11px] text-ink"
             />
           )}
           {offer.requiresStaffPin && (
@@ -279,13 +289,13 @@ export function OfferLoyaltyTracker({
               maxLength={8}
               placeholder="Staff PIN"
               aria-label="Staff verification PIN"
-              className="w-24 rounded-lg border border-line bg-surface px-2 py-1.5 font-mono text-[11px] uppercase text-ink"
+              className="w-24 min-h-[44px] sm:min-h-[32px] rounded-lg border border-line-strong bg-surface px-2 py-1.5 font-mono text-base sm:text-[11px] uppercase text-ink"
             />
           )}
           <button
             type="submit"
             disabled={busy}
-            className="btn-press rounded-lg bg-ink px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+            className="btn-press min-h-[44px] sm:min-h-[32px] rounded-lg bg-ink px-2.5 py-1.5 text-[11px] font-semibold text-ink-fg hover:bg-ink-2 disabled:opacity-50"
           >
             {busy
               ? "Saving..."
@@ -306,7 +316,7 @@ export function OfferLoyaltyTracker({
       {feedback && (
         <p
           className={`text-[11px] font-semibold ${
-            feedback.kind === "err" ? "text-closed" : "text-matcha-ink"
+            feedback.kind === "err" ? "text-closed-ink" : "text-matcha-ink"
           }`}
         >
           {feedback.text}
@@ -369,6 +379,15 @@ export function NearbyOffersBrowser({
     "all" | "instant" | "meal_count" | "spend_threshold"
   >("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copiedTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const matched = useMemo(() => {
     const base = findNearbyOffers(origin, offers, { maxKm });
@@ -390,7 +409,11 @@ export function NearbyOffersBrowser({
   const handleCopy = (offer: VenueOwnerOffer) => {
     onCopyOfferCode(offer);
     setCopiedId(offer.id);
-    window.setTimeout(() => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
       setCopiedId((prev) => (prev === offer.id ? null : prev));
     }, 2200);
   };
@@ -415,10 +438,10 @@ export function NearbyOffersBrowser({
         <button
           type="button"
           onClick={onRequestGps}
-          className={`btn-press shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold border ${
+          className={`btn-press min-h-[44px] sm:min-h-[36px] shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold border ${
             hasLiveGps
               ? "bg-matcha-soft text-matcha-ink border-matcha-border"
-              : "bg-ink text-white border-ink hover:bg-ink-2"
+              : "bg-ink text-ink-fg border-ink hover:bg-ink-2"
           }`}
         >
           {hasLiveGps ? "✓ GPS Distance Active" : "Use My GPS"}
@@ -434,7 +457,7 @@ export function NearbyOffersBrowser({
                 key={choice.label}
                 type="button"
                 onClick={() => setMaxKm(choice.value)}
-                className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border ${
+                className={`btn-press min-h-[44px] sm:min-h-[32px] rounded-full px-3 py-1.5 text-xs font-semibold border ${
                   active
                     ? "bg-honey text-white border-honey"
                     : "bg-subtle text-ink border-line hover:border-ink"
@@ -461,7 +484,7 @@ export function NearbyOffersBrowser({
               onClick={() => setTypeFilter(key)}
               className={`btn-press rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
                 typeFilter === key
-                  ? "bg-ink text-white border-ink"
+                  ? "bg-ink text-ink-fg border-ink"
                   : "bg-subtle text-muted border-line hover:text-ink"
               }`}
             >
@@ -563,7 +586,8 @@ export function NearbyOffersBrowser({
                     Valid until{" "}
                     {new Date(offer.expiresAt).toLocaleDateString("en-AU", {
                       month: "short",
-                      day: "numeric"
+                      day: "numeric",
+                      timeZone: CITY_CONFIGS[offer.city ?? "sydney"].timezone
                     })}
                   </p>
                 )}
@@ -573,14 +597,14 @@ export function NearbyOffersBrowser({
                 <button
                   type="button"
                   onClick={() => onOpenVenueById(offer.venueId, offer.id)}
-                  className="btn-press rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-ink-fg hover:bg-ink-2"
                 >
                   Open Spot
                 </button>
                 <button
                   type="button"
                   onClick={() => onHostAtVenueId(offer.venueId)}
-                  className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
                 >
                   Host Group Table
                 </button>
@@ -842,7 +866,7 @@ export function OfferAlertsSubscriberCard({
               onClick={() => setNotifyMode("nearby_only")}
               className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
                 notifyMode === "nearby_only"
-                  ? "bg-ink text-white"
+                  ? "bg-ink text-ink-fg"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -853,7 +877,7 @@ export function OfferAlertsSubscriberCard({
               onClick={() => setNotifyMode("all_city")}
               className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
                 notifyMode === "all_city"
-                  ? "bg-ink text-white"
+                  ? "bg-ink text-ink-fg"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -867,7 +891,7 @@ export function OfferAlertsSubscriberCard({
           <select
             value={radiusKm}
             onChange={(e) => setRadiusKm(Number(e.target.value))}
-            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+            className="w-full min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
           >
             {OFFER_RADIUS_OPTIONS_KM.map((km) => (
               <option key={km} value={km}>
@@ -878,11 +902,16 @@ export function OfferAlertsSubscriberCard({
         </label>
 
         <div className="space-y-1">
-          <span className="block font-semibold text-ink">
+          <label
+            htmlFor="offer-neighbourhood-anchor"
+            className="block font-semibold text-ink"
+          >
             Neighbourhood Anchor
-          </span>
+          </label>
           <div className="flex gap-1.5">
             <select
+              id="offer-neighbourhood-anchor"
+              aria-label="Neighbourhood anchor"
               value={
                 anchors.some((a) => a.label === areaLabel) ? areaLabel : "__gps"
               }
@@ -894,7 +923,7 @@ export function OfferAlertsSubscriberCard({
                   setCoarseLng(quantizeCoarseClientCoord(match.lng));
                 }
               }}
-              className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-2.5 py-2 text-xs text-ink"
+              className="flex-1 min-w-0 min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-2.5 py-2 text-base sm:text-xs text-ink"
             >
               {!anchors.some((a) => a.label === areaLabel) && (
                 <option value="__gps">{areaLabel}</option>
@@ -909,7 +938,7 @@ export function OfferAlertsSubscriberCard({
               type="button"
               disabled={locating}
               onClick={handleUseMyArea}
-              className="btn-press shrink-0 rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-semibold text-ink hover:border-ink disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] shrink-0 rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-semibold text-ink hover:border-ink disabled:opacity-50"
             >
               {locating ? "..." : "Use My Area"}
             </button>
@@ -951,7 +980,7 @@ export function OfferAlertsSubscriberCard({
         <button
           type="submit"
           disabled={saving}
-          className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+          className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
         >
           {saving
             ? "Saving..."
@@ -968,7 +997,7 @@ export function OfferAlertsSubscriberCard({
           Privacy: only a coarse ~200m grid or neighbourhood centre is saved — never exact street GPS; pause anytime.
         </span>
         {errorMsg ? (
-          <span className="font-semibold text-closed">{errorMsg}</span>
+          <span className="font-semibold text-closed-ink">{errorMsg}</span>
         ) : statusMsg ? (
           <span className="font-semibold text-matcha-ink">{statusMsg}</span>
         ) : null}
@@ -1163,7 +1192,7 @@ function CouponRuleBuilderFields({
               const nextQ = e.target.value as OfferQualifierType;
               onChange((prev) => ({ ...prev, qualifierType: nextQ }));
             }}
-            className={`w-full rounded-xl border border-line ${inputSurface} px-2.5 py-2 text-xs`}
+            className={`w-full min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong ${inputSurface} px-2.5 py-2 text-base sm:text-xs`}
           >
             <option value="instant">Instant Coupon (No Threshold)</option>
             <option value="meal_count">Meal Punch-Card (X Meals)</option>
@@ -1179,7 +1208,7 @@ function CouponRuleBuilderFields({
               const nextR = e.target.value as OfferRewardType;
               onChange((prev) => ({ ...prev, rewardType: nextR }));
             }}
-            className={`w-full rounded-xl border border-line ${inputSurface} px-2.5 py-2 text-xs`}
+            className={`w-full min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong ${inputSurface} px-2.5 py-2 text-base sm:text-xs`}
           >
             <option value="custom">Custom / Preset Text</option>
             <option value="percent_off">% Discount Off Bill</option>
@@ -1243,7 +1272,7 @@ function CouponRuleBuilderFields({
                         : "cumulative"
                   }))
                 }
-                className={`w-full rounded-xl border border-line ${inputSurface} px-2.5 py-2 text-xs`}
+                className={`w-full min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong ${inputSurface} px-2.5 py-2 text-base sm:text-xs`}
               >
                 <option value="cumulative">Cumulative across visits</option>
                 <option value="single_visit">Single visit minimum bill</option>
@@ -1338,6 +1367,179 @@ function CouponRuleBuilderFields({
       <div className="rounded-xl border border-honey-border bg-honey-soft/70 px-3 py-1.5 text-[11px] font-semibold text-honey-ink">
         Diner Rule Preview: <span className="text-ink">{preview}</span>
       </div>
+    </div>
+  );
+}
+
+const practiceSteps = [
+  ["Draft", "Sam’s sample manager letter names the restaurant but leaves out the branch address.", "Simulate submission"],
+  ["Pending", "The fictional claim is waiting for a reviewer.", "Start sample review"],
+  ["Under review", "Compare the letter with the selected branch. Can you confirm which location Sam manages?", "Show review decision"],
+  ["Rejected", "The letter is missing the branch address. Add it so the reviewer can match the location.", "Add branch address to letter"],
+  ["Corrected draft", "Sam’s letter now includes the branch address shown above.", "Resubmit corrected sample"],
+  ["Resubmitted · Pending", "The corrected letter is ready for another review.", "Review corrected sample"],
+  ["Under review", "The address on Sam’s corrected letter matches the selected branch.", "Simulate approval"],
+  ["Approved in practice", "No access was granted. Ownership and the listing are unchanged.", "Restart practice"],
+] as const;
+
+function ClaimPractice({ branch }: { branch: string }) {
+  const [step, setStep] = useState(0);
+  const [status, detail, action] = practiceSteps[step];
+  return (
+    <section aria-label="Fictional claim practice" className="space-y-2 border-b border-line pb-3">
+      <h4 className="font-bold">Fictional claim practice</h4>
+      <p>Sample branch · {branch}</p>
+      <p className="text-muted">
+        This exercise runs in memory and is disconnected from real claims. Nothing is sent.
+        For real claims, sign in and open the rejected branch in My Venues to submit a correction for review.
+      </p>
+      <div role="status" aria-atomic="true">
+        <strong>Practice · {status}</strong>
+        <p>{detail}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setStep((step + 1) % practiceSteps.length)}
+          className="btn-press min-h-11 rounded-xl border border-line-strong px-4 font-semibold">
+          {action}
+        </button>
+        {step > 0 && step < practiceSteps.length - 1 && (
+          <button type="button" onClick={() => setStep(0)} className="min-h-11 font-semibold underline">
+            Reset practice
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function OwnerToolsPreview({ venue }: { venue?: Venue }) {
+  const [draft, setDraft] = useState<CouponDraftState>({
+    ...DEFAULT_COUPON_DRAFT, rewardType: "percent_off"
+  });
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-subtle p-3">
+      {venue ? (
+        <ClaimPractice key={`${venue.city}-${venue.id}`} branch={`${venue.name} · ${venue.address || venue.neighborhood}`} />
+      ) : (
+        <p>Choose a branch above to practise a fictional claim.</p>
+      )}
+      <p className="text-sm">
+        Try a sample reward to see what diners would see. Nothing is saved, submitted or published.
+      </p>
+      <CouponRuleBuilderFields
+        compact
+        draft={draft}
+        onChange={setDraft}
+        onApplyPreset={({ patch }) => setDraft({ ...DEFAULT_COUPON_DRAFT, ...patch })}
+      />
+    </div>
+  );
+}
+
+function RejectedClaimHelp({ claim, signedIn }: { claim: OwnerClaimSummary; signedIn: boolean }) {
+  const client = useConvex();
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [topic, setTopic] = useState("");
+  const [manager, setManager] = useState(claim.contactName);
+  const [email, setEmail] = useState(claim.ownerEmail);
+  const replacing = topic === contactTopic;
+  const contactReady = !replacing || (manager.trim() && !containsContact(manager)
+    && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+    && (manager.trim() !== claim.contactName || email.trim().toLowerCase() !== claim.ownerEmail));
+  const [address, setAddress] = useState("");
+  const [role, setRole] = useState("");
+  const [source, setSource] = useState("");
+  const [date, setDate] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Australia/Sydney" }).format(new Date());
+  const badDate = !!date && (date.length !== 10 || date > today);
+  const badSource = !!source && !correctionSource(source);
+  const contact = containsContact(address) || containsContact(source);
+  if (claim.status === "pending") return <p role="status">Correction pending manual review. Check My Venues for the decision.</p>;
+  const ready = topic && address.trim() && role && source && date && !badDate && !badSource && !contact;
+  const field = "block w-full min-h-11 rounded-xl border border-line-strong bg-surface px-3 text-base";
+  return (
+    <div className="space-y-2 text-sm">
+      <p role="status"><strong>Ownership claim rejected.</strong> You can’t edit or resubmit through the original form, even with a different email.</p>
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>Check the branch address against the restaurant’s official website. If you chose the wrong branch, use + Claim Another to select the correct one.</li>
+        <li>Check the manager’s name and work email in My Venues. Use the manager or work email topic to replace them.</li>
+      </ol>
+      {claim.reviewReason && <p>Reviewer feedback · {claim.reviewReason}</p>}
+      <p>Local drafts and fictional practice stay private. Use Submit correction below to send evidence for manual review.</p>
+      <details className="rounded-xl border border-line p-3">
+        <summary className="cursor-pointer py-2 font-bold">Prepare private correction notes</summary>
+        <p>{claim.venueName} · {claim.neighborhood} · {claim.city}</p>
+        <p>Only Submit correction sends these fields to reviewers. Listing and reward details stay on the claim. Leave contact details and private documents out of the evidence.</p>
+        <fieldset className="mt-3 min-w-0 space-y-3" onChange={() => setConfirmed(false)}>
+          <label className="block">What do you want to correct?
+            <select className={field} value={topic} onChange={e => setTopic(e.target.value)}>
+              <option value="">Choose a topic</option>
+              {correctionTopics.map(t => <option key={t}>{t}</option>)}
+            </select>
+          </label>
+          {replacing && <>
+            <p>These fields replace the claim contact on submission. They are excluded from downloaded notes. The manager name may appear on approved listing updates.</p>
+            <label className="block">Corrected manager name
+              <input className={field} maxLength={80} value={manager} onChange={e => setManager(e.target.value)} />
+            </label>
+            <label className="block">Corrected work email
+              <input type="email" className={field} maxLength={254} value={email} onChange={e => setEmail(e.target.value)} />
+            </label>
+            {!contactReady && <p>Enter a valid name and work email, changing at least one.</p>}
+          </>}
+          <label className="block">Correct branch address
+            <input className={field} autoComplete="off" maxLength={200} value={address} onChange={e => setAddress(e.target.value)} />
+          </label>
+          <label className="block">Your role at this branch
+            <select className={field} value={role} onChange={e => setRole(e.target.value)}>
+              <option value="">Choose your role</option>
+              <option>Owner</option><option>Manager</option><option>Authorised representative</option>
+            </select>
+          </label>
+          <label className="block">Official branch page URL
+            <input type="url" className={field} autoComplete="off" maxLength={500} value={source}
+              aria-invalid={badSource} onChange={e => setSource(e.target.value)} />
+          </label>
+          {badSource && <p role="alert">Use a public http or https page without credentials, query parameters or fragments.</p>}
+          {contact && <p role="alert">Remove contact details from the address and link.</p>}
+          <label className="block">Page publication or update date
+            <input type="date" className={field} max={today} value={date} aria-invalid={badDate} onChange={e => setDate(e.target.value)} />
+          </label>
+          {badDate && <p role="alert">Use a date on or before today.</p>}
+        </fieldset>
+        <label className="flex min-h-11 items-center gap-2 py-2">
+          <input type="checkbox" disabled={!ready} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+          I checked that this venue published the page for this branch and my notes contain no private contact details.
+        </label>
+        {ready && confirmed && (
+          <a className="inline-block py-3 font-bold underline" download="private-claim-notes.txt"
+            href={`data:text/plain;charset=utf-8,${encodeURIComponent(correctionText(claim, { topic, address, role, source, date }))}`}>
+            Download private notes
+          </a>
+        )}
+        {signedIn && client && !sent && <button type="button" className="block min-h-11 font-bold underline disabled:opacity-50"
+          disabled={sending || !ready || !confirmed || !contactReady} onClick={async () => {
+            setSending(true);
+            setError("");
+            try {
+              await client.mutation(api.offers.resubmitClaimCorrection, {
+                claimId: claim.id as Id<"restaurantClaims">, revision: claim.correctionRevision ?? 0,
+                topic, address, role, source, date,
+                ...(replacing ? { contactName: manager, ownerEmail: email } : {})
+              });
+              setSent(true);
+            } catch (err) {
+              setError(err instanceof ConvexError && typeof err.data === "string" ? err.data : "Submission failed. Check My Venues before retrying.");
+            } finally {
+              setSending(false);
+            }
+          }}>{sending ? "Submitting…" : "Submit correction"}</button>}
+        {error && <p role="alert">{error}</p>}
+        {sent && <p role="status">Correction submitted for manual review.</p>}
+      </details>
     </div>
   );
 }
@@ -1438,17 +1640,30 @@ export function OwnerOffersStudio({
     logId: string;
   } | void>;
 }) {
+  const client = useConvex();
   const claimableVenues = useMemo(
     () => venues.filter((v) => v.tier !== "hq" && v.tier !== "precinct"),
     [venues]
   );
 
+  const pilot = pilotEnabled("venues");
   const [venueId, setVenueId] = useState(
-    initialClaimVenueId || claimableVenues[0]?.id || "single-o"
+    initialClaimVenueId || (pilot ? "" : claimableVenues[0]?.id || "")
   );
+  const [branchQuery, setBranchQuery] = useState("");
+  const [spotHelp, setSpotHelp] = useState(false);
+  const matches = useMemo(() => {
+    if (!pilot || !branchQuery.trim()) return claimableVenues;
+    const terms = branchQuery.trim().toLowerCase().split(/\s+/);
+    return claimableVenues.filter(v => {
+      const location = [v.name, v.neighborhood, v.address].join(" ").toLowerCase();
+      return terms.every(term => location.includes(term));
+    });
+  }, [branchQuery, claimableVenues, pilot]);
   const [ownerEmail, setOwnerEmail] = useState("");
   const [contactName, setContactName] = useState("");
   const [couponTitle, setCouponTitle] = useState("");
+  const [includeOffer, setIncludeOffer] = useState(false);
   const [couponCode, setCouponCode] = useState("NEURIPS26");
   const [claimCouponDraft, setClaimCouponDraft] =
     useState<CouponDraftState>(DEFAULT_COUPON_DRAFT);
@@ -1467,22 +1682,54 @@ export function OwnerOffersStudio({
     myClaims.length > 0 ? "manage" : "claim"
   );
 
+  const appliedTarget = React.useRef<string | null>(null);
+  const [ownerPath, setOwnerPath] = useState<"claim" | "preview" | null>(null);
+  const selectedVenue = matches.find(v => v.id === venueId);
+  const rejectedClaim = isConvexLive && myClaims.find(claim =>
+    claim.city === city && claim.venueId === venueId && (claim.status === "rejected" ||
+      (claim.status === "pending" && claim.correctionRevision))
+  );
+  const rejected = !!rejectedClaim;
+  const showClaim = !rejected && (!pilot || (selectedVenue && ownerPath === "claim" && isConvexLive && isSignedIn));
+  const studio = React.useRef<HTMLElement>(null);
+  const chooseBranch = React.useCallback((id: string) => {
+    setVenueId(id);
+    setOwnerPath(null);
+    setSubmitted(false);
+    setClaimError(null);
+    setHoursOverride("");
+    setVenueNotes("");
+    setBookingUrlOverride("");
+    setInstagramOverride("");
+  }, []);
   useEffect(() => {
+    if (pilot && (initialClaimVenueId || window.location.hash === "#restaurant-owner")) {
+      studio.current?.focus();
+      studio.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [pilot, initialClaimVenueId]);
+  useEffect(() => {
+    const target = initialClaimVenueId ? city + ":" + initialClaimVenueId : null;
+    if (!target) appliedTarget.current = null;
     if (
-      initialClaimVenueId &&
+      initialClaimVenueId && appliedTarget.current !== target &&
       claimableVenues.some((v) => v.id === initialClaimVenueId)
     ) {
-      setVenueId(initialClaimVenueId);
+      appliedTarget.current = target;
+      setBranchQuery("");
+      chooseBranch(initialClaimVenueId);
       setPanelMode("claim");
       return;
     }
-    if (
+    if (pilot) {
+      if (venueId && !claimableVenues.some(v => v.id === venueId)) chooseBranch("");
+    } else if (
       claimableVenues.length > 0 &&
       !claimableVenues.some((v) => v.id === venueId)
     ) {
       setVenueId(claimableVenues[0].id);
     }
-  }, [city, initialClaimVenueId, claimableVenues, venueId]);
+  }, [city, initialClaimVenueId, claimableVenues, venueId, pilot, chooseBranch]);
 
   useEffect(() => {
     if (myClaims.length > 0 && !initialClaimVenueId) {
@@ -1492,6 +1739,7 @@ export function OwnerOffersStudio({
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!showClaim || !selectedVenue || claiming) return;
     setClaimError(null);
     setSubmitted(false);
     if (isConvexLive && !isSignedIn) {
@@ -1500,15 +1748,16 @@ export function OwnerOffersStudio({
     }
     setClaiming(true);
     try {
-      const { config } = draftToConfigPayload(claimCouponDraft, couponTitle);
+      const sendOffer = !pilot && includeOffer;
+      const config = sendOffer ? draftToConfigPayload(claimCouponDraft, couponTitle).config : {};
       const ok = await onSubmitClaim({
         venueId,
         ownerEmail,
         contactName,
-        couponTitle,
-        couponCode,
+        couponTitle: sendOffer ? couponTitle : "",
+        couponCode: sendOffer ? couponCode : "",
         ...config,
-        offerRadiusKm,
+        ...(!pilot ? { offerRadiusKm } : {}),
         ...(hoursOverride.trim() ? { hoursOverride: hoursOverride.trim() } : {}),
         ...(venueNotes.trim() ? { venueNotes: venueNotes.trim() } : {}),
         ...(bookingUrlOverride.trim()
@@ -1521,6 +1770,7 @@ export function OwnerOffersStudio({
       if (ok) {
         setSubmitted(true);
         setCouponTitle("");
+        setIncludeOffer(false);
         setClaimCouponDraft(DEFAULT_COUPON_DRAFT);
         setHoursOverride("");
         setVenueNotes("");
@@ -1537,18 +1787,20 @@ export function OwnerOffersStudio({
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4">
+    <section ref={studio} id={pilot ? "restaurant-owner" : undefined} tabIndex={-1}
+      aria-label="Restaurant owners" className="scroll-mt-24 rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
             For {cityName} Shop &amp; Restaurant Owners
           </span>
           <h3 className="font-display mt-1 text-lg font-bold text-ink">
-            Claim Your Restaurant, Update Details &amp; Send Offers to Subscribers
+            {pilot ? "List or claim your restaurant" : "Claim your restaurant"}
           </h3>
-          <p className="text-xs text-muted max-w-2xl">
-            Register your venue, keep opening hours &amp; booking links up to date, and broadcast coupons to nearby diners (within X km) or all {cityName} subscribers.
-          </p>
+          {!pilot && <p className="text-xs text-muted max-w-2xl">
+            {isConvexLive ? "Ownership requires review. Offers are optional."
+              : "Local preview only. Use sample details. This browser stores the preview. Nothing is sent for verification or published."}
+          </p>}
         </div>
 
         {myClaims.length > 0 && (
@@ -1558,7 +1810,7 @@ export function OwnerOffersStudio({
               onClick={() => setPanelMode("manage")}
               className={`rounded-lg px-3 py-1.5 transition ${
                 panelMode === "manage"
-                  ? "bg-ink text-white"
+                  ? "bg-ink text-ink-fg"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -1566,25 +1818,29 @@ export function OwnerOffersStudio({
             </button>
             <button
               type="button"
-              onClick={() => setPanelMode("claim")}
+              onClick={() => { setPanelMode("claim"); setOwnerPath(null); }}
               className={`rounded-lg px-3 py-1.5 transition ${
                 panelMode === "claim"
-                  ? "bg-ink text-white"
+                  ? "bg-ink text-ink-fg"
                   : "text-muted hover:text-ink"
               }`}
             >
-              + Claim Another
+              {pilot && !isConvexLive ? "Owner options" : "+ Claim Another"}
             </button>
           </div>
         )}
       </div>
 
+      {client && isSignedIn && isConvexLive && <ClaimCorrectionQueue />}
       {panelMode === "manage" && myClaims.length > 0 ? (
         <div className="space-y-4">
           {myClaims.map((claim) => (
             <ClaimedVenueManagerCard
               key={claim.id}
               claim={claim}
+              signedIn={!!isSignedIn}
+              localPreview={!isConvexLive}
+              menuVenue={pilot ? claimableVenues.find(v => v.id === claim.venueId && v.city === claim.city) : undefined}
               offers={myOffers.filter(
                 (o) => o.claimId === claim.id || o.venueId === claim.venueId
               )}
@@ -1598,14 +1854,86 @@ export function OwnerOffersStudio({
           ))}
         </div>
       ) : (
-        <form onSubmit={handleClaim} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1 text-xs">
+        <>
+        {pilot && (
+          <div className="space-y-3 text-sm">
+            <label className="block font-semibold">Find your branch in {cityName}
+              <input type="search" value={branchQuery} disabled={claiming}
+                placeholder="Restaurant, suburb or street"
+                className="mt-1 block min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base font-normal"
+                onChange={e => {
+                  setBranchQuery(e.target.value);
+                  chooseBranch("");
+                }} />
+            </label>
+            <p aria-live="polite" className="text-muted">
+              {matches.length ? `${matches.length} ${matches.length === 1 ? "branch" : "branches"} found` : "No matching branches. Try a shorter name or check the city."}
+            </p>
+            {matches.length > 0 && <label className="block min-w-0 font-semibold">Choose the exact branch
+              <select value={venueId} disabled={claiming} onChange={e => chooseBranch(e.target.value)}
+                className="mt-1 block min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-base font-normal">
+                <option value="">Select a branch</option>
+                {matches.map(v => <option key={v.id} value={v.id}>
+                  {v.name} · {v.address || v.neighborhood}
+                </option>)}
+              </select>
+            </label>}
+            {selectedVenue && <p className="font-semibold">{selectedVenue.name} · {selectedVenue.address || selectedVenue.neighborhood}</p>}
+            <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
+              // Reuse the app's existing + Spot launcher and its submission guards.
+              const launcher = document.querySelector<HTMLButtonElement>('button[aria-label^="+ Spot"]');
+              setSpotHelp(!launcher);
+              launcher?.click();
+            }}>Missing branch? Suggest a listing with + Spot</button>
+            {spotHelp && <p role="status">Open + Spot in the header or under More header tools. Suggest the branch first, then return when it appears here.</p>}
+            {rejectedClaim ? <RejectedClaimHelp key={rejectedClaim.id + rejectedClaim.status} claim={rejectedClaim} signedIn={!!isSignedIn} /> : (
+              <>
+                <h4 className="font-bold">What you need for verification</h4>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>Check the branch address, then sign in to request a review.</li>
+                  <li>Provide the manager’s name and a work email for that venue.</li>
+                  <li>Check My Venues for the review decision. You can add offers after approval.</li>
+                </ul>
+              </>
+            )}
+            <p className="text-muted">
+              {isConvexLive
+                ? "Practise a fictional claim or try a sample reward without signing in."
+                : "Local preview only. Real claims are unavailable. Choose a branch and try owner tools to practise a fictional claim."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!selectedVenue || !isConvexLive || rejected || claiming}
+                aria-expanded={!rejected && ownerPath === "claim" && isConvexLive}
+                onClick={() => setOwnerPath("claim")}
+                className="btn-press min-h-11 rounded-xl bg-ink px-4 font-semibold text-ink-fg disabled:opacity-50">
+                Claim this venue
+              </button>
+              <button type="button" disabled={claiming} aria-expanded={ownerPath === "preview"}
+                onClick={() => setOwnerPath("preview")}
+                className="btn-press min-h-11 rounded-xl border border-line-strong px-4 font-semibold">
+                Try owner tools
+              </button>
+            </div>
+            {ownerPath === "preview" && <OwnerToolsPreview venue={selectedVenue} />}
+            {!rejected && selectedVenue && ownerPath === "claim" && isConvexLive && !isSignedIn && (
+              <button type="button" onClick={onOpenAuth} className="min-h-11 font-semibold underline">
+                Sign in to continue
+              </button>
+            )}
+          </div>
+        )}
+        {!pilot && (
+        <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">Venue</span>
               <select
                 value={venueId}
-                onChange={(e) => setVenueId(e.target.value)}
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+                disabled={claiming}
+                onChange={(e) => {
+                  setVenueId(e.target.value);
+                  setSubmitted(false);
+                  setClaimError(null);
+                }}
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2.5 text-base sm:text-xs"
               >
                 {claimableVenues.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -1613,7 +1941,13 @@ export function OwnerOffersStudio({
                   </option>
                 ))}
               </select>
-            </label>
+        </label>
+        )}
+        {!pilot && rejectedClaim && <RejectedClaimHelp key={rejectedClaim.id + rejectedClaim.status} claim={rejectedClaim} signedIn={!!isSignedIn} />}
+        {pilot && selectedVenue && <VenueCorrection venue={selectedVenue} />}
+        {showClaim && <>
+        <form onSubmit={handleClaim} className="space-y-4" onChange={() => { setSubmitted(false); setClaimError(null); }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">Manager Name</span>
               <input
@@ -1622,7 +1956,7 @@ export function OwnerOffersStudio({
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="Alex Chen"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2.5 text-base sm:text-xs"
               />
             </label>
             <label className="block space-y-1 text-xs">
@@ -1633,10 +1967,14 @@ export function OwnerOffersStudio({
                 value={ownerEmail}
                 onChange={(e) => setOwnerEmail(e.target.value)}
                 placeholder="bookings@yourvenue.com.au"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2.5 text-base sm:text-xs"
               />
             </label>
-            <label className="block space-y-1 text-xs">
+            {!pilot && <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" checked={includeOffer} onChange={e => setIncludeOffer(e.target.checked)} />
+              Include a promotional offer after verification (optional)
+            </label>}
+            {!pilot && includeOffer && <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">
                 Initial Offer, Coupon Code &amp; Radius
               </span>
@@ -1647,7 +1985,7 @@ export function OwnerOffersStudio({
                   value={couponTitle}
                   onChange={(e) => setCouponTitle(e.target.value)}
                   placeholder="Free pastry with batch brew"
-                  className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+                  className="flex-1 min-w-0 rounded-xl border border-line-strong bg-subtle px-3 py-2.5 text-base sm:text-xs"
                 />
                 <input
                   type="text"
@@ -1655,13 +1993,13 @@ export function OwnerOffersStudio({
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
                   aria-label="Coupon code"
-                  className="w-24 rounded-xl border border-line bg-subtle px-2.5 py-2.5 text-xs font-mono uppercase"
+                  className="w-24 rounded-xl border border-line-strong bg-subtle px-2.5 py-2.5 text-base sm:text-xs font-mono uppercase"
                 />
                 <select
                   value={offerRadiusKm}
                   onChange={(e) => setOfferRadiusKm(Number(e.target.value))}
                   aria-label="Offer proximity radius"
-                  className="w-24 rounded-xl border border-line bg-subtle px-2 py-2.5 text-xs"
+                  className="w-24 rounded-xl border border-line-strong bg-subtle px-2 py-2.5 text-base sm:text-xs"
                 >
                   {OFFER_RADIUS_OPTIONS_KM.map((km) => (
                     <option key={km} value={km}>
@@ -1670,10 +2008,10 @@ export function OwnerOffersStudio({
                   ))}
                 </select>
               </div>
-            </label>
+            </label>}
           </div>
 
-          <div className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2.5">
+          {!pilot && includeOffer && <div className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2.5">
             <button
               type="button"
               onClick={() => setShowClaimRuleBuilder((v) => !v)}
@@ -1703,7 +2041,7 @@ export function OwnerOffersStudio({
                 />
               </div>
             )}
-          </div>
+          </div>}
 
           <div className="rounded-xl border border-line bg-subtle/60 p-3 space-y-2.5">
             <button
@@ -1768,38 +2106,42 @@ export function OwnerOffersStudio({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             {claimError ? (
-              <span className="text-xs font-medium text-closed">
+              <span role="alert" className="text-xs font-medium text-closed-ink">
                 {claimError}
               </span>
             ) : submitted ? (
-              <span className="text-xs font-semibold text-accent-ink">
-                Claim submitted for verification.
+              <span role="status" className="text-xs font-semibold text-accent-ink">
+                {isConvexLive ? "Claim submitted for verification. Check My Venues for the decision." : "Local preview saved. No claim was submitted."}
               </span>
             ) : (
               <span className="text-[11px] text-muted">
-                Verified offers appear with a Loyalty Perk badge on the map and alert diners within {offerRadiusKm} km.
+                You can claim a listing without an offer and add one after verification.
               </span>
             )}
             <button
               type="submit"
-              disabled={claiming}
+              disabled={claiming || !selectedVenue}
               className="btn-press rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {claiming
-                ? "Submitting..."
-                : isConvexLive && !isSignedIn
-                  ? "Sign In & Submit Claim"
+                ? (isConvexLive ? "Submitting..." : "Saving...")
+                : !isConvexLive ? "Save local preview" : !isSignedIn
+                  ? "Sign in to continue"
                   : "Submit Claim"}
             </button>
           </div>
         </form>
+        </>}
+        </>
       )}
     </section>
   );
 }
 
 function ClaimedVenueManagerCard({
-  claim,
+  claim, signedIn,
+  localPreview,
+  menuVenue,
   offers,
   onUpdateOwnerVenueDetails,
   onUpsertVenueOffer,
@@ -1809,6 +2151,9 @@ function ClaimedVenueManagerCard({
   onBroadcastVenueOffer
 }: {
   claim: OwnerClaimSummary;
+  signedIn: boolean;
+  localPreview: boolean;
+  menuVenue?: Venue;
   offers: VenueOwnerOffer[];
   onUpdateOwnerVenueDetails?: (args: {
     claimId: string;
@@ -1951,7 +2296,7 @@ function ClaimedVenueManagerCard({
       setOfferTitle("");
       setOfferDescription("");
       setOfferDraft(DEFAULT_COUPON_DRAFT);
-      setOfferMsg("Offer published live on the atlas!");
+      setOfferMsg(localPreview ? "Offer saved in local preview." : "Offer published live on the atlas!");
     } catch (err) {
       setOfferMsg(
         err instanceof Error ? err.message : "Could not publish offer."
@@ -1962,12 +2307,14 @@ function ClaimedVenueManagerCard({
   };
 
   const statusBadge =
-    claim.status === "verified" ? (
+    localPreview ? (
+      <span className="text-sm font-bold">Local preview · Ownership unverified</span>
+    ) : claim.status === "verified" ? (
       <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 text-[10.5px] font-bold text-matcha-ink">
         Verified Owner
       </span>
     ) : claim.status === "rejected" ? (
-      <span className="rounded-full bg-closed-soft border border-closed-border px-2.5 py-0.5 text-[10.5px] font-bold text-closed-ink">
+      <span className="rounded-full bg-closed-soft border border-closed-border px-2.5 py-0.5 text-[10.5px] font-bold text-closed-ink-ink">
         Rejected
       </span>
     ) : (
@@ -1992,7 +2339,7 @@ function ClaimedVenueManagerCard({
           </p>
         </div>
 
-        {claim.status !== "rejected" && onUpdateOwnerVenueDetails && (
+        {claim.status !== "rejected" && !(claim.status === "pending" && claim.correctionRevision) && onUpdateOwnerVenueDetails && (
           <button
             type="button"
             onClick={() => setEditingDetails((v) => !v)}
@@ -2003,11 +2350,13 @@ function ClaimedVenueManagerCard({
         )}
       </div>
 
+      {!localPreview && (claim.status === "rejected" || (claim.status === "pending" && !!claim.correctionRevision)) && <RejectedClaimHelp key={claim.status} claim={claim} signedIn={signedIn} />}
+      {menuVenue && <VenueCorrection venue={menuVenue} />}
       {detailsMsg && !editingDetails && (
         <p className="text-xs font-semibold text-matcha-ink">{detailsMsg}</p>
       )}
 
-      {editingDetails && (
+      {editingDetails && claim.status !== "rejected" && (
         <form
           onSubmit={handleSaveDetails}
           className="rounded-xl border border-line bg-surface p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
@@ -2058,7 +2407,7 @@ function ClaimedVenueManagerCard({
           </label>
           <div className="sm:col-span-2 flex items-center justify-between gap-2">
             {detailsMsg ? (
-              <span className="text-xs font-medium text-closed">
+              <span className="text-xs font-medium text-closed-ink">
                 {detailsMsg}
               </span>
             ) : (
@@ -2075,7 +2424,9 @@ function ClaimedVenueManagerCard({
         </form>
       )}
 
-      {claim.status === "pending" ? (
+      {claim.status === "pending" && !claim.couponTitle ? (
+        <p>Listing verification pending. No offer requested.</p>
+      ) : claim.status === "pending" ? (
         <div className="rounded-xl border border-honey-border bg-honey-soft/60 p-3.5 text-xs text-honey-ink space-y-1">
           <div className="font-bold">
             Draft Offer Queued: {claim.couponTitle} (Code:{" "}
@@ -2209,7 +2560,7 @@ function ClaimedVenueManagerCard({
                             setBusyOfferId(null);
                           }
                         }}
-                        className="btn-press rounded-xl border border-closed-border bg-closed-soft px-2.5 py-1.5 text-[11px] font-semibold text-closed-ink"
+                        className="btn-press rounded-xl border border-closed-border bg-closed-soft px-2.5 py-1.5 text-[11px] font-semibold text-closed-ink-ink"
                       >
                         Delete
                       </button>
@@ -2268,7 +2619,7 @@ function ClaimedVenueManagerCard({
                   <select
                     value={badgeLabel}
                     onChange={(e) => setBadgeLabel(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                    className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs"
                   >
                     {BADGE_PRESETS.map((b) => (
                       <option key={b} value={b}>
@@ -2277,36 +2628,42 @@ function ClaimedVenueManagerCard({
                     ))}
                   </select>
                 </label>
-                <label className="block space-y-1">
-                  <span className="font-semibold text-ink">
+                <div className="space-y-1">
+                  <span className="block font-semibold text-ink">
                     Subscriber Targeting &amp; Radius
                   </span>
                   <div className="flex gap-1.5">
-                    <select
-                      value={targetMode}
-                      onChange={(e) =>
-                        setTargetMode(
-                          e.target.value === "all" ? "all" : "nearby"
-                        )
-                      }
-                      className="flex-1 rounded-xl border border-line bg-subtle px-2.5 py-2 text-xs"
-                    >
-                      <option value="nearby">Within X km only</option>
-                      <option value="all">All city subscribers</option>
-                    </select>
-                    <select
-                      value={radiusKm}
-                      onChange={(e) => setRadiusKm(Number(e.target.value))}
-                      className="w-24 rounded-xl border border-line bg-subtle px-2 py-2 text-xs"
-                    >
-                      {OFFER_RADIUS_OPTIONS_KM.map((km) => (
-                        <option key={km} value={km}>
-                          {km} km
-                        </option>
-                      ))}
-                    </select>
+                    <label className="flex-1 min-w-0">
+                      <span className="sr-only">Subscriber targeting mode</span>
+                      <select
+                        value={targetMode}
+                        onChange={(e) =>
+                          setTargetMode(
+                            e.target.value === "all" ? "all" : "nearby"
+                          )
+                        }
+                        className="w-full rounded-xl border border-line-strong bg-subtle px-2.5 py-2 text-base sm:text-xs"
+                      >
+                        <option value="nearby">Within X km only</option>
+                        <option value="all">All city subscribers</option>
+                      </select>
+                    </label>
+                    <label className="w-24 shrink-0">
+                      <span className="sr-only">Targeting radius</span>
+                      <select
+                        value={radiusKm}
+                        onChange={(e) => setRadiusKm(Number(e.target.value))}
+                        className="w-full rounded-xl border border-line-strong bg-subtle px-2 py-2 text-base sm:text-xs"
+                      >
+                        {OFFER_RADIUS_OPTIONS_KM.map((km) => (
+                          <option key={km} value={km}>
+                            {km} km
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
-                </label>
+                </div>
                 <label className="block space-y-1">
                   <span className="font-semibold text-ink">
                     Terms / Note (optional)
@@ -2316,7 +2673,7 @@ function ClaimedVenueManagerCard({
                     value={offerDescription}
                     onChange={(e) => setOfferDescription(e.target.value)}
                     placeholder="Valid Mon–Fri 2–5pm for badge holders"
-                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                    className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -2324,7 +2681,7 @@ function ClaimedVenueManagerCard({
                   <select
                     value={expiresInDays}
                     onChange={(e) => setExpiresInDays(Number(e.target.value))}
-                    className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs"
+                    className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs"
                   >
                     <option value={1}>24 hours</option>
                     <option value={3}>3 days</option>
@@ -2359,7 +2716,7 @@ function ClaimedVenueManagerCard({
                   disabled={savingOffer}
                   className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
                 >
-                  {savingOffer ? "Publishing..." : "Publish Offer"}
+                  {localPreview ? "Preview offer" : savingOffer ? "Publishing..." : "Publish Offer"}
                 </button>
               </div>
 

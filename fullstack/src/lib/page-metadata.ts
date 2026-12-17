@@ -54,7 +54,12 @@ export async function buildCityPageMetadata(
   const city = forcedCity ?? matchedList?.city ?? requestedCity;
   const cfg = CITY_CONFIGS[city];
   const { byCity } = loadMultiCityAtlasData();
-  const { venues } = byCity[city];
+  const catalog = byCity[city].venues;
+  // Match the Sydney sitemap's public dining catalog.
+  const venues = city === "sydney"
+    ? catalog.filter(v => v.tier !== "hq" && v.tier !== "precinct" &&
+        v.business_status !== "CLOSED_PERMANENTLY")
+    : catalog;
   const matchedVenue = resolveCatalogVenue(venues, pickSearchParam(resolved, "venue"));
   const matchedCuisine = resolveCatalogCuisine(
     venues,
@@ -75,18 +80,6 @@ export async function buildCityPageMetadata(
       ? resolveCatalogVenue(venues, matchedMeetup.venueId)
       : undefined);
 
-  const latRaw = pickSearchParam(resolved, "lat");
-  const lngRaw = pickSearchParam(resolved, "lng");
-  const latNum = latRaw ? Number(latRaw) : NaN;
-  const lngNum = lngRaw ? Number(lngRaw) : NaN;
-  const hasGps =
-    Number.isFinite(latNum) &&
-    Number.isFinite(lngNum) &&
-    latNum >= cfg.bounds.minLat - 0.1 &&
-    latNum <= cfg.bounds.maxLat + 0.1 &&
-    lngNum >= cfg.bounds.minLng - 0.1 &&
-    lngNum <= cfg.bounds.maxLng + 0.1;
-
   const qs = new URLSearchParams();
   if (city !== "sydney") qs.set("city", city);
   if (matchedList) {
@@ -94,32 +87,30 @@ export async function buildCityPageMetadata(
   } else if (matchedMeetup) {
     qs.set("table", matchedMeetup.id);
     if (effectiveVenue) qs.set("venue", effectiveVenue.id);
-  } else {
+  } else if (city === "melbourne") {
     if (matchedCuisine) qs.set("cuisine", matchedCuisine.label);
     if (matchedArea) qs.set("area", matchedArea);
     if (matchedVenue) qs.set("venue", matchedVenue.id);
     if (matchedCreator) qs.set("creator", matchedCreator);
-    if (hasGps) {
-      qs.set("lat", latNum.toFixed(4));
-      qs.set("lng", lngNum.toFixed(4));
-    }
   }
 
-  const ogUrl = qs.toString() ? `/api/og?${qs.toString()}` : "/og-preview.png";
-
   let title =
-    forcedCity === "melbourne"
-      ? "Melbourne Live Food Atlas"
+    city === "melbourne"
+      ? "Melbourne Live Food Atlas | Restaurants, cafes & bars"
       : `wheresgood.food | ${cfg.name} · Open Right Now`;
-  let ogTitle = `wheresgood.food | ${cfg.name} · Open Right Now`;
   let description =
-    forcedCity === "melbourne"
-      ? "Find where's actually good in Melbourne right now: laneway coffee, viral bakeries, wine bars, RestaurantBench scores, live Melbourne hours, and First Table & EatClub deals."
-      : `Live ${cfg.name} open-now radar: ${venues.length} verified restaurants, cafes & bars ranked by RestaurantBench with 50% First Table & EatClub deals.`;
+    city === "melbourne"
+      ? "Explore Melbourne restaurants, cafes and bars on a map. Search by dish or suburb, compare menu prices where available and check opening hours."
+      : `Explore ${venues.length} Sydney restaurants, cafes and bars on a map. Find places by neighbourhood or cuisine and check opening hours and available menu prices.`;
   let canonicalShareUrl =
     city === "melbourne"
       ? "https://wheresgood.food/melbourne"
       : "https://wheresgood.food";
+
+  function focusSydney(key: "venue" | "area" | "cuisine", value: string) {
+    qs.set(key, value);
+    canonicalShareUrl += `/?${key}=${encodeURIComponent(value)}`;
+  }
 
   if (matchedList) {
     const totalSpots =
@@ -136,7 +127,6 @@ export async function buildCityPageMetadata(
     title = matchedList.collaborative
       ? `${matchedList.title} (Group List · ${totalSpots} spots) | wheresgood.food`
       : `${matchedList.title} (${totalSpots} spots) | wheresgood.food`;
-    ogTitle = title;
     description = `${collabLead}Curated by ${matchedList.authorHandle} · ${totalSpots} ${cfg.name} spots${
       topSpotName ? ` · ★ Top Pick: ${topSpotName}` : ""
     }${
@@ -158,61 +148,86 @@ export async function buildCityPageMetadata(
       : seatsLeft > 0
         ? `${matchedMeetup.title} · ${seatsLeft} seat${seatsLeft === 1 ? "" : "s"} left | wheresgood.food`
         : `${matchedMeetup.title} · Join Table | wheresgood.food`;
-    ogTitle = title;
     description = `${matchedMeetup.dateGroup} at ${matchedMeetup.timeLabel} · ${matchedMeetup.venueName} (${matchedMeetup.neighborhood}) · Hosted by ${matchedMeetup.hostName}. RSVP on wheresgood.food.`;
     canonicalShareUrl = buildMeetupInviteUrl({
       meetupId: matchedMeetup.id,
       venueId: effectiveVenue?.id,
       city
     });
+  } else if (city === "melbourne" && matchedVenue) {
+    title = `${matchedVenue.name} in ${matchedVenue.neighborhood}, Melbourne`;
+    description = `Explore ${matchedVenue.cuisine} at ${matchedVenue.name} in Melbourne. See the location, opening hours and available menu details.`;
+    canonicalShareUrl += `?venue=${encodeURIComponent(matchedVenue.id)}`;
+  } else if (city === "melbourne" && matchedCuisine) {
+    title = `${matchedCuisine.label} in Melbourne`;
+    description = `Explore ${matchedCuisine.label} options in Melbourne on a map. Compare locations, opening hours and available menu prices.`;
+    canonicalShareUrl += `?cuisine=${encodeURIComponent(matchedCuisine.label)}`;
   } else if (tableParam && matchedVenue) {
+    focusSydney("venue", matchedVenue.id);
     title = `Join a Group Table at ${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
-    ogTitle = title;
     description = `RSVP on wheresgood.food for live seats, calendar export, walking route & deal details at ${matchedVenue.name}.`;
   } else if (matchedVenue) {
+    focusSydney("venue", matchedVenue.id);
     title = `${matchedVenue.name} (${matchedVenue.neighborhood}) | wheresgood.food`;
-    ogTitle = title;
-    description = `${matchedVenue.cuisine} in ${matchedVenue.neighborhood} · live hours, reviews, map & bookings on wheresgood.food.`;
+    description = `Explore ${matchedVenue.cuisine} at ${matchedVenue.name} in ${matchedVenue.neighborhood}, Sydney. Check the map, opening hours and available menu details.`;
   } else if (matchedCuisine?.isBarFilter) {
+    focusSydney("cuisine", matchedCuisine.label);
     title = `wheresgood.bar | ${cfg.name} Bars & Wine Dens Open Right Now`;
-    ogTitle = title;
     description = `Live radar of ${cfg.name}'s best cocktail dens, basement whisky bars, and natural wine rooms open right now.`;
+  } else if (city === "melbourne" && matchedArea) {
+    title = `Where to eat in ${matchedArea}, Melbourne`;
+    description = `Find places to eat in ${matchedArea} on the Melbourne food map. Browse by cuisine and check opening hours.`;
+    canonicalShareUrl += `?area=${encodeURIComponent(matchedArea)}`;
   } else if (matchedArea) {
+    focusSydney("area", matchedArea);
     title = `Open Near ${matchedArea} Right Now | wheresgood.food`;
-    ogTitle = title;
     description = `Live ${cfg.name} spots open right now near ${matchedArea}, ranked by distance and RestaurantBench score.`;
-  } else if (hasGps) {
-    title = `Open Near You in ${cfg.name} Right Now | wheresgood.food`;
-    ogTitle = title;
-    description = `Live GPS radar showing the highest-rated ${cfg.name} spots open right around this pin.`;
   } else if (matchedCreator) {
+    qs.set("creator", matchedCreator);
     const cleanCreator = matchedCreator.replace(/^@+/, "");
     title = `${matchedCreator}'s ${cfg.name} Picks | wheresgood.food`;
-    ogTitle = title;
     description = `Explore ${matchedCreator}'s verified ${cfg.name} restaurant recommendations on wheresgood.food.`;
-    canonicalShareUrl =
-      forcedCity === "melbourne"
-        ? `https://wheresgood.food/melbourne?creator=${encodeURIComponent(cleanCreator)}&tab=map`
-        : city === "melbourne"
-          ? `https://wheresgood.food/?city=melbourne&creator=${encodeURIComponent(cleanCreator)}&tab=map`
-          : `https://wheresgood.food/?creator=${encodeURIComponent(cleanCreator)}&tab=map`;
+    canonicalShareUrl = city === "melbourne"
+      ? `https://wheresgood.food/melbourne?creator=${encodeURIComponent(cleanCreator)}&tab=map`
+      : `https://wheresgood.food/?creator=${encodeURIComponent(cleanCreator)}&tab=map`;
+  } else if (matchedCuisine) {
+    focusSydney("cuisine", matchedCuisine.label);
+    description = `Find ${matchedCuisine.label} in Sydney. Compare locations, opening hours and available menu prices on the food map.`;
   }
 
+  const publicParams = new Set([
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
+    ...(matchedVenue ? ["venue"] : []),
+    ...(matchedCuisine ? ["cuisine"] : []),
+    ...(matchedArea ? ["area"] : []),
+    ...(matchedCreator ? ["creator"] : []),
+    ...(matchedList ? ["list"] : []),
+    ...(matchedMeetup ? ["table"] : [])
+  ]);
+  const privateQuery = Object.entries(resolved).some(([key, value]) => {
+    if (typeof value !== "string") return true;
+    if (key === "city") return !["sydney", "melbourne", "melb"].includes(value.trim().toLowerCase());
+    if (key === "tab") return !["timeline", "map", "bench", "deals", "meetups"].includes(value);
+    return !publicParams.has(key);
+  });
+  const ogUrl = qs.size ? `/api/og?${qs.toString()}` : "/og-preview.png";
   return {
+    ...(privateQuery && { robots: { index: false } }),
+    alternates: { canonical: canonicalShareUrl },
     title,
     description,
     openGraph: {
       type: "website",
       url: canonicalShareUrl,
       siteName: "wheresgood.food",
-      title: ogTitle,
+      title,
       description,
       images: [
         {
           url: ogUrl,
           width: 1200,
           height: 630,
-          alt: ogTitle
+          alt: title
         }
       ]
     },
@@ -220,9 +235,9 @@ export async function buildCityPageMetadata(
       card: "summary_large_image",
       site: "@wheresgoodfood",
       creator: "@wheresgoodfood",
-      title: ogTitle,
+      title,
       description,
-      images: [ogUrl]
+      images: [{ url: ogUrl, alt: title }]
     }
   };
 }

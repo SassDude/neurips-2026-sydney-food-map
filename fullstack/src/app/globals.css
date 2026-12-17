@@ -4,42 +4,47 @@
 
 :root {
   color-scheme: light;
-  --wg-peach: 255 223 185;
   --wg-mist: 255 245 234;
+  --wg-paper: 255 245 234;
   --wg-surface: 255 255 255;
+  --wg-sheet: 255 245 234;
   --wg-subtle: 255 249 243;
+  --wg-track: 243 228 220;
+  --wg-segment-active: 255 255 255;
   --wg-ink: 57 27 42;
   --wg-ink-2: 84 53 71;
+  --wg-ink-fg: 255 255 255;
   --wg-muted: 117 89 104;
   --wg-muted-soft: 243 228 220;
-  --wg-line: 232 212 201;
-  --wg-line-strong: 198 159 148;
+  --wg-line: 214 183 171;
+  --wg-line-strong: 139 100 112;
   --wg-accent: 99 35 61;
   --wg-accent-hover: 73 21 45;
   --wg-accent-soft: 255 223 185;
   --wg-accent-ink: 85 28 53;
-  --wg-matcha: 21 115 71;
-  --wg-matcha-hover: 16 90 55;
-  --wg-matcha-soft: 228 245 236;
-  --wg-matcha-ink: 14 83 51;
-  --wg-matcha-border: 167 223 194;
-  --wg-honey: 217 119 6;
-  --wg-honey-soft: 254 243 199;
-  --wg-honey-border: 252 211 77;
-  --wg-honey-ink: 133 77 14;
+  --wg-matcha: 20 83 55;
+  --wg-matcha-hover: 31 104 74;
+  --wg-matcha-soft: 236 248 242;
+  --wg-matcha-ink: 20 83 55;
+  --wg-matcha-border: 58 140 99;
+  --wg-honey: 168 98 6;
+  --wg-honey-soft: 255 248 235;
+  --wg-honey-border: 178 118 24;
+  --wg-honey-ink: 122 77 9;
   --wg-rush: 194 65 12;
   --wg-rush-soft: 255 237 213;
-  --wg-rush-border: 253 186 116;
+  --wg-rush-border: 188 96 36;
   --wg-rush-ink: 154 52 18;
   --wg-closed: 185 28 28;
   --wg-closed-soft: 254 226 226;
-  --wg-closed-border: 252 165 165;
+  --wg-closed-border: 212 68 68;
   --wg-closed-ink: 153 27 27;
 
-  --wg-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px -12px rgba(57, 27, 42, 0.12), 0 1px 2px rgba(57, 27, 42, 0.05);
-  --wg-shadow-pill: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 30px -12px rgba(57, 27, 42, 0.16), 0 1px 3px rgba(57, 27, 42, 0.06);
-  --wg-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 22px 48px -16px rgba(57, 27, 42, 0.24), 0 2px 6px rgba(57, 27, 42, 0.08);
-  --wg-shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 28px -14px rgba(57, 27, 42, 0.14);
+  --wg-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 20px -12px rgba(24, 22, 20, 0.11), 0 1px 2px rgba(24, 22, 20, 0.04);
+  --wg-shadow-pill: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 26px -12px rgba(24, 22, 20, 0.14), 0 1px 3px rgba(24, 22, 20, 0.05);
+  --wg-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 22px 48px -16px rgba(24, 22, 20, 0.22), 0 2px 6px rgba(24, 22, 20, 0.07);
+  --wg-shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 28px -14px rgba(24, 22, 20, 0.12);
+  --wg-shadow-dock: 0 -6px 20px -4px rgba(24, 22, 20, 0.08);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -47,43 +52,67 @@
   --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
 }
 
-html.dark {
+:root:where(html.dark) {
   color-scheme: dark;
   --wg-mist: 29 17 25;
+  --wg-paper: 29 17 25;
   --wg-surface: 44 25 36;
+  --wg-sheet: 40 21 32;
   --wg-subtle: 57 35 49;
+  --wg-track: 34 20 28;
+  --wg-segment-active: 85 55 68;
   --wg-ink: 255 243 232;
   --wg-ink-2: 246 220 207;
+  --wg-ink-fg: 29 17 25;
   --wg-muted: 210 181 187;
   --wg-muted-soft: 70 46 60;
   --wg-line: 83 53 67;
-  --wg-line-strong: 129 96 112;
+  --wg-line-strong: 169 127 143;
   --wg-accent: 255 190 145;
-  --wg-accent-hover: 255 223 185;
+  --wg-accent-hover: 131 53 85;
   --wg-accent-soft: 84 44 63;
   --wg-accent-ink: 255 223 185;
-  --wg-matcha: 34 176 107;
-  --wg-matcha-hover: 45 196 122;
+  --wg-matcha: 42 168 108;
+  --wg-matcha-hover: 54 190 124;
   --wg-matcha-soft: 18 52 35;
   --wg-matcha-ink: 134 239 172;
-  --wg-matcha-border: 33 97 64;
+  --wg-matcha-border: 52 146 98;
   --wg-honey: 245 158 11;
-  --wg-honey-soft: 61 42 12;
-  --wg-honey-border: 133 90 22;
+  --wg-honey-soft: 52 38 16;
+  --wg-honey-border: 172 122 36;
   --wg-honey-ink: 253 224 138;
   --wg-rush: 249 115 22;
   --wg-rush-soft: 66 31 14;
-  --wg-rush-border: 148 64 24;
+  --wg-rush-border: 214 126 64;
   --wg-rush-ink: 253 186 116;
   --wg-closed: 239 68 68;
   --wg-closed-soft: 69 20 24;
-  --wg-closed-border: 143 38 44;
+  --wg-closed-border: 216 82 86;
   --wg-closed-ink: 252 165 165;
 
   --wg-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px -12px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.35);
   --wg-shadow-pill: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 30px -12px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.35);
   --wg-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 52px -16px rgba(0, 0, 0, 0.78), 0 2px 6px rgba(0, 0, 0, 0.45);
   --wg-shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+  --wg-shadow-dock: 0 -10px 28px -4px rgba(0, 0, 0, 0.55);
+}
+
+@layer base {
+  *, ::before, ::after {
+    --tw-ring-offset-color: rgb(var(--wg-surface));
+  }
+}
+
+[id] {
+  scroll-margin-top: 72px;
+}
+
+#main-content,
+main [id],
+main :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+footer :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  scroll-margin-top: 72px;
+  scroll-margin-bottom: 84px;
 }
 
 html,
@@ -94,51 +123,123 @@ body {
 body {
   background-color: rgb(var(--wg-mist));
   color: rgb(var(--wg-ink));
-  background-image:
-    radial-gradient(ellipse 55% 380px at 22% -90px, rgba(255, 190, 145, 0.13), transparent 70%),
-    radial-gradient(ellipse 55% 380px at 78% -90px, rgba(99, 35, 61, 0.06), transparent 70%),
-    radial-gradient(rgba(57, 27, 42, 0.045) 0.75px, transparent 0.75px);
-  background-size: 100% 100%, 100% 100%, 18px 18px;
 }
 
 html.dark body {
-  background-image:
-    radial-gradient(ellipse 55% 380px at 22% -90px, rgba(255, 190, 145, 0.16), transparent 70%),
-    radial-gradient(ellipse 55% 380px at 78% -90px, rgba(150, 65, 104, 0.14), transparent 70%),
-    radial-gradient(rgba(255, 243, 232, 0.05) 0.75px, transparent 0.75px);
+  background-color: rgb(var(--wg-mist));
 }
 
-/* Filled controls need a darker plum behind white labels in dark mode. */
-html.dark .bg-accent.text-white {
-  background-color: #954465;
+input::placeholder,
+textarea::placeholder {
+  color: rgb(var(--wg-muted));
+  opacity: 1;
 }
 
-html.dark .hover\:bg-accent-hover.text-white:hover {
-  background-color: #833555;
+[data-modal-scroll="true"] {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* Dark-mode contrast inversion for primary bg-ink + text-white pills/buttons */
-html.dark .bg-ink.text-white,
-html.dark .bg-ink .text-white,
+/* Dark-mode contrast inversion for primary bg-ink + text-white / text-ink-fg pills/buttons */
+html.dark .bg-ink.text-white:not([class*="dark:bg-"]),
+html.dark .bg-ink.text-ink-fg:not([class*="dark:bg-"]) {
+  background-color: rgb(232 226 218);
+  color: #1D1119;
+}
+
+html.dark .bg-ink.text-white:not([class*="dark:text-"]),
+html.dark .bg-ink.text-ink-fg:not([class*="dark:text-"]),
+html.dark .bg-ink > .text-white:not([class*="dark:text-"]),
 html.dark .hover\:bg-ink:hover.hover\:text-white:hover {
-  color: #28121E;
+  color: #1D1119;
 }
 
 html.dark .bg-ink .bg-white\/20 {
-  background-color: rgba(40, 18, 30, 0.14);
-  color: #28121E;
+  background-color: rgba(18, 16, 14, 0.14);
+  color: #1D1119;
 }
 
 html.dark .bg-ink .bg-white\/10 {
-  background-color: rgba(40, 18, 30, 0.1);
+  background-color: rgba(18, 16, 14, 0.1);
 }
 
 html.dark .bg-ink .border-white\/30 {
-  border-color: rgba(40, 18, 30, 0.28);
+  border-color: rgba(18, 16, 14, 0.28);
 }
 
-html.dark .hover\:bg-ink-2:hover {
-  background-color: rgb(var(--wg-ink-2));
+html.dark .bg-ink.text-white:not([class*="dark:bg-"]).hover\:bg-ink-2:hover,
+html.dark .bg-ink.text-ink-fg:not([class*="dark:bg-"]).hover\:bg-ink-2:hover,
+html.dark .bg-ink.hover\:bg-ink-2:hover,
+html.dark .group\/pill:hover .bg-ink.text-white.group-hover\/pill\:bg-ink-2:not([class*="dark:bg-"]) {
+  background-color: rgb(246 220 207);
+}
+
+/* WCAG AA+ accessible solid badge & CTA fills on dark and amber surfaces */
+html.dark .bg-accent.text-white:not([class*="dark:bg-"]) {
+  background-color: rgb(149 68 101);
+  border-color: rgb(149 68 101);
+  color: #ffffff;
+}
+
+html.dark .bg-accent.text-white:not([class*="dark:bg-"]):hover,
+html.dark .group\/pill:hover .bg-accent.text-white:not([class*="dark:bg-"]) {
+  background-color: rgb(131 53 85);
+}
+
+html.dark .focus\:bg-accent:focus {
+  background-color: rgb(149 68 101);
+  color: #ffffff;
+}
+
+html.dark .bg-matcha.text-white:not([class*="dark:bg-"]) {
+  background-color: rgb(20 112 70);
+  border-color: rgb(20 112 70);
+  color: #ffffff;
+}
+
+html.dark .bg-matcha.text-white:not([class*="dark:bg-"]):hover {
+  background-color: rgb(16 94 58);
+}
+
+html.dark .bg-matcha-hover.text-white:not([class*="dark:bg-"]) {
+  background-color: rgb(24 122 78);
+  border-color: rgb(24 122 78);
+  color: #ffffff;
+}
+
+.bg-honey.text-white:not([class*="dark:bg-"]),
+html.dark .bg-honey.text-white:not([class*="dark:bg-"]) {
+  background-color: rgb(146 86 8);
+  border-color: rgb(146 86 8);
+  color: #ffffff;
+}
+
+html.dark .bg-closed.text-white:not([class*="dark:bg-"]) {
+  background-color: rgb(185 28 28);
+  border-color: rgb(185 28 28);
+  color: #ffffff;
+}
+
+.hover\:bg-matcha:hover.hover\:text-white:hover,
+html.dark .hover\:bg-matcha:hover.hover\:text-white:hover {
+  background-color: rgb(20 112 70);
+  color: #ffffff;
+}
+
+html.dark .group\/slot:hover .group-hover\/slot\:bg-matcha {
+  background-color: rgb(20 112 70);
+  color: #ffffff;
+  border-color: rgb(20 112 70);
+}
+
+html.dark .hover\:bg-accent:hover.hover\:text-white:hover {
+  background-color: rgb(149 68 101);
+  color: #ffffff;
+}
+
+html.dark .hover\:bg-closed:hover.hover\:text-white:hover {
+  background-color: rgb(185 28 28);
+  color: #ffffff;
 }
 
 :focus-visible {
@@ -150,6 +251,10 @@ html.dark .hover\:bg-ink-2:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.font-mono {
+  font-feature-settings: "zero" 0;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -158,31 +263,66 @@ html.dark .hover\:bg-ink-2:hover {
   scrollbar-width: none;
 }
 
+.maplibregl-ctrl-group {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
 .maplibregl-ctrl-attrib.maplibregl-compact {
   background-color: rgba(255, 255, 255, 0.88);
   font-size: 10px;
 }
 
-html.dark .maplibregl-ctrl-attrib.maplibregl-compact {
-  background-color: rgba(44, 25, 36, 0.88);
-  color: #FFF3E8;
+[data-map-style="dark"] .maplibregl-canvas {
+  filter: brightness(1.28);
 }
 
-html.dark .maplibregl-ctrl-attrib a {
-  color: #D2B5BB;
+[data-map-style="dark"] .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: rgba(28, 25, 22, 0.9);
+  color: #f7f4ef;
 }
 
-html.dark .maplibregl-ctrl-group {
-  background-color: rgba(44, 25, 36, 0.92);
-  border: 1px solid rgb(var(--wg-line));
+[data-map-style="dark"] .maplibregl-ctrl-attrib a {
+  color: #b0a79c;
 }
 
-html.dark .maplibregl-ctrl-group button + button {
+[data-map-style="dark"] .maplibregl-ctrl-group {
+  background-color: rgba(34, 30, 27, 0.94);
+  border: 1px solid rgb(var(--wg-line-strong));
+}
+
+[data-map-style="dark"] .maplibregl-ctrl-group button + button {
   border-top-color: rgb(var(--wg-line));
 }
 
-html.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+[data-map-style="dark"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1) hue-rotate(180deg);
+}
+
+[data-map-style="dark"] .maplibregl-ctrl-attrib-button {
+  background-color: #1F1C19 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23F7F4EF' d='M10 1a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a1.25 1.25 0 1 0 0 2.5A1.25 1.25 0 0 0 10 6zm-1 4v5h2v-5H9z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+@media (max-width: 639px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+  .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+  .maplibregl-ctrl-attrib-button {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @keyframes cardEnter {

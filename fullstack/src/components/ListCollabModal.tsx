@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { SpotVoteChoice, UserListItem, Venue } from "@/lib/types";
+import { useBottomSheetDrag } from "@/hooks/useBottomSheetDrag";
 import { ModalShell } from "./ModalShell";
 
 export function ListCollabModal({
@@ -56,6 +57,29 @@ export function ListCollabModal({
   const [spotQuery, setSpotQuery] = useState("");
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
+  const [grabberEl, setGrabberEl] = useState<HTMLDivElement | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useBottomSheetDrag({
+    enabled: open && Boolean(list) && isMobileViewport,
+    sheetRef,
+    sheetEl,
+    scrollRef,
+    dragEls: [grabberEl],
+    onDismiss: onClose
+  });
 
   useEffect(() => {
     if (!open) {
@@ -179,26 +203,40 @@ export function ListCollabModal({
       open={open && Boolean(list)}
       onClose={onClose}
       ariaLabel={`Collaborate on ${list.title}`}
+      ariaLabelledBy="list-collab-modal-heading"
       layer="modal"
       placement="bottom-sheet"
-      backdropClassName="bg-black/75 sm:backdrop-blur-[3px]"
+      backdropClassName="bg-ink/55 dark:bg-black/75 sm:bg-ink/45 sm:dark:bg-black/75 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
         <div
+          ref={(el) => {
+            sheetRef.current = el;
+            setSheetEl(el);
+          }}
           style={
             maxCardHeight ? { maxHeight: `${maxCardHeight}px` } : undefined
           }
-          className="anim-modal-fade relative z-10 flex w-full sm:max-w-lg max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-white/10 bg-[#0d0d10] text-white shadow-2xl"
+          className="anim-modal-fade relative z-10 flex w-full sm:max-w-lg max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-line bg-surface text-ink shadow-float"
         >
-          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+          <div
+            ref={setGrabberEl}
+            className="sm:hidden flex min-h-[44px] w-full shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+          >
+            <span className="h-1 w-10 rounded-full bg-line-strong/60" />
+          </div>
+          <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-1 pb-3 sm:px-6 sm:pt-6">
             <div>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-matcha-ink">
                 Collaborative Group List · {totalSpots} spots
               </span>
-              <h2 className="font-display text-lg font-bold text-white mt-0.5">
+              <h2
+                id="list-collab-modal-heading"
+                className="font-display text-lg font-bold text-ink mt-0.5"
+              >
                 {list.title}
               </h2>
-              <p className="text-xs text-white/60 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Owned by {list.authorHandle}
                 {list.lastEditedByHandle
                   ? ` · Last edited by ${list.lastEditedByHandle}${
@@ -212,13 +250,13 @@ export function ListCollabModal({
                     <button
                       type="button"
                       onClick={() => onHostTableFromList(list, topAtlasVenue)}
-                      className="rounded-xl bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-emerald-400 transition"
+                      className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-matcha px-3 py-1.5 text-[11px] font-bold text-white hover:bg-matcha-hover transition"
                     >
                       Host Table at {topAtlasVenue.name}
                     </button>
                   )}
                   {pushEnabled ? (
-                    <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200">
+                    <span className="rounded-xl border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-semibold text-matcha-ink">
                       Push alerts active
                     </span>
                   ) : (
@@ -226,7 +264,7 @@ export function ListCollabModal({
                       <button
                         type="button"
                         onClick={() => void onEnablePushAlerts()}
-                        className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-[10.5px] font-semibold text-white/80 hover:bg-white/10"
+                        className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
                       >
                         Enable co-edit push alerts
                       </button>
@@ -239,26 +277,27 @@ export function ListCollabModal({
               type="button"
               onClick={handleClose}
               aria-label="Close collaboration settings"
-              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-white/80 cursor-pointer touch-manipulation hover:bg-white/10"
+              className="btn-press min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] shrink-0 inline-flex items-center justify-center rounded-full border border-line-strong bg-subtle text-ink cursor-pointer touch-manipulation hover:border-ink"
             >
               ×
             </button>
           </div>
 
           <div
+            ref={scrollRef}
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-5 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 space-y-5 [-webkit-overflow-scrolling:touch]"
           >
 
         {/* Owner Collaboration Controls */}
         {isOwner && (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
+          <div className="rounded-2xl border border-line bg-subtle p-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-bold text-white">
+                <div className="text-xs font-bold text-ink">
                   Co-Editing Access
                 </div>
-                <p className="text-[11px] text-white/60">
+                <p className="text-[11px] text-muted">
                   {collaborative
                     ? "Anyone with your secret invite link can join and add/edit spots."
                     : "Paused — only you can edit right now."}
@@ -266,14 +305,15 @@ export function ListCollabModal({
               </div>
               <button
                 type="button"
+                aria-pressed={collaborative}
                 disabled={busyAction !== null}
                 onClick={() =>
                   void handleCollabAction(collaborative ? "disable" : "enable")
                 }
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                   collaborative
-                    ? "border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
-                    : "bg-emerald-500 text-black hover:bg-emerald-400"
+                    ? "border border-honey-border bg-honey-soft text-honey-ink hover:border-honey"
+                    : "bg-matcha text-white hover:bg-matcha-hover"
                 }`}
               >
                 {busyAction === "enable" || busyAction === "disable"
@@ -285,8 +325,8 @@ export function ListCollabModal({
             </div>
 
             {collaborative && inviteLink && (
-              <div className="space-y-2 pt-2 border-t border-white/10">
-                <div className="text-[11px] font-semibold text-white/75">
+              <div className="space-y-2 pt-2 border-t border-line">
+                <div className="text-[11px] font-semibold text-ink">
                   Secret Co-Editor Invite Link (max 25 editors)
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -296,12 +336,12 @@ export function ListCollabModal({
                     value={inviteLink}
                     aria-label="Collaborative invite link"
                     onFocus={(e) => e.currentTarget.select()}
-                    className="flex-1 min-w-[200px] rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-[11px] text-emerald-200"
+                    className="flex-1 min-w-[200px] rounded-xl border border-line-strong bg-surface px-3 py-2 font-mono text-base sm:text-[11px] text-matcha-ink"
                   />
                   <button
                     type="button"
                     onClick={() => void handleCopyInvite()}
-                    className="rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-black hover:bg-white/90"
+                    className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-3.5 py-2 text-xs font-bold text-ink-fg hover:bg-ink-2"
                   >
                     Copy Link
                   </button>
@@ -309,12 +349,12 @@ export function ListCollabModal({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => void handleCollabAction("rotate_invite")}
-                    className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10 disabled:opacity-50"
+                    className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50"
                   >
                     {busyAction === "rotate_invite" ? "Rotating..." : "Rotate Link"}
                   </button>
                 </div>
-                <p className="text-[10.5px] text-white/45">
+                <p className="text-[10.5px] text-muted">
                   Rotating immediately invalidates older invite URLs without removing current co-editors.
                 </p>
               </div>
@@ -324,19 +364,22 @@ export function ListCollabModal({
 
         {/* Group Spot Votes & Consensus */}
         {rankedSpots.length > 0 && (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          <div className="rounded-2xl border border-line bg-subtle p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold text-white">
+                <div className="text-xs font-bold text-ink">
                   Group Voting &amp; Consensus ({rankedSpots.length})
                 </div>
-                <p className="text-[11px] text-white/60">
+                <p className="text-[11px] text-muted">
                   Vote Must-Go (+3), Maybe (+1), or Pass (-2) to bubble up the group&apos;s top pick.
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+            <div
+              data-modal-scroll="true"
+              className="space-y-2 sm:max-h-72 sm:overflow-y-auto overscroll-contain touch-pan-y pr-0.5 [-webkit-overflow-scrolling:touch]"
+            >
               {rankedSpots.map((spot, idx) => {
                 const summary = list.spotVotes?.[spot.key];
                 const myVote = summary?.myVote;
@@ -375,29 +418,29 @@ export function ListCollabModal({
                     key={spot.key}
                     className={`rounded-xl border p-3 space-y-2 ${
                       isTopConsensus
-                        ? "border-emerald-400/40 bg-emerald-500/[0.07]"
-                        : "border-white/10 bg-black/40"
+                        ? "border-matcha-border bg-matcha-soft/55"
+                        : "border-line bg-surface"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-bold text-white truncate">
+                          <span className="text-xs font-bold text-ink truncate">
                             {spot.name}
                           </span>
                           {isTopConsensus && (
-                            <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-emerald-200">
+                            <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-matcha-ink">
                               #1 Top Pick
                             </span>
                           )}
                           {summary && (
-                            <span className="font-mono text-[10px] text-white/65">
+                            <span className="font-mono text-[10px] text-muted">
                               {summary.score >= 0 ? `+${summary.score}` : summary.score} pts ·{" "}
                               {summary.mustGo} must · {summary.maybe} maybe · {summary.pass} pass
                             </span>
                           )}
                         </div>
-                        <div className="text-[10.5px] text-white/50 truncate">
+                        <div className="text-[10.5px] text-muted truncate">
                           {spot.sub}
                         </div>
                       </div>
@@ -405,7 +448,7 @@ export function ListCollabModal({
                         <button
                           type="button"
                           onClick={() => onHostTableFromList(list, spot.venue)}
-                          className="shrink-0 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 text-[10.5px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                          className="btn-press min-h-[44px] sm:min-h-[36px] shrink-0 rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[10.5px] font-semibold text-matcha-ink hover:border-matcha"
                         >
                           Host Here
                         </button>
@@ -416,9 +459,9 @@ export function ListCollabModal({
                       <div className="flex flex-wrap items-center gap-1.5">
                         {(
                           [
-                            ["must_go", "Must-Go", "bg-emerald-500 text-black border-emerald-400"],
-                            ["maybe", "Maybe", "bg-amber-400 text-black border-amber-300"],
-                            ["pass", "Pass", "bg-rose-500 text-white border-rose-400"]
+                            ["must_go", "Must-Go", "bg-matcha text-white border-matcha"],
+                            ["maybe", "Maybe", "bg-honey text-white border-honey"],
+                            ["pass", "Pass", "bg-closed text-white border-closed"]
                           ] as const
                         ).map(([choice, label, activeCls]) => {
                           const active = myVote === choice;
@@ -426,14 +469,15 @@ export function ListCollabModal({
                             <button
                               key={choice}
                               type="button"
+                              aria-pressed={active}
                               disabled={busyAction !== null}
                               onClick={() =>
                                 void submitVote(active ? null : choice)
                               }
-                              className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition disabled:opacity-50 ${
+                              className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition disabled:opacity-50 ${
                                 active
                                   ? activeCls
-                                  : "border-white/15 bg-white/5 text-white/75 hover:bg-white/10"
+                                  : "border-line-strong bg-subtle text-ink hover:border-ink"
                               }`}
                             >
                               {label}
@@ -442,12 +486,13 @@ export function ListCollabModal({
                         })}
                         <button
                           type="button"
+                          aria-expanded={showNoteInput}
                           onClick={() =>
                             setEditingNoteKey((cur) =>
                               cur === spot.key ? null : spot.key
                             )
                           }
-                          className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[10.5px] font-semibold text-white/65 hover:text-white"
+                          className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-line-strong bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-muted hover:text-ink"
                         >
                           {summary?.myNote || showNoteInput ? "Edit note" : "+ 1-line note"}
                         </button>
@@ -455,11 +500,12 @@ export function ListCollabModal({
                     )}
 
                     {showNoteInput && canEdit && onVoteSpot && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <input
                           type="text"
                           maxLength={120}
                           value={draft}
+                          aria-label={`Note for ${spot.name}`}
                           onChange={(e) =>
                             setNoteDrafts((prev) => ({
                               ...prev,
@@ -467,7 +513,7 @@ export function ListCollabModal({
                             }))
                           }
                           placeholder="Why this spot? (e.g. Great for 6 people)"
-                          className="flex-1 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-[11px] text-white placeholder:text-white/35"
+                          className="flex-1 min-w-0 rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-[11px] text-ink placeholder:text-muted"
                         />
                         <button
                           type="button"
@@ -476,7 +522,7 @@ export function ListCollabModal({
                             await submitVote(myVote ?? "must_go", draft.trim());
                             setEditingNoteKey(null);
                           }}
-                          className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-black hover:bg-white/90 disabled:opacity-50"
+                          className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-accent-hover disabled:opacity-50"
                         >
                           Save
                         </button>
@@ -488,9 +534,9 @@ export function ListCollabModal({
                         {(summary.notes ?? []).slice(0, 3).map((n, nIdx) => (
                           <span
                             key={`${n.handle}-${nIdx}`}
-                            className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] text-white/75"
+                            className="rounded-lg border border-line bg-subtle px-2 py-0.5 text-[10.5px] text-muted"
                           >
-                            <span className="font-semibold text-white/90">
+                            <span className="font-semibold text-ink">
                               {n.handle}
                             </span>
                             : {n.note}
@@ -507,13 +553,13 @@ export function ListCollabModal({
 
         {/* Quick-Add Spot (for Owner or Joined Co-Editor) */}
         {canEdit && (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          <div className="rounded-2xl border border-line bg-subtle p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold text-white">
+                <div className="text-xs font-bold text-ink">
                   Quick-Add Spot to Shared List
                 </div>
-                <p className="text-[11px] text-white/60">
+                <p className="text-[11px] text-muted">
                   Add a spot immediately for everyone in this list.
                 </p>
               </div>
@@ -524,7 +570,7 @@ export function ListCollabModal({
                     onClose();
                     onOpenFullEditor(list);
                   }}
-                  className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-white/85 hover:bg-white/10"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
                 >
                   Open Full Editor
                 </button>
@@ -534,12 +580,13 @@ export function ListCollabModal({
             <input
               type="search"
               value={spotQuery}
+              aria-label="Search Atlas spots to add to shared list"
               onChange={(e) => setSpotQuery(e.target.value)}
               placeholder="Search Atlas spots by name, suburb, or cuisine..."
-              className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-xs text-white placeholder:text-white/40"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink placeholder:text-muted"
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:max-h-44 sm:overflow-y-auto sm:overscroll-contain">
               {availableSpots.map((v) => (
                 <button
                   key={v.id}
@@ -557,23 +604,23 @@ export function ListCollabModal({
                       setBusyAction(null);
                     }
                   }}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-left hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
+                  className="btn-press min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-line-strong bg-surface px-3 py-2 text-left hover:border-matcha hover:bg-matcha-soft/50 disabled:opacity-50"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">
+                    <div className="text-xs font-semibold text-ink truncate">
                       {v.name}
                     </div>
-                    <div className="text-[10.5px] text-white/50 truncate">
+                    <div className="text-[10.5px] text-muted truncate">
                       {v.cuisine} · {v.neighborhood}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[11px] font-bold text-emerald-300">
+                  <span className="shrink-0 text-[11px] font-bold text-matcha-ink">
                     {busyAction === `add:${v.id}` ? "..." : "+ Add"}
                   </span>
                 </button>
               ))}
               {availableSpots.length === 0 && (
-                <div className="col-span-full text-xs text-white/50 py-2">
+                <div className="col-span-full text-xs text-muted py-2">
                   No matching un-added Atlas spots found.
                 </div>
               )}
@@ -584,7 +631,7 @@ export function ListCollabModal({
         {/* Co-Editors Roster */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-white/60">
+            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-muted">
               Editors ({collaborators.length + 1})
             </span>
             {list.isCollaborator && !isOwner && (
@@ -600,7 +647,7 @@ export function ListCollabModal({
                     setBusyAction(null);
                   }
                 }}
-                className="rounded-lg border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-closed-border bg-closed-soft px-2.5 py-1 text-[11px] font-semibold text-closed-ink hover:border-closed disabled:opacity-50"
               >
                 {busyAction === "leave" ? "Leaving..." : "Leave List"}
               </button>
@@ -608,12 +655,12 @@ export function ListCollabModal({
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs">
+            <div className="flex items-center justify-between rounded-xl border border-line bg-subtle px-3 py-2 text-xs">
               <div>
-                <span className="font-semibold text-white">{list.authorName}</span>{" "}
-                <span className="text-white/50">{list.authorHandle}</span>
+                <span className="font-semibold text-ink">{list.authorName}</span>{" "}
+                <span className="text-muted">{list.authorHandle}</span>
               </div>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-white/80">
+              <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-bold uppercase text-ink">
                 Owner
               </span>
             </div>
@@ -621,22 +668,23 @@ export function ListCollabModal({
             {collaborators.map((c) => (
               <div
                 key={c.id ?? c.handle}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs gap-2"
+                className="flex items-center justify-between rounded-xl border border-line bg-subtle px-3 py-2 text-xs gap-2"
               >
                 <div className="min-w-0">
-                  <span className="font-semibold text-white">{c.displayName}</span>{" "}
-                  <span className="text-white/50">{c.handle}</span>
-                  <span className="text-[10px] text-white/40 ml-1.5">
+                  <span className="font-semibold text-ink">{c.displayName}</span>{" "}
+                  <span className="text-muted">{c.handle}</span>
+                  <span className="text-[10px] text-muted ml-1.5">
                     · Joined {c.joinedAtLabel}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-200">
+                  <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10px] font-bold uppercase text-matcha-ink">
                     Co-Editor
                   </span>
                   {isOwner && (
                     <button
                       type="button"
+                      aria-label={`Remove ${c.displayName}`}
                       disabled={busyAction !== null}
                       onClick={async () => {
                         setBusyAction(`kick:${c.id ?? c.handle}`);
@@ -650,7 +698,7 @@ export function ListCollabModal({
                           setBusyAction(null);
                         }
                       }}
-                      className="text-[11px] font-semibold text-rose-300 hover:underline disabled:opacity-50"
+                      className="min-h-[44px] sm:min-h-[36px] text-[11px] font-semibold text-closed-ink hover:underline disabled:opacity-50"
                     >
                       Remove
                     </button>
@@ -660,7 +708,7 @@ export function ListCollabModal({
             ))}
 
             {collaborators.length === 0 && (
-              <p className="text-xs text-white/45 px-1">
+              <p className="text-xs text-muted px-1">
                 No co-editors have joined yet. Share the invite link above to plan together!
               </p>
             )}

@@ -1,3 +1,5 @@
+import { parseZonedDateTimeToMs } from "./bookings.ts";
+import { CITY_CONFIGS } from "./cities.ts";
 import { checkCalendarConflict, type CalendarBusyEvent } from "./ics.ts";
 import {
   buildGoogleMapsRouteUrl,
@@ -77,11 +79,14 @@ export interface ItineraryDay {
   stops: ItineraryStop[];
   estimatedWalkKm: number;
   googleMapsRouteUrl: string | null;
+  startArea?: PublicStart;
+  routeParts?: string[];
 }
 
-function resolveStartAedtDateParts(
+function resolveStartZonedDateParts(
   startDateIso: string | undefined,
-  calendarEvents: CalendarBusyEvent[] | undefined
+  calendarEvents: CalendarBusyEvent[] | undefined,
+  timeZone: string
 ): { year: number; month: number; day: number } {
   if (startDateIso) {
     const m = startDateIso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -98,6 +103,22 @@ function resolveStartAedtDateParts(
       (min, ev) => (ev.startMs < min ? ev.startMs : min),
       calendarEvents[0].startMs
     );
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date(earliestMs));
+      const y = Number(parts.find((p) => p.type === "year")?.value ?? NaN);
+      const mo = Number(parts.find((p) => p.type === "month")?.value ?? NaN);
+      const d = Number(parts.find((p) => p.type === "day")?.value ?? NaN);
+      if (Number.isFinite(y) && Number.isFinite(mo) && Number.isFinite(d)) {
+        return { year: y, month: mo, day: d };
+      }
+    } catch {
+      // Fallback below
+    }
     const aedt = new Date(earliestMs + 11 * 60 * 60 * 1000);
     return {
       year: aedt.getUTCFullYear(),
@@ -108,7 +129,7 @@ function resolveStartAedtDateParts(
   return { year: 2026, month: 12, day: 6 };
 }
 
-function formatAedtDayLabel(
+function formatZonedDayLabel(
   base: { year: number; month: number; day: number },
   dayOffset: number
 ): string {
@@ -443,7 +464,7 @@ function classifyPrecinct(
   const precincts =
     city === "melbourne" ? MELBOURNE_PRECINCTS : SYDNEY_PRECINCTS;
   const hubCenter = CITY_HUBS[city].center;
-  const hay = `${place.neighborhood} ${place.address}`.toLowerCase();
+  const hay = (place.neighborhood ?? "").toLowerCase();
   for (const p of precincts) {
     if (p.keywords.some((kw) => hay.includes(kw))) {
       return p;
@@ -465,6 +486,10 @@ function classifyPrecinct(
     }
     return best;
   }
+  const address = (place.address ?? "").toLowerCase();
+  for (const p of precincts) {
+    if (p.keywords.some(kw => address.includes(kw))) return p;
+  }
   return city === "melbourne" ? precincts[0] : precincts[1];
 }
 
@@ -482,11 +507,54 @@ export function inferDayPart(categoryOrCuisine: string | undefined): DayPart {
   return "evening";
 }
 
-function orderStopsWithinDay(stops: ItineraryStop[]): {
+export function itineraryStarts(city: "sydney" | "melbourne") {
+  const hub = CITY_HUBS[city];
+  const areas = city === "melbourne" ? MELBOURNE_PRECINCTS : SYDNEY_PRECINCTS;
+  return [
+    { name: city === "melbourne" ? "Melbourne CBD" : "ICC Sydney", center: hub.center },
+    ...areas.map(({ name, center }) => ({ name, center }))
+  ];
+}
+
+type PublicStart = ReturnType<typeof itineraryStarts>[number];
+
+// Keep the itinerary order even for unpinned stops. Three intermediate
+// waypoints per link, with the last destination repeated as the next origin.
+export function itineraryRouteParts(
+  stops: ItineraryStop[],
+  city: "sydney" | "melbourne",
+  origin?: string
+): string[] {
+  const points = stops.map(({ place }) => {
+    const coords = getValidCoords(place);
+    return coords
+      ? `${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`
+      : [place.name, place.address || place.neighborhood, CITY_HUBS[city].name]
+          .filter(Boolean).join(", ").replaceAll("|", " ");
+  });
+  if (origin?.trim()) points.unshift(origin.trim().replaceAll("|", " "));
+  if (points.length < 2) return stops.length ? [stops[0].place.googleMapsUrl] : [];
+
+  const links: string[] = [];
+  for (let i = 0; i < points.length - 1; i += 4) {
+    const leg = points.slice(i, i + 5);
+    const params = new URLSearchParams({
+      api: "1",
+      origin: leg[0],
+      destination: leg[leg.length - 1],
+      travelmode: "walking"
+    });
+    if (leg.length > 2) params.set("waypoints", leg.slice(1, -1).join("|"));
+    links.push(`https://www.google.com/maps/dir/?${params}`);
+  }
+  return links;
+}
+
+function orderStopsWithinDay(stops: ItineraryStop[], start?: PublicStart): {
   ordered: ItineraryStop[];
   estimatedWalkKm: number;
 } {
-  if (stops.length <= 1) {
+  if (!start && stops.length <= 1) {
     return { ordered: stops, estimatedWalkKm: 0 };
   }
 
@@ -499,13 +567,13 @@ function orderStopsWithinDay(stops: ItineraryStop[]): {
   const remaining = [...sorted];
 
   while (remaining.length > 0) {
-    if (ordered.length === 0) {
+    if (!start && ordered.length === 0) {
       ordered.push(remaining.shift()!);
       continue;
     }
     const minPart = DAY_PART_ORDER[remaining[0].dayPart];
     const prev = ordered[ordered.length - 1];
-    const prevCoords = getValidCoords(prev.place);
+    const prevCoords = prev ? getValidCoords(prev.place) : start?.center;
     let bestIdx = 0;
 
     if (prevCoords) {
@@ -529,8 +597,8 @@ function orderStopsWithinDay(stops: ItineraryStop[]): {
   }
 
   let totalWalkKm = 0;
-  for (let i = 1; i < ordered.length; i += 1) {
-    const prevCoords = getValidCoords(ordered[i - 1].place);
+  for (let i = 0; i < ordered.length; i += 1) {
+    const prevCoords = i ? getValidCoords(ordered[i - 1].place) : start?.center;
     const currCoords = getValidCoords(ordered[i].place);
     if (prevCoords && currCoords) {
       const seg = haversineKm(prevCoords, currCoords);
@@ -558,12 +626,14 @@ export function buildDayByDayItinerary(
     maxStopsPerDay?: number;
     calendarEvents?: CalendarBusyEvent[];
     startDateIso?: string;
+    startArea?: string;
   }
 ): ItineraryDay[] {
   if (places.length === 0) return [];
 
   const city = resolveItineraryCityFromPlaces(places, options?.city);
   const hubCenter = CITY_HUBS[city].center;
+  const start = itineraryStarts(city).find(area => area.name === options?.startArea);
   const maxDays = Math.min(6, Math.max(1, options?.maxDays ?? 4));
   const maxStopsPerDay = Math.min(10, Math.max(2, options?.maxStopsPerDay ?? 5));
 
@@ -634,23 +704,36 @@ export function buildDayByDayItinerary(
 
   const calEvents = options?.calendarEvents ?? [];
   const hasCal = calEvents.length > 0;
-  const startDateParts = resolveStartAedtDateParts(
+  const timeZone = CITY_CONFIGS[city].timezone;
+  const startDateParts = resolveStartZonedDateParts(
     options?.startDateIso,
-    calEvents
+    calEvents,
+    timeZone
   );
+  const pad2 = (n: number) => String(n).padStart(2, "0");
 
   return chunks.map((chunk, idx) => {
-    const { ordered, estimatedWalkKm } = orderStopsWithinDay(chunk.stops);
+    const { ordered, estimatedWalkKm } = orderStopsWithinDay(chunk.stops, start);
+    const dayDate = new Date(
+      Date.UTC(startDateParts.year, startDateParts.month - 1, startDateParts.day + idx)
+    );
+    const dayIsoPrefix = `${dayDate.getUTCFullYear()}-${pad2(dayDate.getUTCMonth() + 1)}-${pad2(dayDate.getUTCDate())}`;
     const stopsWithCal = hasCal
       ? ordered.map((stop) => {
           const slot = DAY_PART_SLOTS[stop.dayPart];
-          const slotStartMs = Date.UTC(
-            startDateParts.year,
-            startDateParts.month - 1,
-            startDateParts.day + idx,
-            slot.hour - 11,
-            slot.minute
+          const parsedSlotMs = parseZonedDateTimeToMs(
+            `${dayIsoPrefix}T${pad2(slot.hour)}:${pad2(slot.minute)}:00`,
+            timeZone
           );
+          const slotStartMs = Number.isFinite(parsedSlotMs)
+            ? parsedSlotMs
+            : Date.UTC(
+                startDateParts.year,
+                startDateParts.month - 1,
+                startDateParts.day + idx,
+                slot.hour - 11,
+                slot.minute
+              );
           const check = checkCalendarConflict(
             calEvents,
             slotStartMs,
@@ -666,17 +749,23 @@ export function buildDayByDayItinerary(
           return { ...stop, calendarFit };
         })
       : ordered;
-    const route = buildGoogleMapsRouteUrl(stopsWithCal.map((s) => s.place));
+    const routeParts = itineraryRouteParts(
+      stopsWithCal, city, start && `${start.center.lat},${start.center.lng}`
+    );
     return {
       dayNumber: idx + 1,
       precinct: chunk.precinct,
       title: `Day ${idx + 1}: ${chunk.precinct}`,
       ...(hasCal
-        ? { dateLabel: formatAedtDayLabel(startDateParts, idx) }
+        ? { dateLabel: formatZonedDayLabel(startDateParts, idx) }
         : {}),
       stops: stopsWithCal,
       estimatedWalkKm,
-      googleMapsRouteUrl: route.url
+      ...(start ? { startArea: start } : {}),
+      routeParts,
+      googleMapsRouteUrl: start
+        ? routeParts[0]
+        : buildGoogleMapsRouteUrl(stopsWithCal.map((s) => s.place)).url
     };
   });
 }
@@ -700,6 +789,14 @@ function inferCityFromDays(
   return melbNameHit ? "melbourne" : "sydney";
 }
 
+export function itineraryDistanceLabel(day: ItineraryDay): string {
+  const legs = day.startArea ? day.stops : day.stops.slice(1);
+  if (!legs.length) return "Single stop";
+  const known = legs.filter(stop => stop.walkFromPrevKm !== undefined).length;
+  if (!known) return "Distance unavailable";
+  return `~${day.estimatedWalkKm.toFixed(1)} km straight-line${known < legs.length ? " (partial)" : ""}`;
+}
+
 export function buildItineraryMarkdown(
   listTitle: string,
   days: ItineraryDay[],
@@ -714,11 +811,14 @@ export function buildItineraryMarkdown(
   for (const day of days) {
     const dateSuffix = day.dateLabel ? ` · ${day.dateLabel}` : "";
     lines.push(
-      `## ${day.title}${dateSuffix} (${day.stops.length} spots · ~${day.estimatedWalkKm.toFixed(1)} km walk)`
+      `## ${day.title}${dateSuffix} (${day.stops.length} spots · ${itineraryDistanceLabel(day)})`
     );
+    if (day.startArea) lines.push(`Start near ${day.startArea.name} (approximate)`);
     day.stops.forEach((s, i) => {
       const walkNote =
-        s.walkFromIccMin !== undefined
+        day.startArea
+          ? s.walkFromPrevKm === undefined ? "" : ` · ~${s.walkFromPrevKm} km from ${i ? "previous stop" : "start"}`
+          : s.walkFromIccMin !== undefined
           ? ` · ~${s.walkFromIccMin}m from ${hubInfo.shortHub}`
           : "";
       const calNote = s.calendarFit
@@ -730,9 +830,11 @@ export function buildItineraryMarkdown(
         `${i + 1}. [${DAY_PART_LABEL[s.dayPart]}] **${s.place.name}** (${s.place.neighborhood}${walkNote})${calNote} — ${s.place.address}`
       );
     });
-    if (day.googleMapsRouteUrl) {
-      lines.push(`Google Maps Route: ${day.googleMapsRouteUrl}`);
-    }
+    const links = day.routeParts ?? (day.googleMapsRouteUrl ? [day.googleMapsRouteUrl] : []);
+    links.forEach((link, i) => {
+      const part = links.length > 1 ? ` (part ${i + 1}/${links.length})` : "";
+      lines.push(`Google Maps Route${part}: ${link}`);
+    });
     lines.push("");
   }
   return lines.join("\n").trim();
@@ -786,6 +888,9 @@ export function buildItineraryKml(
       return [
         "    <Folder>",
         `      <name>${escapeXml(day.title)}</name>`,
+        ...(day.startArea ? [
+          `      <Placemark><name>Start near ${escapeXml(day.startArea.name)}</name><Point><coordinates>${day.startArea.center.lng},${day.startArea.center.lat},0</coordinates></Point></Placemark>`
+        ] : []),
         placemarks,
         "    </Folder>"
       ].join("\n");

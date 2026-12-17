@@ -14,6 +14,7 @@ export default defineConfig({
     globals: true,
     testTimeout: 15000,
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"]
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/test-phone-check.mjs",
+      "scripts/test-commercial-258.mjs", "scripts/test-hosted-restore.mjs"]
   }
 });

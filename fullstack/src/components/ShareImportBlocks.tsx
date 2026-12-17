@@ -290,6 +290,15 @@ export function formatPlatformBadge(
 export function PhoneDirectShareCard({ compact = false }: { compact?: boolean }) {
   const { isStandalone, isIos, canPromptInstall, promptInstall } = usePwaInstall();
   const [copiedShortcut, setCopiedShortcut] = useState(false);
+  const copiedTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const shortcutPrefix = "https://wheresgood.food/share?text=";
 
@@ -298,7 +307,13 @@ export function PhoneDirectShareCard({ compact = false }: { compact?: boolean })
       ?.writeText(shortcutPrefix)
       .then(() => {
         setCopiedShortcut(true);
-        setTimeout(() => setCopiedShortcut(false), 2400);
+        if (copiedTimerRef.current !== null) {
+          window.clearTimeout(copiedTimerRef.current);
+        }
+        copiedTimerRef.current = window.setTimeout(() => {
+          copiedTimerRef.current = null;
+          setCopiedShortcut(false);
+        }, 2400);
       })
       .catch(() => {});
   };
@@ -337,7 +352,7 @@ export function PhoneDirectShareCard({ compact = false }: { compact?: boolean })
               <button
                 type="button"
                 onClick={() => void promptInstall()}
-                className="btn-press rounded-xl bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2 shrink-0"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2 shrink-0"
               >
                 Install App for 1-Tap Share
               </button>
@@ -363,7 +378,7 @@ export function PhoneDirectShareCard({ compact = false }: { compact?: boolean })
               <button
                 type="button"
                 onClick={copyShortcutUrl}
-                className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
               >
                 {copiedShortcut ? "Copied URL prefix!" : "Copy /share URL prefix"}
               </button>
@@ -389,7 +404,7 @@ export function PhoneDirectShareCard({ compact = false }: { compact?: boolean })
             <button
               type="button"
               onClick={copyShortcutUrl}
-              className="btn-press rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
             >
               {copiedShortcut ? "Copied URL prefix!" : "Copy /share URL prefix"}
             </button>
@@ -456,7 +471,7 @@ export function ShareVenuePicker({
                   type="button"
                   disabled={busy}
                   onClick={() => onPickVenue(target)}
-                  className="btn-press rounded-full border border-accent/35 bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-accent hover:bg-accent-soft disabled:opacity-50"
+                  className="btn-press min-h-[44px] sm:min-h-[36px] rounded-full border border-accent/35 bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-accent hover:bg-accent-soft disabled:opacity-50"
                 >
                   {s.name} · <span className="text-muted">{s.neighborhood}</span>
                 </button>
@@ -473,11 +488,15 @@ export function ShareVenuePicker({
         <input
           type="search"
           value={query}
+          aria-label="Search spots to save and pin"
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search Sydney spots (e.g. Single O, Bistecca, Ragazzi)..."
-          className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+          className="w-full min-h-[44px] rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
         />
-        <div className="max-h-44 overflow-y-auto divide-y divide-line rounded-xl border border-line bg-surface">
+        <div
+          data-modal-scroll="true"
+          className="max-h-44 overflow-y-auto overscroll-contain touch-pan-y divide-y divide-line rounded-xl border border-line bg-surface [-webkit-overflow-scrolling:touch]"
+        >
           {pickableVenues.length === 0 ? (
             <div className="p-3 text-center text-[11px] text-muted">
               No matching atlas venue yet.
@@ -489,7 +508,7 @@ export function ShareVenuePicker({
                 type="button"
                 disabled={busy}
                 onClick={() => onPickVenue(v)}
-                className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs hover:bg-accent-soft/60 disabled:opacity-50"
+                className="w-full min-h-[44px] px-3 py-2 text-left flex items-center justify-between gap-2 text-xs hover:bg-accent-soft/60 disabled:opacity-50"
               >
                 <div className="min-w-0">
                   <div className="font-bold text-ink truncate">{v.name}</div>
@@ -516,7 +535,7 @@ export function ShareVenuePicker({
           <button
             type="button"
             onClick={onSubmitMissingSpot}
-            className="btn-press rounded-xl border border-accent/35 bg-accent-soft px-3 py-1.5 text-[11px] font-semibold text-accent-ink hover:border-accent"
+            className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-accent/35 bg-accent-soft px-3 py-1.5 text-[11px] font-semibold text-accent-ink hover:border-accent"
           >
             + Submit as New Sydney Spot
           </button>

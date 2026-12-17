@@ -1,13 +1,15 @@
 "use client";
 
 import { BrandLogo } from "./BrandLogo";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { EXPANSION_REGIONS, resolveAreaRequestTarget } from "@/lib/location";
 import type { Venue } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/url-safety";
 import { FlameIcon } from "./CuisineIcon";
 import { ModalShell } from "./ModalShell";
+import { MarketDemand } from "./MarketDemand";
+import { pilotEnabled } from "@/lib/pilots";
 
 export interface TrendingDiscoveryItem {
   id: string;
@@ -76,6 +78,20 @@ export function FreshSydneyFeed({
   onOpenVenue: (v: Venue) => void;
 }) {
   const cfg = CITY_CONFIGS[city];
+  const tzLabel = useMemo(() => {
+    try {
+      return (
+        new Intl.DateTimeFormat("en-AU", {
+          timeZone: cfg.timezone,
+          timeZoneName: "short"
+        })
+          .formatToParts(new Date())
+          .find((p) => p.type === "timeZoneName")?.value || "AEST"
+      );
+    } catch {
+      return "AEST";
+    }
+  }, [cfg.timezone]);
   const trendJobName =
     city === "melbourne"
       ? "daily-melbourne-trend-discovery"
@@ -131,7 +147,7 @@ export function FreshSydneyFeed({
               Open-status cron:{" "}
               {latestAuditRun.status === "ok"
                 ? `Verified ${latestAuditRun.refreshedCount} spots`
-                : "Daily 5:00 AM AEDT"}
+                : `Daily 5:00 AM ${tzLabel}`}
             </span>
           )}
           {latestMultiRun && latestMultiRun.status === "ok" && (
@@ -186,7 +202,7 @@ export function FreshSydneyFeed({
                     <button
                       type="button"
                       onClick={() => onOpenVenue(matched)}
-                      className="rounded-full bg-accent-soft border border-accent/25 px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:bg-accent hover:text-white transition"
+                      className="min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] rounded-full bg-accent-soft border border-accent/75 px-2.5 py-1 text-[11px] font-bold text-accent-ink hover:bg-accent hover:text-white transition"
                     >
                       Open {matched.name}
                     </button>
@@ -212,7 +228,7 @@ export function FreshSydneyFeed({
         </div>
       ) : (
         <p className="text-xs text-muted">
-          Daily {cfg.name} food trend sync runs automatically every morning at 5:15 AM AEDT.
+          Daily {cfg.name} food trend sync runs automatically every morning at 5:15 AM {tzLabel}.
         </p>
       )}
     </section>
@@ -227,22 +243,26 @@ export function CitySwitcherModal({
   onSwitchCity,
   onClose,
   cityVotes,
+  sharedVotes = false,
   onVoteCity,
   initialRequestArea = null,
-  initialRequestSlug = null
+  initialRequestSlug = null,
+  cityPinCounts
 }: {
   open: boolean;
   activeCity?: CitySlug;
   onSwitchCity?: (city: CitySlug) => void;
   onClose: () => void;
   cityVotes: CityVoteSummary;
+  sharedVotes?: boolean;
   onVoteCity: (args: {
     citySlug: string;
     spotSuggestion?: string;
     socialUrl?: string;
-  }) => Promise<void>;
+  }) => Promise<"shared" | "preview">;
   initialRequestArea?: string | null;
   initialRequestSlug?: string | null;
+  cityPinCounts?: Partial<Record<CitySlug, number>>;
 }) {
   const [selectedCity, setSelectedCity] = useState<string>("brisbane");
   const [spot, setSpot] = useState("");
@@ -273,20 +293,17 @@ export function CitySwitcherModal({
     setBusy(true);
     setSavedMsg(null);
     try {
-      await onVoteCity({
+      const outcome = await onVoteCity({
         citySlug: selectedCity,
         spotSuggestion: spot.trim() || undefined,
         socialUrl: socialUrl.trim() || undefined
       });
       setSpot("");
       setSocialUrl("");
-      setSavedMsg("Area request & nomination synced live!");
-    } catch {
-      setSpot("");
-      setSocialUrl("");
-      setSavedMsg(
-        "Requested! Saved on this device — sign in anytime to sync globally."
-      );
+      setSavedMsg(outcome === "shared" ? "Request received." : "Preview only. Nothing was sent. Reloading clears it.");
+    } catch (error) {
+      setSavedMsg(error instanceof Error && error.message === "Sign in to send your request."
+        ? error.message : "Could not confirm your request. Check your connection and retry.");
     } finally {
       setBusy(false);
     }
@@ -325,7 +342,7 @@ export function CitySwitcherModal({
             <button
               type="button"
               onClick={handleClose}
-              className="shrink-0 min-h-[40px] cursor-pointer touch-manipulation rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+              className="shrink-0 min-h-[44px] sm:min-h-[36px] cursor-pointer touch-manipulation rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
             >
               Close
             </button>
@@ -333,7 +350,7 @@ export function CitySwitcherModal({
 
           <div
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-5 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
         {/* Live Cities */}
@@ -359,19 +376,20 @@ export function CitySwitcherModal({
                   </div>
                   <p className="text-[11px] text-muted mt-0.5">
                     {slug === "melbourne"
-                      ? "192 verified pins · Fitzroy, CBD & Collingwood · TikTok & YouTube embeds"
-                      : "156 verified pins · RestaurantBench · Daily trend discovery · 14 deals"}
+                      ? `${cityPinCounts?.[slug] ?? 192} verified pins · Fitzroy, CBD & Collingwood · TikTok & YouTube embeds`
+                      : `${cityPinCounts?.[slug] ?? 274} verified pins · RestaurantBench · Daily trend discovery · 14 deals`}
                   </p>
                 </div>
                 <button
                   type="button"
+                  aria-pressed={isViewing}
                   onClick={() => {
                     if (!isViewing) onSwitchCity?.(slug);
                     handleClose();
                   }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`min-h-[44px] sm:min-h-[36px] rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     isViewing
-                      ? "bg-ink text-white dark:text-[#0D1310]"
+                      ? "bg-ink text-ink-fg"
                       : "border border-ink text-ink hover:bg-ink hover:text-white"
                   }`}
                 >
@@ -383,6 +401,7 @@ export function CitySwitcherModal({
         </div>
 
         {/* Request Cities & Suburbs */}
+        {pilotEnabled("markets") && <MarketDemand votes={cityVotes} shared={sharedVotes} />}
         <div className="space-y-2">
           <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
             Request Your City or Suburb Next
@@ -396,11 +415,12 @@ export function CitySwitcherModal({
                 <button
                   key={c.slug}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     setSelectedCity(c.slug);
                     setSavedMsg(null);
                   }}
-                  className={`rounded-xl border p-2.5 text-left transition ${
+                  className={`min-h-[44px] sm:min-h-[36px] rounded-xl border p-2.5 text-left transition ${
                     active
                       ? "border-accent bg-surface shadow-card"
                       : "border-line bg-surface/75 hover:border-ink/40"
@@ -439,6 +459,7 @@ export function CitySwitcherModal({
           </div>
           <input
             type="text"
+            aria-label="Suburb or must-try spot suggestion"
             value={spot}
             onChange={(e) => setSpot(e.target.value)}
             placeholder={
@@ -446,25 +467,30 @@ export function CitySwitcherModal({
                 ? "Suburb, area, or spot (e.g. Parramatta, St Kilda, Cronulla...)"
                 : "Optional: suburb or must-try restaurant/bar name"
             }
-            className="w-full min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
+            className="w-full min-w-0 rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
           />
           <input
             type="url"
+            aria-label="Social or Google Maps URL"
             value={socialUrl}
             onChange={(e) => setSocialUrl(e.target.value)}
             placeholder="Optional: TikTok, Instagram Reel, or Google Maps URL (https://...)"
-            className="w-full min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
+            className="w-full min-w-0 rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-matcha-ink font-medium">
+            <span
+              role={savedMsg ? "status" : undefined}
+              aria-live="polite"
+              className="text-[11px] text-matcha-ink font-medium"
+            >
               {savedMsg || ""}
             </span>
             <button
               type="submit"
               disabled={busy}
-              className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
-              {busy ? "Saving..." : "Request Area"}
+              {busy ? "Saving..." : sharedVotes ? "Request Area" : "Preview request"}
             </button>
           </div>
         </form>

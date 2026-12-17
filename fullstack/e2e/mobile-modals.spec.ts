@@ -76,6 +76,19 @@ async function scrollFeed(page: Page, y: number) {
   return page.evaluate(() => Math.round(window.scrollY));
 }
 
+async function ensureHeaderToolVisible(page: Page, target: Locator) {
+  if (await target.isVisible().catch(() => false)) {
+    return;
+  }
+  const toolsToggle = page
+    .locator("header")
+    .getByRole("button", { name: "More header tools" });
+  if (await toolsToggle.isVisible().catch(() => false)) {
+    await toolsToggle.click();
+  }
+  await expect(target).toBeVisible();
+}
+
 async function assertButtonHitTestableAndInViewport(
   page: Page,
   button: Locator,
@@ -185,7 +198,7 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     await page.goto("/");
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await expect(page.locator('article[role="button"]').first()).toBeVisible();
+    await expect(page.locator('article[data-venue-card="true"]').first()).toBeVisible();
   });
 
   test("CalendarSyncModal loads preset and dismisses via Done, ×, and backdrop without scroll lock trap", async ({
@@ -198,6 +211,9 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     const calBtn = page
       .locator("header")
       .getByRole("button", { name: /^(?:Sync )?Cal(?:\s*\(\d+\))?$/i });
+    await ensureHeaderToolVisible(page, calBtn);
+    // Expanding the tools must not move the feed before the modal opens.
+    expect(Math.abs(await page.evaluate(() => window.scrollY) - startY)).toBeLessThanOrEqual(40);
     await calBtn.click();
 
     const dialog = page.getByRole("dialog", { name: "Sync Calendar" });
@@ -218,12 +234,14 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     await assertScrollUnlockedAndRestored(page, startY);
 
     // Reopen and dismiss via backdrop tap/click
+    await ensureHeaderToolVisible(page, calBtn);
     await calBtn.click();
     await expect(dialog).toBeVisible();
     await assertBackdropDismisses(page, dialog, hasTouch);
     await assertScrollUnlockedAndRestored(page, startY);
 
     // Reopen and dismiss via × button
+    await ensureHeaderToolVisible(page, calBtn);
     await calBtn.click();
     await expect(dialog).toBeVisible();
     await assertButtonHitTestableAndInViewport(page, closeBtn, "Calendar ×");
@@ -242,11 +260,14 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     const startY = await scrollFeed(page, 400);
 
     // 1. AuthModal
-    await page
+    const signInBtn = page
       .locator("header")
-      .getByRole("button", { name: "Sign in" })
-      .click();
-    const authDialog = page.getByRole("dialog", { name: "Account sign in" });
+      .getByRole("button", { name: "Sign in" });
+    await ensureHeaderToolVisible(page, signInBtn);
+    await signInBtn.click();
+    const authDialog = page.getByRole("dialog", {
+      name: "Sign In & Sync Live via Convex"
+    });
     await expect(authDialog).toBeVisible();
     await assertButtonHitTestableAndInViewport(
       page,
@@ -257,12 +278,13 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     await assertScrollUnlockedAndRestored(page, startY);
 
     // 2. SocialImportModal
-    await page
+    const socialBtn = page
       .locator("header")
-      .getByRole("button", { name: "Add TikTok or Instagram Video" })
-      .click();
+      .getByRole("button", { name: "Add TikTok or Instagram Video" });
+    await ensureHeaderToolVisible(page, socialBtn);
+    await socialBtn.click();
     const importDialog = page.getByRole("dialog", {
-      name: /Sync TikTok, Instagram Reel, or YouTube Short/i
+      name: "Drop a Reel, TikTok, X, YouTube Short or Maps Pin"
     });
     await expect(importDialog).toBeVisible();
     await assertButtonHitTestableAndInViewport(
@@ -304,7 +326,9 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     const startY = await page.evaluate(() => Math.round(window.scrollY));
 
     await filtersBtn.click();
-    const drawer = page.getByRole("dialog", { name: "Mobile filters" });
+    const drawer = page.getByRole("dialog", {
+      name: /^(?:Mobile filters|Filter .* Spots)$/i
+    });
     await expect(drawer).toBeVisible();
 
     await assertButtonHitTestableAndInViewport(
@@ -330,7 +354,9 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     const errors = trackRuntimeErrors(page);
     await scrollFeed(page, 500);
 
-    const firstHeading = page.locator('article[role="button"] h3').first();
+    const firstHeading = page
+      .locator('article[data-venue-card="true"] h3')
+      .nth(isMobile ? 1 : 2);
     await firstHeading.scrollIntoViewIfNeeded();
     const startY = await page.evaluate(() => Math.round(window.scrollY));
     expect(startY).toBeGreaterThanOrEqual(400);
@@ -437,10 +463,11 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     const startY = await scrollFeed(page, 400);
 
     // 1. FeedbackModal via header Feedback button
-    await page
+    const feedbackBtn = page
       .locator("header")
-      .getByRole("button", { name: "Send feedback or report a bug" })
-      .click();
+      .getByRole("button", { name: "Send feedback or report a bug" });
+    await ensureHeaderToolVisible(page, feedbackBtn);
+    await feedbackBtn.click();
     const feedbackDialog = page.getByRole("dialog", { name: "Send Feedback" });
     await expect(feedbackDialog).toBeVisible();
     await assertButtonHitTestableAndInViewport(
@@ -451,15 +478,25 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
     await assertBackdropDismisses(page, feedbackDialog, hasTouch);
     await assertScrollUnlockedAndRestored(page, startY);
 
-    // 2. BookingModal via first Book in-app venue card -> VenueSheet -> Book on wheresgood.food
+    // 2. BookingModal via first Instant booking / Book in-app venue card -> VenueSheet -> Book on wheresgood.food
     const bookCard = page
-      .locator('article[role="button"]')
-      .filter({ hasText: "Book in-app" })
+      .locator('article[data-venue-card="true"]')
+      .filter({ hasText: /Instant booking|Book in-app/i })
       .first();
     if ((await bookCard.count()) > 0) {
-      await bookCard.locator("h3").first().scrollIntoViewIfNeeded();
+      // Playwright considers content under the sticky header in view. Its
+      // click retry can then scroll the page after we have sampled scrollY.
+      const title = bookCard.locator("h3").first();
+      await title.scrollIntoViewIfNeeded();
+      await title.evaluate(el => {
+        const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+        const top = el.getBoundingClientRect().top;
+        if (top < headerBottom) window.scrollBy(0, top - headerBottom - 24);
+      });
+      await title.click({ trial: true });
       const cardScrollY = await page.evaluate(() => Math.round(window.scrollY));
-      await bookCard.locator("h3").first().click();
+      await title.click();
+      expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(cardScrollY);
 
       const venueDialog = page.locator('[data-modal-shell="true"][role="dialog"]').first();
       await expect(venueDialog).toBeVisible();
@@ -469,7 +506,9 @@ test.describe("Mobile & Desktop Modal Dismissal & Hit-Test Contract", () => {
       await bookInAppBtn.scrollIntoViewIfNeeded();
       await bookInAppBtn.click();
 
-      const bookingDialog = page.getByRole("dialog", { name: /^Book table at /i });
+      const bookingDialog = page.getByRole("dialog", {
+        name: /^Book (?:table at )?/i
+      });
       await expect(bookingDialog).toBeVisible();
       await assertButtonHitTestableAndInViewport(
         page,

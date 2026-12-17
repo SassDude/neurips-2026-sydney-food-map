@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
 import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import type {
@@ -45,45 +45,57 @@ export function CuratorsView({
   const cfg = CITY_CONFIGS[city];
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
 
-  const platformByHandle = resolveCatalogCreatorPlatforms(venues);
-  const byCreator = new Map<
-    string,
-    {
-      handle: string;
-      platform: CreatorPlatform;
-      venues: Venue[];
-      topCuisine: string;
-    }
-  >();
-
-  venues.forEach((v) => {
-    for (const rec of resolveVenueRecommenders(v)) {
-      const key = normalizeCreatorHandle(rec.handle).toLowerCase();
-      if (!key) continue;
-      const resolvedPlatform = platformByHandle.get(key) ?? rec.platform;
-      const existing = byCreator.get(key) || {
-        handle: rec.handle,
-        platform: resolvedPlatform,
-        venues: [],
-        topCuisine: v.cuisine
-      };
-      if (!existing.venues.some((x) => x.id === v.id)) {
-        existing.venues.push(v);
+  const sorted = useMemo(() => {
+    const platformByHandle = resolveCatalogCreatorPlatforms(venues);
+    const byCreator = new Map<
+      string,
+      {
+        handle: string;
+        platform: CreatorPlatform;
+        venues: Venue[];
+        topCuisine: string;
       }
-      byCreator.set(key, existing);
-    }
-  });
+    >();
 
-  const sorted = Array.from(byCreator.values())
-    .map((c) => {
-      const counts = new Map<string, number>();
-      c.venues.forEach((v) =>
-        counts.set(v.cuisine, (counts.get(v.cuisine) || 0) + 1)
-      );
-      const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0];
-      return { ...c, topCuisine: top ? top[0] : "Dining" };
-    })
-    .sort((a, b) => b.venues.length - a.venues.length);
+    venues.forEach((v) => {
+      for (const rec of resolveVenueRecommenders(v)) {
+        const key = normalizeCreatorHandle(rec.handle).toLowerCase();
+        if (!key) continue;
+        const resolvedPlatform = platformByHandle.get(key) ?? rec.platform;
+        const existing = byCreator.get(key) || {
+          handle: rec.handle,
+          platform: resolvedPlatform,
+          venues: [],
+          topCuisine: v.cuisine
+        };
+        if (!existing.venues.some((x) => x.id === v.id)) {
+          existing.venues.push(v);
+        }
+        byCreator.set(key, existing);
+      }
+    });
+
+    return Array.from(byCreator.values())
+      .map((c) => {
+        const counts = new Map<string, number>();
+        c.venues.forEach((v) =>
+          counts.set(v.cuisine, (counts.get(v.cuisine) || 0) + 1)
+        );
+        const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0];
+        return { ...c, topCuisine: top ? top[0] : "Dining" };
+      })
+      .sort((a, b) => b.venues.length - a.venues.length);
+  }, [venues]);
+
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const copyListLink = (e: React.MouseEvent, handle: string) => {
     e.stopPropagation();
@@ -93,7 +105,13 @@ export function CuratorsView({
     navigator.clipboard?.writeText(url.toString()).catch(() => {});
     setCopiedHandle(handle);
     onShareCreator?.(handle);
-    setTimeout(() => setCopiedHandle(null), 2000);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopiedHandle(null);
+    }, 2000);
   };
 
   return (
@@ -102,9 +120,9 @@ export function CuratorsView({
         <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
           Creator Leaderboard &amp; Shareable Ranked Lists
         </span>
-        <h2 className="font-display mt-1 text-xl font-bold text-ink">
+        <h1 className="font-display mt-1 text-xl font-bold text-ink">
           Top {city === "sydney" ? "NeurIPS & " : ""}{cfg.name} Food Recommenders ({sorted.length})
-        </h2>
+        </h1>
         <p className="mt-1 text-xs text-muted">
           Tap any recommender to filter the atlas to their picks, or copy a shareable link (<code>?creator=@handle</code>).
         </p>
@@ -118,15 +136,9 @@ export function CuratorsView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {sorted.map((c, idx) => (
-          <div
+          <article
             key={c.handle}
-            onClick={() => onSelectCreator(c.handle)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") onSelectCreator(c.handle);
-            }}
-            className="hover-lift btn-press text-left rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3 cursor-pointer"
+            className="hover-lift relative rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
@@ -147,9 +159,13 @@ export function CuratorsView({
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <div className="font-bold text-sm text-ink truncate">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCreator(c.handle)}
+                    className="block w-full text-left font-bold text-sm text-ink truncate hover:text-accent focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-accent focus-visible:after:rounded-2xl"
+                  >
                     {c.handle}
-                  </div>
+                  </button>
                   <div className="text-xs text-muted">
                     {c.venues.length} pick{c.venues.length > 1 ? "s" : ""} ·{" "}
                     {c.topCuisine}
@@ -159,7 +175,7 @@ export function CuratorsView({
               <button
                 type="button"
                 onClick={(e) => copyListLink(e, c.handle)}
-                className="shrink-0 rounded-full border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink"
+                className="relative z-10 shrink-0 min-h-[44px] sm:min-h-[36px] rounded-full border border-line bg-subtle px-2.5 py-1 text-[10.5px] font-semibold text-ink hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {copiedHandle === c.handle ? "Copied" : "Share List"}
               </button>
@@ -179,7 +195,7 @@ export function CuratorsView({
                 </span>
               )}
             </div>
-          </div>
+          </article>
         ))}
       </div>
     </div>
@@ -260,9 +276,9 @@ export function SnapshotsView({
           <span className="font-mono text-[10.5px] font-bold uppercase text-accent">
             IRL Table Archive
           </span>
-          <h2 className="font-display mt-0.5 text-xl font-bold text-ink">
+          <h1 className="font-display mt-0.5 text-xl font-bold text-ink">
             {cfg.name} Food &amp; Table Snapshots
-          </h2>
+          </h1>
           <p className="mt-1 text-xs text-muted max-w-xl">
             Candid food photos dropped by diners across {cfg.name}. Tap any snapshot to open the venue card and walking route.
           </p>
@@ -270,7 +286,7 @@ export function SnapshotsView({
         <button
           type="button"
           onClick={() => setShowDrop((v) => !v)}
-          className="btn-press rounded-full bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
+          className="btn-press min-h-[44px] sm:min-h-[36px] rounded-full bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
         >
           {showDrop ? "Close" : "+ Drop a Snapshot"}
         </button>
@@ -286,7 +302,7 @@ export function SnapshotsView({
             <select
               value={venueId}
               onChange={(e) => setVenueId(e.target.value)}
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-base sm:text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {venues
                 .filter((v) => v.tier !== "hq" && v.tier !== "precinct")
@@ -306,7 +322,7 @@ export function SnapshotsView({
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-base sm:text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
           </label>
           <label className="block space-y-1 text-xs sm:col-span-2">
@@ -317,18 +333,18 @@ export function SnapshotsView({
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="e.g. Char Kway Teow + kopi ice before afternoon workshops"
-              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs"
+              className="w-full rounded-xl border border-line bg-subtle px-3 py-2.5 text-base sm:text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
           </label>
           <div className="sm:col-span-2 flex items-center justify-between gap-2">
             {photoError ? (
-              <span className="text-xs font-medium text-closed">{photoError}</span>
+              <span className="text-xs font-medium text-closed-ink">{photoError}</span>
             ) : (
               <span />
             )}
             <button
               type="submit"
-              className="btn-press rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white"
             >
               Post Snapshot
             </button>
@@ -344,8 +360,7 @@ export function SnapshotsView({
           return (
           <article
             key={s.id}
-            onClick={() => onOpenVenue(s.venueId)}
-            className="hover-lift group cursor-pointer overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
+            className="hover-lift group relative overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
           >
             <div className="relative h-56 w-full bg-muted-soft overflow-hidden">
               {safeImageSrc ? (
@@ -361,16 +376,20 @@ export function SnapshotsView({
                   Venue photo
                 </div>
               )}
-              <span className="absolute left-3 top-3 rounded-full bg-surface/92 backdrop-blur px-2.5 py-0.5 text-[10px] font-bold text-ink">
+              <span className="absolute left-3 top-3 rounded-full bg-surface/95 backdrop-blur px-2.5 py-0.5 text-[10px] font-bold text-ink">
                 {s.vibeTag}
               </span>
             </div>
             <div className="p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-display font-bold text-ink">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => onOpenVenue(s.venueId)}
+                  className="text-left font-display font-bold text-ink hover:text-accent focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-accent focus-visible:after:rounded-2xl"
+                >
                   {s.venueName}
-                </span>
-                <span className="font-mono text-[10.5px] text-muted">
+                </button>
+                <span className="font-mono text-[10.5px] text-muted shrink-0">
                   {s.neighborhood}
                 </span>
               </div>
@@ -571,11 +590,27 @@ export function DealsView({
   const safeFtHeaderUrl = isSafeHttpUrl(ftHeader.url) ? ftHeader.url : cfg.firstTableBase;
   const safeEcHeaderUrl = isSafeHttpUrl(ecHeader.url) ? ecHeader.url : cfg.eatClubBase;
 
+  const refSavedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (refSavedTimerRef.current !== null) {
+        window.clearTimeout(refSavedTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleSaveRefs = (e: React.FormEvent) => {
     e.preventDefault();
     onSaveReferrals?.({ ft: ftInput.trim(), ec: ecInput.trim() });
     setRefSaved(true);
-    setTimeout(() => setRefSaved(false), 2500);
+    if (refSavedTimerRef.current !== null) {
+      window.clearTimeout(refSavedTimerRef.current);
+    }
+    refSavedTimerRef.current = window.setTimeout(() => {
+      refSavedTimerRef.current = null;
+      setRefSaved(false);
+    }, 2500);
   };
 
   const handleOpenVenueById = (venueId: string, offerId?: string) => {
@@ -644,9 +679,9 @@ export function DealsView({
               : "Paste Your Referral Link Below"}
           </span>
         </div>
-        <h2 className="font-display text-xl font-bold text-ink">
+        <h1 className="font-display text-xl font-bold text-ink">
           50% Off First Table &amp; Up to 40% Off EatClub in {cfg.name}
-        </h2>
+        </h1>
         <p className="text-xs text-muted max-w-2xl leading-relaxed">
           {ftHeader.isReferralActive && ecHeader.isReferralActive
             ? `Use the First Table and EatClub links below to sign up with our host promo and unlock 50% off early-bird bookings or up to 40% off off-peak tables across ${cfg.name}.`
@@ -662,19 +697,21 @@ export function DealsView({
               type="url"
               value={ftInput}
               onChange={(e) => setFtInput(e.target.value)}
+              aria-label="First Table referral URL"
               placeholder="Your First Table invite URL (https://www.firsttable.com.au/sign-up/promo?...)"
-              className="sm:col-span-5 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              className="sm:col-span-5 rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
             />
             <input
               type="url"
               value={ecInput}
               onChange={(e) => setEcInput(e.target.value)}
+              aria-label="EatClub referral URL"
               placeholder="Your EatClub referral URL (https://links.eatclub.com.au/...)"
-              className="sm:col-span-5 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+              className="sm:col-span-5 rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
             />
             <button
               type="submit"
-              className="btn-press sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
+              className="btn-press min-h-[44px] sm:min-h-[36px] sm:col-span-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
             >
               {refSaved ? "Activated!" : "Save Links"}
             </button>
@@ -711,18 +748,21 @@ export function DealsView({
         {dealVenues.map((v) => (
           <article
             key={v.id}
-            className="hover-lift rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
+            className="hover-lift relative rounded-2xl border border-line bg-surface p-4 shadow-card flex flex-col justify-between gap-3"
           >
             <div>
               <span className="inline-block rounded-full bg-matcha-soft border-[1.5px] border-matcha text-matcha-ink px-2.5 py-0.5 text-[11px] font-bold">
                 {v.deal?.badge}
               </span>
-              <h3
-                onClick={() => onOpenVenue(v)}
-                className="font-display mt-2 text-base font-bold text-ink hover:text-accent cursor-pointer"
-              >
-                {v.name}
-              </h3>
+              <h2 className="font-display mt-2 text-base font-bold text-ink">
+                <button
+                  type="button"
+                  onClick={() => onOpenVenue(v)}
+                  className="text-left hover:text-accent focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-accent focus-visible:after:rounded-2xl"
+                >
+                  {v.name}
+                </button>
+              </h2>
               <p className="text-xs text-muted">
                 {v.cuisine} · {v.neighborhood} · {v.walk_min}m from {cfg.hubShort}
               </p>
@@ -730,7 +770,7 @@ export function DealsView({
                 {v.deal?.detail}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
+            <div className="relative z-10 flex flex-wrap gap-2 pt-2 border-t border-line">
               {v.deal?.platforms.map((p) => {
                 const res = getDealReferralUrl(
                   p,
@@ -771,7 +811,7 @@ export function DealsView({
               <button
                 type="button"
                 onClick={() => onHostAtVenue(v)}
-                className="btn-press rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
               >
                 Host Group Table
               </button>

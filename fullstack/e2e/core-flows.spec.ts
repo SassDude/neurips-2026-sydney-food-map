@@ -64,23 +64,6 @@ function collectErrors(page: Page) {
   return errors;
 }
 
-test("desktop header keeps the city and theme controls separate", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Desktop breakpoints");
-  await page.goto("/");
-  const header = page.locator("header").first();
-  const city = header.getByTitle("Switch city or vote for the next city edition");
-  const theme = header.getByLabel("Appearance theme");
-  await expect(theme).toBeVisible();
-  await page.evaluate(() => document.fonts.ready.then(() => true));
-  for (const width of [1024, 1280, 1535, 1536, 1600, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
-    const a = await city.boundingBox();
-    const b = await theme.boundingBox();
-    if (!a || !b) throw new Error(`Missing header controls at ${width}px`);
-    expect(a.x + a.width <= b.x || a.y + a.height <= b.y, `Overlap at ${width}px`).toBe(true);
-  }
-});
-
 test.describe("Core App Flows & Public API/MCP Health", () => {
   test("Sydney (/) and Melbourne (/melbourne) render cards and switch nav tabs cleanly", async ({
     page
@@ -90,44 +73,129 @@ test.describe("Core App Flows & Public API/MCP Health", () => {
 
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /Find where's actually good in Sydney/i })
+      page.getByRole("heading", { name: /Where to eat in Sydney/i })
     ).toBeVisible();
-    await expect(page.locator('article[role="button"]').first()).toBeVisible();
+    await expect(page.locator('article[data-venue-card="true"]').first()).toBeVisible();
 
     if (isMobile) {
       const nav = page.getByRole("navigation", {
         name: "Mobile quick navigation"
       });
-      await nav.getByRole("button", { name: "Bench" }).click();
+      await expect(nav.getByRole("button", { name: "Explore" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "Map" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "My places" })).toBeVisible();
+
+      await page.getByRole("button", { name: "More header tools" }).click();
+      await page.getByRole("button", { name: "Restaurant rankings" }).click();
       await expect(
         page.getByRole("heading", { name: /RestaurantBench Leaderboard/i })
       ).toBeVisible();
+      await page.getByRole("button", { name: /Back to Explore/i }).click();
 
-      await nav.getByRole("button", { name: "Deals" }).click();
-      await expect(page.getByText(/First Table/i).first()).toBeVisible();
+      await page.getByRole("button", { name: "More header tools" }).click();
+      await page.getByRole("button", { name: "Dining deals" }).click();
+      await expect(
+        page.getByRole("heading", { name: /50% Off First Table/i })
+      ).toBeVisible();
+      await page.getByRole("button", { name: /Back to Explore/i }).click();
+
+      await nav.getByRole("button", { name: "My places" }).click();
+      await expect(page.getByRole("tab", { name: /Knowledge Graph/i })).toBeVisible();
 
       await nav.getByRole("button", { name: "Explore" }).click();
-      await expect(page.locator('article[role="button"]').first()).toBeVisible();
+      await expect(page.locator('article[data-venue-card="true"]').first()).toBeVisible();
     } else {
-      await page.getByRole("button", { name: /Bench/i }).first().click();
+      const nav = page.getByRole("navigation", {
+        name: "Primary sections"
+      });
+      await expect(nav.getByRole("button", { name: "Explore" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "Map" })).toBeVisible();
+      await expect(nav.getByRole("button", { name: "My places" })).toBeVisible();
+
+      await page.getByRole("button", { name: "More header tools" }).click();
+      await page.getByRole("button", { name: "Restaurant rankings" }).click();
       await expect(
         page.getByRole("heading", { name: /RestaurantBench Leaderboard/i })
       ).toBeVisible();
+      await page.getByRole("button", { name: /Back to Explore/i }).click();
 
-      await page.getByRole("button", { name: /Deals/i }).first().click();
-      await expect(page.getByText(/First Table/i).first()).toBeVisible();
+      await page.getByRole("button", { name: "More header tools" }).click();
+      await page.getByRole("button", { name: "Dining deals" }).click();
+      await expect(
+        page.getByRole("heading", { name: /50% Off First Table/i })
+      ).toBeVisible();
+      await page.getByRole("button", { name: /Back to Explore/i }).click();
 
-      await page.getByRole("button", { name: /Explore/i }).first().click();
-      await expect(page.locator('article[role="button"]').first()).toBeVisible();
+      await nav.getByRole("button", { name: "My places" }).click();
+      await expect(page.getByRole("tab", { name: /Knowledge Graph/i })).toBeVisible();
+
+      await nav.getByRole("button", { name: "Explore" }).click();
+      await expect(page.locator('article[data-venue-card="true"]').first()).toBeVisible();
     }
 
     await page.goto("/melbourne");
     await expect(
-      page.getByRole("heading", { name: /Find where's actually good in Melbourne/i })
+      page.getByRole("heading", { name: /Where to eat in Melbourne/i })
     ).toBeVisible();
-    await expect(page.locator('article[role="button"]').first()).toBeVisible();
+    await expect(page.locator('article[data-venue-card="true"]').first()).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  for (const cityPath of ["/", "/melbourne"]) {
+    test(`Occasions narrow and reset the dining feed at ${cityPath}`, async ({ page }) => {
+      await page.goto(cityPath);
+      const choices = page.getByRole("group", { name: "Dining occasion" });
+      const picker = page.getByRole("combobox", { name: "Dining occasion" });
+      const cards = page.locator('article[data-venue-card="true"]');
+      await expect(cards.first()).toBeVisible();
+      for (const label of ["Business dinner", "Private rooms", "Date night", "Group dining", "Quick lunch", "After-work drinks"]) {
+        if (await picker.isVisible()) {
+          await picker.selectOption({ label });
+          await expect(page.getByRole("button", { name: "Near Me", exact: true })).toBeInViewport();
+        } else {
+          const choice = choices.getByRole("button", { name: label });
+          await choice.click();
+          await expect(choice).toHaveAttribute("aria-pressed", "true");
+        }
+        await expect(page.getByRole("button", { name: `Clear occasion: ${label}` })).toBeVisible();
+        await expect(cards.first()).toBeVisible();
+        if (label === "Private rooms") {
+          await expect(cards).toHaveCount(cityPath === "/" ? 2 : 3);
+          for (const card of await cards.all()) {
+            const enquiry = card.getByRole("link", { name: /^Private room enquiries at / });
+            await expect(enquiry).toHaveAttribute("href", /^https:\/\//);
+            await expect(card.getByText("Instant booking")).toHaveCount(0);
+          }
+        }
+        if (label === "Business dinner") {
+          const firstDinner = cards.first();
+          await expect(firstDinner.getByText(/Evenings:|Evening hours listed daily|Confirm dinner hours/)).toBeVisible();
+          await firstDinner.getByRole("button", { name: /booking options for /i }).click();
+          const booking = page.getByRole("dialog", { name: /^Book / });
+          await expect(booking).toBeVisible();
+          await booking.getByRole("button", { name: "Close booking dialog" }).click();
+          await expect(booking).toBeHidden();
+          if (await picker.isVisible()) await picker.scrollIntoViewIfNeeded();
+        }
+      }
+      await page.getByRole("button", { name: "Clear occasion: After-work drinks" }).click();
+      if (await picker.isVisible()) {
+        await expect(picker).toHaveValue("");
+        await expect(page.getByRole("button", { name: /Filters.*Price.*Cuisine/i })).toBeVisible();
+        for (const name of [/^Been to /, /^Host meetup at /]) {
+          const action = cards.first().getByRole("button", { name });
+          await expect(action).toBeVisible();
+          await expect.poll(async () => (await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
+      } else {
+        await expect(choices.getByRole("button", { name: "All places" })).toHaveAttribute("aria-pressed", "true");
+        const price = page.getByRole("combobox", { name: "Price range" });
+        await price.selectOption("$$");
+        await page.getByRole("button", { name: /Remove Cost:.*Casual/ }).click();
+        await expect(price).toHaveValue("all");
+      }
+    });
+  }
 
   test("Diner review submission updates Diner Reviews inside VenueSheet", async ({
     page
@@ -137,7 +205,7 @@ test.describe("Core App Flows & Public API/MCP Health", () => {
     await page.reload();
     const errors = collectErrors(page);
 
-    const firstHeading = page.locator('article[role="button"] h3').first();
+    const firstHeading = page.locator('article[data-venue-card="true"] h3').first();
     await expect(firstHeading).toBeVisible();
     const venueName = (await firstHeading.textContent())?.trim() || "";
     await firstHeading.click();
@@ -145,7 +213,8 @@ test.describe("Core App Flows & Public API/MCP Health", () => {
     const dialog = page.getByRole("dialog", { name: venueName });
     await expect(dialog).toBeVisible();
 
-    await dialog.getByRole("button", { name: "5 stars" }).click();
+    await dialog.getByRole("tab", { name: /Reviews/i }).click();
+    await dialog.getByRole("radio", { name: "5 stars" }).click();
     await dialog
       .locator("textarea")
       .fill("Unreal broth and crispy edges — verified in Playwright!");

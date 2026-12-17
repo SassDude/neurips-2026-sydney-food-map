@@ -165,9 +165,6 @@ export function classifyLocationCoverage(
 
   let nearestVenue: LocationCoverage["nearestVenue"] = null;
   const countsByCity: Record<CitySlug, number> = { sydney: 0, melbourne: 0 };
-  const nearestByCity: Partial<
-    Record<CitySlug, { distKm: number; neighborhood: string }>
-  > = {};
 
   for (const city of ["sydney", "melbourne"] as CitySlug[]) {
     const list = datasetsByCity[city]?.venues || [];
@@ -178,10 +175,6 @@ export function classifyLocationCoverage(
       const d = haversineKm(lat, lng, v.lat, v.lng);
       if (d <= 5) {
         countsByCity[city] += 1;
-      }
-      const prevCityBest = nearestByCity[city];
-      if (!prevCityBest || d < prevCityBest.distKm) {
-        nearestByCity[city] = { distKm: d, neighborhood: v.neighborhood };
       }
       if (!nearestVenue || d < nearestVenue.distKm) {
         nearestVenue = {
@@ -299,12 +292,21 @@ function sanitizeGeoText(raw: unknown, maxLen = 48): string {
 
 export async function reverseGeocodeArea(
   lat: number,
-  lng: number
+  lng: number,
+  externalSignal?: AbortSignal
 ): Promise<string | null> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   if (typeof fetch !== "function") return null;
+  if (externalSignal?.aborted) return null;
 
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const onExternalAbort = ctrl ? () => ctrl.abort() : null;
+  if (ctrl && externalSignal && onExternalAbort) {
+    externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    if (externalSignal.aborted) {
+      ctrl.abort();
+    }
+  }
   const timer =
     ctrl && typeof setTimeout === "function"
       ? setTimeout(() => ctrl.abort(), 4000)
@@ -345,17 +347,29 @@ export async function reverseGeocodeArea(
     return null;
   } finally {
     if (timer !== null) clearTimeout(timer);
+    if (externalSignal && onExternalAbort) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }
 
 export async function forwardGeocodePlace(
   query: string,
-  nearCenter?: { lat: number; lng: number }
+  nearCenter?: { lat: number; lng: number },
+  externalSignal?: AbortSignal
 ): Promise<{ lat: number; lng: number; label: string } | null> {
   const cleanQ = sanitizeGeoText(query, 80);
   if (cleanQ.length < 2 || typeof fetch !== "function") return null;
+  if (externalSignal?.aborted) return null;
 
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const onExternalAbort = ctrl ? () => ctrl.abort() : null;
+  if (ctrl && externalSignal && onExternalAbort) {
+    externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    if (externalSignal.aborted) {
+      ctrl.abort();
+    }
+  }
   const timer =
     ctrl && typeof setTimeout === "function"
       ? setTimeout(() => ctrl.abort(), 4000)
@@ -394,5 +408,8 @@ export async function forwardGeocodePlace(
     return null;
   } finally {
     if (timer !== null) clearTimeout(timer);
+    if (externalSignal && onExternalAbort) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }

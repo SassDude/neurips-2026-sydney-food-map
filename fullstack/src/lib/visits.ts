@@ -124,6 +124,7 @@ export function sanitizeCompanionsClient(raw: string[]): string[] {
       .slice(0, 48);
     if (!cleaned) continue;
     const key = cleaned.toLowerCase();
+    if (key === "solo" || key === "alone" || key === "myself") continue;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(cleaned);
@@ -313,6 +314,7 @@ export function sanitizeDishesClient(raw: string[] | undefined): string[] {
       .slice(0, 40);
     if (!cleaned) continue;
     const key = cleaned.toLowerCase();
+    if (key === "solo" || key === "alone" || key === "myself") continue;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(cleaned);

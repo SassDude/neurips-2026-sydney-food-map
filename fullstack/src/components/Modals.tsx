@@ -31,13 +31,37 @@ import {
   type ShareMediaEmbed
 } from "./ShareImportBlocks";
 
-function handleFieldFocus(e: React.FocusEvent<HTMLInputElement>) {
-  const el = e.currentTarget;
-  window.setTimeout(() => {
-    if (typeof el?.scrollIntoView === "function") {
-      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+function useFieldFocusScroll() {
+  const focusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  return useCallback((e: React.FocusEvent<HTMLInputElement>) => {
+    const el = e.currentTarget;
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
     }
-  }, 120);
+    focusTimerRef.current = window.setTimeout(() => {
+      focusTimerRef.current = null;
+      if (typeof el?.scrollIntoView === "function" && el.isConnected) {
+        const prefersReduced =
+          typeof window !== "undefined" &&
+          window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({
+          block: "nearest",
+          behavior: prefersReduced ? "auto" : "smooth"
+        });
+      }
+    }, 120);
+  }, []);
 }
 
 async function withAuthTimeout<T>(
@@ -112,6 +136,7 @@ export function AuthModal({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
+  const [profileSavedIsError, setProfileSavedIsError] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
   const [pendingAction, setPendingAction] = useState<"google" | "password" | null>(
@@ -122,6 +147,10 @@ export function AuthModal({
   const openEpochRef = useRef(0);
   const wasAnonymousWhileOpenRef = useRef(false);
   const autoClosedRef = useRef(false);
+  const dirtyProfileRef = useRef(false);
+  const savingProfileRef = useRef(false);
+  const submittingRef = useRef(false);
+  const handleFieldFocus = useFieldFocusScroll();
 
   useEffect(() => {
     if (typeof navigator !== "undefined") {
@@ -130,6 +159,7 @@ export function AuthModal({
   }, []);
 
   const clearPending = useCallback(() => {
+    submittingRef.current = false;
     setLoading(false);
     setPendingAction(null);
   }, []);
@@ -160,7 +190,11 @@ export function AuthModal({
   }, [open, user, clearPending, onClose]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      dirtyProfileRef.current = false;
+      return;
+    }
+    if (dirtyProfileRef.current) return;
     setEditName(user?.displayName || "");
     setAffiliation(resolvedSocials?.affiliation || "");
     setResearchTrack(resolvedSocials?.researchTrack || "Any / Open");
@@ -170,16 +204,8 @@ export function AuthModal({
     setLinkedinUrl(resolvedSocials?.linkedinUrl || "");
     setWebsiteUrl(resolvedSocials?.websiteUrl || "");
     setProfileSavedMsg(null);
+    setProfileSavedIsError(false);
   }, [open, user, resolvedSocials]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleDismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, handleDismiss]);
 
   useEffect(() => {
     if (!open) return;
@@ -205,16 +231,18 @@ export function AuthModal({
     };
   }, [open, pendingAction, clearPending]);
 
+  const hasResendCooldown = resendCooldown > 0;
   useEffect(() => {
-    if (!open || resendCooldown <= 0) return;
+    if (!open || !hasResendCooldown) return;
     const timer = window.setInterval(() => {
       setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [open, resendCooldown]);
+  }, [open, hasResendCooldown]);
 
   useEffect(() => {
     openEpochRef.current += 1;
+    submittingRef.current = false;
     if (open) return;
     setEmail("");
     setPassword("");
@@ -225,6 +253,8 @@ export function AuthModal({
     setInfoMsg(null);
     setResendCooldown(0);
     setMode("signUp");
+    savingProfileRef.current = false;
+    setSavingProfile(false);
     clearPending();
     setShowPassword(false);
   }, [open, clearPending]);
@@ -246,21 +276,32 @@ export function AuthModal({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onUpdateProfile) return;
+    if (!onUpdateProfile || savingProfileRef.current) return;
+    const reqEpoch = openEpochRef.current;
+    savingProfileRef.current = true;
     setSavingProfile(true);
     setProfileSavedMsg(null);
+    setProfileSavedIsError(false);
     try {
       await onUpdateProfile({
         displayName: editName.trim() || user?.displayName,
         socials: previewSocials || {}
       });
+      if (openEpochRef.current !== reqEpoch) return;
+      dirtyProfileRef.current = false;
+      setProfileSavedIsError(false);
       setProfileSavedMsg("Profile socials & research page saved!");
     } catch (err) {
+      if (openEpochRef.current !== reqEpoch) return;
+      setProfileSavedIsError(true);
       setProfileSavedMsg(
         err instanceof Error ? err.message : "Could not save profile links."
       );
     } finally {
-      setSavingProfile(false);
+      savingProfileRef.current = false;
+      if (openEpochRef.current === reqEpoch) {
+        setSavingProfile(false);
+      }
     }
   };
 
@@ -282,12 +323,14 @@ export function AuthModal({
       !onPasswordAuth ||
       mode !== "reset-verification" ||
       resendCooldown > 0 ||
-      loading
+      loading ||
+      submittingRef.current
     ) {
       return;
     }
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail) return;
+    submittingRef.current = true;
     const reqEpoch = openEpochRef.current;
     setLoading(true);
     setPendingAction("password");
@@ -311,7 +354,7 @@ export function AuthModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || submittingRef.current) return;
     const trimmedEmail = email.trim().toLowerCase();
 
     if (
@@ -365,6 +408,7 @@ export function AuthModal({
       }
     }
 
+    submittingRef.current = true;
     const reqEpoch = openEpochRef.current;
     setLoading(true);
     setPendingAction("password");
@@ -532,10 +576,10 @@ export function AuthModal({
         <input
           type="text"
           value={affiliation}
-          onChange={(e) => setAffiliation(e.target.value)}
+          onChange={(e) => { dirtyProfileRef.current = true; setAffiliation(e.target.value); }}
           onFocus={handleFieldFocus}
           placeholder="e.g. Stanford AI Lab, Mila, Google DeepMind"
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         />
       </label>
 
@@ -543,8 +587,8 @@ export function AuthModal({
         <span className="font-semibold text-ink">NeurIPS Research Track</span>
         <select
           value={researchTrack}
-          onChange={(e) => setResearchTrack(e.target.value)}
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          onChange={(e) => { dirtyProfileRef.current = true; setResearchTrack(e.target.value); }}
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         >
           {NEURIPS_RESEARCH_TRACKS.map((track) => (
             <option key={track} value={track}>
@@ -561,10 +605,10 @@ export function AuthModal({
         <input
           type="text"
           value={scholarUrl}
-          onChange={(e) => setScholarUrl(e.target.value)}
+          onChange={(e) => { dirtyProfileRef.current = true; setScholarUrl(e.target.value); }}
           onFocus={handleFieldFocus}
           placeholder="https://scholar.google.com/citations?user=..."
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         />
       </label>
 
@@ -573,10 +617,10 @@ export function AuthModal({
         <input
           type="text"
           value={xHandle}
-          onChange={(e) => setXHandle(e.target.value)}
+          onChange={(e) => { dirtyProfileRef.current = true; setXHandle(e.target.value); }}
           onFocus={handleFieldFocus}
           placeholder="@yourhandle"
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         />
       </label>
 
@@ -585,10 +629,10 @@ export function AuthModal({
         <input
           type="text"
           value={githubUrl}
-          onChange={(e) => setGithubUrl(e.target.value)}
+          onChange={(e) => { dirtyProfileRef.current = true; setGithubUrl(e.target.value); }}
           onFocus={handleFieldFocus}
           placeholder="github.com/handle or @handle"
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         />
       </label>
 
@@ -597,10 +641,10 @@ export function AuthModal({
         <input
           type="text"
           value={linkedinUrl}
-          onChange={(e) => setLinkedinUrl(e.target.value)}
+          onChange={(e) => { dirtyProfileRef.current = true; setLinkedinUrl(e.target.value); }}
           onFocus={handleFieldFocus}
           placeholder="linkedin.com/in/handle"
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         />
       </label>
 
@@ -609,10 +653,10 @@ export function AuthModal({
         <input
           type="text"
           value={websiteUrl}
-          onChange={(e) => setWebsiteUrl(e.target.value)}
+          onChange={(e) => { dirtyProfileRef.current = true; setWebsiteUrl(e.target.value); }}
           onFocus={handleFieldFocus}
           placeholder="https://yourlab.org or bsky.app/..."
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+          className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
         />
       </label>
     </div>
@@ -628,15 +672,23 @@ export function AuthModal({
           ? "Enter 8-Digit Reset Code"
           : "Sign In & Sync Live via Convex";
 
+  const authDialogLabel = user
+    ? "Your Profile & Socials"
+    : mode === "verify-email"
+      ? "Verify Your Email"
+      : mode === "forgot-password" || mode === "reset-verification"
+        ? "Reset Your Password"
+        : "Account sign in";
+
   return (
     <ModalShell
       open={open}
       onClose={handleDismiss}
-      ariaLabel="Account sign in"
+      ariaLabel={authDialogLabel}
+      ariaLabelledBy="auth-modal-heading"
       layer="auth"
       placement="center"
       dismissDisabled={loading}
-      closeOnEscape={false}
       backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight }) => (
@@ -649,7 +701,10 @@ export function AuthModal({
           <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
             <div>
               <BrandLogo size="sm" />
-              <h2 className="font-display text-lg font-bold text-ink mt-1">
+              <h2
+                id="auth-modal-heading"
+                className="font-display text-lg font-bold text-ink mt-1"
+              >
                 {headingText}
               </h2>
             </div>
@@ -657,7 +712,7 @@ export function AuthModal({
               type="button"
               onClick={handleDismiss}
               aria-label="Close"
-              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
+              className="h-11 w-11 [@media(pointer:fine)]:sm:h-10 [@media(pointer:fine)]:sm:w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line-strong bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95"
             >
               ×
             </button>
@@ -665,7 +720,7 @@ export function AuthModal({
 
           <div
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-10 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
         <div
@@ -708,10 +763,10 @@ export function AuthModal({
                 <input
                   type="text"
                   value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
+                  onChange={(e) => { dirtyProfileRef.current = true; setEditName(e.target.value); }}
                   onFocus={handleFieldFocus}
                   placeholder="Your name"
-                  className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-base sm:text-sm text-ink"
+                  className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2 text-base sm:text-sm text-ink"
                 />
               </label>
 
@@ -720,12 +775,20 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+                className="min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
               >
                 {savingProfile ? "Saving..." : "Save Profile Links"}
               </button>
               {profileSavedMsg && (
-                <p className="text-xs font-semibold text-sage">
+                <p
+                  role={profileSavedIsError ? "alert" : "status"}
+                  aria-live={profileSavedIsError ? "assertive" : "polite"}
+                  className={
+                    profileSavedIsError
+                      ? "rounded-xl border border-closed-border bg-closed-soft px-3 py-2 text-xs font-semibold text-closed-ink"
+                      : "text-xs font-semibold text-matcha-ink"
+                  }
+                >
                   {profileSavedMsg}
                 </p>
               )}
@@ -738,7 +801,7 @@ export function AuthModal({
                   onClose();
                   onViewSaved();
                 }}
-                className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2"
+                className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2"
               >
                 View My Saved Places ({savedCount})
               </button>
@@ -747,12 +810,13 @@ export function AuthModal({
               type="button"
               disabled={loading}
               onClick={() => {
-                if (loading) return;
+                if (loading || submittingRef.current) return;
+                submittingRef.current = true;
                 setLoading(true);
-                void onSignOut();
+                void Promise.resolve(onSignOut()).catch(() => {});
                 onClose();
               }}
-              className="btn-press w-full rounded-xl border border-line py-2.5 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
+              className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full rounded-xl border border-line-strong py-2.5 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
             >
               Sign Out
             </button>
@@ -766,7 +830,7 @@ export function AuthModal({
                   onClose();
                   onViewSaved();
                 }}
-                className="btn-press w-full rounded-xl border border-line bg-subtle py-2 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full rounded-xl border border-line-strong bg-subtle py-2 text-xs font-semibold text-ink hover:border-ink"
               >
                 View Your Saved Places ({savedCount})
               </button>
@@ -780,6 +844,8 @@ export function AuthModal({
                     type="button"
                     disabled={loading}
                     onClick={async () => {
+                      if (loading || submittingRef.current) return;
+                      submittingRef.current = true;
                       const reqEpoch = openEpochRef.current;
                       setLoading(true);
                       setPendingAction("google");
@@ -802,7 +868,7 @@ export function AuthModal({
                         );
                       }
                     }}
-                    className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition disabled:opacity-50"
+                    className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface py-2.5 text-xs font-semibold text-ink hover:border-ink transition disabled:opacity-50"
                   >
                     <span>
                       {loading && pendingAction === "google"
@@ -827,9 +893,10 @@ export function AuthModal({
                 <div className="grid grid-cols-2 gap-1 rounded-xl bg-subtle p-1 border border-line text-xs font-semibold">
                   <button
                     type="button"
+                    aria-pressed={mode === "signUp"}
                     disabled={loading}
                     onClick={() => switchMode("signUp")}
-                    className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
+                    className={`min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-lg py-1.5 transition disabled:opacity-50 ${
                       mode === "signUp"
                         ? "bg-ink text-white"
                         : "text-muted hover:text-ink"
@@ -839,9 +906,10 @@ export function AuthModal({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={mode === "signIn"}
                     disabled={loading}
                     onClick={() => switchMode("signIn")}
-                    className={`rounded-lg py-1.5 transition disabled:opacity-50 ${
+                    className={`min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-lg py-1.5 transition disabled:opacity-50 ${
                       mode === "signIn"
                         ? "bg-ink text-white"
                         : "text-muted hover:text-ink"
@@ -876,7 +944,7 @@ export function AuthModal({
                     onChange={(e) => setDisplayName(e.target.value)}
                     onFocus={handleFieldFocus}
                     placeholder="e.g. Pat / NeurIPS Researcher"
-                    className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
                   />
                 </div>
               )}
@@ -902,7 +970,7 @@ export function AuthModal({
                     onChange={(e) => setEmail(e.target.value)}
                     onFocus={handleFieldFocus}
                     placeholder="you@university.edu"
-                    className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
                   />
                 </div>
               )}
@@ -931,14 +999,14 @@ export function AuthModal({
                       onChange={(e) => setPassword(e.target.value)}
                       onFocus={handleFieldFocus}
                       placeholder="Minimum 10 characters"
-                      className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 pr-16 text-base sm:text-sm text-ink"
+                      className="w-full rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 pr-16 text-base sm:text-sm text-ink"
                     />
                     <button
                       type="button"
                       disabled={loading}
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink disabled:opacity-50"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] [@media(pointer:fine)]:sm:min-h-[32px] [@media(pointer:fine)]:sm:min-w-[32px] items-center justify-center rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink disabled:opacity-50"
                     >
                       {showPassword ? "Hide" : "Show"}
                     </button>
@@ -955,17 +1023,21 @@ export function AuthModal({
                 <div className="rounded-xl border border-line bg-paper/50 p-3 space-y-2.5">
                   <button
                     type="button"
+                    aria-expanded={showSignupSocials}
+                    aria-controls={
+                      showSignupSocials ? "auth-socials-panel" : undefined
+                    }
                     disabled={loading}
                     onClick={() => setShowSignupSocials((v) => !v)}
-                    className="w-full flex items-center justify-between text-xs font-semibold text-ink disabled:opacity-50"
+                    className="min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full flex items-center justify-between text-xs font-semibold text-ink disabled:opacity-50"
                   >
                     <span>Add Socials &amp; Research Scholar Page (optional)</span>
-                    <span className="text-rose-maple">
+                    <span className="text-accent-ink">
                       {showSignupSocials ? "Hide" : "Add links"}
                     </span>
                   </button>
                   {showSignupSocials && (
-                    <div className="space-y-2">
+                    <div id="auth-socials-panel" className="space-y-2">
                       {socialFieldsGrid}
                       <SocialLinksBadges socials={previewSocials} showAffiliation />
                     </div>
@@ -1002,7 +1074,7 @@ export function AuthModal({
                         onChange={(e) => setCode(e.target.value)}
                         onFocus={handleFieldFocus}
                         placeholder="12345678"
-                        className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base font-mono tracking-widest text-ink"
+                        className="w-full rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 text-base font-mono tracking-widest text-ink"
                       />
                     </div>
                   </>
@@ -1030,14 +1102,14 @@ export function AuthModal({
                       onChange={(e) => setNewPassword(e.target.value)}
                       onFocus={handleFieldFocus}
                       placeholder="Minimum 10 characters"
-                      className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 pr-16 text-base sm:text-sm text-ink"
+                      className="w-full rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 pr-16 text-base sm:text-sm text-ink"
                     />
                     <button
                       type="button"
                       disabled={loading}
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink disabled:opacity-50"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] [@media(pointer:fine)]:sm:min-h-[32px] [@media(pointer:fine)]:sm:min-w-[32px] items-center justify-center rounded-lg px-2 py-1 text-[11px] font-semibold text-muted hover:text-ink disabled:opacity-50"
                     >
                       {showPassword ? "Hide" : "Show"}
                     </button>
@@ -1060,7 +1132,7 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-press w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+                className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
               >
                 {loading && pendingAction !== "google"
                   ? "Connecting..."
@@ -1083,7 +1155,7 @@ export function AuthModal({
                     type="button"
                     disabled={loading}
                     onClick={() => switchMode("forgot-password")}
-                    className="text-xs font-semibold text-accent hover:underline disabled:opacity-50"
+                    className="inline-flex min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] items-center text-xs font-semibold text-accent hover:underline disabled:opacity-50"
                   >
                     Forgot password?
                   </button>
@@ -1098,7 +1170,7 @@ export function AuthModal({
                         type="button"
                         disabled={loading || resendCooldown > 0}
                         onClick={handleResend}
-                        className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
+                        className="inline-flex min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] items-center font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline"
                       >
                         {resendCooldown > 0
                           ? `Resend code (${resendCooldown}s)`
@@ -1114,7 +1186,7 @@ export function AuthModal({
                             "Sign in with your email and password to send a fresh 8-digit verification code."
                           )
                         }
-                        className="font-semibold text-accent hover:underline disabled:opacity-50"
+                        className="inline-flex min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] items-center font-semibold text-accent hover:underline disabled:opacity-50"
                       >
                         Need a new code?
                       </button>
@@ -1125,7 +1197,7 @@ export function AuthModal({
                       onClick={() =>
                         switchMode(mode === "verify-email" ? "signUp" : "signIn")
                       }
-                      className="font-semibold text-muted hover:text-ink disabled:opacity-50"
+                      className="inline-flex min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] items-center font-semibold text-muted hover:text-ink disabled:opacity-50"
                     >
                       {mode === "verify-email"
                         ? "Use a different email"
@@ -1140,7 +1212,7 @@ export function AuthModal({
                     type="button"
                     disabled={loading}
                     onClick={() => switchMode("signIn")}
-                    className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
+                    className="inline-flex min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] items-center text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
                   >
                     Back to Sign In
                   </button>
@@ -1208,10 +1280,23 @@ export function SocialImportModal({
     embed: ShareMediaEmbed;
     meta: { sourceLink?: string; note?: string };
   } | null>(null);
+  const [committingSave, setCommittingSave] = useState(false);
+  const committingSaveRef = useRef(false);
   const lastAutoParsedRef = useRef<ShareIntentPayload | null>(null);
+  const parseAbortRef = useRef<AbortController | null>(null);
+  const parseSeqRef = useRef(0);
+  const handleFieldFocus = useFieldFocusScroll();
+
+  useEffect(() => {
+    return () => {
+      parseAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (open) return;
+    parseAbortRef.current?.abort();
+    parseSeqRef.current += 1;
     setUrl("");
     setNote("");
     setErrorMsg(null);
@@ -1222,6 +1307,8 @@ export function SocialImportModal({
     setPickerOpen(false);
     setPendingAutoSave(null);
     setLoading(false);
+    committingSaveRef.current = false;
+    setCommittingSave(false);
     lastAutoParsedRef.current = null;
   }, [open]);
 
@@ -1232,19 +1319,30 @@ export function SocialImportModal({
       embed: ShareMediaEmbed,
       meta?: { sourceLink?: string; note?: string }
     ) => {
+      if (committingSaveRef.current) return;
+      committingSaveRef.current = true;
+      setCommittingSave(true);
+      const seq = parseSeqRef.current;
       try {
         await onMatchedVenueSave(venueId, embed, meta);
+        if (seq !== parseSeqRef.current) return;
         setSavedVenue({ id: venueId, name: venueName, embed });
         setMatchedPreview(null);
         setPickerOpen(false);
         setUrl("");
         setNote("");
       } catch (err) {
+        if (seq !== parseSeqRef.current) return;
         setErrorMsg(
           err instanceof Error
             ? err.message
             : "Could not save this spot right now."
         );
+      } finally {
+        committingSaveRef.current = false;
+        if (seq === parseSeqRef.current) {
+          setCommittingSave(false);
+        }
       }
     },
     [onMatchedVenueSave]
@@ -1269,6 +1367,12 @@ export function SocialImportModal({
       const cleanTitle = targetTitle?.trim() || "";
       if (!cleanUrl && !cleanNote && !cleanTitle) return;
 
+      parseAbortRef.current?.abort();
+      const controller = new AbortController();
+      parseAbortRef.current = controller;
+      parseSeqRef.current += 1;
+      const seq = parseSeqRef.current;
+
       setLoading(true);
       setErrorMsg(null);
       setNoticeMsg(null);
@@ -1279,6 +1383,7 @@ export function SocialImportModal({
         const resp = await fetch("/api/parse-social", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             url: cleanUrl || undefined,
             note: cleanNote || undefined,
@@ -1286,7 +1391,9 @@ export function SocialImportModal({
             city
           })
         });
+        if (controller.signal.aborted || seq !== parseSeqRef.current) return;
         const data = (await resp.json()) as ParsedSocialApiResponse;
+        if (controller.signal.aborted || seq !== parseSeqRef.current) return;
         if (!resp.ok) {
           setErrorMsg(data.error || "Unable to parse link.");
           setParsedData(null);
@@ -1330,10 +1437,13 @@ export function SocialImportModal({
         } else {
           setPickerOpen(true);
         }
-      } catch {
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError" || controller.signal.aborted) return;
         setErrorMsg("Could not reach /api/parse-social.");
       } finally {
-        setLoading(false);
+        if (seq === parseSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [city, cfg.name, saveReady, commitSave]
@@ -1387,9 +1497,10 @@ export function SocialImportModal({
       open={open}
       onClose={onClose}
       ariaLabel="Sync TikTok, Instagram Reel, or YouTube Short"
+      ariaLabelledBy="social-import-heading"
       layer="modal"
       placement="center"
-      dismissDisabled={loading}
+      dismissDisabled={loading || committingSave}
       backdropClassName="bg-ink/55 dark:bg-black/70 sm:bg-ink/45 sm:dark:bg-black/70 sm:backdrop-blur-[3px]"
     >
       {({ maxCardHeight, handleClose }) => (
@@ -1404,16 +1515,19 @@ export function SocialImportModal({
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
                 Rodeo / Corner Style Import
               </span>
-              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+              <h2
+                id="social-import-heading"
+                className="font-display text-lg font-bold text-ink mt-0.5"
+              >
                 Drop a Reel, TikTok, X, YouTube Short or Maps Pin
               </h2>
             </div>
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || committingSave}
               onClick={handleClose}
               aria-label="Close"
-              className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95 disabled:opacity-50"
+              className="h-11 w-11 [@media(pointer:fine)]:sm:h-10 [@media(pointer:fine)]:sm:w-10 shrink-0 inline-flex items-center justify-center rounded-full border border-line-strong bg-surface text-lg leading-none text-ink cursor-pointer touch-manipulation hover:bg-subtle active:scale-95 disabled:opacity-50"
             >
               ×
             </button>
@@ -1421,7 +1535,7 @@ export function SocialImportModal({
 
           <div
             data-modal-scroll="true"
-            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-10 sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
+            className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 space-y-4 [-webkit-overflow-scrolling:touch]"
           >
 
         <p className="text-xs text-muted leading-relaxed">
@@ -1441,18 +1555,18 @@ export function SocialImportModal({
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                disabled={loading}
+                disabled={loading || committingSave}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onFocus={handleFieldFocus}
                 placeholder="https://www.tiktok.com/... or youtube.com/shorts/... or maps.app.goo.gl/..."
-                className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
+                className="flex-1 min-w-0 rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
               />
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || committingSave}
                 onClick={() => void handlePasteClipboard()}
-                className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink shrink-0 disabled:opacity-50"
+                className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] rounded-xl border border-line-strong bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink shrink-0 disabled:opacity-50"
               >
                 Paste
               </button>
@@ -1466,7 +1580,7 @@ export function SocialImportModal({
               id="social-import-note"
               name="note"
               type="text"
-              disabled={loading}
+              disabled={loading || committingSave}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               onFocus={handleFieldFocus}
@@ -1475,26 +1589,33 @@ export function SocialImportModal({
                   ? "e.g. Lune, Pellegrino 2000, Cumulus Inc."
                   : "e.g. Single O, Bistecca, Ho Jiak Haymarket"
               }
-              className="w-full rounded-xl border border-line bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
+              className="w-full rounded-xl border border-line-strong bg-subtle px-3.5 py-2.5 text-base sm:text-sm text-ink"
             />
           </div>
           <button
             type="submit"
-            disabled={loading || (!url.trim() && !note.trim())}
-            className="btn-press w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+            disabled={loading || committingSave || (!url.trim() && !note.trim())}
+            className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[36px] w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
           >
             {loading ? "Resolving & Matching..." : "Parse, Pin & Save Spot"}
           </button>
         </form>
 
         {errorMsg && (
-          <div className="rounded-xl bg-accent-soft border border-accent/25 p-3 text-xs font-semibold text-accent-ink">
+          <div
+            role="alert"
+            className="rounded-xl bg-accent-soft border border-accent/25 p-3 text-xs font-semibold text-accent-ink"
+          >
             {errorMsg}
           </div>
         )}
 
         {noticeMsg && (
-          <div className="rounded-xl bg-matcha-soft border border-matcha-border p-3 text-xs font-semibold text-matcha-ink">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl bg-matcha-soft border border-matcha-border p-3 text-xs font-semibold text-matcha-ink"
+          >
             {noticeMsg}
           </div>
         )}
@@ -1517,7 +1638,7 @@ export function SocialImportModal({
                     onOpenVenue(savedVenue.id);
                     onClose();
                   }}
-                  className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"
+                  className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
                 >
                   Inspect Spot →
                 </button>
@@ -1525,8 +1646,11 @@ export function SocialImportModal({
               {venues.length > 0 && (
                 <button
                   type="button"
+                  aria-expanded={pickerOpen}
+                  aria-controls={pickerOpen ? "social-venue-picker" : undefined}
+                  disabled={loading || committingSave}
                   onClick={() => setPickerOpen((p) => !p)}
-                  className="btn-press rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink"
+                  className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink disabled:opacity-50"
                 >
                   {pickerOpen ? "Hide picker" : "Wrong spot? Change venue"}
                 </button>
@@ -1563,7 +1687,7 @@ export function SocialImportModal({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={loading || !saveReady}
+                disabled={loading || committingSave || !saveReady}
                 onClick={() =>
                   void commitSave(
                     matchedPreview.venueId,
@@ -1572,18 +1696,23 @@ export function SocialImportModal({
                     matchedPreview.meta
                   )
                 }
-                className="btn-press rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
               >
-                {saveReady ? "Confirm & Save Spot" : "Syncing Account..."}
+                {committingSave
+                  ? "Saving..."
+                  : saveReady
+                    ? "Confirm & Save Spot"
+                    : "Syncing Account..."}
               </button>
               {venues.length > 0 && (
                 <button
                   type="button"
+                  disabled={loading || committingSave}
                   onClick={() => {
                     setMatchedPreview(null);
                     setPickerOpen(true);
                   }}
-                  className="btn-press rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] [@media(pointer:fine)]:sm:min-h-[32px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50"
                 >
                   Wrong spot? Pick another
                 </button>
@@ -1609,38 +1738,40 @@ export function SocialImportModal({
 
         {(pickerOpen || (parsedData && !matchedPreview && !savedVenue)) &&
           venues.length > 0 && (
-          <ShareVenuePicker
-            venues={venues}
-            suggestedVenues={parsedData?.suggestedVenues}
-            geocodedCandidate={parsedData?.geocodedCandidate}
-            busy={loading}
-            onPickVenue={(picked) => {
-              const embed = parsedData
-                ? buildMediaEmbedFromParsed(parsedData, picked.name)
-                : {};
-              void commitSave(picked.id, picked.name, embed, {
-                sourceLink: parsedData?.sourceUrl || url.trim() || undefined,
-                note: (parsedData?.caption || note.trim() || undefined)?.slice(
-                  0,
-                  280
-                )
-              });
-            }}
-            onSubmitMissingSpot={
-              onSubmitMissingSpot
-                ? () => {
-                    const prefill = buildSubmitPrefillFromParsed(
-                      parsedData,
-                      url.trim(),
-                      note.trim(),
-                      initialPayload?.rawTitle
-                    );
-                    onClose();
-                    onSubmitMissingSpot(prefill);
-                  }
-                : undefined
-            }
-          />
+          <div id="social-venue-picker">
+            <ShareVenuePicker
+              venues={venues}
+              suggestedVenues={parsedData?.suggestedVenues}
+              geocodedCandidate={parsedData?.geocodedCandidate}
+              busy={loading || committingSave}
+              onPickVenue={(picked) => {
+                const embed = parsedData
+                  ? buildMediaEmbedFromParsed(parsedData, picked.name)
+                  : {};
+                void commitSave(picked.id, picked.name, embed, {
+                  sourceLink: parsedData?.sourceUrl || url.trim() || undefined,
+                  note: (parsedData?.caption || note.trim() || undefined)?.slice(
+                    0,
+                    280
+                  )
+                });
+              }}
+              onSubmitMissingSpot={
+                onSubmitMissingSpot
+                  ? () => {
+                      const prefill = buildSubmitPrefillFromParsed(
+                        parsedData,
+                        url.trim(),
+                        note.trim(),
+                        initialPayload?.rawTitle
+                      );
+                      onClose();
+                      onSubmitMissingSpot(prefill);
+                    }
+                  : undefined
+              }
+            />
+          </div>
         )}
 
         <PhoneDirectShareCard compact />

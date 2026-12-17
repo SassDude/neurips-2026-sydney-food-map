@@ -45,7 +45,7 @@ describe("Official @wheresgoodfood X account links", () => {
       name: "Follow @wheresgoodfood on X"
     });
     expect(inkLink).toHaveAttribute("href", OFFICIAL_X_URL);
-    expect(inkLink.className).toContain("bg-ink");
+    expect(inkLink.className).toContain("bg-[#181614]");
 
     rerender(<OfficialXLink variant="subtle" size="sm" />);
     const subtleLink = screen.getByRole("link", {
@@ -95,7 +95,9 @@ describe("Official @wheresgoodfood X account links", () => {
     const privacyLinks = screen
       .getAllByRole("link")
       .filter((el) => el.getAttribute("href") === OFFICIAL_X_URL);
-    expect(privacyLinks.length).toBeGreaterThanOrEqual(2);
+    expect(privacyLinks).toHaveLength(1);
+    const help = screen.getByRole("region", { name: /private support/i });
+    expect(help.querySelector(`a[href="${OFFICIAL_X_URL}"]`)).toBeNull();
     for (const link of privacyLinks) {
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");

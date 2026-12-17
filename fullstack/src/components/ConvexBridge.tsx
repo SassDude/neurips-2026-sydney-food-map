@@ -454,6 +454,7 @@ export interface ConvexRuntimeBridge {
 export interface ShellProps {
   datasetsByCity: Record<CitySlug, CityAtlasBundle>;
   initialCity?: CitySlug;
+  initialNowMs?: number;
   initialSnapshotsByCity: Record<CitySlug, SnapshotItem[]>;
   initialMatches: TableMatchProfile[];
   lastSyncedLabel: string;
@@ -461,6 +462,7 @@ export interface ShellProps {
 
 export interface SydneyTableShellProps {
   initialCity?: CitySlug;
+  initialNowMs?: number;
   datasetsByCity?: Record<CitySlug, CityAtlasBundle>;
   initialSnapshotsByCity?: Record<CitySlug, SnapshotItem[]>;
   initialMatches?: TableMatchProfile[];
@@ -2206,14 +2208,14 @@ class ConvexErrorBoundary extends React.Component<
       return (
         <>
           {!this.state.bannerDismissed && (
-            <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-3">
+            <div className="bg-honey-soft border-b border-honey-border px-4 py-2 text-xs text-honey-ink flex items-center justify-between gap-3">
               <span>
                 Live cloud sync hit an interruption — showing cached offline Food Atlas mode.
               </span>
               <button
                 type="button"
                 onClick={() => this.setState({ bannerDismissed: true })}
-                className="font-semibold underline shrink-0"
+                className="min-h-[44px] sm:min-h-[32px] px-2 font-semibold underline shrink-0"
               >
                 Dismiss
               </button>
@@ -2233,6 +2235,7 @@ export function SydneyTableShell(props: SydneyTableShellProps) {
     props.datasetsByCity ?? loadMultiCityAtlasData().byCity;
   const resolvedProps: ShellProps = {
     initialCity,
+    initialNowMs: props.initialNowMs,
     datasetsByCity: resolvedDatasets,
     initialSnapshotsByCity: props.initialSnapshotsByCity ?? {
       sydney: getInitialSnapshots(resolvedDatasets.sydney.venues, "sydney"),

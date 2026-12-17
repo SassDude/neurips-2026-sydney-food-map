@@ -1,3 +1,4 @@
+import { escapeRegExp } from "./escape-regexp.ts";
 import { CUISINE_ALIASES, normalizeDietaryTag, VALID_PRICE_TIERS } from "./agent-query";
 import type { CitySlug } from "./cities";
 import type { XMentionInput, XMentionParentTweet } from "./x-api";
@@ -285,10 +286,6 @@ function decodeTweetEntities(raw: string): string {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'");
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function stripBotMentionText(

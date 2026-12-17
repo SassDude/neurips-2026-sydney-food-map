@@ -1,3 +1,4 @@
+import { CITY_CONFIGS, type CitySlug } from "./cities.ts";
 import type {
   BookingEmbedType,
   BookingMode,
@@ -17,6 +18,118 @@ export interface ResolvedVenueBooking {
 }
 
 const DEFAULT_BOOKING_ISO = "2026-12-08T19:00";
+
+export function advanceYmdOneDay(ymd: string): string {
+  const m = String(ymd || "")
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return ymd;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  if (Number.isNaN(next.getTime())) return ymd;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+}
+
+export function parseZonedDateTimeToMs(
+  dateTimeLocal: string,
+  timeZone: string
+): number {
+  const m = String(dateTimeLocal || "")
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return Number.NaN;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6] || "0");
+  const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59
+  ) {
+    return Number.NaN;
+  }
+  const utcGuess = probe.getTime();
+
+  try {
+    const dtf = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    });
+    const readZonedUtcMs = (ms: number): number => {
+      const parts = dtf.formatToParts(new Date(ms));
+      const get = (type: string) =>
+        Number(parts.find((p) => p.type === type)?.value || "0");
+      const rawHour = get("hour");
+      return Date.UTC(
+        get("year"),
+        get("month") - 1,
+        get("day"),
+        rawHour === 24 ? 0 : rawHour,
+        get("minute"),
+        get("second")
+      );
+    };
+    const offset1 = readZonedUtcMs(utcGuess) - utcGuess;
+    const cand = utcGuess - offset1;
+    const offset2 = readZonedUtcMs(cand) - cand;
+    const resolved = utcGuess - offset2;
+    return Number.isFinite(resolved) ? resolved : utcGuess;
+  } catch {
+    return utcGuess;
+  }
+}
+
+export function getUpcomingCityBookingIso(
+  now = new Date(),
+  city?: CitySlug
+): string {
+  const timeZone = CITY_CONFIGS[city || "sydney"]?.timezone || "Australia/Sydney";
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(now);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+    const y = get("year");
+    const m = get("month");
+    const d = get("day");
+    const rawHr = Number(get("hour") || "12");
+    const hr = rawHr === 24 ? 0 : rawHr;
+    if (y && m && d) {
+      const todayYmd = `${y}-${m}-${d}`;
+      if (hr >= 20) {
+        return `${advanceYmdOneDay(todayYmd)}T19:00`;
+      }
+      return `${todayYmd}T19:00`;
+    }
+  } catch {
+    // Fallback below
+  }
+  return DEFAULT_BOOKING_ISO;
+}
 
 function isSafeHttpUrlLocal(raw: string | undefined | null): boolean {
   if (!raw || typeof raw !== "string") return false;
@@ -408,19 +521,28 @@ function formatUtcIcsStamp(ms: number): string {
 }
 
 export function buildBookingIcsContent(
-  venue: Pick<Venue, "id" | "name" | "address" | "neighborhood" | "tips" | "booking_url">,
+  venue: Pick<
+    Venue,
+    "id" | "name" | "address" | "neighborhood" | "tips" | "booking_url"
+  > & { city?: CitySlug },
   dateTimeLocal?: string,
   guests = 2
 ): string {
   const { date, time } = normalizeBookingDateTime(dateTimeLocal);
   const pax = Math.max(1, Math.min(20, Math.round(guests)));
-  const startMs =
-    Date.parse(`${date}T${time}:00+11:00`) ||
-    Date.parse("2026-12-08T19:00:00+11:00");
+  const timeZone =
+    CITY_CONFIGS[venue.city || "sydney"]?.timezone || "Australia/Sydney";
+  const parsedStartMs = parseZonedDateTimeToMs(`${date}T${time}`, timeZone);
+  const startMs = Number.isFinite(parsedStartMs)
+    ? parsedStartMs
+    : parseZonedDateTimeToMs(DEFAULT_BOOKING_ISO, timeZone) ||
+      Date.parse("2026-12-08T19:00:00+11:00");
   const endMs = startMs + 90 * 60_000;
   const loc = venue.address
     ? `${venue.name}, ${venue.address}`
     : `${venue.name}, ${venue.neighborhood}`;
+
+  const cleanBookingUrl = venue.booking_url?.trim();
 
   return [
     "BEGIN:VCALENDAR",
@@ -436,8 +558,8 @@ export function buildBookingIcsContent(
     `SUMMARY:${escapeIcsText(`Table at ${venue.name} (${pax}p)`)}`,
     `LOCATION:${escapeIcsText(loc)}`,
     `DESCRIPTION:${escapeIcsText(`Reserved via wheresgood.food${venue.tips ? ` · ${venue.tips}` : ""}`)}`,
-    ...(venue.booking_url && isSafeHttpUrlLocal(venue.booking_url)
-      ? [`URL:${venue.booking_url}`]
+    ...(cleanBookingUrl && isSafeHttpUrlLocal(cleanBookingUrl)
+      ? [`URL:${cleanBookingUrl}`]
       : []),
     "END:VEVENT",
     "END:VCALENDAR"
@@ -445,7 +567,10 @@ export function buildBookingIcsContent(
 }
 
 export function downloadBookingIcs(
-  venue: Pick<Venue, "id" | "name" | "address" | "neighborhood" | "tips" | "booking_url">,
+  venue: Pick<
+    Venue,
+    "id" | "name" | "address" | "neighborhood" | "tips" | "booking_url"
+  > & { city?: CitySlug },
   dateTimeLocal?: string,
   guests = 2
 ): void {
@@ -459,5 +584,5 @@ export function downloadBookingIcs(
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

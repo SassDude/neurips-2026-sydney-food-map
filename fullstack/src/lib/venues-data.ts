@@ -1,4 +1,5 @@
 import rawSydneyMasterJson from "../../data/venues_master.json";
+import { privateRoomFor } from "./private-dining";
 import sydneyThumbsJson from "../../data/thumbnails.json";
 import sydneyEnrichedJson from "../../data/enriched_media_and_events.json";
 import rawMelbourneMasterJson from "../../data/melbourne_venues_master.json";
@@ -189,6 +190,8 @@ function hydrateCityAtlas(
     const ytVideos = extra.youtube_videos || [];
     const baseThumb = thumbs[v.id] || ytVideos[0]?.thumbnailUrl;
     const extraPhotos: VenueFoodPhoto[] = [...(extra.photos || []), ...(v.photos || [])];
+    const room = privateRoomFor({ city, id: v.id });
+    if (room) extraPhotos.push({ url: room.image, caption: v.name + " dining room", credit: "Verified venue photo · " + v.name });
     if (baseThumb && !extraPhotos.some((p) => p.url === baseThumb)) {
       extraPhotos.unshift({
         url: baseThumb,
@@ -216,7 +219,7 @@ function hydrateCityAtlas(
         author: "Google Reviews Synthesis",
         rating: v.google_rating ? Math.round(v.google_rating) : undefined,
         snippet: v.recent_review_summary,
-        dateLabel: "Verified Dec 2026"
+        dateLabel: "Review date unknown"
       });
     }
 
@@ -343,7 +346,7 @@ function hydrateCityAtlas(
       recent_30d_mentions: recent30d,
       hot_30d: hot30d,
       business_status: businessStatus,
-      last_verified_label: extra.still_open_note || v.last_verified_label || "Open · Verified Dec 2026",
+      last_verified_label: extra.still_open_note || v.last_verified_label || "Last check unknown",
       category: v.category || "Dining",
       cuisine: v.cuisine || "Dining",
       neighborhood: v.neighborhood || cfg.defaultNeighborhood,

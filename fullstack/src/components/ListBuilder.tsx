@@ -138,14 +138,49 @@ export function ListBuilder({
     initialList?.attachedVideos ? [...initialList.attachedVideos] : []
   );
 
+  const initKeyRef = useRef<string | null>(null);
+  const initialListRef = useRef(initialList);
+  initialListRef.current = initialList;
+  const savedIdsRef = useRef(savedIds);
+  savedIdsRef.current = savedIds;
+  const isAuthenticatedRef = useRef(isAuthenticated);
+  isAuthenticatedRef.current = isAuthenticated;
+  const importAbortRef = useRef<AbortController | null>(null);
+  const importSeqRef = useRef(0);
+
   useEffect(() => {
-    if (!initialList) {
+    return () => {
+      importAbortRef.current?.abort();
+    };
+  }, []);
+
+  const beginImportRequest = () => {
+    importAbortRef.current?.abort();
+    const controller = new AbortController();
+    importAbortRef.current = controller;
+    importSeqRef.current += 1;
+    return { controller, seq: importSeqRef.current };
+  };
+
+  useEffect(() => {
+    const sessionKey = `${mode}:${initialList?.id ?? "new"}`;
+    if (initKeyRef.current === sessionKey) {
+      return;
+    }
+    initKeyRef.current = sessionKey;
+    const listSnapshot = initialListRef.current;
+    const savedSnapshot = savedIdsRef.current;
+    const authSnapshot = isAuthenticatedRef.current;
+
+    if (!listSnapshot) {
       if (mode === "create") {
         setTitle("");
         setDescription("");
-        setIsPublic(isAuthenticated);
+        setIsPublic(authSnapshot);
         setCollaborative(false);
-        setPickedIds(savedIds.size > 0 ? Array.from(savedIds).slice(0, 8) : []);
+        setPickedIds(
+          savedSnapshot.size > 0 ? Array.from(savedSnapshot).slice(0, 8) : []
+        );
         setCustomPlaces([]);
         setAttachedVideos([]);
       }
@@ -153,20 +188,24 @@ export function ListBuilder({
     }
     setTitle(
       mode === "edit"
-        ? initialList.title
-        : `${initialList.title} (Remix)`.slice(0, 80)
+        ? listSnapshot.title
+        : `${listSnapshot.title} (Remix)`.slice(0, 80)
     );
-    setDescription(initialList.description);
-    setIsPublic(mode === "edit" ? initialList.isPublic : isAuthenticated);
-    setCollaborative(mode === "edit" ? Boolean(initialList.collaborative) : false);
-    setPickedIds([...initialList.venueIds]);
-    setCustomPlaces(initialList.customPlaces ? [...initialList.customPlaces] : []);
+    setDescription(listSnapshot.description);
+    setIsPublic(mode === "edit" ? listSnapshot.isPublic : authSnapshot);
+    setCollaborative(
+      mode === "edit" ? Boolean(listSnapshot.collaborative) : false
+    );
+    setPickedIds([...listSnapshot.venueIds]);
+    setCustomPlaces(
+      listSnapshot.customPlaces ? [...listSnapshot.customPlaces] : []
+    );
     setAttachedVideos(
-      initialList.attachedVideos ? [...initialList.attachedVideos] : []
+      listSnapshot.attachedVideos ? [...listSnapshot.attachedVideos] : []
     );
     setFormErr(null);
     setStagedImport(null);
-  }, [mode, initialList?.id, initialList, savedIds, isAuthenticated]);
+  }, [mode, initialList?.id]);
   const [pickSearch, setPickSearch] = useState("");
 
   // Manual place form state
@@ -201,6 +240,7 @@ export function ListBuilder({
   const [publishing, setPublishing] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
   const customSeq = useRef(0);
+  const sourceTabRefs = useRef<Partial<Record<BuilderTab, HTMLButtonElement | null>>>({});
 
   const venueMap = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
@@ -300,9 +340,11 @@ export function ListBuilder({
     address?: string,
     neighborhood?: string
   ) => {
+    const { controller, seq } = beginImportRequest();
     const resp = await fetch("/api/import-list", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: importAbortRef.current?.signal ?? controller.signal,
       body: JSON.stringify({
         mode: "geocode_batch",
         city: effectiveCity,
@@ -316,6 +358,7 @@ export function ListBuilder({
         ]
       })
     });
+    if (controller.signal.aborted || seq !== importSeqRef.current) return null;
     if (!resp.ok) return null;
     const data = (await resp.json()) as {
       results?: Record<
@@ -328,6 +371,7 @@ export function ListBuilder({
         } | null
       >;
     };
+    if (controller.signal.aborted || seq !== importSeqRef.current) return null;
     return data.results?.single ?? null;
   };
 
@@ -466,24 +510,28 @@ export function ListBuilder({
       return;
     }
 
+    const { controller, seq } = beginImportRequest();
     setImportBusy(true);
     setImportFeedback(null);
     try {
       const resp = await fetch("/api/import-list", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           mode: "google_maps",
           city: effectiveCity,
           urls: validUrls.slice(0, 25)
         })
       });
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       const data = (await resp.json()) as {
         error?: string;
         items?: ResolvedImportCandidate[];
         suggestedTitle?: string;
         warnings?: string[];
       };
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       if (!resp.ok) {
         setImportFeedback(data.error || "Could not import Google Maps links.");
         return;
@@ -493,10 +541,13 @@ export function ListBuilder({
         warnings: data.warnings,
         detectedFormat: "google_maps_links"
       });
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || controller.signal.aborted) return;
       setImportFeedback("Network error resolving Google Maps links.");
     } finally {
-      setImportBusy(false);
+      if (seq === importSeqRef.current) {
+        setImportBusy(false);
+      }
     }
   };
 
@@ -509,24 +560,28 @@ export function ListBuilder({
       return;
     }
 
+    const { controller, seq } = beginImportRequest();
     setImportBusy(true);
     setImportFeedback(null);
     try {
       const resp = await fetch("/api/import-list", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           mode: "tiktok",
           city: effectiveCity,
           entries: entries.slice(0, 25)
         })
       });
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       const data = (await resp.json()) as {
         error?: string;
         items?: ResolvedImportCandidate[];
         suggestedTitle?: string;
         warnings?: string[];
       };
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       if (!resp.ok) {
         setImportFeedback(data.error || "Could not import TikTok links.");
         return;
@@ -536,10 +591,13 @@ export function ListBuilder({
         warnings: [...warnings, ...(data.warnings ?? [])],
         detectedFormat: "tiktok_links"
       });
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || controller.signal.aborted) return;
       setImportFeedback("Network error resolving TikTok links.");
     } finally {
-      setImportBusy(false);
+      if (seq === importSeqRef.current) {
+        setImportBusy(false);
+      }
     }
   };
 
@@ -550,12 +608,14 @@ export function ListBuilder({
       return;
     }
 
+    const { controller, seq } = beginImportRequest();
     setImportBusy(true);
     setImportFeedback(null);
     try {
       const resp = await fetch("/api/import-list", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           mode: "instagram",
           city: effectiveCity,
@@ -567,11 +627,13 @@ export function ListBuilder({
           }))
         })
       });
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       const data = (await resp.json()) as {
         error?: string;
         items?: ResolvedImportCandidate[];
         warnings?: string[];
       };
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       if (!resp.ok) {
         setImportFeedback(data.error || "Could not match Instagram saves.");
         return;
@@ -580,7 +642,8 @@ export function ListBuilder({
         warnings: [...bundle.warnings, ...(data.warnings ?? [])],
         detectedFormat: "instagram_links"
       });
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || controller.signal.aborted) return;
       // Fallback to offline atlas matching
       const resolved = resolvePlacesAgainstAtlas(bundle.items, diningVenues);
       openPreviewStage(resolved, {
@@ -588,7 +651,9 @@ export function ListBuilder({
         detectedFormat: "instagram_links"
       });
     } finally {
-      setImportBusy(false);
+      if (seq === importSeqRef.current) {
+        setImportBusy(false);
+      }
     }
   };
 
@@ -601,23 +666,27 @@ export function ListBuilder({
       return;
     }
 
+    const { controller, seq } = beginImportRequest();
     setImportBusy(true);
     setImportFeedback(null);
     try {
       const resp = await fetch("/api/import-list", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           mode: "youtube",
           city: effectiveCity,
           entries: entries.slice(0, 25)
         })
       });
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       const data = (await resp.json()) as {
         error?: string;
         items?: ResolvedImportCandidate[];
         warnings?: string[];
       };
+      if (controller.signal.aborted || seq !== importSeqRef.current) return;
       if (!resp.ok) {
         setImportFeedback(data.error || "Could not import YouTube links.");
         return;
@@ -626,10 +695,13 @@ export function ListBuilder({
         warnings: [...warnings, ...(data.warnings ?? [])],
         detectedFormat: "youtube_shorts_links"
       });
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError" || controller.signal.aborted) return;
       setImportFeedback("Network error resolving YouTube links.");
     } finally {
-      setImportBusy(false);
+      if (seq === importSeqRef.current) {
+        setImportBusy(false);
+      }
     }
   };
 
@@ -665,16 +737,19 @@ export function ListBuilder({
           }));
 
         if (toEnrich.length > 0) {
+          const { controller, seq } = beginImportRequest();
           try {
             const resp = await fetch("/api/import-list", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              signal: controller.signal,
               body: JSON.stringify({
                 mode: "tiktok",
                 city: effectiveCity,
                 entries: toEnrich
               })
             });
+            if (controller.signal.aborted || seq !== importSeqRef.current) return;
             if (resp.ok) {
               const data = (await resp.json()) as {
                 items?: ResolvedImportCandidate[];
@@ -808,7 +883,7 @@ export function ListBuilder({
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const visibleStagedItems = useMemo(() => {
@@ -852,11 +927,13 @@ export function ListBuilder({
           neighborhood?: string;
         } | null
       > = {};
+      const { controller, seq } = beginImportRequest();
       for (let i = 0; i < targets.length; i += 20) {
         const chunk = targets.slice(i, i + 20);
         const resp = await fetch("/api/import-list", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             mode: "geocode_batch",
             city: effectiveCity,
@@ -868,6 +945,7 @@ export function ListBuilder({
             }))
           })
         });
+        if (controller.signal.aborted || seq !== importSeqRef.current) return;
         if (resp.ok) {
           const data = (await resp.json()) as {
             results?: typeof mergedResults;
@@ -1044,13 +1122,13 @@ export function ListBuilder({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-base font-bold text-ink">
+          <h2 className="font-display text-base font-bold text-ink">
             {mode === "edit"
               ? "Edit Custom List"
               : mode === "fork"
                 ? "Remix List"
                 : "Create & Publish a Custom Food List"}
-          </h3>
+          </h2>
           <p className="text-[11px] text-muted">
             {mode === "fork" && initialList
               ? `Cloning spots from ${initialList.authorHandle} into your own customizable list.`
@@ -1058,7 +1136,7 @@ export function ListBuilder({
           </p>
         </div>
         {isNonOwnerCoEditor && initialList ? (
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-matcha-border bg-matcha-soft px-3 py-1 text-xs font-semibold text-matcha-ink">
             👥 Co-editing {initialList.authorHandle}&apos;s list
           </div>
         ) : (
@@ -1066,8 +1144,9 @@ export function ListBuilder({
             <div className="inline-flex rounded-full bg-subtle p-1 border border-line text-xs font-semibold">
               <button
                 type="button"
+                aria-pressed={isPublic}
                 onClick={() => setIsPublic(true)}
-                className={`rounded-full px-3 py-1 transition ${
+                className={`min-h-[44px] sm:min-h-[32px] rounded-full px-3 py-1 transition ${
                   isPublic ? "bg-ink text-white" : "text-muted"
                 }`}
               >
@@ -1075,8 +1154,9 @@ export function ListBuilder({
               </button>
               <button
                 type="button"
+                aria-pressed={!isPublic}
                 onClick={() => setIsPublic(false)}
-                className={`rounded-full px-3 py-1 transition ${
+                className={`min-h-[44px] sm:min-h-[32px] rounded-full px-3 py-1 transition ${
                   !isPublic ? "bg-ink text-white" : "text-muted"
                 }`}
               >
@@ -1087,7 +1167,7 @@ export function ListBuilder({
               type="button"
               onClick={() => setCollaborative((v) => !v)}
               aria-pressed={collaborative}
-              className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
+              className={`btn-press shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-[34px] rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
                 collaborative
                   ? "bg-matcha text-white border-matcha"
                   : "bg-subtle text-muted border-line hover:border-ink hover:text-ink"
@@ -1119,41 +1199,68 @@ export function ListBuilder({
         <input
           type="text"
           required
+          aria-label="List title"
           maxLength={80}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="List title (e.g. Best Post-Poster Late Bites Near ICC)"
-          className="rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink"
+          className="rounded-xl border border-line-strong bg-subtle px-3 py-2.5 text-base sm:text-xs text-ink"
         />
         <input
           type="text"
+          aria-label="Short description or vibe"
           maxLength={280}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Short description / vibe"
-          className="rounded-xl border border-line bg-subtle px-3 py-2.5 text-xs text-ink"
+          className="rounded-xl border border-line-strong bg-subtle px-3 py-2.5 text-base sm:text-xs text-ink"
         />
       </div>
 
-      {/* 6 Source Mode Tabs */}
+      {/* Source Mode Tabs */}
       <div
         role="tablist"
         aria-label="List place sources"
-        className="flex flex-wrap gap-1.5 border-b border-line pb-2.5"
+        className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar border-b border-line pb-2.5"
       >
-        {SOURCE_TABS.map((t) => {
+        {SOURCE_TABS.map((t, idx) => {
           const active = sourceTab === t.id;
           return (
             <button
               key={t.id}
+              ref={(el) => {
+                sourceTabRefs.current[t.id] = el;
+              }}
+              id={`list-src-tab-${t.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls="list-src-tabpanel"
+              tabIndex={active ? 0 : -1}
               onClick={() => {
                 setSourceTab(t.id);
                 setImportFeedback(null);
               }}
-              className={`btn-press rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
+              onKeyDown={(e) => {
+                let nextIdx: number | null = null;
+                if (e.key === "ArrowRight") {
+                  nextIdx = (idx + 1) % SOURCE_TABS.length;
+                } else if (e.key === "ArrowLeft") {
+                  nextIdx = (idx - 1 + SOURCE_TABS.length) % SOURCE_TABS.length;
+                } else if (e.key === "Home") {
+                  nextIdx = 0;
+                } else if (e.key === "End") {
+                  nextIdx = SOURCE_TABS.length - 1;
+                }
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const nextTab = SOURCE_TABS[nextIdx];
+                  setSourceTab(nextTab.id);
+                  setImportFeedback(null);
+                  sourceTabRefs.current[nextTab.id]?.focus();
+                }
+              }}
+              className={`btn-press shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-[34px] rounded-full px-3 py-1.5 text-xs font-semibold border transition ${
                 active
                   ? "bg-ink text-white border-ink"
                   : "bg-subtle text-ink border-line hover:border-ink"
@@ -1165,6 +1272,11 @@ export function ListBuilder({
         })}
       </div>
 
+      <div
+        role="tabpanel"
+        id="list-src-tabpanel"
+        aria-labelledby={`list-src-tab-${sourceTab}`}
+      >
       {/* Tab 1: Pick from Atlas */}
       {sourceTab === "atlas" && (
         <div className="space-y-2.5">
@@ -1177,7 +1289,7 @@ export function ListBuilder({
                 <button
                   type="button"
                   onClick={() => addQuickAtlasSet(savedDiningIds, "Saved")}
-                  className="btn-press rounded-full border border-line bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] sm:min-h-[32px] rounded-full border border-line bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink hover:border-ink"
                 >
                   + Saved ({savedDiningIds.length})
                 </button>
@@ -1186,7 +1298,7 @@ export function ListBuilder({
                 <button
                   type="button"
                   onClick={() => addQuickAtlasSet(triedDiningIds, "Tried")}
-                  className="btn-press rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-0.5 text-[11px] font-semibold text-matcha-ink hover:border-matcha"
+                  className="btn-press min-h-[44px] sm:min-h-[32px] rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-0.5 text-[11px] font-semibold text-matcha-ink hover:border-matcha"
                 >
                   + Tried ({triedDiningIds.length})
                 </button>
@@ -1194,10 +1306,11 @@ export function ListBuilder({
             </div>
             <input
               type="search"
+              aria-label="Filter Atlas venues"
               value={pickSearch}
               onChange={(e) => setPickSearch(e.target.value)}
               placeholder="Filter venues, suburb, cuisine..."
-              className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs"
+              className="rounded-lg border border-line-strong bg-subtle px-2.5 py-1 text-base sm:text-xs"
             />
           </div>
           <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-1">
@@ -1207,8 +1320,9 @@ export function ListBuilder({
                 <button
                   key={v.id}
                   type="button"
+                  aria-pressed={picked}
                   onClick={() => togglePick(v.id)}
-                  className={`btn-press rounded-full px-3 py-1 text-xs font-medium border ${
+                  className={`btn-press min-h-[44px] sm:min-h-[32px] rounded-full px-3 py-1 text-xs font-medium border ${
                     picked
                       ? "bg-accent text-white border-accent"
                       : "bg-subtle text-ink border-line hover:border-ink"
@@ -1229,6 +1343,7 @@ export function ListBuilder({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input
               type="text"
+              aria-label="Custom place name"
               maxLength={100}
               value={manualName}
               onChange={(e) => {
@@ -1237,21 +1352,22 @@ export function ListBuilder({
                 setManualLng(undefined);
               }}
               placeholder="Place name * (e.g. Ragazzi Wine and Pasta)"
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
             <input
               type="text"
+              aria-label="Custom place neighborhood"
               maxLength={60}
               value={manualNeighborhood}
               onChange={(e) => setManualNeighborhood(e.target.value)}
               placeholder="Neighborhood (e.g. Surry Hills)"
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
             <select
               aria-label="Custom place cuisine"
               value={manualCuisine}
               onChange={(e) => setManualCuisine(e.target.value)}
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             >
               {LIST_CUISINE_OPTIONS.map((c) => (
                 <option key={c} value={c}>
@@ -1282,7 +1398,7 @@ export function ListBuilder({
                     `Picked "${manualAtlasMatch.venue.name}" from ${cityLabel} Atlas.`
                   );
                 }}
-                className="btn-press rounded-lg bg-ink px-2.5 py-1 text-[11px] font-semibold text-white"
+                className="btn-press min-h-[44px] sm:min-h-[32px] rounded-lg bg-ink px-2.5 py-1 text-[11px] font-semibold text-white"
               >
                 Pick from Atlas instead
               </button>
@@ -1292,6 +1408,7 @@ export function ListBuilder({
           <div className="flex flex-wrap gap-2">
             <input
               type="text"
+              aria-label="Custom place street address"
               maxLength={160}
               value={manualAddress}
               onChange={(e) => {
@@ -1304,13 +1421,13 @@ export function ListBuilder({
                   ? "Street address (optional, e.g. 119 Rose St, Fitzroy)"
                   : "Street address (optional, e.g. 2-6 Angel Pl, Sydney)"
               }
-              className="flex-1 min-w-[200px] rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="flex-1 min-w-[200px] rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
             <button
               type="button"
               onClick={handleManualAutoPin}
               disabled={manualPinBusy || manualName.trim().length < 2}
-              className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50"
             >
               {manualPinBusy ? "Pinning..." : "Auto-Pin Map"}
             </button>
@@ -1319,19 +1436,21 @@ export function ListBuilder({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input
               type="text"
+              aria-label="Custom place note"
               maxLength={280}
               value={manualNote}
               onChange={(e) => setManualNote(e.target.value)}
               placeholder="Note / what to order (optional)"
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
             <input
               type="url"
+              aria-label="Custom place source URL"
               maxLength={350}
               value={manualSourceUrl}
               onChange={(e) => setManualSourceUrl(e.target.value)}
               placeholder="Google Maps / Instagram / TikTok URL (optional)"
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
           </div>
 
@@ -1345,14 +1464,18 @@ export function ListBuilder({
               type="button"
               onClick={handleAddManualPlace}
               disabled={manualAddBusy || manualName.trim().length < 2}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {manualAddBusy ? "Adding..." : "+ Add Place to List"}
             </button>
           </div>
 
           {manualStatus && (
-            <p className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink">
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-matcha-border bg-matcha-soft px-3 py-2 text-xs font-semibold text-matcha-ink"
+            >
               {manualStatus}
             </p>
           )}
@@ -1363,17 +1486,18 @@ export function ListBuilder({
       {sourceTab === "google_maps" && (
         <div className="rounded-xl border border-line bg-subtle/60 p-4 space-y-3">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="list-gmaps-input" className="block text-xs font-semibold text-ink">
               Paste Google Maps List, My Maps, or Place URLs (one per line)
             </label>
             <textarea
+              id="list-gmaps-input"
               rows={3}
               value={gmapsInput}
               onChange={(e) => setGmapsInput(e.target.value)}
               placeholder={
                 "https://www.google.com/maps/d/edit?mid=...\nhttps://maps.app.goo.gl/...\nhttps://www.google.com/maps/place/Single+O/@-33.88118,151.209681"
               }
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
           </div>
 
@@ -1382,11 +1506,11 @@ export function ListBuilder({
               type="button"
               onClick={handleGoogleMapsLinkImport}
               disabled={importBusy || !gmapsInput.trim()}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {importBusy ? "Importing..." : "Import Google Maps Links"}
             </button>
-            <label className="btn-press cursor-pointer rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
+            <label className="btn-press cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
               Upload Takeout CSV / JSON / KML
               <input
                 type="file"
@@ -1397,7 +1521,7 @@ export function ListBuilder({
                   if (fl && fl.length > 0) void handleMultiFileUpload(fl, "google_maps");
                   e.target.value = "";
                 }}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           </div>
@@ -1416,18 +1540,19 @@ export function ListBuilder({
       {sourceTab === "tiktok" && (
         <div className="rounded-xl border border-line bg-subtle/60 p-4 space-y-3">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="list-tiktok-input" className="block text-xs font-semibold text-ink">
               Paste TikTok Collection URL or Video Links (optional{" "}
               <code className="font-mono"> - Place Name</code> hint per line)
             </label>
             <textarea
+              id="list-tiktok-input"
               rows={3}
               value={tiktokInput}
               onChange={(e) => setTiktokInput(e.target.value)}
               placeholder={
                 "https://www.tiktok.com/@creator/video/7456123456789012345 - Ho Jiak Haymarket\nhttps://www.tiktok.com/@user/collection/sydney-food-7400000000000000000"
               }
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
           </div>
 
@@ -1436,11 +1561,11 @@ export function ListBuilder({
               type="button"
               onClick={handleTikTokLinkImport}
               disabled={importBusy || !tiktokInput.trim()}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {importBusy ? "Resolving TikTok..." : "Import from TikTok"}
             </button>
-            <label className="btn-press cursor-pointer rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
+            <label className="btn-press cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
               Upload TikTok Export (JSON / TXT)
               <input
                 type="file"
@@ -1450,7 +1575,7 @@ export function ListBuilder({
                   if (f) void handleFileUpload(f, "tiktok");
                   e.target.value = "";
                 }}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           </div>
@@ -1467,18 +1592,19 @@ export function ListBuilder({
       {sourceTab === "instagram" && (
         <div className="rounded-xl border border-line bg-subtle/60 p-4 space-y-3">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="list-ig-input" className="block text-xs font-semibold text-ink">
               Paste Instagram Reel / Post URLs or @handles (optional{" "}
               <code className="font-mono"> - Place Name</code>)
             </label>
             <textarea
+              id="list-ig-input"
               rows={3}
               value={igInput}
               onChange={(e) => setIgInput(e.target.value)}
               placeholder={
                 "https://www.instagram.com/reel/C5YyXcuxKHM/ - Bistecca\n@ragazziwineandpasta - Ragazzi Wine and Pasta"
               }
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
           </div>
 
@@ -1487,11 +1613,11 @@ export function ListBuilder({
               type="button"
               onClick={handleInstagramLinkImport}
               disabled={importBusy || !igInput.trim()}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {importBusy ? "Matching..." : "Import Instagram Saves"}
             </button>
-            <label className="btn-press cursor-pointer rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
+            <label className="btn-press cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink">
               Upload IG Saved Export (JSON / HTML)
               <input
                 type="file"
@@ -1501,7 +1627,7 @@ export function ListBuilder({
                   if (f) void handleFileUpload(f, "instagram");
                   e.target.value = "";
                 }}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           </div>
@@ -1518,18 +1644,19 @@ export function ListBuilder({
       {sourceTab === "youtube" && (
         <div className="rounded-xl border border-line bg-subtle/60 p-4 space-y-3">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="list-yt-input" className="block text-xs font-semibold text-ink">
               Paste YouTube Shorts or Video URLs (optional{" "}
               <code className="font-mono"> - Place Name</code> hint per line)
             </label>
             <textarea
+              id="list-yt-input"
               rows={3}
               value={youtubeInput}
               onChange={(e) => setYoutubeInput(e.target.value)}
               placeholder={
                 "https://www.youtube.com/shorts/05VSumFQxIY - Bistecca\nhttps://www.youtube.com/shorts/WEHBtGwPzIs"
               }
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
             />
           </div>
 
@@ -1538,7 +1665,7 @@ export function ListBuilder({
               type="button"
               onClick={handleYouTubeLinkImport}
               disabled={importBusy || !youtubeInput.trim()}
-              className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
               {importBusy ? "Resolving YouTube..." : "Import from YouTube Shorts"}
             </button>
@@ -1578,7 +1705,7 @@ export function ListBuilder({
               Supports Google Takeout, My Maps KML, spreadsheet exports, and plain lists (up to {MAX_IMPORT_ITEMS} spots).
             </p>
             <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-              <label className="btn-press cursor-pointer rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2">
+              <label className="btn-press cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center rounded-xl bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-2">
                 Choose File
                 <input
                   type="file"
@@ -1588,13 +1715,13 @@ export function ListBuilder({
                     if (f) void handleFileUpload(f, "csv");
                     e.target.value = "";
                   }}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
               <button
                 type="button"
                 onClick={handleDownloadSampleCsv}
-                className="btn-press rounded-xl border border-line bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink hover:border-ink"
               >
                 Download Sample CSV
               </button>
@@ -1602,10 +1729,11 @@ export function ListBuilder({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="list-csv-input" className="block text-xs font-semibold text-ink">
               Or paste CSV rows / place names directly
             </label>
             <textarea
+              id="list-csv-input"
               rows={3}
               value={csvPasteInput}
               onChange={(e) => setCsvPasteInput(e.target.value)}
@@ -1614,14 +1742,14 @@ export function ListBuilder({
                   ? "Name,Neighborhood,Cuisine,Note\nLune Croissanterie,Fitzroy,Bakery & Croissants,Twice-baked almond croissant\nSoi 38,Melbourne CBD,Malaysian & SE Asian,Boat noodles & moo ping"
                   : "Name,Neighborhood,Cuisine,Note\nSingle O,Surry Hills,Coffee & Brunch,Banana bread espresso\nRagazzi Wine and Pasta,Sydney CBD,French & Italian,Cacio e pepe"
               }
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink font-mono"
+              className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink font-mono"
             />
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={handleCsvTextParse}
                 disabled={importBusy || !csvPasteInput.trim()}
-                className="btn-press rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
               >
                 Parse &amp; Preview
               </button>
@@ -1629,9 +1757,14 @@ export function ListBuilder({
           </div>
         </div>
       )}
+      </div>
 
       {importFeedback && (
-        <div className="rounded-xl border border-accent/25 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-accent/25 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink"
+        >
           {importFeedback}
         </div>
       )}
@@ -1664,7 +1797,7 @@ export function ListBuilder({
                       : null
                   )
                 }
-                className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                className="min-h-[44px] sm:min-h-[32px] rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
               >
                 Select All
               </button>
@@ -1675,7 +1808,7 @@ export function ListBuilder({
                     prev ? { ...prev, selectedIds: new Set() } : null
                   )
                 }
-                className="rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
+                className="min-h-[44px] sm:min-h-[32px] rounded-lg border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
               >
                 Deselect All
               </button>
@@ -1684,7 +1817,7 @@ export function ListBuilder({
                   type="button"
                   onClick={handleAutoPinStaged}
                   disabled={batchPinBusy}
-                  className="btn-press rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[11px] font-semibold text-matcha-ink hover:border-matcha disabled:opacity-50"
+                  className="btn-press min-h-[44px] sm:min-h-[32px] rounded-lg border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[11px] font-semibold text-matcha-ink hover:border-matcha disabled:opacity-50"
                 >
                   {batchPinBusy
                     ? "Pinning..."
@@ -1694,7 +1827,7 @@ export function ListBuilder({
               <button
                 type="button"
                 onClick={() => setStagedImport(null)}
-                className="rounded-lg border border-line px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
+                className="min-h-[44px] sm:min-h-[32px] rounded-lg border border-line px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
               >
                 Discard
               </button>
@@ -1726,7 +1859,7 @@ export function ListBuilder({
                         };
                       })
                     }
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                    className={`min-h-[44px] sm:min-h-[32px] rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
                       active
                         ? "bg-ink text-white border-ink"
                         : "bg-subtle text-ink border-line hover:border-ink"
@@ -1807,7 +1940,7 @@ export function ListBuilder({
                                     : null
                                 );
                               }}
-                              className="min-w-[160px] flex-1 rounded-lg border border-line bg-subtle px-2 py-0.5 text-xs font-semibold text-ink"
+                              className="min-w-[160px] flex-1 rounded-lg border border-line-strong bg-subtle px-2 py-0.5 text-base sm:text-xs font-semibold text-ink"
                             />
                             <span className="rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent-ink">
                               New Spot · {PLATFORM_BADGE[item.sourcePlatform]}
@@ -1864,7 +1997,7 @@ export function ListBuilder({
               type="button"
               disabled={stagedImport.selectedIds.size === 0}
               onClick={handleApplyStagedImport}
-              className="btn-press rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+              className="btn-press min-h-[44px] sm:min-h-[32px] rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
               Add Selected ({stagedImport.selectedIds.size}) to List
             </button>
@@ -1894,7 +2027,7 @@ export function ListBuilder({
                 setCustomPlaces([]);
                 setAttachedVideos([]);
               }}
-              className="text-[11px] font-semibold text-muted underline hover:text-ink"
+              className="inline-flex min-h-[44px] sm:min-h-[32px] items-center text-[11px] font-semibold text-muted underline hover:text-ink"
             >
               Clear all
             </button>
@@ -1905,7 +2038,10 @@ export function ListBuilder({
             No spots selected yet. Pick from the {cityLabel} Atlas, add a new place, or import from Google Maps / TikTok / Instagram / CSV above.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+          <div
+            data-modal-scroll="true"
+            className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto overscroll-contain touch-pan-y"
+          >
             {pickedIds.map((vid) => {
               const v = venueMap.get(vid);
               if (!v) return null;
@@ -1915,7 +2051,8 @@ export function ListBuilder({
                   type="button"
                   onClick={() => togglePick(vid)}
                   title="Remove from list"
-                  className="btn-press inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white"
+                  aria-label={`Remove ${v.name} from list`}
+                  className="btn-press inline-flex min-h-[44px] sm:min-h-[30px] items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white"
                 >
                   <span>{v.name}</span>
                   <span aria-hidden="true">×</span>
@@ -1935,7 +2072,8 @@ export function ListBuilder({
                     )
                   }
                   title="Remove custom place"
-                  className="btn-press inline-flex items-center gap-1.5 rounded-full border border-ink/25 bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                  aria-label={`Remove ${place.name} from list`}
+                  className="btn-press inline-flex min-h-[44px] sm:min-h-[30px] items-center gap-1.5 rounded-full border border-ink/25 bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                 >
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
@@ -1955,7 +2093,10 @@ export function ListBuilder({
       </div>
 
       {formErr && (
-        <p className="rounded-xl bg-accent-soft border border-accent/25 px-3 py-2 text-xs font-semibold text-accent-ink">
+        <p
+          role="alert"
+          className="rounded-xl bg-accent-soft border border-accent/25 px-3 py-2 text-xs font-semibold text-accent-ink"
+        >
           {formErr}
         </p>
       )}
@@ -1964,14 +2105,14 @@ export function ListBuilder({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted hover:text-ink"
+          className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-line px-4 py-2 text-xs font-semibold text-muted hover:text-ink"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={publishing}
-          className="btn-press rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+          className="btn-press min-h-[44px] sm:min-h-[36px] rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
         >
           {publishing
             ? "Saving..."

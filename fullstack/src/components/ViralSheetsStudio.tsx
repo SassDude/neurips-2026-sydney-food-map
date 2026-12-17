@@ -12,6 +12,7 @@ import {
   type ViralSheetPresetId
 } from "@/lib/viral-sheets";
 import { BrandLogo } from "./BrandLogo";
+import { ThemeToggle } from "./ThemeProvider";
 import { ViralSheetCard } from "./ViralSheetCard";
 
 function buildSheetQueryString(
@@ -186,6 +187,16 @@ export function ViralSheetsStudio({
     setAnimateKey((k) => k + 1);
   };
 
+  const copiedTimerRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleCopyShareLink = async () => {
     try {
       const origin =
@@ -197,7 +208,13 @@ export function ViralSheetsStudio({
         origin.includes("localhost") ? shareUrl : liveUrl
       );
       setCopiedKey("link");
-      setTimeout(() => setCopiedKey((c) => (c === "link" ? null : c)), 1800);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedKey((c) => (c === "link" ? null : c));
+      }, 1800);
     } catch {
       // Ignore clipboard failure
     }
@@ -208,7 +225,13 @@ export function ViralSheetsStudio({
       const combined = `${mainPostDraft.trim()}\n\n--- Self-reply ---\n${selfReplyDraft.trim()}`;
       await navigator.clipboard.writeText(combined);
       setCopiedKey("copy");
-      setTimeout(() => setCopiedKey((c) => (c === "copy" ? null : c)), 1800);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedKey((c) => (c === "copy" ? null : c));
+      }, 1800);
     } catch {
       // Ignore clipboard failure
     }
@@ -241,13 +264,19 @@ export function ViralSheetsStudio({
 
   return (
     <div className="min-h-screen text-ink pb-14">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-surface focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink focus:shadow-card focus:ring-2 focus:ring-accent"
+      >
+        Skip to main content
+      </a>
       {/* Top Studio Bar */}
       <header className="sticky top-0 z-30 border-b border-line bg-mist/90 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3">
             <Link
               href={city === "melbourne" ? "/melbourne" : "/"}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink transition"
+              className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink transition"
             >
               <span aria-hidden="true">←</span>
               <span>Back to Live Atlas</span>
@@ -259,7 +288,7 @@ export function ViralSheetsStudio({
             <div
               role="group"
               aria-label="Select city for cheat sheet"
-              className="inline-flex items-center rounded-full border border-line bg-surface p-0.5 shadow-pill"
+              className="inline-flex items-center rounded-full border border-line-strong bg-surface p-0.5 shadow-pill"
             >
               {(["sydney", "melbourne"] as CitySlug[]).map((c) => {
                 const active = city === c;
@@ -267,8 +296,9 @@ export function ViralSheetsStudio({
                   <button
                     key={c}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => handleSelectCity(c)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                    className={`min-h-[44px] sm:min-h-[32px] rounded-full px-3 py-1 text-xs font-bold transition ${
                       active
                         ? "bg-ink text-white"
                         : "text-muted hover:text-ink"
@@ -279,6 +309,7 @@ export function ViralSheetsStudio({
                 );
               })}
             </div>
+            <ThemeToggle />
             <span className="hidden sm:inline-flex items-center rounded-full border border-matcha-border bg-matcha-soft px-2.5 py-1 text-[11px] font-bold text-matcha-ink">
               Viral Cheat-Sheet Studio
             </span>
@@ -293,11 +324,12 @@ export function ViralSheetsStudio({
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => handleSelectPreset(p.id)}
-                className={`btn-press shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`btn-press min-h-[44px] sm:min-h-[32px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
                     ? "bg-ink text-white border-ink shadow-sm"
-                    : "bg-surface text-muted border-line hover:border-ink hover:text-ink"
+                    : "bg-surface text-muted border-line-strong hover:border-ink hover:text-ink"
                 }`}
               >
                 {p.shortLabel}
@@ -306,8 +338,9 @@ export function ViralSheetsStudio({
           })}
           <button
             type="button"
+            aria-pressed={preset === "custom"}
             onClick={() => handleSelectPreset("custom")}
-            className={`btn-press shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`btn-press min-h-[44px] sm:min-h-[32px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
               preset === "custom"
                 ? "bg-accent text-white border-accent shadow-sm"
                 : "bg-accent-soft text-accent-ink border-accent/35 hover:border-accent"
@@ -319,7 +352,14 @@ export function ViralSheetsStudio({
       </header>
 
       {/* Main Two-Column Studio */}
-      <main className="mx-auto max-w-7xl px-3.5 sm:px-6 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-7xl px-3.5 sm:px-6 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start focus:outline-none"
+      >
+        <h1 className="sr-only">
+          wheresgood.food Viral Cheat-Sheets Studio
+        </h1>
         {/* Left: Live Editorial Card Preview Stage */}
         <section className="lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -334,13 +374,13 @@ export function ViralSheetsStudio({
             <button
               type="button"
               onClick={() => setAnimateKey((k) => k + 1)}
-              className="btn-press rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-ink hover:border-ink"
+              className="btn-press min-h-[44px] sm:min-h-[32px] rounded-full border border-line-strong bg-surface px-3 py-1 text-xs font-semibold text-ink hover:border-ink"
             >
-              ↻ Replay Animation
+              <span aria-hidden="true">↻</span> Replay Animation
             </button>
           </div>
 
-          <div className="rounded-[32px] bg-[#E5EAE6]/65 border border-line/80 p-3 sm:p-6">
+          <div className="rounded-[32px] bg-[#E5EAE6]/65 dark:bg-subtle/80 border border-line/80 p-3 sm:p-6">
             <ViralSheetCard
               spec={spec}
               interactive={true}
@@ -350,14 +390,14 @@ export function ViralSheetsStudio({
         </section>
 
         {/* Right: Controls, Export & X Copy Rail */}
-        <aside className="lg:col-span-5 space-y-4">
+        <aside aria-label="Viral sheet controls" className="lg:col-span-5 space-y-4">
           {/* Export & Share Card */}
           <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5 shadow-card space-y-3.5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h1 className="font-display font-bold text-lg text-ink leading-tight">
+                <h2 className="font-display font-bold text-lg text-ink leading-tight">
                   Share &amp; Export Pack
-                </h1>
+                </h2>
                 <p className="text-xs text-muted mt-0.5">
                   Server-rendered 1080×1350 PNG + link-free X hook &amp; self-reply.
                 </p>
@@ -366,9 +406,10 @@ export function ViralSheetsStudio({
                 href={pngPreviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] font-semibold text-accent-ink hover:underline shrink-0"
+                className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 text-[11px] font-semibold text-accent-ink hover:underline shrink-0"
               >
-                Open PNG ↗
+                <span>Open PNG</span>
+                <span aria-hidden="true">↗</span>
               </a>
             </div>
 
@@ -376,35 +417,56 @@ export function ViralSheetsStudio({
               <a
                 href={pngDownloadUrl}
                 download={`wheresgood-${spec.id}-${city}.png`}
-                className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-xs font-bold text-white hover:bg-ink-2"
+                className="btn-press min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-xs font-bold text-white hover:bg-ink-2"
               >
-                <span>↓ Download PNG (1080×1350)</span>
+                <span aria-hidden="true">↓</span>
+                <span>Download PNG (1080×1350)</span>
               </a>
               <button
                 type="button"
                 onClick={handleCopyShareLink}
-                className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-subtle px-4 py-2.5 text-xs font-bold text-ink hover:border-ink"
+                className="btn-press min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-subtle px-4 py-2.5 text-xs font-bold text-ink hover:border-ink"
               >
-                {copiedKey === "link" ? "✓ Share Link Copied" : "Copy Share Link"}
+                {copiedKey === "link" ? (
+                  <>
+                    <span aria-hidden="true">✓</span>
+                    <span>Share Link Copied</span>
+                  </>
+                ) : (
+                  "Copy Share Link"
+                )}
               </button>
               <button
                 type="button"
                 onClick={handleCopyXPost}
-                className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-matcha-border bg-matcha-soft px-4 py-2.5 text-xs font-bold text-matcha-ink hover:border-matcha"
+                className="btn-press min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-matcha-border bg-matcha-soft px-4 py-2.5 text-xs font-bold text-matcha-ink hover:border-matcha"
               >
-                {copiedKey === "copy"
-                  ? "✓ Post + Reply Copied"
-                  : "Copy X Post + Self-Reply"}
+                {copiedKey === "copy" ? (
+                  <>
+                    <span aria-hidden="true">✓</span>
+                    <span>Post + Reply Copied</span>
+                  </>
+                ) : (
+                  "Copy X Post + Self-Reply"
+                )}
               </button>
               <a
                 href={xIntentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-press inline-flex items-center justify-center gap-1.5 rounded-xl border border-accent/35 bg-accent-soft px-4 py-2.5 text-xs font-bold text-accent-ink hover:border-accent"
+                className="btn-press min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-accent/35 bg-accent-soft px-4 py-2.5 text-xs font-bold text-accent-ink hover:border-accent"
               >
-                <span>Post on X ↗</span>
+                <span>Post on X</span>
+                <span aria-hidden="true">↗</span>
               </a>
             </div>
+            <span role="status" aria-live="polite" className="sr-only">
+              {copiedKey === "link"
+                ? "Share link copied to clipboard."
+                : copiedKey === "copy"
+                  ? "X post and self-reply copied to clipboard."
+                  : ""}
+            </span>
 
             {/* Editable X Copy Preview */}
             <div className="space-y-2.5 pt-1 border-t border-line/70">
@@ -420,7 +482,7 @@ export function ViralSheetsStudio({
                   rows={3}
                   value={mainPostDraft}
                   onChange={(e) => setMainPostDraft(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink leading-relaxed focus:outline-none focus:border-ink"
+                  className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink leading-relaxed focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                 />
               </div>
 
@@ -436,7 +498,7 @@ export function ViralSheetsStudio({
                   rows={2}
                   value={selfReplyDraft}
                   onChange={(e) => setSelfReplyDraft(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink leading-relaxed focus:outline-none focus:border-ink"
+                  className="w-full rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink leading-relaxed focus:outline-none focus:border-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                 />
               </div>
 
@@ -465,10 +527,14 @@ export function ViralSheetsStudio({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10.5px] font-bold uppercase text-muted mb-1">
+                  <label
+                    htmlFor="sheet-custom-prefix"
+                    className="block text-[10.5px] font-bold uppercase text-muted mb-1"
+                  >
                     Prefix
                   </label>
                   <input
+                    id="sheet-custom-prefix"
                     type="text"
                     maxLength={24}
                     placeholder="Every "
@@ -476,14 +542,18 @@ export function ViralSheetsStudio({
                     onChange={(e) =>
                       setCustom((p) => ({ ...p, titlePrefix: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink"
+                    className="w-full rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs text-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10.5px] font-bold uppercase text-muted mb-1">
+                  <label
+                    htmlFor="sheet-custom-accent"
+                    className="block text-[10.5px] font-bold uppercase text-muted mb-1"
+                  >
                     *Italic Accent*
                   </label>
                   <input
+                    id="sheet-custom-accent"
                     type="text"
                     maxLength={24}
                     placeholder="Ramen"
@@ -491,14 +561,18 @@ export function ViralSheetsStudio({
                     onChange={(e) =>
                       setCustom((p) => ({ ...p, titleAccent: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink"
+                    className="w-full rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs text-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10.5px] font-bold uppercase text-muted mb-1">
+                  <label
+                    htmlFor="sheet-custom-suffix"
+                    className="block text-[10.5px] font-bold uppercase text-muted mb-1"
+                  >
                     Suffix
                   </label>
                   <input
+                    id="sheet-custom-suffix"
                     type="text"
                     maxLength={24}
                     placeholder=" Spot"
@@ -506,14 +580,18 @@ export function ViralSheetsStudio({
                     onChange={(e) =>
                       setCustom((p) => ({ ...p, titleSuffix: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink"
+                    className="w-full rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs text-ink"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10.5px] font-bold uppercase text-muted mb-1">
+                  <label
+                    htmlFor="sheet-custom-line2"
+                    className="block text-[10.5px] font-bold uppercase text-muted mb-1"
+                  >
                     Line 2
                   </label>
                   <input
+                    id="sheet-custom-line2"
                     type="text"
                     maxLength={34}
                     placeholder="Near ICC Sydney"
@@ -521,17 +599,21 @@ export function ViralSheetsStudio({
                     onChange={(e) =>
                       setCustom((p) => ({ ...p, titleLine2: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink"
+                    className="w-full rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs text-ink"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10.5px] font-bold uppercase text-muted mb-1">
+                  <label
+                    htmlFor="sheet-custom-category"
+                    className="block text-[10.5px] font-bold uppercase text-muted mb-1"
+                  >
                     Category
                   </label>
                   <select
+                    id="sheet-custom-category"
                     value={custom.category || "all"}
                     onChange={(e) =>
                       setCustom((p) => ({
@@ -541,7 +623,7 @@ export function ViralSheetsStudio({
                         venueIds: undefined
                       }))
                     }
-                    className="w-full rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink"
+                    className="w-full rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs text-ink"
                   >
                     <option value="all">All categories</option>
                     {categories.map((cat) => (
@@ -553,10 +635,14 @@ export function ViralSheetsStudio({
                 </div>
 
                 <div>
-                  <label className="block text-[10.5px] font-bold uppercase text-muted mb-1">
+                  <label
+                    htmlFor="sheet-custom-neighborhood"
+                    className="block text-[10.5px] font-bold uppercase text-muted mb-1"
+                  >
                     Neighborhood
                   </label>
                   <select
+                    id="sheet-custom-neighborhood"
                     value={custom.neighborhood || "all"}
                     onChange={(e) =>
                       setCustom((p) => ({
@@ -566,7 +652,7 @@ export function ViralSheetsStudio({
                         venueIds: undefined
                       }))
                     }
-                    className="w-full rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink"
+                    className="w-full rounded-lg border border-line-strong bg-subtle px-2.5 py-1.5 text-base sm:text-xs text-ink"
                   >
                     <option value="all">All areas</option>
                     {neighborhoods.map((area) => (
@@ -594,6 +680,7 @@ export function ViralSheetsStudio({
                       <button
                         key={opt.label}
                         type="button"
+                        aria-pressed={active}
                         onClick={() =>
                           setCustom((p) => ({
                             ...p,
@@ -601,7 +688,7 @@ export function ViralSheetsStudio({
                             venueIds: undefined
                           }))
                         }
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                        className={`min-h-[44px] sm:min-h-[34px] rounded-full border px-3 py-1 text-xs font-semibold transition ${
                           active
                             ? "bg-ink text-white border-ink"
                             : "bg-subtle text-muted border-line hover:text-ink"
@@ -697,23 +784,26 @@ export function ViralSheetsStudio({
 
           {/* Collapsible NeurIPS Week Drop Playbook */}
           <div className="rounded-2xl border border-line bg-surface overflow-hidden shadow-card">
-            <button
-              type="button"
-              onClick={() => setPlaybookOpen((o) => !o)}
-              className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-subtle/60 transition"
-            >
-              <div>
-                <h2 className="font-display font-bold text-sm text-ink">
-                  NeurIPS Week 5-Drop Playbook
-                </h2>
-                <p className="text-[11.5px] text-muted">
-                  Switch between all 5 viral angles + posting timing formula
-                </p>
-              </div>
-              <span className="text-xs font-bold text-muted">
-                {playbookOpen ? "Hide ▲" : "Show ▼"}
-              </span>
-            </button>
+            <h2 className="font-display font-bold text-sm text-ink">
+              <button
+                type="button"
+                aria-expanded={playbookOpen}
+                onClick={() => setPlaybookOpen((o) => !o)}
+                className="w-full min-h-[44px] px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-subtle/60 transition"
+              >
+                <span className="block">
+                  <span className="block font-display font-bold text-sm text-ink">
+                    NeurIPS Week 5-Drop Playbook
+                  </span>
+                  <span className="block font-sans font-normal text-[11.5px] text-muted">
+                    Switch between all 5 viral angles + posting timing formula
+                  </span>
+                </span>
+                <span className="font-sans text-xs font-bold text-muted shrink-0">
+                  {playbookOpen ? "Hide ▲" : "Show ▼"}
+                </span>
+              </button>
+            </h2>
 
             {playbookOpen && (
               <div className="px-4 sm:px-5 pb-4 pt-1 space-y-2 border-t border-line/70">
@@ -725,7 +815,7 @@ export function ViralSheetsStudio({
                     className={`w-full text-left rounded-xl border px-3 py-2 transition ${
                       preset === item.id
                         ? "border-ink bg-subtle"
-                        : "border-line/80 bg-white hover:border-ink/60"
+                        : "border-line/80 bg-surface hover:border-ink/60"
                     }`}
                   >
                     <div className="flex items-center justify-between">

@@ -2,7 +2,7 @@
  * Vercel build entrypoint for Where's Good.
  *
  * Deploys Convex functions/schema alongside the Next.js build when
- * CONVEX_DEPLOY_KEY is configured, fails fast on Vercel production if
+ * CONVEX_DEPLOY_KEY is configured for production, fails fast on Vercel production if
  * CONVEX_DEPLOY_KEY is unset, and falls back to a plain Next.js build
  * (via process.execPath with shell: false) only for non-production builds.
  */
@@ -32,6 +32,11 @@ const nextBin = path.join(
 
 const hasDeployKey = Boolean(process.env.CONVEX_DEPLOY_KEY?.trim());
 const isVercelProd = process.env.VERCEL_ENV === "production";
+
+if (hasDeployKey && !isVercelProd) {
+  console.error("[vercel-build] Refusing CONVEX_DEPLOY_KEY outside production. Remove it and configure an isolated NEXT_PUBLIC_CONVEX_URL for preview.");
+  process.exit(1);
+}
 
 if (hasDeployKey) {
   console.log(

@@ -1098,7 +1098,7 @@ export function toCompactVenue(
   const venueCity: CitySlug = venue.city === "melbourne" ? "melbourne" : "sydney";
   const bench = computeBench(venue);
   const openStatus = getCityOpenStatus(venue, now);
-  const hoursMeta = getVenueHoursMeta(venue);
+  const hoursMeta = getVenueHoursMeta(venue, now);
   const { distanceKm, walkMin } = computeDistanceFromOrigin(
     venue,
     origin,
@@ -1169,7 +1169,7 @@ export function toCompactVenue(
     hot30d: venue.hot_30d,
     openNow: openStatus.isOpenNow,
     openLabel: openStatus.label,
-    hoursVerified: Boolean(venue.hours_verified),
+    hoursVerified: openStatus.isVerifiedHours,
     ...(hoursMeta.quiet_window ? { quietWindow: hoursMeta.quiet_window } : {}),
     distanceKm,
     walkMin,
@@ -1198,7 +1198,7 @@ export function toVenueDetail(
   now: Date = new Date()
 ): VenueDetail {
   const bench = computeBench(venue);
-  const hoursMeta = getVenueHoursMeta(venue);
+  const hoursMeta = getVenueHoursMeta(venue, now);
   const defaultOrigin =
     venue.city === "melbourne" ? MELBOURNE_ORIGIN : ICC_ORIGIN;
   const baseCompact = toCompactVenue(venue, defaultOrigin, false, now);

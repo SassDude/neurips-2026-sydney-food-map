@@ -45,7 +45,8 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: dark)", color: "#1D1119" }
   ],
   width: "device-width",
-  initialScale: 1
+  initialScale: 1,
+  viewportFit: "cover"
 };
 
 export const metadata: Metadata = {
@@ -85,11 +86,11 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "wheresgood.food",
-    statusBarStyle: "default"
+    statusBarStyle: "black-translucent"
   }
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem("wg_theme");if(p!=="light"&&p!=="dark")p="system";var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var r=p==="dark"||(p==="system"&&d)?"dark":"light";var el=document.documentElement;el.classList.toggle("dark",r==="dark");el.dataset.theme=r;el.dataset.themePref=p;el.style.colorScheme=r;}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem("wg_theme");if(p!=="light"&&p!=="dark")p="system";var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var r=p==="dark"||(p==="system"&&d)?"dark":"light";var el=document.documentElement;el.classList.toggle("dark",r==="dark");el.dataset.theme=r;el.dataset.themePref=p;el.style.colorScheme=r;var c=r==="dark"?"#1D1119":"#FFDFB9";var syncMeta=function(){var real=document.querySelectorAll('meta[name="theme-color"]:not([data-wg-init="1"])');if(real.length>0){document.querySelectorAll('meta[name="theme-color"][data-wg-init="1"]').forEach(function(n){n.remove();});real.forEach(function(m){if(m.dataset.origMedia===undefined&&m.hasAttribute("media")){m.dataset.origMedia=m.getAttribute("media")||"";}var om=m.dataset.origMedia;if(p==="system"&&om){m.setAttribute("media",om);m.setAttribute("content",om.indexOf("dark")!==-1?"#1D1119":"#FFDFB9");}else{m.removeAttribute("media");m.setAttribute("content",c);}});return true;}return false;};if(!syncMeta()&&document.head){if(p!=="system"){var nm=document.createElement("meta");nm.setAttribute("name","theme-color");nm.setAttribute("data-wg-init","1");nm.setAttribute("content",c);document.head.appendChild(nm);}document.addEventListener("DOMContentLoaded",function(){if(!syncMeta()&&document.head&&!document.querySelector('meta[name="theme-color"]')){var fb=document.createElement("meta");fb.setAttribute("name","theme-color");fb.setAttribute("content",c);document.head.appendChild(fb);}},{once:true});}}catch(e){}})();`;
 
 export default function RootLayout({
   children

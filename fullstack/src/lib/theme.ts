@@ -2,6 +2,10 @@ export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "wg_theme";
+export const THEME_COLORS = {
+  light: "#FFDFB9",
+  dark: "#1D1119"
+} as const;
 
 export function parseThemePreference(raw: unknown): ThemePreference {
   if (raw === "light" || raw === "dark" || raw === "system") {
@@ -54,11 +58,37 @@ export function applyThemeToDocument(
   root.dataset.themePref = pref;
   root.style.colorScheme = resolved;
 
-  const targetColor = resolved === "dark" ? "#1D1119" : "#FFDFB9";
-  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  const targetColor =
+    resolved === "dark" ? THEME_COLORS.dark : THEME_COLORS.light;
+  const realMetas = document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]:not([data-wg-init="1"])'
+  );
+  if (realMetas.length > 0) {
+    document
+      .querySelectorAll<HTMLMetaElement>(
+        'meta[name="theme-color"][data-wg-init="1"]'
+      )
+      .forEach((meta) => meta.remove());
+  }
+  const metas = document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]'
+  );
   if (metas.length > 0) {
     metas.forEach((meta) => {
-      meta.setAttribute("content", targetColor);
+      if (meta.dataset.origMedia === undefined && meta.hasAttribute("media")) {
+        meta.dataset.origMedia = meta.getAttribute("media") ?? "";
+      }
+      const origMedia = meta.dataset.origMedia;
+      if (pref === "system" && origMedia) {
+        meta.setAttribute("media", origMedia);
+        meta.setAttribute(
+          "content",
+          origMedia.includes("dark") ? THEME_COLORS.dark : THEME_COLORS.light
+        );
+      } else {
+        meta.removeAttribute("media");
+        meta.setAttribute("content", targetColor);
+      }
     });
   } else if (document.head) {
     const meta = document.createElement("meta");

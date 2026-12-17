@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeProvider";
 import {
   OFFICIAL_X_HANDLE,
   OFFICIAL_X_URL,
@@ -17,33 +18,53 @@ export const metadata: Metadata = {
 export default function TermsOfServicePage() {
   return (
     <div className="min-h-screen text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-surface focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink focus:shadow-card focus:ring-2 focus:ring-accent"
+      >
+        Skip to main content
+      </a>
       <div className="mx-auto max-w-3xl px-4 sm:px-6 py-8 sm:py-12">
         <header className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-line">
           <Link
             href="/"
-            className="inline-flex items-center focus:outline-none rounded-lg"
+            className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
             aria-label="Back to wheresgood.food Sydney Live Food Atlas"
           >
             <BrandLogo size="md" />
           </Link>
           <nav
             aria-label="Legal navigation"
-            className="flex items-center gap-4 text-sm font-medium text-muted"
+            className="flex flex-wrap items-center gap-3 sm:gap-4 text-sm font-medium text-muted"
           >
-            <Link href="/" className="hover:text-ink transition-colors">
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] sm:min-h-[34px] items-center hover:text-ink transition-colors"
+            >
               Live Atlas
             </Link>
-            <Link href="/privacy" className="hover:text-ink transition-colors">
+            <Link
+              href="/privacy"
+              className="inline-flex min-h-[44px] sm:min-h-[34px] items-center hover:text-ink transition-colors"
+            >
               Privacy
             </Link>
-            <span className="text-ink font-semibold" aria-current="page">
+            <span
+              className="inline-flex min-h-[44px] sm:min-h-[34px] items-center text-ink font-semibold"
+              aria-current="page"
+            >
               Terms
             </span>
             <OfficialXLink variant="subtle" size="xs" />
+            <ThemeToggle />
           </nav>
         </header>
 
-        <main className="mt-8 rounded-2xl border border-line bg-surface/95 p-6 sm:p-8 shadow-card">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mt-8 rounded-2xl border border-line bg-surface/95 p-6 sm:p-8 shadow-card focus:outline-none"
+        >
           <p className="font-mono text-xs uppercase tracking-wider text-accent-ink">
             wheresgood.food · Sydney Live Food Atlas
           </p>

@@ -129,10 +129,10 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     expect(dialog).toBeInTheDocument();
 
     // Dragging from inside an input onto backdrop (click detail=1 without backdrop pointerdown) must NOT close
-    const urlInput = screen.getByPlaceholderText(/calendar\.google\.com/i);
-    const backdropBtn = screen.getByRole("button", {
-      name: "Close Sync Calendar"
-    });
+    const urlInput = screen.getByLabelText(/\.ics Calendar URL/i);
+    const backdropBtn = screen.getByLabelText(
+      "Close Sync Calendar"
+    );
     fireEvent.pointerDown(urlInput);
     fireEvent.click(backdropBtn, { detail: 1 });
     expect(onClose).not.toHaveBeenCalled();
@@ -179,13 +179,13 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     expect(document.documentElement.style.overflow).toBe("");
     expect(document.body.style.overflow).toBe("");
 
-    const backdropBtn = screen.getByRole("button", {
-      name: "Close Sync Calendar"
-    });
+    const backdropBtn = screen.getByLabelText(
+      "Close Sync Calendar"
+    );
     const backdropMove = dispatchSingleTouchMove(backdropBtn);
     expect(backdropMove.defaultPrevented).toBe(true);
 
-    const urlInput = screen.getByPlaceholderText(/calendar\.google\.com/i);
+    const urlInput = screen.getByLabelText(/\.ics Calendar URL/i);
     const inputMove = dispatchSingleTouchMove(urlInput);
     expect(inputMove.defaultPrevented).toBe(false);
 
@@ -356,7 +356,7 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     expect(dialog.className).toContain("inset-0");
     expect(dialog.style.top).toBe("");
     expect(dialog.style.paddingBottom).toBe("500px");
-    expect(card.style.maxHeight).toBe("336px");
+    expect(card.style.maxHeight).toBe("312px");
 
     // Closing keyboard debounces 150ms so Done/Close tap doesn't jump away mid-tap
     act(() => {
@@ -389,12 +389,12 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
         onSignOut={vi.fn()}
       />
     );
-    expect(screen.getByRole("dialog", { name: "Account sign in" }).className).toContain(
+    expect(screen.getByRole("dialog", { name: /Sign In & Sync Live/i }).className).toContain(
       "z-[80]"
     );
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", { name: "Close Account sign in" })
+      screen.getByLabelText( "Close Account sign in" )
     );
     expect(authClose).toHaveBeenCalledTimes(2);
 
@@ -407,9 +407,9 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     );
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", {
-        name: "Close Sync TikTok, Instagram Reel, or YouTube Short"
-      })
+      screen.getByLabelText(
+        "Close Sync TikTok, Instagram Reel, or YouTube Short"
+      )
     );
     expect(socialClose).toHaveBeenCalledTimes(2);
 
@@ -428,7 +428,7 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     ).toContain("z-[75]");
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", { name: /Close Submit a missing Sydney spot/i })
+      screen.getByLabelText( /Close Submit a missing Sydney spot/i )
     );
     expect(submitClose).toHaveBeenCalledTimes(2);
 
@@ -442,7 +442,7 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     );
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", { name: "Close City Editions" })
+      screen.getByLabelText( "Close City Editions" )
     );
     expect(cityClose).toHaveBeenCalledTimes(2);
   });
@@ -544,11 +544,11 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
       />
     );
     expect(
-      screen.getByRole("dialog", { name: "Collaborate on Morning Coffee Crawl" }).className
+      screen.getByRole("dialog", { name: "Morning Coffee Crawl" }).className
     ).toContain("z-[70]");
     await user.click(screen.getByRole("button", { name: "Close collaboration settings" }));
     await user.click(
-      screen.getByRole("button", { name: "Close Collaborate on Morning Coffee Crawl" })
+      screen.getByLabelText( "Close Collaborate on Morning Coffee Crawl" )
     );
     expect(collabClose).toHaveBeenCalledTimes(2);
 
@@ -567,9 +567,9 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     ).toContain("z-[70]");
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", {
-        name: "Close Export Morning Coffee Crawl to Google Maps"
-      })
+      screen.getByLabelText(
+        "Close Export Morning Coffee Crawl to Google Maps"
+      )
     );
     expect(exportClose).toHaveBeenCalledTimes(2);
 
@@ -588,7 +588,7 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     ).toContain("z-[70]");
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", { name: "Close Watch Morning Coffee Crawl" })
+      screen.getByLabelText( "Close Watch Morning Coffee Crawl" )
     );
     expect(watchClose).toHaveBeenCalledTimes(2);
 
@@ -618,7 +618,7 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     expect(lightboxDialog.className).toContain("z-[60]");
 
     // Dismissing lightbox via its sibling backdrop button closes only the lightbox
-    await user.click(screen.getAllByRole("button", { name: "Close photo preview" })[0]);
+    await user.click(screen.getByLabelText("Close photo preview", { selector: "[data-modal-backdrop]" }));
     expect(screen.queryByRole("dialog", { name: "Enlarged venue photo" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Single O" })).toBeInTheDocument();
     expect(sheetClose).not.toHaveBeenCalled();
@@ -626,13 +626,13 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     // Reopen photo and dismiss via foreground close button
     await user.click(screen.getByAltText("Signature espresso"));
     expect(screen.getByRole("dialog", { name: "Enlarged venue photo" })).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Close photo preview" })[1]);
+    await user.click(screen.getByRole("button", { name: "Close photo preview" }));
     expect(screen.queryByRole("dialog", { name: "Enlarged venue photo" })).toBeNull();
     expect(sheetClose).not.toHaveBeenCalled();
 
     // Now dismiss VenueSheet via close button & backdrop button
     await user.click(screen.getByRole("button", { name: "Close venue details" }));
-    await user.click(screen.getByRole("button", { name: "Close Single O" }));
+    await user.click(screen.getByLabelText( "Close Single O" ));
     expect(sheetClose).toHaveBeenCalledTimes(2);
 
     const bookingClose = vi.fn();
@@ -644,15 +644,46 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
       />
     );
     const bookingDialog = screen.getByRole("dialog", {
-      name: "Book table at Single O"
+      name: "Book Single O"
     });
     expect(bookingDialog.className).toContain("z-[70]");
     expect(bookingDialog.parentElement).toBe(document.body);
     await user.click(screen.getByRole("button", { name: "Close booking dialog" }));
     await user.click(
-      screen.getByRole("button", { name: "Close Book table at Single O" })
+      screen.getByLabelText( "Close Book table at Single O" )
     );
     expect(bookingClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("describes public exposure before entry and offers a safe exit even with a complete draft", async () => {
+    const onClose = vi.fn();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected request"));
+    render(
+      <FeedbackModal open onClose={onClose}
+        prefill={{ title: "Wrong hours", details: "The venue closes at noon." }} />
+    );
+    const warning = /report and optional handle may be public on GitHub/i;
+    const form = screen.getByRole("form", { name: /Send Feedback/ });
+    expect(form).toHaveAccessibleDescription(warning);
+    expect(form).toHaveAccessibleDescription(/confidential complaints or deletion requests/i);
+    const guidance = screen.getByRole("region", { name: /private help or data deletion/i });
+    expect(guidance).toHaveTextContent(/speak privately with your facilitator/i);
+    expect(guidance).toHaveTextContent(/stop and close the trial tabs without sharing results/i);
+    expect(guidance.querySelector("a")).toBeNull();
+    const exit = screen.getByRole("button", { name: "Close without sending" });
+    expect(exit.compareDocumentPosition(screen.getByRole("group", { name: "Category" })) &
+      Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of [/Summary/, /Details/, /Public Handle/]) {
+      expect(screen.getByRole("textbox", { name })).toHaveAccessibleDescription(warning);
+    }
+    expect(screen.getByRole("textbox", { name: /Details/ })).toHaveAccessibleDescription(/guest links, passwords and codes/i);
+    expect(screen.getByRole("textbox", { name: /Private Contact/ })).toHaveAccessibleDescription(
+      /stays off GitHub.*does not make your report private or guarantee a reply/i
+    );
+    expect(screen.getByRole("button", { name: "Submit Feedback" })).toHaveAccessibleDescription(warning);
+    await userEvent.setup().click(exit);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("renders FeedbackModal via iOS-safe ModalShell, enforces touchmove guard, and handles pr_opened & queued responses", async () => {
@@ -697,7 +728,7 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
       />
     );
 
-    const dialog = screen.getByRole("dialog", { name: "Send Feedback" });
+    const dialog = screen.getByRole("dialog", { name: /Send Feedback.*Sydney/i });
     expect(dialog.className).toContain("z-[75]");
     expect(dialog.parentElement).toBe(document.body);
     expect(document.documentElement.style.overflow).toBe("");
@@ -757,13 +788,14 @@ describe("iOS Safari modal hit-testing, scroll lock & viewport safety", () => {
     );
     await user.click(screen.getByRole("button", { name: "Submit Feedback" }));
 
-    expect(
-      await screen.findByText(/Feedback logged — review PR & maintainer alert queued/i)
-    ).toBeInTheDocument();
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Feedback queued for review");
+    expect(status).toHaveTextContent("It may be published on GitHub.");
+    expect(status).not.toHaveTextContent(/maintainer alert/i);
 
     // Dismiss via ×, backdrop button, and Escape
     await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(screen.getByRole("button", { name: "Close Send Feedback" }));
+    await user.click(screen.getByLabelText( "Close Send Feedback" ));
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(3);
   });

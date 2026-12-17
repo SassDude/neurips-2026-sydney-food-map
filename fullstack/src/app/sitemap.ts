@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getLiveAtlasSnapshot, PUBLIC_MEETUP_ID_RE } from "@/lib/agent-live";
 import { loadMultiCityAtlasData } from "@/lib/venues-data";
+import { guideCatalog, venuePath } from "./guide/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85
     },
     {
-      url: `${SITE_ORIGIN}/melbourne/?tab=meetups`,
+      url: `${SITE_ORIGIN}/melbourne?tab=meetups`,
       lastModified: now,
       changeFrequency: "hourly",
       priority: 0.85
@@ -79,6 +80,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8
     },
     {
+      url: `${SITE_ORIGIN}/partners`,
+      changeFrequency: "monthly",
+      priority: 0.8
+    },
+    {
+      url: `${SITE_ORIGIN}/partner-brief.html`,
+      changeFrequency: "monthly",
+      priority: 0.6
+    },
+    {
       url: `${SITE_ORIGIN}/privacy`,
       lastModified: now,
       changeFrequency: "monthly",
@@ -94,7 +105,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Top cuisines for Sydney & Melbourne
   for (const city of ["sydney", "melbourne"] as const) {
-    const basePath = city === "melbourne" ? `${SITE_ORIGIN}/melbourne` : SITE_ORIGIN;
+    const basePath = city === "melbourne" ? `${SITE_ORIGIN}/melbourne` : `${SITE_ORIGIN}/`;
+    const guides = guideCatalog(city, byCity[city].venues);
+    for (const path of [...guides.dining.map(v => venuePath(city, v)), ...guides.collections.keys()]) {
+      entries.push({ url: SITE_ORIGIN + path, changeFrequency: "weekly" });
+    }
     const dining = byCity[city].venues.filter(
       (v) =>
         v.tier !== "hq" &&
@@ -106,7 +121,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ).sort();
     for (const cuisine of cuisines) {
       entries.push({
-        url: `${basePath}/?cuisine=${encodeURIComponent(cuisine)}`,
+        url: `${basePath}?cuisine=${encodeURIComponent(cuisine)}`,
         lastModified: now,
         changeFrequency: "daily",
         priority: 0.7
@@ -115,7 +130,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Top 40 cited venues per city for direct search indexing
     for (const v of dining.slice(0, 40)) {
       entries.push({
-        url: `${basePath}/?venue=${encodeURIComponent(v.id)}`,
+        url: `${basePath}?venue=${encodeURIComponent(v.id)}`,
         lastModified: now,
         changeFrequency: "weekly",
         priority: 0.6

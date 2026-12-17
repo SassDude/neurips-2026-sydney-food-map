@@ -1,3 +1,4 @@
+import { escapeRegExp } from "./escape-regexp.ts";
 import {
   isWithinMelbourneBounds,
   isWithinSydneyBounds,
@@ -86,10 +87,6 @@ function decodeBasicHtmlEntities(raw: string): string {
     .replace(/&#0*39;|&apos;|&#x0*27;/gi, "'")
     .replace(/&middot;|&#0*183;|&#x0*b7;/gi, "·");
   return fixMetaMojibake(decoded).replace(/\s+/g, " ").trim();
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function cleanPlaceTitleCandidate(raw: string | undefined): {

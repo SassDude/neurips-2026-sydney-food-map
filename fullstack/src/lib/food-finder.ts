@@ -1,7 +1,9 @@
 import { computeBench, type BenchResult } from "./bench";
-import { getCityClock, getCityOpenStatus, getVenueHoursMeta } from "./hours";
+import { getCityClock, getCityOpenStatus, getVenueHoursMeta, listedDinnerDays, listedMealDays } from "./hours";
+import { privateRoomFor } from "./private-dining";
 import type { TasteRecommendation } from "./taste";
 import type {
+  DiningOccasion,
   FoodCravingFilter,
   FoodDistanceId,
   FoodFeelingId,
@@ -276,15 +278,78 @@ export function venueMatchesPriceFilter(
   };
 }
 
+export interface CravingMatchOptions {
+  ownerOfferVenueIds?: ReadonlySet<string> | null;
+}
+
+export const DINING_OCCASIONS = {
+  business: { label: "Business dinner", hint: "From $$$ · Request a quiet table." },
+  private: { label: "Private rooms", hint: "Enquire directly for rates and availability. Standard bookings don’t reserve a room." },
+  date: { label: "Date night", hint: "Bistros, Italian and French restaurants, and wine bars." },
+  group: { label: "Group dining", hint: "Tagged for groups of six or more. Confirm seating with the venue." },
+  lunch: { label: "Quick lunch", hint: "Lunch spots priced $ or $$. Service times vary." },
+  drinks: { label: "After-work drinks", hint: "Pubs, bars and wine venues." }
+} satisfies Record<DiningOccasion, { label: string; hint: string }>;
+
+function supportsEvening(venue: Venue): boolean {
+  const evenings = listedDinnerDays(venue);
+  return evenings === null || evenings.length > 0;
+}
+
+function hasBookingLink(venue: Venue): boolean {
+  const url = venue.booking_url?.trim();
+  if (!url || !/^https?:\/\//i.test(url)) return false;
+  try {
+    return Boolean(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function matchesOccasion(venue: Venue, occasion: DiningOccasion): boolean {
+  if (venue.business_status === "CLOSED_TEMPORARILY" || venue.business_status === "CLOSED_PERMANENTLY") return false;
+  switch (occasion) {
+    case "private":
+      return Boolean(privateRoomFor(venue));
+    case "business": {
+      return (
+        venue.booking_mode !== "walk_in" &&
+        hasBookingLink(venue) &&
+        ["$$$", "$$$$"].includes(venue.price?.trim() ?? "") &&
+        venueMatchesCraving(venue, "dinner") &&
+        supportsEvening(venue)
+      );
+    }
+    case "date": {
+      const labels = `${venue.category} ${venue.cuisine}`;
+      // The combined category also covers breweries, pubs and nightclubs.
+      const specific = labels.replace(/\bpubs?\s*&\s*wine bars?\b/gi, "");
+      const wineBar = /\bwine bars?\b/i.test(specific) ||
+        (specific !== labels && /\bwine bars?\b/i.test(`${venue.name} ${venue.tips}`));
+      const restaurant = /\b(bistro|italian|french)\b/i.test(labels) &&
+        venueMatchesCraving(venue, "dinner");
+      return (wineBar || restaurant) && supportsEvening(venue);
+    }
+    case "group":
+      return venue.dietary_tags.includes("groups_6_plus");
+    case "lunch":
+      return ["$", "$$"].includes(venue.price?.trim() ?? "") && venueMatchesCraving(venue, "lunch") &&
+        listedMealDays(venue, 11, 15)?.length !== 0;
+    case "drinks":
+      return venueMatchesCraving(venue, "bars");
+  }
+}
+
 export function venueMatchesCraving(
   venue: Venue,
-  feeling: FoodFeelingId | FoodCravingFilter
+  feeling: FoodFeelingId | FoodCravingFilter,
+  opts?: CravingMatchOptions
 ): boolean {
   if (feeling === "all" || feeling === "roulette" || feeling === "for_you") {
     return true;
   }
   if (feeling === "deal") {
-    return Boolean(venue.deal);
+    return Boolean(venue.deal || opts?.ownerOfferVenueIds?.has(venue.id));
   }
   const hay = `${venue.cuisine || ""} ${venue.category || ""}`.toLowerCase();
 
@@ -344,12 +409,13 @@ export function isVenueOpenForWhen(
   if (when === "anytime") {
     return { open: true, label: status.label };
   }
+  if (!status.isVerifiedHours) return { open: false, label: status.label };
   if (when === "now") {
     return { open: status.isOpenNow, label: status.label };
   }
 
   const clock = getCityClock(venue.city || "sydney", now);
-  const meta = getVenueHoursMeta(venue);
+  const meta = getVenueHoursMeta(venue, now);
   const todayRanges = meta.schedule[String(clock.dayIndex)] || [];
   const prevDayIndex = (clock.dayIndex + 6) % 7;
   const prevRanges = meta.schedule[String(prevDayIndex)] || [];
@@ -358,21 +424,21 @@ export function isVenueOpenForWhen(
     const open = rangesOverlap(todayRanges, 7.5, 11.5);
     return {
       open,
-      label: open ? "Open this morning" : "Closed morning"
+      label: open ? "Likely open this morning" : "No listed morning hours"
     };
   }
   if (when === "lunch") {
     const open = rangesOverlap(todayRanges, 11.5, 14.5);
     return {
       open,
-      label: open ? "Open for lunch" : "Closed for lunch"
+      label: open ? "Likely open for lunch" : "No listed lunch hours"
     };
   }
   if (when === "tonight") {
     const open = rangesOverlap(todayRanges, 17.5, 21.5);
     return {
       open,
-      label: open ? "Open tonight" : "Closed tonight"
+      label: open ? "Likely open tonight" : "No listed evening hours"
     };
   }
 
@@ -382,7 +448,7 @@ export function isVenueOpenForWhen(
     prevRanges.some(([, end]) => end > 24);
   return {
     open: openLate,
-    label: openLate ? "Open late (10 PM+)" : "Closes before 10 PM"
+    label: openLate ? "Likely open late (10 PM+)" : "No listed late hours"
   };
 }
 
@@ -393,6 +459,7 @@ export interface RankFoodFinderInput {
   origin: { lat: number; lng: number };
   gpsActive?: boolean;
   tonightAvailableIds?: Set<string> | null;
+  ownerOfferVenueIds?: ReadonlySet<string> | null;
   forYouMap?: Map<string, TasteRecommendation>;
   now?: Date;
 }
@@ -408,6 +475,7 @@ export interface RankedFoodVenue {
   displayPrice: string;
   dealHelped: boolean;
   openForWhen: boolean;
+  openNow: boolean;
   openLabel: string;
   hasTonightTable: boolean;
   tasteMatchPercent?: number;
@@ -550,6 +618,7 @@ function scoreVenueCandidate(
     displayPrice: priceCheck.displayPrice,
     dealHelped: priceCheck.dealHelped,
     openForWhen: whenInfo.open,
+    openNow,
     openLabel: whenInfo.label,
     hasTonightTable,
     tasteMatchPercent,
@@ -573,11 +642,14 @@ const NON_DINING_CATEGORIES = new Set([
 ]);
 
 export function rankFoodFinderVenues(
-  input: RankFoodFinderInput
+  input: RankFoodFinderInput,
+  opts?: CravingMatchOptions
 ): FoodFinderResult {
   const now = input.now ?? new Date();
   const { query, venues } = input;
   const maxKm = distanceIdToKm(query.distance);
+  const ownerOfferVenueIds =
+    opts?.ownerOfferVenueIds ?? input.ownerOfferVenueIds;
 
   const eligible = venues.filter(
     (v) =>
@@ -593,7 +665,7 @@ export function rankFoodFinderVenues(
   );
 
   const matchesCraving = (item: RankedFoodVenue) =>
-    venueMatchesCraving(item.venue, query.feeling);
+    venueMatchesCraving(item.venue, query.feeling, { ownerOfferVenueIds });
   const matchesWhen = (item: RankedFoodVenue) => item.openForWhen;
   const matchesTonight = (item: RankedFoodVenue) =>
     !query.tablesTonightOnly || item.hasTonightTable;
@@ -657,14 +729,16 @@ export function rankFoodFinderVenues(
     };
   }
 
-  // Stage 3: fallback to top open spots city-wide
+  // Stage 3 drops the craving as well as distance and hours constraints.
   return {
     matches: sortRanked([...scoredAll]).slice(0, 8),
     exactCount: 0,
     relaxed: true,
-    relaxedNote: "No exact matches — showing top-scoring open picks nearby."
+    relaxedNote: "No exact matches. Showing other picks across the city. Check distance and hours."
   };
 }
+
+export const rankVenuesForFinder = rankFoodFinderVenues;
 
 export function pickWeightedRouletteVenue(
   candidates: RankedFoodVenue[],

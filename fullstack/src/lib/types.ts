@@ -133,6 +133,8 @@ export interface OwnerVenueUpdate {
 }
 
 export interface OwnerClaimSummary {
+  correctionRevision?: number;
+  reviewReason?: string;
   id: string;
   venueId: string;
   city: CitySlug;
@@ -936,7 +938,17 @@ export type PriceFilterId = "all" | "$" | "$$" | "$$$" | "treat";
 
 export type FoodPriorityId = "balanced" | "bench" | "value";
 
+export type DiningOccasion = "business" | "private" | "date" | "group" | "lunch" | "drinks";
+
 export interface FilterState {
+  business?: {
+    office?: { lat: number; lng: number; label: string; city: CitySlug };
+    walk10?: boolean;
+    partySize?: number;
+    maxPerPerson?: number;
+    avoidNoise?: boolean;
+  };
+  occasion?: DiningOccasion;
   search: string;
   cuisine: string;
   craving: FoodCravingFilter;
@@ -958,6 +970,7 @@ export interface FilterState {
   openNowOnly: boolean;
   savedOnly: boolean;
   triedOnly: boolean;
+  diningOnly?: boolean;
 }
 
 export interface CommunityGraphVisit {

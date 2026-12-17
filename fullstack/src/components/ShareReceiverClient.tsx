@@ -20,6 +20,7 @@ import {
 } from "@/lib/storage-ownership";
 import type { UserProfile, Venue } from "@/lib/types";
 import { BrandLogo } from "./BrandLogo";
+import { ThemeToggle } from "./ThemeProvider";
 import type { CommunityVenueRow, PasswordAuthArgs } from "./ConvexBridge";
 import { isConvexConfigured } from "./ConvexClientProvider";
 import { AuthModal } from "./Modals";
@@ -327,6 +328,14 @@ function ShareReceiverView({
     meta?: { folder?: string; note?: string; sourceLink?: string };
   } | null>(null);
   const autoRanRef = useRef(false);
+  const parseAbortRef = useRef<AbortController | null>(null);
+  const parseSeqRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      parseAbortRef.current?.abort();
+    };
+  }, []);
   const prevConvexUserIdRef = useRef<string | null>(null);
   const clearedForUserIdRef = useRef<string | null>(null);
 
@@ -626,6 +635,12 @@ function ShareReceiverView({
       const cleanTitle = title?.trim() || "";
       if (!cleanUrl && !cleanNote && !cleanTitle) return;
 
+      parseAbortRef.current?.abort();
+      const controller = new AbortController();
+      parseAbortRef.current = controller;
+      parseSeqRef.current += 1;
+      const seq = parseSeqRef.current;
+
       setParsing(true);
       setErrorMsg(null);
       setNoticeMsg(null);
@@ -638,13 +653,16 @@ function ShareReceiverView({
         const resp = await fetch("/api/parse-social", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             url: cleanUrl || undefined,
             note: cleanNote || undefined,
             title: cleanTitle || undefined
           })
         });
+        if (controller.signal.aborted || seq !== parseSeqRef.current) return;
         const data = (await resp.json()) as ParsedSocialApiResponse;
+        if (controller.signal.aborted || seq !== parseSeqRef.current) return;
         if (!resp.ok) {
           setErrorMsg(data.error || "Unable to parse shared item.");
           setParsedData(null);
@@ -679,10 +697,13 @@ function ShareReceiverView({
             }
           }
         }
-      } catch {
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError" || controller.signal.aborted) return;
         setErrorMsg("Could not reach /api/parse-social right now.");
       } finally {
-        setParsing(false);
+        if (seq === parseSeqRef.current) {
+          setParsing(false);
+        }
       }
     },
     [venues, saveReady, performSave]
@@ -790,23 +811,36 @@ function ShareReceiverView({
   };
 
   return (
-    <div className="min-h-screen bg-mist text-ink pb-10">
+    <div data-app-shell="true" className="min-h-screen bg-mist text-ink pb-10">
+      <a
+        href="#share-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-surface focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-ink focus:shadow-float"
+      >
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-30 border-b border-line bg-mist/90 backdrop-blur-md">
         <div className="mx-auto max-w-lg px-4 py-2.5 flex items-center justify-between gap-2">
-          <Link href="/" className="flex items-center shrink-0">
+          <Link
+            href="/"
+            aria-label="wheresgood.food home"
+            className="flex items-center shrink-0 min-h-[44px]"
+          >
             <BrandLogo size="sm" />
           </Link>
           <div className="flex items-center gap-1.5">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="btn-press rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+              className="btn-press inline-flex min-h-[44px] sm:min-h-[36px] items-center rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
             >
-              {user ? user.displayName : "Sign In"}
+              <span className="max-w-[92px] truncate">
+                {user ? user.displayName : "Sign In"}
+              </span>
             </button>
             <Link
               href="/"
-              className="btn-press rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
+              className="btn-press inline-flex min-h-[44px] sm:min-h-[36px] items-center whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
             >
               Open Atlas →
             </Link>
@@ -814,10 +848,18 @@ function ShareReceiverView({
         </div>
       </header>
 
-      <main className="mx-auto max-w-lg px-4 py-5 space-y-4">
+      <main
+        id="share-main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-lg px-4 py-5 space-y-4 focus:outline-none"
+      >
         {/* Status / Result Area */}
         {(parsing || pendingAutoSave || saving) && (
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-2">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-2"
+          >
             <div className="inline-flex items-center gap-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
               <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
               {parsing ? "Reading shared link..." : "Saving to wheresgood..."}
@@ -829,13 +871,20 @@ function ShareReceiverView({
         )}
 
         {errorMsg && (
-          <div className="rounded-2xl border border-accent/30 bg-accent-soft p-4 text-xs font-semibold text-accent-ink">
+          <div
+            role="alert"
+            className="rounded-2xl border border-accent/30 bg-accent-soft p-4 text-xs font-semibold text-accent-ink"
+          >
             {errorMsg}
           </div>
         )}
 
         {noticeMsg && (
-          <div className="rounded-2xl border border-matcha-border bg-matcha-soft p-4 text-xs font-semibold text-matcha-ink">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-matcha-border bg-matcha-soft p-4 text-xs font-semibold text-matcha-ink"
+          >
             {noticeMsg}
           </div>
         )}
@@ -899,7 +948,7 @@ function ShareReceiverView({
                   <button
                     type="button"
                     onClick={() => setAuthOpen(true)}
-                    className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"
+                    className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white"
                   >
                     Sign in to sync
                   </button>
@@ -909,21 +958,22 @@ function ShareReceiverView({
               <div className="flex flex-wrap gap-2 pt-1">
                 <Link
                   href={spotAtlasHref(savedCard.venue)}
-                  className="btn-press flex-1 text-center rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                  className="btn-press inline-flex min-h-[44px] items-center justify-center flex-1 text-center rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
                 >
                   Open Spot in Atlas →
                 </Link>
                 <button
                   type="button"
                   onClick={() => void handleUndo()}
-                  className="btn-press rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                 >
                   Undo
                 </button>
                 <button
                   type="button"
+                  aria-expanded={changingVenue}
                   onClick={() => setChangingVenue((v) => !v)}
-                  className="btn-press rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                 >
                   Wrong spot?
                 </button>
@@ -1022,7 +1072,7 @@ function ShareReceiverView({
                         matchedPreview.meta
                       )
                     }
-                    className="btn-press flex-1 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+                    className="btn-press min-h-[44px] flex-1 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
                   >
                     {saving
                       ? "Saving..."
@@ -1037,8 +1087,9 @@ function ShareReceiverView({
                 )}
                 <button
                   type="button"
+                  aria-expanded={changingVenue}
                   onClick={() => setChangingVenue((v) => !v)}
-                  className="btn-press rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
+                  className="btn-press min-h-[44px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-ink"
                 >
                   Wrong spot?
                 </button>
@@ -1095,17 +1146,21 @@ function ShareReceiverView({
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-accent">
                 Rodeo / Corner Style Import
               </span>
-              <h2 className="font-display text-lg font-bold text-ink mt-0.5">
-                {savedCard
-                  ? "Import Another Spot"
-                  : "Save a Shared Link or Spot"}
-              </h2>
+              {savedCard || matchedPreview ? (
+                <h2 className="font-display text-lg font-bold text-ink mt-0.5">
+                  Import Another Spot
+                </h2>
+              ) : (
+                <h1 className="font-display text-lg font-bold text-ink mt-0.5">
+                  Save a Shared Link or Spot
+                </h1>
+              )}
             </div>
             {(parsedData || savedCard) && (
               <button
                 type="button"
                 onClick={resetForAnother}
-                className="btn-press rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink shrink-0"
+                className="btn-press min-h-[44px] sm:min-h-[36px] rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink shrink-0"
               >
                 Clear
               </button>
@@ -1119,12 +1174,16 @@ function ShareReceiverView({
             }}
             className="space-y-3"
           >
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">
+            <div className="space-y-1 text-xs">
+              <label
+                htmlFor="share-url-input"
+                className="block font-semibold text-ink"
+              >
                 TikTok / Instagram / YouTube / X / Maps URL
-              </span>
+              </label>
               <div className="flex gap-1.5">
                 <input
+                  id="share-url-input"
                   type="url"
                   value={urlInput}
                   onChange={(e) => {
@@ -1132,23 +1191,27 @@ function ShareReceiverView({
                     setTitleInput("");
                   }}
                   placeholder="https://www.tiktok.com/... or https://maps.app.goo.gl/..."
-                  className="flex-1 min-w-0 rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
                 />
                 <button
                   type="button"
                   onClick={() => void handlePasteClipboard()}
-                  className="btn-press rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink shrink-0"
+                  className="btn-press min-h-[44px] rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink shrink-0"
                 >
                   Paste
                 </button>
               </div>
-            </label>
+            </div>
 
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-ink">
+            <div className="space-y-1 text-xs">
+              <label
+                htmlFor="share-note-input"
+                className="block font-semibold text-ink"
+              >
                 Spot Name or Caption Hint
-              </span>
+              </label>
               <input
+                id="share-note-input"
                 type="text"
                 value={noteInput}
                 onChange={(e) => {
@@ -1156,14 +1219,14 @@ function ShareReceiverView({
                   setTitleInput("");
                 }}
                 placeholder="e.g. Bistecca, Single O, Ho Jiak Haymarket"
-                className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink"
+                className="w-full min-h-[44px] rounded-xl border border-line-strong bg-subtle px-3 py-2 text-base sm:text-xs text-ink"
               />
-            </label>
+            </div>
 
             <button
               type="submit"
               disabled={parsing || (!urlInput.trim() && !noteInput.trim())}
-              className="btn-press w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
+              className="btn-press min-h-[44px] w-full rounded-xl bg-accent py-2.5 text-xs font-semibold text-white hover:bg-accent-hover disabled:opacity-50"
             >
               {parsing ? "Matching & Saving..." : "Parse, Pin & Save"}
             </button>

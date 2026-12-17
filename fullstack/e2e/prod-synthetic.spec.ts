@@ -32,13 +32,21 @@ test.describe("@synthetic Read-only Production Synthetic Health Check", () => {
 
     // 2. Mobile WebKit CalendarSyncModal & VenueSheet smoke check
     await page.goto("/");
-    await expect(page.locator('article[role="button"]').first()).toBeVisible();
+    await expect(page.locator('article[data-venue-card="true"]').first()).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 500));
 
-    await page
+    const calBtn = page
       .locator("header")
-      .getByRole("button", { name: /^(?:Sync )?Cal(?:\s*\(\d+\))?$/i })
-      .click();
+      .getByRole("button", { name: /^(?:Sync )?Cal(?:\s*\(\d+\))?$/i });
+    if (!(await calBtn.isVisible().catch(() => false))) {
+      const toolsToggle = page
+        .locator("header")
+        .getByRole("button", { name: "More header tools" });
+      if (await toolsToggle.isVisible().catch(() => false)) {
+        await toolsToggle.click();
+      }
+    }
+    await calBtn.click();
     const calDialog = page.getByRole("dialog", { name: "Sync Calendar" });
     await expect(calDialog).toBeVisible();
 
@@ -64,7 +72,7 @@ test.describe("@synthetic Read-only Production Synthetic Health Check", () => {
     }
     await expect(calDialog).toBeHidden();
 
-    const firstHeading = page.locator('article[role="button"] h3').first();
+    const firstHeading = page.locator('article[data-venue-card="true"] h3').first();
     const venueName = (await firstHeading.textContent())?.trim() || "";
     await firstHeading.click();
     const venueDialog = page.getByRole("dialog", { name: venueName });

@@ -170,9 +170,23 @@ class CdpClient {
   }
 
   async navigate(url) {
-    await this.send("Page.navigate", { url });
+    const sameDoc = await this.evalJs(`(() => {
+      window.__wgNavSentinel = 1;
+      try {
+        const cur = new URL(window.location.href);
+        const nxt = new URL(${JSON.stringify(url)}, window.location.href);
+        return cur.origin === nxt.origin && cur.pathname === nxt.pathname && cur.search === nxt.search && cur.hash === nxt.hash;
+      } catch {
+        return false;
+      }
+    })()`).catch(() => false);
+    if (sameDoc) {
+      await this.send("Page.reload", { ignoreCache: false });
+    } else {
+      await this.send("Page.navigate", { url });
+    }
     await this.waitFor(
-      `() => document.readyState === 'complete' && Boolean(document.querySelector('h1'))`,
+      `() => !window.__wgNavSentinel && document.readyState === 'complete' && Boolean(document.querySelector('h1')) && Object.keys(document.querySelector('header button') || {}).some((k) => k.startsWith('__reactProps$') || k.startsWith('__reactFiber$'))`,
       20000,
       `navigation to ${url}`
     );
@@ -300,16 +314,31 @@ async function run() {
     // 1 & 2. Review + Photo + Standout Dish + Wait Tier updates RestaurantBench & Go-Again triggers Save-to-List
     console.log("[1/8] Testing Review + Photo + Dish + Wait Tier -> Bench & Go-Again Save-to-List...");
     const openedVenue = await client.evalJs(`(() => {
-      const card = document.querySelector('article[role="button"]');
+      const card = document.querySelector('article[data-venue-card="true"]');
       if (!card) throw new Error('No venue card rendered');
       const name = card.querySelector('h3')?.textContent?.trim();
-      card.click();
+      const trigger = card.querySelector('button[data-venue-open="true"]') || card.querySelector('h3 button');
+      if (!trigger) throw new Error('No venue open button rendered inside card heading');
+      trigger.click();
       return name;
     })()`);
     await client.waitFor(
-      `() => Boolean(document.querySelector('[role="dialog"][aria-modal="true"][aria-label="' + ${JSON.stringify(openedVenue)} + '"]')) || Boolean(document.querySelector('[role="dialog"][aria-modal="true"] textarea'))`,
+      `() => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(d => (d.getAttribute('aria-label') || (d.getAttribute('aria-labelledby') ? document.getElementById(d.getAttribute('aria-labelledby'))?.textContent : '') || '').trim() === ${JSON.stringify(openedVenue)})`,
       8000,
       "VenueSheet dialog open"
+    );
+
+    await client.evalJs(`(() => {
+      const dlg = document.querySelector('[role="dialog"][aria-modal="true"]');
+      const reviewsTab = [...(dlg?.querySelectorAll('[role="tab"]') || [])].find((t) =>
+        (t.textContent || '').includes('Reviews')
+      );
+      reviewsTab?.click();
+    })()`);
+    await client.waitFor(
+      `() => Boolean(document.querySelector('[role="dialog"][aria-modal="true"] button[aria-label="5 stars"]'))`,
+      8000,
+      "VenueSheet Reviews tab check-in form"
     );
 
     await client.evalJs(`(() => {
@@ -395,8 +424,8 @@ async function run() {
     // 3. Post-Visit Review Prompt -> tap 5★ -> opens VenueSheet on review form
     console.log("[3/8] Testing Post-Visit Review Prompt -> 5-star quick rating...");
     await client.evalJs(`(() => {
-      const beenBtn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim().startsWith('Been ('));
-      beenBtn?.click();
+      const passportBtn = [...document.querySelectorAll('nav button, button')].find(b => (b.textContent || '').trim().startsWith('My places'));
+      passportBtn?.click();
     })()`);
     await client.waitFor(
       `() => Boolean([...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Test Prompt'))`,
@@ -440,9 +469,9 @@ async function run() {
       tab?.click();
     })()`);
     await client.waitFor(
-      `() => document.body.textContent.includes('Recommended for Your Palate')`,
+      `() => Boolean(document.querySelector('[role="tabpanel"][aria-labelledby="explore-tab-for_you"] select')) && document.body.textContent.includes("Show more of")`,
       8000,
-      "Recommended for Your Palate panel"
+      "For You cuisine preference panel"
     );
     const hiddenName = await client.evalJs(`(() => {
       const btn = document.querySelector('button[aria-label^="Not for me:"]');
@@ -457,7 +486,9 @@ async function run() {
       "Not for me persisted to wg_disliked"
     );
     await client.evalJs(`(() => {
-      const capBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '≤ $$');
+      const capBtn = [...document.querySelectorAll('button')].find(
+        b => b.textContent.trim() === '≤ $$' && b.parentElement?.textContent?.includes('≤ $$$')
+      );
       capBtn?.click();
     })()`);
     await client.waitFor(
@@ -470,16 +501,16 @@ async function run() {
     // 5. Food Wrapped / Passport PNG (/api/og?mode=passport) & Service Worker (/sw.js)
     console.log("[5/8] Testing Shareable Food Wrapped card + /sw.js...");
     await client.evalJs(`(() => {
-      const beenBtn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim().startsWith('Been ('));
-      beenBtn?.click();
+      const passportBtn = [...document.querySelectorAll('nav button, button')].find(b => (b.textContent || '').trim().startsWith('My places'));
+      passportBtn?.click();
     })()`);
     await client.waitFor(
-      `() => Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('Share My Food Wrapped')))`,
+      `() => Boolean([...document.querySelectorAll('button')].find(b => b.textContent.includes('Share Wrapped')))`,
       8000,
-      "Share My Food Wrapped button"
+      "Share Wrapped button"
     );
     await client.evalJs(`(() => {
-      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Share My Food Wrapped'));
+      const btn = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Share Wrapped'));
       btn?.click();
     })()`);
     await client.waitFor(
@@ -513,7 +544,7 @@ async function run() {
     })()`);
     await client.waitFor(
       `() => {
-        const dlg = document.querySelector('[role="dialog"][aria-label="Single O"]');
+        const dlg = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].find(d => (d.getAttribute('aria-label') || (d.getAttribute('aria-labelledby') ? document.getElementById(d.getAttribute('aria-labelledby'))?.textContent : '') || '').trim() === 'Single O');
         return Boolean(dlg && (dlg.textContent || '').includes('@Ada'));
       }`,
       8000,
@@ -551,11 +582,20 @@ async function run() {
       );
 
       const openCalModal = async () => {
-        const clicked = await client.evalJs(`(() => {
-          const btn = [...document.querySelectorAll('header button')].find((b) => {
+        const clicked = await client.evalJs(`(async () => {
+          const findCalBtn = () => [...document.querySelectorAll('header button')].find((b) => {
             const t = (b.textContent || '').replace(/\\s+/g, ' ').trim();
             return t === 'Sync Cal' || t === 'Cal' || t.startsWith('Cal (') || t.includes('Sync Cal');
           });
+          let btn = findCalBtn();
+          if (btn && btn.getBoundingClientRect().height === 0) {
+            const toggle = document.querySelector('header button[aria-label="More header tools"]');
+            if (toggle instanceof HTMLElement && toggle.getBoundingClientRect().height > 0) {
+              toggle.click();
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              btn = findCalBtn();
+            }
+          }
           if (!btn) return false;
           btn.click();
           return true;
@@ -641,7 +681,7 @@ async function run() {
         }
         await client.waitFor(
           `() => {
-            const dlg = document.querySelector('[role="dialog"][aria-label="Account sign in"]');
+            const dlg = document.querySelector('[role="dialog"][aria-labelledby="auth-modal-heading"], [role="dialog"][aria-label="Account sign in"]');
             return Boolean(dlg && dlg.parentElement === document.body);
           }`,
           5000,
@@ -651,7 +691,7 @@ async function run() {
 
       const waitAuthClosed = async () => {
         await client.waitFor(
-          `() => !document.querySelector('[role="dialog"][aria-label="Account sign in"]')`,
+          `() => !document.querySelector('[role="dialog"][aria-labelledby="auth-modal-heading"], [role="dialog"][aria-label="Account sign in"]')`,
           5000,
           "AuthModal closed"
         );
@@ -659,7 +699,7 @@ async function run() {
 
       await openAuthModal();
       const authCloseClicked = await client.evalJs(`(() => {
-        const dlg = document.querySelector('[role="dialog"][aria-label="Account sign in"]');
+        const dlg = document.querySelector('[role="dialog"][aria-labelledby="auth-modal-heading"], [role="dialog"][aria-label="Account sign in"]');
         const btn = dlg?.querySelector('button[aria-label="Close"]');
         if (!btn) return false;
         btn.click();
@@ -672,7 +712,7 @@ async function run() {
 
       await openAuthModal();
       const authBackdropClicked = await client.evalJs(`(() => {
-        const dlg = document.querySelector('[role="dialog"][aria-label="Account sign in"]');
+        const dlg = document.querySelector('[role="dialog"][aria-labelledby="auth-modal-heading"], [role="dialog"][aria-label="Account sign in"]');
         const btn = dlg?.querySelector('button[aria-label="Close Account sign in"]');
         if (!btn) return false;
         btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -700,6 +740,15 @@ async function run() {
       }`,
       10000,
       "Food Decider Carousel slide 1 ready"
+    );
+    await client.evalJs(`(() => {
+      const panel = document.getElementById("mobile-food-decider");
+      if (panel && !panel.open) panel.querySelector("summary").click();
+    })()`);
+    await client.waitFor(
+      `() => document.querySelector('[aria-label="Food Decider Carousel"]')?.getBoundingClientRect().height > 100`,
+      5000,
+      "Food Decider Carousel visible"
     );
     await client.evalJs(`(() => {
       const sec = document.querySelector('[aria-label="Food Decider Carousel"]');
@@ -787,7 +836,7 @@ async function run() {
           filters &&
             txt.includes('When: Tonight') &&
             txt.includes('Bench 70+') &&
-            txt.includes('Cost: $$ Casual') &&
+            (txt.includes('Cost: ≤$$ Casual') || txt.includes('Cost: $$ Casual')) &&
             txt.includes('<=1.5km')
         );
       }`,

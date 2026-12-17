@@ -1,4 +1,8 @@
 import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -21,7 +25,7 @@ const securityHeaders = [
       "default-src 'self'",
       isDev
         ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com"
-        : "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
+        : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://va.vercel-scripts.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
@@ -118,4 +122,38 @@ const nextConfig: NextConfig = {
   }
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  let candidate = nextConfig;
+  if (phase === PHASE_PRODUCTION_BUILD && process.env.PILOT_MANIFEST_SHA256) {
+    const verified = execFileSync(process.execPath, ["scripts/release-manifest.mjs"], {
+      cwd: __dirname, encoding: "utf8", windowsHide: true
+    }).trim().split(" ").at(-1);
+    if (!verified || !/^[a-f0-9]{64}$/.test(verified) || verified !== process.env.PILOT_MANIFEST_SHA256) {
+      throw new Error("Pilot build differs from the approved release.");
+    }
+    candidate = { ...nextConfig, env: { ...nextConfig.env, PILOT_MANIFEST_SHA256: verified } };
+  }
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_BUILD) {
+    const target = path.join(__dirname, "public", "ocr");
+    mkdirSync(target, { recursive: true });
+    const assets = [
+      "tesseract.js/dist/worker.min.js",
+      "tesseract.js/dist/worker.min.js.LICENSE.txt",
+      "tesseract.js-core/tesseract-core-lstm.wasm.js",
+      "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"
+    ];
+    const allowed = new Set(assets.map(asset => path.basename(asset)));
+    if (!lstatSync(target).isDirectory() || readdirSync(target, { withFileTypes: true })
+        .some(entry => !entry.isFile() || !allowed.has(entry.name))) {
+      throw new Error("Unexpected file in public/ocr. Review generated assets before building.");
+    }
+    const digest = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex");
+    for (const asset of assets) {
+      const source = path.join(__dirname, "node_modules", asset);
+      const destination = path.join(target, path.basename(asset));
+      copyFileSync(source, destination);
+      if (digest(source) !== digest(destination)) throw new Error("OCR copy mismatch");
+    }
+  }
+  return candidate;
+}

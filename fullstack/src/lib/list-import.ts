@@ -1,3 +1,5 @@
+import { escapeRegExp } from "./escape-regexp.ts";
+
 export const MAX_IMPORT_ITEMS = 150;
 export const MAX_GOOGLE_SYNC_FILES = 20;
 export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
@@ -2141,10 +2143,6 @@ export function haversineDistanceKm(
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function matchPlaceToAtlas(

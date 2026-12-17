@@ -168,12 +168,14 @@ export function readOrAdvanceVisitHistory(
     let firstDay = today;
     let lastVisitMs: number | null = null;
     let visitCount = 0;
+    let lastPingDay: string | undefined;
 
     if (raw) {
       const parsed = JSON.parse(raw) as {
         firstDay?: unknown;
         lastVisitMs?: unknown;
         visitCount?: unknown;
+        lastPingDay?: unknown;
       };
       if (
         typeof parsed?.firstDay === "string" &&
@@ -195,6 +197,12 @@ export function readOrAdvanceVisitHistory(
       ) {
         visitCount = parsed.visitCount;
       }
+      if (
+        typeof parsed?.lastPingDay === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastPingDay)
+      ) {
+        lastPingDay = parsed.lastPingDay;
+      }
     }
 
     const isSameWindow =
@@ -209,16 +217,17 @@ export function readOrAdvanceVisitHistory(
         ? "first"
         : classifyReturnGapBucket(lastVisitMs, nowMs);
 
-    store.setItem(
-      COHORT_STORAGE_KEY,
-      JSON.stringify({
-        firstDay,
-        lastVisitDay: today,
-        lastVisitMs: nowMs,
-        visitCount: nextVisitNumber,
-        lastPingDay: today
-      })
-    );
+    const nextRecord: Record<string, unknown> = {
+      firstDay,
+      lastVisitDay: today,
+      lastVisitMs: nowMs,
+      visitCount: nextVisitNumber
+    };
+    if (lastPingDay !== undefined) {
+      nextRecord.lastPingDay = lastPingDay;
+    }
+
+    store.setItem(COHORT_STORAGE_KEY, JSON.stringify(nextRecord));
 
     return {
       cohortDay: firstDay,

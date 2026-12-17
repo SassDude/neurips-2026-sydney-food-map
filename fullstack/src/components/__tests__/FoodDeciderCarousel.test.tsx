@@ -75,6 +75,9 @@ function makeVenue(overrides: Partial<Venue> & { id: string; name: string }): Ve
 const SAMPLE_VENUES: Venue[] = [
   makeVenue({
     id: "gogyo",
+    hours_verified: true,
+    hours_summary: "Daily 5–10pm",
+    hours_schedule: Object.fromEntries(Array.from({ length: 7 }, (_, day) => [day, [[17, 22]]])),
     name: "Gogyo Surry Hills",
     cuisine: "Japanese",
     price: "$$",
@@ -184,7 +187,7 @@ describe("FoodDeciderCarousel", () => {
 
     // Slide 0 -> select Quick Lunch
     await user.click(screen.getByRole("button", { name: /Quick Lunch/i }));
-    expect(screen.getByTestId("finder-match-pill")).toHaveTextContent("1 spot");
+    expect(screen.getByTestId("finder-match-pill")).toHaveTextContent(/^1 dining spot$/);
 
     // Next -> Slide 1 ("When do you want it?")
     await user.click(screen.getByRole("button", { name: /Next: When/i }));
@@ -217,7 +220,7 @@ describe("FoodDeciderCarousel", () => {
     await user.click(screen.getByRole("button", { name: /\$\$ Casual/i }));
 
     // Back works and returns to Slide 2
-    await user.click(screen.getByRole("button", { name: /← Back/i }));
+    await user.click(screen.getByRole("button", { name: /^Back$/i }));
     expect(
       screen.getByRole("heading", { name: /How far would you travel\?/i })
     ).toBeInTheDocument();

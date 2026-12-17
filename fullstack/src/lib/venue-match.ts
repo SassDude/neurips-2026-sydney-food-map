@@ -1,3 +1,5 @@
+import { escapeRegExp } from "./escape-regexp.ts";
+
 export interface MatchableVenue {
   id: string;
   name: string;
@@ -87,10 +89,6 @@ function extractHashtagSlugs(rawText: string): Set<string> {
 function hasWordBoundaryMatch(paddedHaystack: string, needleNorm: string): boolean {
   if (!needleNorm || needleNorm.length < 3) return false;
   return paddedHaystack.includes(` ${needleNorm} `);
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function getSignificantTokens(norm: string): string[] {

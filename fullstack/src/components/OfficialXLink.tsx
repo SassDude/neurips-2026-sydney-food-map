@@ -37,11 +37,11 @@ export function OfficialXLink({
         rel="noopener noreferrer"
         aria-label="Follow @wheresgoodfood on X"
         title="Follow @wheresgoodfood on X"
-        className={`btn-press inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-2.5 py-1 xl:px-2 xl:py-1 2xl:px-2.5 text-[10.5px] font-semibold text-white hover:bg-ink-2 transition shrink-0 ${className}`.trim()}
+        className={`btn-press inline-flex items-center gap-1.5 rounded-full border bg-subtle border-line text-ink hover:border-ink dark:bg-surface dark:border-line-strong dark:text-ink dark:hover:border-ink px-2.5 py-1 xl:px-2 xl:py-1 2xl:px-2.5 text-[10.5px] font-semibold transition shrink-0 ${className}`.trim()}
       >
         <XLogoIcon className="w-3 h-3 shrink-0" />
         <span className="min-[430px]:hidden">Follow</span>
-        <span className="hidden min-[430px]:inline xl:hidden">
+        <span className="hidden min-[430px]:inline xl:hidden 2xl:inline">
           {displayLabel}
         </span>
       </a>
@@ -49,11 +49,13 @@ export function OfficialXLink({
   }
 
   const sizeClasses =
-    size === "xs" ? "px-2.5 py-0.5 text-[10.5px]" : "px-2.5 py-1 text-[11px]";
+    size === "xs"
+      ? "min-h-[44px] sm:min-h-[30px] px-3 py-1 sm:px-2.5 sm:py-0.5 text-[11px] sm:text-[10.5px]"
+      : "px-2.5 py-1 text-[11px]";
   const variantClasses =
     variant === "subtle"
       ? "border-line bg-subtle text-ink hover:border-ink"
-      : "border-ink bg-ink text-white hover:bg-ink-2";
+      : "bg-[#181614] border-[#181614] text-white hover:bg-[#2E2A26] dark:bg-surface dark:border-line-strong dark:text-ink dark:hover:border-ink";
 
   return (
     <a

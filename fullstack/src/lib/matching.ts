@@ -1,4 +1,5 @@
 import { computeBench } from "./bench";
+import { CITY_CONFIGS, type CitySlug } from "./cities";
 import { getSydneyOpenStatus } from "./hours";
 import { checkCalendarConflict, type CalendarBusyEvent } from "./ics";
 import type {
@@ -310,10 +311,10 @@ function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function formatSydneyRevealTime(ms: number): string {
+function formatCityRevealTime(ms: number, timeZone: string): string {
   try {
     return new Intl.DateTimeFormat("en-AU", {
-      timeZone: "Australia/Sydney",
+      timeZone,
       weekday: "short",
       hour: "numeric",
       minute: "2-digit"
@@ -323,24 +324,45 @@ function formatSydneyRevealTime(ms: number): string {
   }
 }
 
-export function formatCountdownLabel(revealAtMs: number, nowMs: number): string {
+function getCityShortTzLabel(ms: number, timeZone: string): string {
+  try {
+    return (
+      new Intl.DateTimeFormat("en-AU", {
+        timeZone,
+        timeZoneName: "short"
+      })
+        .formatToParts(new Date(ms))
+        .find((p) => p.type === "timeZoneName")?.value || "AEDT"
+    );
+  } catch {
+    return "AEDT";
+  }
+}
+
+export function formatCountdownLabel(
+  revealAtMs: number,
+  nowMs: number,
+  city: CitySlug = "sydney"
+): string {
   const diffMs = revealAtMs - nowMs;
   if (diffMs <= 0) {
     return "Secret table unlocked";
   }
+  const timeZone = CITY_CONFIGS[city].timezone;
   const totalMinutes = Math.ceil(diffMs / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;
-  const timeStr = formatSydneyRevealTime(revealAtMs);
+  const timeStr = formatCityRevealTime(revealAtMs, timeZone);
+  const tzLabel = getCityShortTzLabel(revealAtMs, timeZone);
   if (hours >= 24) {
     const days = Math.floor(hours / 24);
     const remHours = hours % 24;
-    return `Reveals in ${days}d ${remHours}h · ${timeStr} AEDT`;
+    return `Reveals in ${days}d ${remHours}h · ${timeStr} ${tzLabel}`;
   }
   if (hours > 0) {
-    return `Reveals in ${hours}h ${mins}m · ${timeStr} AEDT`;
+    return `Reveals in ${hours}h ${mins}m · ${timeStr} ${tzLabel}`;
   }
-  return `Reveals in ${mins}m · ${timeStr} AEDT`;
+  return `Reveals in ${mins}m · ${timeStr} ${tzLabel}`;
 }
 
 export function scorePairCompatibility(

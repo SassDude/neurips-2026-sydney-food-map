@@ -1,3 +1,5 @@
+import { parseZonedDateTimeToMs } from "./bookings.ts";
+import { CITY_CONFIGS } from "./cities.ts";
 import type {
   SavedBookingItem,
   TriedEntry,
@@ -88,58 +90,13 @@ export function parseBookingDateTimeLocalMs(
   city: string = "sydney"
 ): number | null {
   const cleaned = String(dateTimeLocal || "").trim();
-  const match = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = Number(match[4]);
-  const minute = Number(match[5]);
-  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
-  const probe = new Date(utcGuess);
-  if (
-    probe.getUTCFullYear() !== year ||
-    probe.getUTCMonth() !== month - 1 ||
-    probe.getUTCDate() !== day ||
-    hour < 0 ||
-    hour > 23 ||
-    minute < 0 ||
-    minute > 59
-  ) {
-    return null;
-  }
-
+  if (!cleaned) return null;
   const timeZone =
-    city === "melbourne" ? "Australia/Melbourne" : "Australia/Sydney";
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23"
-    }).formatToParts(new Date(utcGuess));
-    const getNum = (t: string) =>
-      Number(parts.find((p) => p.type === t)?.value ?? NaN);
-    const tzWallUtc = Date.UTC(
-      getNum("year"),
-      getNum("month") - 1,
-      getNum("day"),
-      getNum("hour"),
-      getNum("minute"),
-      getNum("second")
-    );
-    if (Number.isFinite(tzWallUtc)) {
-      const offsetMs = tzWallUtc - utcGuess;
-      return utcGuess - offsetMs;
-    }
-  } catch {
-    // Fallback to AEDT (+11:00)
-  }
-  return utcGuess - 11 * 3_600_000;
+    city === "melbourne"
+      ? CITY_CONFIGS.melbourne.timezone
+      : CITY_CONFIGS.sydney.timezone;
+  const ms = parseZonedDateTimeToMs(cleaned, timeZone);
+  return Number.isFinite(ms) ? ms : null;
 }
 
 export function reconcileVisitPrompts(

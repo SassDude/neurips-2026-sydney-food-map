@@ -80,6 +80,7 @@ export interface TasteInput {
   intents?: VenueIntentItem[];
   dislikedIds?: Iterable<string>;
   nowMs?: number;
+  cityName?: string;
 }
 
 const RATING_WEIGHTS: Record<number, number> = {
@@ -216,39 +217,44 @@ const PRICE_TIER_RANK: Record<string, number> = {
   $$$$: 4
 };
 
+const dishWords = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+export function mentionsDish(text: string, keyword: string): boolean {
+  const target = dishWords(keyword);
+  if (!target.length) return false;
+  return text.split(/[.!?;,\n]/).some(part => {
+    const words = dishWords(part);
+    return words.some((word, i) => word === target[0] &&
+      target.every((token, j) => words[i + j] === token) &&
+      !words.slice(Math.max(0, i - 3), i).some(t => ["no", "not", "without", "avoid", "skip"].includes(t)) &&
+      !["free", "unavailable", "sold"].includes(words[i + target.length]));
+  });
+}
+
 function normalizeDietaryKey(raw: string): string {
   const low = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
   if (!low || low === "all" || low === "no_restrictions" || low === "none") {
     return "";
   }
-  if (low.includes("vegan")) return "vegetarian";
-  if (low.includes("veg")) return "vegetarian";
-  if (low.includes("halal")) return "halal_friendly";
-  if (low.includes("gluten") || low === "gf") return "gluten_free";
-  if (low.includes("walk")) return "walk_in";
-  if (low.includes("group")) return "groups_6_plus";
+  if (low === "veg") return "vegetarian";
+  if (low === "halal") return "halal_friendly";
+  if (low === "gf") return "gluten_free";
   return low;
 }
 
+export const TASTE_TAGS = [
+  { id: "vegetarian", label: "Vegetarian" },
+  { id: "vegan", label: "Vegan" },
+  { id: "halal_friendly", label: "Halal-friendly" },
+  { id: "gluten_free", label: "Gluten-free options" },
+  { id: "walk_in", label: "Walk-in" },
+  { id: "groups_6_plus", label: "Groups 6+" }
+];
+
 export function venueMatchesDietaryLock(venue: Venue, lock: string): boolean {
   const key = normalizeDietaryKey(lock);
-  if (!key) return true;
-  const tags = (venue.dietary_tags ?? []).map((t) => t.toLowerCase());
-  if (tags.includes(key)) return true;
-  const textHay = `${venue.tips} ${venue.pros.join(" ")}`.toLowerCase();
-  if (key === "vegetarian") {
-    return /\b(?:vegetarian|vegan|plant[- ]based|veggie)\b/i.test(textHay);
-  }
-  if (key === "halal_friendly") {
-    return /\bhalal\b/i.test(textHay);
-  }
-  if (key === "gluten_free") {
-    return /\b(?:gluten[- ]free|coeliac|celiac|\bgf\b)\b/i.test(textHay);
-  }
-  if (key === "walk_in") {
-    return /\bwalk[- ]in\b/i.test(textHay);
-  }
-  return false;
+  // Mentions in reviews can be negated or refer to a different dish.
+  return !key || (venue.dietary_tags ?? []).some(tag => normalizeDietaryKey(tag) === key);
 }
 
 export function venueWithinPriceCeiling(
@@ -288,6 +294,7 @@ export function getTimeOfDayFit(
   sydneyHour: number
 ): { boost: number; reason?: string } {
   const win = getSydneyMealWindow(sydneyHour);
+  const cityLabel = venue.city === "melbourne" ? "Melbourne" : "Sydney";
   const c = venue.cuisine.toLowerCase();
   const cat = venue.category.toLowerCase();
   const text = `${c} ${cat} ${venue.tips.toLowerCase()}`;
@@ -299,7 +306,7 @@ export function getTimeOfDayFit(
       c.includes("bakery") ||
       cat.includes("cafe")
     ) {
-      return { boost: 0.34, reason: "Great for Sydney morning" };
+      return { boost: 0.34, reason: `Great for ${cityLabel} morning` };
     }
     if (c.includes("steakhouse") || c.includes("pubs") || c.includes("wine bar")) {
       return { boost: -0.18 };
@@ -343,7 +350,7 @@ export function getTimeOfDayFit(
       c.includes("seafood") ||
       c.includes("pubs")
     ) {
-      return { boost: 0.28, reason: "Prime Sydney dinner pick" };
+      return { boost: 0.28, reason: `Prime ${cityLabel} dinner pick` };
     }
     if (c.includes("bakery")) {
       return { boost: -0.12 };
@@ -441,7 +448,8 @@ export function buildTasteProfile(input: TasteInput): TasteProfile {
     }
 
     const v = venueById.get(entry.venueId)!;
-    const crewWeight = Math.max(0.4, Math.min(4.0, w));
+    const crewWeight =
+      w >= 0 ? Math.max(0.4, Math.min(4.0, w)) : Math.max(-2.5, w);
     const companions = cleanCompanionsList(entry.companions);
     const crewTargets =
       companions.length > 0
@@ -584,12 +592,20 @@ export function buildTasteProfile(input: TasteInput): TasteProfile {
     };
   }
 
+  const fallbackCity =
+    input.venues.length === 0
+      ? "this city"
+      : input.venues[0]?.city === "melbourne"
+        ? "Melbourne"
+        : "Sydney";
+  const cityName = input.cityName?.trim() || fallbackCity;
+
   let summaryLine =
-    "Save, rate, or visit spots so we can learn what you love around Sydney.";
+    `Save, rate, or visit spots so we can learn what you love around ${cityName}.`;
   if (signalCount > 0) {
     const parts: string[] = [];
     if (topCuisines.length > 0) {
-      parts.push(topCuisines.slice(0, 2).join(" & "));
+      parts.push(topCuisines.slice(0, 2).join(", "));
     }
     if (topNeighborhoods.length > 0) {
       parts.push(`around ${topNeighborhoods[0]}`);
@@ -638,6 +654,7 @@ export function recommendVenues(input: {
   isOpenNowFn?: (v: Venue) => boolean;
   crewKey?: string | null;
   dislikedIds?: Set<string>;
+  preferredCuisine?: string;
   dietaryLocks?: string[];
   maxPriceTier?: PriceTierLock | null;
   sydneyHour?: number;
@@ -694,7 +711,7 @@ export function recommendVenues(input: {
     if (
       v.tier === "hq" ||
       v.tier === "precinct" ||
-      v.business_status === "CLOSED_PERMANENTLY"
+      v.business_status?.startsWith("CLOSED")
     ) {
       continue;
     }
@@ -708,6 +725,7 @@ export function recommendVenues(input: {
     ) {
       continue;
     }
+    if (maxPriceTier && (!v.price || !PRICE_TIER_RANK[v.price])) continue;
     if (!venueWithinPriceCeiling(v, maxPriceTier)) continue;
 
     const isOpen = isOpenNowFn ? isOpenNowFn(v) : true;
@@ -761,9 +779,9 @@ export function recommendVenues(input: {
     let dishAff = 0;
     let matchedDish = "";
     if (positiveDishes.length > 0) {
-      const dishHay = `${v.name} ${v.tips} ${v.pros.join(" ")}`.toLowerCase();
+      const descriptions = [v.name, v.tips, ...v.pros].filter(Boolean);
       for (const [kw, w] of positiveDishes) {
-        if (dishHay.includes(kw)) {
+        if (descriptions.some(text => mentionsDish(text, kw))) {
           if (w > dishAff) {
             dishAff = w;
             matchedDish = kw;
@@ -797,26 +815,30 @@ export function recommendVenues(input: {
         : bench;
 
     const openBoost = (isOpen ? 3 : 0) + timeFit.boost * 12;
-    const finalScore = baseBlended + openBoost;
+    // A stated preference can lift a pick even before the first save or visit.
+    const preferred = Boolean(input.preferredCuisine && input.preferredCuisine === v.cuisine);
+    const finalScore = baseBlended + openBoost + (preferred ? 18 : 0);
     const matchPercent = Math.max(
       52,
       Math.min(99, Math.round(baseBlended + timeFit.boost * 6))
     );
 
     const reasons: string[] = [];
-    if (activeCrew && (crewNormCuisine?.[v.cuisine] ?? 0) > 0.25) {
+    if (preferred) {
+      reasons.push(`You chose ${v.cuisine}`);
+    } else if (activeCrew && (crewNormCuisine?.[v.cuisine] ?? 0) > 0.25) {
       reasons.push(
         `Fits your ${activeCrew.name === "Solo" ? "Solo" : `@${activeCrew.name}`} ${v.cuisine} runs`
       );
     } else if (cuisineAff > 0.2) {
-      reasons.push(`Matches your love for ${v.cuisine}`);
+      reasons.push(`${v.cuisine} trends higher in your history`);
     }
 
     if (matchedDish && reasons.length < 2) {
-      reasons.push(`Matches your dish favs (${matchedDish})`);
+      reasons.push(`Mentions ${matchedDish} from your visits`);
     }
-    if (timeFit.reason && reasons.length < 2) {
-      reasons.push(timeFit.reason);
+    if (v.price && reasons.length < 2 && (maxPriceTier || priceAff > 0.2)) {
+      reasons.push(maxPriceTier ? `Listed ${v.price} (limit ${maxPriceTier})` : `${v.price} is common in your history`);
     }
 
     if (
@@ -828,13 +850,16 @@ export function recommendVenues(input: {
         `In ${v.neighborhood}, a favorite with ${activeCrew.name === "Solo" ? "solo visits" : `@${activeCrew.name}`}`
       );
     } else if (suburbAff > 0.2 && reasons.length < 2) {
-      reasons.push(`In ${v.neighborhood} where you tend to dine`);
+      reasons.push(`${v.neighborhood} appears in your history`);
     }
 
     if (!excludeSaved && savedIds.has(v.id) && reasons.length < 2) {
       reasons.push("Already on your Want-to-Try list");
     }
-    if (bestCreator && reasons.length < 2) {
+    if (timeFit.reason && reasons.length < 2) {
+      reasons.push(timeFit.reason);
+    }
+    if (creatorAff > 0 && bestCreator && reasons.length < 2) {
       reasons.push(`Curated by ${bestCreator}`);
     }
     if (v.deal && profile.prefersDeals && reasons.length < 2) {
@@ -843,8 +868,8 @@ export function recommendVenues(input: {
     if (reasons.length === 0) {
       reasons.push(
         profile.signalCount > 0
-          ? `Top ${bench} Bench pick in ${v.neighborhood}`
-          : `Top-rated ${v.cuisine} pick (${bench}/100 Bench)`
+          ? `${v.neighborhood} · Bench ${bench}/100`
+          : `${v.cuisine} · Bench ${bench}/100`
       );
     }
 
@@ -932,6 +957,24 @@ export function recommendForGroup(input: {
 
   const { norm: normCuisine } = normalizeMap(baseProfile.cuisines);
   const { norm: normSuburb } = normalizeMap(baseProfile.neighborhoods);
+  const crewNorms = new Map<
+    string,
+    {
+      cNorm: Record<string, number>;
+      sNorm: Record<string, number>;
+      pNorm: Record<string, number>;
+    }
+  >();
+  for (const member of groupMembers) {
+    if (!member.crewKey || crewNorms.has(member.crewKey)) continue;
+    const crewProf = baseProfile.crewProfiles[member.crewKey];
+    if (!crewProf) continue;
+    crewNorms.set(member.crewKey, {
+      cNorm: normalizeMap(crewProf.cuisines, 1.5).norm,
+      sNorm: normalizeMap(crewProf.neighborhoods, 1.5).norm,
+      pNorm: normalizeMap(crewProf.priceTiers, 1.5).norm
+    });
+  }
   const totalMembers = 1 + groupMembers.length;
 
   const scored: GroupTasteRecommendation[] = [];
@@ -981,11 +1024,10 @@ export function recommendForGroup(input: {
       const crewProf = member.crewKey
         ? baseProfile.crewProfiles[member.crewKey]
         : undefined;
-      if (crewProf) {
-        const cNorm = normalizeMap(crewProf.cuisines, 1.5).norm;
-        const sNorm = normalizeMap(crewProf.neighborhoods, 1.5).norm;
-        mScore += (cNorm[v.cuisine] ?? 0) * 0.65;
-        mScore += (sNorm[v.neighborhood] ?? 0) * 0.35;
+      const crewNorm = member.crewKey ? crewNorms.get(member.crewKey) : undefined;
+      if (crewNorm) {
+        mScore += (crewNorm.cNorm[v.cuisine] ?? 0) * 0.65;
+        mScore += (crewNorm.sNorm[v.neighborhood] ?? 0) * 0.35;
       }
 
       if (member.cuisines && member.cuisines.length > 0) {

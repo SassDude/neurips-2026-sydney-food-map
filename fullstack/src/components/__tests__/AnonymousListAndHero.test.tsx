@@ -187,19 +187,17 @@ describe("Anonymous-first lists & shareable shortlists", () => {
       />
     );
 
-    expect(
-      screen.getByText(
-        /Local saves & private lists work with zero sign-up/i
-      )
-    ).toBeInTheDocument();
+    await user.click(screen.getByLabelText("More actions for Local ICC Favorites"));
 
     const shareButtons = screen.getAllByRole("button", { name: "Share Link" });
     expect(shareButtons.length).toBe(2);
 
     await user.click(shareButtons[0]);
     expect(onShareSavedShortlist).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/copied to clipboard/i)).not.toBeInTheDocument();
 
     await user.click(shareButtons[1]);
     expect(onShareList).toHaveBeenCalledWith(localPrivateList);
+    expect(screen.queryByText(/share link copied/i)).not.toBeInTheDocument();
   });
 });

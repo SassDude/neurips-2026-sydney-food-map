@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
   MatchedTable,
   MeetupItem,
@@ -9,10 +9,11 @@ import type {
   TableMatchState,
   TableMessage,
   TriedEntry,
-  Venue
+  Venue,
+  VenueReviewStats
 } from "@/lib/types";
 import type { CalendarBusyEvent } from "@/lib/ics";
-import type { CitySlug } from "@/lib/cities";
+import { CITY_CONFIGS, type CitySlug } from "@/lib/cities";
 import { computeBench } from "@/lib/bench";
 import { getCityClock, getCityOpenStatus } from "@/lib/hours";
 import { getDealReferralUrl } from "@/lib/referrals";
@@ -25,10 +26,8 @@ import {
 } from "@/lib/taste";
 import {
   AREA_META,
-  DROP_WINDOWS,
   LOOKING_FOR_OPTIONS,
   NEURIPS_RESEARCH_TRACKS,
-  SYDNEY_AREAS,
   buildMeetupFromTable,
   formMatchedTables,
   generateTableIcs,
@@ -76,14 +75,16 @@ export interface TableMatchViewProps {
   tasteProfile?: TasteProfile;
   triedMap?: Record<string, TriedEntry>;
   dislikedIds?: Set<string>;
+  reviewStatsByVenue?: Record<string, VenueReviewStats>;
   onHostMeetupAtVenue?: (venue: Venue) => void;
+  nowDate?: Date;
 }
 
 const STATUS_BADGE_STYLES: Record<MatchedTable["status"], string> = {
-  forming: "bg-amber-50 text-amber-900 border-amber-200",
-  ready: "bg-sky-50 text-sky-900 border-sky-200",
-  full: "bg-emerald-50 text-emerald-900 border-emerald-200",
-  confirmed: "bg-emerald-100 text-emerald-950 border-emerald-300",
+  forming: "bg-honey-soft text-honey-ink border-honey-border",
+  ready: "bg-subtle text-ink border-line-strong",
+  full: "bg-matcha-soft text-matcha-ink border-matcha-border",
+  confirmed: "bg-matcha-soft text-matcha-ink border-matcha",
   booked: "bg-ink text-white border-ink"
 };
 
@@ -127,6 +128,7 @@ export function TableMatchView({
   userSocials,
   userSavedVenueIds = [],
   userTriedVenueIds = [],
+  reviewStatsByVenue,
   onSaveUserSocials,
   onOpenProfile,
   onJoinMatch,
@@ -137,8 +139,12 @@ export function TableMatchView({
   tasteProfile,
   triedMap = {},
   dislikedIds,
-  onHostMeetupAtVenue
+  onHostMeetupAtVenue,
+  nowDate
 }: TableMatchViewProps) {
+  const [fallbackClock] = useState<Date>(() => new Date());
+  const effectiveNow = nowDate ?? fallbackClock;
+  const cfg = CITY_CONFIGS[city];
   const diningCuisines = useMemo(
     () =>
       cuisines.filter(
@@ -185,9 +191,15 @@ export function TableMatchView({
       opts.push(
         {
           id: "preset:icc-quick",
-          label: "ICC Poster Crew ($–$$)",
+          label:
+            city === "melbourne"
+              ? `${cfg.hubShort} Crew ($–$$)`
+              : `${cfg.hubShort} Poster Crew ($–$$)`,
           cuisines: ["Malaysian & SE Asian", "Vietnamese", "Japanese"],
-          neighborhoods: ["Haymarket", "Darling Harbour"],
+          neighborhoods:
+            city === "melbourne"
+              ? ["Melbourne CBD", "Fitzroy"]
+              : ["Haymarket", "Darling Harbour"],
           budgetTier: "$$"
         },
         {
@@ -199,7 +211,7 @@ export function TableMatchView({
       );
     }
     return opts;
-  }, [tasteProfile, matches]);
+  }, [tasteProfile, matches, city, cfg.hubShort]);
 
   const activeGroupMembers = useMemo<GroupMemberPreference[]>(() => {
     const picked = groupCandidateOptions.filter((o) =>
@@ -226,23 +238,34 @@ export function TableMatchView({
 
   const groupRecommendations = useMemo(() => {
     if (!venues.length || !tasteProfile) return [];
-    const clk = getCityClock(city);
+    const clk = getCityClock(city, effectiveNow);
     return recommendForGroup({
       venues,
       baseProfile: tasteProfile,
       groupMembers: activeGroupMembers,
       triedMap,
       dislikedIds,
-      benchScoreFn: (v) => computeBench(v).score,
-      isOpenNowFn: (v) => getCityOpenStatus(v).isOpenNow,
+      benchScoreFn: (v) => computeBench(v, reviewStatsByVenue?.[v.id]).score,
+      isOpenNowFn: (v) => getCityOpenStatus(v, effectiveNow).isOpenNow,
       sydneyHour: clk.hourFloat,
       limit: 4
     });
-  }, [city, venues, tasteProfile, activeGroupMembers, triedMap, dislikedIds]);
+  }, [
+    city,
+    venues,
+    tasteProfile,
+    activeGroupMembers,
+    triedMap,
+    dislikedIds,
+    reviewStatsByVenue,
+    effectiveNow
+  ]);
 
   // Join form state
+  const cityAreas = cfg.areas;
+  const cityDropWindows = cfg.dropWindows;
   const [customName, setCustomName] = useState("");
-  const [area, setArea] = useState<string>(SYDNEY_AREAS[0]);
+  const [area, setArea] = useState<string>(cityAreas[0] ?? "CBD");
   const [lookingFor, setLookingFor] = useState<string>(LOOKING_FOR_OPTIONS[0]);
   const [researchTrack, setResearchTrack] = useState<string>(
     userSocials?.researchTrack || NEURIPS_RESEARCH_TRACKS[0]
@@ -251,7 +274,18 @@ export function TableMatchView({
     "Coffee & Brunch",
     "Malaysian & SE Asian"
   ]);
-  const [timeWindow, setTimeWindow] = useState<string>(DROP_WINDOWS[3]);
+  const [timeWindow, setTimeWindow] = useState<string>(
+    cityDropWindows[3] ?? cityDropWindows[0] ?? ""
+  );
+
+  useEffect(() => {
+    setArea((prev) => (cityAreas.includes(prev) ? prev : cityAreas[0] ?? "CBD"));
+    setTimeWindow((prev) =>
+      cityDropWindows.includes(prev)
+        ? prev
+        : cityDropWindows[3] ?? cityDropWindows[0] ?? ""
+    );
+  }, [cityAreas, cityDropWindows]);
   const [groupSize, setGroupSize] = useState(4);
   const [budgetTier, setBudgetTier] = useState<"$" | "$$" | "$$$">("$$");
   const [dietary, setDietary] = useState("No restrictions");
@@ -272,7 +306,9 @@ export function TableMatchView({
   );
   const [tweetOptInTouched, setTweetOptInTouched] = useState(false);
   const [joinedNotice, setJoinedNotice] = useState<string | null>(null);
+  const [leaveErrorMsg, setLeaveErrorMsg] = useState<string | null>(null);
   const [myJoinedIds, setMyJoinedIds] = useState<string[]>([]);
+  const dirtyDraftRef = useRef(false);
 
   const conferenceOptions = useMemo(
     () => getConferenceOptionsForCity(city),
@@ -288,6 +324,7 @@ export function TableMatchView({
   }, [city]);
 
   useEffect(() => {
+    if (dirtyDraftRef.current) return;
     setAffiliation(userSocials?.affiliation || "");
     setResearchTrack(userSocials?.researchTrack || NEURIPS_RESEARCH_TRACKS[0]);
     setXHandle(userSocials?.xHandle || "");
@@ -343,7 +380,10 @@ export function TableMatchView({
   const matchingResult = useMemo(
     () =>
       formMatchedTables(activeProfiles, venues, {
-        nowMs: sandboxActive && simulatedNowMs !== null ? simulatedNowMs : undefined,
+        nowMs:
+          sandboxActive && simulatedNowMs !== null
+            ? simulatedNowMs
+            : effectiveNow.getTime(),
         persistedStates: activeStates,
         calendarEvents,
         viewerProfileId: activeViewerProfileId
@@ -353,6 +393,7 @@ export function TableMatchView({
       venues,
       sandboxActive,
       simulatedNowMs,
+      effectiveNow,
       activeStates,
       calendarEvents,
       activeViewerProfileId
@@ -401,12 +442,35 @@ export function TableMatchView({
     );
   };
 
-  const commitState = async (next: TableMatchState) => {
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const committingMatchKeysRef = useRef<Set<string>>(new Set());
+  const joiningRef = useRef(false);
+  const [joining, setJoining] = useState(false);
+  const removingProfileRef = useRef<Set<string>>(new Set());
+  const sendingChatKeysRef = useRef<Set<string>>(new Set());
+  const publishingKeysRef = useRef<Set<string>>(new Set());
+
+  const commitState = async (next: TableMatchState): Promise<boolean> => {
     if (sandboxActive) {
       setSandboxStates((prev) => ({ ...prev, [next.matchKey]: next }));
-      return;
+      return true;
     }
-    await onUpdateMatchState?.(next);
+    if (committingMatchKeysRef.current.has(next.matchKey)) return false;
+    committingMatchKeysRef.current.add(next.matchKey);
+    try {
+      await onUpdateMatchState?.(next);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      committingMatchKeysRef.current.delete(next.matchKey);
+    }
   };
 
   const handleLoadScenario = (scenarioId: string) => {
@@ -507,69 +571,112 @@ export function TableMatchView({
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedCuisines.length === 0) return;
-    const displayName = customName.trim() || userDisplayName || "You";
-    const handle = `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, "") || "researcher"}`;
-    const newId = `${sandboxActive ? "sim" : "match"}-${Date.now()}`;
-    const selectedTrack =
-      researchTrack !== "Any / Open" ? researchTrack : undefined;
-    const item: TableMatchProfile = {
-      id: newId,
-      city,
-      conference,
-      tweetOptIn: effectiveTweetOptIn,
-      displayName,
-      handle,
-      area,
-      lookingFor,
-      preferredCuisines: selectedCuisines,
-      timeWindow,
-      groupSize,
-      budgetTier,
-      dietary,
-      firstTableOptIn,
-      vibeNote:
-        vibeNote.trim() ||
-        "In Sydney for NeurIPS week and down for great food.",
-      neuripsTrack: sandboxActive ? "Sandbox Test" : "NeurIPS Week Drop",
-      researchTrack: selectedTrack,
-      savedVenueIds:
-        userSavedVenueIds.length > 0 ? userSavedVenueIds : undefined,
-      triedVenueIds:
-        userTriedVenueIds.length > 0 ? userTriedVenueIds : undefined,
-      createdAt: Date.now(),
-      socials: formSocials
-    };
+    if (selectedCuisines.length === 0 || joiningRef.current) return;
+    joiningRef.current = true;
+    setJoining(true);
+    try {
+      const displayName = customName.trim() || userDisplayName || "You";
+      const handle = `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, "") || "researcher"}`;
+      const newId = `${sandboxActive ? "sim" : "match"}-${Date.now()}`;
+      const selectedTrack =
+        researchTrack !== "Any / Open" ? researchTrack : undefined;
+      const item: TableMatchProfile = {
+        id: newId,
+        city,
+        conference,
+        tweetOptIn: effectiveTweetOptIn,
+        displayName,
+        handle,
+        area,
+        lookingFor,
+        preferredCuisines: selectedCuisines,
+        timeWindow,
+        groupSize,
+        budgetTier,
+        dietary,
+        firstTableOptIn,
+        vibeNote:
+          vibeNote.trim() ||
+          (city === "melbourne"
+            ? `In ${cfg.name} and down for great food.`
+            : `In ${cfg.name} for NeurIPS week and down for great food.`),
+        neuripsTrack: sandboxActive
+          ? "Sandbox Test"
+          : city === "melbourne"
+            ? `${cfg.name} Table Drop`
+            : "NeurIPS Week Drop",
+        researchTrack: selectedTrack,
+        savedVenueIds:
+          userSavedVenueIds.length > 0 ? userSavedVenueIds : undefined,
+        triedVenueIds:
+          userTriedVenueIds.length > 0 ? userTriedVenueIds : undefined,
+        createdAt: Date.now(),
+        socials: formSocials
+      };
 
-    setMyJoinedIds((prev) => [...prev, newId]);
-    if (sandboxActive) {
-      setSandboxProfiles((prev) => [...prev, item]);
-      setJoinedNotice(
-        "Added to Sandbox Test Pool (live pool untouched). Check Matched Tables or Waiting Pool below!"
-      );
-    } else {
-      if (formSocials && onSaveUserSocials) {
-        onSaveUserSocials(formSocials);
+      if (sandboxActive) {
+        if (!mountedRef.current) return;
+        setMyJoinedIds((prev) => [...prev, newId]);
+        setSandboxProfiles((prev) => [...prev, item]);
+        setJoinedNotice(
+          "Added to Sandbox Test Pool (live pool untouched). Check Matched Tables or Waiting Pool below!"
+        );
+      } else {
+        if (formSocials && onSaveUserSocials) {
+          onSaveUserSocials(formSocials);
+        }
+        const ok = await onJoinMatch(item);
+        if (!mountedRef.current || ok === false) {
+          return;
+        }
+        setMyJoinedIds((prev) => [...prev, newId]);
+        const dropLabel =
+          city === "melbourne" ? `${cfg.name} Table Drop` : "NeurIPS Week Drop";
+        setJoinedNotice(
+          effectiveTweetOptIn && normalizedXHandle
+            ? `Added to the ${dropLabel} pool! Live matches & table updates sync automatically — @wheresgoodfood shoutout queued for ${normalizedXHandle}.`
+            : `Added to the ${dropLabel} pool! Live matches & table updates sync automatically.`
+        );
       }
-      const ok = await onJoinMatch(item);
-      if (ok === false) {
-        return;
+      if (!mountedRef.current) return;
+      setLeaveErrorMsg(null);
+      setVibeNote("");
+    } catch {
+      // Keep form state intact so user can retry
+    } finally {
+      joiningRef.current = false;
+      if (mountedRef.current) {
+        setJoining(false);
       }
-      setJoinedNotice(
-        effectiveTweetOptIn && normalizedXHandle
-          ? `Added to the NeurIPS Week Drop pool! Live matches & table updates sync automatically — @wheresgoodfood shoutout queued for ${normalizedXHandle}.`
-          : "Added to the NeurIPS Week Drop pool! Live matches & table updates sync automatically."
-      );
     }
-    setVibeNote("");
   };
 
   const handleRemoveProfile = async (profileId: string) => {
     if (sandboxActive) {
-      setSandboxProfiles((prev) => prev.filter((p) => p.id !== profileId));
+      if (mountedRef.current) {
+        setLeaveErrorMsg(null);
+        setSandboxProfiles((prev) => prev.filter((p) => p.id !== profileId));
+      }
       return;
     }
-    await onLeaveMatch?.(profileId);
+    if (removingProfileRef.current.has(profileId)) return;
+    removingProfileRef.current.add(profileId);
+    if (mountedRef.current) {
+      setLeaveErrorMsg(null);
+    }
+    try {
+      await onLeaveMatch?.(profileId);
+    } catch (err) {
+      if (mountedRef.current) {
+        setLeaveErrorMsg(
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not leave the waiting pool right now. Please try again."
+        );
+      }
+    } finally {
+      removingProfileRef.current.delete(profileId);
+    }
   };
 
   const handleSeatRsvp = async (
@@ -632,7 +739,7 @@ export function TableMatchView({
   const handleMarkBooked = async (table: MatchedTable) => {
     const base = activeStates[table.matchKey] || createBaseState(table);
     const note = (bookingNotes[table.matchKey] ?? base.bookingNote ?? "").trim();
-    await commitState({
+    const ok = await commitState({
       ...base,
       captainHandle: base.captainHandle || effectiveHandle,
       bookingStatus: "booked",
@@ -641,29 +748,48 @@ export function TableMatchView({
         `Table booked for ${table.members.length} guests (${table.slot.timeLabel})`,
       updatedAt: Date.now()
     });
-    setBookingFormOpen((prev) => ({ ...prev, [table.matchKey]: false }));
+    if (ok) {
+      setBookingFormOpen((prev) => ({ ...prev, [table.matchKey]: false }));
+    }
   };
 
   const handleSendChat = async (table: MatchedTable, textOverride?: string) => {
     const text = (textOverride ?? chatInputs[table.matchKey] ?? "").trim();
-    if (!text) return;
-    const base = activeStates[table.matchKey] || createBaseState(table);
-    const msg: TableMessage = {
-      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      authorName: userDisplayName || "You",
-      authorHandle: effectiveHandle,
-      text,
-      createdAt: Date.now()
-    };
-    await commitState({
-      ...base,
-      messages: [...base.messages, msg].slice(-50),
-      updatedAt: Date.now()
-    });
-    if (!textOverride) {
-      setChatInputs((prev) => ({ ...prev, [table.matchKey]: "" }));
+    if (!text || sendingChatKeysRef.current.has(table.matchKey)) return;
+    sendingChatKeysRef.current.add(table.matchKey);
+    try {
+      const base = activeStates[table.matchKey] || createBaseState(table);
+      const msg: TableMessage = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        authorName: userDisplayName || "You",
+        authorHandle: effectiveHandle,
+        text,
+        createdAt: Date.now()
+      };
+      const ok = await commitState({
+        ...base,
+        messages: [...base.messages, msg].slice(-50),
+        updatedAt: Date.now()
+      });
+      if (ok && !textOverride) {
+        setChatInputs((prev) => ({ ...prev, [table.matchKey]: "" }));
+      }
+    } catch {
+      // Preserve draft text so user can retry
+    } finally {
+      sendingChatKeysRef.current.delete(table.matchKey);
     }
   };
+
+  const icsTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (icsTimerRef.current !== null) window.clearTimeout(icsTimerRef.current);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   const handleDownloadIcs = (table: MatchedTable) => {
     const ics = generateTableIcs(table);
@@ -672,37 +798,54 @@ export function TableMatchView({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `neurips-table-${table.slot.dateGroup.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`;
+      a.download = `${city === "melbourne" ? "melbourne" : "neurips"}-table-${table.slot.dateGroup.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
       // Safe fallback for non-browser test environments
     }
     setIcsKey(table.matchKey);
-    setTimeout(() => setIcsKey(null), 2200);
+    if (icsTimerRef.current !== null) window.clearTimeout(icsTimerRef.current);
+    icsTimerRef.current = window.setTimeout(() => {
+      icsTimerRef.current = null;
+      setIcsKey(null);
+    }, 2200);
   };
 
   const handleCopySummary = (table: MatchedTable) => {
     navigator.clipboard?.writeText(table.shareSummary).catch(() => {});
     setCopiedKey(table.matchKey);
-    setTimeout(() => setCopiedKey(null), 2200);
+    if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopiedKey(null);
+    }, 2200);
   };
 
   const handlePublishMeetup = async (table: MatchedTable) => {
-    if (!onPublishToMeetups) return;
-    const meetup = buildMeetupFromTable(table);
-    const createdId = await onPublishToMeetups(meetup);
-    const resolvedId =
-      typeof createdId === "string" && createdId.trim()
-        ? createdId.trim()
-        : meetup.id;
-    setPublishedKeys((prev) => ({ ...prev, [table.matchKey]: true }));
-    setPublishedMeetupIds((prev) => ({
-      ...prev,
-      [table.matchKey]: resolvedId
-    }));
+    if (!onPublishToMeetups || publishingKeysRef.current.has(table.matchKey)) {
+      return;
+    }
+    publishingKeysRef.current.add(table.matchKey);
+    try {
+      const meetup = buildMeetupFromTable(table);
+      const createdId = await onPublishToMeetups(meetup);
+      const resolvedId =
+        typeof createdId === "string" && createdId.trim()
+          ? createdId.trim()
+          : meetup.id;
+      setPublishedKeys((prev) => ({ ...prev, [table.matchKey]: true }));
+      setPublishedMeetupIds((prev) => ({
+        ...prev,
+        [table.matchKey]: resolvedId
+      }));
+    } catch {
+      // Leave publish state unset so user can retry
+    } finally {
+      publishingKeysRef.current.delete(table.matchKey);
+    }
   };
 
   const firstTableClockAnchor =
@@ -712,7 +855,7 @@ export function TableMatchView({
   return (
     <div className="space-y-5">
       {venues.length > 0 && tasteProfile && (
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-card space-y-3.5">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="font-mono text-[10.5px] font-bold uppercase text-matcha">
@@ -730,10 +873,11 @@ export function TableMatchView({
                 <button
                   key={tier}
                   type="button"
+                  aria-pressed={groupBudgetCap === tier}
                   onClick={() =>
                     setGroupBudgetCap((prev) => (prev === tier ? "" : tier))
                   }
-                  className={`btn-press rounded-full border px-2.5 py-1 font-semibold ${
+                  className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-full border px-2.5 py-1 font-semibold ${
                     groupBudgetCap === tier
                       ? "bg-ink text-white border-ink"
                       : "bg-subtle text-ink border-line hover:border-ink"
@@ -752,10 +896,11 @@ export function TableMatchView({
                 <button
                   key={d.id}
                   type="button"
+                  aria-pressed={groupDietaryFilter === d.id}
                   onClick={() =>
                     setGroupDietaryFilter((prev) => (prev === d.id ? "" : d.id))
                   }
-                  className={`btn-press rounded-full border px-2.5 py-1 font-semibold ${
+                  className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-full border px-2.5 py-1 font-semibold ${
                     groupDietaryFilter === d.id
                       ? "bg-matcha text-white border-matcha"
                       : "bg-subtle text-ink border-line hover:border-ink"
@@ -777,8 +922,9 @@ export function TableMatchView({
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => toggleGroupMember(opt.id)}
-                  className={`btn-press rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  className={`btn-press min-h-[44px] sm:min-h-[36px] rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                     selected
                       ? "bg-accent text-white border-accent"
                       : "bg-subtle text-ink border-line hover:border-ink"
@@ -820,7 +966,7 @@ export function TableMatchView({
                     <button
                       type="button"
                       onClick={() => onOpenVenue(rec.venue)}
-                      className="btn-press rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
+                      className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-ink"
                     >
                       Inspect
                     </button>
@@ -829,7 +975,7 @@ export function TableMatchView({
                     <button
                       type="button"
                       onClick={() => onHostMeetupAtVenue(rec.venue)}
-                      className="btn-press rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
+                      className="btn-press min-h-[44px] sm:min-h-[36px] rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
                     >
                       Host Table Here
                     </button>
@@ -842,30 +988,37 @@ export function TableMatchView({
       )}
 
       {/* Header + Test Matching Lab Toggle */}
-      <div className="rounded-2xl border border-line bg-white p-5 sm:p-6 shadow-card">
+      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-rose-maple">
-              <span>Timeleft-style Conference Drops</span>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-accent-ink">
+              <span>
+                {city === "melbourne"
+                  ? `${cfg.name} Social Dining Drops`
+                  : "Timeleft-style Conference Drops"}
+              </span>
               <span className="text-muted">·</span>
               <span className="text-muted">Mon Dec 7 - Sat Dec 12</span>
               <span className="text-muted">·</span>
               <span className="text-muted">Secret table revealed 2h prior</span>
             </div>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink">
-              NeurIPS Week Table Drops
+              {city === "melbourne"
+                ? `${cfg.name} Table Drops`
+                : "NeurIPS Week Table Drops"}
             </h2>
             <p className="mt-1 text-xs text-muted max-w-2xl leading-relaxed">
-              Drops run 3 times daily (Coffee, Lunch, Dinner). Join a slot with your area, cuisines, budget, and dietary needs — compatible attendees group into tables automatically, unlock a matched open Sydney restaurant 2h prior, and coordinate seats, First Table bookings, and check-ins in one place.
+              Drops run 3 times daily (Coffee, Lunch, Dinner). Join a slot with your area, cuisines, budget, and dietary needs — compatible attendees group into tables automatically, unlock a matched open {cfg.name} restaurant 2h prior, and coordinate seats, First Table bookings, and check-ins in one place.
             </p>
           </div>
 
           <button
             type="button"
+            aria-expanded={labOpen}
             onClick={() => setLabOpen((v) => !v)}
-            className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+            className={`shrink-0 min-h-[44px] sm:min-h-[36px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
               sandboxActive
-                ? "border-rose-maple bg-rose-soft text-rose-950"
+                ? "border-accent bg-accent-soft text-accent-ink"
                 : "border-line bg-paper text-ink hover:border-ink"
             }`}
           >
@@ -879,14 +1032,14 @@ export function TableMatchView({
 
         {/* Isolated Match Test Lab Drawer */}
         {labOpen && (
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+          <div className="mt-4 rounded-2xl border border-honey-border bg-honey-soft/60 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950">
+                <span className="inline-flex items-center rounded-full bg-honey-soft border border-honey-border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-honey-ink">
                   Sandbox Mode — Local simulation only (live pool untouched)
                 </span>
-                <p className="mt-1 text-xs text-amber-950/90">
-                  Load realistic NeurIPS diner groups to test compatibility grouping, real 101-venue Sydney picks, 2h secret reveals, dropouts &amp; waitlist backfill, and booking handoffs.
+                <p className="mt-1 text-xs text-honey-ink/90">
+                  Load realistic {city === "melbourne" ? cfg.name : "NeurIPS"} diner groups to test compatibility grouping, real {venues.length || 101}-venue {cfg.name} picks, 2h secret reveals, dropouts &amp; waitlist backfill, and booking handoffs.
                 </p>
               </div>
               {sandboxActive && (
@@ -894,14 +1047,14 @@ export function TableMatchView({
                   <button
                     type="button"
                     onClick={handleInjectCompatibleDiner}
-                    className="rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-black"
+                    className="min-h-[44px] sm:min-h-[36px] rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ink-2"
                   >
                     + Simulate Compatible Diner
                   </button>
                   <button
                     type="button"
                     onClick={handleExitSandbox}
-                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-950 hover:border-ink"
+                    className="min-h-[44px] sm:min-h-[36px] rounded-lg border border-honey-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-honey-ink hover:border-ink"
                   >
                     Exit Sandbox
                   </button>
@@ -916,11 +1069,12 @@ export function TableMatchView({
                   <button
                     key={preset.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleLoadScenario(preset.id)}
                     className={`text-left rounded-xl border p-2.5 transition ${
                       isSelected
                         ? "border-ink bg-ink text-white"
-                        : "border-amber-200 bg-white text-ink hover:border-ink/50"
+                        : "border-honey-border bg-surface text-ink hover:border-ink/50"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -928,7 +1082,7 @@ export function TableMatchView({
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           isSelected
                             ? "bg-white/20 text-white"
-                            : "bg-paper text-rose-maple border border-line"
+                            : "bg-paper text-accent-ink border border-line"
                         }`}
                       >
                         {preset.badge}
@@ -939,7 +1093,7 @@ export function TableMatchView({
                     </div>
                     <div
                       className={`mt-1 text-[10px] leading-snug line-clamp-3 ${
-                        isSelected ? "text-white/80" : "text-muted"
+                        isSelected ? "text-ink-fg/80" : "text-muted"
                       }`}
                     >
                       {preset.description}
@@ -950,47 +1104,57 @@ export function TableMatchView({
             </div>
 
             {sandboxActive && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/80 text-[11px]">
-                <span className="font-semibold text-amber-950">
-                  Simulated Sydney Clock (for 2h Secret Reveal):
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-honey-border/80 text-[11px]">
+                <span className="font-semibold text-honey-ink">
+                  Simulated {cfg.name} Clock (for 2h Secret Reveal):
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
+                    aria-pressed={
+                      simulatedNowMs !== null &&
+                      simulatedNowMs < firstTableClockAnchor - 2 * 3600 * 1000
+                    }
                     onClick={() =>
                       setSimulatedNowMs(firstTableClockAnchor - 4 * 3600 * 1000)
                     }
-                    className={`rounded-full px-2.5 py-1 font-semibold border ${
+                    className={`min-h-[44px] sm:min-h-[36px] rounded-full px-2.5 py-1 font-semibold border ${
                       simulatedNowMs !== null &&
                       simulatedNowMs < firstTableClockAnchor - 2 * 3600 * 1000
                         ? "bg-ink text-white border-ink"
-                        : "bg-white text-ink border-amber-300"
+                        : "bg-surface text-ink border-honey-border"
                     }`}
                   >
                     T-4h Sealed
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setSimulatedNowMs(firstTableClockAnchor - 1 * 3600 * 1000)
-                    }
-                    className={`rounded-full px-2.5 py-1 font-semibold border ${
+                    aria-pressed={
                       simulatedNowMs !== null &&
                       simulatedNowMs >= firstTableClockAnchor - 2 * 3600 * 1000 &&
                       simulatedNowMs < firstTableClockAnchor
-                        ? "bg-sage text-white border-sage"
-                        : "bg-white text-ink border-amber-300"
+                    }
+                    onClick={() =>
+                      setSimulatedNowMs(firstTableClockAnchor - 1 * 3600 * 1000)
+                    }
+                    className={`min-h-[44px] sm:min-h-[36px] rounded-full px-2.5 py-1 font-semibold border ${
+                      simulatedNowMs !== null &&
+                      simulatedNowMs >= firstTableClockAnchor - 2 * 3600 * 1000 &&
+                      simulatedNowMs < firstTableClockAnchor
+                        ? "bg-matcha text-white border-matcha"
+                        : "bg-surface text-ink border-honey-border"
                     }`}
                   >
                     T-1h Auto-Revealed
                   </button>
                   <button
                     type="button"
+                    aria-pressed={simulatedNowMs === firstTableClockAnchor}
                     onClick={() => setSimulatedNowMs(firstTableClockAnchor)}
-                    className={`rounded-full px-2.5 py-1 font-semibold border ${
+                    className={`min-h-[44px] sm:min-h-[36px] rounded-full px-2.5 py-1 font-semibold border ${
                       simulatedNowMs === firstTableClockAnchor
-                        ? "bg-rose-maple text-white border-rose-maple"
-                        : "bg-white text-ink border-amber-300"
+                        ? "bg-accent text-white border-accent"
+                        : "bg-surface text-ink border-honey-border"
                     }`}
                   >
                     Drop Time
@@ -1013,7 +1177,7 @@ export function TableMatchView({
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder={userDisplayName || "Your name or @handle"}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium text-ink"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs font-medium text-ink"
               />
             </label>
 
@@ -1024,9 +1188,9 @@ export function TableMatchView({
               <select
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs font-medium"
               >
-                {SYDNEY_AREAS.map((a) => (
+                {cityAreas.map((a) => (
                   <option key={a} value={a}>
                     {a}
                   </option>
@@ -1041,7 +1205,7 @@ export function TableMatchView({
               <select
                 value={lookingFor}
                 onChange={(e) => setLookingFor(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs font-medium"
               >
                 {LOOKING_FOR_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -1053,12 +1217,15 @@ export function TableMatchView({
 
             <label className="block space-y-1 text-xs">
               <span className="font-semibold text-ink">
-                NeurIPS Research Track
+                {city === "melbourne" ? "Interest / Topic" : "NeurIPS Research Track"}
               </span>
               <select
                 value={researchTrack}
-                onChange={(e) => setResearchTrack(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+                onChange={(e) => {
+                  dirtyDraftRef.current = true;
+                  setResearchTrack(e.target.value);
+                }}
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs font-medium"
               >
                 {NEURIPS_RESEARCH_TRACKS.map((track) => (
                   <option key={track} value={track}>
@@ -1078,7 +1245,7 @@ export function TableMatchView({
                 onChange={(e) =>
                   setConference(validateConferenceId(e.target.value, city))
                 }
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs font-medium"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs font-medium"
               >
                 {conferenceOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -1100,8 +1267,9 @@ export function TableMatchView({
                   <button
                     key={c}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleCuisine(c)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition ${
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] rounded-full px-3 py-1.5 text-xs font-medium border transition ${
                       active
                         ? "bg-ink text-white border-ink"
                         : "bg-paper text-ink border-line hover:border-ink/40"
@@ -1121,9 +1289,9 @@ export function TableMatchView({
               <select
                 value={timeWindow}
                 onChange={(e) => setTimeWindow(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs"
               >
-                {DROP_WINDOWS.map((w) => (
+                {cityDropWindows.map((w) => (
                   <option key={w} value={w}>
                     {w}
                   </option>
@@ -1136,7 +1304,7 @@ export function TableMatchView({
               <select
                 value={groupSize}
                 onChange={(e) => setGroupSize(Number(e.target.value))}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs"
               >
                 <option value={2}>2 people (1-on-1)</option>
                 <option value={4}>4 people (Ideal First Table)</option>
@@ -1151,7 +1319,7 @@ export function TableMatchView({
                 onChange={(e) =>
                   setBudgetTier(e.target.value as "$" | "$$" | "$$$")
                 }
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs"
               >
                 <option value="$">$ Casual ($15-30)</option>
                 <option value="$$">$$ Mid-range ($35-70)</option>
@@ -1164,7 +1332,7 @@ export function TableMatchView({
               <select
                 value={dietary}
                 onChange={(e) => setDietary(e.target.value)}
-                className="w-full rounded-xl border border-line bg-paper px-3 py-2.5 text-xs"
+                className="w-full rounded-xl border border-line-strong bg-paper px-3 py-2.5 text-base sm:text-xs"
               >
                 <option>No restrictions</option>
                 <option>Vegetarian</option>
@@ -1181,7 +1349,7 @@ export function TableMatchView({
                 type="checkbox"
                 checked={firstTableOptIn}
                 onChange={(e) => setFirstTableOptIn(e.target.checked)}
-                className="rounded border-line accent-sage h-4 w-4"
+                className="rounded border-line accent-matcha h-4 w-4"
               />
               <span>
                 Prefer a 50% off First Table / EatClub group booking when available
@@ -1203,7 +1371,7 @@ export function TableMatchView({
                   Socials &amp; Research Scholar Page (optional · shared with your matched table)
                 </span>
                 {hasAnySocials(formSocials) && (
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                  <span className="rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10px] font-bold text-matcha-ink">
                     Links Attached
                   </span>
                 )}
@@ -1213,15 +1381,16 @@ export function TableMatchView({
                   <button
                     type="button"
                     onClick={onOpenProfile}
-                    className="text-[11px] font-semibold text-muted hover:text-ink underline"
+                    className="inline-flex min-h-[44px] sm:min-h-[34px] items-center text-[11px] font-semibold text-muted hover:text-ink underline"
                   >
                     Edit Saved Profile
                   </button>
                 )}
                 <button
                   type="button"
+                  aria-expanded={showDropSocials}
                   onClick={() => setShowDropSocials((v) => !v)}
-                  className="rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
+                  className="min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-ink"
                 >
                   {showDropSocials ? "Hide Socials" : "Add Socials / Scholar Page"}
                 </button>
@@ -1239,9 +1408,12 @@ export function TableMatchView({
                   <input
                     type="text"
                     value={affiliation}
-                    onChange={(e) => setAffiliation(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDraftRef.current = true;
+                      setAffiliation(e.target.value);
+                    }}
                     placeholder="e.g. Stanford AI Lab, Mila"
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -1251,9 +1423,12 @@ export function TableMatchView({
                   <input
                     type="text"
                     value={scholarUrl}
-                    onChange={(e) => setScholarUrl(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDraftRef.current = true;
+                      setScholarUrl(e.target.value);
+                    }}
                     placeholder="scholar.google.com/citations?user=..."
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -1261,9 +1436,12 @@ export function TableMatchView({
                   <input
                     type="text"
                     value={xHandle}
-                    onChange={(e) => setXHandle(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDraftRef.current = true;
+                      setXHandle(e.target.value);
+                    }}
                     placeholder="@handle"
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -1271,9 +1449,12 @@ export function TableMatchView({
                   <input
                     type="text"
                     value={githubUrl}
-                    onChange={(e) => setGithubUrl(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDraftRef.current = true;
+                      setGithubUrl(e.target.value);
+                    }}
                     placeholder="github.com/handle"
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -1281,9 +1462,12 @@ export function TableMatchView({
                   <input
                     type="text"
                     value={linkedinUrl}
-                    onChange={(e) => setLinkedinUrl(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDraftRef.current = true;
+                      setLinkedinUrl(e.target.value);
+                    }}
                     placeholder="linkedin.com/in/handle"
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                   />
                 </label>
                 <label className="block space-y-1 text-xs">
@@ -1293,9 +1477,12 @@ export function TableMatchView({
                   <input
                     type="text"
                     value={websiteUrl}
-                    onChange={(e) => setWebsiteUrl(e.target.value)}
+                    onChange={(e) => {
+                      dirtyDraftRef.current = true;
+                      setWebsiteUrl(e.target.value);
+                    }}
                     placeholder="https://yourlab.org"
-                    className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                    className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                   />
                 </label>
               </div>
@@ -1324,14 +1511,17 @@ export function TableMatchView({
                 type="text"
                 aria-label="X handle for @wheresgoodfood shoutout"
                 value={xHandle}
-                onChange={(e) => setXHandle(e.target.value)}
+                onChange={(e) => {
+                  dirtyDraftRef.current = true;
+                  setXHandle(e.target.value);
+                }}
                 placeholder="@yourhandle (for @wheresgoodfood tag)"
-                className="w-full sm:w-64 rounded-xl border border-line bg-white px-3 py-1.5 text-xs text-ink"
+                className="w-full sm:w-64 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-base sm:text-xs text-ink"
               />
             </div>
 
             {sandboxActive ? (
-              <p className="text-[11px] text-amber-900">
+              <p className="text-[11px] text-honey-ink">
                 Sandbox mode: live @wheresgoodfood tweets are disabled.
               </p>
             ) : !normalizedXHandle ? (
@@ -1339,7 +1529,7 @@ export function TableMatchView({
                 Add your X @handle to let @wheresgoodfood tag you and your conference group search.
               </p>
             ) : liveTweetPreview ? (
-              <div className="rounded-lg border border-line bg-white px-3 py-2 text-[11px] text-ink">
+              <div className="rounded-lg border border-line bg-surface px-3 py-2 text-[11px] text-ink">
                 <div className="font-mono text-[10px] font-bold uppercase text-muted mb-0.5">
                   @wheresgoodfood X Preview
                 </div>
@@ -1351,21 +1541,37 @@ export function TableMatchView({
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
+              aria-label="Short intro for your table drop"
               value={vibeNote}
               onChange={(e) => setVibeNote(e.target.value)}
-              placeholder="Short intro (e.g. PhD student in RL visiting from Toronto, first time in Sydney)"
-              className="flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-xs text-ink"
+              placeholder={
+                city === "melbourne"
+                  ? `Short intro (e.g. Visiting ${cfg.name} for coffee & wine bars)`
+                  : `Short intro (e.g. PhD student in RL visiting from Toronto, first time in ${cfg.name})`
+              }
+              className="flex-1 rounded-xl border border-line-strong bg-paper px-3.5 py-2.5 text-base sm:text-xs text-ink"
             />
             <button
               type="submit"
-              className="rounded-xl bg-ink px-5 py-3 text-xs font-semibold text-white hover:bg-black"
+              disabled={joining}
+              className="min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-5 py-3 text-xs font-semibold text-white hover:bg-ink-2 disabled:opacity-50"
             >
-              {sandboxActive ? "Add to Sandbox Pool" : "Join This Drop"}
+              {joining
+                ? "Joining..."
+                : sandboxActive
+                  ? "Add to Sandbox Pool"
+                  : "Join This Drop"}
             </button>
           </div>
 
           {joinedNotice && (
-            <p className="text-xs font-semibold text-sage">{joinedNotice}</p>
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs font-semibold text-matcha-ink"
+            >
+              {joinedNotice}
+            </p>
           )}
         </form>
       </div>
@@ -1383,7 +1589,7 @@ export function TableMatchView({
               </p>
             </div>
             {sandboxActive && (
-              <span className="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-[11px] font-bold text-amber-950">
+              <span className="rounded-full bg-honey-soft border border-honey-border px-3 py-1 text-[11px] font-bold text-honey-ink">
                 Sandbox Simulation
               </span>
             )}
@@ -1442,13 +1648,13 @@ export function TableMatchView({
                 <article
                   key={table.matchKey}
                   data-testid={`matched-table-${table.matchKey}`}
-                  className="rounded-2xl border border-line bg-white p-5 shadow-card space-y-4"
+                  className="rounded-2xl border border-line bg-surface p-5 shadow-card space-y-4"
                 >
                   {/* Top Bar: Time Slot, Status, Avg Match %, Calendar Badge */}
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                        <span className="font-mono font-bold text-rose-maple">
+                        <span className="font-mono font-bold text-accent-ink">
                           {table.timeWindow}
                         </span>
                         <span
@@ -1457,15 +1663,15 @@ export function TableMatchView({
                           {STATUS_LABELS[table.status]} · {table.members.length}/
                           {table.targetSeats} seats
                         </span>
-                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-900">
+                        <span className="rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 font-bold text-matcha-ink">
                           {table.avgCompatibility}% group match
                         </span>
                         {calendarEvents.length > 0 && (
                           <span
                             className={`rounded-full border px-2.5 py-0.5 font-semibold ${
                               table.calendarCheck.free
-                                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                                : "bg-amber-50 border-amber-200 text-amber-950"
+                                ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                                : "bg-honey-soft border-honey-border text-honey-ink"
                             }`}
                           >
                             {table.calendarCheck.free
@@ -1496,7 +1702,7 @@ export function TableMatchView({
                         {table.dietarySummary.length > 0 && (
                           <>
                             <span>·</span>
-                            <span className="font-semibold text-sage">
+                            <span className="font-semibold text-matcha-ink">
                               Dietary: {table.dietarySummary.join(", ")}
                             </span>
                           </>
@@ -1527,7 +1733,7 @@ export function TableMatchView({
                     </div>
 
                     {table.openSeats > 0 && (
-                      <span className="rounded-xl border border-dashed border-rose-300 bg-rose-soft/60 px-3 py-1.5 text-[11px] font-semibold text-rose-950">
+                      <span className="rounded-xl border border-dashed border-accent/30 bg-accent-soft/60 px-3 py-1.5 text-[11px] font-semibold text-accent-ink">
                         {table.openSeats} open seat
                         {table.openSeats > 1 ? "s" : ""} left
                       </span>
@@ -1560,7 +1766,7 @@ export function TableMatchView({
                         key={st.label}
                         className={`rounded-xl border px-3 py-2 ${
                           st.done
-                            ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                            ? "border-matcha-border bg-matcha-soft text-matcha-ink"
                             : "border-line bg-paper text-muted"
                         }`}
                       >
@@ -1587,6 +1793,7 @@ export function TableMatchView({
                             <>
                               <button
                                 type="button"
+                                aria-pressed={myMember.rsvpStatus === "confirmed"}
                                 onClick={() =>
                                   handleSeatRsvp(
                                     table,
@@ -1596,10 +1803,10 @@ export function TableMatchView({
                                       : "confirmed"
                                   )
                                 }
-                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition ${
+                                className={`min-h-[44px] sm:min-h-[36px] rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition ${
                                   myMember.rsvpStatus === "confirmed"
-                                    ? "bg-sage text-white border-sage"
-                                    : "bg-ink text-white border-ink hover:bg-black"
+                                    ? "bg-matcha text-white border-matcha"
+                                    : "bg-ink text-white border-ink hover:bg-ink-2"
                                 }`}
                               >
                                 {myMember.rsvpStatus === "confirmed"
@@ -1615,7 +1822,7 @@ export function TableMatchView({
                                     "declined"
                                   )
                                 }
-                                className="rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink hover:border-ink"
+                                className="min-h-[44px] sm:min-h-[36px] rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink hover:border-ink"
                               >
                                 Leave / Re-match
                               </button>
@@ -1625,7 +1832,7 @@ export function TableMatchView({
                             <button
                               type="button"
                               onClick={() => handleConfirmAllSandboxSeats(table)}
-                              className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-900 hover:bg-emerald-100"
+                              className="min-h-[44px] sm:min-h-[36px] rounded-lg border border-matcha-border bg-matcha-soft px-2 py-1 text-[10px] font-semibold text-matcha-ink hover:border-matcha"
                             >
                               Confirm All
                             </button>
@@ -1637,7 +1844,7 @@ export function TableMatchView({
                         {table.members.map((m) => (
                           <div
                             key={m.profile.id}
-                            className="rounded-xl border border-line bg-white px-3 py-2.5 space-y-1"
+                            className="rounded-xl border border-line bg-surface px-3 py-2.5 space-y-1"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
@@ -1664,8 +1871,8 @@ export function TableMatchView({
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                     m.rsvpStatus === "confirmed"
-                                      ? "bg-emerald-100 text-emerald-900"
-                                      : "bg-stone-100 text-muted"
+                                      ? "bg-matcha-soft border border-matcha-border text-matcha-ink"
+                                      : "bg-subtle text-muted"
                                   }`}
                                 >
                                   {m.rsvpStatus === "confirmed"
@@ -1700,7 +1907,7 @@ export function TableMatchView({
                                         : "confirmed"
                                     )
                                   }
-                                  className="rounded-md border border-line bg-paper px-2 py-0.5 text-[10px] font-semibold text-ink hover:border-ink"
+                                  className="min-h-[44px] sm:min-h-[36px] rounded-md border border-line bg-paper px-2 py-0.5 text-[10px] font-semibold text-ink hover:border-ink"
                                 >
                                   {m.rsvpStatus === "confirmed"
                                     ? "Set Pending"
@@ -1711,7 +1918,7 @@ export function TableMatchView({
                                   onClick={() =>
                                     handleSeatRsvp(table, m.profile.id, "declined")
                                   }
-                                  className="rounded-md border border-rose-200 bg-rose-soft/60 px-2 py-0.5 text-[10px] font-semibold text-rose-900 hover:border-rose-400"
+                                  className="min-h-[44px] sm:min-h-[36px] rounded-md border border-accent/25 bg-accent-soft/60 px-2 py-0.5 text-[10px] font-semibold text-accent-ink hover:border-accent"
                                 >
                                   Simulate Dropout ({m.profile.displayName.split(" ")[0]})
                                 </button>
@@ -1727,7 +1934,7 @@ export function TableMatchView({
                       {!table.isRevealed ? (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-soft border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-950">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft border border-accent/25 px-2.5 py-0.5 text-[11px] font-bold text-accent-ink">
                               Secret Restaurant Sealed
                             </span>
                             <span className="font-mono text-[11px] font-semibold text-ink">
@@ -1735,9 +1942,9 @@ export function TableMatchView({
                             </span>
                           </div>
 
-                          <div className="rounded-xl border border-dashed border-ink/25 bg-white p-4 space-y-2.5">
+                          <div className="rounded-xl border border-dashed border-ink/25 bg-surface p-4 space-y-2.5">
                             <div className="text-sm font-bold text-ink">
-                              Matched Sydney Spot Locked in {areaShort}
+                              Matched {cfg.name} Spot Locked in {areaShort}
                             </div>
                             <p className="text-xs text-muted leading-relaxed">
                               Just like Timeleft, the exact restaurant unlocks 2 hours before the drop (or as soon as all seated attendees confirm) so everyone shows up together.
@@ -1759,14 +1966,14 @@ export function TableMatchView({
                                   </strong>
                                 </div>
                                 <div className="rounded-lg bg-paper border border-line px-2.5 py-1.5">
-                                  <span className="text-muted">Walk from ICC: </span>
+                                  <span className="text-muted">Walk from {cfg.hubShort}: </span>
                                   <strong className="text-ink">
                                     {table.selectedVenue.venue.walk_min} min
                                   </strong>
                                 </div>
                                 <div className="rounded-lg bg-paper border border-line px-2.5 py-1.5">
                                   <span className="text-muted">Status: </span>
-                                  <strong className="text-sage">
+                                  <strong className="text-matcha-ink">
                                     {table.selectedVenue.openAtSlot
                                       ? `Open at ${table.slot.timeLabel}`
                                       : "Check hours"}
@@ -1779,7 +1986,7 @@ export function TableMatchView({
                           <button
                             type="button"
                             onClick={() => handleRevealEarly(table)}
-                            className="w-full rounded-xl bg-rose-maple px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
+                            className="min-h-[44px] sm:min-h-[36px] w-full rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:opacity-95"
                           >
                             Reveal Secret Table Now
                           </button>
@@ -1787,7 +1994,7 @@ export function TableMatchView({
                       ) : table.selectedVenue ? (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-950">
+                            <span className="inline-flex items-center rounded-full bg-matcha-soft border border-matcha-border px-2.5 py-0.5 text-[11px] font-bold text-matcha-ink">
                               {table.countdownLabel}
                             </span>
                             <span className="text-[11px] font-bold text-ink">
@@ -1796,7 +2003,7 @@ export function TableMatchView({
                             </span>
                           </div>
 
-                          <div className="rounded-xl border border-line bg-white p-3.5 flex gap-3">
+                          <div className="rounded-xl border border-line bg-surface p-3.5 flex gap-3">
                             {table.selectedVenue.venue.thumbnail && (
                               <img
                                 src={table.selectedVenue.venue.thumbnail}
@@ -1811,12 +2018,12 @@ export function TableMatchView({
                                   onClick={() =>
                                     onOpenVenue?.(table.selectedVenue!.venue)
                                   }
-                                  className="text-left text-base font-bold text-ink hover:text-rose-maple"
+                                  className="text-left text-base font-bold text-ink hover:text-accent-ink"
                                 >
                                   {table.selectedVenue.venue.name}
                                 </button>
                                 {table.selectedVenue.venue.deal && (
-                                  <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                                  <span className="shrink-0 rounded-full bg-matcha-soft border border-matcha-border px-2 py-0.5 text-[10px] font-bold text-matcha-ink">
                                     {table.selectedVenue.venue.deal.badge}
                                   </span>
                                 )}
@@ -1824,7 +2031,7 @@ export function TableMatchView({
                               <div className="text-[11px] text-muted">
                                 {table.selectedVenue.venue.cuisine} ·{" "}
                                 {table.selectedVenue.venue.neighborhood} ·{" "}
-                                {table.selectedVenue.venue.walk_min}m from ICC
+                                {table.selectedVenue.venue.walk_min}m from {cfg.hubShort}
                               </div>
                               <div className="text-[11px] text-ink">
                                 {table.selectedVenue.venue.address}
@@ -1833,8 +2040,8 @@ export function TableMatchView({
                                 <span
                                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                     table.selectedVenue.openAtSlot
-                                      ? "bg-emerald-50 text-emerald-900"
-                                      : "bg-amber-50 text-amber-900"
+                                      ? "bg-matcha-soft text-matcha-ink"
+                                      : "bg-honey-soft text-honey-ink"
                                   }`}
                                 >
                                   {table.selectedVenue.openLabel}
@@ -1843,7 +2050,7 @@ export function TableMatchView({
                                   className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                     table.selectedVenue.dietarySafe
                                       ? "bg-paper border border-line text-ink"
-                                      : "bg-amber-50 text-amber-900"
+                                      : "bg-honey-soft text-honey-ink"
                                   }`}
                                 >
                                   {table.selectedVenue.dietarySafe
@@ -1866,7 +2073,7 @@ export function TableMatchView({
                           {table.venuePicks.length > 1 && (
                             <div className="space-y-1.5">
                               <div className="text-[11px] font-semibold text-muted">
-                                Ranked Sydney Venue Options (switch anytime if full):
+                                Ranked {cfg.name} Venue Options (switch anytime if full):
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                                 {table.venuePicks.map((vp, idx) => {
@@ -1876,13 +2083,14 @@ export function TableMatchView({
                                     <button
                                       key={vp.venue.id}
                                       type="button"
+                                      aria-pressed={isPicked}
                                       onClick={() =>
                                         handleSwitchVenue(table, vp.venue.id)
                                       }
-                                      className={`text-left rounded-lg border px-2.5 py-2 transition ${
+                                      className={`min-h-[44px] sm:min-h-[36px] text-left rounded-lg border px-2.5 py-2 transition ${
                                         isPicked
                                           ? "border-ink bg-ink text-white"
-                                          : "border-line bg-white text-ink hover:border-ink/50"
+                                          : "border-line bg-surface text-ink hover:border-ink/50"
                                       }`}
                                     >
                                       <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
@@ -1894,7 +2102,7 @@ export function TableMatchView({
                                       </div>
                                       <div
                                         className={`text-[10px] truncate ${
-                                          isPicked ? "text-white/80" : "text-muted"
+                                          isPicked ? "text-ink-fg/80" : "text-muted"
                                         }`}
                                       >
                                         {vp.venue.deal?.badge || vp.venue.neighborhood}
@@ -1907,8 +2115,8 @@ export function TableMatchView({
                           )}
                         </div>
                       ) : (
-                        <div className="rounded-xl border border-line bg-white p-4 text-xs text-muted">
-                          No matching Sydney venues loaded in this view.
+                        <div className="rounded-xl border border-line bg-surface p-4 text-xs text-muted">
+                          No matching {cfg.name} venues loaded in this view.
                         </div>
                       )}
                     </div>
@@ -1920,16 +2128,17 @@ export function TableMatchView({
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
+                          aria-pressed={Boolean(table.captainHandle)}
                           onClick={() =>
                             handleToggleCaptain(
                               table,
                               myMember?.profile.handle || effectiveHandle
                             )
                           }
-                          className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                          className={`min-h-[44px] sm:min-h-[36px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                             table.captainHandle
                               ? "border-ink bg-ink text-white"
-                              : "border-line bg-white text-ink hover:border-ink"
+                              : "border-line bg-surface text-ink hover:border-ink"
                           }`}
                         >
                           {table.captainHandle
@@ -1941,7 +2150,7 @@ export function TableMatchView({
                           href={bookingHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl bg-sage px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95"
+                          className="inline-flex items-center min-h-[44px] sm:min-h-[36px] rounded-xl bg-matcha hover:bg-matcha-hover px-3.5 py-2 text-xs font-semibold text-white"
                         >
                           {table.firstTableApplied
                             ? "Book 50% First Table"
@@ -1953,18 +2162,19 @@ export function TableMatchView({
                         {table.bookingStatus !== "booked" ? (
                           <button
                             type="button"
+                            aria-expanded={Boolean(bookingFormOpen[table.matchKey])}
                             onClick={() =>
                               setBookingFormOpen((prev) => ({
                                 ...prev,
                                 [table.matchKey]: !prev[table.matchKey]
                               }))
                             }
-                            className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                            className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
                           >
                             Mark Table Booked
                           </button>
                         ) : (
-                          <span className="rounded-xl bg-emerald-100 border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-950">
+                          <span className="rounded-xl bg-matcha-soft border border-matcha-border px-3 py-2 text-xs font-bold text-matcha-ink">
                             ✓ Booked{table.bookingNote ? `: ${table.bookingNote}` : ""}
                           </span>
                         )}
@@ -1972,18 +2182,18 @@ export function TableMatchView({
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         {!sandboxActive && (() => {
-                          const origin =
-                            typeof window !== "undefined"
-                              ? window.location.origin
-                              : "https://wheresgood.food";
                           const publishedId = publishedMeetupIds[table.matchKey];
+                          const citySuffix =
+                            city && city !== "sydney" ? `&city=${city}` : "";
+                          const relativeInvitePath = publishedId
+                            ? `/?tab=meetups&table=${encodeURIComponent(publishedId)}${citySuffix}`
+                            : `/?tab=match${citySuffix}`;
                           const xInviteUrl = publishedId
                             ? buildMeetupShortUrl({
                                 meetupId: publishedId,
-                                city,
-                                origin
+                                city
                               })
-                            : `${origin}/?tab=match${city && city !== "sydney" ? `&city=${city}` : ""}`;
+                            : `https://wheresgood.food${relativeInvitePath}`;
                           const xDraft = buildTableMatchXPostDraft({
                             timeWindow: table.timeWindow,
                             area: table.consensusArea,
@@ -2003,7 +2213,7 @@ export function TableMatchView({
                                 href={xDraft.intentUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-ink bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-black"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] rounded-xl border border-ink bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-ink-2"
                               >
                                 <svg
                                   aria-hidden="true"
@@ -2022,7 +2232,7 @@ export function TableMatchView({
                                 href={xDraft.blueskyIntentUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 hover:border-sky-500"
+                                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] rounded-xl border border-line-strong bg-subtle px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
                               >
                                 <span>Bluesky</span>
                               </a>
@@ -2032,7 +2242,7 @@ export function TableMatchView({
                         <button
                           type="button"
                           onClick={() => handleDownloadIcs(table)}
-                          className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
                         >
                           {icsKey === table.matchKey
                             ? "Downloaded .ics!"
@@ -2041,7 +2251,7 @@ export function TableMatchView({
                         <button
                           type="button"
                           onClick={() => handleCopySummary(table)}
-                          className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink hover:border-ink"
                         >
                           {copiedKey === table.matchKey
                             ? "Copied!"
@@ -2051,7 +2261,7 @@ export function TableMatchView({
                           <button
                             type="button"
                             onClick={() => handlePublishMeetup(table)}
-                            className="rounded-xl border border-rose-200 bg-rose-soft px-3 py-2 text-xs font-semibold text-rose-950 hover:border-rose-400"
+                            className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-accent/25 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink hover:border-accent"
                           >
                             {publishedKeys[table.matchKey]
                               ? "Published to Meetups!"
@@ -2065,6 +2275,7 @@ export function TableMatchView({
                       <div className="flex flex-col sm:flex-row gap-2 pt-1">
                         <input
                           type="text"
+                          aria-label="Booking confirmation note"
                           value={bookingNotes[table.matchKey] ?? ""}
                           onChange={(e) =>
                             setBookingNotes((prev) => ({
@@ -2073,12 +2284,12 @@ export function TableMatchView({
                             }))
                           }
                           placeholder="Confirmation note (e.g. First Table booked for 7:00 PM under Priya)"
-                          className="flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                          className="flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                         />
                         <button
                           type="button"
                           onClick={() => handleMarkBooked(table)}
-                          className="rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-black"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-2"
                         >
                           Confirm Booking
                         </button>
@@ -2107,14 +2318,16 @@ export function TableMatchView({
                         <div className="flex flex-wrap gap-1">
                           {[
                             "On my way!",
-                            "Meet at ICC Light Rail",
+                            city === "melbourne"
+                              ? `Meet at ${cfg.hubShort}`
+                              : `Meet at ${cfg.hubShort} Light Rail`,
                             "Table booked"
                           ].map((chip) => (
                             <button
                               key={chip}
                               type="button"
                               onClick={() => handleSendChat(table, chip)}
-                              className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[10px] font-semibold text-ink hover:border-ink"
+                              className="min-h-[44px] sm:min-h-[36px] rounded-full border border-line bg-surface px-2.5 py-0.5 text-[10px] font-semibold text-ink hover:border-ink"
                             >
                               {chip}
                             </button>
@@ -2127,7 +2340,7 @@ export function TableMatchView({
                           {table.messages.map((msg) => (
                             <div
                               key={msg.id}
-                              className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px]"
+                              className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px]"
                             >
                               <span className="font-bold text-ink">
                                 {msg.authorName}
@@ -2150,6 +2363,7 @@ export function TableMatchView({
                       >
                         <input
                           type="text"
+                          aria-label="Table check-in chat message"
                           value={chatInputs[table.matchKey] ?? ""}
                           onChange={(e) =>
                             setChatInputs((prev) => ({
@@ -2158,11 +2372,11 @@ export function TableMatchView({
                             }))
                           }
                           placeholder="Drop a quick check-in note for your table..."
-                          className="flex-1 rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink"
+                          className="flex-1 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base sm:text-xs text-ink"
                         />
                         <button
                           type="submit"
-                          className="rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-black"
+                          className="min-h-[44px] sm:min-h-[36px] rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-2"
                         >
                           Send
                         </button>
@@ -2190,14 +2404,25 @@ export function TableMatchView({
           )}
         </div>
 
+        {leaveErrorMsg && (
+          <p
+            role="alert"
+            className="rounded-xl border border-closed-border bg-closed-soft px-3.5 py-2.5 text-xs font-semibold text-closed-ink"
+          >
+            {leaveErrorMsg}
+          </p>
+        )}
+
         {activeProfiles.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line bg-white/60 p-8 text-center text-xs text-muted space-y-2">
+          <div className="rounded-2xl border border-dashed border-line bg-surface/60 p-8 text-center text-xs text-muted space-y-2">
             <p>
-              Zero fake profiles are seeded here. Join a NeurIPS Week Drop above to open the first Sydney table group, or open{" "}
+              Zero fake profiles are seeded here. Join a{" "}
+              {city === "melbourne" ? `${cfg.name} Table Drop` : "NeurIPS Week Drop"}{" "}
+              above to open the first {cfg.name} table group, or open{" "}
               <button
                 type="button"
                 onClick={() => setLabOpen(true)}
-                className="font-bold text-rose-maple underline"
+                className="inline-flex min-h-[44px] sm:min-h-[32px] items-center font-bold text-accent-ink underline"
               >
                 Launch Match Simulator
               </button>{" "}
@@ -2205,7 +2430,7 @@ export function TableMatchView({
             </p>
           </div>
         ) : matchingResult.waitingPool.length === 0 ? (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs font-semibold text-emerald-950">
+          <div className="rounded-2xl border border-matcha-border bg-matcha-soft p-4 text-xs font-semibold text-matcha-ink">
             Everyone in this pool is currently seated at a matched table!
           </div>
         ) : (
@@ -2219,7 +2444,7 @@ export function TableMatchView({
               return (
                 <div
                   key={m.id}
-                  className="rounded-2xl border border-line bg-white p-4 shadow-card space-y-2"
+                  className="rounded-2xl border border-line bg-surface p-4 shadow-card space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -2234,8 +2459,8 @@ export function TableMatchView({
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
                           entry.compatibilityWithViewer.compatible
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                            : "bg-stone-100 border-line text-muted"
+                            ? "bg-matcha-soft border-matcha-border text-matcha-ink"
+                            : "bg-subtle border-line text-muted"
                         }`}
                       >
                         {entry.compatibilityWithViewer.compatible
@@ -2247,7 +2472,7 @@ export function TableMatchView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-semibold text-rose-maple">
+                    <span className="font-mono text-[11px] font-semibold text-accent-ink">
                       {m.timeWindow}
                     </span>
                     {m.conference && (
@@ -2270,11 +2495,11 @@ export function TableMatchView({
                         {c}
                       </span>
                     ))}
-                    <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-semibold">
+                    <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold">
                       {m.groupSize} seats · {m.budgetTier} · {m.dietary}
                     </span>
                     {m.firstTableOptIn && (
-                      <span className="rounded-full bg-emerald-50 text-emerald-900 px-2 py-0.5 text-[11px] font-semibold">
+                      <span className="rounded-full bg-matcha-soft text-matcha-ink px-2 py-0.5 text-[11px] font-semibold">
                         50% First Table OK
                       </span>
                     )}
@@ -2288,7 +2513,7 @@ export function TableMatchView({
                     showAffiliation
                   />
 
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                  <div className="rounded-xl border border-honey-border bg-honey-soft/70 px-3 py-2 text-[11px] text-honey-ink flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="font-bold">Wait status:</span>{" "}
                       {entry.waitReason}
@@ -2297,7 +2522,7 @@ export function TableMatchView({
                       <button
                         type="button"
                         onClick={() => handleRemoveProfile(m.id)}
-                        className="rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-amber-950 hover:border-ink"
+                        className="min-h-[44px] sm:min-h-[36px] rounded-lg border border-honey-border bg-surface px-2 py-0.5 text-[10px] font-semibold text-honey-ink hover:border-ink"
                       >
                         {sandboxActive ? "Remove" : "Leave Pool"}
                       </button>
