@@ -456,7 +456,7 @@
       "rank": 6,
       "tier": "top10",
       "citations": 5,
-      "recent_30d_mentions": 4,
+      "recent_30d_mentions": 5,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Casual & Seafood",
@@ -489,6 +489,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@weeatbrisbane",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/Da2KMiAgYvP/"
         }
       ],
       "sources": [
@@ -1017,7 +1022,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 4,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Casual & Seafood",
@@ -1041,6 +1046,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@fooodiejoy",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DbsG5HCoLYX/"
         }
       ],
       "sources": [
@@ -1727,7 +1737,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 4,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Brunch & Bakeries",
@@ -1751,6 +1761,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@grazewithjake",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/Dd3Tux4hhJO/"
         }
       ],
       "sources": [
@@ -1794,7 +1809,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 4,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Desserts & Pastries",
@@ -1818,6 +1833,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@eatswithclaire",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/Db6u17JzTCN/"
         }
       ],
       "sources": [
@@ -1861,7 +1881,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 4,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Brunch & Bakeries",
@@ -1894,6 +1914,11 @@
           "handle": "@p0stman.pat",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@p0stman.pat/collection/melb-ideas-7120565635372944129"
+        },
+        {
+          "handle": "@fooodiejoy",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/Dd5wzNToPYQ/"
         }
       ],
       "sources": [
@@ -3254,7 +3279,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 3,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Steak & Bistro",
@@ -3268,7 +3293,13 @@
       "transit_label": "13m tram / 36m walk",
       "tips": "Scott Pickett's velvet-draped Parisian bistro in Collingwood. Must-orders: lobster bisque profiteroles, steak au poivre, and twice-baked Gruyère soufflé.",
       "handles": [],
-      "creators": [],
+      "creators": [
+        {
+          "handle": "@bestrestaurantsaustralia",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/Db182nfAIx0/"
+        }
+      ],
       "sources": [
         "instagram",
         "reddit"
@@ -4073,7 +4104,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 2,
-      "recent_30d_mentions": 5,
+      "recent_30d_mentions": 6,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Desserts & Pastries",
@@ -4099,8 +4130,8 @@
       "tiktok_buzz": "High-rotation Reels obsession for whole custard flan topped iced lattes.",
       "instagram_handle": "maisonbake.melbourne",
       "sources": [
-        "tiktok",
-        "instagram"
+        "instagram",
+        "tiktok"
       ],
       "handles": [
         {
@@ -4122,6 +4153,11 @@
           "handle": "@eatswithmarie",
           "platform": "instagram",
           "url": ""
+        },
+        {
+          "handle": "@fooodiejoy",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/Dd5wzNToPYQ/"
         }
       ],
       "match_terms": [
@@ -4273,7 +4309,7 @@
       "rank": null,
       "tier": "multi",
       "citations": 2,
-      "recent_30d_mentions": 3,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Casual & Seafood",
@@ -4299,6 +4335,7 @@
       "tips": "$30 ALL YOU CAN EAT Fried Chicken in Melbourne 🤯🍗‼️ 📍 Flappy Joes (Shop 2/190 Queen St) Unlimited GIANT chicken tenders, drumsticks and wings for 90 minutes 🤩 The chicken was super",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@eat.withlexi).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -4321,6 +4358,11 @@
           "handle": "@eat.withlexi",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@eat.withlexi/video/7605916815037828370"
+        },
+        {
+          "handle": "@yjwhynottravel",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/DZCOvlOP_03/"
         }
       ],
       "match_terms": [
@@ -7587,7 +7629,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 4,
+      "recent_30d_mentions": 5,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Brunch & Bakeries",
@@ -7611,12 +7653,17 @@
           "handle": "@foodie_or_fatty",
           "platform": "tiktok",
           "url": ""
+        },
+        {
+          "handle": "@grazewithjake",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/Dd3Tux4hhJO/"
         }
       ],
       "sources": [
-        "tiktok",
         "instagram",
-        "reddit"
+        "reddit",
+        "tiktok"
       ],
       "match_terms": [
         "Agathé Pâtisserie (Royal Arcade)",
@@ -7914,7 +7961,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Coffee & Cafes",
@@ -7940,6 +7987,7 @@
       "tips": "This might be one of the best brunch spots in Melbourne 👀🙌🏻 From the aesthetic interiors and spacious setting to the flavours, everything was so good. We ordered: 🥚Confit Salmon Be",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@casualmunchers).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -7962,6 +8010,11 @@
           "handle": "@casualmunchers",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@casualmunchers/video/7610744633164827911"
+        },
+        {
+          "handle": "@soaz22.melb",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DcDQwyhgHs1/"
         }
       ],
       "match_terms": [
@@ -7978,7 +8031,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 4,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Casual & Seafood",
@@ -8004,6 +8057,7 @@
       "tips": "hidden taco shop in Melbourne CBD 📍Taqueria Sin Nombre #fyp #fypage #melbournefood #melbournefoodie #tacos",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@pvillya).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -8044,6 +8098,16 @@
           "handle": "@broadsheet_au",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@broadsheet_au/video/7579097701011197195"
+        },
+        {
+          "handle": "@girlaboutmelb",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/DXbHiZLkyVi/"
+        },
+        {
+          "handle": "@weeatbrisbane",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/Da2KMiAgYvP/"
         }
       ],
       "match_terms": [
@@ -9841,7 +9905,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Casual & Seafood",
@@ -9867,6 +9931,7 @@
       "tips": "📍 Macgregor’s Original, Abbotsford okay i can see why this place is gatekept 🤫 🍔 the oklahoma fried onion burger alone is worth the trip. caramelised onions smashed right into the ",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@melbpigout).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -9898,6 +9963,11 @@
           "handle": "@banginsangas",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@banginsangas/video/7604804921510087957"
+        },
+        {
+          "handle": "@zellerhq",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/Dboyv19Eq7r/"
         }
       ],
       "match_terms": [
@@ -10490,7 +10560,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Steak & Bistro",
@@ -10516,6 +10586,7 @@
       "tips": "This was SO good 🤤 📍 @Ophelia #budgetmeals #melbourne #dinnerideas #cheapfood #pastanight",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@indiagarschagen).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -10538,6 +10609,11 @@
           "handle": "@indiagarschagen",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@indiagarschagen/video/7555047569814981889"
+        },
+        {
+          "handle": "@opheliawestgarth",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DaO9VsPj9HO/"
         }
       ],
       "match_terms": [
@@ -11140,7 +11216,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Casual & Seafood",
@@ -11166,6 +11242,7 @@
       "tips": "📍 st burgs, melbourne okokok i get it when foodies are like “this is best ____” blah blah blah, but this raising canes dupe truly IS the best. like HELLO? my jaw dropped after eati",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@wendeatz).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -11188,6 +11265,11 @@
           "handle": "@wendeatz",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@wendeatz/video/7579082901946486034"
+        },
+        {
+          "handle": "@yonaeats",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/DacV7IHR8N4/"
         }
       ],
       "match_terms": [
@@ -11525,7 +11607,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Steak & Bistro",
@@ -11551,6 +11633,7 @@
       "tips": "📍 Via Porta Eatery-Deli, Mont Albert One of those restaurants I can’t believe more people aren’t talking about. 10/10 recommend ✨ #melbournefood #restaurantreview #restaurantrecomm",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@chowdownx).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -11573,6 +11656,11 @@
           "handle": "@chowdownx",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@chowdownx/video/7675339307858627847"
+        },
+        {
+          "handle": "@grazewithjake",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/Dd3Tux4hhJO/"
         }
       ],
       "match_terms": [
@@ -12165,7 +12253,7 @@
       "rank": null,
       "tier": "single",
       "citations": 1,
-      "recent_30d_mentions": 2,
+      "recent_30d_mentions": 3,
       "hot_30d": true,
       "business_status": "OPERATIONAL",
       "category": "Steak & Bistro",
@@ -12191,6 +12279,7 @@
       "tips": "This burger tops my list of the most indulgent burgers I've ever had. This went viral online from a burger shop in Tokyo and now you can get it in Melbourne. Some burgers can be me",
       "tiktok_buzz": "Saved in @p0stman.pat's melb-ideas TikTok collection (@karam.eats).",
       "sources": [
+        "instagram",
         "tiktok"
       ],
       "handles": [
@@ -12222,6 +12311,11 @@
           "handle": "@tungthitsizzlingsteak",
           "platform": "tiktok",
           "url": "https://www.tiktok.com/@tungthitsizzlingsteak/video/7638922660541418760"
+        },
+        {
+          "handle": "@fooodnom",
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/DbagT4rzoEc/"
         }
       ],
       "match_terms": [
