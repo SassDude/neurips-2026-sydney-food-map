@@ -64,6 +64,23 @@ function collectErrors(page: Page) {
   return errors;
 }
 
+test("desktop header keeps the city and theme controls separate", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop breakpoints");
+  await page.goto("/");
+  const header = page.locator("header").first();
+  const city = header.getByTitle("Switch city or vote for the next city edition");
+  const theme = header.getByLabel("Appearance theme");
+  await expect(theme).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  for (const width of [1024, 1280, 1535, 1536, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const a = await city.boundingBox();
+    const b = await theme.boundingBox();
+    if (!a || !b) throw new Error(`Missing header controls at ${width}px`);
+    expect(a.x + a.width <= b.x || a.y + a.height <= b.y, `Overlap at ${width}px`).toBe(true);
+  }
+});
+
 test.describe("Core App Flows & Public API/MCP Health", () => {
   test("Sydney (/) and Melbourne (/melbourne) render cards and switch nav tabs cleanly", async ({
     page

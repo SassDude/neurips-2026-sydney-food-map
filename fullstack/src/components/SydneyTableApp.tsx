@@ -5992,7 +5992,7 @@ export function SydneyTableApp({
     <div className="min-h-screen bg-mist text-ink pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
       {/* Sticky Frosted Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-peach/95 dark:bg-mist/95 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
           <button
             type="button"
             onClick={() => {
@@ -6058,7 +6058,7 @@ export function SydneyTableApp({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex max-w-full flex-wrap items-center gap-1 sm:gap-1.5 shrink-0">
             <ThemeToggle />
             <button
               type="button"
@@ -6164,7 +6164,7 @@ export function SydneyTableApp({
               type="button"
               onClick={() => setAuthOpen(true)}
               aria-label={user ? "Account and saved places" : "Sign in"}
-              className="btn-press rounded-full bg-ink px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular whitespace-nowrap max-w-[118px] sm:max-w-none truncate"
+              className="btn-press rounded-full bg-ink px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ink-2 tabular whitespace-nowrap max-w-[118px] sm:max-w-[180px] truncate"
             >
               {user ? (
                 <>

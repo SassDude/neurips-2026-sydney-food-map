@@ -41,7 +41,7 @@ export function OfficialXLink({
       >
         <XLogoIcon className="w-3 h-3 shrink-0" />
         <span className="min-[430px]:hidden">Follow</span>
-        <span className="hidden min-[430px]:inline xl:hidden 2xl:inline">
+        <span className="hidden min-[430px]:inline xl:hidden">
           {displayLabel}
         </span>
       </a>
