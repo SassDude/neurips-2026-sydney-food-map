@@ -1,7 +1,7 @@
 {
   "title": "NeurIPS 2026 Sydney Food Citation Atlas",
-  "last_synced_utc": "2026-12-07T21:18:30Z",
-  "last_synced_label": "Dec 8, 2026",
+  "last_synced_utc": "2026-12-17T23:39:00Z",
+  "last_synced_label": "Dec 18, 2026",
   "thread_count": 57,
   "seen_tweet_ids": [
     "2123216545069563973",
@@ -13179,6 +13179,81 @@
       "booking_provider": null,
       "booking_note": "Free public harbour reserve with netted swimming enclosure.",
       "google_place_id": "ChIJu_wnv1isEmsRsOnx-Wh9AQ8"
+    },
+    {
+      "id": "fleur-de-mizu",
+      "canonical_name": "Fleur de Mizu",
+      "name": "Fleur de Mizu",
+      "rank": null,
+      "tier": "single",
+      "citations": 1,
+      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "business_status": "OPERATIONAL",
+      "category": "Steak & Bistro",
+      "cuisine": "French-Japanese",
+      "neighborhood": "Northbridge",
+      "address": "Shop 6/128 Sailors Bay Rd, Northbridge NSW 2063",
+      "lat": -33.811124,
+      "lng": 151.211152,
+      "dist_km": 7.2,
+      "walk_min": 104,
+      "transit_label": "25m bus / 15m Uber north of harbour",
+      "tips": "Intimate French-Japanese fine dining restaurant in Northbridge from the team behind Roseville's former Sous le Soleil (25m bus across Harbour Bridge or 15m Uber from ICC Sydney). Featured in @brianluidog's NeurIPS 7-day itinerary (Dec 9 Dinner) for the $99 3-course Formule: Hokkaido scallops with morel cream & rayu, Wagyu MB9+ steak tartare with nori lavosh, sake-marinated duck breast, charred Hiramasa kingfish, kinako eclair, and Kyoto Uji matcha souffle.",
+      "price": "$$$$",
+      "instagram_handle": "fleurdemizu",
+      "handles": [
+        {
+          "handle": "@brianluidog",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "creators": [
+        {
+          "handle": "@brianluidog",
+          "platform": "x",
+          "url": "https://x.com/brianluidog"
+        }
+      ],
+      "sources": [
+        "x"
+      ],
+      "match_terms": [
+        "Fleur de Mizu",
+        "Fleur de Mizu Northbridge"
+      ],
+      "google_rating": 4.8,
+      "google_reviews": 213,
+      "google_reviews_label": "213",
+      "sentiment_score": 96,
+      "sentiment_label": "Overwhelmingly Loved",
+      "pros": [
+        "refined French technique paired with subtle Japanese flavours, sauces, and seasonal produce",
+        "flexible dining formats from $99 3-course Formules to 5- and 6-course degustation menus",
+        "warm, intimate Northbridge dining room with direct OpenTable reservations and bar happy hours"
+      ],
+      "watch_out": "Closed Mondays and Tuesdays (private events on request); Friday-Saturday dinner is served as a 2- or 3-course formule and degustation menus require pre-booking via OpenTable.",
+      "recent_review_summary": "Northbridge French-Japanese fine diner praised for delicate seasonal sauces, Hokkaido scallops, Wagyu tartare, matcha souffle, and warm French hospitality.",
+      "dietary_tags": [
+        "groups_6_plus"
+      ],
+      "city": "sydney",
+      "google_place_id": "ChIJF9A-u92vEmsR9ipLT2e9vss",
+      "booking_mode": "embedded",
+      "booking_provider": "OpenTable",
+      "booking_url": "https://www.opentable.com.au/restref/client/?rid=297929&lang=en-AU",
+      "booking_embed_type": "opentable",
+      "booking_embed_id": "297929",
+      "booking_embed_url": "https://www.opentable.com.au/widget/reservation/canvas?rid=297929&type=standard&theme=standard&lang=en-AU&iframe=true",
+      "opentable_rid": "297929",
+      "urls": {
+        "google_maps": "https://www.google.com/maps/search/?api=1&query=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&query_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss",
+        "google_reviews": "https://www.google.com/maps/search/?api=1&query=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&query_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss",
+        "directions_from_here": "https://www.google.com/maps/dir/?api=1&destination=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&destination_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss&travelmode=walking",
+        "directions_from_icc": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&destination_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss&travelmode=walking",
+        "apple_maps": "https://maps.apple.com/?daddr=-33.811124,151.211152&q=Fleur%20de%20Mizu",
+        "tiktok_search": "https://www.tiktok.com/search?q=Fleur%20de%20Mizu%20Northbridge%20Sydney"
+      }
     },
     {
       "id": "mcivers-ladies-baths",

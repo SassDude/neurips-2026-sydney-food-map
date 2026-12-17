@@ -138,6 +138,22 @@
       "last_checked_utc": "2026-12-07T06:20:00Z",
       "expanded_reply_count": 45,
       "note": "Expanded from Natalie (@slugell)'s Substack 'a local's guide to Sydney' (Nov 25, 2026): 45 Sydney spots ingested (1 tea shop The Tea Cosy, 25 beaches & ocean pools, 15 coastal walks/parks/city sights, and 4 tea/cafe precincts: Glebe, Paddington, Woolloomooloo, Drummoyne)."
+    },
+    "brianluidog-itinerary-2026-12-18": {
+      "id": "brianluidog-itinerary-2026-12-18",
+      "conversation_id": "brianluidog-itinerary-2026-12-18",
+      "handle": "@brianluidog",
+      "url": "https://x.com/brianluidog",
+      "text": "NEURIPS SYDNEY: A SUGGESTED 7-DAY ITINERARY (Dec 9 Dinner installment on brianlui.dog; ends [to be continued...]).",
+      "reason": "external_guide",
+      "external_urls": [
+        "https://brianlui.dog/neuripsdec9dinner.html"
+      ],
+      "status": "expanded",
+      "discovered_utc": "2026-12-17T23:39:00Z",
+      "last_checked_utc": "2026-12-17T23:39:00Z",
+      "expanded_reply_count": 1,
+      "note": "Expanded Dec 9 Dinner approved itinerary spot from brianlui.dog (Fleur de Mizu, Northbridge). Dec 6-8 Lunch picks are tracked in open PR #70, Dec 8 Dinner (Sora Rooftop Bar) in open PR #71, and Dec 9 Coffee/Afternoon (Headlands Coffee + Marrickville Pork Roll credit) in open PR #72. Watch neuripsdec9dinner.html for Next link past [to be continued...]."
     }
   },
   "classified_non_venue_tweets": {

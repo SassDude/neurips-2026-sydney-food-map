@@ -1834,6 +1834,13 @@ export const VENUE_GEO_INDEX: Record<string, CanonicalVenueGeo> = {
     "lat": -33.88682,
     "lng": 151.21398
   },
+  "fleur-de-mizu": {
+    "city": "sydney",
+    "name": "Fleur de Mizu",
+    "neighborhood": "Northbridge",
+    "lat": -33.811124,
+    "lng": 151.211152
+  },
   "soi-38": {
     "city": "melbourne",
     "name": "Soi 38",
