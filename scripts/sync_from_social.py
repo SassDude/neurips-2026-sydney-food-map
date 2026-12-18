@@ -767,10 +767,8 @@ def _decode_xml(raw: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(txt)).strip()
 
 
-def discover_public_social_news(city: str = "all", dry_run: bool = False) -> dict[str, Any]:
-    datasets = load_city_datasets()
-    target_cities = ["sydney", "melbourne"] if city == "all" else [city]
-    feeds_by_city = {
+def public_news_feeds():
+    return {
         "sydney": [
             ("GNews Sydney TikTok/IG", "https://news.google.com/rss/search?q=Sydney+(restaurant+OR+cafe+OR+bakery+OR+matcha+OR+bar+OR+burger)+(TikTok+OR+Instagram+OR+viral)&hl=en-AU&gl=AU&ceid=AU:en"),
             ("GNews Sydney AU Food Guides", "https://news.google.com/rss/search?q=Sydney+(new+restaurant+OR+best+cafe+OR+viral+bakery+OR+best+burger)+site:broadsheet.com.au+OR+site:theurbanlist.com+OR+site:sitchu.com.au+OR+site:concreteplayground.com+OR+site:gourmettraveller.com.au+OR+site:timeout.com&hl=en-AU&gl=AU&ceid=AU:en"),
@@ -788,6 +786,12 @@ def discover_public_social_news(city: str = "all", dry_run: bool = False) -> dic
             ("Secret Melbourne", "https://secretmelbourne.com/feed/"),
         ],
     }
+
+
+def discover_public_social_news(city: str = "all", dry_run: bool = False) -> dict[str, Any]:
+    datasets = load_city_datasets()
+    target_cities = ["sydney", "melbourne"] if city == "all" else [city]
+    feeds_by_city = public_news_feeds()
 
     pending_path = DATA_DIR / "pending_social_review.json"
     pending = json.loads(pending_path.read_text(encoding="utf-8")) if pending_path.exists() else []

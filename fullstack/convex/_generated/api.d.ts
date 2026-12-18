@@ -22,6 +22,8 @@ import type * as offers from "../offers.js";
 import type * as push from "../push.js";
 import type * as pushActions from "../pushActions.js";
 import type * as refreshActions from "../refreshActions.js";
+import type * as reviewLab from "../reviewLab.js";
+import type * as reviewSignals from "../reviewSignals.js";
 import type * as saved from "../saved.js";
 import type * as social from "../social.js";
 import type * as validation from "../validation.js";
@@ -51,6 +53,8 @@ declare const fullApi: ApiFromModules<{
   push: typeof push;
   pushActions: typeof pushActions;
   refreshActions: typeof refreshActions;
+  reviewLab: typeof reviewLab;
+  reviewSignals: typeof reviewSignals;
   saved: typeof saved;
   social: typeof social;
   validation: typeof validation;

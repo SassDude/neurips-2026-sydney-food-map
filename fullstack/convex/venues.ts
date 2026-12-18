@@ -1,3 +1,5 @@
+import { rising } from "./reviewSignals";
+import { VENUE_GEO_INDEX } from "./venueGeoIndex";
 import {
   internalMutation,
   internalQuery,
@@ -352,7 +354,18 @@ export const listTrendingDiscoveries = query({
       .withIndex("by_city_discovered", (q) => q.eq("city", city))
       .order("desc")
       .take(12);
-    return rows.map((r) => ({
+    const now = Date.now();
+    const recent = await ctx.db.query("approvedMentions")
+      .withIndex("by_city_date", q => q.eq("city", city).gt("publishedMs", now - 14 * 86400000).lte("publishedMs", now))
+      .order("desc").take(500);
+    const highlights = rising(recent, now).map(({latest, score, count}) => ({
+      id: "rising:" + latest.venueId, city, source: "editorial" as const,
+      title: VENUE_GEO_INDEX[latest.venueId]?.name ?? latest.venueName ?? latest.venueId,
+      author: latest.author, url: latest.url, matchedVenueId: latest.venueId, score,
+      snippet: `${count} authors this week, up ${score} from the previous week.`,
+      publishedAt: new Date(latest.publishedMs).toISOString(), discoveredAt: latest.publishedMs
+    }));
+    return [...highlights, ...rows.map((r) => ({
       id: r.externalId,
       city: r.city,
       source: r.source,
@@ -364,7 +377,7 @@ export const listTrendingDiscoveries = query({
       matchedVenueId: r.matchedVenueId,
       publishedAt: r.publishedAt,
       discoveredAt: r.discoveredAt
-    }));
+    }))].slice(0, 12);
   }
 });
 

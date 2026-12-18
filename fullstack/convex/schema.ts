@@ -1,9 +1,25 @@
+import { reviewFields } from "./reviewSignals";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
 
 export default defineSchema({
   ...authTables,
+
+  reviewQueue: defineTable({
+    ...reviewFields,
+    city: v.optional(v.string()),
+    venueDraft: v.optional(v.object({ name: v.string(), city: v.string() })),
+    key: v.string(),
+    state: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    moderator: v.optional(v.id("users"))
+  }).index("by_key", ["key"]).index("by_state", ["state"]),
+
+  approvedMentions: defineTable({
+    venueName: v.optional(v.string()),
+    venueId: v.string(), city: v.string(), author: v.string(), url: v.string(),
+    dishes: v.array(v.string()), sponsored: v.boolean(), publishedMs: v.number()
+  }).index("by_venue", ["venueId"]).index("by_city_date", ["city", "publishedMs"]),
 
   // Live venue status, Google ratings, and daily open-status overrides
   venues: defineTable({

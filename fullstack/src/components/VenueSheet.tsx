@@ -1,5 +1,6 @@
 "use client";
 
+import { ApprovedMentions } from "./ApprovedMentions";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
   BookingTimeSlot,
@@ -3698,6 +3699,7 @@ export function VenueSheet({
               )}
             </div>
 
+            {isConvexLive && <ApprovedMentions venueId={venue.id} />}
             {userReviews.length === 0 ? (
               mergedReviews.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-line bg-subtle px-3 py-3 text-xs text-muted">

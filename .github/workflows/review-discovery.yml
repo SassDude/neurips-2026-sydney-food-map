@@ -1,0 +1,39 @@
+name: Discover public review leads
+
+on:
+  schedule:
+    - cron: "37 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-review-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Read public feeds into a fresh queue
+        run: |
+          test ! -e data/review_lab
+          python scripts/review_lab.py --discover all --social-search all --firecrawl 2 --creators data/review_creators.json --export
+          python -c "import json; assert json.load(open('data/review_lab/dashboard.json')), 'No public leads found'"
+      # Never upload the whole lab directory or accept private imports in this job.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-review-leads
+          retention-days: 2
+          if-no-files-found: error
+          path: |
+            data/review_lab/dashboard.json
+            data/review_lab/creators.json
