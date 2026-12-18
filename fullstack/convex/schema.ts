@@ -1,4 +1,4 @@
-import { reviewFields } from "./reviewSignals";
+import { reviewFields, proof, reviewState } from "./reviewSignals";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
@@ -11,7 +11,13 @@ export default defineSchema({
     city: v.optional(v.string()),
     venueDraft: v.optional(v.object({ name: v.string(), city: v.string() })),
     key: v.string(),
-    state: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    state: reviewState,
+    parentUrl: v.optional(v.string()), section: v.optional(v.string()),
+    score: v.optional(v.number()), reasons: v.optional(v.array(v.string())),
+    evidence: v.optional(v.array(proof)), category: v.optional(v.string()),
+    reviewedAt: v.optional(v.number()), aiLabel: v.optional(v.string()),
+    mentionId: v.optional(v.id("approvedMentions")),
+    createdVenue: v.optional(v.id("communityVenues")),
     automatic: v.optional(v.string()),
     priority: v.optional(v.number()),
     moderator: v.optional(v.id("users"))
@@ -22,7 +28,7 @@ export default defineSchema({
     venueName: v.optional(v.string()),
     venueId: v.string(), city: v.string(), author: v.string(), url: v.string(),
     dishes: v.array(v.string()), sponsored: v.boolean(), publishedMs: v.number()
-  }).index("by_venue", ["venueId"]).index("by_city_date", ["city", "publishedMs"]),
+  }).index("by_url", ["url"]).index("by_venue", ["venueId"]).index("by_city_date", ["city", "publishedMs"]),
 
   // Live venue status, Google ratings, and daily open-status overrides
   venues: defineTable({

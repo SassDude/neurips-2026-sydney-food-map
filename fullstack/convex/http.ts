@@ -36,6 +36,12 @@ http.route({
     const body = await request.arrayBuffer();
     if (body.byteLength > 768 * 1024) return jsonHttpResponse({ error: "Batch too large" }, 413);
     const args = JSON.parse(new TextDecoder().decode(body));
+    if (args.backlog === true) {
+      const result = await ctx.runQuery(internal.reviewLab.backlog, {
+        cursor: args.cursor ?? null, approved: args.approved === true
+      });
+      return jsonHttpResponse(result, 200);
+    }
     return jsonHttpResponse(await ctx.runMutation(internal.reviewLab.importDiscovery, args), 200);
   })
 });

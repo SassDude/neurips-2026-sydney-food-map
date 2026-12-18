@@ -8,7 +8,8 @@ import { isConvexConfigured } from "@/components/ConvexClientProvider";
 import { dishList, readQueue } from "./queue";
 
 type Props = { venues: { id: string; city: string; label: string }[] };
-type Entry = NonNullable<FunctionReturnType<typeof api.reviewLab.pending>>[number];
+type Entry = NonNullable<FunctionReturnType<typeof api.reviewLab.history>>["page"][number];
+const states = ["pending", "approved", "archived", "rejected"] as const;
 const field = "mt-1 block min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-base text-ink";
 
 export function ReviewQueue(props: Props) {
@@ -18,9 +19,17 @@ export function ReviewQueue(props: Props) {
 }
 
 function ConnectedQueue({ venues }: Props) {
-  const rows = useQuery(api.reviewLab.pending, {});
-  const sydney = useQuery(api.venues.listCommunityVenues, rows?.length ? { city: "sydney" } : "skip");
-  const melbourne = useQuery(api.venues.listCommunityVenues, rows?.length ? { city: "melbourne" } : "skip");
+  const [state, setState] = useState<typeof states[number]>("pending");
+  const [cursors, setCursors] = useState<string[]>([]);
+  const [filter, setFilter] = useState("");
+  const history = useQuery(api.reviewLab.history, { state, cursor: cursors.at(-1) ?? null });
+  const search = filter.trim().toLowerCase();
+  const rows = history?.page.filter(row => !search || [
+    row.author, row.url, row.note, row.city, row.category, row.automatic,
+    ...row.venueHints, ...row.candidates, ...(row.reasons ?? [])
+  ].join(" ").toLowerCase().includes(search));
+  const sydney = useQuery(api.venues.listCommunityVenues, state === "pending" && rows?.length ? { city: "sydney" } : "skip");
+  const melbourne = useQuery(api.venues.listCommunityVenues, state === "pending" && rows?.length ? { city: "melbourne" } : "skip");
   const community = [sydney, melbourne].flatMap((list, index) => (list ?? []).map(venue => {
     const city = index ? "melbourne" : "sydney";
     return { id: venue.id, city, label: [venue.name, venue.neighborhood, city].join(" / ") };
@@ -29,8 +38,8 @@ function ConnectedQueue({ venues }: Props) {
   const [selected, setSelected] = useState<Entry["_id"]>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  if (rows === undefined) return <p role="status">Loading reviews…</p>;
-  if (rows === null) return <p>Sign in on the <a className="underline" href="/">atlas</a> with a moderator account.</p>;
+  if (history === undefined) return <p role="status">Loading reviews…</p>;
+  if (!history || !rows) return <p>Sign in on the <a className="underline" href="/">atlas</a> with a moderator account.</p>;
 
   async function upload(file: File) {
     if (busy) return;
@@ -69,14 +78,35 @@ function ConnectedQueue({ venues }: Props) {
       <p className="text-ink-2">Selecting a file uploads the evidence to Convex for moderator review. Remove private notes first.</p>
       <p role="status">{status}</p>
     </section>
-    {!active ? <p>No reviews waiting.</p> :
+    <nav aria-label="Review status" className="flex flex-wrap gap-1 border-b border-line pb-2">
+      {states.map(value => <button key={value} type="button" aria-pressed={state === value}
+        className="min-h-11 rounded-lg px-3 text-sm font-semibold capitalize aria-pressed:bg-ink aria-pressed:text-ink-fg"
+        onClick={() => { setState(value); setSelected(undefined); setCursors([]); setFilter(""); }}>
+        {value}
+      </button>)}
+    </nav>
+    <div className="flex flex-wrap items-end justify-between gap-2 text-sm">
+      <label className="min-w-0 flex-auto">Filter this page
+        <input type="search" className={field} value={filter} placeholder="Venue, creator, category or reason"
+          onChange={event => setFilter(event.target.value)} />
+      </label>
+      <div className="flex items-center gap-3">
+        <button type="button" className="min-h-11 underline disabled:opacity-40" disabled={!cursors.length}
+          onClick={() => setCursors(cursors.slice(0, -1))}>Previous</button>
+        <span>Page {cursors.length + 1}</span>
+        <button type="button" className="min-h-11 underline disabled:opacity-40" disabled={history.isDone}
+          onClick={() => setCursors([...cursors, history.continueCursor])}>Next</button>
+      </div>
+    </div>
+    {!active ? <p>{search ? "No matches on this page." : "No reviews on this page."}</p> :
       <div className="grid items-start gap-4 md:grid-cols-[17rem_minmax(0,1fr)]">
-        <nav aria-label="Pending reviews" className="max-h-48 overflow-y-auto rounded-xl border border-line md:max-h-[70dvh]">
+        <nav aria-label={state + " reviews"} className="max-h-48 overflow-y-auto rounded-xl border border-line md:max-h-[70dvh]">
           {rows.map(row => (
             <button key={row._id} type="button" aria-current={active._id === row._id}
               onClick={() => setSelected(row._id)}
               className="block w-full border-b border-line p-3 text-left text-sm last:border-0 aria-current:bg-accent-soft aria-current:text-accent-ink">
               <strong className="block truncate">{row.author || new URL(row.url).hostname}</strong>
+              <span className="block text-xs">{[row.category, row.score != null && "Score " + row.score].filter(Boolean).join(" · ")}</span>
               <span className="line-clamp-2 [overflow-wrap:anywhere]">{row.note || row.content || row.url}</span>
             </button>
           ))}
@@ -84,6 +114,68 @@ function ConnectedQueue({ venues }: Props) {
         <Decision key={active._id} entry={active} venues={[...venues, ...community]} />
       </div>}
   </>;
+}
+
+function Assessment({ entry }: { entry: Entry }) {
+  const automatic = entry.automatic && !entry.moderator && entry.state !== "pending";
+  return <section className="space-y-2 border-b border-line pb-4" aria-label="Decision details">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="font-display text-xl font-bold capitalize">{entry.state}</h2>
+      {entry.score != null && <strong className="rounded-md bg-subtle px-2 py-1">Score {entry.score}</strong>}
+    </div>
+    <p className="text-ink-2">{[
+      automatic && "Automatic decision", entry.moderator && "Moderator decision",
+      entry.category, entry.city, entry.reviewedAt && new Date(entry.reviewedAt).toLocaleString("en-AU")
+    ].filter(Boolean).join(" · ")}</p>
+    {entry.aiLabel && <p>Model suggestion · {entry.aiLabel}</p>}
+    {entry.category === "closure-check" && <p className="rounded-lg bg-honey-soft p-3 text-honey-ink">
+      Check whether this branch has closed before relying on this review.
+    </p>}
+    {entry.parentUrl && URL.canParse(entry.parentUrl) && new URL(entry.parentUrl).protocol === "https:" &&
+      <a href={entry.parentUrl} className="block underline" target="_blank" rel="noopener noreferrer">Open full article</a>}
+    {entry.reasons?.length ? <ul className="list-disc space-y-1 pl-5">
+      {entry.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
+    </ul> : automatic && <p>{entry.automatic}</p>}
+    {entry.evidence?.map(({ kind, url, quote, asOf }, index) => {
+      const source = URL.canParse(url) ? new URL(url) : null;
+      return <figure key={index} className="rounded-lg bg-subtle p-3">
+        <figcaption className="font-semibold">
+          {source?.protocol === "https:" && !source.username && !source.password
+            ? <a className="underline" href={url} target="_blank" rel="noopener noreferrer">{kind} · {source.hostname} ↗</a>
+            : kind}
+        </figcaption>
+        <blockquote>{quote}</blockquote>
+        {asOf && <p className="text-xs text-ink-2">As of {asOf}</p>}
+      </figure>;
+    })}
+  </section>;
+}
+
+function Reopen({ entry }: { entry: Entry }) {
+  const reopen = useMutation(api.reviewLab.reopen);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (entry.moderator || !entry.automatic || entry.state === "rejected") return null;
+
+  async function restore() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await reopen({ id: entry._id });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="space-y-3 border-t border-line pt-3">
+    {entry.state === "approved" && <p>Reopening removes this mention from published reviews.</p>}
+    {entry.createdVenue && <p>The restaurant will also return to pending if it has no other approved mentions.</p>}
+    <button type="button" disabled={busy} className="min-h-11 rounded-lg bg-ink px-4 font-bold text-ink-fg disabled:opacity-50"
+      onClick={() => void restore()}>Return to pending</button>
+    {failed && <p role="alert">Could not reopen this review. Check your access and refresh the queue.</p>}
+  </div>;
 }
 
 function Decision({ entry, venues }: Props & { entry: Entry }) {
@@ -134,6 +226,7 @@ function Decision({ entry, venues }: Props & { entry: Entry }) {
   }
 
   return <article className="min-w-0 space-y-4 rounded-xl border border-line bg-paper p-4 text-sm [overflow-wrap:anywhere] sm:p-6">
+    <Assessment entry={entry} />
     <a className="font-bold text-accent-ink underline" href={entry.url} target="_blank" rel="noopener noreferrer">
       Open original on {new URL(entry.url).hostname} ↗
     </a>
@@ -142,6 +235,11 @@ function Decision({ entry, venues }: Props & { entry: Entry }) {
     {entry.note && <p className="font-semibold">{entry.note}</p>}
     {entry.content && <blockquote className="max-h-64 overflow-y-auto whitespace-pre-wrap border-l-2 border-line-strong pl-3 text-ink-2">{entry.content}</blockquote>}
     {!!entry.venueHints.length && <p>Possible venues · {entry.venueHints.join(" · ")}</p>}
+    {entry.state !== "pending" ? <>
+      {entry.author && <p>Source · {entry.author}</p>}
+      {!!entry.recommendedDishes?.length && <p>Suggested dishes · {entry.recommendedDishes.join(" · ")}</p>}
+      <Reopen entry={entry} />
+    </> : <>
     <label className="block">Creator or publisher (required)
       <input value={author} maxLength={160} onChange={e => setAuthor(e.target.value)} className={field} />
     </label>
@@ -195,5 +293,6 @@ function Decision({ entry, venues }: Props & { entry: Entry }) {
       <button disabled={busy} onClick={() => void save(true)} className="min-h-11 px-2 font-semibold underline">Reject</button>
     </div>
     {error && <p role="alert">Decision failed. Check the details and your access, then try again.</p>}
+    </>}
   </article>;
 }

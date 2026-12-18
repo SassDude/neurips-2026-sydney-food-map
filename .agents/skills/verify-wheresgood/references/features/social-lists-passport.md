@@ -12,7 +12,7 @@ Covers community dining interactions, personal tracking, and link ingestion.
 - **`SLP-06` Meetups, `/t/[id]` & Table Match (`MeetupsView.tsx`, `TableMatchView.tsx`, `/t/[id]`):** Calendar-aware (`Free` / `Conflict`) meetup RSVPs, auto-RSVP gate, waitlist alerts, `/t/[id]` short invite links + OG cards, X/Bluesky sharing, and researcher `Join This Drop` table matching.
 - **`SLP-07` Share Target & Social Import (`/share`, `ShareReceiverClient.tsx`, `/api/parse-social`, `/api/import-list`, `list-import.ts`):** Preview-first social/Maps URL matching and Meta 2026 Instagram `label_values` JSON (`saved_posts.json`/`saved_collections.json`) + mojibake normalization with explicit user save confirmation.
 
-- **Review moderation** at `/admin/reviews` imports public leads, verifies new branch drafts and publishes attributed recommendations to the Reviews tab. Check signed-out access with `npx playwright test review-moderation`. Exercise imports and approvals only on isolated test accounts and databases. Run `npm test -- reviewLab reviewSignals src/app/admin/reviews` for decision and ranking coverage.
+- **Review moderation** at `/admin/reviews` shows scored evidence and decision history, reopens automated decisions, verifies new branch drafts and publishes attributed recommendations to the Reviews tab. Check signed-out access with `npx playwright test review-moderation`. Exercise imports and approvals only on isolated test accounts and databases. Run `npm test -- reviewLab reviewSignals src/app/admin/reviews` for decision and ranking coverage.
 
 ## How to get to it (user POV)
 

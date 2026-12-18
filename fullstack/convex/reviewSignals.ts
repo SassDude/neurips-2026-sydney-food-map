@@ -76,3 +76,9 @@ export function rising(rows: Mention[], now: number) {
     latest, count: recent.size, score: recent.size - prior.size
   })).filter(g => g.count >= 2 && g.score > 0).sort((a,b) => b.score - a.score).slice(0, 4);
 }
+
+
+export const reviewState = v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected"), v.literal("archived"));
+export const proof = v.object({
+  kind: v.string(), url: v.string(), quote: v.string(), asOf: v.optional(v.string())
+});

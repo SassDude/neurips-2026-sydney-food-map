@@ -17,12 +17,15 @@ HEADERS = {"User-Agent": "WheresGood/1.0 (https://wheresgood.food)", "Accept": "
 
 
 def normalize(entry):
-    extraction = entry.get("extraction", {})
+    extraction = entry.get("extraction") or entry
     row = {key: entry.get(key, "") for key in ("url", "city", "author", "note", "content", "publishedAt")}
     row["disclosure_signal"] = bool(entry.get("disclosure_signal") or extraction.get("disclosureSignal"))
     row["candidates"] = entry.get("candidates", [])
     for key in ("venueHints", "dishes", "recommendedDishes"):
         row[key] = extraction.get(key, [])
+    for key in ("section", "parentUrl", "aiLabel", "evidence"):
+        if entry.get(key):
+            row[key] = entry[key]
     return row
 
 
@@ -36,7 +39,7 @@ def names_to_check(rows):
         except (TypeError, ValueError):
             continue
         name = row["venueHints"][0]
-        if (row["city"] in BBOX and 0 <= age.days < 90 and
+        if (row["city"] in BBOX and 0 <= age.days and
                 re.fullmatch(r"[\w &'’.-]{6,70}", name) and name in row["note"]):
             by_city[row["city"]].add(name)
     return by_city
@@ -133,9 +136,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def send(rows, preview):
+def post(body):
     token = os.environ["REVIEW_DISCOVERY_TOKEN"]
-    payload = json.dumps(dict(rows=rows, preview=preview), ensure_ascii=False).encode()
+    payload = json.dumps(body, ensure_ascii=False).encode()
     request = urllib.request.Request(ENDPOINT, data=payload, headers={
         "Authorization": "Bearer " + token, "Content-Type": "application/json"})
     for attempt in range(3):
@@ -146,6 +149,10 @@ def send(rows, preview):
             if attempt == 2 or (isinstance(exc, HTTPError) and exc.code < 500 and exc.code != 429):
                 raise
             time.sleep(2 ** attempt)
+
+
+def send(rows, preview, recheck=False):
+    return post(dict(rows=rows, preview=preview, recheck=recheck))
 
 
 def main():

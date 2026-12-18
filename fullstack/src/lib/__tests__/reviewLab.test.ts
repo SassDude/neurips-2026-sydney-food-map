@@ -3,6 +3,7 @@ import { decide, ingest, pending } from "../../../convex/reviewLab";
 
 vi.mock("../../../convex/authHelpers", () => ({ getActiveAuthUserId: async () => "moderator" }));
 vi.mock("../../../convex/_generated/server", () => ({
+  internalQuery: (spec: {handler: unknown}) => spec.handler,
   internalMutation: (spec: {handler: unknown}) => spec.handler,
   query: (spec: {handler: unknown}) => spec.handler,
   mutation: (spec: {handler: unknown}) => spec.handler
@@ -92,10 +93,20 @@ it("reuses a nearby community record when the same restaurant is reviewed again"
 
 import { importDiscovery } from "../../../convex/reviewLab";
 
+function evidenceFor(branch: string) {
+  const quote = branch + " 10 Sample Street now open";
+  return [
+    {kind:"official", url:"https://example.com/visit", quote},
+    {kind:"address", url:"https://example.com/visit", quote},
+    {kind:"operating", url:"https://example.com/visit", quote, asOf:new Date().toISOString()},
+    {kind:"independent", url:"https://broadsheet.com.au/story", quote:"Dining at " + branch}
+  ];
+}
+
 const known = {
   city: "melbourne", author: "@girlaboutmelb", url: "https://www.youtube.com/watch?v=KLuge6xhfxU",
   note: "Sangaweech on Lygon Street in Carlton", content: "", publishedAt: new Date().toISOString(),
-  candidates: ["melbourne:sangaweech"], dishes: [], venueHints: [], disclosure_signal: false
+  evidence:evidenceFor("Sangaweech in Carlton"), candidates: ["melbourne:sangaweech"], dishes: [], venueHints: [], disclosure_signal: false
 };
 
 function runDiscovery(rows: object[], preview = false, prior?: object) {
@@ -120,7 +131,7 @@ it("previews without writes, then automatically approves specific catalog branch
 
 it("keeps promotional, ambiguous, stale and weak matches pending", async () => {
   const changes = [{disclosure_signal:true}, {note:"Sangaweech owners in Carlton"},
-    {note:"Sangaweech is closing in Carlton"}, {publishedAt:""}, {publishedAt:"2005-02-01"},
+    {note:"Sangaweech is closing in Carlton"}, {publishedAt:""}, {publishedAt:"2005-02-01",evidence:known.evidence.slice(0,2)},
     {note:"Sangaweech in Melbourne"}, {author:""}, {candidates:["melbourne:sangaweech","other"]}];
   const run = runDiscovery(changes.map(change => ({...known,...change})));
   expect(await run.result).toMatchObject({approved:0, added:changes.length});
@@ -136,10 +147,42 @@ it("respects prior moderator decisions", async () => {
 });
 
 it("requires an independent branch record for new venues", async () => {
-  const row = {...known, city:"sydney", candidates:[], venueHints:["Example Noodles"], note:"Example Noodles in Manly"};
+  const row = {...known, evidence:evidenceFor("Example Noodles in Manly"), city:"sydney", candidates:[], venueHints:["Example Noodles"], note:"Example Noodles in Manly"};
   const place = {name:"Example Noodles", neighborhood:"Manly", address:"10 Sample Street",
     lat:-33.798, lng:151.285, cuisine:"noodles", osm:"node/123"};
   const run = runDiscovery([row, {...row,place:{...place,lat:0}}, {...row,place}]);
   expect(await run.result).toMatchObject({approved:1,created:1});
   expect(run.db.insert).toHaveBeenCalledWith("communityVenues",expect.objectContaining({status:"approved",name:place.name}));
+});
+
+it("keeps old reviews eligible only with recent corroboration", async () => {
+  const old = {...known, publishedAt:"2019-01-01"};
+  const result = await runDiscovery([old, {...old, evidence:[]}, {...known, evidence:[]}]).result;
+  expect(result).toMatchObject({approved:1,reviewed:3});
+});
+
+it("archives clearly irrelevant coverage but never on model advice alone", async () => {
+  const run = runDiscovery([{...known, candidates:[], note:"Christmas tree in Melbourne"},
+    {...known, evidence:[], aiLabel:"unrelated"}]);
+  expect(await run.result).toMatchObject({archived:1,approved:0});
+});
+
+it("supports independent section keys for guide venues", async () => {
+  const row = {...known, parentUrl:"https://news.google.com/story", evidence:[]};
+  const run = runDiscovery(["0123456789abcdef","123456789abcdef0"].map(section=>({...row,section})));
+  await run.result;
+  const keys = run.db.insert.mock.calls.map(args => args[1].key);
+  expect(new Set(keys).size).toBe(2);
+});
+
+it("protects manual decisions and withdraws the linked automatic mention", async () => {
+  vi.stubEnv("REVIEW_MODERATOR_IDS","moderator");
+  const {reopen} = await import("../../../convex/reviewLab");
+  const row = {...known, state:"approved", automatic:"evidence-v2", mentionId:"mention"};
+  const db = {get:async(id:string)=>id==="mention"?{_id:id,url:known.url}:row,delete:vi.fn(),patch:vi.fn()};
+  const call = reopen as unknown as MockHandler;
+  await call({db},{id:"entry"});
+  expect(db.delete).toHaveBeenCalledWith("mention");
+  expect(db.patch).toHaveBeenCalledWith("entry",expect.objectContaining({state:"pending",moderator:"moderator"}));
+  await expect(call({db:{...db,get:async()=>({...row,moderator:"moderator"})}},{id:"entry"})).rejects.toThrow();
 });
