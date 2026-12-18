@@ -50,7 +50,7 @@ def lookup(city, names):
     query = f"[out:json][timeout:20];({selectors});out center 101;"
     url = "https://overpass-api.de/api/interpreter?" + urllib.parse.urlencode({"data": query})
     req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=30) as response:
+    with urllib.request.urlopen(req, timeout=12) as response:
         result = json.loads(response.read(2_000_000))
     items = result["elements"]
     if result.get("remark") or len(items) > 100:
@@ -73,17 +73,59 @@ def evidence(item):
                 osm=f'{item["type"]}/{item["id"]}')
 
 
+def photon(city, name):
+    """Require an exact named Australian food POI, then check its current OSM tags."""
+    south, west, north, east = BBOX[city].split(",")
+    params = urllib.parse.urlencode({"q": name, "limit": 10, "bbox": ",".join([west, south, east, north])})
+    req = urllib.request.Request("https://photon.komoot.io/api/?" + params, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=8) as response:
+        results = json.load(response)["features"]
+    matches = [f for f in results if f["properties"].get("name") == name and
+               f["properties"].get("countrycode") == "AU" and f["properties"].get("osm_key") == "amenity"
+               and f["properties"].get("osm_value") in {"cafe", "restaurant", "fast_food"}]
+    if len(matches) != 1 or len(results) >= 10:
+        return None
+    feature = matches[0]
+    props = feature["properties"]
+    kind = {"N": "node", "W": "way", "R": "relation"}[props["osm_type"]]
+    identifier = int(props["osm_id"])
+    req = urllib.request.Request(f"https://api.openstreetmap.org/api/0.6/{kind}/{identifier}.json", headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=8) as response:
+        current = json.load(response)["elements"][0]
+    tags = current["tags"]
+    if (tags.get("name") != name or tags.get("amenity") != props["osm_value"] or
+            current["id"] != identifier or current["type"] != kind):
+        return None
+    if kind != "node":
+        lng, lat = feature["geometry"]["coordinates"]
+        current["center"] = {"lat": lat, "lon": lng}
+    return current
+
+
 def enrich(rows):
     for city, names in names_to_check(rows).items():
         try:
             matches = lookup(city, names)
-            for row in rows:
-                if row["city"] == city and len(row["venueHints"]) == 1:
-                    item = matches.get(row["venueHints"][0])
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            print("Overpass unavailable for", city, type(exc).__name__, "checking Photon")
+            matches = {}
+            for name in sorted(names)[:5]:
+                try:
+                    time.sleep(1.1)
+                    item = photon(city, name)
+                    if item:
+                        matches[name] = item
+                except (ValueError, KeyError, IndexError, TypeError, OSError) as error:
+                    print("Map fallback stopped for", city, type(error).__name__)
+                    break
+        for row in rows:
+            if row["city"] == city and len(row["venueHints"]) == 1:
+                item = matches.get(row["venueHints"][0])
+                try:
                     if item and (place := evidence(item)):
                         row["place"] = place
-        except (ValueError, KeyError, TypeError, OSError) as exc:
-            print("Map verification unavailable for", city, type(exc).__name__, getattr(exc, "code", ""))
+                except (KeyError, TypeError):
+                    continue
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

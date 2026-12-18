@@ -1,4 +1,4 @@
-﻿import json
+import json
 from datetime import datetime, timezone
 from io import BytesIO
 from unittest import TestCase
@@ -13,7 +13,7 @@ class ImportTest(TestCase):
             extraction={"venueHints": ["Ocean Kitchen"]}))
 
     def test_outage_preserves_draft(self):
-        with patch.object(job, "lookup", side_effect=TimeoutError):
+        with patch.object(job, "lookup", side_effect=TimeoutError), patch.object(job, "photon", side_effect=TimeoutError), patch.object(job.time, "sleep"):
             job.enrich([self.row])
         self.assertNotIn("place", self.row)
 
@@ -36,3 +36,12 @@ class ImportTest(TestCase):
     def test_skip_sponsored_and_undated(self):
         self.assertFalse(job.names_to_check([dict(self.row, disclosure_signal=True),
                                              dict(self.row, publishedAt="")]))
+
+    def test_fallback_rechecks_current_osm_name(self):
+        feature = {"properties": {"osm_key": "amenity", "osm_value": "cafe", "name": "Ocean Kitchen",
+                                 "countrycode": "AU", "osm_type": "N", "osm_id": 13}}
+        current = {"id": 13, "type": "node", "tags": {"name": "New tenant", "amenity": "cafe"}}
+        bodies = [BytesIO(json.dumps(doc).encode()) for doc in
+                  [{"features": [feature]}, {"elements": [current]}]]
+        with patch.object(job.urllib.request, "urlopen", side_effect=bodies):
+            self.assertIsNone(job.photon("sydney", "Ocean Kitchen"))
