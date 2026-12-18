@@ -5652,9 +5652,12 @@
         ]
       },
       "hours_verified": true,
-      "booking_mode": "external",
-      "booking_provider": "Porkfat",
-      "booking_url": "https://www.porkfat.com.au/",
+      "booking_mode": "embedded",
+      "booking_provider": "NowBookIt",
+      "booking_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&colors=hex%2C15133c&theme=light&venueid=7331",
+      "booking_embed_type": "nowbookit",
+      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&colors=hex%2C15133c&theme=light&venueid=7331",
+      "booking_note": "Set menu required for five or more adults. Seating is limited to 90 minutes.",
       "editorial_refs": [
         {
           "outlet": "SMH Good Food Guide",
