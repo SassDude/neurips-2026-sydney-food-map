@@ -106,7 +106,7 @@ export const decide = mutation({
         city = community.city;
         venueName = community.name;
       } else {
-        if (!Object.hasOwn(VENUE_GEO_INDEX, venueId)) throw new Error("Select a known venue");
+        if (!Object.prototype.hasOwnProperty.call(VENUE_GEO_INDEX, venueId)) throw new Error("Select a known venue");
         city = VENUE_GEO_INDEX[venueId].city;
       }
       const author = (args.author ?? row.author).trim();
