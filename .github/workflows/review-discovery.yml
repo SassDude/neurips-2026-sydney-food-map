@@ -37,3 +37,8 @@ jobs:
           path: |
             data/review_lab/dashboard.json
             data/review_lab/creators.json
+      - name: Import public leads and approve corroborated branches
+        if: github.ref == 'refs/heads/main' && vars.REVIEW_IMPORT_ENABLED == '1'
+        env:
+          REVIEW_DISCOVERY_TOKEN: ${{ secrets.REVIEW_DISCOVERY_TOKEN }}
+        run: python scripts/import_reviews.py data/review_lab/dashboard.json --apply

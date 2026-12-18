@@ -26,6 +26,21 @@ function jsonHttpResponse(body: unknown, status: number): Response {
 }
 
 http.route({
+  path: "/internal/review-discovery",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const token = process.env.REVIEW_DISCOVERY_TOKEN ?? "";
+    if (token.length < 32 || !constantTimeStringEqual(
+      request.headers.get("authorization") ?? "", "Bearer " + token
+    )) return jsonHttpResponse({ error: "Unauthorized" }, 401);
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 768 * 1024) return jsonHttpResponse({ error: "Batch too large" }, 413);
+    const args = JSON.parse(new TextDecoder().decode(body));
+    return jsonHttpResponse(await ctx.runMutation(internal.reviewLab.importDiscovery, args), 200);
+  })
+});
+
+http.route({
   path: "/internal/x-bot",
   method: "POST",
   handler: httpAction(async (ctx, request) => {

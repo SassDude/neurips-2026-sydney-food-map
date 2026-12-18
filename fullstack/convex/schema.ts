@@ -12,8 +12,11 @@ export default defineSchema({
     venueDraft: v.optional(v.object({ name: v.string(), city: v.string() })),
     key: v.string(),
     state: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    automatic: v.optional(v.string()),
+    priority: v.optional(v.number()),
     moderator: v.optional(v.id("users"))
-  }).index("by_key", ["key"]).index("by_state", ["state"]),
+  }).index("by_key", ["key"]).index("by_state", ["state"])
+    .index("by_state_priority", ["state", "priority"]),
 
   approvedMentions: defineTable({
     venueName: v.optional(v.string()),
@@ -857,7 +860,7 @@ export default defineSchema({
         v.literal("rejected")
       )
     ),
-    submittedByUserId: v.id("users"),
+    submittedByUserId: v.optional(v.id("users")),
     submittedByName: v.string(),
     createdAt: v.number()
   })

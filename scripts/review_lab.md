@@ -26,8 +26,17 @@ The daily GitHub workflow uses fresh public RSS and YouTube feeds and retains a 
 
 Rules extract a limited multilingual food vocabulary, recommendation cues, possible venues and disclosure signals. The optional local model uses Ollama with qwen2.5:0.5b on loopback for new inputs. It falls back to rules on failure. Text mentions are suggestions. For offline speech recognition on authorized files see [local transcription](review_transcribe.md).
 
-The local dashboard export includes the entire queue, including personal imports. Inspect and remove sensitive content before upload. Matches sort ahead of potential new venues. Uploading to /admin/reviews stores the supplied evidence in Convex. The daily artifact requires manual import. Existing source keys are skipped, including rejected entries.
+The local dashboard export includes the entire queue, including personal imports. Inspect and remove sensitive content before upload. Matches sort ahead of potential new venues. Uploading to /admin/reviews stores the supplied evidence in Convex. The production workflow imports its fresh public artifact automatically. Local exports remain manual. Existing source keys are skipped, including rejected entries.
 
 Deploy the Convex schema and functions before the application. Set REVIEW_MODERATOR_IDS in Convex to comma-separated authenticated user IDs. Access defaults to nobody. Sign in on the atlas, open /admin/reviews and select the JSON file. Verify the creator, restaurant branch, disclosures and dishes against the source. Each source can be assigned to one venue. When no match exists the first extracted name becomes a private draft on import. Verify the address, suburb, coordinates, cuisine and price before approval. Approval creates or reuses a community venue and publishes the source in one transaction. Matching checks the catalog and latest 100 approved community venues in the city. A rejection stays private.
 
 The Reviews tab displays approved links and dishes. It counts unique normalized author names across the last 100 approvals per venue and shows the latest ten links. The trends feed compares unique authors over two consecutive seven-day periods with up to 500 dated mentions per city. At least two current authors and a positive change are required. Disclosure flags exclude a source from both rankings. Name matching cannot establish creator independence.
+
+
+## Daily import controls
+
+The main-branch job sends batches of ten to the Convex HTTP action. Configure the same random REVIEW_DISCOVERY_TOKEN in GitHub Actions secrets and Convex. Set the repository variable REVIEW_IMPORT_ENABLED to 1 to import. Set it to 0 to stop uploads. The Convex variable REVIEW_AUTO_APPROVE must be 1 to publish automatically. Set it to 0 for queue-only imports. Preview a public export with python scripts/import_reviews.py path/to/dashboard.json using the token in the environment. Only --apply writes.
+
+Automatic approval requires a named source from a monitored YouTube feed or eligible editorial coverage under 90 days old. The name and specific suburb must appear together. Promotional signals, closure language, ambiguous catalog matches and undated social search hits stay pending. Unknown names require a unique OpenStreetMap food venue with an address, cuisine, matching suburb, valid city coordinates and no nearby conflict. A failed map lookup leaves drafts pending. Map locations are credited to OpenStreetMap contributors. No price or dish recommendation is inferred.
+
+Replays skip decisions and manual submissions. Undecided workflow entries can be reconsidered when map evidence becomes available. The dashboard shows 50 pending items at a time with matches and possible new venues first.
