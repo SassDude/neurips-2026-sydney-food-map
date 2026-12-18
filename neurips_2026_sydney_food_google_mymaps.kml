@@ -2,7 +2,7 @@
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>NeurIPS 2026 Sydney Food Guide (57 X Threads)</name>
-    <description>All 261 physical Sydney food spots + 14 food precincts + ICC Sydney HQ sourced from 57 audited NeurIPS 2026 X threads (synced Dec 8, 2026).</description>
+    <description>All 262 physical Sydney food spots + 14 food precincts + ICC Sydney HQ sourced from 57 audited NeurIPS 2026 X threads (synced Dec 18, 2026).</description>
     <Style id="style_hq">
       <IconStyle>
         <color>ff1f1a17</color>
@@ -869,6 +869,14 @@
         <styleUrl>#style_steak___bistro</styleUrl>
         <Point>
           <coordinates>151.166447,-33.911254,0</coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>Fleur de Mizu</name>
+        <description><![CDATA[<b>Steak &amp; Bistro · Northbridge</b><br/><b>Status:</b> 1 citation<br/><b>Address:</b> Shop 6/128 Sailors Bay Rd, Northbridge NSW 2063<br/><b>From ICC Sydney:</b> 25m bus / 15m Uber north of harbour (7.2 km)<br/><br/>Intimate French-Japanese fine dining restaurant in Northbridge from the team behind Roseville&#x27;s former Sous le Soleil (25m bus across Harbour Bridge or 15m Uber from ICC Sydney). Featured in @brianluidog&#x27;s NeurIPS 7-day itinerary (Dec 9 Dinner) for the $99 3-course Formule: Hokkaido scallops with morel cream &amp; rayu, Wagyu MB9+ steak tartare with nori lavosh, sake-marinated duck breast, charred Hiramasa kingfish, kinako eclair, and Kyoto Uji matcha souffle.<br/><br/><b>Cited by:</b> @brianluidog<br/><br/><a href="https://www.google.com/maps/dir/?api=1&amp;origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&amp;destination=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&amp;destination_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss&amp;travelmode=walking">Directions from ICC Sydney (Google Maps)</a> | <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&amp;destination_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss&amp;travelmode=walking">Directions from My Location</a> | <a href="https://www.google.com/maps/search/?api=1&amp;query=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&amp;query_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss">Open Place in Google Maps</a>]]></description>
+        <styleUrl>#style_steak___bistro</styleUrl>
+        <Point>
+          <coordinates>151.211152,-33.811124,0</coordinates>
         </Point>
       </Placemark>
       <Placemark>

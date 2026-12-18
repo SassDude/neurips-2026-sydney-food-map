@@ -7192,6 +7192,37 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
+          151.211152,
+          -33.811124
+        ]
+      },
+      "properties": {
+        "id": "fleur-de-mizu",
+        "city": "sydney",
+        "name": "Fleur de Mizu",
+        "tier": "single",
+        "rank": null,
+        "citations": 1,
+        "category": "Steak & Bistro",
+        "neighborhood": "Northbridge",
+        "address": "Shop 6/128 Sailors Bay Rd, Northbridge NSW 2063",
+        "dist_km_from_icc": 7.2,
+        "walk_min_from_icc": 104,
+        "transit_label": "25m bus / 15m Uber north of harbour",
+        "tips": "Intimate French-Japanese fine dining restaurant in Northbridge from the team behind Roseville's former Sous le Soleil (25m bus across Harbour Bridge or 15m Uber from ICC Sydney). Featured in @brianluidog's NeurIPS 7-day itinerary (Dec 9 Dinner) for the $99 3-course Formule: Hokkaido scallops with morel cream & rayu, Wagyu MB9+ steak tartare with nori lavosh, sake-marinated duck breast, charred Hiramasa kingfish, kinako eclair, and Kyoto Uji matcha souffle.",
+        "cited_by": [
+          "@brianluidog"
+        ],
+        "google_maps_url": "https://www.google.com/maps/search/?api=1&query=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&query_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss",
+        "directions_from_icc_url": "https://www.google.com/maps/dir/?api=1&origin=ICC%20Sydney%2C%2014%20Darling%20Dr%2C%20Sydney%20NSW%202000&destination=Fleur%20de%20Mizu%2C%20Shop%206%2F128%20Sailors%20Bay%20Rd%2C%20Northbridge%20NSW%202063&destination_place_id=ChIJF9A-u92vEmsR9ipLT2e9vss&travelmode=walking",
+        "apple_maps_url": "https://maps.apple.com/?daddr=-33.811124,151.211152&q=Fleur%20de%20Mizu"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
           151.258656,
           -33.924259
         ]
