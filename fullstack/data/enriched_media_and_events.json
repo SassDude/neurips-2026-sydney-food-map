@@ -4632,7 +4632,16 @@
     "tokyo-lamington": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
-      "tiktok_videos": [],
+      "tiktok_videos": [
+        {
+          "videoId": "7422594682300927239",
+          "url": "https://www.tiktok.com/@biancainmelbourne/video/7422594682300927239",
+          "embedUrl": "https://www.tiktok.com/embed/v2/7422594682300927239",
+          "author": "biancainmelbourne",
+          "caption": "Wholesome things to do: try iconic Aussie lamingtons with a twist at @Tokyo Lamington ❤️  #melbourne #melbournethingstodo #australia #melbourneactivities #melbourneevents #melbournedateideas #tokyolamington",
+          "thumbnailUrl": ""
+        }
+      ],
       "instagram_reels": [],
       "featured_reviews": [],
       "youtube_videos": [
@@ -4702,7 +4711,9 @@
       "hours_verified": true,
       "dietary_tags": [
         "walk_in"
-      ]
+      ],
+      "hot_30d": true,
+      "recent_30d_mentions": 3
     },
     "fiore-bread": {},
     "the-grounds-of-alexandria": {
@@ -5652,12 +5663,9 @@
         ]
       },
       "hours_verified": true,
-      "booking_mode": "embedded",
-      "booking_provider": "NowBookIt",
-      "booking_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&colors=hex%2C15133c&theme=light&venueid=7331",
-      "booking_embed_type": "nowbookit",
-      "booking_embed_url": "https://bookings.nowbookit.com/?accountid=7122755d-172d-4148-9275-86f60ac6b902&colors=hex%2C15133c&theme=light&venueid=7331",
-      "booking_note": "Set menu required for five or more adults. Seating is limited to 90 minutes.",
+      "booking_mode": "external",
+      "booking_provider": "Porkfat",
+      "booking_url": "https://www.porkfat.com.au/",
       "editorial_refs": [
         {
           "outlet": "SMH Good Food Guide",
@@ -8110,8 +8118,8 @@
     "bondi-beach": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
-      "hot_30d": false,
-      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -8122,6 +8130,14 @@
           "snippet": "Classic beach with much food nearby, saunas & hot magnesium pools to warm up in, plus sunset drinks and live music.",
           "dateLabel": "Nov 25, 2026",
           "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        },
+        {
+          "source": "concrete_playground",
+          "author": "Concrete Playground Sydney",
+          "rating": 5,
+          "snippet": "This Just In: Activewear It-Brand Alo Has Opened Its Biggest Australian Store at Bondi Junction",
+          "url": "https://concreteplayground.com/sydney/design-style/alo-opens-first-australian-flagship-on-bondi-junction",
+          "dateLabel": "Live Feed Dec 2026"
         }
       ],
       "booking_mode": "walk_in",
@@ -8422,8 +8438,8 @@
     "manly-beach": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
-      "hot_30d": false,
-      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -8434,6 +8450,14 @@
           "snippet": "Ferry to Manly, finish the Spit to Manly walk with a swim here, or stay for sunset drinks, live music and a laid-back beachy night out.",
           "dateLabel": "Nov 25, 2026",
           "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        },
+        {
+          "source": "editorial",
+          "author": "Secret Sydney",
+          "rating": 5,
+          "snippet": "Romeo’s opens in Manly with Oklahoma smash burgers",
+          "url": "https://secretsydney.com/romeos-opens-in-manly-with-oklahoma-smash-burgers/",
+          "dateLabel": "Live Feed Dec 2026"
         }
       ],
       "booking_mode": "walk_in",
@@ -8710,9 +8734,18 @@
     "royal-botanic-garden-mrs-macquaries": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
-      "hot_30d": false,
-      "recent_30d_mentions": 1,
-      "tiktok_videos": [],
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
+      "tiktok_videos": [
+        {
+          "videoId": "7651607771489586452",
+          "url": "https://www.tiktok.com/@astridworonczak/video/7651607771489586452",
+          "embedUrl": "https://www.tiktok.com/embed/v2/7651607771489586452",
+          "author": "astridworonczak",
+          "caption": "Fun things to do in Melbourne - winter edition ❄️ Save for later! 🫕Fondue Chalet 📍Fed Square Until 25 July 💰$79 Adult / Free for kids under 6 Fondue Chalet transforms Fed Square into a glowing French Alpine village, and its just been extended until 25 July! With 18 private wooden chalets (for groups of 6-8) create a cosy mountain escape, complete with mulled wine, fire pits, marshmallows, and of course melted Alpine cheese - choose from fondue or raclette. Fondue features a bubbling pot of melted cheese for dipping, while raclette is cheese melted and served over potatoes, pickles, and cured meats. 🤤 🪄Melbourne Magic Festival 📍Arrow On Swanston, Carlton 🗓️29 June - 11 July  💰$5 to $45 (invite*) The Melbourne Magic Festival is back for its 19th year, and promises to take you to the extreme end of visual theatre. 🎭 With over 140 performances of 40 different shows, including international guests and magicians from all over Australia. For 14 days Melbourne becomes a magical hub of of special events, workshops and live shows for everyone from child-friendly to adults-only. I was lucky to attend a preview of the festival, and it felt like watching a comedy show but with tricks and illusions I could not figure out.  ✨Lightscape 📍Royal Botanic Gardens 🗓️Until 2 August 💰$28 to $98 Lightscape is an immersive light experience that transforms the Royal Botanic Gardens into a winter wonderland with a spectacular collection of new installations created by leading artists from Australia and around the world. Wander along the glowing pathways, encounter breath-taking large-scale artworks, interactive experiences, and lose yourself within a landscape of colour and music. Warm up along the trail with a hot chocolate, a mulled wine, and delicious treats. ❄️ Winter Night Market 📍Queen Victoria Market 🗓️Every Wednesday, until 26 August (5-10pm) 💰Free The Winter Night Market is back on at the Queen Vic Market!  Embrace the winter chill as the Market’s sheds and laneways come alive with the plenty of food options, live music, and roving performers. After you dig into some food, browse through some stalls selling vinyl, vintage fashion, handmade jewellery and more. !!! Make sure you get the masala chai from Original Chai Co - this is hands down the best chai I’ve ever had, the perfect winter drink really.  💍NGV Friday Nights: Cartier 🗓️Every Friday, Until 2 October (6-10pm) 💰$41-$50 Celebrate the 2026 Melbourne Winter Masterpieces® exhibition Cartier with unlimited late-night access each Friday and a specially curated program that transforms each week. Enjoy live music from a rotating lineup of residencies including Melbourne Symphony Orchestra's MSO+, Melbourne International Jazz Festival and more, pop-up performances, activities and films that pay homage to the dazzling creations of Cartier. #whatsonmelb #melbourne #thingstodo #winter #funthingstodo",
+          "thumbnailUrl": ""
+        }
+      ],
       "instagram_reels": [],
       "featured_reviews": [
         {
@@ -8916,8 +8949,8 @@
     "australian-museum": {
       "business_status": "OPERATIONAL",
       "still_open_note": "Open · Verified Dec 2026",
-      "hot_30d": false,
-      "recent_30d_mentions": 1,
+      "hot_30d": true,
+      "recent_30d_mentions": 2,
       "tiktok_videos": [],
       "instagram_reels": [],
       "featured_reviews": [
@@ -8928,6 +8961,14 @@
           "snippet": "Art Gallery of NSW or the Australian Museum for some history, art & dinosaurs.",
           "dateLabel": "Nov 25, 2026",
           "url": "https://slugell.substack.com/p/a-locals-guide-to-sydney"
+        },
+        {
+          "source": "concrete_playground",
+          "author": "Concrete Playground Sydney",
+          "rating": 5,
+          "snippet": "Philippe Parreno's First Major Australian Museum Show Is Taking Over the Entire MCA",
+          "url": "https://concreteplayground.com/sydney/event/philippe-parreno-5-moons-museum-contemporary-art",
+          "dateLabel": "Live Feed Dec 2026"
         }
       ],
       "booking_mode": "walk_in",
